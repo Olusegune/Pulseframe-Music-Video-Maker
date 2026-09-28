@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, errorText, fmtTime, type Job, type KeyStatus, type Shot } from "./api";
-import { ConfirmRender, defaultProvider } from "./Render";
+import { ConfirmRender, PROVIDER_NAME } from "./Render";
 import * as I from "./icons";
 
 /** A ready take whose review found something and the user hasn't accepted it. */
@@ -13,81 +13,163 @@ const KIND: Record<string, string> = {
   artifact: "Artifact", text: "On-screen text", framing: "Framing", technical: "Technical",
 };
 
-/** PRD §27: only useful feedback, one action per problem, and Fix All. */
-export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClose }: {
+/** Where a fix is rendered. "same" = the flagged take's own model. */
+const FIX_TARGETS: { id: string; label: string; provider?: string; model?: string }[] = [
+  { id: "same", label: "Same model as the take" },
+  { id: "kie-wan", label: "Wan 3.0 · Kie.ai", provider: "kie", model: "wan/3-0-video" },
+  { id: "fal-wan", label: "Wan 3.0 · fal.ai", provider: "fal", model: "alibaba/wan-3.0/image-to-video" },
+  { id: "fal-kling", label: "Kling · fal.ai", provider: "fal", model: "fal-ai/kling-video/v3/turbo/pro/image-to-video" },
+  { id: "kie-kling", label: "Kling 2.6 · Kie.ai", provider: "kie", model: "kling-2.6/image-to-video" },
+];
+
+type Filter = "major" | "minor" | "all";
+
+/** PRD §27: only useful feedback, one action per problem. Every take is visible before you decide. */
+export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClose, onOpen }: {
   dir: string; shots: Shot[]; latest: Map<string, Job>; keys: KeyStatus;
-  onSelect: (id: string) => void; onJobs: (j: Job[]) => void; onClose: () => void;
+  onSelect: (id: string) => void; onJobs: (j: Job[]) => void; onClose: () => void; onOpen?: (id: string) => void;
 }) {
   const [confirm, setConfirm] = useState<string[] | null>(null);
   const [error, setError] = useState("");
-  const flagged = shots.map((s) => ({ shot: s, job: latest.get(s.id) })).filter((x) => needsAttention(x.job));
-  const major = flagged.filter((x) => x.job!.review!.status === "needs_attention");
-  const ready = shots.filter((s) => latest.get(s.id)?.state === "ready").length;
+  const [filter, setFilter] = useState<Filter>("major");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [target, setTarget] = useState("same");
+  const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
+
+  const rendered = shots.filter((s) => latest.get(s.id)?.state === "ready");
+  const flagged = shots.map((s) => ({ shot: s, job: latest.get(s.id)! })).filter((x) => needsAttention(x.job));
+  const major = flagged.filter((x) => x.job.review!.status === "needs_attention");
+  const minor = flagged.filter((x) => x.job.review!.status === "minor");
+  const good = rendered.length - flagged.length;
+  const shown = filter === "major" ? major : filter === "minor" ? minor : flagged;
+  useEffect(() => { if (filter === "major" && !major.length && minor.length) setFilter("minor"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const outputs = useMemo(() => flagged.map((x) => x.job.output!).filter(Boolean), [flagged.map((x) => x.job.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (outputs.length) api.thumbs(dir, outputs).then(setThumbs).catch(() => {}); }, [dir, outputs]);
+
   const visualOff = !keys.openai;
+  const tgt = FIX_TARGETS.find((t) => t.id === target)!;
+  const tgtProvider = (id: string) => tgt.provider ?? latest.get(id)?.provider ?? "fal";
+  const tgtModel = (id: string) => tgt.model ?? latest.get(id)?.model ?? null;
+  const tgtBlocked = tgt.provider && !keys[tgt.provider as keyof KeyStatus];
 
   const fix = async (ids: string[]) => {
     setConfirm(null); setError("");
     try {
       for (const id of ids) {
         const j = latest.get(id)!;
-        // Same model as the flagged take, plus the reviewer's corrections.
-        onJobs(await api.queueRender(dir, [id], j.provider, j.model, j.overrides ?? {}, j.review?.fixes ?? []));
+        // The reviewer's corrections travel with the re-render; same-model fixes keep the take's pinned settings.
+        onJobs(await api.queueRender(dir, [id], tgtProvider(id), tgtModel(id), target === "same" ? j.overrides ?? {} : {}, j.review?.fixes ?? []));
       }
+      setPicked(new Set());
     } catch (e) { setError(errorText(e)); }
   };
-  const accept = async (j: Job) => {
-    try { onJobs([await api.resolveJob(dir, j.id, "accept")]); } catch (e) { setError(errorText(e)); }
+  const accept = async (ids: string[]) => {
+    try { for (const id of ids) onJobs([await api.resolveJob(dir, latest.get(id)!.id, "accept")]); setPicked(new Set()); }
+    catch (e) { setError(errorText(e)); }
   };
+  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const sel = shown.filter((x) => picked.has(x.shot.id)).map((x) => x.shot.id);
+  const actOn = sel.length ? sel : shown.map((x) => x.shot.id);
+  const pct = (n: number) => `${(n / Math.max(1, shots.length)) * 100}%`;
 
   return (
     <div className="overlay" onClick={onClose}>
       <div className="sheet glass review-sheet" role="dialog" aria-label="Review" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
+        <div className="rv-head">
           <div>
-            <h2>{flagged.length ? `${flagged.length} shot${flagged.length > 1 ? "s" : ""} may need attention` : "Review"}</h2>
-            <p className="sub">{ready} of {shots.length} shots rendered and checked.
-              {visualOff && " Add an OpenAI key in Settings to also check characters, wardrobe, look and artifacts."}</p>
+            <h2>Review</h2>
+            <p className="sub">{rendered.length} of {shots.length} shots have a take · every take is checked automatically
+              {visualOff && ". Add an OpenAI key in Settings to also check characters, wardrobe, look and artifacts"}.</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>
 
+        <div className="rv-bar" aria-label="Take status">
+          <i className="good" style={{ width: pct(good) }} /><i className="minor" style={{ width: pct(minor.length) }} />
+          <i className="major" style={{ width: pct(major.length) }} />
+        </div>
+        <div className="rv-legend">
+          <span><i className="good" /> {good} good</span><span><i className="minor" /> {minor.length} minor</span>
+          <span><i className="major" /> {major.length} need attention</span><span><i className="none" /> {shots.length - rendered.length} not rendered</span>
+        </div>
+
         {flagged.length === 0 ? (
-          <div className="review-empty"><I.Check size={20} /> {ready ? "Every checked take looks usable." : "Nothing rendered yet."}</div>
-        ) : (
-          <div className="review-list">
-            {flagged.map(({ shot, job }) => (
-              <div key={shot.id} className={`review-item ${job!.review!.status === "needs_attention" ? "major" : ""}`}>
-                <button className="ri-head" onClick={() => { onSelect(shot.id); onClose(); }} title="Show in Studio">
-                  <span className="chip num">{shot.id}</span>
-                  <span className="dim num">{fmtTime(shot.start)}</span>
-                  <span className="ri-sum">{job!.review!.summary}</span>
-                </button>
-                <ul className="ri-issues">
-                  {(job!.review!.issues ?? []).map((i, k) => (
-                    <li key={k}><span className={`sev ${i.severity}`}>{KIND[i.kind] ?? i.kind}</span> {i.detail}</li>
-                  ))}
-                </ul>
-                <div className="take-actions">
-                  <button className="btn small primary" onClick={() => setConfirm([shot.id])}>Fix</button>
-                  <button className="btn small ghost" onClick={() => accept(job!)}>Keep this take</button>
-                </div>
-              </div>
+          <div className="review-empty"><I.Check size={20} /> {rendered.length ? "Every take looks usable." : "Nothing rendered yet."}</div>
+        ) : <>
+          <div className="rv-tabs" role="tablist">
+            {([["major", `Needs attention · ${major.length}`], ["minor", `Minor · ${minor.length}`], ["all", `All flagged · ${flagged.length}`]] as const).map(([k, l]) => (
+              <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => { setFilter(k); setPicked(new Set()); }}>{l}</button>
             ))}
           </div>
-        )}
+          <div className="review-list">
+            {shown.length === 0 && <div className="dim" style={{ padding: 12 }}>Nothing here.</div>}
+            {shown.map(({ shot, job }) => {
+              const t = job.output ? thumbs[job.output] : null;
+              const isMajor = job.review!.status === "needs_attention";
+              return (
+                <div key={shot.id} className={`rv-item ${isMajor ? "major" : "minor"} ${picked.has(shot.id) ? "picked" : ""}`}>
+                  <label className="rv-check" title="Select"><input type="checkbox" checked={picked.has(shot.id)} onChange={() => toggle(shot.id)} /></label>
+                  <RvMedia dir={dir} job={job} thumb={t} onOpen={() => onOpen?.(shot.id)} />
+                  <div className="rv-body">
+                    <div className="rv-meta">
+                      <span className="rv-id num">{shot.id}</span>
+                      <span className="dim num">{fmtTime(shot.start)}</span>
+                      <span className={`rv-sev ${isMajor ? "major" : "minor"}`}>{isMajor ? "Needs attention" : "Minor"}</span>
+                      <span className="dim rv-model">{PROVIDER_NAME[job.provider] ?? job.provider} · {job.model.split("/").slice(-2).join("/")}</span>
+                    </div>
+                    <div className="rv-sum">{job.review!.summary}</div>
+                    <ul className="rv-issues">
+                      {(job.review!.issues ?? []).map((i, k) => (
+                        <li key={k}><span className={`rv-tag ${i.severity}`}>{KIND[i.kind] ?? i.kind}</span><span>{i.detail}</span></li>
+                      ))}
+                    </ul>
+                    <div className="rv-actions">
+                      <button className="btn small primary" onClick={() => setConfirm([shot.id])}>Fix</button>
+                      <button className="btn small ghost" onClick={() => accept([shot.id])}>Keep</button>
+                      <button className="btn small ghost" onClick={() => { onSelect(shot.id); onClose(); }}>Show in timeline</button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>}
         {error && <div className="error-text">{error}</div>}
-        <div className="sheet-actions">
-          <button className="btn ghost" onClick={onClose}>Close</button>
-          {flagged.length > 0 && <button className="btn primary" onClick={() => setConfirm(flagged.map((x) => x.shot.id))}>
-            Fix all ({flagged.length})</button>}
+        <div className="rv-foot">
+          {flagged.length > 0 && <>
+            <label className="rv-target"><span className="dim">Fix with</span>
+              <select className="text-input" value={target} onChange={(e) => setTarget(e.target.value)}>
+                {FIX_TARGETS.map((t) => <option key={t.id} value={t.id} disabled={!!t.provider && !keys[t.provider as keyof KeyStatus]}>
+                  {t.label}{t.provider && !keys[t.provider as keyof KeyStatus] ? " (no key)" : ""}</option>)}
+              </select></label>
+            <div style={{ flex: 1 }} />
+            <button className="btn ghost" disabled={!shown.length} onClick={() => accept(actOn)}>Keep {sel.length ? sel.length : "all"}</button>
+            <button className="btn primary" disabled={!shown.length || !!tgtBlocked} onClick={() => setConfirm(actOn)}>
+              Fix {sel.length ? `${sel.length} selected` : `all ${shown.length}`}</button>
+          </>}
+          {!flagged.length && <><div style={{ flex: 1 }} /><button className="btn" onClick={onClose}>Close</button></>}
         </div>
-        {major.length === 0 && flagged.length > 0 && <p className="dim" style={{ marginTop: 8 }}>All flags are minor; these takes are usable as they are.</p>}
+        <p className="dim rv-note">Fix re-renders with the reviewer's corrections added. The current take stays until you choose the new version.
+          {filter !== "major" && minor.length > 0 && " Minor flags are usually fine to keep."}</p>
 
-        {confirm && <ConfirmRender count={confirm.length} seconds={0} provider={latest.get(confirm[0])?.provider ?? defaultProvider(keys)}
-                                   model="same model as the flagged take, with the reviewer's corrections"
+        {confirm && <ConfirmRender count={confirm.length} seconds={0} provider={tgtProvider(confirm[0])}
+                                   model={target === "same" ? "same model as the flagged take, with the reviewer's corrections" : `${tgt.label}, with the reviewer's corrections`}
                                    onCancel={() => setConfirm(null)} onConfirm={() => fix(confirm)}
-                                   dir={dir} shots={confirm} modelId={latest.get(confirm[0])?.model ?? null} />}
+                                   dir={dir} shots={confirm} modelId={tgtModel(confirm[0])} />}
       </div>
     </div>
+  );
+}
+
+/** The flagged take itself: still thumbnail, plays on hover, click opens the shot viewer. */
+function RvMedia({ dir, job, thumb, onOpen }: { dir: string; job: Job; thumb?: string | null; onOpen: () => void }) {
+  const [play, setPlay] = useState(false);
+  return (
+    <button className="rv-media" onClick={onOpen} onMouseEnter={() => setPlay(true)} onMouseLeave={() => setPlay(false)} title="Open this shot">
+      {play && job.output ? <video src={api.mediaUrl(`${dir}/${job.output}`)} autoPlay muted loop playsInline />
+        : thumb ? <img src={api.mediaUrl(`${dir}/${thumb}`)} alt="" /> : <span className="dim">…</span>}
+      <span className="rv-play"><I.Play size={12} /></span>
+    </button>
   );
 }

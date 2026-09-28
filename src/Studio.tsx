@@ -67,6 +67,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   };
   const planName = project.directed ? "directed" : "production";
   const latest = useMemo(() => latestJobs(jobs, planName), [jobs, planName]);
+  // Review judges the newest finished take of each shot (a newer failed attempt doesn't hide it).
+  const takes = useMemo(() => latestJobs(jobs.filter((j) => j.state === "ready"), planName), [jobs, planName]);
   const { board, reload: reloadBoard, thumbs, want } = useBoard(project.dir, jobs);
   const refreshPendingKf = useCallback(() => {  // new keyframes waiting for approval
     api.library<Record<string, string>>(project.dir, "pending_keyframes").then(setPendingKf).catch(() => {});
@@ -79,6 +81,14 @@ export function Studio({ project, onHome, onSettings, onReload }: {
     for (const j of incoming) byId.set(j.id, { ...byId.get(j.id), ...j });
     return [...byId.values()];
   }), []);
+
+  useEffect(() => {
+    let alive = true;
+    const pull = () => { if (document.visibilityState === "visible") api.loadProject(project.dir).then((p) => alive && p.jobs && mergeJobs(p.jobs)).catch(() => {}); };
+    const t = window.setInterval(pull, 8000);
+    window.addEventListener("focus", pull);
+    return () => { alive = false; window.clearInterval(t); window.removeEventListener("focus", pull); };
+  }, [project.dir, mergeJobs]);
 
   useEffect(() => {
     const refresh = () => api.keyStatus().then(setKeys).catch(() => {});
@@ -178,7 +188,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
         <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
         <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
-                 badge={shots.filter((s) => needsAttention(latest.get(s.id))).length} />
+                 badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
         <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} />
         <div className="spacer" />
         <RailBtn icon={<I.Gear />} label="Settings" onClick={onSettings} />
@@ -265,7 +275,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {cmdResult && <CommandToast result={cmdResult} onDismiss={() => setCmdResult(null)}
                                   onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onUndo={async () => { try { await api.undoCommand(project.dir, cmdResult.id!); setCmdResult(null); onReload(); } catch (e) { setError(errorText(e)); } }} />}
-      {reviewing && <ReviewSheet dir={project.dir} shots={shots} latest={latest} keys={keys} onJobs={mergeJobs}
+      {reviewing && <ReviewSheet dir={project.dir} shots={shots} latest={takes} keys={keys} onJobs={mergeJobs}
+                                 onOpen={(id) => { setReviewing(false); setViewing(id); }}
                                  onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                  onClose={() => setReviewing(false)} />}
       {lookOpen && <LookPicker value={look} director={director} onCancel={() => setLookOpen(false)} onSave={saveLook} />}
