@@ -136,7 +136,37 @@ def _finish(provider: str, model: str, title: str, category: str, fields: list[d
     text = " ".join(f["description"] for f in fields)
     syntax = "@Image{n}" if "@Image" in text else "[Image {n}]" if "[Image" in text else None
     return {"schema_version": 1, "provider": provider, "model": model, "title": title, "category": category,
-            "inputs": fields, "roles": roles, "ref_syntax": syntax, "fetched": int(time.time())}
+            "inputs": fields, "roles": roles, "ref_syntax": syntax, "fetched": int(time.time()),
+            "caps": capabilities(fields, roles)}
+
+
+def capabilities(fields: list[dict], roles: dict) -> dict:
+    """What a model can take, derived from its schema: reference counts, frame control, durations, aspects."""
+    f = {x["name"]: x for x in fields}
+
+    def count(role):
+        if role not in roles:
+            return 0
+        x = f[roles[role]]
+        return (x.get("max_items") or 4) if x.get("type") == "array" else 1
+    dur = f.get(roles.get("duration", ""), {})
+    return {"image_refs": count("ref_images"), "video_refs": count("ref_videos"), "audio_refs": count("ref_audio"),
+            "first_frame": "first_frame" in roles, "last_frame": "last_frame" in roles,
+            "kind": "video" if "duration" in roles else "lipsync" if "src_video" in roles else "image",
+            "durations": [str(x) for x in dur.get("enum") or []] or None,
+            "duration_range": [dur.get("minimum"), dur.get("maximum")] if dur.get("minimum") is not None else None,
+            "aspect_ratios": f.get(roles.get("aspect_ratio", ""), {}).get("enum"),
+            "resolutions": f.get(roles.get("resolution", ""), {}).get("enum"),
+            "native_audio": "audio" in roles, "seed": "seed" in roles, "negative_prompt": "negative_prompt" in roles}
+
+
+def ref_limits(man: dict, keyframe: bool) -> dict:
+    caps = man.get("caps") or capabilities(man["inputs"], man["roles"])
+    if caps["image_refs"]:
+        img = caps["image_refs"] - (1 if keyframe and not caps["first_frame"] else 0)
+    else:  # no reference field: the first reference becomes the start frame unless a keyframe already is
+        img = 1 if caps["first_frame"] and not keyframe else 0
+    return {"image": max(0, img), "video": caps["video_refs"], "audio": caps["audio_refs"]}
 
 
 def fal_manifest(model: str) -> dict:
@@ -548,7 +578,12 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if style:
         blocks.append((3, f"Mood and colour: {style}"))
 
+    motion_refs = [r for r in refs if r.get("media") == "video"]
+    audio_refs = [r for r in refs if r.get("media") == "audio"]
+    refs = [r for r in refs if r.get("media", "image") == "image"]
     image_refs = refs[: fields[roles["ref_images"]].get("max_items") or len(refs)] if "ref_images" in roles else []
+    if motion_refs and "ref_videos" in roles:
+        blocks.append((7, "Motion references: " + "; ".join(r["label"] for r in motion_refs) + "."))
     if image_refs:
         ordinal = ["first", "second", "third", "fourth", "fifth", "sixth"]
         tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {r['label']}" if man.get("ref_syntax")
@@ -594,6 +629,12 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if lip:
         f = fields[roles["ref_audio"]]
         payload[f["name"]] = [sung["url"]] if f["type"] == "array" else sung["url"]
+    elif audio_refs and "ref_audio" in roles:
+        f = fields[roles["ref_audio"]]
+        payload[f["name"]] = [r["url"] for r in audio_refs] if f["type"] == "array" else audio_refs[0]["url"]
+    if motion_refs and "ref_videos" in roles:
+        f = fields[roles["ref_videos"]]
+        payload[f["name"]] = [r["url"] for r in motion_refs] if f["type"] == "array" else motion_refs[0]["url"]
     if "duration" in roles:
         payload[roles["duration"]] = _duration_value(fields[roles["duration"]], shot["end"] - shot["start"])
     if "aspect_ratio" in roles:
@@ -927,7 +968,13 @@ def _shot(plan: dict, shot_id: str) -> tuple[dict, dict]:
     raise SystemExit(f"Shot {shot_id} not found.")
 
 
-def _reference_files(d: str, project: dict, shot: dict | None = None) -> list[dict]:
+def _reference_files(d: str, project: dict, shot: dict | None = None, scene: dict | None = None) -> list[dict]:
+    """The shot's references from the reference library (project -> scene -> shot, plus its performers)."""
+    from . import library
+    return library.reference_files(d, project, shot, (scene or {}).get("number"))
+
+
+def _legacy_reference_files(d: str, project: dict, shot: dict | None = None) -> list[dict]:
     """Reference images for a shot: a clean image per performer when the project has them (so only the
     people in the shot are sent, without sheet text to copy), else the whole character sheet; then the set sheet."""
     refs = project.get("references") or {}
@@ -962,7 +1009,7 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
             cache[key] = hit
             os.makedirs(os.path.dirname(cache_path), exist_ok=True)
             _write(cache_path, cache)
-        out.append({"label": f["label"], "url": hit["url"]})
+        out.append({"label": f["label"], "url": hit["url"], "media": f.get("media", "image"), "kind": f.get("kind")})
     return out
 
 
@@ -1075,6 +1122,9 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
                and j["state"] in ACTIVE for j in store.jobs):
             continue  # never double-queue the same shot on the same model (side-by-side comparisons are fine)
         shot, scene = _shot(plan, sid)
+        if _read(os.path.join(d, "shots.json"), {}).get(sid, {}).get("locked"):
+            emit(event="progress", stage=f"{sid} is locked, skipped")
+            continue
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
                "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": man["model"],
                "kind": kind, "source_job": source_job, "overrides": overrides or {}, "fix_notes": fix_notes or [], "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
@@ -1163,9 +1213,13 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     shot, scene = _shot(plan, j["shot_id"])
     man = manifest(j["provider"], j["model"])
     emit(event="progress", stage=f"preparing {j['shot_id']}")
-    ref_files = _reference_files(d, project, shot)
+    ref_files = _reference_files(d, project, shot, scene)
     if j.get("kind") == "image":
-        ref_files = [r for r in ref_files if not r["label"].startswith("set and props")]
+        ref_files = [r for r in ref_files if not r["label"].startswith("set and props") and r.get("media", "image") == "image"]
+    if j.get("kind") != "lipsync":
+        from . import library
+        kf = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" else None
+        ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf)))
     refs = [] if j.get("kind") == "lipsync" else _uploaded(d, p, ref_files)
     if j.get("kind") == "lipsync":
         src = next((x for x in store.jobs if x["id"] == j.get("source_job")), None)
@@ -1446,15 +1500,19 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     _, plan = _load_plan(d)
     shot, scene = _shot(plan, shot_id)
     man = manifest(provider, model or (AUTO_IMAGE if kind == "image" else AUTO)[provider])
-    refs = [{"label": r["label"], "url": f"(upload) {os.path.basename(r['path'])}"} for r in _reference_files(d, project, shot)
-            if kind != "image" or not r["label"].startswith("set and props")]
+    from . import library
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     kf = approved_keyframe(d, plan_name, shot_id) if kind == "video" else None
+    files = [r for r in _reference_files(d, project, shot, scene)
+             if kind != "image" or (not r["label"].startswith("set and props") and r.get("media", "image") == "image")]
+    files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf)))
+    refs = [{"label": r["label"], "url": f"(upload) {os.path.basename(r['path'])}", "media": r.get("media", "image"),
+             "path": os.path.relpath(r["path"], d).replace(os.sep, "/")} for r in files]
     refs = _with_keyframe(refs, kf)
     sung = _sung_for(d, shot, plan, man) if kind == "video" else None
     payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung), refs)
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload),
-            "keyframe": kf,
+            "keyframe": kf, "references": refs, "dropped_references": dropped,
             "lip_sync": bool(sung), "singing": singing(d, shot, plan)}
 
 

@@ -98,7 +98,24 @@ export type ExportResult = {
 export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: boolean };
 export type EngineEvent = { task: string; event: string; job?: unknown; stage?: string; progress?: number; message?: string; [k: string]: unknown };
 
+export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
+export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean };
+export type Library = { items: RefItem[]; assign: { project: string[]; scenes: Record<string, { add?: string[]; remove?: string[] }>;
+  shots: Record<string, { add?: string[]; remove?: string[] }> } };
+export type ShotStatus = "planned" | "queued" | "generating" | "ready" | "failed" | "needs_review" | "locked";
+export type Version = { id: string; n: number; state: string; provider: string; model: string; output: string | null; kind: string;
+  created: number; error?: string | null; error_kind?: string | null; cost?: number | null; cost_unit?: string | null; approved: boolean;
+  review?: Job["review"] };
+export type BoardShot = { id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
+  performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; thumb_src: string | null;
+  thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
+  versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
+export type Board = { plan: string; shots: BoardShot[]; library: Library };
+
 export const api = {
+  library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => invoke<T>("library", { dir, action, data }),
+  storyboard: (dir: string) => invoke<Board>("library", { dir, action: "storyboard", data: {} }),
+  thumbs: (dir: string, srcs: string[]) => invoke<Record<string, string | null>>("library", { dir, action: "thumbs", data: { srcs } }),
   appReady: () => invoke<void>("app_ready"),
   engineStatus: () => invoke<{ ready: boolean; dev: boolean; gpu: boolean }>("engine_status"),
   setupEngine: () => invoke<{ ready: boolean }>("setup_engine"),
@@ -138,7 +155,7 @@ export const api = {
   modelManifest: (provider: string, model: string) => invoke<Manifest>("model_manifest", { provider, model }),
   renderPreview: (dir: string, shot: string, provider: string, model: string | null, overrides: Record<string, unknown>,
                   kind: "video" | "image" = "video") =>
-    invoke<{ manifest: Manifest; payload: Record<string, unknown>; problems?: string[]; lip_sync?: boolean; singing?: { performer: string; lyrics: string[] } | null }>("render_preview", { dir, shot, provider, model, overrides, kind }),
+    invoke<{ manifest: Manifest; payload: Record<string, unknown>; problems?: string[]; references?: { label: string; media: string; path?: string }[]; dropped_references?: string[]; lip_sync?: boolean; singing?: { performer: string; lyrics: string[] } | null }>("render_preview", { dir, shot, provider, model, overrides, kind }),
   queueRender: (dir: string, shots: string[], provider: string, model: string | null, overrides: Record<string, unknown>,
                 fixNotes: string[] = [], kind: "video" | "image" | "lipsync" = "video", sourceJob: string | null = null) =>
     invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob }),

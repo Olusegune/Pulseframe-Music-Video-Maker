@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, errorText, fmtTime, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
+import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, RenderPanel } from "./Render";
 import { AUTO_MODEL, type Job, type KeyStatus } from "./api";
@@ -10,6 +10,7 @@ import { KeyframePanel } from "./Keyframe";
 import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
+import { LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
 
 type Selection = { kind: "shot"; id: string } | { kind: "section"; index: number } | null;
 
@@ -39,6 +40,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [cmdResult, setCmdResult] = useState<CommandResult | null>(null);
   const [keyframes, setKeyframes] = useState<Record<string, Record<string, string>>>(project.keyframes ?? {});
   const [look, setLook] = useState(normalizeLook(project.project.look));
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const styles = useStyles();
   // Studio-level File/View menu items.
   useEffect(() => {
@@ -59,6 +62,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   };
   const planName = project.directed ? "directed" : "production";
   const latest = useMemo(() => latestJobs(jobs, planName), [jobs, planName]);
+  const { board, reload: reloadBoard, thumbs, want } = useBoard(project.dir, jobs);
+  const boardShot = useMemo(() => new Map((board?.shots ?? []).map((b) => [b.id, b])), [board]);
 
   const mergeJobs = useCallback((incoming: Job[]) => setJobs((cur) => {
     const byId = new Map(cur.map((j) => [j.id, j]));
@@ -148,7 +153,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
         <div className="logo"><I.Mark size={26} /></div>
         <RailBtn icon={<I.Home />} label="Home" onClick={onHome} />
         <RailBtn icon={<I.Folder />} label="Project" disabled />
-        <RailBtn icon={<I.Assets />} label="Assets" disabled />
+        <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
         <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
                  badge={shots.filter((s) => needsAttention(latest.get(s.id))).length} />
@@ -181,10 +186,11 @@ export function Studio({ project, onHome, onSettings, onReload }: {
         <div className="viewer-wrap" style={plan ? undefined : { display: "none" }}>
           <div className="stage">
           <div className="viewer" style={{ ["--ar" as string]: aspectNum(project.project.aspect_ratio) }}>
-            {shown && latest.get(shown.id)?.state === "ready" && latest.get(shown.id)?.output ?
-              <Clip src={api.mediaUrl(`${project.dir}/${latest.get(shown.id)!.output}`)} offset={time - shown.start} playing={playing} /> : null}
+            {shown && boardShot.get(shown.id)?.preview && /\.(mp4|mov|webm)$/i.test(boardShot.get(shown.id)!.preview!) ?
+              <Clip src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} offset={time - shown.start} playing={playing} /> :
+              shown && boardShot.get(shown.id)?.keyframe ? <img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.keyframe}`)} /> : null}
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
-                                 hidden={latest.get(shown.id)?.state === "ready"} /> :
+                                 hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
               <div className="empty">{plan ? "Press play to preview the song map" : "Add a script or press Direct My Video to plan shots"}</div>}
             <div className="subtitle" style={{ opacity: lyric ? 1 : 0 }}>{lyric?.text ?? ""}</div>
           </div>
@@ -204,14 +210,20 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                    renderPanel={(s: Shot) => <>
                      <KeyframePanel dir={project.dir} shot={s} plan={planName} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
                                     director={director} approved={keyframes[planName]?.[s.id] ?? null} onJobs={mergeJobs} onSettings={onSettings}
-                                    onApproved={(ref) => setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } }))} />
+                                    onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />
                      <RenderPanel dir={project.dir} shot={s} jobs={jobs.filter((j) => j.plan === planName)}
                                   director={director} keys={keys} onQueued={mergeJobs} onSettings={onSettings}
                                   lookId={look.style} keyframeKey={keyframes[planName]?.[s.id] ?? null} /></>} />
       </aside>
 
-      <Timeline map={map} shots={shots} time={time} sel={sel} flagged={flagged} latest={latest}
+      <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+                onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />
+      {viewing && boardShot.get(viewing) && board && <ShotViewer dir={project.dir} shot={boardShot.get(viewing)!} library={board.library}
+                                    onClose={() => setViewing(null)} onChanged={reloadBoard}
+                                    onRegenerate={() => { setSel({ kind: "shot", id: viewing }); setInspector(true); setViewing(null); }} />}
+      {libraryOpen && <LibrarySheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
+                                    onClose={() => setLibraryOpen(false)} onChanged={reloadBoard} />}
 
       {commanding && <DirectorCommand dir={project.dir} selected={sel?.kind === "shot" ? sel.id : null} playhead={time}
                                       onClose={() => setCommanding(false)} onSettings={onSettings}
@@ -413,15 +425,54 @@ const Meter = ({ v }: { v: number }) => <span className="meter" aria-label={`${v
 
 // ---------------- timeline ----------------
 
-function Timeline({ map, shots, time, sel, flagged, latest, onSeek, onSelect }: {
-  map: SongMap | null; shots: Shot[]; time: number; sel: Selection; flagged: number; latest: Map<string, Job>;
-  onSeek: (t: number) => void; onSelect: (s: Selection) => void;
+function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, onSeek, onSelect, onOpen }: {
+  map: SongMap | null; time: number; sel: Selection; flagged: number; dir: string; board: BoardShot[];
+  thumbs: Record<string, string | null>; want: (srcs: string[]) => void;
+  onSeek: (t: number) => void; onSelect: (s: Selection) => void; onOpen: (id: string) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(1200);
-  const pps = 24; // pixels per second — whole song is scrollable, shots stay legible
+  const [left, setLeft] = useState(0);
   const dur = map?.duration ?? 0;
+  // zoom: pixels per second; capped so the waveform canvas stays within browser limits
+  const maxPps = Math.max(12, Math.floor(30000 / Math.max(1, dur * (window.devicePixelRatio || 1))));
+  const [pps, setPps] = useState(() => { try { return Number(localStorage.getItem("pf-zoom")) || 24; } catch { return 24; } });
+  const zoom = (f: number, anchorPx?: number) => {
+    const s = scroll.current;
+    const next = Math.max(6, Math.min(maxPps, Math.round(pps * f)));
+    if (next === pps) return;
+    const ax = anchorPx ?? (s ? s.clientWidth / 2 : 0);
+    const t = ((s?.scrollLeft ?? 0) + ax) / pps;
+    setPps(next);
+    try { localStorage.setItem("pf-zoom", String(next)); } catch { /* optional */ }
+    requestAnimationFrame(() => { if (s) s.scrollLeft = Math.max(0, t * next - ax); });
+  };
+  const [height, setHeight] = useState(() => { try { return Number(localStorage.getItem("pf-tl-h")) || 262; } catch { return 262; } });
+  // Ctrl + wheel zooms around the pointer (native listener: React's wheel handler can't stop page zoom); plain wheel scrolls sideways
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  useEffect(() => {
+    const el = scroll.current;
+    if (!el) return;
+    const on = (e: WheelEvent) => {
+      if (e.ctrlKey) { e.preventDefault(); zoomRef.current(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - el.getBoundingClientRect().left); }
+      else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); el.scrollLeft += e.deltaY; }
+    };
+    el.addEventListener("wheel", on, { passive: false });
+    return () => el.removeEventListener("wheel", on);
+  }, [map]);
+  const heightRef = useRef(height);
+  heightRef.current = height;
+  const drag = (e: React.PointerEvent) => {
+    const y0 = e.clientY, h0 = height;
+    const move = (ev: PointerEvent) => setHeight(Math.max(150, Math.min(window.innerHeight * 0.6, h0 + (y0 - ev.clientY))));
+    const up = () => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+      try { localStorage.setItem("pf-tl-h", String(Math.round(heightRef.current))); } catch { /* optional */ }
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
   const inner = Math.max(width, dur * pps);
   const x = (t: number) => t * pps;
 
@@ -447,7 +498,7 @@ function Timeline({ map, shots, time, sel, flagged, latest, onSeek, onSelect }: 
     for (const d of map.downbeats) g.fillRect(x(d), 0, 1, H);
     g.fillStyle = "#E8B45C";
     for (const a of map.accents) g.fillRect(x(a) - 1, H - 5, 3, 3);
-  }, [map, dur]);
+  }, [map, dur, pps]);
 
   // keep the playhead in view while playing
   useEffect(() => {
@@ -463,8 +514,10 @@ function Timeline({ map, shots, time, sel, flagged, latest, onSeek, onSelect }: 
   };
 
   if (!map) return <section className="timeline"><div className="tl-head">No song map yet.</div></section>;
+  const cardH = Math.max(40, height - 34 - 136);
   return (
-    <section className="timeline" aria-label="Timeline">
+    <section className="timeline" aria-label="Timeline" style={{ height, ["--card-h" as string]: `${cardH}px` }}>
+      <div className="tl-resize" onPointerDown={drag} title="Drag to resize" />
       <div className="tl-head">
         <span>Song Map</span>
         <div className="legend">
@@ -473,8 +526,13 @@ function Timeline({ map, shots, time, sel, flagged, latest, onSeek, onSelect }: 
         </div>
         <div style={{ flex: 1 }} />
         {flagged > 0 && <span style={{ color: "var(--warning)", display: "flex", gap: 6, alignItems: "center" }}><I.Alert size={14} /> {flagged} shots may need attention</span>}
+        <div className="zoom" role="group" aria-label="Zoom">
+          <button className="icon-btn" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">−</button>
+          <button className="btn ghost small" onClick={() => { const s = scroll.current; if (s && dur) setPps(Math.max(6, Math.floor(s.clientWidth / dur))); }}>Fit</button>
+          <button className="icon-btn" onClick={() => zoom(1.5)} aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">+</button>
+        </div>
       </div>
-      <div className="tl-scroll" ref={scroll}>
+      <div className="tl-scroll" ref={scroll} onScroll={(e) => setLeft((e.currentTarget as HTMLElement).scrollLeft)}>
         <div className="tl-inner" style={{ width: inner }} onClick={clickSeek}>
           <div className="tl-sections">
             {map.sections.map((s, i) => (
@@ -485,37 +543,19 @@ function Timeline({ map, shots, time, sel, flagged, latest, onSeek, onSelect }: 
           </div>
           <canvas className="tl-wave" ref={wave} />
           <div className="tl-lyrics">
-            {map.lyrics.filter((l) => l.start != null).map((l, i) => (
+            {map.lyrics.filter((l) => l.start != null && x(l.end ?? l.start!) >= left - 200 && x(l.start!) <= left + width + 200).map((l, i) => (
               <div key={i} className="tl-lyric" title={l.text} style={{ left: x(l.start!), width: Math.max(18, x((l.end ?? l.start!) - l.start!)) }}>{l.text}</div>
             ))}
           </div>
           <div className="tl-shots">
-            {shots.map((s) => (
-              <div key={s.id} className={`shot-card ${sel?.kind === "shot" && sel.id === s.id ? "sel" : ""} ${s.flags?.length ? "flagged" : ""}`}
-                   style={{ left: x(s.start) + 1, width: Math.max(8, x(s.end - s.start) - 3) }}
-                   title={`${s.id} · ${s.framing}`}
-                   onClick={(e) => { e.stopPropagation(); onSelect({ kind: "shot", id: s.id }); }}>
-                <div className="id num">{s.id.slice(1)}</div>
-                <div className="fr">{s.framing}</div>
-                <div className="st"><CardState job={latest.get(s.id)} flagged={!!s.flags?.length} /></div>
-              </div>
-            ))}
+            <StoryCards dir={dir} shots={board} pps={pps} view={[left, left + width]} selected={sel?.kind === "shot" ? sel.id : null}
+                        thumbs={thumbs} want={want} onOpen={onOpen} onSelect={(id) => onSelect({ kind: "shot", id })} />
           </div>
           <div className="playhead" style={{ left: x(time) }} />
         </div>
       </div>
     </section>
   );
-}
-
-function CardState({ job, flagged }: { job?: Job; flagged: boolean }) {
-  if (needsAttention(job)) return <span style={{ color: "var(--warning)" }}><I.Alert size={10} /> Needs review</span>;
-  if (job?.state === "ready") return <span style={{ color: "var(--success)" }}><I.Check size={10} /> Ready</span>;
-  if (job && ACTIVE_STATES.includes(job.state)) return <span style={{ color: "var(--signal-bright)" }}><span className="spin sm" /> {job.state === "queued" ? "Queued" : "Rendering"}</span>;
-  if (job?.state === "failed") return <span style={{ color: "var(--error)" }}><I.Alert size={10} /> Failed</span>;
-  if (job?.state === "uncertain") return <span style={{ color: "var(--warning)" }}><I.Alert size={10} /> Check</span>;
-  if (flagged) return <><I.Alert size={10} /> Review</>;
-  return <><I.Circle size={10} /> Planned</>;
 }
 
 const ASPECTS = [

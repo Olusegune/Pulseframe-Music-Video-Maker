@@ -1,0 +1,335 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { api, errorText, fmtTime, type Board, type BoardShot, type Job, type Library, type RefItem, type RefKind, type ShotStatus, type Version } from "./api";
+import * as I from "./icons";
+
+/**
+ * Storyboard data for the timeline: status, thumbnail source and versions per shot, plus the reference library.
+ * Reloaded when jobs change; thumbnails are made on demand (only for visible cards) and cached on disk.
+ */
+export function useBoard(dir: string, jobs: Job[]) {
+  const [board, setBoard] = useState<Board | null>(null);
+  const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
+  const pending = useRef(new Set<string>());
+  const reload = useCallback(() => api.storyboard(dir).then(setBoard).catch(() => {}), [dir]);
+  const sig = jobs.map((j) => `${j.id}:${j.state}`).join(",");
+  useEffect(() => { const t = setTimeout(reload, 300); return () => clearTimeout(t); }, [reload, sig]);
+  const want = useCallback((srcs: string[]) => {
+    const need = srcs.filter((s) => !(s in thumbs) && !pending.current.has(s));
+    if (!need.length) return;
+    need.forEach((s) => pending.current.add(s));
+    api.thumbs(dir, need).then((r) => setThumbs((t) => ({ ...t, ...r })))
+      .catch(() => setThumbs((t) => ({ ...t, ...Object.fromEntries(need.map((s) => [s, null])) })))
+      .finally(() => need.forEach((s) => pending.current.delete(s)));
+  }, [dir, thumbs]);
+  return { board, reload, thumbs, want };
+}
+
+export const STATUS: Record<ShotStatus, { label: string; cls: string }> = {
+  planned: { label: "Planned", cls: "planned" }, queued: { label: "Queued", cls: "gen" }, generating: { label: "Generating", cls: "gen" },
+  ready: { label: "Ready", cls: "ready" }, failed: { label: "Failed", cls: "failed" }, needs_review: { label: "Needs review", cls: "review" },
+  locked: { label: "Locked", cls: "locked" },
+};
+
+export function StatusChip({ s }: { s: ShotStatus }) {
+  const m = STATUS[s];
+  const icon = s === "ready" ? <I.Check size={11} /> : s === "locked" ? <I.Lock size={11} /> : s === "failed" || s === "needs_review" ?
+    <I.Alert size={11} /> : s === "planned" ? <I.Circle size={11} /> : <span className="spin sm" />;
+  return <span className={`chip ${m.cls}`}>{icon} {m.label}</span>;
+}
+
+const media = (dir: string, rel: string) => api.mediaUrl(`${dir}/${rel}`);
+const isVideo = (p?: string | null) => !!p && /\.(mp4|mov|webm|mkv|m4v)$/i.test(p);
+
+/** Shot cards on the timeline: real thumbnails, status, hover preview, double-click to open. Only visible cards are drawn. */
+export function StoryCards({ dir, shots, pps, view, selected, thumbs, want, onSelect, onOpen }: {
+  dir: string; shots: BoardShot[]; pps: number; view: [number, number]; selected: string | null;
+  thumbs: Record<string, string | null>; want: (srcs: string[]) => void;
+  onSelect: (id: string) => void; onOpen: (id: string) => void;
+}) {
+  const [hover, setHover] = useState<{ id: string; x: number; top: number } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const visible = shots.filter((s) => s.end * pps >= view[0] - 200 && s.start * pps <= view[1] + 200);
+  const srcs = visible.map((s) => s.thumb_src).filter((s): s is string => !!s);
+  useEffect(() => { want(srcs); }, [srcs.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hovered = hover && shots.find((s) => s.id === hover.id);
+  return (
+    <>
+      {visible.map((s) => {
+        const t = s.thumb_src ? thumbs[s.thumb_src] : null;
+        const w = Math.max(8, (s.end - s.start) * pps - 3);
+        return (
+          <div key={s.id} className={`shot-card story ${selected === s.id ? "sel" : ""} st-${s.status}`}
+               style={{ left: s.start * pps + 1, width: w, backgroundImage: t ? `url("${media(dir, t)}")` : undefined }}
+               title={`${s.id} · ${s.framing ?? ""}`}
+               onClick={(e) => { e.stopPropagation(); onSelect(s.id); }}
+               onDoubleClick={(e) => { e.stopPropagation(); onOpen(s.id); }}
+               onMouseEnter={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                 window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setHover({ id: s.id, x: r.left, top: r.top }), 450); }}
+               onMouseLeave={() => { window.clearTimeout(timer.current); setHover(null); }}>
+            {!t && <div className="ph">{w > 70 ? (s.thumb_source === "placeholder" ? "No image yet" : "…") : ""}</div>}
+            <div className="card-top"><span className="id num">{s.id.slice(1)}</span>
+              {s.versions.length > 1 && w > 70 && <span className="vers num">v{s.versions.length}</span>}</div>
+            {w > 54 && <div className="card-bot"><i className={`dot-st ${STATUS[s.status].cls}`} />{w > 90 && STATUS[s.status].label}</div>}
+          </div>
+        );
+      })}
+      {hovered && <HoverPreview dir={dir} shot={hovered} x={hover!.x} top={hover!.top} thumb={hovered.thumb_src ? thumbs[hovered.thumb_src] : null} />}
+    </>
+  );
+}
+
+function HoverPreview({ dir, shot, x, top, thumb }: { dir: string; shot: BoardShot; x: number; top: number; thumb?: string | null }) {
+  const left = Math.min(Math.max(8, x), window.innerWidth - 340);
+  return (
+    <div className="hover-preview glass" style={{ left, bottom: window.innerHeight - top + 8, position: "fixed" }}>
+      {shot.preview && isVideo(shot.preview) ? <video src={media(dir, shot.preview)} autoPlay muted loop playsInline /> :
+        thumb ? <img src={media(dir, thumb)} alt="" /> : <div className="ph big">No image yet</div>}
+      <div className="hp-meta"><b className="num">{shot.id}</b> <StatusChip s={shot.status} />
+        <span className="num dim">{(shot.end - shot.start).toFixed(1)}s · {shot.thumb_source}</span></div>
+      <div className="hp-beat">{shot.beat}</div>
+      <div className="dim" style={{ fontSize: 11 }}>Double-click to open</div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- shot viewer
+
+/** Every version of a shot, side by side with the one in use. Approve, lock, retry; references for this shot. */
+export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerate }: {
+  dir: string; shot: BoardShot; library: Library; onClose: () => void; onChanged: () => void; onRegenerate: () => void;
+}) {
+  const takes = shot.versions.filter((v) => v.kind !== "image");
+  const [pick, setPick] = useState<string | null>(shot.approved ?? takes.filter((v) => v.state === "ready").slice(-1)[0]?.id ?? takes.slice(-1)[0]?.id ?? null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const v = takes.find((t) => t.id === pick) ?? null;
+  const act = async (f: () => Promise<unknown>) => {
+    setBusy(true); setErr("");
+    try { await f(); onChanged(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  const shotAssign = library.assign.shots[shot.id] ?? {};
+  const onIds = new Set(shot.references.map((r) => r.id));
+  const toggle = (id: string, on: boolean) => act(() => api.library(dir, "assign", { scope: "shot", key: shot.id, id, on }));
+  const inherit = (id: string) => act(() => api.library(dir, "reset", { scope: "shot", key: shot.id, id }));
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="sheet glass viewer-sheet" role="dialog" aria-label={`Shot ${shot.id}`} onClick={(e) => e.stopPropagation()}>
+        <div className="vs-head">
+          <h2 className="num">Shot {shot.id}</h2><StatusChip s={shot.status} />
+          <span className="dim num">{fmtTime(shot.start)} → {fmtTime(shot.end)} · {(shot.end - shot.start).toFixed(1)}s</span>
+          <div style={{ flex: 1 }} />
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button>
+        </div>
+        <div className="vs-body">
+          <div className="vs-main">
+            <div className="vs-media">
+              {v?.output && isVideo(v.output) ? <video key={v.id} src={media(dir, v.output)} controls autoPlay muted loop playsInline /> :
+                shot.keyframe ? <img src={media(dir, shot.keyframe)} alt="Keyframe" /> :
+                  <div className="ph big">{v ? stateText(v) : "Nothing rendered yet"}</div>}
+            </div>
+            {v && <div className="vs-take">
+              <b>Version {v.n}</b> · {v.provider} · <span className="num">{v.model}</span>
+              {v.cost != null && <> · <span className="num">{v.cost} {v.cost_unit === "credits" ? "credits" : "USD"}</span></>}
+              {v.approved && <span className="chip ready" style={{ marginLeft: 8 }}><I.Check size={11} /> In the video</span>}
+              {v.error && <div className="error-text" style={{ marginTop: 6 }}>{v.error}</div>}
+            </div>}
+            <div className="vs-actions">
+              {v && v.state === "ready" && !v.approved && <button className="btn primary" disabled={busy || shot.locked}
+                onClick={() => act(() => api.library(dir, "approve", { shot: shot.id, job: v.id }))}>Use this version</button>}
+              {v && (v.state === "failed" || v.state === "uncertain") &&
+                <button className="btn" disabled={busy} onClick={() => act(() => api.resolveJob(dir, v.id, "retry"))}>Retry</button>}
+              <button className="btn" disabled={busy || shot.locked} onClick={onRegenerate}
+                      title="Opens the render panel. The version in use stays until you choose a new one.">Regenerate…</button>
+              <button className="btn ghost" disabled={busy} onClick={() => act(() => api.library(dir, "lock", { shot: shot.id, on: !shot.locked }))}>
+                <I.Lock size={13} /> {shot.locked ? "Unlock" : "Lock"}</button>
+            </div>
+            {shot.locked && <p className="dim">Locked: this shot won't be re-rendered and its version can't change until you unlock it.</p>}
+            {err && <div className="error-text">{err}</div>}
+          </div>
+          <div className="vs-side">
+            <h4>Versions ({takes.length})</h4>
+            {takes.length === 0 && <p className="dim">No renders yet. Regenerate to make the first one.</p>}
+            <div className="vs-versions">
+              {[...takes].reverse().map((t) => (
+                <button key={t.id} className={`vs-ver ${pick === t.id ? "on" : ""}`} onClick={() => setPick(t.id)}>
+                  <span className="num">v{t.n}</span>
+                  <span className="vv-model">{t.model.split("/").slice(-2).join("/")}</span>
+                  {t.approved ? <span className="chip ready"><I.Check size={10} /> In use</span> : <span className={`chip ${verCls(t)}`}>{stateText(t)}</span>}
+                </button>
+              ))}
+            </div>
+            <h4 style={{ marginTop: 16 }}>References for this shot</h4>
+            <p className="dim" style={{ marginBottom: 6 }}>From the library. Changes here only affect this shot.</p>
+            <ul className="vs-refs">
+              {library.items.map((it) => {
+                const on = onIds.has(it.id);
+                const local = (shotAssign.add ?? []).includes(it.id) || (shotAssign.remove ?? []).includes(it.id);
+                const from = shot.references.find((r) => r.id === it.id)?.from;
+                return (
+                  <li key={it.id} className={on ? "on" : ""}>
+                    <label><input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggle(it.id, e.target.checked)} />
+                      <span className="k-kind">{KIND_LABEL[it.kind]}</span> {it.name}</label>
+                    <span className="dim">{local ? <button className="link" onClick={() => inherit(it.id)}>reset</button> : from ?? ""}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const stateText = (v: Version) => ({ ready: "Ready", failed: "Failed", uncertain: "Check", queued: "Queued", submitting: "Sending",
+  submitted: "Generating", dismissed: "Dismissed" } as Record<string, string>)[v.state] ?? v.state;
+const verCls = (v: Version) => v.state === "ready" ? "planned" : v.state === "failed" ? "failed" : v.state === "uncertain" ? "review" : "gen";
+
+// ---------------------------------------------------------------- library
+
+export const KIND_LABEL: Record<RefKind, string> = {
+  character: "Character", set: "Set", prop: "Prop", wardrobe: "Wardrobe", lighting: "Lighting", style: "Style",
+  video: "Motion", audio: "Audio",
+};
+const KIND_HINT: Record<RefKind, string> = {
+  character: "Joins every shot the character performs in.", set: "A location. Assign it to the scenes that happen there.",
+  prop: "An object that must look the same every time.", wardrobe: "Outfits and costume details.",
+  lighting: "Mood and lighting to match.", style: "Art direction or colour reference.",
+  video: "A clip whose motion or camera move to follow (models that accept video).",
+  audio: "Sound to follow (models that accept reference audio).",
+};
+const KINDS = Object.keys(KIND_LABEL) as RefKind[];
+const MEDIA_EXT = ["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"];
+
+/** Characters, sets, props, wardrobe, lighting, style, motion and audio references; project-wide or per scene. */
+export function LibrarySheet({ dir, scenes, onClose, onChanged }: {
+  dir: string; scenes: { number: number; heading: string }[]; onClose: () => void; onChanged: () => void;
+}) {
+  const [lib, setLib] = useState<Library | null>(null);
+  const [draft, setDraft] = useState<{ kind: RefKind; name: string; files: string[]; notes: string; id?: string } | null>(null);
+  const [err, setErr] = useState("");
+  const [over, setOver] = useState(false);
+  const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
+  const load = useCallback(() => api.library<Library>(dir, "library").then(setLib).catch((e) => setErr(errorText(e))), [dir]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const srcs = (lib?.items ?? []).flatMap((i) => i.files.slice(0, 1)).filter((f) => !(f in thumbs) && !/\.(mp3|wav|m4a)$/i.test(f));
+    if (srcs.length) api.thumbs(dir, srcs).then((t) => setThumbs((o) => ({ ...o, ...t }))).catch(() => {});
+  }, [lib, dir]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const importFiles = useCallback(async (paths: string[]) => {
+    setErr("");
+    const got: string[] = [];
+    for (const p of paths) {
+      try { got.push((await api.importReference(dir, p)).ref.replace(/^project:/, "")); } catch (e) { setErr(errorText(e)); }
+    }
+    if (!got.length) return;
+    const first = got[0].split("/").pop()!.replace(/\.[^.]+$/, "");
+    const kind: RefKind = /\.(mp4|mov|webm|m4v)$/i.test(got[0]) ? "video" : /\.(mp3|wav|m4a)$/i.test(got[0]) ? "audio" : "prop";
+    setDraft((d) => d ? { ...d, files: [...d.files, ...got] } : { kind, name: first.replace(/[_-]+/g, " "), files: got, notes: "" });
+  }, [dir]);
+
+  useEffect(() => {
+    const un = getCurrentWebview().onDragDropEvent((e) => {
+      const p = e.payload;
+      if (p.type === "enter" || p.type === "over") setOver(true);
+      else if (p.type === "leave") setOver(false);
+      else if (p.type === "drop") { setOver(false); importFiles(p.paths.filter((f) => MEDIA_EXT.includes(f.split(".").pop()!.toLowerCase()))); }
+    });
+    return () => { un.then((f) => f()); };
+  }, [importFiles]);
+
+  const pick = async () => {
+    const f = await open({ multiple: true, filters: [{ name: "Images, video, audio", extensions: MEDIA_EXT }] });
+    if (f) importFiles(Array.isArray(f) ? f : [f]);
+  };
+  const save = async () => {
+    if (!draft) return;
+    try { setLib(await api.library<Library>(dir, "upsert", draft)); setDraft(null); onChanged(); } catch (e) { setErr(errorText(e)); }
+  };
+  const call = async (action: string, data: Record<string, unknown>) => {
+    try { setLib(await api.library<Library>(dir, action, data)); onChanged(); } catch (e) { setErr(errorText(e)); }
+  };
+  const sceneState = (id: string, n: number) => {
+    const c = lib?.assign.scenes[String(n)];
+    return c?.add?.includes(id) ? "on" : c?.remove?.includes(id) ? "off" : "inherit";
+  };
+  const cycleScene = (it: RefItem, n: number) => {
+    const s = sceneState(it.id, n);
+    const onProject = lib!.assign.project.includes(it.id);
+    // inherit -> the opposite of the project setting -> back to inherit
+    if (s === "inherit") call("assign", { scope: "scene", key: n, id: it.id, on: !onProject });
+    else call("reset", { scope: "scene", key: n, id: it.id });
+  };
+
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className={`sheet glass library-sheet ${over ? "drop" : ""}`} role="dialog" aria-label="Reference library" onClick={(e) => e.stopPropagation()}>
+        <div className="vs-head"><h2>Reference library</h2><div style={{ flex: 1 }} />
+          <button className="btn" onClick={pick}>Add files…</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
+        <p className="sub">Everything the models should match. Project-wide items reach every shot; turn them on or off per scene here,
+          or per shot from the shot viewer. Drop images, clips or audio anywhere on this sheet. When a model takes fewer references than a
+          shot has, characters go first, then wardrobe, sets, props, lighting and style.</p>
+        {draft && <div className="lib-draft">
+          <div className="lib-draft-files">{draft.files.map((f) => <span key={f} className="chip num">{f.split("/").pop()}</span>)}</div>
+          <div className="kv settings-kv">
+            <span className="k">Kind</span>
+            <select className="text-input" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as RefKind })}>
+              {KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select>
+            <span className="k">Name</span>
+            <input className="text-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                   placeholder={draft.kind === "character" ? "Exactly as named in the script" : "e.g. Night train platform"} />
+            <span className="k">Notes</span>
+            <input className="text-input" value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                   placeholder="Optional: what to match (sent with the reference)" />
+          </div>
+          <p className="dim">{KIND_HINT[draft.kind]}</p>
+          <div className="sheet-actions"><button className="btn ghost" onClick={() => setDraft(null)}>Cancel</button>
+            <button className="btn primary" onClick={save} disabled={!draft.name.trim()}>Save reference</button></div>
+        </div>}
+        {err && <div className="error-text">{err}</div>}
+        {!lib ? <div className="dim">Loading…</div> : KINDS.filter((k) => lib.items.some((i) => i.kind === k)).map((k) => (
+          <div key={k} className="lib-group">
+            <h4>{KIND_LABEL[k]}s</h4>
+            {lib.items.filter((i) => i.kind === k).map((it) => {
+              const t = thumbs[it.files[0]];
+              const onProject = lib.assign.project.includes(it.id);
+              return (
+                <div key={it.id} className="lib-item">
+                  <div className="lib-thumb" style={{ backgroundImage: t ? `url("${media(dir, t)}")` : undefined }}>
+                    {!t && <span>{/\.(mp3|wav|m4a)$/i.test(it.files[0] ?? "") ? "♪" : "—"}</span>}</div>
+                  <div className="lib-body">
+                    <div className="lib-name">{it.name} {it.files.length > 1 && <span className="dim num">· {it.files.length} files</span>}</div>
+                    {it.notes && <div className="dim">{it.notes}</div>}
+                    <div className="lib-scope">
+                      {it.kind === "character" && !it.sheet ? <span className="dim">Auto: shots where {it.name} performs</span> :
+                        <label><input type="checkbox" checked={onProject} onChange={(e) => call("assign", { scope: "project", id: it.id, on: e.target.checked })} /> Whole project</label>}
+                      {scenes.length > 0 && <span className="scene-chips"><span className="dim" title="Click a scene to override: on, off, or back to inherit">Scenes</span>{scenes.map((s) => {
+                        const st = sceneState(it.id, s.number);
+                        return <button key={s.number} className={`sc-chip ${st}`} title={`Scene ${s.number}: ${s.heading} — ${st === "inherit" ? "inherits" : st}`}
+                                       onClick={() => cycleScene(it, s.number)}>{s.number}</button>;
+                      })}</span>}
+                    </div>
+                  </div>
+                  <div className="lib-actions">
+                    <button className="btn ghost small" onClick={() => setDraft({ id: it.id, kind: it.kind, name: it.name, files: it.files, notes: it.notes ?? "" })}>Edit</button>
+                    <button className="btn ghost small" onClick={() => { if (confirm(`Remove “${it.name}” from the library? The file stays in the project folder.`)) call("delete", { id: it.id }); }}>Remove</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        {lib && lib.items.length === 0 && !draft && <p className="dim">No references yet. Add character images first: they matter most.</p>}
+      </div>
+    </div>
+  );
+}

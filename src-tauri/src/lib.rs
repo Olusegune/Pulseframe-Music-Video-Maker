@@ -689,6 +689,21 @@ async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -
     Ok(res)
 }
 
+/// Reference library, storyboard, versions and thumbnails (pulseframe_analysis.library). Nothing billable.
+#[tauri::command]
+async fn library(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
+    const ACTIONS: [&str; 10] = ["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset", "approve", "lock", "shot_refs"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown library action.".into());
+    }
+    project_dir(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let args = vec!["-m".to_string(), "pulseframe_analysis.library".into(), action, dir,
+                        "--data".into(), data.unwrap_or_else(|| json!({})).to_string()];
+        run_engine_result(&app, "library", &args, &[])
+    }).await.map_err(err)?
+}
+
 // ---------- save / save as / launch ----------
 
 /// Everything is written to disk as you work; Save confirms that and stamps the project.
@@ -1074,7 +1089,7 @@ pub fn run() {
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
-            creative_directions, write_treatment, director_command, undo_command
+            creative_directions, write_treatment, director_command, undo_command, library
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -58,7 +58,8 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 ## 4. The Studio at a glance
 
 - **Viewer** (centre): the current shot at your project's frame, with the lyric as a subtitle. Rendered takes play in sync with the song.
-- **Timeline** (bottom): song sections in gold, waveform, lyrics and shot cards. Click a shot to select it; click anywhere to jump there. `Space` plays and pauses.
+- **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
+- **Library** (left rail): your reference library. See *References* below.
 - **Inspector** (right): what you selected. Nothing selected shows the project: tempo, sections, story, cast, **Frame & quality** and **Look**.
 - **Simple / Director Mode** (top): Simple shows only what you need. Director Mode reveals every control.
 
@@ -94,6 +95,19 @@ The recommended loop for each shot:
 3. **Lip-sync (for singing close-ups).** On a finished take, click **Lip-sync this take…** to re-sync the mouth to the isolated vocal.
 
 To render many shots at once, use **Render N shots** in the top bar (price shown before anything is sent).
+
+### Versions: nothing you like is ever replaced
+
+Every render of a shot is kept as a numbered **version**. Double-click a shot to open the viewer: play any version, see its model, cost and any error, and click **Use this version** to put it in the video. Until you choose, the video uses the newest finished version. Once you've chosen, a new render is added as another version (the shot shows **Needs review**), but the one in the video stays until you choose again. **Lock** a shot when it's final: it won't be re-rendered and its version can't change until you unlock it. Export always uses the version in use.
+
+### References
+
+Open **Library** on the left rail. Add images, clips or audio (drop them on the sheet or click **Add files…**) and say what each is: character, set, prop, wardrobe, lighting, style, motion (video) or audio.
+
+- **Characters** join every shot they perform in automatically. Name them exactly as in your script.
+- Everything else starts **project-wide**. Click a scene number to override it for that scene (click again to go back to inheriting). In the shot viewer, tick or untick references for just that shot; **reset** returns it to the scene's setting.
+- Models accept different numbers of references. PULSEFRAME sends the most important first (characters, wardrobe, sets, props, lighting, style). In Director Mode the render panel lists exactly what will be sent and anything the chosen model can't take.
+- The older **Materials** checklist still works; what you add there appears in the library too.
 
 Renders keep going if you close the app. When you reopen the project, PULSEFRAME reconnects to them. A shot is never sent twice by accident: if the app closed while a shot was being sent, it's marked **Check needed** and you decide.
 

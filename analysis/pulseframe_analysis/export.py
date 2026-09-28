@@ -91,11 +91,13 @@ def build(d: str, preset_key: str) -> dict:
     if not song_map or not plan:
         raise SystemExit("This project needs a song map and a shot plan before it can be exported.")
     jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
+    from .library import chosen_take, shot_state
+    state = shot_state(d)  # the approved take per shot; otherwise the latest finished take
     takes: dict[str, dict] = {}
-    for j in jobs:  # latest finished take per shot of the current plan
-        if j["plan"] == plan_name and j["state"] == "ready" and j.get("output"):
-            if j["shot_id"] not in takes or j["created"] >= takes[j["shot_id"]]["created"]:
-                takes[j["shot_id"]] = j
+    for sid in {j["shot_id"] for j in jobs}:
+        t = chosen_take(d, sid, plan_name, jobs, state)
+        if t:
+            takes[sid] = t
 
     duration = song_map["duration"]
     total_frames = round(duration * FPS)

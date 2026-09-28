@@ -61,6 +61,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [keyframeRef, setKeyframeRef] = useState<string | null>(null);
   const [lipFor, setLipFor] = useState<Job | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
+  const [sentRefs, setSentRefs] = useState<{ label: string; media: string }[]>([]);
+  const [droppedRefs, setDroppedRefs] = useState<string[]>([]);
   const lipProvider = keys.fal ? "fal" : "kie";
   const lipsync = async () => {
     const src = lipFor!;
@@ -84,7 +86,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     let live = true;
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
-      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []); })
+      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
+        setSentRefs(r.references ?? []); setDroppedRefs(r.dropped_references ?? []); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
     return () => { live = false; };
@@ -124,12 +127,18 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
             <I.Check size={14} /> Starts from your approved keyframe.</div>}
           {singing && <div className="lip-note"><I.Note size={14} /> {lipSync ? `Lip-sync: ${singing.performer} sings “${singing.lyrics.join(" / ")}” to the song slice under this shot.`
             : `${singing.performer} sings here, but this model can't take reference audio, so lip-sync is off.`}</div>}
+          <div className="render-refs">
+            <b>References sent:</b> {sentRefs.length ? sentRefs.map((r) => r.label.split(" — ")[0].split(":")[0]).join(" · ") : "none"}
+            {droppedRefs.length > 0 && <div className="dropped">This model takes fewer references; not sent: {droppedRefs.join(" · ")}</div>}
+          </div>
           {manifest && <ModelInputs dir={dir} manifest={manifest} auto={auto} pins={pins} setPins={setPins} />}
           <button className="btn ghost small" onClick={() => setShowRaw((v) => !v)}>{showRaw ? "Hide" : "Show"} exact request</button>
           {showRaw && <pre className="raw">{JSON.stringify(auto, null, 1)}</pre>}
         </>
       )}
 
+      {history.some((j) => j.state === "ready") && <p className="dim" style={{ fontSize: 12 }}>
+        A new render is added as another version. The version in the video stays until you choose the new one (double-click the shot on the timeline).</p>}
       {problems.length > 0 && <div className="problems" role="alert">
         <b>This model can't render this shot yet</b>
         <ul>{problems.map((p) => <li key={p}>{p.split(":")[0]}</li>)}</ul>
