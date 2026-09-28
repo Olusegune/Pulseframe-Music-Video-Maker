@@ -39,7 +39,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const [budget, setBudget] = useState<BudgetStatus | null>(null);
   const [provider, setProvider] = useState<"fal" | "kie">("kie");
   const [family, setFamily] = useState<keyof typeof VIDEO_MODELS>("wan");
-  const [gate, setGate] = useState<null | { step: StepId; shots: string[]; est: Estimate | null; kind: "image" | "video" }>(null);
+  const [gate, setGate] = useState<null | { step: StepId; shots: string[]; est: Estimate | null; kind: "image" | "video"; provider: "fal" | "kie"; pricing?: boolean }>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [concepts, setConcepts] = useState<Concept[]>(initial.concepts?.concepts ?? []);
@@ -119,12 +119,9 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
       else if (id === "keyframes" || id === "video" || id === "fix") {
         const ids = id === "keyframes" ? needKf : id === "video" ? needVideo : flagged;
         const kind = id === "keyframes" ? "image" : "video";
-        const model = kind === "image" ? IMAGE_MODELS[provider] : VIDEO_MODELS[family][provider]!;
         setBusy("Pricing…");
-        const est = await api.renderEstimate(dir, ids, provider, model, kind).catch(() => null);
-        const need: Record<string, number> = provider === "fal" ? { fal: est?.usd ?? est?.usd_known ?? 0 } : { kie: est?.kie_credits_est ?? 0 };
-        setBudget(await api.budget(dir, need));
-        setGate({ step: id, shots: ids, est, kind }); setBusy(""); return;
+        await priceGate({ step: id, shots: ids, est: null, kind, provider }, provider);
+        setBusy(""); return;
       }
       else if (id === "approve") { setBusy("Approving the best keyframes…"); await api.library(dir, "approve_keyframes", {}); }
       else if (id === "export") {
@@ -139,9 +136,21 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   }, [dir, concepts.length, p, needKf, needVideo, flagged, provider, family, refresh, onReload]);
   const [doneFile, setDoneFile] = useState("");
 
+  /** Price a gate for one provider (and check it against that provider's balance). Switching provider re-prices. */
+  const priceGate = async (g: NonNullable<typeof gate>, prov: "fal" | "kie") => {
+    setGate({ ...g, provider: prov, est: null, pricing: true });
+    const model = g.kind === "image" ? IMAGE_MODELS[prov] : VIDEO_MODELS[family][prov]!;
+    const est = await api.renderEstimate(dir, g.shots, prov, model, g.kind).catch(() => null);
+    const need: Record<string, number> = prov === "fal" ? { fal: est?.usd ?? est?.usd_known ?? 0 } : { kie: est?.kie_credits_est ?? 0 };
+    const b = await api.budget(dir, need).catch(() => null);
+    if (b) setBudget(b);
+    setGate({ ...g, provider: prov, est, pricing: false });
+  };
+
   const confirmGate = async () => {
     if (!gate) return;
     const g = gate; setGate(null); setBusy("Sending…"); setError("");
+    const provider = g.provider;
     try {
       const model = g.kind === "image" ? IMAGE_MODELS[provider] : VIDEO_MODELS[family][provider]!;
       if (g.step === "fix") {
@@ -189,7 +198,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   };
 
   const spent = budget?.spent;
-  const fit = gate ? budget?.fits[provider] : null;
+  const fit = gate && !gate.pricing ? budget?.fits[gate.provider] : null;
   return (
     <div className="overlay" onClick={() => !busy && onClose()}>
       <div className="sheet glass autopilot" role="dialog" aria-label="Autopilot" onClick={(e) => e.stopPropagation()}>
@@ -201,11 +210,13 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
 
         <div className="ap-balances">
           {(["fal", "kie"] as const).map((pv) => { const b = budget?.balances[pv]; return (
-            <button key={pv} className={`ap-bal ${provider === pv ? "on" : ""}`} onClick={() => setProvider(pv)} disabled={!!gate}>
+            <button key={pv} className={`ap-bal ${(gate?.provider ?? provider) === pv ? "on" : ""}`} disabled={!!gate?.pricing}
+                    onClick={() => { setProvider(pv); if (gate) priceGate(gate, pv); }}>
               <b>{PROVIDER_NAME[pv]}</b>
               <span className={b?.known && (b.amount ?? 0) <= 0 ? "neg" : ""}>{!b ? "…" : !b.known ? "balance unknown" : b.unit === "usd" ? `$${b.amount?.toFixed(2)}` : `${Math.round(b.amount ?? 0).toLocaleString()} credits ≈ $${b.usd}`}</span>
             </button>); })}
-          <select className="text-input ap-model" value={family} onChange={(e) => setFamily(e.target.value as keyof typeof VIDEO_MODELS)} aria-label="Video model" disabled={!!gate}>
+          <select className="text-input ap-model" value={family} aria-label="Video model" disabled={!!gate?.pricing}
+                  onChange={(e) => { setFamily(e.target.value as keyof typeof VIDEO_MODELS); if (gate?.kind === "video") setTimeout(() => priceGate(gate, gate.provider)); }}>
             {Object.entries(VIDEO_MODELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </div>
@@ -234,12 +245,12 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
                   {gate?.step === s.id && (
                     <div className="ap-gate">
                       <div><b>{s.id === "keyframes" ? `Make ${gate.shots.length} keyframes` : s.id === "fix" ? `Fix ${gate.shots.length} flagged shots` : `Render ${gate.shots.length} shots`}</b>
-                        {" "}on {PROVIDER_NAME[provider]} · {gate.kind === "image" ? "Nano Banana" : VIDEO_MODELS[family].label.split(" ·")[0]}</div>
-                      <div className="ap-price">{gate.est?.usd != null ? `≈ $${gate.est.usd.toFixed(2)}` : gate.est?.kie_credits_est ? `≈ ${gate.est.kie_credits_est.toLocaleString()} Kie credits (≈ $${(gate.est.kie_credits_est * 0.005).toFixed(2)})` : "Price shown after rendering"}
+                        {" "}on {PROVIDER_NAME[gate.provider]} · {gate.kind === "image" ? "Nano Banana" : VIDEO_MODELS[family].label.split(" ·")[0]}</div>
+                      <div className="ap-price">{gate.pricing ? "Pricing…" : gate.est?.usd != null ? `≈ $${gate.est.usd.toFixed(2)}` : gate.est?.kie_credits_est ? `≈ ${gate.est.kie_credits_est.toLocaleString()} Kie credits (≈ $${(gate.est.kie_credits_est * 0.005).toFixed(2)})` : "Price shown after rendering"}
                         {gate.kind === "image" && <span className="dim"> · keyframes that fail the check are re-made once (a few cents more)</span>}</div>
                       {fit && fit.fits === false && <div className="error-text">{fit.reason ?? `Not enough balance (short by ${fit.short}). Top up or choose the other provider above.`}</div>}
                       <div className="wiz-row" style={{ marginTop: 8 }}>
-                        <button className="btn primary" onClick={confirmGate} disabled={fit?.fits === false}>Go · {PROVIDER_NAME[provider]}</button>
+                        <button className="btn primary" onClick={confirmGate} disabled={fit?.fits === false || !!gate.pricing}>Go · {PROVIDER_NAME[gate.provider]}</button>
                         <button className="btn ghost" onClick={() => { setGate(null); setRunning(false); }}>Not now</button>
                         {s.id === "fix" && <button className="btn ghost" onClick={() => { setGate(null); markSkipFix(dir); setRunning(true); refresh(); }}>Skip fixes</button>}
                       </div></div>)}
