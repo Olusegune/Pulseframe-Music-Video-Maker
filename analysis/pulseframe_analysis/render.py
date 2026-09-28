@@ -45,6 +45,33 @@ AUTO_IMAGE = {
 }
 
 
+def _fal_headers() -> dict:
+    """Authenticated catalog/schema reads get far higher rate limits than anonymous ones."""
+    key = os.environ.get("FAL_KEY")
+    return {**UA, **({"Authorization": f"Key {key}"} if key else {})}
+
+
+def http_get(url: str, *, params=None, headers=None, timeout: int = 30, attempts: int = 4) -> requests.Response:
+    """GET for metadata and status only (never for billable submits): retries rate limits and
+    transient server errors with backoff, honouring Retry-After."""
+    last = None
+    for i in range(attempts):
+        try:
+            r = requests.get(url, params=params, headers=headers or UA, timeout=timeout)
+        except (requests.ConnectionError, requests.Timeout) as e:
+            last = e
+            time.sleep(min(8, 1.5 * (2 ** i)))
+            continue
+        if r.status_code in (429, 500, 502, 503, 504) and i < attempts - 1:
+            wait = r.headers.get("Retry-After")
+            time.sleep(min(20, float(wait)) if wait and wait.replace(".", "", 1).isdigit() else min(8, 1.5 * (2 ** i)))
+            continue
+        return r
+    if last:
+        raise last
+    return r
+
+
 def emit(**kw) -> None:
     print(json.dumps(kw, ensure_ascii=False), flush=True)
 
@@ -95,11 +122,15 @@ def _field(spec: dict, name: str, raw: dict, required: set) -> dict:
 
 def _finish(provider: str, model: str, title: str, category: str, fields: list[dict]) -> dict:
     roles = {}
-    names = {f["name"] for f in fields}
+    names = {f["name"].strip(): f["name"] for f in fields}
     for role, cands in ROLE_NAMES.items():
-        hit = next((c for c in cands if c in names), None)
+        hit = next((names[c] for c in cands if c in names), None)
         if hit:
             roles[role] = hit
+    types = {f["name"]: f.get("type") for f in fields}
+    for r in ("src_video", "src_audio", "ref_audio", "first_frame", "last_frame"):
+        if r in roles and types.get(roles[r]) not in ("string", "array"):
+            roles.pop(r)
     if "first_frame" in roles and roles["first_frame"] == roles.get("ref_images"):
         roles.pop("first_frame")
     text = " ".join(f["description"] for f in fields)
@@ -109,8 +140,8 @@ def _finish(provider: str, model: str, title: str, category: str, fields: list[d
 
 
 def fal_manifest(model: str) -> dict:
-    r = requests.get("https://api.fal.ai/v1/models", params={"endpoint_id": model, "expand": "openapi-3.0"},
-                     headers=UA, timeout=30)
+    r = http_get("https://api.fal.ai/v1/models", params={"endpoint_id": model, "expand": "openapi-3.0"},
+                 headers=_fal_headers())
     r.raise_for_status()
     items = r.json().get("models") or []
     m = next((x for x in items if x.get("endpoint_id") == model), None)
@@ -126,7 +157,7 @@ def fal_manifest(model: str) -> dict:
 
 
 def _kie_index() -> list[dict]:
-    t = requests.get("https://docs.kie.ai/llms.txt", headers=UA, timeout=30).text
+    t = http_get("https://docs.kie.ai/llms.txt").text
     out = []
     for line in t.splitlines():
         m = re.match(r"- (Video|Image)\s+Models > ([^\[]+)\[([^\]]+)\]\((https://docs\.kie\.ai/market/[^)]+\.md)\)", line)
@@ -146,11 +177,26 @@ def kie_manifest(model: str, doc: str | None = None) -> dict:
                         or model.replace("/", "-") in e["doc"]), None)
         if not doc:
             raise SystemExit(f"Kie model not found: {model}")
-    md = requests.get(doc, headers=UA, timeout=30).text
-    spec = yaml.safe_load(re.search(r"```yaml\n(.*?)```", md, re.S).group(1))
-    body = spec["paths"]["/api/v1/jobs/createTask"]["post"]["requestBody"]["content"]["application/json"]["schema"]
-    model_id = (body["properties"]["model"].get("enum") or [model])[0]
-    inp = body["properties"]["input"]
+    md = http_get(doc).text
+    blocks = re.findall(r"```ya?ml\n(.*?)```", md, re.S)
+    body = None
+    for blk in blocks:
+        try:
+            spec = yaml.safe_load(blk)
+        except yaml.YAMLError:
+            continue
+        for path, ops in (spec.get("paths") or {}).items():
+            op = (ops or {}).get("post") or {}
+            sch = (((op.get("requestBody") or {}).get("content") or {}).get("application/json") or {}).get("schema")
+            if sch and "input" in (_resolve(spec, sch).get("properties") or {}):
+                body = _resolve(spec, sch)
+                break
+        if body:
+            break
+    if not body:
+        raise SystemExit(f"Kie hasn't published a readable input schema for {model} yet.")
+    model_id = (_resolve(spec, body["properties"].get("model") or {}).get("enum") or [model])[0]
+    inp = _resolve(spec, body["properties"]["input"])
     req = set(inp.get("required", []))
     fields = [_field(spec, k, v, req) for k, v in inp.get("properties", {}).items()]
     title = md.splitlines()[0].lstrip("# ").strip()
@@ -219,7 +265,20 @@ FAL_CATEGORIES = {"video": ("image-to-video", "text-to-video", "video-to-video")
 
 
 def catalog(provider: str, kind: str = "video") -> list[dict]:
-    """Models a user can pick in Director Mode (kind: video | image | lipsync)."""
+    """Models a user can pick in Director Mode (kind: video | image | lipsync). Cached for a day."""
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    path = os.path.join(CACHE_DIR, f"catalog__{provider}__{kind}.json")
+    if os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    out = _catalog(provider, kind)
+    if out:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(out, f)
+    return out
+
+
+def _catalog(provider: str, kind: str = "video") -> list[dict]:
     if provider == "google":
         return [{"provider": "google", "model": m, "category": k, "title": google_manifest(m)["title"]}
                 for m, k in GOOGLE_MODELS if k == kind]
@@ -231,7 +290,7 @@ def catalog(provider: str, kind: str = "video") -> list[dict]:
                 params = {"category": cat, "limit": 100, "status": "active"}
                 if cursor:
                     params["cursor"] = cursor
-                r = requests.get("https://api.fal.ai/v1/models", params=params, headers=UA, timeout=30).json()
+                r = http_get("https://api.fal.ai/v1/models", params=params, headers=_fal_headers()).json()
                 for m in r.get("models", []):
                     if m["endpoint_id"] not in seen:
                         seen.add(m["endpoint_id"])
@@ -293,7 +352,7 @@ def _duration_value(field: dict, need: float):
     """Smallest allowed duration >= shot length + a short handle for trimming on the beat."""
     want = need + 0.5
     if field.get("enum"):
-        nums = sorted(float(e) for e in field["enum"] if re.match(r"^\d+(\.\d+)?s?$", str(e).rstrip("s")))
+        nums = sorted(float(str(e).rstrip("s")) for e in field["enum"] if re.match(r"^\d+(\.\d+)?$", str(e).rstrip("s")))
         pick = next((n for n in nums if n >= want), nums[-1] if nums else None)
         if pick is None:
             return field.get("default")
@@ -372,6 +431,59 @@ def _pick_quality(field: dict, tier: str):
         return ranked[-1]
     want = 1080 if tier == "high" else 720
     return min(ranked, key=lambda o: (abs(height(o) - want), -height(o)))
+
+
+class RequestProblem(Exception):
+    """The request can't be sent as-is (caught before any billable call)."""
+
+
+MEDIA_NAME = re.compile(r"(image|video|audio|frame|mask|reference|url)", re.I)
+
+
+def fill_required(man: dict, payload: dict, refs: list[dict]) -> dict:
+    """Satisfy required inputs the Shot Contract doesn't cover: model defaults / first allowed value for
+    settings, and the approved keyframe or a character image for a required still image."""
+    images = [r["url"] for r in refs]
+    for f in man["inputs"]:
+        name = f["name"]
+        if not f.get("required") or payload.get(name) not in (None, "", []):
+            continue
+        n = f"{name} {f.get('description', '')}".lower()
+        if f["type"] == "boolean":
+            payload[name] = f["default"] if isinstance(f.get("default"), bool) else False
+        elif f.get("enum"):
+            payload[name] = f["default"] if f.get("default") in f["enum"] else f["enum"][0]
+        elif f.get("default") not in (None, ""):
+            payload[name] = f["default"]
+        elif MEDIA_NAME.search(name) and "image" in n and "video" not in name.lower() and images:
+            payload[name] = images if f["type"] == "array" else images[0]
+    return payload
+
+
+def validate_request(man: dict, payload: dict) -> list[str]:
+    """Problems that would make the provider reject the request. Empty list = OK to send."""
+    problems = []
+    fields = {f["name"]: f for f in man["inputs"]}
+    for f in man["inputs"]:
+        if f.get("required") and payload.get(f["name"]) in (None, "", []):
+            kind = "video" if "video" in f["name"].lower() else "audio" if "audio" in f["name"].lower() else \
+                "image" if MEDIA_NAME.search(f["name"]) else "value"
+            problems.append(f"Needs {'an' if kind in ('audio', 'image') else 'a'} {kind} for “{f['name'].strip()}”"
+                            + (f": {f['description'][:90]}" if f.get("description") else ""))
+    for k, v in payload.items():
+        f = fields.get(k)
+        if not f or v in (None, ""):
+            continue
+        if f.get("enum") and not isinstance(v, (list, dict)) and str(v) not in [str(x) for x in f["enum"]]:
+            problems.append(f"“{k}” can't be {v!r}; allowed: {', '.join(map(str, f['enum']))}")
+        if f.get("max_items") and isinstance(v, list) and len(v) > f["max_items"]:
+            problems.append(f"“{k}” takes at most {f['max_items']} items (got {len(v)})")
+        if f["type"] in ("integer", "number") and isinstance(v, (int, float)):
+            if f.get("minimum") is not None and v < f["minimum"]:
+                problems.append(f"“{k}” must be at least {f['minimum']}")
+            if f.get("maximum") is not None and v > f["maximum"]:
+                problems.append(f"“{k}” must be at most {f['maximum']}")
+    return problems
 
 
 def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, man: dict,
@@ -508,13 +620,13 @@ class Fal:
         base = f"https://queue.fal.run/{_fal_app(model)}/requests/{rid}"
         status_url = (meta or {}).get("status_url") or base + "/status"
         response_url = (meta or {}).get("response_url") or base
-        s = requests.get(status_url, headers=self.h, timeout=30)
+        s = http_get(status_url, headers=self.h)
         _raise(s)
         st = s.json()
         if st.get("status") != "COMPLETED":
             return {"state": "running", "detail": st.get("status", "").replace("_", " ").lower(),
                     "queue_position": st.get("queue_position")}
-        r = requests.get(response_url, headers=self.h, timeout=60)
+        r = http_get(response_url, headers=self.h, timeout=60)
         if r.status_code >= 400:
             return {"state": "failed", "error": _err_text(r)}
         url = _find_media_url(r.json())
@@ -559,7 +671,7 @@ class Kie:
         return {"id": j["data"]["taskId"]}
 
     def poll(self, model: str, rid: str, meta: dict | None = None) -> dict:
-        r = requests.get(f"{self.base}/recordInfo", params={"taskId": rid}, headers=self.h, timeout=30)
+        r = http_get(f"{self.base}/recordInfo", params={"taskId": rid}, headers=self.h)
         _raise(r)
         d = r.json().get("data") or {}
         st = d.get("state")
@@ -638,7 +750,7 @@ class Google:
     def poll(self, model: str, rid: str, meta: dict | None = None) -> dict:
         if rid.startswith("inline-"):
             return {"state": "done", "url": "file:" + (meta or {}).get("file", "")}
-        r = requests.get(f"{self.base}/{rid}", headers=self.h, timeout=30)
+        r = http_get(f"{self.base}/{rid}", headers=self.h)
         _raise(r)
         op = r.json()
         if not op.get("done"):
@@ -657,6 +769,49 @@ class ProviderError(RuntimeError):
     def __init__(self, msg: str, status: int):
         super().__init__(msg)
         self.status = status
+
+
+ERROR_KINDS = {
+    "auth": "The provider rejected your API key. Check it in Settings.",
+    "credits": "Your provider account is out of credits or needs billing set up.",
+    "invalid": "The model didn't accept one of the settings.",
+    "unavailable": "This model isn't available right now (renamed, retired or not enabled for your account).",
+    "rate_limit": "The provider is busy or limiting requests. PULSEFRAME will retry.",
+    "timeout": "The provider took too long to respond.",
+    "policy": "The provider's content filter blocked this request. Try rewording the shot.",
+    "service": "The provider had an internal error.",
+    "download": "The render finished but the file couldn't be downloaded.",
+    "missing_input": "This model needs an input PULSEFRAME can't supply automatically.",
+}
+
+
+def classify_error(e: Exception | str, status: int | None = None) -> str:
+    text = str(e).lower()
+    status = status if status is not None else getattr(e, "status", None)
+    if any(k in text for k in ("safety", "policy", "nsfw", "moderation", "sensitive", "prohibited", "blocked by", "content filter")):
+        return "policy"
+    if status in (401, 403) or "unauthorized" in text or "invalid api key" in text or "permission" in text:
+        return "auth"
+    if status == 402 or any(k in text for k in ("insufficient", "balance", "credit", "quota", "billing", "payment")):
+        return "credits"
+    if status == 404 or "not found" in text or "no such model" in text or "not available" in text:
+        return "unavailable"
+    if status == 429 or "rate limit" in text or "too many requests" in text:
+        return "rate_limit"
+    if status in (400, 422) or "validation" in text or "invalid" in text or "unsupported" in text:
+        return "invalid"
+    if isinstance(e, requests.Timeout) or "timed out" in text or "timeout" in text:
+        return "timeout"
+    if status and status >= 500:
+        return "service"
+    return "service"
+
+
+def describe_error(e: Exception | str, status: int | None = None) -> str:
+    """One clear sentence for people, followed by the provider's own words for troubleshooting."""
+    kind = classify_error(e, status)
+    detail = str(e).strip()
+    return f"{ERROR_KINDS[kind]} Provider said: {detail}" if detail else ERROR_KINDS[kind]
 
 
 def _err_text(r: requests.Response) -> str:
@@ -948,14 +1103,28 @@ def run(d: str, poll_every: float = 6.0) -> None:
                 except SystemExit as e:  # missing key etc.
                     store.update(j, state="failed", error=str(e))
                 except ProviderError as e:
+                    if j["state"] == "submitting":
+                        if e.status == 429:  # rate-limited = not accepted: safe to send again later
+                            store.update(j, state="queued", error=None, attempts=max(0, j["attempts"] - 1))
+                            emit(event="progress", stage=f"{j['shot_id']}: provider busy, will retry")
+                            continue
+                        if e.status >= 500:  # the provider may or may not have accepted it
+                            store.update(j, state="uncertain", error=describe_error(e), error_kind="service")
+                            continue
+                        store.update(j, state="failed", error=describe_error(e), error_kind=classify_error(e))
+                        continue
                     if e.status in (429, 500, 502, 503, 504):
                         emit(event="progress", stage=f"{j['shot_id']}: provider busy, will retry")
                         continue
-                    store.update(j, state="failed" if j["state"] != "submitting" else "uncertain", error=str(e))
+                    store.update(j, state="failed", error=describe_error(e), error_kind=classify_error(e))
                 except requests.RequestException as e:  # network blip: keep the job, try next round
                     emit(event="progress", stage=f"{j['shot_id']}: network issue ({type(e).__name__}), retrying")
                     if j["state"] == "submitting":
-                        store.update(j, state="uncertain", error=f"Lost connection while sending: {e}")
+                        store.update(j, state="uncertain", error=f"Lost connection while sending: {e}", error_kind="timeout")
+                    elif j["state"] == "submitted" and "download" in str(e).lower():
+                        store.update(j, error=describe_error(e), error_kind="download")
+                except RequestProblem as e:  # caught before anything was sent: nothing billed
+                    store.update(j, state="failed", error=str(e), error_kind="missing_input")
             if any(j["state"] == "submitted" for j in store.jobs):
                 time.sleep(poll_every)
     finally:
@@ -984,6 +1153,10 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         if j.get("kind", "video") == "video":
             refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]))
         payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung)
+        payload = fill_required(man, payload, refs)
+    problems = validate_request(man, payload)
+    if problems:
+        raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
     payload = _resolve_project_media(d, p, payload)
     # Persist intent BEFORE the billable call; the id is persisted the moment it returns.
     try:
@@ -1057,7 +1230,8 @@ def _check(d: str, store: Store, p, j: dict) -> None:
         emit(event="progress", stage=f"rendering {j['shot_id']}", detail=res.get("detail"), job_id=j["id"])
         return
     if res["state"] == "failed":
-        store.update(j, state="failed", error=res.get("error"))
+        store.update(j, state="failed", error=describe_error(res.get("error") or "Generation failed."),
+                     error_kind=classify_error(res.get("error") or ""))
         return
     out_dir = os.path.join(d, "generations")
     os.makedirs(out_dir, exist_ok=True)
@@ -1254,7 +1428,8 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     kf = approved_keyframe(d, plan_name, shot_id) if kind == "video" else None
     refs = _with_keyframe(refs, kf)
     sung = _sung_for(d, shot, plan, man) if kind == "video" else None
-    return {"manifest": man, "payload": compile_request(shot, scene, plan, project, man, refs, overrides, None, sung),
+    payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung), refs)
+    return {"manifest": man, "payload": payload, "problems": validate_request(man, payload),
             "keyframe": kf,
             "lip_sync": bool(sung), "singing": singing(d, shot, plan)}
 

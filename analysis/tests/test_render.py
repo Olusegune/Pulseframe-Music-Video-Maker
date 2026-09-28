@@ -1,0 +1,240 @@
+"""Regression tests for the render pipeline (mocked providers; nothing is billed).
+
+Each test pins a real failure found while auditing live generation:
+- Director Mode model switches failed when fal's catalog rate-limited anonymous schema reads (429)
+- models with required inputs PULSEFRAME didn't send were rejected by the provider
+- Veo durations written as "4s" crashed request building
+- a 429 while *sending* left jobs stuck in "submitting" forever
+- errors surfaced as raw text instead of an actionable category
+"""
+import json
+import os
+import shutil
+import tempfile
+
+import pytest
+import requests
+
+from pulseframe_analysis import render as R
+
+
+def field(name, type="string", **kw):
+    return {"name": name, "type": type, "items": kw.get("items"), "enum": kw.get("enum"), "default": kw.get("default"),
+            "minimum": kw.get("minimum"), "maximum": kw.get("maximum"), "max_items": kw.get("max_items"),
+            "max_length": kw.get("max_length"), "description": kw.get("description", ""), "required": kw.get("required", False)}
+
+
+def man(*fields, title="Test model"):
+    return R._finish("fal", "test/model", title, "image-to-video", list(fields))
+
+
+# ------------------------------------------------------------------ requests: required inputs + validation
+
+def test_fill_required_uses_defaults_enums_booleans_and_images():
+    m = man(field("prompt", required=True), field("quality", enum=["360p", "540p"], required=True),
+            field("prompt_expansion_mode", enum=["off", "auto"], default="auto", required=True),
+            field("audio", "boolean", required=True), field("image_url", required=True, description="Start image"))
+    p = R.fill_required(m, {"prompt": "x"}, [{"label": "Sege", "url": "https://cdn/sege.png"}])
+    assert p["quality"] == "360p" and p["prompt_expansion_mode"] == "auto" and p["audio"] is False
+    assert p["image_url"] == "https://cdn/sege.png"
+    assert R.validate_request(m, p) == []
+
+
+def test_validation_blocks_what_cannot_be_supplied():
+    m = man(field("prompt", required=True), field("video_url", required=True, description="Source video"),
+            field("aspect_ratio", enum=["16:9", "9:16"]))
+    problems = R.validate_request(m, {"prompt": "x", "aspect_ratio": "21:9"})
+    assert any("Needs a video" in p and "video_url" in p for p in problems)
+    assert any("aspect_ratio" in p and "21:9" in p for p in problems)
+
+
+def test_stray_spaces_in_documented_field_names_still_map_roles():
+    m = man(field("prompt"), field("image_urls ", "array", items="string"))
+    assert m["roles"]["ref_images"] == "image_urls "
+
+
+def test_boolean_named_audio_is_not_treated_as_an_audio_file():
+    m = man(field("prompt"), field("audio", "boolean"))
+    assert "src_audio" not in m["roles"]
+
+
+@pytest.mark.parametrize("enum,need,expect", [(["4s", "6s", "8s"], 3.0, "4s"), (["4", "6", "8"], 5.0, "6"), (["5", "10"], 12.0, "10")])
+def test_duration_enums_with_units(enum, need, expect):
+    assert R._duration_value(field("duration", enum=enum), need) == expect
+
+
+# ------------------------------------------------------------------ errors
+
+@pytest.mark.parametrize("text,status,kind", [
+    ("Unauthorized", 401, "auth"), ("Insufficient credits", 400, "credits"), ("Model not found", 404, "unavailable"),
+    ("Too Many Requests", 429, "rate_limit"), ("Input failed safety check", 422, "policy"),
+    ("field 'duration' invalid", 422, "invalid"), ("upstream exploded", 502, "service")])
+def test_error_classification(text, status, kind):
+    assert R.classify_error(text, status) == kind
+    assert R.ERROR_KINDS[kind] in R.describe_error(text, status)
+
+
+# ------------------------------------------------------------------ network: metadata reads retry, submits never do
+
+def test_http_get_retries_rate_limits(monkeypatch):
+    calls = []
+
+    class Resp:
+        def __init__(self, code):
+            self.status_code, self.headers = code, {"Retry-After": "0"}
+
+    def fake_get(url, **kw):
+        calls.append(url)
+        return Resp(429 if len(calls) < 3 else 200)
+    monkeypatch.setattr(R.requests, "get", fake_get)
+    monkeypatch.setattr(R.time, "sleep", lambda s: None)
+    assert R.http_get("https://api.fal.ai/v1/models").status_code == 200 and len(calls) == 3
+
+
+def test_fal_schema_reads_are_authenticated(monkeypatch):
+    monkeypatch.setenv("FAL_KEY", "k")
+    assert R._fal_headers()["Authorization"] == "Key k"
+
+
+# ------------------------------------------------------------------ job lifecycle with a mock provider
+
+@pytest.fixture
+def project(tmp_path):
+    d = tmp_path / "proj"
+    d.mkdir()
+    shot = {"id": "S01-01", "scene": 1, "number": 1, "start": 0.0, "end": 2.0, "beats": ["A man waits."], "performers": [],
+            "framing": "wide", "camera_moves": [], "source_shots": ["S01-01"]}
+    plan = {"meta": {}, "characters": [], "scenes": [{"number": 1, "heading": "EXT. PLATFORM", "start": 0, "end": 2, "notes": {}, "shots": [shot]}]}
+    (d / "production.json").write_text(json.dumps(plan))
+    (d / "project.json").write_text(json.dumps({"title": "T", "song": "song.wav", "aspect_ratio": "16:9"}))
+    (d / "songmap.json").write_text(json.dumps({"duration": 2.0, "lyrics": [], "sections": [], "beats": []}))
+    return str(d)
+
+
+class FakeProvider:
+    name = "fal"
+    submits = 0
+    submit_error = None
+    poll_result = {"state": "done", "url": "https://cdn/out.mp4"}
+
+    def upload(self, path):
+        return "https://cdn/" + os.path.basename(path)
+
+    def submit(self, model, payload):
+        if FakeProvider.submit_error:
+            raise FakeProvider.submit_error
+        FakeProvider.submits += 1
+        return {"id": f"r{FakeProvider.submits}"}
+
+    def poll(self, model, rid, meta=None):
+        return FakeProvider.poll_result
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    FakeProvider.submits, FakeProvider.submit_error = 0, None
+    FakeProvider.poll_result = {"state": "done", "url": "https://cdn/out.mp4"}
+    monkeypatch.setitem(R.PROVIDERS, "fal", FakeProvider)
+    m = man(field("prompt", required=True), field("duration", enum=["5", "10"]))
+    monkeypatch.setattr(R, "manifest", lambda provider, model, refresh=False: m)
+    monkeypatch.setattr(R, "_review", lambda d, store, j: None)
+
+    class Dl:
+        status_code = 200
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def raise_for_status(self): pass
+        def iter_content(self, n): yield b"\0" * 64
+    monkeypatch.setattr(R.requests, "get", lambda url, **kw: Dl())
+    return FakeProvider
+
+
+def test_happy_path_and_no_duplicates(project, fake):
+    R.enqueue(project, ["S01-01"], "fal", "test/model", {})
+    R.enqueue(project, ["S01-01"], "fal", "test/model", {})  # same shot + model while active: ignored
+    R.run(project, poll_every=0)
+    jobs = R.Store(project).jobs
+    assert len(jobs) == 1 and jobs[0]["state"] == "ready" and fake.submits == 1
+    assert os.path.exists(os.path.join(project, jobs[0]["output"]))
+
+
+def test_rate_limit_while_sending_requeues_instead_of_sticking(project, fake):
+    R.enqueue(project, ["S01-01"], "fal", "test/model", {})
+    # the provider rate-limits the first sends, then accepts
+    import threading
+    fake.submit_error = R.ProviderError("429: Too Many Requests", 429)
+    t = threading.Timer(0.5, lambda: setattr(fake, "submit_error", None))
+    t.start()
+    R.run(project, poll_every=0)
+    t.cancel()
+    j = R.Store(project).jobs[0]
+    assert j["state"] == "ready" and fake.submits == 1
+
+
+def test_server_error_while_sending_is_uncertain_not_resent(project, fake):
+    R.enqueue(project, ["S01-01"], "fal", "test/model", {})
+    fake.submit_error = R.ProviderError("502: bad gateway", 502)
+    R.run(project, poll_every=0)
+    j = R.Store(project).jobs[0]
+    assert j["state"] == "uncertain" and fake.submits == 0
+
+
+def test_crash_mid_send_is_never_resent(project, fake):
+    R.enqueue(project, ["S01-01"], "fal", "test/model", {})
+    store = R.Store(project)
+    store.jobs[0]["state"] = "submitting"
+    store.save()
+    R.run(project, poll_every=0)
+    assert R.Store(project).jobs[0]["state"] == "uncertain" and fake.submits == 0
+
+
+def test_provider_failure_is_classified(project, fake):
+    fake.poll_result = {"state": "failed", "error": "Your input was flagged by our content moderation system"}
+    R.enqueue(project, ["S01-01"], "fal", "test/model", {})
+    R.run(project, poll_every=0)
+    j = R.Store(project).jobs[0]
+    assert j["state"] == "failed" and j["error_kind"] == "policy" and "content filter" in j["error"]
+
+
+def test_request_problems_block_before_billing(project, fake, monkeypatch):
+    m = man(field("prompt", required=True), field("video_url", required=True))
+    monkeypatch.setattr(R, "manifest", lambda provider, model, refresh=False: m)
+    R.enqueue(project, ["S01-01"], "fal", "test/model", {})
+    R.run(project, poll_every=0)
+    j = R.Store(project).jobs[0]
+    assert j["state"] == "failed" and j["error_kind"] == "missing_input" and "nothing was charged" in j["error"]
+    assert fake.submits == 0
+
+
+def test_kie_doc_with_referenced_input_schema(monkeypatch):
+    md = """# Some model
+```yaml
+openapi: 3.0.1
+paths:
+  /api/v1/jobs/createTask:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Req'
+components:
+  schemas:
+    Req:
+      type: object
+      properties:
+        model: {type: string, enum: [vendor/model-x]}
+        input: {$ref: '#/components/schemas/Inp'}
+    Inp:
+      type: object
+      required: [prompt]
+      properties:
+        prompt: {type: string}
+        image_urls : {type: array, items: {type: string}}
+```"""
+
+    class Resp:
+        status_code, text, headers = 200, md, {}
+    monkeypatch.setattr(R, "http_get", lambda url, **kw: Resp())
+    m = R.kie_manifest("vendor/model-x", doc="https://docs/x.md")
+    assert m["model"] == "vendor/model-x" and "prompt" in m["roles"]
