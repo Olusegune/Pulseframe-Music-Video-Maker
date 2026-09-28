@@ -28,8 +28,7 @@ export function CreativeDirections({ project, onPlanned, onSettings }: {
   }, []);
 
   const imagine = async () => {
-    const keys = await api.keyStatus();
-    if (!keys.openai) { onSettings(); return; }
+    if (!(await api.aiReady())) { onSettings(); return; }
     setError(""); setBusy("Listening to the song…"); setPick(null);
     try { setConcepts((await api.creativeDirections(project.dir, notes)).concepts); } catch (e) { setError(errorText(e)); }
     finally { setBusy(""); }

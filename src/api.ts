@@ -129,7 +129,15 @@ export type ChoreoPlan = { concept: string; dancers: string[]; bpm: number; sour
 export type Choreography = { mode: "none" | "upload" | "written" | "style" | "ai" | null; style: string | null; notes: string;
   files: string[]; sections: { section: string; performers: string[]; notes: string }[]; precise: boolean; plan?: ChoreoPlan };
 
+export type Brain = { provider: "openai" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string };
+
 export const api = {
+  aiBrain: <T = Brain>(action: "get" | "set" | "models" | "test", data: Record<string, unknown> = {}) => invoke<T>("ai_brain", { action, data }),
+  /** Is an AI brain available: OpenAI key present, or a local model chosen? */
+  aiReady: async () => {
+    const [k, b] = await Promise.all([invoke<KeyStatus>("key_status"), invoke<Brain>("ai_brain", { action: "get", data: {} }).catch(() => null)]);
+    return !!k.openai || (!!b && b.provider !== "openai" && !!b.model);
+  },
   probeMedia: (path: string) => invoke<Probe>("onboarding", { action: "probe", target: path }),
   extractSoundtrack: (path: string) => invoke<{ path: string; duration: number }>("onboarding", { action: "extract", target: path }),
   transcribeLyrics: (dir: string) => invoke<{ text: string; lines: { text: string; start: number; end: number }[] }>("onboarding", { action: "transcribe", target: dir }),

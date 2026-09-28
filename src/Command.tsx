@@ -45,8 +45,7 @@ export function DirectorCommand({ dir, selected, playhead, onApplied, onClose, o
       if (p.type === "error") { setError(p.message ?? "Couldn't do that."); setBusy(""); return; }
       if (p.type === "action") { setProposal(p); setBusy(""); return; }
     } catch (e) { setError(errorText(e)); setBusy(""); return; }
-    const keys = await api.keyStatus();
-    if (!keys.openai) { onClose(); onSettings(); return; }
+    if (!(await api.aiReady())) { onClose(); onSettings(); return; }
     try { onApplied(await api.directorCommand(dir, text.trim(), selected, playhead)); }
     catch (e) { setError(errorText(e)); setBusy(""); }
   };

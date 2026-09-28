@@ -48,7 +48,9 @@ export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClos
   const outputs = useMemo(() => flagged.map((x) => x.job.output!).filter(Boolean), [flagged.map((x) => x.job.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (outputs.length) api.thumbs(dir, outputs).then(setThumbs).catch(() => {}); }, [dir, outputs]);
 
-  const visualOff = !keys.openai;
+  const [localEyes, setLocalEyes] = useState(false);
+  useEffect(() => { api.aiBrain("get").then((b) => setLocalEyes(b.provider !== "openai" && !!b.vision_model)).catch(() => {}); }, []);
+  const visualOff = !keys.openai && !localEyes;
   const tgt = FIX_TARGETS.find((t) => t.id === target)!;
   const tgtProvider = (id: string) => tgt.provider ?? latest.get(id)?.provider ?? "fal";
   const tgtModel = (id: string) => tgt.model ?? latest.get(id)?.model ?? null;
@@ -81,7 +83,7 @@ export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClos
           <div>
             <h2>Review</h2>
             <p className="sub">{rendered.length} of {shots.length} shots have a take · every take is checked automatically
-              {visualOff && ". Add an OpenAI key in Settings to also check characters, wardrobe, look and artifacts"}.</p>
+              {visualOff && ". Add an OpenAI key, or a local model that sees images, in Settings to also check characters, wardrobe, look and artifacts"}.</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>

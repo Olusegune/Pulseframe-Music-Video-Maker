@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type KeyStatus, type ProviderStatus } from "./api";
+import { api, errorText, type Brain, type KeyStatus, type ProviderStatus } from "./api";
 import { Check, Close } from "./icons";
 
 const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
@@ -56,6 +56,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
             {msg[p.id] && <div className="error-text">{msg[p.id]}</div>}
           </div>
         ))}
+        <BrainPanel openaiKey={status.openai} />
         <ComfyPanel />
         <ProviderOverview keys={status} />
       </div>
@@ -129,6 +130,88 @@ function ProviderOverview({ keys }: { keys: KeyStatus }) {
         ))}
       </tbody></table>
       <p className="dim">Other models appear in Director Mode. Models not yet tested with a real render are checked against the provider's published inputs only.</p>
+    </div>
+  );
+}
+
+const BRAINS: { id: Brain["provider"]; name: string; url: string; blurb: string }[] = [
+  { id: "openai", name: "OpenAI", url: "", blurb: "Cloud. Best plans and reviews; uses your OpenAI key and credits." },
+  { id: "lmstudio", name: "LM Studio", url: "http://127.0.0.1:1234/v1", blurb: "Free, on this PC. An app: download a model in its Discover tab, then turn on the local server (Developer tab)." },
+  { id: "ollama", name: "Ollama", url: "http://127.0.0.1:11434/v1", blurb: "Free, on this PC. Pick and download models in the Ollama app, then leave it running." },
+];
+
+/** Which AI plans, directs, choreographs and reviews: OpenAI, or a local model via Ollama / LM Studio. */
+function BrainPanel({ openaiKey }: { openaiKey: boolean }) {
+  const [b, setB] = useState<Brain | null>(null);
+  const [models, setModels] = useState<string[]>([]);
+  const [vision, setVision] = useState<string[]>([]);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState("");
+  useEffect(() => { api.aiBrain<Brain>("get").then(setB).catch(() => {}); }, []);
+  if (!b) return null;
+  const local = b.provider !== "openai";
+  const pick = (id: Brain["provider"]) => { setB({ ...b, provider: id, base_url: BRAINS.find((x) => x.id === id)!.url, model: id === b.provider ? b.model : "", vision_model: id === b.provider ? b.vision_model : "" });
+    setModels([]); setMsg(""); setErr(""); if (id === "openai") save({ ...b, provider: "openai" }); };
+  const find = async () => {
+    setBusy("Looking…"); setErr(""); setMsg("");
+    try {
+      const r = await api.aiBrain<{ base_url: string; models: string[]; vision_capable: string[] }>("models", { provider: b.provider, base_url: b.base_url });
+      setModels(r.models); setVision(r.vision_capable);
+      if (!r.models.length) setErr("The server is running but has no models yet. Download one first.");
+      setB({ ...b, base_url: r.base_url, model: b.model || r.models.find((m) => !r.vision_capable.includes(m)) || r.models[0] || "" });
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  const save = async (next: Brain = b) => {
+    setErr("");
+    try { setB(await api.aiBrain<Brain>("set", next)); window.dispatchEvent(new Event("pf-keys-changed")); setMsg(next.provider === "openai" ? "Using OpenAI." : "Saved."); }
+    catch (e) { setErr(errorText(e)); }
+  };
+  const test = async () => {
+    setBusy("Testing…"); setErr(""); setMsg("");
+    try {
+      await api.aiBrain<Brain>("set", b);
+      const r = await api.aiBrain<{ model: string; seconds: number; sample: { shot: string; energy: number } }>("test", {});
+      setMsg(`Works: ${r.model} answered in ${r.seconds}s: “${r.sample.shot}” (energy ${r.sample.energy}).`);
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  return (
+    <div className="field brain-panel">
+      <label style={{ display: "flex", justifyContent: "space-between" }}>
+        <span>AI brain <span className="opt">Plans, directs, choreographs and reviews · renders still use fal / Kie / Google</span></span>
+        <span className="status-ok">{BRAINS.find((x) => x.id === b.provider)!.name}{local && b.model ? ` · ${b.model}` : ""}</span>
+      </label>
+      <div className="seg" role="radiogroup" aria-label="AI brain" style={{ marginBottom: 8 }}>
+        {BRAINS.map((x) => <button key={x.id} role="radio" aria-checked={b.provider === x.id} className={b.provider === x.id ? "on" : ""} onClick={() => pick(x.id)}>
+          {x.name}{x.id === "openai" && !openaiKey && <span className="dim"> · no key</span>}</button>)}
+      </div>
+      <p className="dim" style={{ margin: "0 0 8px", fontSize: 12.5 }}>{BRAINS.find((x) => x.id === b.provider)!.blurb}</p>
+      {local && <>
+        <div className="key-row">
+          <input className="text-input" aria-label="Server address" value={b.base_url} onChange={(e) => setB({ ...b, base_url: e.target.value })} spellCheck={false} />
+          <button className="btn" onClick={find} disabled={!!busy}>{busy === "Looking…" ? busy : "Find models"}</button>
+        </div>
+        {(models.length > 0 || b.model) && <div className="brain-models">
+          <label className="wiz-label" htmlFor="brain-model">Model for planning and direction</label>
+          <select id="brain-model" className="text-input" value={b.model} onChange={(e) => setB({ ...b, model: e.target.value })}>
+            {[...new Set([b.model, ...models])].filter(Boolean).map((m) => <option key={m}>{m}</option>)}
+          </select>
+          <label className="wiz-label" htmlFor="brain-vision" style={{ marginTop: 8 }}>Model for reviewing takes (must see images)</label>
+          <select id="brain-vision" className="text-input" value={b.vision_model} onChange={(e) => setB({ ...b, vision_model: e.target.value })}>
+            <option value="">None: skip the visual review</option>
+            {[...new Set([b.vision_model, ...vision, ...models])].filter(Boolean).map((m) => <option key={m} value={m}>{m}{vision.includes(m) ? " · sees images" : ""}</option>)}
+          </select>
+        </div>}
+        <div className="wiz-row" style={{ marginTop: 8 }}>
+          <button className="btn primary" onClick={() => save()} disabled={!b.model || !!busy}>Use this model</button>
+          <button className="btn" onClick={test} disabled={!b.model || !!busy}>{busy === "Testing…" ? busy : "Test"}</button>
+        </div>
+        <p className="dim" style={{ fontSize: 12, marginTop: 6 }}>For a 12 GB graphics card, good choices: <b>qwen2.5 14B</b> or <b>qwen3 14B</b> for planning,
+          <b> gemma3 12B</b> (also sees images) or <b>llava</b> for reviews. DeepSeek-R1 14B works but thinks slowly. Local models are free and private,
+          but plans are simpler than GPT-5’s; you can switch back any time.</p>
+      </>}
+      {msg && <div className="status-ok" style={{ marginTop: 6 }}>{msg}</div>}
+      {err && <div className="error-text">{err}</div>}
     </div>
   );
 }

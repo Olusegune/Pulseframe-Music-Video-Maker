@@ -546,9 +546,7 @@ async fn analyze_project(app: AppHandle, dir: String) -> Result<(), String> {
 
 #[tauri::command]
 async fn direct_project(app: AppHandle, dir: String) -> Result<(), String> {
-    let key = keyring::Entry::new(KEY_SERVICE, "openai")
-        .and_then(|e| e.get_password())
-        .map_err(|_| "Add your OpenAI key in Settings to direct the video.".to_string())?;
+    let env = openai_env()?;
     tauri::async_runtime::spawn_blocking(move || {
         let d = PathBuf::from(&dir);
         if !d.join("production.json").exists() {
@@ -557,7 +555,7 @@ async fn direct_project(app: AppHandle, dir: String) -> Result<(), String> {
         let p = |k: &str| d.join(k).to_string_lossy().to_string();
         run_engine(&app, "director", &["-m".into(), "pulseframe_analysis.director".into(),
                                        p("production.json"), p("songmap.json"), "--out".into(), p("directed.json")],
-                   &[("PULSEFRAME_OPENAI_KEY", key)])?;
+                   &env)?;
         update_project(&d, json!({"state": "directed"}))
     })
     .await
@@ -1097,10 +1095,39 @@ fn set_look(dir: String, look: Value) -> Result<(), String> {
 
 // ---------- song-first creative development ----------
 
+/// The AI brain's environment: the OpenAI key, or nothing when a local model (Ollama / LM Studio) is chosen.
 fn openai_env() -> Result<Vec<(&'static str, String)>, String> {
-    let key = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password())
-        .map_err(|_| "Add your OpenAI key in Settings to develop creative directions.".to_string())?;
-    Ok(vec![("PULSEFRAME_OPENAI_KEY", key)])
+    let key = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password()).ok();
+    if local_brain() {
+        return Ok(key.map(|k| vec![("PULSEFRAME_OPENAI_KEY", k)]).unwrap_or_default());
+    }
+    key.map(|k| vec![("PULSEFRAME_OPENAI_KEY", k)])
+        .ok_or_else(|| "Add your OpenAI key in Settings, or choose a local model (Ollama or LM Studio).".to_string())
+}
+
+/// ~/.pulseframe/llm.json says a local model serves the Director and friends.
+fn local_brain() -> bool {
+    dirs_home().map(|h| h.join(".pulseframe").join("llm.json"))
+        .and_then(|p| read_json(&p))
+        .and_then(|v| v["provider"].as_str().map(|p| p != "openai"))
+        .unwrap_or(false)
+}
+
+fn dirs_home() -> Option<PathBuf> {
+    std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from)
+}
+
+/// AI brain settings: get | set | models | test (see pulseframe_analysis.llm).
+#[tauri::command]
+async fn ai_brain(app: AppHandle, action: String, data: Option<Value>) -> Result<Value, String> {
+    if !["get", "set", "models", "test"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let env = if action == "test" { openai_env().unwrap_or_default() } else { vec![] };
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "brain", &["-m".into(), "pulseframe_analysis.llm".into(), action,
+                                           data.unwrap_or_else(|| json!({})).to_string()], &env)
+    }).await.map_err(err)?
 }
 
 /// Three distinct visual directions for the song (PRD §10).
@@ -1271,7 +1298,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

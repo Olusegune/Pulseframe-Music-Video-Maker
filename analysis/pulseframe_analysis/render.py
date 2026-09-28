@@ -1608,7 +1608,9 @@ def _review(d: str, store: Store, j: dict) -> None:
 def review_pending(d: str) -> None:
     """Review finished takes that were never checked (e.g. an OpenAI key was added later)."""
     store = Store(d)
-    can_see = bool(os.environ.get("PULSEFRAME_OPENAI_KEY"))
+    from .llm import config as _brain
+    _b = _brain()
+    can_see = bool(os.environ.get("PULSEFRAME_OPENAI_KEY")) if _b["provider"] == "openai" else bool(_b["vision_model"])
     for j in store.jobs:
         if j["state"] != "ready" or not j.get("output") or j.get("kind") == "image":  # stills aren't video takes
             continue

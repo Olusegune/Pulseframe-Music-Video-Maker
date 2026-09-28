@@ -106,14 +106,13 @@ def _image(path: str, max_w: int = 1024) -> str:
 
 
 def visual(d: str, project: dict, shot: dict, take: str, need: float) -> dict | None:
-    key = os.environ.get("PULSEFRAME_OPENAI_KEY")
-    if not key:
+    from .llm import client as brain, is_local
+    if not is_local() and not os.environ.get("PULSEFRAME_OPENAI_KEY"):
         return None
-    from openai import OpenAI
     from .director import DEFAULT_MODEL, resolve_model
     from .render import resolve_look
-    client = OpenAI(api_key=key)
-    model = resolve_model(client, DEFAULT_MODEL)
+    client = brain()
+    model = resolve_model(client, DEFAULT_MODEL, vision=True)
     content = []
     sheet = (project.get("references") or {}).get("characters")
     if sheet and os.path.exists(os.path.join(d, sheet)):

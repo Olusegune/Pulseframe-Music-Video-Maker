@@ -80,6 +80,14 @@ You direct one scene at a time from a writer's script. The writer is the creativ
   light, action), so a video model can render it. Keep the stated visual style."""
 
 
+def _is_local() -> bool:
+    try:
+        from .llm import is_local
+        return is_local()
+    except Exception:
+        return False
+
+
 def openai_error(e: Exception) -> str:
     """One clear sentence for OpenAI failures (quota, key, rate limit), else the original error."""
     t = f"{type(e).__name__}: {e}"
@@ -89,19 +97,22 @@ def openai_error(e: Exception) -> str:
                 "then try again (the key itself is fine).")
     if "invalid_api_key" in low or "incorrect api key" in low or "authenticationerror" in low:
         return "OpenAI rejected the key. Check it in Settings."
+    if ("connection" in low or "refused" in low or "connecterror" in low) and _is_local():
+        from .llm import NAMES, config
+        c = config()
+        return f"{NAMES[c['provider']]} isn't answering at {c['base_url']}. Start it (and load the model), or switch back to OpenAI in Settings."
+    if "model" in low and ("not found" in low or "404" in low) and _is_local():
+        from .llm import config
+        return f"The local server doesn't have the model “{config()['model']}”. Pull/load it, or pick another in Settings."
     if "ratelimit" in low or "429" in low:
         return "OpenAI is limiting requests right now. Wait a minute and try again."
     return t
 
 
 def _client():
-    import keyring
-    from openai import OpenAI
-    # The app passes the key from the OS credential store to this process only.
-    key = os.environ.get("PULSEFRAME_OPENAI_KEY") or keyring.get_password("pulseframe", "openai")
-    if not key:
-        raise SystemExit("No OpenAI key in the OS credential store (service 'pulseframe', user 'openai').")
-    return OpenAI(api_key=key)
+    """OpenAI, or a local model (Ollama / LM Studio) behind the same interface. See llm.py."""
+    from .llm import client
+    return client()
 
 
 def scene_brief(plan: dict, scene: dict, song_map: dict) -> str:
@@ -171,8 +182,13 @@ def validate(scene: dict, shots: list[dict]) -> list[str]:
 PREFERRED = ("gpt-5", "gpt-4.1", "gpt-4o")  # families that support strict structured outputs
 
 
-def resolve_model(client, wanted: str) -> str:
-    """Use the requested model if this account has it; otherwise the newest preferred family member."""
+def resolve_model(client, wanted: str, vision: bool = False) -> str:
+    """Use the requested model if this account has it; otherwise the newest preferred family member.
+    A local brain always uses the model chosen in Settings (its vision model for take review)."""
+    from .llm import local_model
+    local = local_model(client, vision)
+    if local:
+        return local
     try:
         ids = {m.id for m in client.models.list()}
     except Exception:

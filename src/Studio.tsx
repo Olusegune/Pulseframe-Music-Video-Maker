@@ -175,8 +175,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const lyric = map?.lyrics.find((l) => l.start != null && l.end != null && time >= l.start && time <= l.end + 0.3);
 
   const directVideo = async () => {
-    const keys = await api.keyStatus();
-    if (!keys.openai) { onSettings(); return; }
+    if (!(await api.aiReady())) { onSettings(); return; }
     setError("");
     setJob({ title: "Directing", detail: "Reading the script" });
     const un = await api.onEngine((e: EngineEvent) => {

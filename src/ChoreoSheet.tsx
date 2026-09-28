@@ -45,8 +45,7 @@ export function ChoreoSheet({ project, onClose, onChanged }: { project: LoadedPr
     save({ files, mode: "upload" });
   };
   const design = async () => {
-    const keys = await api.keyStatus();
-    if (!keys.openai) { setError("Add your OpenAI key in Settings: the Choreography Engine uses it to design the movement."); return; }
+    if (!(await api.aiReady())) { setError("Add your OpenAI key in Settings, or choose a local model (Ollama or LM Studio): the Choreography Engine needs an AI to design the movement."); return; }
     setBusy("Choreographing…"); setError("");
     try { const p = await api.designChoreography(project.dir, brief); setC({ ...c, plan: p }); onChanged(); }
     catch (e) { setError(errorText(e)); } finally { setBusy(""); }
