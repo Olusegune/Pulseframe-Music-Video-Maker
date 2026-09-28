@@ -13,6 +13,7 @@ import { MaterialsPanel } from "./Materials";
 import { ApproveKeyframes, LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
 import { ScriptSheet } from "./ScriptSheet";
 import { ChoreoSheet, ShotChoreo } from "./ChoreoSheet";
+import { Autopilot, SpendChip } from "./Autopilot";
 
 type Selection = { kind: "shot"; id: string } | { kind: "section"; index: number } | null;
 
@@ -52,6 +53,15 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [choreoOpen, setChoreoOpen] = useState(false);
+  // Autopilot: from the top bar, or straight after the setup wizard's "Direct my video"
+  const [autopilot, setAutopilot] = useState(() => {
+    try { const k = `pf-autopilot:${project.dir}`; const v = localStorage.getItem(k) === "1"; localStorage.removeItem(k); return v; } catch { return false; }
+  });
+  useEffect(() => {
+    const on = () => setAutopilot(true);
+    window.addEventListener("pf-open-autopilot", on);
+    return () => window.removeEventListener("pf-open-autopilot", on);
+  }, []);
   useEffect(() => {
     const on = () => setChoreoOpen(true);
     window.addEventListener("pf-open-choreo", on);
@@ -222,6 +232,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
             <button className={!director ? "on" : ""} onClick={() => setDirector(false)}>Simple</button>
             <button className={director ? "on" : ""} onClick={() => setDirector(true)}>Director Mode</button>
           </div>
+          <SpendChip dir={project.dir} jobsSig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
+          <button className="btn" onClick={() => setAutopilot(true)} title="Song to finished video, stopping only for your decisions">Autopilot</button>
           {plan && <button className="btn ghost" onClick={() => setCommanding(true)} title="Director Command (Ctrl+K)">Direct… <kbd>Ctrl K</kbd></button>}
           {Object.keys(pendingKf).length > 0 && <button className="btn" onClick={() => setApprovingKf(true)}
                       title="Approve the newest keyframe for every shot without one">Approve {Object.keys(pendingKf).length} keyframes</button>}
@@ -282,6 +294,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                                     onRegenerate={() => { setSel({ kind: "shot", id: viewing }); setInspector(true); setViewing(null); }} />}
       {approvingKf && <ApproveKeyframes dir={project.dir} pending={pendingKf} onClose={() => setApprovingKf(false)}
                                         onDone={() => { setApprovingKf(false); refreshPendingKf(); reloadBoard(); onReload(); }} />}
+      {autopilot && <Autopilot project={project} onClose={() => setAutopilot(false)} onReload={onReload} />}
       {choreoOpen && <ChoreoSheet project={project} onClose={() => setChoreoOpen(false)} onChanged={() => window.dispatchEvent(new Event("pf-choreo-changed"))} />}
       {scriptOpen && <ScriptSheet project={project} onClose={() => setScriptOpen(false)} onDone={() => { setScriptOpen(false); onReload(); }} />}
       {libraryOpen && <LibrarySheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}

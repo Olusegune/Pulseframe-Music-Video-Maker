@@ -876,6 +876,21 @@ async fn choreography(app: AppHandle, dir: String, action: String, notes: Option
     }).await.map_err(err)?
 }
 
+/// Budget guard: balances, project spend and whether a batch fits (status), or move unsent jobs (reroute).
+#[tauri::command]
+async fn budget(app: AppHandle, action: String, dir: Option<String>, need: Option<Value>, provider: Option<String>) -> Result<Value, String> {
+    if !["status", "reroute"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut a = vec!["-m".to_string(), "pulseframe_analysis.budget".into(), action];
+        if let Some(d) = dir { a.push(project_dir(&d)?.to_string_lossy().to_string()); }
+        if let Some(n) = need { a.extend(["--need".into(), n.to_string()]); }
+        if let Some(p) = provider { a.extend(["--provider".into(), p]); }
+        run_engine_result(&app, "budget", &a, &provider_env())
+    }).await.map_err(err)?
+}
+
 // ---------- save / save as / launch ----------
 
 /// Everything is written to disk as you work; Save confirms that and stamps the project.
@@ -1298,7 +1313,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

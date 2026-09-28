@@ -336,8 +336,9 @@ def pending_keyframes(d: str, shots: list[str] | None = None) -> dict:
             continue
         imgs = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name and j.get("kind") == "image"
                 and j["state"] == "ready" and j.get("output") and os.path.exists(os.path.join(d, j["output"]))]
-        if imgs:
-            out[sid] = max(imgs, key=lambda j: j["created"])["output"]
+        if imgs:   # a still that passed the keyframe check beats a newer one that failed it
+            rank = lambda j: ({True: 2, None: 1, False: 0}[(j.get("still_check") or {}).get("ok")], j["created"])
+            out[sid] = max(imgs, key=rank)["output"]
     return out
 
 

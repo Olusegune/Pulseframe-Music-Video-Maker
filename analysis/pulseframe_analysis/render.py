@@ -1562,10 +1562,15 @@ def _check(d: str, store: Store, p, j: dict) -> None:
                 for chunk in r.iter_content(1 << 20):
                     f.write(chunk)
         os.replace(out + ".part", out)
+    if j["provider"] == "kie" and res.get("cost"):
+        remember_kie_cost(j["model"], float(res["cost"]))
     store.update(j, state="ready", output=os.path.relpath(out, d).replace(os.sep, "/"), output_url=res["url"],
                  cost=res.get("cost"), cost_unit=res.get("cost_unit"), finished=int(time.time()))
     if j.get("kind", "video") in ("video", "lipsync"):
         _review(d, store, j)
+    if j.get("kind") == "image":   # keyframe check: a bad still is caught before anyone pays to animate it
+        from .stills import after_still
+        after_still(d, store, j)
     if j.get("kind", "video") == "video" and not j.get("lipsync_child"):
         _auto_lipsync(d, store, j)
 
@@ -1680,6 +1685,31 @@ def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dic
     return {"usd": None, "basis": f"Billed per {unit}."}
 
 
+KIE_COST_SEED = {   # credits per render seen in real runs (Sept 2026); updated automatically as renders finish
+    "google/nano-banana-edit": 4, "gpt/gpt-image-2-5-flare-image-to-image": 16, "gpt-image-2-5-flare-image-to-image": 16,
+    "hailuo/2-3-image-to-video-standard": 30,
+    "kling-2.6/image-to-video": 55, "wan/3-0-video": 70, "bytedance/seedance-2": 164,
+}
+
+
+def kie_cost_memory() -> dict:
+    mem = dict(KIE_COST_SEED)
+    mem.update(_read(os.path.join(CACHE_DIR, "kie_costs.json"), {}) or {})
+    return mem
+
+
+def remember_kie_cost(model: str, credits: float) -> None:
+    path = os.path.join(CACHE_DIR, "kie_costs.json")
+    mem = _read(path, {}) or {}
+    old = mem.get(model)
+    mem[model] = round(credits if old is None else 0.7 * old + 0.3 * credits, 1)   # smooth: durations vary per shot
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        _write(path, mem)
+    except OSError:
+        pass
+
+
 def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video") -> dict:
     project = _read(os.path.join(d, "project.json"), {})
     _, plan = _load_plan(d)
@@ -1707,6 +1737,12 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     out = {"provider": provider, "model": man["model"], "shots": len(shot_ids), "usd": round(total, 2) if not unknown else None,
            "usd_known": round(total, 2), "unknown": unknown, "basis": per[0]["basis"] if per else "",
            "lipsync_shots": lip_shots}
+    if provider == "kie":   # Kie publishes no per-model price: estimate from what this model actually cost before
+        seen = [float(j["cost"]) for j in Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
+        per = sorted(seen)[len(seen) // 2] if seen else kie_cost_memory().get(man["model"])
+        if per:
+            out["kie_credits_est"] = round(per * len(shot_ids))
+            out["basis"] = f"≈{round(per)} credits per shot (what {man['model'].split('/')[-1]} cost before)"
     if provider == "kie" and os.environ.get("KIE_KEY"):
         try:
             r = requests.get("https://api.kie.ai/api/v1/chat/credit", headers={**UA, "Authorization": f"Bearer {os.environ['KIE_KEY']}"}, timeout=20)

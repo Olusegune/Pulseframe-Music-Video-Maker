@@ -132,5 +132,5 @@ def test_router_by_name(monkeypatch):
     r = router.route(router.find_family("regenerate shot 12 using Kling"))
     assert r["provider"] == "kie" and r["model"] == "kling-2.6/image-to-video" and r["verified"]
     with pytest.raises(SystemExit):
-        router.route("wan")  # Wan is only on fal here: tells you which key is needed
+        router.route("ltx")  # LTX is only on fal: tells you which key is needed
     assert router.find_provider("render it on fal") == "fal"

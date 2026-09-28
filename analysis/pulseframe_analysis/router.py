@@ -16,7 +16,7 @@ FAMILIES: dict[str, dict] = {
     "veo": {"label": "Veo 3.1", "kind": "video", "fal": "fal-ai/veo3.1/fast/image-to-video", "google": "veo-3.1-fast-generate-preview"},
     "hailuo": {"label": "MiniMax Hailuo 2.3", "kind": "video", "fal": "fal-ai/minimax/hailuo-2.3/standard/image-to-video",
                "kie": "hailuo/2-3-image-to-video-standard"},
-    "wan": {"label": "Wan 3.0", "kind": "video", "fal": "alibaba/wan-3.0/image-to-video"},
+    "wan": {"label": "Wan 3.0", "kind": "video", "fal": "alibaba/wan-3.0/image-to-video", "kie": "wan/3-0-video"},
     "ltx": {"label": "LTX 2.3", "kind": "video", "fal": "fal-ai/ltx-2.3/image-to-video"},
     "gpt-image": {"label": "GPT Image 2.5 Flare", "kind": "image", "openai": "gpt-image-2.5-flare",
                   "fal": "openai/gpt-image-2.5/flare/edit", "kie": "gpt/gpt-image-2-5-flare-image-to-image"},
@@ -106,6 +106,22 @@ def route(family: str | None, provider: str | None = None, kind: str = "video") 
         if available(p):
             return {"provider": p, "model": fam[p], "label": fam["label"], "verified": VERIFIED.get((p, fam[p]))}
     raise SystemExit(f"{fam['label']} needs a {' or '.join(PROVIDER_NAMES[p] for p in carriers)} key in Settings.")
+
+
+def equivalent(provider: str, model: str, kind: str = "video", to: str | None = None) -> dict | None:
+    """The same model family on another provider (for the budget guard's fallback), else that provider's Auto."""
+    from . import render
+    fam = next((f for f in FAMILIES.values() if f.get(provider) == model), None)
+    order = [to] if to else [p for p in PROVIDER_ORDER if p not in (provider, "comfyui")]
+    for p in order:
+        if not available(p):
+            continue
+        if fam and fam.get(p):
+            return {"provider": p, "model": fam[p], "label": fam["label"], "same_family": True}
+        auto = {"image": render.AUTO_IMAGE, "lipsync": render.AUTO_LIPSYNC}.get(kind, render.AUTO)
+        if auto.get(p):
+            return {"provider": p, "model": auto[p], "label": "Auto", "same_family": False}
+    return None
 
 
 def status() -> list[dict]:

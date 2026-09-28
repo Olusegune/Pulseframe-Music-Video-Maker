@@ -60,7 +60,7 @@ export type Job = {
 };
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; title: string };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
-  unknown: number; basis: string; kie_credits?: number; lipsync_shots?: number };
+  unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; lipsync_shots?: number };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };
 export type Review = {
   reviewed: boolean; status?: "good" | "minor" | "needs_attention" | "unchecked"; summary?: string; issues?: ReviewIssue[];
@@ -131,7 +131,15 @@ export type Choreography = { mode: "none" | "upload" | "written" | "style" | "ai
 
 export type Brain = { provider: "openai" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string };
 
+export type Balance = { provider: string; amount: number | null; unit: "usd" | "credits" | null; known: boolean; usd?: number };
+export type BudgetStatus = { balances: Record<string, Balance>;
+  spent: { fal_usd: number; kie_credits: number; kie_usd: number; total_usd: number; renders: number; openai_images: number } | null;
+  fits: Record<string, { fits: boolean | null; short?: number; reason?: string }> };
+
 export const api = {
+  budget: (dir: string | null, need: Record<string, number> = {}) => invoke<BudgetStatus>("budget", { action: "status", dir, need, provider: null }),
+  reroute: (dir: string, provider: string) =>
+    invoke<{ moved: { shot: string; to: string; model: string; same_family: boolean }[]; stuck: string[] }>("budget", { action: "reroute", dir, need: null, provider }),
   aiBrain: <T = Brain>(action: "get" | "set" | "models" | "test", data: Record<string, unknown> = {}) => invoke<T>("ai_brain", { action, data }),
   /** Is an AI brain available: OpenAI key present, or a local model chosen? */
   aiReady: async () => {

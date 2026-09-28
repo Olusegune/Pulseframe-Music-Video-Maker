@@ -96,7 +96,10 @@ export default function App() {
       {view.name === "wizard" && <Wizard key={view.dir ?? "new"} initialDir={view.dir} initialFile={view.file}
                                          onExit={() => setView({ name: "home" })}
                                          onFinish={(dir, director) => {
-                                           try { localStorage.setItem(`pf-open-director:${dir}`, director ? "1" : "0"); } catch { /* optional */ }
+                                           try {
+                                             localStorage.setItem(`pf-open-director:${dir}`, director ? "1" : "0");
+                                             if (!director) localStorage.setItem(`pf-autopilot:${dir}`, "1");   // "Direct my video" = autopilot
+                                           } catch { /* optional */ }
                                            openProject(dir);
                                          }} />}
       {settings && <Settings onClose={() => setSettings(false)} />}
