@@ -136,6 +136,8 @@ export const api = {
   writeProjectText: (dir: string, kind: "lyrics" | "script", text: string) => invoke<Record<string, string | null>>("write_project_text", { dir, kind, text }),
   attachScript: (dir: string, path: string) => invoke<{ script: string }>("attach_script", { dir, path }),
   setOnboarding: (dir: string, value: Onboarding) => invoke<void>("set_onboarding", { dir, value }),
+  adoptScript: (dir: string, source: { path?: string; text?: string }) =>
+    invoke<{ scenes: number; shots: number; archived: string[] }>("adopt_script", { dir, path: source.path ?? null, text: source.text ?? null }),
   parseAction: (dir: string, note: string, selected: string | null, playhead: number | null) =>
     invoke<ProposedAction>("parse_action", { dir, note, selected, playhead }),
   providers: (action: "status" | "comfy_config" | "comfy_add" | "comfy_remove", data: Record<string, unknown> = {}) =>

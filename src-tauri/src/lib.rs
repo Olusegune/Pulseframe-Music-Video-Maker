@@ -532,8 +532,11 @@ async fn analyze_project(app: AppHandle, dir: String) -> Result<(), String> {
         run_engine(&app, "analysis", &args, &[])?;
         if let Some(s) = project["script"].as_str() {
             let _ = app.emit("engine-progress", json!({"task": "analysis", "stage": "script", "progress": 1.0}));
-            run_engine(&app, "script", &["-m".into(), "pulseframe_analysis.script_import".into(),
-                                         p(s), p("songmap.json"), p("production.json")], &[])?;
+            // A free-form story has no scenes to place: keep the analysis and let creative directions use it instead.
+            if let Err(e) = run_engine(&app, "script", &["-m".into(), "pulseframe_analysis.script_import".into(),
+                                                        p(s), p("songmap.json"), p("production.json")], &[]) {
+                update_project(&d, json!({"script_note": e}))?;
+            }
         }
         update_project(&d, json!({"state": "analyzed"}))
     })
@@ -819,6 +822,49 @@ fn set_onboarding(dir: String, value: Value) -> Result<(), String> {
         return Err("Invalid setup state.".into());
     }
     update_project(&d, json!({"onboarding": value}))
+}
+
+/// Studio: use a screenplay (a file, or pasted text) as the project's plan. The script only becomes the project's
+/// script if its scenes import; the previous plan, takes and keyframes are archived by the engine, never deleted.
+#[tauri::command]
+async fn adopt_script(app: AppHandle, dir: String, path: Option<String>, text: Option<String>) -> Result<Value, String> {
+    let d = project_dir(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let staging = d.join("cache");
+        fs::create_dir_all(&staging).map_err(err)?;
+        let (candidate, ext, source) = if let Some(t) = text.filter(|t| !t.trim().is_empty()) {
+            let c = staging.join("script-candidate.txt");
+            fs::write(&c, t).map_err(err)?;
+            (c, "txt".to_string(), None)
+        } else if let Some(pth) = path {
+            let src = PathBuf::from(&pth);
+            let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+            if !["pdf", "txt", "md", "fountain"].contains(&ext.as_str()) {
+                return Err("Use a PDF, TXT or MD script.".into());
+            }
+            let c = staging.join(format!("script-candidate.{ext}"));
+            fs::copy(&src, &c).map_err(|e| format!("Could not read the script: {e}"))?;
+            (c, ext, Some(pth))
+        } else {
+            return Err("Paste a script or choose a file.".into());
+        };
+        let res = run_engine_result(&app, "script", &["-m".into(), "pulseframe_analysis.script_import".into(), "adopt".into(),
+                                                     d.to_string_lossy().to_string(), candidate.to_string_lossy().to_string()], &[]);
+        let res = match res { Ok(v) => v, Err(e) => { let _ = fs::remove_file(&candidate); return Err(e); } };
+        let mut p = read_json(&d.join("project.json")).ok_or("Missing project file")?;
+        let name = format!("script.{ext}");
+        if let Some(old) = p["script"].as_str() {
+            if d.join(old).exists() {
+                let _ = fs::rename(d.join(old), d.join(format!("replaced {old}")));
+            }
+        }
+        fs::rename(&candidate, d.join(&name)).map_err(err)?;
+        p["script"] = json!(name);
+        if let Some(src) = source { p["script_source"] = json!(src); }
+        if let Some(o) = p.as_object_mut() { o.remove("script_note"); }
+        write_json(&d.join("project.json"), &p)?;
+        Ok(res)
+    }).await.map_err(err)?
 }
 
 // ---------- save / save as / launch ----------
@@ -1214,7 +1260,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

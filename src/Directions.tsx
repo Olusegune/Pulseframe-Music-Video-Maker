@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, type Concept, type EngineEvent, type LoadedProject } from "./api";
 import { lookName, useStyles } from "./Looks";
 import * as I from "./icons";
+import { openScriptSheet } from "./ScriptSheet";
 
 const LEVEL: Record<string, string> = { performance: "Performance-led", hybrid: "Performance + story", narrative: "Story-led" };
 
@@ -16,6 +17,8 @@ export function CreativeDirections({ project, onPlanned, onSettings }: {
   const [concepts, setConcepts] = useState<Concept[]>(project.concepts?.concepts ?? []);
   const [pick, setPick] = useState<number | null>(null);
   const [notes, setNotes] = useState(project.project.onboarding?.concept_notes ?? "");
+  const brief = project.project.onboarding?.concept_notes ?? "";
+  useEffect(() => { if (brief) setNotes((n) => n.trim() ? n : brief); }, [brief]);   // a brief saved from the script sheet
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
@@ -90,7 +93,8 @@ export function CreativeDirections({ project, onPlanned, onSettings }: {
       )}
       {busy && <div className="progress indet" style={{ marginTop: 12 }}><i /></div>}
       {error && <div className="error-text">{error}</div>}
-      <p className="dim" style={{ marginTop: 12 }}><I.Script size={12} /> Have a script already? Create the project again and add it; PULSEFRAME will follow it instead.</p>
+      <p className="dim" style={{ marginTop: 12 }}><I.Script size={12} /> Have a script already?{" "}
+        <button className="link" onClick={openScriptSheet}>Add your script</button> and PULSEFRAME follows it instead.</p>
     </div>
   );
 }

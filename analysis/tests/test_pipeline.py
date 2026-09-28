@@ -133,3 +133,39 @@ def test_export_uses_the_approved_version(exp_proj):
                    creationflags=E.NO_WINDOW)
     px = Image.open(first).convert("RGB").getpixel((10, 10))
     assert px[0] > 150 and px[2] < 100                                   # red = the approved (older) take, not the newest
+
+
+def test_script_import_refuses_to_replace_a_plan_with_nothing(tmp_path, capsys):
+    sm = tmp_path / "sm.json"
+    sm.write_text(json.dumps({"duration": 20.0, "downbeats": [0, 4, 8, 12, 16], "beats": [i * 0.5 for i in range(41)],
+                              "lyrics": [], "sections": [{"start": 0, "end": 20, "group": "VERSE"}], "accents": []}))
+    story = tmp_path / "story.txt"; story.write_text("Just a vibe: a man walks home through Lagos at night.")
+    out = tmp_path / "production.json"; out.write_text('{"keep": true}')
+    assert S.main([str(story), str(sm), str(out)]) == 1
+    assert json.loads(out.read_text()) == {"keep": True} and "No scenes" in capsys.readouterr().out
+    good = tmp_path / "script.txt"; good.write_text(SCRIPT)
+    assert S.main([str(good), str(sm), str(out)]) == 0
+    assert len(json.loads(out.read_text())["scenes"]) == 2
+
+
+def test_adopting_a_script_archives_the_old_plan_and_its_takes(tmp_path):
+    d = tmp_path / "p"; d.mkdir()
+    (d / "songmap.json").write_text(json.dumps({"duration": 20.0, "downbeats": [0, 4, 8, 12, 16], "beats": [i * 0.5 for i in range(41)],
+                                                "lyrics": [], "sections": [{"start": 0, "end": 20, "group": "VERSE"}], "accents": []}))
+    (d / "production.json").write_text(json.dumps({"scenes": [{"number": 1, "shots": [{"id": "S01-01"}]}]}))
+    (d / "directed.json").write_text(json.dumps({"scenes": []}))
+    (d / "jobs.json").write_text(json.dumps({"jobs": [{"id": "a", "shot_id": "S01-01", "plan": "directed", "state": "ready", "created": 1}]}))
+    (d / "keyframes.json").write_text(json.dumps({"directed": {"S01-01": "project:x.png"}}))
+    (d / "shots.json").write_text(json.dumps({"S01-01": {"approved": "a"}}))
+    bad = tmp_path / "vibe.txt"; bad.write_text("just a feeling")
+    with pytest.raises(SystemExit):
+        S.adopt(str(d), str(bad))
+    assert (d / "directed.json").exists()                         # nothing changed
+    good = tmp_path / "s.txt"; good.write_text(SCRIPT)
+    r = S.adopt(str(d), str(good))
+    assert r["shots"] >= 3 and len(r["archived"]) == 2
+    assert not (d / "directed.json").exists() and not (d / "shots.json").exists()
+    job = json.loads((d / "jobs.json").read_text())["jobs"][0]
+    assert job["plan"].startswith("directed.before-")               # old take no longer attaches to the new S01-01
+    assert list(json.loads((d / "keyframes.json").read_text())) == [job["plan"]]
+    assert len(json.loads((d / "production.json").read_text())["scenes"]) == 2

@@ -11,6 +11,7 @@ import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
 import { ApproveKeyframes, LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
+import { ScriptSheet } from "./ScriptSheet";
 
 type Selection = { kind: "shot"; id: string } | { kind: "section"; index: number } | null;
 
@@ -48,6 +49,12 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [look, setLook] = useState(normalizeLook(project.project.look));
   const [viewing, setViewing] = useState<string | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [scriptOpen, setScriptOpen] = useState(false);
+  useEffect(() => {
+    const on = () => setScriptOpen(true);
+    window.addEventListener("pf-open-script", on);
+    return () => window.removeEventListener("pf-open-script", on);
+  }, []);
   const [pendingKf, setPendingKf] = useState<Record<string, string>>({});
   const [approvingKf, setApprovingKf] = useState(false);
   const styles = useStyles();
@@ -269,6 +276,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                                     onRegenerate={() => { setSel({ kind: "shot", id: viewing }); setInspector(true); setViewing(null); }} />}
       {approvingKf && <ApproveKeyframes dir={project.dir} pending={pendingKf} onClose={() => setApprovingKf(false)}
                                         onDone={() => { setApprovingKf(false); refreshPendingKf(); reloadBoard(); onReload(); }} />}
+      {scriptOpen && <ScriptSheet project={project} onClose={() => setScriptOpen(false)} onDone={() => { setScriptOpen(false); onReload(); }} />}
       {libraryOpen && <LibrarySheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
                                     onClose={() => setLibraryOpen(false)} onChanged={reloadBoard} />}
 

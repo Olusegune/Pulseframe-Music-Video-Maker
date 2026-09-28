@@ -248,7 +248,79 @@ def build(script_path: str, song_map_path: str) -> dict:
             "scenes": [asdict(s) for s in scenes]}
 
 
-if __name__ == "__main__":
-    out = build(sys.argv[1], sys.argv[2])
-    with open(sys.argv[3], "w", encoding="utf-8") as f:
+def adopt(d: str, script_path: str) -> dict:
+    """Make `script_path` the plan of an analysed project. The previous plan, its takes, keyframes and approvals are
+    archived under a timestamp (never deleted) so they can't attach to the new shots, which reuse shot ids.
+    Raises SystemExit without changing anything when the script has no scenes."""
+    import os
+    import time
+    sm = os.path.join(d, "songmap.json")
+    if not os.path.exists(sm):
+        raise SystemExit("PULSEFRAME needs to listen to the song before it can place a script on it.")
+    out = build(script_path, sm)
+    shots = sum(len(sc["shots"]) for sc in out["scenes"])
+    if not shots:
+        raise SystemExit("No scenes or shots were found in this script. PULSEFRAME reads screenplays with scene headings "
+                         "(INT./EXT. …) and numbered shots (SHOT 1: …). You can use the text as the brief for creative directions instead.")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    old = [n for n in ("production", "directed") if os.path.exists(os.path.join(d, f"{n}.json"))]
+    for n in old:
+        os.replace(os.path.join(d, f"{n}.json"), os.path.join(d, f"{n}.before-{stamp}.json"))
+    if old:
+        from .render import Store
+        store = Store(d)
+        for j in list(store.jobs):
+            if j.get("plan") in old:
+                store.update(j, plan=f"{j['plan']}.before-{stamp}")
+        kp = os.path.join(d, "keyframes.json")
+        if os.path.exists(kp):
+            kf = json.load(open(kp, encoding="utf-8"))
+            for n in old:
+                if n in kf:
+                    kf[f"{n}.before-{stamp}"] = kf.pop(n)
+            tmp = kp + ".tmp"
+            json.dump(kf, open(tmp, "w", encoding="utf-8"), indent=2)
+            os.replace(tmp, kp)
+        sp = os.path.join(d, "shots.json")
+        if os.path.exists(sp):
+            os.replace(sp, os.path.join(d, f"shots.before-{stamp}.json"))
+    tmp = os.path.join(d, "production.json.tmp")
+    json.dump(out, open(tmp, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    os.replace(tmp, os.path.join(d, "production.json"))
+    return {"scenes": len(out["scenes"]), "shots": shots, "archived": [f"{n}.before-{stamp}" for n in old]}
+
+
+def main(argv: list[str]) -> int:
+    """script song_map out: never overwrites a plan with an empty one."""
+    try:
+        out = build(argv[0], argv[1])
+    except Exception as e:  # unreadable PDF, missing song map…
+        print(json.dumps({"event": "error", "message": f"The script couldn't be read: {e}"}), flush=True)
+        return 1
+    shots = sum(len(sc["shots"]) for sc in out["scenes"])
+    if not shots:
+        print(json.dumps({"event": "error", "message": "No scenes or shots were found in this script. PULSEFRAME reads screenplays "
+                          "with scene headings (INT./EXT. …) and numbered shots (SHOT 1: …). You can use the text as the brief for "
+                          "creative directions instead."}), flush=True)
+        return 1
+    tmp = argv[2] + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
+    import os
+    os.replace(tmp, argv[2])
+    print(json.dumps({"event": "result", "data": {"scenes": len(out["scenes"]), "shots": shots,
+                                                   "title": out["meta"].get("TITLE", "")}}), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["adopt"]:
+        try:
+            print(json.dumps({"event": "result", "data": adopt(sys.argv[2], sys.argv[3])}), flush=True)
+            sys.exit(0)
+        except SystemExit as e:
+            if e.code in (0, None):
+                raise
+            print(json.dumps({"event": "error", "message": str(e)}), flush=True)
+            sys.exit(1)
+    sys.exit(main(sys.argv[1:]))

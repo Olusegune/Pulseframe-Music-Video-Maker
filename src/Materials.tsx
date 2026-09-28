@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Library, type LoadedProject } from "./api";
+import { openScriptSheet } from "./ScriptSheet";
 import * as I from "./icons";
 
 export type References = { characters?: string; sets?: string; cast?: Record<string, string> };
@@ -109,7 +110,10 @@ export function MaterialsPanel({ project, hasPlan, onChanged, onOpenLibrary }: {
         <input className="text-input" placeholder="Character name" value={name} onChange={(e) => setName(e.target.value)} />
         <button className="btn small" onClick={addCharacter} disabled={!name.trim()}>Add image…</button>
       </div>
-      {onOpenLibrary && <button className="btn ghost small" style={{ marginTop: 6 }} onClick={onOpenLibrary}>Open the reference library…</button>}
+      <div className="wiz-row" style={{ marginTop: 6, gap: 6 }}>
+        {onOpenLibrary && <button className="btn ghost small" onClick={onOpenLibrary}>Open the reference library…</button>}
+        <button className="btn ghost small" onClick={openScriptSheet}>{project.project.script ? "Replace the script…" : "Add a script…"}</button>
+      </div>
       <details className="mat-tips"><summary>Tips for best results</summary><ul>{TIPS.map((t) => <li key={t}>{t}</li>)}</ul></details>
       {error && <div className="error-text">{error}</div>}
     </div>
