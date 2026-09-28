@@ -80,6 +80,20 @@ You direct one scene at a time from a writer's script. The writer is the creativ
   light, action), so a video model can render it. Keep the stated visual style."""
 
 
+def openai_error(e: Exception) -> str:
+    """One clear sentence for OpenAI failures (quota, key, rate limit), else the original error."""
+    t = f"{type(e).__name__}: {e}"
+    low = t.lower()
+    if "insufficient_quota" in low or "credit_balance_exhausted" in low or "no credits remaining" in low:
+        return ("Your OpenAI account is out of credits. Add credits at platform.openai.com → Settings → Billing, "
+                "then try again (the key itself is fine).")
+    if "invalid_api_key" in low or "incorrect api key" in low or "authenticationerror" in low:
+        return "OpenAI rejected the key. Check it in Settings."
+    if "ratelimit" in low or "429" in low:
+        return "OpenAI is limiting requests right now. Wait a minute and try again."
+    return t
+
+
 def _client():
     import keyring
     from openai import OpenAI
@@ -201,7 +215,7 @@ def main(argv: list[str]) -> int:
         try:
             directed = direct_scene(client, a.model, plan, scene, song_map)
         except Exception as e:  # surface a readable reason to the app instead of a traceback
-            print(json.dumps({"event": "error", "message": f"Scene {scene['number']}: {e}"}), flush=True)
+            print(json.dumps({"event": "error", "message": f"Scene {scene['number']}: {openai_error(e)}"}), flush=True)
             return 1
         retime(scene, directed["shots"], song_map["beats"])
         issues = validate(scene, directed["shots"])

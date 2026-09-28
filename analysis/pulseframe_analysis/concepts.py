@@ -14,7 +14,7 @@ import time
 import sys
 from dataclasses import asdict
 
-from .director import DEFAULT_MODEL, _client, resolve_model
+from .director import openai_error, DEFAULT_MODEL, _client, resolve_model
 from .script_import import Character, Scene, _make_shot, consolidate, time_shots
 
 
@@ -243,7 +243,7 @@ def main(argv: list[str]) -> int:
         emit(event="error", message=str(e))
         return 1
     except Exception as e:
-        emit(event="error", message=f"{type(e).__name__}: {e}")
+        emit(event="error", message=openai_error(e))
         return 1
     return 0
 

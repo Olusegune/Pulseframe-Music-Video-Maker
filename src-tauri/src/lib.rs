@@ -867,6 +867,17 @@ async fn adopt_script(app: AppHandle, dir: String, path: Option<String>, text: O
     }).await.map_err(err)?
 }
 
+/// Choreography Engine: design (OpenAI) or clear the per-shot movement plan.
+#[tauri::command]
+async fn choreography(app: AppHandle, dir: String, action: String, notes: Option<String>) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let env = if action == "design" { openai_env()? } else if action == "clear" { vec![] } else { return Err("Unknown action.".into()) };
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "choreo", &["-m".into(), "pulseframe_analysis.choreo".into(), action, d,
+                                            "--notes".into(), notes.unwrap_or_default()], &env)
+    }).await.map_err(err)?
+}
+
 // ---------- save / save as / launch ----------
 
 /// Everything is written to disk as you work; Save confirms that and stamps the project.
@@ -1260,7 +1271,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

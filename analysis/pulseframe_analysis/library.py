@@ -197,7 +197,7 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None)
         for f in it.get("files") or []:
             path = os.path.join(d, f)
             if os.path.exists(path):
-                out.append({"label": label, "path": path, "kind": it["kind"], "media": media_kind(f)})
+                out.append({"label": label, "path": path, "kind": it["kind"], "media": media_kind(f), "sheet": bool(it.get("sheet"))})
     return out
 
 

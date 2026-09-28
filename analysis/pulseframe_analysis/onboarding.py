@@ -141,23 +141,49 @@ def choreo_set(d: str, data: dict) -> dict:
     out = {"mode": data["mode"], "style": data.get("style") if data.get("style") in STYLES else None,
            "notes": str(data.get("notes") or "").strip()[:4000], "files": files, "sections": sections,
            "precise": bool(data.get("precise")) and data["mode"] == "upload", "updated": int(time.time())}
+    if data["mode"] != "none" and choreo_get(d).get("plan"):
+        out["plan"] = choreo_get(d)["plan"]   # a designed plan survives edits to the setup (redesign to refresh it)
     tmp = os.path.join(d, "choreography.json.tmp")
     json.dump(out, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     os.replace(tmp, os.path.join(d, "choreography.json"))
     return out
 
 
-def movement_for(d: str, shot: dict) -> str | None:
-    """Choreography direction for one shot (used by the Shot Contract). None when there is none."""
+def _shot_section(d: str, shot: dict) -> str:
+    """A shot's song section ('Chorus 2'), from the plan if recorded, else from its time on the song map."""
+    if shot.get("section"):
+        return str(shot["section"])
+    try:
+        from .choreo import numbered_sections, section_at
+        sm = json.load(open(os.path.join(d, "songmap.json"), encoding="utf-8"))
+        sec = section_at(numbered_sections(sm), (shot.get("start", 0) + shot.get("end", 0)) / 2)
+        return sec["name"] if sec else ""
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
+def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
+    """Choreography for one shot's prompt. kind="image": the starting pose (keyframes); "video": the motion.
+    A designed plan (Choreography Engine) wins; otherwise style + cues matching the shot's section."""
     c = choreo_get(d)
     if c.get("mode") in (None, "none") or not shot.get("performers"):
         return None
     if c.get("style") == "Minimal performance (no dance)":
         return None
+    planned = ((c.get("plan") or {}).get("shots") or {}).get(shot.get("id", ""))
+    if planned:
+        if kind == "image":
+            return f"Dance pose, caught mid-move: {planned['pose'].rstrip('.')}." if planned.get("pose") else None
+        bpm = (c.get("plan") or {}).get("bpm")
+        tempo = f", on the beat at {round(bpm)} BPM" if bpm else ", on the beat"
+        style = f"{c['style']} " if c.get("style") else ""
+        return f"Choreography ({style}dance{tempo}): {planned['motion'].rstrip('.')}."
+    if (c.get("plan") or {}).get("shots") is not None:
+        return None   # a designed plan exists and this shot is acting-led
     parts = []
     if c.get("style"):
         parts.append(f"{c['style']} movement")
-    sec = (shot.get("section") or "").lower()
+    sec = _shot_section(d, shot).lower()
     for s in c.get("sections") or []:
         name = s["section"].lower().strip("[] ")
         if name and name.split()[0] in sec and (not s["performers"] or set(s["performers"]) & set(shot["performers"])):
@@ -166,7 +192,9 @@ def movement_for(d: str, shot: dict) -> str | None:
         parts.append(c["notes"][:300])
     if c.get("mode") == "ai" and not parts:
         parts.append("choreographed to the beat, movement that fits the song's energy")
-    return ("Choreography: " + "; ".join(p.rstrip(".") for p in parts) + ".") if parts else None
+    if not parts:
+        return None
+    return ("Movement direction: " if kind == "image" else "Choreography: ") + "; ".join(p.rstrip(".") for p in parts) + "."
 
 
 def main(argv: list[str]) -> int:

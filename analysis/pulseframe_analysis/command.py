@@ -13,7 +13,7 @@ import sys
 import time
 import uuid
 
-from .director import DEFAULT_MODEL, _client, resolve_model
+from .director import openai_error, DEFAULT_MODEL, _client, resolve_model
 
 EDITABLE = ["visual_prompt", "purpose", "emotion", "performance_intensity", "performance", "expression", "movement",
             "framing", "lens", "camera_movement", "camera_energy", "lighting", "environment", "wardrobe", "continuity"]
@@ -173,7 +173,7 @@ def main(argv):
         print(json.dumps({"event": "error", "message": str(e)}), flush=True)
         return 1
     except Exception as e:
-        print(json.dumps({"event": "error", "message": f"{type(e).__name__}: {e}"}), flush=True)
+        print(json.dumps({"event": "error", "message": openai_error(e)}), flush=True)
         return 1
     return 0
 

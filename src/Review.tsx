@@ -40,7 +40,8 @@ export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClos
   const flagged = shots.map((s) => ({ shot: s, job: latest.get(s.id)! })).filter((x) => needsAttention(x.job));
   const major = flagged.filter((x) => x.job.review!.status === "needs_attention");
   const minor = flagged.filter((x) => x.job.review!.status === "minor");
-  const good = rendered.length - flagged.length;
+  const unchecked = rendered.filter((s) => latest.get(s.id)?.review?.status === "unchecked" && !latest.get(s.id)?.review?.accepted);
+  const good = rendered.length - flagged.length - unchecked.length;
   const shown = filter === "major" ? major : filter === "minor" ? minor : flagged;
   useEffect(() => { if (filter === "major" && !major.length && minor.length) setFilter("minor"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -87,11 +88,12 @@ export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClos
 
         <div className="rv-bar" aria-label="Take status">
           <i className="good" style={{ width: pct(good) }} /><i className="minor" style={{ width: pct(minor.length) }} />
-          <i className="major" style={{ width: pct(major.length) }} />
+          <i className="major" style={{ width: pct(major.length) }} /><i className="none" style={{ width: pct(unchecked.length) }} />
         </div>
         <div className="rv-legend">
           <span><i className="good" /> {good} good</span><span><i className="minor" /> {minor.length} minor</span>
-          <span><i className="major" /> {major.length} need attention</span><span><i className="none" /> {shots.length - rendered.length} not rendered</span>
+          <span><i className="major" /> {major.length} need attention</span>
+          {unchecked.length > 0 && <span title={latest.get(unchecked[0].id)?.review?.summary ?? ""}><i className="none" /> {unchecked.length} not checked visually</span>}<span><i className="none" /> {shots.length - rendered.length} not rendered</span>
         </div>
 
         {flagged.length === 0 ? (

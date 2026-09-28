@@ -170,3 +170,16 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .wiz-top-right .dim { color: var(--mist); }
 .wiz-gallery img.example { max-height: 50vh; }
 .wiz-cta, .wiz-cta-2 { justify-content: center; text-align: center; }
+.choreo-sheet { width: min(920px, calc(100vw - 32px)); }
+.choreo-setup { background: var(--carbon); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.choreo-plan { margin-top: 14px; }
+.choreo-plan h4 { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--smoke); }
+.choreo-concept { padding: 12px 14px; border-radius: 12px; background: var(--gold-wash); border: 1px solid rgba(232,180,92,0.3); font-size: 13px; }
+.choreo-concept p { margin: 6px 0 0; }
+.choreo-sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.choreo-sec { padding: 10px 12px; border-radius: 10px; background: var(--carbon); border: 1px solid var(--line); font-size: 12.5px; }
+.choreo-sec ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; color: var(--mist); }
+.choreo-sec li span { display: inline-block; min-width: 46px; color: var(--gold); }
+.choreo-shots { display: flex; flex-direction: column; gap: 6px; max-height: 34vh; overflow-y: auto; }
+.choreo-shot { display: grid; grid-template-columns: 70px 1fr; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--carbon); font-size: 12.5px; }
+.choreo-shot .dim { margin-right: 6px; }

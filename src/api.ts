@@ -63,7 +63,7 @@ export type Estimate = { provider: string; model: string; shots: number; usd: nu
   unknown: number; basis: string; kie_credits?: number; lipsync_shots?: number };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };
 export type Review = {
-  reviewed: boolean; status?: "good" | "minor" | "needs_attention"; summary?: string; issues?: ReviewIssue[];
+  reviewed: boolean; status?: "good" | "minor" | "needs_attention" | "unchecked"; summary?: string; issues?: ReviewIssue[];
   fixes?: string[]; visual?: { model: string } | null; visual_error?: string; accepted?: boolean; error?: string;
 };
 export type ManifestInput = {
@@ -122,8 +122,11 @@ export type Probe = { duration: number; peaks: number[]; title?: string | null; 
 export type Onboarding = { stage: WizardStage; done: WizardStage[]; skipped: WizardStage[]; concept?: "propose" | null;
   concept_notes?: string; source_video?: string | null; song_name?: string; probe?: { duration: number; peaks: number[] } };
 export type WizardStage = "music" | "lyrics" | "script" | "assets" | "choreography" | "review" | "done";
+export type ChoreoPlan = { concept: string; dancers: string[]; bpm: number; source: "sheet" | "designed"; made: number; model: string;
+  sections: { section: string; feel: string; counts: { counts: string; move: string }[] }[];
+  shots: Record<string, { dancing: boolean; pose: string; motion: string; energy: number }> };
 export type Choreography = { mode: "none" | "upload" | "written" | "style" | "ai" | null; style: string | null; notes: string;
-  files: string[]; sections: { section: string; performers: string[]; notes: string }[]; precise: boolean };
+  files: string[]; sections: { section: string; performers: string[]; notes: string }[]; precise: boolean; plan?: ChoreoPlan };
 
 export const api = {
   probeMedia: (path: string) => invoke<Probe>("onboarding", { action: "probe", target: path }),
@@ -131,6 +134,8 @@ export const api = {
   transcribeLyrics: (dir: string) => invoke<{ text: string; lines: { text: string; start: number; end: number }[] }>("onboarding", { action: "transcribe", target: dir }),
   getChoreography: (dir: string) => invoke<Choreography>("onboarding", { action: "choreo_get", target: dir }),
   setChoreography: (dir: string, data: Partial<Choreography>) => invoke<Choreography>("onboarding", { action: "choreo_set", target: dir, data }),
+  designChoreography: (dir: string, notes = "") => invoke<ChoreoPlan>("choreography", { dir, action: "design", notes }),
+  clearChoreography: (dir: string) => invoke<Choreography>("choreography", { dir, action: "clear", notes: null }),
   choreographyStyles: () => invoke<{ styles: string[] }>("onboarding", { action: "styles" }),
   replaceSong: (dir: string, path: string) => invoke<{ song: string }>("replace_song", { dir, path }),
   writeProjectText: (dir: string, kind: "lyrics" | "script", text: string) => invoke<Record<string, string | null>>("write_project_text", { dir, kind, text }),

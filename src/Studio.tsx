@@ -12,6 +12,7 @@ import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
 import { ApproveKeyframes, LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
 import { ScriptSheet } from "./ScriptSheet";
+import { ChoreoSheet, ShotChoreo } from "./ChoreoSheet";
 
 type Selection = { kind: "shot"; id: string } | { kind: "section"; index: number } | null;
 
@@ -50,6 +51,12 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [viewing, setViewing] = useState<string | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
+  const [choreoOpen, setChoreoOpen] = useState(false);
+  useEffect(() => {
+    const on = () => setChoreoOpen(true);
+    window.addEventListener("pf-open-choreo", on);
+    return () => window.removeEventListener("pf-open-choreo", on);
+  }, []);
   useEffect(() => {
     const on = () => setScriptOpen(true);
     window.addEventListener("pf-open-script", on);
@@ -276,6 +283,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                                     onRegenerate={() => { setSel({ kind: "shot", id: viewing }); setInspector(true); setViewing(null); }} />}
       {approvingKf && <ApproveKeyframes dir={project.dir} pending={pendingKf} onClose={() => setApprovingKf(false)}
                                         onDone={() => { setApprovingKf(false); refreshPendingKf(); reloadBoard(); onReload(); }} />}
+      {choreoOpen && <ChoreoSheet project={project} onClose={() => setChoreoOpen(false)} onChanged={() => window.dispatchEvent(new Event("pf-choreo-changed"))} />}
       {scriptOpen && <ScriptSheet project={project} onClose={() => setScriptOpen(false)} onDone={() => { setScriptOpen(false); onReload(); }} />}
       {libraryOpen && <LibrarySheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
                                     onClose={() => setLibraryOpen(false)} onChanged={reloadBoard} />}
@@ -384,7 +392,7 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
 }) {
   if (sel?.kind === "shot") {
     const s = shots.find((x) => x.id === sel.id);
-    if (s) return <ShotInspector shot={s} scene={scenes.find((c) => c.number === s.scene)} director={director} onClose={onClose}
+    if (s) return <ShotInspector shot={s} scene={scenes.find((c) => c.number === s.scene)} director={director} onClose={onClose} project={project}
                                  renderPanel={renderPanel(s)} />;
   }
   if (sel?.kind === "section" && map) {
@@ -436,8 +444,8 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
   );
 }
 
-function ShotInspector({ shot: s, scene, director, onClose, renderPanel }: {
-  shot: Shot; scene?: Scene; director: boolean; onClose: () => void; renderPanel: React.ReactNode;
+function ShotInspector({ shot: s, scene, director, onClose, renderPanel, project }: {
+  shot: Shot; scene?: Scene; director: boolean; onClose: () => void; renderPanel: React.ReactNode; project: LoadedProject;
 }) {
   const row = (k: string, v?: string | number | null) => (v === undefined || v === null || v === "" ? null :
     <><span className="k">{k}</span><span className="v">{v}</span></>);
@@ -459,6 +467,7 @@ function ShotInspector({ shot: s, scene, director, onClose, renderPanel }: {
           {s.performance_intensity != null && <><span className="k">Intensity</span><span className="v"><Meter v={s.performance_intensity} /></span></>}
         </div></div>
         {renderPanel}
+        <ShotChoreo dir={project.dir} shotId={s.id} />
         {s.purpose && <div className="insp-section"><h4>Purpose</h4><p className="prose">{s.purpose}</p></div>}
         <div className="insp-section"><h4>{s.beats.length > 1 ? `Story beats (${s.beats.length})` : "Action"}</h4>
           {s.beats.length > 1 ? <ol className="beats">{s.beats.map((b, i) => <li key={i}>{b}</li>)}</ol> : <p className="prose">{s.beats[0]}</p>}</div>

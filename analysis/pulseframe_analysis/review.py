@@ -145,12 +145,16 @@ def review_job(d: str, job: dict, project: dict, shot: dict) -> dict:
         try:
             result["visual"] = visual(d, project, shot, take, need)
         except Exception as e:  # review must never break rendering
-            result["visual_error"] = f"{type(e).__name__}: {e}"
+            from .director import openai_error
+            result["visual_error"] = openai_error(e)
     all_issues = issues + ((result["visual"] or {}).get("issues") or [])
     result["issues"] = all_issues
     result["status"] = ("needs_attention" if any(i["severity"] == "major" for i in all_issues)
-                        else "minor" if all_issues else "good")
-    result["summary"] = (result["visual"] or {}).get("summary") or (all_issues[0]["detail"] if all_issues else "Looks good.")
+                        else "minor" if all_issues else "unchecked" if result.get("visual_error") else "good")
+    result["summary"] = (result["visual"] or {}).get("summary") or (
+        all_issues[0]["detail"] if all_issues
+        else f"Technical checks passed; not checked visually. {result['visual_error']}" if result.get("visual_error")
+        else "Looks good.")
     result["fixes"] = [i["fix"] for i in all_issues if i.get("fix")]
     return result
 

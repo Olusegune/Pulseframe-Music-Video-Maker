@@ -151,3 +151,12 @@ def test_approve_all_keyframes_keeps_existing_approvals(proj):
     assert kf["S01-01"] == "project:" + jobs[1]["output"]
     json.dump({"jobs": jobs + [_job(proj, "k3", created=3, kind="image")]}, open(os.path.join(proj, "jobs.json"), "w"))
     assert L.approve_keyframes(proj) == {"approved": []}      # never replaces an approved keyframe
+
+
+def test_sheets_are_not_sent_when_a_keyframe_sets_the_scene(proj, monkeypatch):
+    from pulseframe_analysis import render as R
+    p = json.load(open(os.path.join(proj, "project.json")))
+    files = R._reference_files(proj, p, {"id": "S01-01", "performers": ["Sege"]})
+    assert any(f["sheet"] for f in files) and any(not f["sheet"] for f in files)
+    kf = [f for f in files if not f["sheet"]]
+    assert all(f["label"].startswith("reference for") for f in kf)

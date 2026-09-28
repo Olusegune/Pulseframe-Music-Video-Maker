@@ -600,8 +600,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     acting = acting_direction(shot, plan)
     if acting:
         blocks.append((8, acting))
-    if shot.get("choreography"):  # the wizard's movement direction (style, per-section cues)
-        blocks.append((8, shot["choreography"]))
+    # choreography: the starting pose for stills (keyframes), the motion for video
+    move = shot.get("choreo_pose") if "duration" not in roles else shot.get("choreography")
+    if move:
+        blocks.append((8, move))
     cam = [shot.get("framing"), shot.get("lens"), shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
     cam = [c for c in cam if c]
     if cam:
@@ -1339,6 +1341,8 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     if j.get("kind") != "lipsync":
         from . import library
         kf = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" else None
+        if kf:  # the approved keyframe already sets the scene; combined sheets carry titles models copy into frames
+            ref_files = [r for r in ref_files if not r.get("sheet")]
         ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf)))
     refs = [] if j.get("kind") == "lipsync" else _uploaded(d, p, ref_files)
     if j.get("kind") == "lipsync":
@@ -1368,12 +1372,18 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
 
 
 def _with_movement(d: str, shot: dict) -> dict:
+    """Attach the Choreography Engine's direction: motion for video prompts, pose for keyframe prompts."""
     from .onboarding import movement_for
+    extra = {}
     try:
-        m = movement_for(d, shot)
+        m, p = movement_for(d, shot, "video"), movement_for(d, shot, "image")
+        if m:
+            extra["choreography"] = m
+        if p:
+            extra["choreo_pose"] = p
     except Exception:
-        m = None
-    return {**shot, "choreography": m} if m else shot
+        pass
+    return {**shot, **extra} if extra else shot
 
 
 def approved_keyframe(d: str, plan_name: str, shot_id: str) -> str | None:
@@ -1514,7 +1524,7 @@ def review_pending(d: str) -> None:
         rv = j.get("review")
         never_checked = not rv or not rv.get("reviewed")
         # Upgrade technical-only reviews once visual checking is possible (not after a technical failure).
-        missing_visual = can_see and rv and rv.get("visual") is None and not rv.get("visual_error") \
+        missing_visual = can_see and rv and rv.get("visual") is None \
             and not any(i["severity"] == "major" for i in rv.get("technical", []))
         if never_checked or missing_visual:
             _review(d, store, j)
@@ -1639,6 +1649,8 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     kf = approved_keyframe(d, plan_name, shot_id) if kind == "video" else None
     files = [r for r in _reference_files(d, project, shot, scene)
              if kind != "image" or (not r["label"].startswith("set and props") and r.get("media", "image") == "image")]
+    if kf:
+        files = [r for r in files if not r.get("sheet")]
     files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf)))
     refs = [{"label": r["label"], "url": f"(upload) {os.path.basename(r['path'])}", "media": r.get("media", "image"),
              "path": os.path.relpath(r["path"], d).replace(os.sep, "/")} for r in files]
