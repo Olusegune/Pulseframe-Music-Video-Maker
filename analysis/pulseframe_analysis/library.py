@@ -68,7 +68,8 @@ def migrate(project: dict) -> dict:
         items.append({"id": "sheet_characters", "kind": "character", "name": "Character sheet", "files": [refs["characters"]],
                       "notes": "Combined sheet: used only when a performer has no image of their own.", "sheet": True})
     if refs.get("sets"):
-        items.append({"id": "sheet_sets", "kind": "set", "name": "Sets and props sheet", "files": [refs["sets"]], "notes": ""})
+        items.append({"id": "sheet_sets", "kind": "set", "name": "Sets and props sheet", "files": [refs["sets"]], "notes": "",
+                      "sheet": True})
     lib = {"items": items, "assign": {"project": [i["id"] for i in items if i["kind"] != "character"], "scenes": {}, "shots": {}}}
     project["library"] = lib
     project["schema_version"] = max(2, project.get("schema_version") or 1)
@@ -106,11 +107,22 @@ def sync_legacy(project: dict, lib: dict) -> bool:
     return changed
 
 
+def _mark_sheets(lib: dict) -> bool:
+    """Combined sheets are collages: models copy their panels into single frames, so keyframes never get them."""
+    changed = False
+    for i in lib["items"]:
+        if i["id"] in ("sheet_characters", "sheet_sets") and not i.get("sheet"):
+            i["sheet"] = True
+            changed = True
+    return changed
+
+
 def load(d: str) -> tuple[dict, dict]:
     p = _read(os.path.join(d, "project.json"), {})
     had = isinstance(p.get("library"), dict)
     lib = migrate(p)
-    if not had or sync_legacy(p, lib):
+    fixed = _mark_sheets(lib)
+    if not had or sync_legacy(p, lib) or fixed:
         _write(os.path.join(d, "project.json"), p)
     return p, lib
 
@@ -166,6 +178,7 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None)
     project = json.loads(json.dumps(project))
     lib = migrate(project)
     sync_legacy(project, lib)
+    _mark_sheets(lib)
     shot = shot or {"id": "", "performers": []}
     out = []
     for it in shot_items(lib, shot, scene_number if scene_number is not None else shot.get("scene")):

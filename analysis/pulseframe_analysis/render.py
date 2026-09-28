@@ -627,7 +627,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if fix_notes:
         blocks.append((10, "Corrections from review: " + " ".join(n.rstrip(".") + "." for n in fix_notes)))
     if "duration" not in roles:
-        blocks.append((9, "A clean, uncluttered cinematic frame with nothing written anywhere in the image."))
+        blocks.append((10, "One single continuous camera frame filling the whole image: not a collage, no panels, no split screen, "
+                           "no inset portraits and no reference-sheet layout. If the shot describes several moments, show only its "
+                           "first moment. A clean, uncluttered cinematic frame with nothing written anywhere in the image."))
     else:
         blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip else " Performers do not lip-sync.")))
 
@@ -1408,7 +1410,7 @@ def review_pending(d: str) -> None:
     store = Store(d)
     can_see = bool(os.environ.get("PULSEFRAME_OPENAI_KEY"))
     for j in store.jobs:
-        if j["state"] != "ready" or not j.get("output"):
+        if j["state"] != "ready" or not j.get("output") or j.get("kind") == "image":  # stills aren't video takes
             continue
         rv = j.get("review")
         never_checked = not rv or not rv.get("reviewed")

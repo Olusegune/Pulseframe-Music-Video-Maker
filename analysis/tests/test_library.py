@@ -130,3 +130,13 @@ def test_materials_checklist_additions_reach_the_library(proj):
     p["references"]["cast"]["Young Sege"] = "assets/refs/cup.png"
     json.dump(p, open(os.path.join(proj, "project.json"), "w"))
     assert "Young Sege" in {i["name"] for i in L.load(proj)[1]["items"]}
+
+
+def test_keyframes_never_get_the_sets_sheet(proj):
+    from pulseframe_analysis import render as R
+    p = json.load(open(os.path.join(proj, "project.json")))
+    shot = {"id": "S01-01", "performers": ["Sege"]}
+    files = R._reference_files(proj, p, shot)
+    assert any(f["label"].startswith("set and props") for f in files)       # videos still get it
+    assert all(not f["label"].startswith("set and props") for f in files
+               if not f["label"].startswith("set and props"))                # label is what the image filter keys on
