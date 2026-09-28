@@ -254,3 +254,20 @@ def test_kie_model_renamed_inside_its_doc_is_found_again(monkeypatch, tmp_path):
     os.remove(os.path.join(str(tmp_path), "kie__kling-2.6_image-to-video.json"))  # force a fresh lookup by resolved id
     assert R.manifest("kie", "kling-2.6/image-to-video")["model"] == "kling-2.6/image-to-video"
     assert calls[-1] == "kling/image-to-video"
+
+
+def test_keyframe_prompts_lead_with_framing():
+    m = man(field("prompt", required=True), field("image_urls", "array", items="string"))
+    m["roles"].pop("duration", None)
+    shot = {"id": "S01-01", "start": 0, "end": 2, "beats": ["He wakes."], "performers": ["Sege"],
+            "framing": "extreme close-up on one eye", "lens": "macro"}
+    p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}}, m, [])
+    assert p["prompt"].index("extreme close-up on one eye") < p["prompt"].index("He wakes.")
+
+
+def test_characters_are_described_not_just_named():
+    m = man(field("prompt", required=True), field("duration", enum=["5"]))
+    plan = {"meta": {}, "characters": [{"name": "Sege", "appearance": "A Nigerian man in his late thirties. Medium-dark skin. Beard."}]}
+    shot = {"id": "S01-01", "start": 0, "end": 2, "beats": ["x"], "performers": ["Sege"]}
+    p = R.compile_request(shot, None, plan, {"look": {"style": "auto"}}, m, [])["prompt"]
+    assert "Sege (A Nigerian man in his late thirties. Medium-dark skin)" in p

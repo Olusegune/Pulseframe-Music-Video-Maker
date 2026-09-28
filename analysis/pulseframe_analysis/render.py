@@ -582,10 +582,21 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if "duration" not in roles:  # an image model: this is the shot's first frame
         # Image models weight the opening words most, so the look leads.
         lead = look["prompt"].split(":")[0].rstrip(".")
-        body = f"{lead}. A single still, the first frame of this shot, in exactly that style: " + body
+        # ...then the framing: image models otherwise default to a medium portrait whatever the Camera block says.
+        frame = "; ".join(x for x in (shot.get("framing"), shot.get("lens")) if x)
+        frame = f"Framing (follow exactly): {frame.rstrip('.')}. " if frame else ""
+        ident = ""
+        if shot.get("performers"):  # identity up front too: close framings (hands, fragments) otherwise drift
+            ident = "Same people as the reference images (" + ", ".join(shot["performers"]) + "): identical skin tone, face, hair and clothes. "
+        body = f"{lead}. {frame}{ident}A single still, the first frame of this shot, in exactly that style: " + body
     blocks.append((10, body.strip()))
     if shot.get("performers"):
-        blocks.append((9, f"Characters: {', '.join(shot['performers'])}."))
+        # Name AND describe them: with partial faces (hands, profiles, fragments) the name alone lets models drift.
+        who = []
+        for n in shot["performers"]:
+            look_ = (_character(plan, n).get("appearance") or "").split(". ")
+            who.append(f"{n} ({'. '.join(look_[:2]).rstrip('.')})" if look_[0] else n)
+        blocks.append((9, "Characters: " + "; ".join(who) + "."))
     acting = acting_direction(shot, plan)
     if acting:
         blocks.append((8, acting))
