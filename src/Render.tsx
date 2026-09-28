@@ -10,7 +10,7 @@ const ERROR_LABEL: Record<string, string> = {
   download: "Download failed", missing_input: "Missing input",
 };
 
-export const PROVIDER_NAME: Record<string, string> = { fal: "fal.ai", kie: "Kie.ai", google: "Google" };
+export const PROVIDER_NAME: Record<string, string> = { fal: "fal.ai", kie: "Kie.ai", google: "Google", comfyui: "ComfyUI" };
 export const ACTIVE_STATES = ["queued", "submitting", "submitted"];
 
 /** Latest non-dismissed job for each shot of the current plan. */
@@ -73,7 +73,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
   const history = jobs.filter((j) => j.shot_id === shot.id && j.state !== "dismissed" && j.kind !== "image").sort((a, b) => b.created - a.created);
   const active = history.find((j) => ACTIVE_STATES.includes(j.state));
-  const hasKey = keys[provider as keyof KeyStatus];
+  const hasKey = provider === "comfyui" || keys[provider as keyof KeyStatus];
 
   useEffect(() => { setPins({}); }, [shot.id]);
   // Settle edits before asking the engine for a fresh preview.
@@ -112,17 +112,18 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
       ) : (
         <>
           <div className="seg" role="group" aria-label="Provider">
-            {(["fal", "kie", "google"] as const).map((p) => (
-              <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_MODEL[p]); setPins({}); }}>
-                {PROVIDER_NAME[p]}{!keys[p] && <span className="dim"> · no key</span>}
+            {(["fal", "kie", "google", "comfyui"] as const).map((p) => (
+              <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_MODEL[p] ?? ""); setPins({}); }}>
+                {PROVIDER_NAME[p]}{p === "comfyui" ? <span className="dim"> · local</span> : !keys[p] && <span className="dim"> · no key</span>}
               </button>
             ))}
           </div>
           <label className="mini-label" htmlFor="model">Model</label>
           <input id="model" className="text-input" list="model-list" value={model}
-                 onChange={(e) => setModel(e.target.value)} onBlur={(e) => { if (!e.target.value) setModel(AUTO_MODEL[provider]); setPins({}); }} />
+                 onChange={(e) => setModel(e.target.value)} onBlur={(e) => { if (!e.target.value) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }} />
           <datalist id="model-list">{catalog.map((c) => <option key={c.model} value={c.model}>{c.title}</option>)}</datalist>
-          <div className="hint-row">{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</div>
+          <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
+            : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
           {keyframeRef && <div className="lip-note" style={{ color: "var(--signal-bright)", background: "var(--signal-wash)" }}>
             <I.Check size={14} /> Starts from your approved keyframe.</div>}
           {singing && <div className="lip-note"><I.Note size={14} /> {lipSync ? `Lip-sync: ${singing.performer} sings “${singing.lyrics.join(" / ")}” to the song slice under this shot.`

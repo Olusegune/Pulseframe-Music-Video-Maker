@@ -226,6 +226,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                                     onClose={() => setLibraryOpen(false)} onChanged={reloadBoard} />}
 
       {commanding && <DirectorCommand dir={project.dir} selected={sel?.kind === "shot" ? sel.id : null} playhead={time}
+                                      onJobs={mergeJobs} onChanged={reloadBoard}
                                       onClose={() => setCommanding(false)} onSettings={onSettings}
                                       onApplied={(r) => { setCommanding(false); setCmdResult(r); if (r.changed.length) onReload(); }} />}
       {cmdResult && <CommandToast result={cmdResult} onDismiss={() => setCmdResult(null)}

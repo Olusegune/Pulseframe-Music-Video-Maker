@@ -542,3 +542,13 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .lib-actions { display: flex; gap: 4px; }
 .render-refs { font-size: 12px; color: var(--mist); margin: 6px 0; }
 .render-refs .dropped { color: var(--warning); }
+.comfy-flows { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.comfy-flow { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 13px; }
+.comfy-panel code { font-size: 11.5px; color: var(--signal-bright); }
+.prov-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.prov-table td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+.prov-table td:first-child { width: 140px; }
+.action-card { padding: 4px 16px 14px; }
+.action-card .ac-sum { font-size: 14px; margin-bottom: 8px; }
+.action-card .ac-shots { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; max-height: 84px; overflow-y: auto; }
+.ver-ok { color: var(--success); font-size: 12px; } .ver-no { color: var(--warning); font-size: 12px; }

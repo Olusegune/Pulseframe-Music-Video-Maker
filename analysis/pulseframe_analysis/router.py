@@ -1,0 +1,142 @@
+"""Provider router: model families by name, which providers carry them, and what has been verified live.
+
+"Regenerate shot 12 using Kling" -> family "kling" -> the provider you have a key for -> a concrete model id.
+`verified` records models that produced a real render end to end (date + provider); everything else is
+schema-checked only. Never mark a model verified from mocked tests.
+"""
+from __future__ import annotations
+
+import os
+import re
+
+# family -> {provider: model id}; order = preference when several providers are available
+FAMILIES: dict[str, dict] = {
+    "seedance": {"label": "Seedance 2", "kind": "video", "fal": "bytedance/seedance-2.0/reference-to-video", "kie": "bytedance/seedance-2"},
+    "kling": {"label": "Kling", "kind": "video", "fal": "fal-ai/kling-video/v3/turbo/pro/image-to-video", "kie": "kling-2.6/image-to-video"},
+    "veo": {"label": "Veo 3.1", "kind": "video", "fal": "fal-ai/veo3.1/fast/image-to-video", "google": "veo-3.1-fast-generate-preview"},
+    "hailuo": {"label": "MiniMax Hailuo 2.3", "kind": "video", "fal": "fal-ai/minimax/hailuo-2.3/standard/image-to-video",
+               "kie": "hailuo/2-3-image-to-video-standard"},
+    "wan": {"label": "Wan 3.0", "kind": "video", "fal": "alibaba/wan-3.0/image-to-video"},
+    "ltx": {"label": "LTX 2.3", "kind": "video", "fal": "fal-ai/ltx-2.3/image-to-video"},
+    "nano-banana": {"label": "Nano Banana", "kind": "image", "fal": "fal-ai/nano-banana/edit", "kie": "google/nano-banana-edit",
+                    "google": "gemini-3.1-flash-image"},
+}
+ALIASES = {
+    "seedance": "seedance", "bytedance": "seedance", "kling": "kling", "veo": "veo", "google veo": "veo",
+    "hailuo": "hailuo", "minimax": "hailuo", "wan": "wan", "ltx": "ltx", "lightricks": "ltx",
+    "nano banana": "nano-banana", "nanobanana": "nano-banana", "gemini image": "nano-banana",
+}
+# Real end-to-end renders (not mocks). Update only after a live test.
+VERIFIED = {  # where the real render happened
+    ("fal", "fal-ai/kling-video/v3/turbo/pro/image-to-video"): "QA render, shot S04-02",
+    ("fal", "fal-ai/veo3.1/fast/image-to-video"): "QA render, shot S04-02",
+    ("fal", "alibaba/wan-3.0/image-to-video"): "QA render, shot S04-02",
+    ("fal", "fal-ai/minimax/hailuo-2.3/standard/image-to-video"): "QA render, shot S04-02",
+    ("fal", "fal-ai/nano-banana/edit"): "Exit Plan keyframes",
+    ("fal", "fal-ai/nano-banana-pro/edit"): "Exit Plan keyframes",
+    ("fal", "bytedance/seedance-2.0/reference-to-video"): "Exit Plan takes",
+    ("fal", "fal-ai/sync-lipsync/v3"): "Exit Plan lip-sync pass",
+    ("kie", "bytedance/seedance-2"): "Exit Plan takes",
+    ("kie", "hailuo/2-3-image-to-video-standard"): "QA render, shot S04-02",
+    ("kie", "google/nano-banana-edit"): "QA render, shot S04-02",
+    ("kie", "kling-2.6/image-to-video"): "QA render, shot S04-02",
+}
+PROVIDER_ORDER = ["fal", "kie", "google", "comfyui"]
+PROVIDER_NAMES = {"fal": "fal.ai", "kie": "Kie.ai", "google": "Google", "comfyui": "ComfyUI"}
+KEY_ENV = {"fal": "FAL_KEY", "kie": "KIE_KEY", "google": "GEMINI_API_KEY"}
+
+
+def available(provider: str) -> bool:
+    if provider == "comfyui":
+        from . import comfy
+        return comfy.reachable()
+    return bool(os.environ.get(KEY_ENV.get(provider, "")))
+
+
+def find_family(text: str) -> str | None:
+    t = text.lower()
+    for alias in sorted(ALIASES, key=len, reverse=True):
+        if re.search(rf"\b{re.escape(alias)}\b", t):
+            return ALIASES[alias]
+    return None
+
+
+def find_provider(text: str) -> str | None:
+    t = text.lower()
+    for p, words in {"fal": ["fal"], "kie": ["kie"], "google": ["google", "gemini api"], "comfyui": ["comfy", "comfyui", "local", "locally", "my gpu", "my machine"]}.items():
+        if any(re.search(rf"\b{w}\b", t) for w in words):
+            return p
+    return None
+
+
+def route(family: str | None, provider: str | None = None, kind: str = "video") -> dict:
+    """-> {provider, model, label, verified} or raise SystemExit with what to do."""
+    from . import render
+    if provider == "comfyui":
+        from . import comfy
+        flows = comfy.workflows()
+        if not flows:
+            raise SystemExit("No ComfyUI workflows yet. Add one in Settings → ComfyUI.")
+        return {"provider": "comfyui", "model": flows[0]["model"], "label": flows[0]["title"], "verified": None}
+    if family is None:
+        auto = render.AUTO_IMAGE if kind == "image" else render.AUTO
+        order = [provider] if provider else PROVIDER_ORDER
+        for p in order:
+            if p in auto and available(p):
+                return {"provider": p, "model": auto[p], "label": "Auto", "verified": VERIFIED.get((p, auto[p]))}
+        raise SystemExit("Add a fal.ai or Kie.ai key in Settings to render.")
+    fam = FAMILIES[family]
+    carriers = [p for p in PROVIDER_ORDER if p in fam]
+    if provider:
+        if provider not in fam:
+            raise SystemExit(f"{fam['label']} isn't available on {PROVIDER_NAMES[provider]}. "
+                             f"Try: {', '.join(PROVIDER_NAMES[p] for p in carriers)}.")
+        carriers = [provider]
+    for p in carriers:
+        if available(p):
+            return {"provider": p, "model": fam[p], "label": fam["label"], "verified": VERIFIED.get((p, fam[p]))}
+    raise SystemExit(f"{fam['label']} needs a {' or '.join(PROVIDER_NAMES[p] for p in carriers)} key in Settings.")
+
+
+def status() -> list[dict]:
+    """Provider overview for Settings: connected?, families carried, verified models."""
+    out = []
+    for p in PROVIDER_ORDER:
+        out.append({"provider": p, "name": PROVIDER_NAMES[p], "connected": available(p),
+                    "families": [f["label"] for f in FAMILIES.values() if p in f],
+                    "verified": sorted(m for (pp, m) in VERIFIED if pp == p)})
+    return out
+
+
+def main(argv) -> int:
+    import json
+    import sys
+    from . import comfy
+    try:
+        action = argv[0] if argv else "status"
+        data = json.loads(argv[1]) if len(argv) > 1 else {}
+        if action == "status":
+            res = {"providers": status(), "comfyui": comfy.check()}
+        elif action == "comfy_config":
+            comfy.set_config(data.get("url"), data.get("max_side"), data.get("fps"))
+            res = comfy.check()
+        elif action == "comfy_add":
+            comfy.add_workflow(data["path"], data.get("name"))
+            res = comfy.check()
+        elif action == "comfy_remove":
+            comfy.remove_workflow(data["model"])
+            res = comfy.check()
+        else:
+            raise SystemExit("Unknown action.")
+        print(json.dumps({"event": "result", "data": res}), flush=True)
+        return 0
+    except SystemExit as e:
+        print(json.dumps({"event": "error", "message": str(e)}), flush=True)
+    except Exception as e:
+        print(json.dumps({"event": "error", "message": f"{type(e).__name__}: {e}"}), flush=True)
+    return 1
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main(sys.argv[1:]))

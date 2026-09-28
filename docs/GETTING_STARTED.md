@@ -140,6 +140,27 @@ PULSEFRAME works out which shots the note is about and re-directs them: acting, 
 
 ---
 
+### Render from Director Command
+
+`Ctrl+K` also takes actions, in plain English:
+
+- “Regenerate shot 12 using Kling” · “Render the second chorus on fal with Veo” · “Render shots 3-5 with Hailuo on Kie”
+- “Keyframes for scene 4” · “Lip-sync this shot” · “Re-render all failed shots” · “Render the remaining shots”
+- “Lock this shot” · “Use the latest version of the chorus”
+
+You always see what will happen first: the shots, the model, whether that model has been tested with a real render, and a warning if it
+would animate a reference image because a shot has no keyframe yet. Renders then show the price and wait for **Render**. Locked shots are skipped.
+Notes that aren't actions (“make the chorus warmer”) re-direct the shots as before.
+
+### ComfyUI: render on your own GPU
+
+Settings → **ComfyUI**: start ComfyUI, enter its address (usually `http://127.0.0.1:8188`) and click **Connect**. Add workflows exported with
+**Export (API)**. Put `{{prompt}}`, `{{image}}`, `{{seed}}`, `{{width}}`, `{{height}}` or `{{frames}}` in any field PULSEFRAME should fill; without
+them the prompt goes to the positive text node and the start frame to the first Load Image node. Then pick **ComfyUI** in Director Mode, or say
+“render this shot locally”. No provider is charged.
+
+Settings also lists which model families each provider offers and how many were tested with a real render.
+
 ## 7. Review
 
 Every finished take is checked automatically:

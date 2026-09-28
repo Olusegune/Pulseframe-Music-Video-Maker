@@ -432,7 +432,7 @@ def thumbs(d: str, srcs: list[str]) -> dict:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-library")
     ap.add_argument("action", choices=["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset",
-                                       "approve", "lock", "shot_refs"])
+                                       "approve", "approve_latest", "lock", "shot_refs"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -455,6 +455,15 @@ def main(argv: list[str]) -> int:
             res = reset(d, data["scope"], data["key"], data["id"])
         elif a.action == "approve":
             res = approve(d, data["shot"], data.get("job"))
+        elif a.action == "approve_latest":  # Director Command: "use the latest version of the chorus"
+            plan_name, _ = _plan(d)
+            jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
+            res = {}
+            for sid in data["shots"]:
+                takes = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name and j["state"] == "ready"
+                         and j.get("output") and j.get("kind", "video") != "image"]
+                if takes and not shot_state(d).get(sid, {}).get("locked"):
+                    res[sid] = approve(d, sid, max(takes, key=lambda j: j["created"])["id"])["approved"]
         elif a.action == "lock":
             res = set_shot(d, data["shot"], locked=bool(data.get("on", True)))
         else:

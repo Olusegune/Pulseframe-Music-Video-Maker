@@ -642,7 +642,8 @@ async fn render_preview(app: AppHandle, dir: String, shot: String, provider: Str
 async fn queue_render(app: AppHandle, dir: String, shots: Vec<String>, provider: String, model: Option<String>,
                       overrides: Value, fix_notes: Option<Vec<String>>, kind: Option<String>,
                       source_job: Option<String>) -> Result<Value, String> {
-    let key_ok = keyring::Entry::new(KEY_SERVICE, &provider).and_then(|e| e.get_password()).is_ok();
+    // ComfyUI runs locally with no key; the engine checks that it's reachable.
+    let key_ok = provider == "comfyui" || keyring::Entry::new(KEY_SERVICE, &provider).and_then(|e| e.get_password()).is_ok();
     if !key_ok {
         let name = match provider.as_str() { "fal" => "fal.ai", "kie" => "Kie.ai", "google" => "Google Gemini", _ => "provider" };
         return Err(format!("Add your {name} key in Settings first."));
@@ -692,7 +693,7 @@ async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -
 /// Reference library, storyboard, versions and thumbnails (pulseframe_analysis.library). Nothing billable.
 #[tauri::command]
 async fn library(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 10] = ["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset", "approve", "lock", "shot_refs"];
+    const ACTIONS: [&str; 11] = ["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset", "approve", "approve_latest", "lock", "shot_refs"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown library action.".into());
     }
@@ -701,6 +702,30 @@ async fn library(app: AppHandle, dir: String, action: String, data: Option<Value
         let args = vec!["-m".to_string(), "pulseframe_analysis.library".into(), action, dir,
                         "--data".into(), data.unwrap_or_else(|| json!({})).to_string()];
         run_engine_result(&app, "library", &args, &[])
+    }).await.map_err(err)?
+}
+
+/// "Regenerate shot 12 using Kling" -> a proposed action (nothing is sent; the app confirms and prices it first).
+#[tauri::command]
+async fn parse_action(app: AppHandle, dir: String, note: String, selected: Option<String>, playhead: Option<f64>) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut a = vec!["-m".into(), "pulseframe_analysis.actions".into(), d, "--note".into(), note];
+        if let Some(s) = selected { a.extend(["--selected".into(), s]); }
+        if let Some(p) = playhead { a.extend(["--playhead".into(), format!("{p:.2}")]); }
+        run_engine_result(&app, "actions", &a, &provider_env())
+    }).await.map_err(err)?
+}
+
+/// Providers overview and ComfyUI setup (address, workflows). action: status | comfy_config | comfy_add | comfy_remove
+#[tauri::command]
+async fn providers(app: AppHandle, action: String, data: Option<Value>) -> Result<Value, String> {
+    if !["status", "comfy_config", "comfy_add", "comfy_remove"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "providers", &["-m".into(), "pulseframe_analysis.router".into(), action,
+                                               data.unwrap_or_else(|| json!({})).to_string()], &provider_env())
     }).await.map_err(err)?
 }
 
@@ -1089,7 +1114,7 @@ pub fn run() {
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
-            creative_directions, write_treatment, director_command, undo_command, library
+            creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

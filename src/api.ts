@@ -112,7 +112,17 @@ export type BoardShot = { id: string; scene: number; heading?: string; start: nu
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
 export type Board = { plan: string; shots: BoardShot[]; library: Library };
 
+export type ProposedAction = { type: "action" | "direction" | "error"; message?: string; action?: "render" | "lock" | "unlock" | "approve_latest";
+  render_kind?: "video" | "image" | "lipsync"; shots?: string[]; skipped?: { id: string; reason: string }[]; what?: string;
+  provider?: string; model?: string; label?: string; verified?: string | null; sources?: Record<string, string>; billable?: boolean; summary?: string; warning?: string | null };
+export type ProviderStatus = { providers: { provider: string; name: string; connected: boolean; families: string[]; verified: string[] }[];
+  comfyui: { url: string; connected: boolean; device?: string; error?: string; workflows: { model: string; title: string; kind: string; placeholders: string[] }[] } };
+
 export const api = {
+  parseAction: (dir: string, note: string, selected: string | null, playhead: number | null) =>
+    invoke<ProposedAction>("parse_action", { dir, note, selected, playhead }),
+  providers: (action: "status" | "comfy_config" | "comfy_add" | "comfy_remove", data: Record<string, unknown> = {}) =>
+    invoke<ProviderStatus | ProviderStatus["comfyui"]>("providers", { action, data }),
   library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => invoke<T>("library", { dir, action, data }),
   storyboard: (dir: string) => invoke<Board>("library", { dir, action: "storyboard", data: {} }),
   thumbs: (dir: string, srcs: string[]) => invoke<Record<string, string | null>>("library", { dir, action: "thumbs", data: { srcs } }),

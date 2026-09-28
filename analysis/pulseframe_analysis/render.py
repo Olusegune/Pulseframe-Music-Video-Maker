@@ -273,9 +273,27 @@ GOOGLE_MODELS = [
     ("gemini-3.1-flash-image", "image"), ("gemini-3-pro-image", "image"), ("gemini-3.1-flash-lite-image", "image"),
 ]
 
+def default_model(provider: str, kind: str = "video") -> str:
+    """The Auto model for a provider (ComfyUI: your first workflow of that kind)."""
+    if provider == "comfyui":
+        from . import comfy
+        flows = [w for w in comfy.workflows() if kind == "lipsync" or w["kind"] == ("image" if kind == "image" else "video")] \
+            or comfy.workflows()
+        if not flows:
+            raise SystemExit("Add a ComfyUI workflow in Settings → ComfyUI first.")
+        return flows[0]["model"]
+    table = {"image": AUTO_IMAGE, "lipsync": AUTO_LIPSYNC}.get(kind, AUTO)
+    if provider not in table:
+        raise SystemExit(f"{provider} has no automatic {kind} model; choose one in Director Mode.")
+    return table[provider]
+
+
 def manifest(provider: str, model: str, refresh: bool = False) -> dict:
     if provider == "google":
         return google_manifest(model)
+    if provider == "comfyui":
+        from . import comfy
+        return comfy.manifest(model)
     os.makedirs(CACHE_DIR, exist_ok=True)
     path = os.path.join(CACHE_DIR, f"{provider}__{re.sub(r'[^A-Za-z0-9._-]+', '_', model)}.json")
     if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < 7 * 86400:
@@ -318,6 +336,8 @@ FAL_CATEGORIES = {"video": ("image-to-video", "text-to-video", "video-to-video")
 
 def catalog(provider: str, kind: str = "video") -> list[dict]:
     """Models a user can pick in Director Mode (kind: video | image | lipsync). Cached for a day."""
+    if provider == "comfyui":
+        return _catalog(provider, kind)
     os.makedirs(CACHE_DIR, exist_ok=True)
     path = os.path.join(CACHE_DIR, f"catalog__{provider}__{kind}.json")
     if os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
@@ -331,6 +351,10 @@ def catalog(provider: str, kind: str = "video") -> list[dict]:
 
 
 def _catalog(provider: str, kind: str = "video") -> list[dict]:
+    if provider == "comfyui":
+        from . import comfy
+        return [{"provider": "comfyui", "model": w["model"], "category": f"workflow-{w['kind']}", "title": w["title"]}
+                for w in comfy.workflows() if w["kind"] == kind or kind == "lipsync"]
     if provider == "google":
         return [{"provider": "google", "model": m, "category": k, "title": google_manifest(m)["title"]}
                 for m, k in GOOGLE_MODELS if k == kind]
@@ -403,6 +427,8 @@ def _nearest_aspect(options: list[str] | None, ratio: float) -> str | None:
 def _duration_value(field: dict, need: float):
     """Smallest allowed duration >= shot length + a short handle for trimming on the beat."""
     want = need + 0.5
+    if field.get("exact"):  # local renderers (ComfyUI) make exactly what's needed
+        return round(want, 2)
     if field.get("enum"):
         nums = sorted(float(str(e).rstrip("s")) for e in field["enum"] if re.match(r"^\d+(\.\d+)?$", str(e).rstrip("s")))
         pick = next((n for n in nums if n >= want), nums[-1] if nums else None)
@@ -825,7 +851,9 @@ class Google:
         return {"state": "done", "url": uri, "auth": True} if uri else {"state": "failed", "error": "No video returned (possibly blocked by safety filters)."}
 
 
-PROVIDERS = {"fal": Fal, "kie": Kie, "google": Google}
+from .comfy import ComfyUI  # noqa: E402  (comfy imports render lazily)
+
+PROVIDERS = {"fal": Fal, "kie": Kie, "google": Google, "comfyui": ComfyUI}
 
 
 class ProviderError(RuntimeError):
@@ -1108,7 +1136,7 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             fix_notes: list[str] | None = None, kind: str = "video", source_job: str | None = None) -> list[dict]:
     project = _read(os.path.join(d, "project.json"), {})
     plan_name, plan = _load_plan(d)
-    model = model or {"image": AUTO_IMAGE, "lipsync": AUTO_LIPSYNC}.get(kind, AUTO)[provider]
+    model = model or default_model(provider, kind)
     if kind == "lipsync":
         src = next((j for j in Store(d).jobs if j["id"] == source_job and j["state"] == "ready" and j.get("output")), None)
         if not src:
@@ -1314,7 +1342,9 @@ def _check(d: str, store: Store, p, j: dict) -> None:
     out_dir = os.path.join(d, "generations")
     os.makedirs(out_dir, exist_ok=True)
     url = res["url"] or ""
-    ext = ".mp4" if j.get("kind", "video") != "image" else (os.path.splitext(url.split("?")[0])[1].lower() or ".png")
+    named = re.search(r"[?&]filename=([^&]+)", url)  # ComfyUI /view?filename=...
+    ext = os.path.splitext(requests.utils.unquote(named.group(1)))[1].lower() if named else \
+        (".mp4" if j.get("kind", "video") != "image" else (os.path.splitext(url.split("?")[0])[1].lower() or ".png"))
     if ext not in (".mp4", ".mov", ".webm", ".png", ".jpg", ".jpeg", ".webp"):
         ext = ".png" if j.get("kind") == "image" else ".mp4"
     out = os.path.join(out_dir, f"{j['shot_id']}__{j['id']}{ext}")
@@ -1414,6 +1444,8 @@ def _fal_price(model: str) -> dict | None:
 
 def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dict:
     """Best-effort USD estimate for one request. Returns {'usd': float|None, 'basis': str}."""
+    if provider == "comfyui":
+        return {"usd": 0.0, "basis": "Runs on your ComfyUI: no provider charge."}
     if provider == "google":
         return {"usd": None, "basis": "Google bills per second of video / per image; see your Google AI Studio usage."}
     if provider != "fal":
@@ -1445,7 +1477,7 @@ def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dic
 def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video") -> dict:
     project = _read(os.path.join(d, "project.json"), {})
     _, plan = _load_plan(d)
-    man = manifest(provider, model or (AUTO_IMAGE if kind == "image" else AUTO)[provider])
+    man = manifest(provider, model or default_model(provider, kind))
     total, per, unknown = 0.0, [], 0
     refs = [{"label": r["label"], "url": "x"} for r in _reference_files(d, project, None)]
     lip_prov = _lipsync_provider() if kind == "video" else None
@@ -1499,7 +1531,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     project = _read(os.path.join(d, "project.json"), {})
     _, plan = _load_plan(d)
     shot, scene = _shot(plan, shot_id)
-    man = manifest(provider, model or (AUTO_IMAGE if kind == "image" else AUTO)[provider])
+    man = manifest(provider, model or default_model(provider, kind))
     from . import library
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     kf = approved_keyframe(d, plan_name, shot_id) if kind == "video" else None
