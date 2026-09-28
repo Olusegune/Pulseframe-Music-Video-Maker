@@ -27,6 +27,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npx vitest run
       - run: npx vite build
       - name: Linux libraries for Tauri
         run: |
