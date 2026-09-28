@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type LoadedProject } from "./api";
+import { api, errorText, type Library, type LoadedProject } from "./api";
 import * as I from "./icons";
 
 export type References = { characters?: string; sets?: string; cast?: Record<string, string> };
@@ -52,46 +52,64 @@ export function MaterialsChecklist({ items, compact }: { items: Item[]; compact?
 }
 
 
-/** Studio: the checklist plus add/remove for an existing project. */
-export function MaterialsPanel({ project, hasPlan, onChanged }: { project: LoadedProject; hasPlan: boolean; onChanged: () => void }) {
-  const [refs, setRefs] = useState<References>((project.project as { references?: References }).references ?? {});
+/** Studio: the checklist, read from the reference library (the single source of references). */
+export function MaterialsPanel({ project, hasPlan, onChanged, onOpenLibrary }: {
+  project: LoadedProject; hasPlan: boolean; onChanged: () => void; onOpenLibrary?: () => void;
+}) {
+  const [lib, setLib] = useState<Library | null>(null);
+  const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const load = () => api.library<Library>(project.dir, "library").then((l) => {
+    setLib(l);
+    api.thumbs(project.dir, l.items.map((i) => i.files[0]).filter(Boolean)).then(setThumbs).catch(() => {});
+  }).catch(() => {});
+  useEffect(() => {
+    load();
+    window.addEventListener("pf-library-changed", load);
+    return () => window.removeEventListener("pf-library-changed", load);
+  }, [project.dir]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chars = (lib?.items ?? []).filter((i) => i.kind === "character");
+  const places = (lib?.items ?? []).filter((i) => i.kind === "set" || i.kind === "prop");
+  const refs: References = {
+    cast: Object.fromEntries(chars.filter((c) => !c.sheet).map((c) => [c.name, c.files[0]])),
+    characters: chars.find((c) => c.sheet)?.files[0], sets: places[0]?.files[0],
+  };
   const look = project.project.look;
   const items = materialItems({ song: !!project.song_path, lyrics: !!project.project.lyrics, script: !!project.project.script,
     plan: hasPlan, refs, look: typeof look === "object" ? look.style !== "auto" : !!look });
   const missing = items.filter((m) => !m.done && m.need !== "optional").length;
 
-  const add = async (role: "cast" | "sets" | "characters") => {
+  const addCharacter = async () => {
     setError("");
     const f = await open({ filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp"] }] });
     if (typeof f !== "string") return;
-    try { setRefs(await api.addReference(project.dir, f, role, role === "cast" ? (name.trim() || null) : null)); setName(""); onChanged(); }
-    catch (e) { setError(errorText(e)); }
+    try {
+      const r = await api.importReference(project.dir, f);
+      await api.library(project.dir, "upsert", { kind: "character", name: name.trim(), files: [r.ref.replace(/^project:/, "")] });
+      setName(""); load(); onChanged();
+    } catch (e) { setError(errorText(e)); }
   };
-  const remove = async (role: string, n?: string) => {
-    try { setRefs(await api.removeReference(project.dir, role, n ?? null)); onChanged(); } catch (e) { setError(errorText(e)); }
-  };
+  const shown = (lib?.items ?? []).filter((i) => i.kind !== "audio" && i.files[0]);
 
   return (
     <div className="insp-section">
       <h4>Materials {missing ? <span className="mat-need recommended">{missing} to add</span> : null}</h4>
       <MaterialsChecklist items={items} compact />
-      <div className="ref-grid">
-        {Object.entries(refs.cast ?? {}).map(([n, rel]) => (
-          <div key={n} className="ref-tile" title={n}>
-            <img src={api.mediaUrl(`${project.dir}/${rel}`)} alt={n} />
-            <span>{n}</span><button className="link" onClick={() => remove("cast", n)}>Remove</button>
+      {shown.length > 0 && <div className="ref-grid">
+        {shown.slice(0, 9).map((i) => (
+          <div key={i.id} className="ref-tile" title={`${i.name} · ${i.kind}`}>
+            {thumbs[i.files[0]] ? <img src={api.mediaUrl(`${project.dir}/${thumbs[i.files[0]]}`)} alt={i.name} /> : <span className="dim">…</span>}
+            <span>{i.name}</span>
           </div>
         ))}
-        {refs.sets && <div className="ref-tile"><img src={api.mediaUrl(`${project.dir}/${refs.sets}`)} alt="Locations" /><span>Locations</span>
-          <button className="link" onClick={() => remove("sets")}>Remove</button></div>}
-      </div>
+      </div>}
+      {shown.length > 9 && <div className="dim" style={{ fontSize: 12 }}>+{shown.length - 9} more</div>}
       <div className="key-row" style={{ marginTop: 8 }}>
         <input className="text-input" placeholder="Character name" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn small" onClick={() => add("cast")} disabled={!name.trim()}>Add image…</button>
+        <button className="btn small" onClick={addCharacter} disabled={!name.trim()}>Add image…</button>
       </div>
-      {!refs.sets && <button className="btn ghost small" style={{ marginTop: 6 }} onClick={() => add("sets")}>Add locations & props image…</button>}
+      {onOpenLibrary && <button className="btn ghost small" style={{ marginTop: 6 }} onClick={onOpenLibrary}>Open the reference library…</button>}
       <details className="mat-tips"><summary>Tips for best results</summary><ul>{TIPS.map((t) => <li key={t}>{t}</li>)}</ul></details>
       {error && <div className="error-text">{error}</div>}
     </div>

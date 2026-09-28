@@ -165,3 +165,8 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 @media (max-width: 1180px) { .wiz-hero { opacity: 0.35; } .wiz-song { grid-template-columns: 48px 1fr; } .wiz-song .wiz-wave { grid-column: 1 / -1; } }
 @media (max-height: 760px) { .wiz-num { font-size: 52px; } .wiz-head h1 { font-size: 28px; } .wiz-drop { padding: 18px 20px; grid-template-columns: 84px 1fr; }
   .wiz-drop-icon { width: 84px; height: 84px; } .wiz-back .circle { width: 44px; height: 44px; } .wiz-next { height: 46px; } }
+.wiz-top { position: relative; z-index: 2; }
+.wiz-top-right { padding: 4px 6px 4px 12px; border-radius: 999px; background: rgba(9,11,15,0.62); backdrop-filter: blur(8px); border: 1px solid var(--line); }
+.wiz-top-right .dim { color: var(--mist); }
+.wiz-gallery img.example { max-height: 50vh; }
+.wiz-cta, .wiz-cta-2 { justify-content: center; text-align: center; }

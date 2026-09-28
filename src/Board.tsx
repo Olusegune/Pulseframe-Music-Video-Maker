@@ -252,10 +252,10 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged }: {
   };
   const save = async () => {
     if (!draft) return;
-    try { setLib(await api.library<Library>(dir, "upsert", draft)); setDraft(null); onChanged(); } catch (e) { setErr(errorText(e)); }
+    try { setLib(await api.library<Library>(dir, "upsert", draft)); setDraft(null); onChanged(); window.dispatchEvent(new Event("pf-library-changed")); } catch (e) { setErr(errorText(e)); }
   };
   const call = async (action: string, data: Record<string, unknown>) => {
-    try { setLib(await api.library<Library>(dir, action, data)); onChanged(); } catch (e) { setErr(errorText(e)); }
+    try { setLib(await api.library<Library>(dir, action, data)); onChanged(); window.dispatchEvent(new Event("pf-library-changed")); } catch (e) { setErr(errorText(e)); }
   };
   const sceneState = (id: string, n: number) => {
     const c = lib?.assign.scenes[String(n)];

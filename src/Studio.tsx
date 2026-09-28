@@ -251,6 +251,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector">
         <Inspector sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
                    onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
+                   onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot) => <>
                      <KeyframePanel dir={project.dir} shot={s} plan={planName} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
                                     director={director} approved={keyframes[planName]?.[s.id] ?? null} onJobs={mergeJobs} onSettings={onSettings}
@@ -368,9 +369,10 @@ function Storyboard({ shot, scene, job, hidden }: { shot: Shot; scene?: Scene; j
 
 // ---------------- inspector ----------------
 
-function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, renderPanel, lookLabel, onLook }: {
+function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, renderPanel, lookLabel, onLook, onOpenLibrary, onLibraryChanged }: {
   sel: Selection; shots: Shot[]; scenes: Scene[]; map: SongMap | null; plan: Plan | null; director: boolean;
   project: LoadedProject; onClose: () => void; renderPanel: (s: Shot) => React.ReactNode; lookLabel: string; onLook: () => void;
+  onOpenLibrary: () => void; onLibraryChanged: () => void;
 }) {
   if (sel?.kind === "shot") {
     const s = shots.find((x) => x.id === sel.id);
@@ -408,7 +410,7 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
           <span className="k">Shots</span><span className="v num">{shots.length}</span>
           <span className="k">Renderer</span><span className="v">Auto</span>
         </div></div>
-        <MaterialsPanel project={project} hasPlan={!!plan} onChanged={() => {}} />
+        <MaterialsPanel project={project} hasPlan={!!plan} onChanged={onLibraryChanged} onOpenLibrary={onOpenLibrary} />
         <ProjectSettingsRow project={project} />
         <div className="insp-section look-row">
           <h4>Look</h4>

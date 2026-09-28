@@ -516,6 +516,13 @@ const CATS: { kind: RefKind; title: string; blurb: string; icon: React.ReactNode
   { kind: "wardrobe", title: "Wardrobe", blurb: "Costumes, outfits and styled looks.", icon: <I.Shirt size={22} />, add: "Add Wardrobe" },
 ];
 const IMG_EXT = ["png", "jpg", "jpeg", "webp"];
+/** "character_amara_v2.png" → "Amara": a readable name from a file name. */
+export const niceName = (file: string) => {
+  const words = baseName(file).replace(/\.[^.]+$/, "").split(/[\s_\-.]+/)
+    .filter((w) => w && !/^(character|char|ref|reference|sheet|img|image|final|copy|v\d+|\d+)$/i.test(w));
+  const n = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  return n || baseName(file).replace(/\.[^.]+$/, "");
+};
 
 function AssetsStage({ dir, register, onError }: { dir: string; register: Register; onError: (e: string) => void }) {
   const [lib, setLib] = useState<Library | null>(null);
@@ -538,8 +545,8 @@ function AssetsStage({ dir, register, onError }: { dir: string; register: Regist
     const rels: string[] = [];
     for (const p of ok) { try { rels.push((await api.importReference(dir, p)).ref.replace(/^project:/, "")); } catch (e) { onError(errorText(e)); } }
     if (!rels.length) return;
-    const first = baseName(rels[0]).replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
-    setDraft({ kind, files: rels, name: rels.length > 1 ? "" : first, together: kind === "character" || kind === "wardrobe" ? rels.length > 1 : false });
+    const first = niceName(rels[0]);
+    setDraft({ kind, files: rels, name: rels.length > 1 ? "" : first, together: false });
   }, [dir, onError]);
 
   // drop onto a specific category card
@@ -570,7 +577,7 @@ function AssetsStage({ dir, register, onError }: { dir: string; register: Regist
         if (!draft.name.trim()) { onError("Give it a name."); return; }
         await api.library(dir, "upsert", { kind: draft.kind, name: draft.name.trim(), files: draft.files });
       } else {
-        for (const f of draft.files) await api.library(dir, "upsert", { kind: draft.kind, name: baseName(f).replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), files: [f] });
+        for (const f of draft.files) await api.library(dir, "upsert", { kind: draft.kind, name: niceName(f), files: [f] });
       }
       setDraft(null); load();
     } catch (e) { onError(errorText(e)); }
