@@ -56,7 +56,7 @@ export type Job = {
   overrides: Record<string, unknown>; payload?: Record<string, unknown>; provider_job_id: string | null;
   output: string | null; error: string | null; cost: number | null; cost_unit?: string | null;
   created: number; updated: number; attempts: number; shot_start: number; shot_end: number; look?: string;
-  fix_notes?: string[]; review?: Review;
+  fix_notes?: string[]; review?: Review; error_kind?: string;
 };
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off" };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
@@ -138,7 +138,7 @@ export const api = {
   modelManifest: (provider: string, model: string) => invoke<Manifest>("model_manifest", { provider, model }),
   renderPreview: (dir: string, shot: string, provider: string, model: string | null, overrides: Record<string, unknown>,
                   kind: "video" | "image" = "video") =>
-    invoke<{ manifest: Manifest; payload: Record<string, unknown>; lip_sync?: boolean; singing?: { performer: string; lyrics: string[] } | null }>("render_preview", { dir, shot, provider, model, overrides, kind }),
+    invoke<{ manifest: Manifest; payload: Record<string, unknown>; problems?: string[]; lip_sync?: boolean; singing?: { performer: string; lyrics: string[] } | null }>("render_preview", { dir, shot, provider, model, overrides, kind }),
   queueRender: (dir: string, shots: string[], provider: string, model: string | null, overrides: Record<string, unknown>,
                 fixNotes: string[] = [], kind: "video" | "image" | "lipsync" = "video", sourceJob: string | null = null) =>
     invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob }),

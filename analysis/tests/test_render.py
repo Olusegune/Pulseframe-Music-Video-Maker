@@ -238,3 +238,19 @@ components:
     monkeypatch.setattr(R, "http_get", lambda url, **kw: Resp())
     m = R.kie_manifest("vendor/model-x", doc="https://docs/x.md")
     assert m["model"] == "vendor/model-x" and "prompt" in m["roles"]
+
+
+def test_kie_model_renamed_inside_its_doc_is_found_again(monkeypatch, tmp_path):
+    monkeypatch.setattr(R, "CACHE_DIR", str(tmp_path))
+    calls = []
+
+    def fake_kie(model, doc=None):
+        calls.append(model)
+        if model != "kling/image-to-video":
+            raise SystemExit("not found")
+        return R._finish("kie", "kling-2.6/image-to-video", "Kling", "", [field("prompt")])
+    monkeypatch.setattr(R, "kie_manifest", fake_kie)
+    assert R.manifest("kie", "kling/image-to-video")["model"] == "kling-2.6/image-to-video"
+    os.remove(os.path.join(str(tmp_path), "kie__kling-2.6_image-to-video.json"))  # force a fresh lookup by resolved id
+    assert R.manifest("kie", "kling-2.6/image-to-video")["model"] == "kling-2.6/image-to-video"
+    assert calls[-1] == "kling/image-to-video"

@@ -252,11 +252,33 @@ def manifest(provider: str, model: str, refresh: bool = False) -> dict:
         with open(path, encoding="utf-8") as f:
             m = json.load(f)
         # Recompute roles so improvements to role detection apply to cached schemas too.
-        return {**_finish(m["provider"], m["model"], m["title"], m.get("category", ""), m["inputs"]), "fetched": m.get("fetched")}
-    m = fal_manifest(model) if provider == "fal" else kie_manifest(model)
+        m = {**_finish(m["provider"], m["model"], m["title"], m.get("category", ""), m["inputs"]), "fetched": m.get("fetched")}
+        _remember_alias(provider, model, m)
+        return m
+    if provider == "kie":
+        alias = (_read(os.path.join(CACHE_DIR, "kie_aliases.json"), {}) or {}).get(model)
+        m = kie_manifest(alias or model)
+    else:
+        m = fal_manifest(model)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(m, f, indent=1, ensure_ascii=False)
+    _remember_alias(provider, model, m)
     return m
+
+
+def _remember_alias(provider: str, asked: str, m: dict) -> None:
+    """Kie docs can name a model differently from their URL (kling/image-to-video -> kling-2.6/image-to-video).
+    Remember both so jobs that store the resolved id can find the schema again."""
+    if provider != "kie" or m["model"] == asked:
+        return
+    aliases = _read(os.path.join(CACHE_DIR, "kie_aliases.json"), {}) or {}
+    if aliases.get(m["model"]) != asked:
+        aliases[m["model"]] = asked
+        _write(os.path.join(CACHE_DIR, "kie_aliases.json"), aliases)
+    resolved = os.path.join(CACHE_DIR, f"kie__{re.sub(r'[^A-Za-z0-9._-]+', '_', m['model'])}.json")
+    if not os.path.exists(resolved):
+        with open(resolved, "w", encoding="utf-8") as f:
+            json.dump(m, f, indent=1, ensure_ascii=False)
 
 
 FAL_CATEGORIES = {"video": ("image-to-video", "text-to-video", "video-to-video"),
@@ -1100,8 +1122,10 @@ def run(d: str, poll_every: float = 6.0) -> None:
                         _submit(d, store, project, p, j)
                     elif j["state"] == "submitted":
                         _check(d, store, p, j)
-                except SystemExit as e:  # missing key etc.
-                    store.update(j, state="failed", error=str(e))
+                except SystemExit as e:  # missing key, unknown model, ...
+                    msg = str(e)
+                    kind = "auth" if "key" in msg.lower() else "unavailable" if "not found" in msg.lower() or "schema" in msg.lower() else "invalid"
+                    store.update(j, state="failed", error=msg, error_kind=kind)
                 except ProviderError as e:
                     if j["state"] == "submitting":
                         if e.status == 429:  # rate-limited = not accepted: safe to send again later

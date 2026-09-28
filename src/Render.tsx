@@ -4,6 +4,12 @@ import * as I from "./icons";
 import { needsAttention } from "./Review";
 import { MediaInput, mediaKind } from "./Media";
 
+const ERROR_LABEL: Record<string, string> = {
+  auth: "Key rejected", credits: "Out of credits", invalid: "Setting not accepted", unavailable: "Model unavailable",
+  rate_limit: "Provider busy", timeout: "Timed out", policy: "Content filter", service: "Provider error",
+  download: "Download failed", missing_input: "Missing input",
+};
+
 export const PROVIDER_NAME: Record<string, string> = { fal: "fal.ai", kie: "Kie.ai", google: "Google" };
 export const ACTIVE_STATES = ["queued", "submitting", "submitted"];
 
@@ -54,6 +60,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [singing, setSinging] = useState<{ performer: string; lyrics: string[] } | null>(null);
   const [keyframeRef, setKeyframeRef] = useState<string | null>(null);
   const [lipFor, setLipFor] = useState<Job | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
   const lipProvider = keys.fal ? "fal" : "kie";
   const lipsync = async () => {
     const src = lipFor!;
@@ -77,7 +84,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     let live = true;
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
-      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); })
+      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
     return () => { live = false; };
@@ -123,10 +130,14 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         </>
       )}
 
+      {problems.length > 0 && <div className="problems" role="alert">
+        <b>This model can't render this shot yet</b>
+        <ul>{problems.map((p) => <li key={p}>{p.split(":")[0]}</li>)}</ul>
+        <span className="dim">Add the missing input in Director Mode, or pick another model.</span></div>}
       {error && <div className="error-text">{error}</div>}
       <div className="render-actions">
         {!hasKey ? <button className="btn" onClick={onSettings}>Add {PROVIDER_NAME[provider]} key</button> :
-          <button className="btn primary" disabled={!!busy || !!active || !manifest} onClick={() => setConfirm(true)}>
+          <button className="btn primary" disabled={!!busy || !!active || !manifest || problems.length > 0} onClick={() => setConfirm(true)}>
             {active ? "Rendering…" : history.some((j) => j.state === "ready") ? "Render a new take" : "Render this shot"}</button>}
         {busy && <span className="dim">{busy}</span>}
       </div>
@@ -136,6 +147,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
           {history.map((j) => (
             <div key={j.id} className="take">
               <div className="take-top"><JobChip job={j} /><span className="dim num">{PROVIDER_NAME[j.provider]} · {shortModel(j.model)}</span></div>
+              {j.error_kind && <span className={`err-kind ${j.error_kind}`}>{ERROR_LABEL[j.error_kind] ?? j.error_kind}</span>}
               {j.error && <div className="take-err">{j.error}</div>}
               {j.state === "ready" && j.review?.reviewed && (
                 <div className={`take-err ${needsAttention(j) ? "warn" : ""}`}>
