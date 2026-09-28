@@ -71,7 +71,9 @@ def numbered_sections(song_map: dict) -> list[dict]:
     """'Chorus 2' needs numbered sections; also used to find a shot's section by time."""
     out, seen = [], {}
     for s in song_map.get("sections", []):
-        label = (s.get("group") or s.get("label") or "Section").strip()
+        group = (s.get("group") or "").strip()
+        # "Verse"/"Chorus" beat bare letter groups ("A", "B") that songs mapped without lyrics get
+        label = (group if len(group) > 2 else s.get("label") or group or "Section").strip()
         base = label.rstrip("0123456789 ").title() or "Section"
         seen[base] = seen.get(base, 0) + 1
         out.append({"name": f"{base} {seen[base]}", "base": base, "start": s["start"], "end": s["end"],

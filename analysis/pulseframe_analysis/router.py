@@ -18,12 +18,18 @@ FAMILIES: dict[str, dict] = {
                "kie": "hailuo/2-3-image-to-video-standard"},
     "wan": {"label": "Wan 3.0", "kind": "video", "fal": "alibaba/wan-3.0/image-to-video"},
     "ltx": {"label": "LTX 2.3", "kind": "video", "fal": "fal-ai/ltx-2.3/image-to-video"},
+    "gpt-image": {"label": "GPT Image 2.5 Flare", "kind": "image", "openai": "gpt-image-2.5-flare",
+                  "fal": "openai/gpt-image-2.5/flare/edit", "kie": "gpt/gpt-image-2-5-flare-image-to-image"},
+    "gpt-image-sunburst": {"label": "GPT Image 2.5 Sunburst", "kind": "image", "openai": "gpt-image-2.5-sunburst",
+                           "fal": "openai/gpt-image-2.5/sunburst/edit", "kie": "gpt/gpt-image-2-5-sunburst-image-to-image"},
     "nano-banana": {"label": "Nano Banana", "kind": "image", "fal": "fal-ai/nano-banana/edit", "kie": "google/nano-banana-edit",
                     "google": "gemini-3.1-flash-image"},
 }
 ALIASES = {
     "seedance": "seedance", "bytedance": "seedance", "kling": "kling", "veo": "veo", "google veo": "veo",
     "hailuo": "hailuo", "minimax": "hailuo", "wan": "wan", "ltx": "ltx", "lightricks": "ltx",
+    "gpt image": "gpt-image", "gpt-image": "gpt-image", "openai image": "gpt-image", "flare": "gpt-image",
+    "sunburst": "gpt-image-sunburst", "gpt image sunburst": "gpt-image-sunburst",
     "nano banana": "nano-banana", "nanobanana": "nano-banana", "gemini image": "nano-banana",
 }
 # Real end-to-end renders (not mocks). Update only after a live test.
@@ -40,10 +46,14 @@ VERIFIED = {  # where the real render happened
     ("kie", "hailuo/2-3-image-to-video-standard"): "QA render, shot S04-02",
     ("kie", "google/nano-banana-edit"): "QA render, shot S04-02",
     ("kie", "kling-2.6/image-to-video"): "QA render, shot S04-02",
+    ("openai", "gpt-image-2.5-flare"): "QA keyframe, shot S05-01",
+    ("fal", "openai/gpt-image-2.5/flare/edit"): "QA keyframe, shot S05-01",
+    ("kie", "gpt/gpt-image-2-5-flare-image-to-image"): "QA keyframe, shot S05-01",
+    ("kie", "wan/3-0-video"): "Exit Plan takes",
 }
-PROVIDER_ORDER = ["fal", "kie", "google", "comfyui"]
-PROVIDER_NAMES = {"fal": "fal.ai", "kie": "Kie.ai", "google": "Google", "comfyui": "ComfyUI"}
-KEY_ENV = {"fal": "FAL_KEY", "kie": "KIE_KEY", "google": "GEMINI_API_KEY"}
+PROVIDER_ORDER = ["fal", "kie", "google", "openai", "comfyui"]
+PROVIDER_NAMES = {"fal": "fal.ai", "kie": "Kie.ai", "google": "Google", "openai": "OpenAI", "comfyui": "ComfyUI"}
+KEY_ENV = {"fal": "FAL_KEY", "kie": "KIE_KEY", "google": "GEMINI_API_KEY", "openai": "PULSEFRAME_OPENAI_KEY"}
 
 
 def available(provider: str) -> bool:
@@ -63,7 +73,7 @@ def find_family(text: str) -> str | None:
 
 def find_provider(text: str) -> str | None:
     t = text.lower()
-    for p, words in {"fal": ["fal"], "kie": ["kie"], "google": ["google", "gemini api"], "comfyui": ["comfy", "comfyui", "local", "locally", "my gpu", "my machine"]}.items():
+    for p, words in {"fal": ["fal"], "kie": ["kie"], "google": ["google", "gemini api"], "openai": ["openai directly", "on openai", "with openai"], "comfyui": ["comfy", "comfyui", "local", "locally", "my gpu", "my machine"]}.items():
         if any(re.search(rf"\b{w}\b", t) for w in words):
             return p
     return None

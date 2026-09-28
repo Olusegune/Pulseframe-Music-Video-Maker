@@ -95,7 +95,7 @@ export function ChoreoSheet({ project, onClose, onChanged }: { project: LoadedPr
         {error && <div className="error-text" role="alert" style={{ marginTop: 10 }}>{error}</div>}
 
         {p && c.mode !== "none" && <div className="choreo-plan">
-          <div className="choreo-concept"><b>{p.source === "sheet" ? "From your sheet" : "Designed"}</b> · {p.dancers.join(", ") || "no dancers"} · {Math.round(p.bpm)} BPM
+          <div className="choreo-concept"><b>{p.source === "sheet" ? "Designed from your sheet and cues" : "Designed from the music and story"}</b> · {p.dancers.join(", ") || "no dancers"} · {Math.round(p.bpm)} BPM
             <p>{p.concept}</p></div>
           <h4>By section</h4>
           <div className="choreo-sections">

@@ -39,7 +39,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
       {director && (
         <>
           <div className="seg" role="group" aria-label="Image provider">
-            {(["fal", "kie", "google"] as const).map((p) => (
+            {(["fal", "kie", "google", "openai"] as const).map((p) => (
               <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_IMAGE_MODEL[p]); }}>
                 {PROVIDER_NAME[p]}{!keys[p] && <span className="dim"> · no key</span>}</button>
             ))}

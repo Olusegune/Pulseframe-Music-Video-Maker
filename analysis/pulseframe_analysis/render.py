@@ -42,6 +42,7 @@ AUTO_IMAGE = {
     "fal": "fal-ai/nano-banana/edit",
     "kie": "google/nano-banana-edit",
     "google": "gemini-3.1-flash-image",
+    "openai": "gpt-image-2.5-flare",
 }
 
 
@@ -268,6 +269,25 @@ def google_manifest(model: str) -> dict:
     return _finish("google", model, title, "image", fields)
 
 
+SIZE_PRESETS = {"landscape_16_9": 16 / 9, "landscape_4_3": 4 / 3, "square_hd": 1.0, "square": 1.0,
+                "portrait_4_3": 3 / 4, "portrait_16_9": 9 / 16}
+
+OPENAI_IMAGE_MODELS = ["gpt-image-2.5-flare", "gpt-image-2.5-sunburst", "gpt-image-2", "gpt-image-1.5"]
+
+
+def openai_manifest(model: str) -> dict:
+    """OpenAI Images API (direct, with your OpenAI key). References are sent as files (edits endpoint)."""
+    fields = [
+        _g("prompt", "string", "What the image shows.", required=True),
+        _g("image_urls", "array", "Reference images (characters, set, the previous shot). Up to 16.", items="string", max_items=16),
+        _g("size", "string", "Output size.", enum=["1536x1024", "1024x1024", "1024x1536", "auto"], default="1536x1024"),
+        _g("quality", "string", "Detail (and price).", enum=["low", "medium", "high", "auto"], default="high"),
+    ]
+    title = {"gpt-image-2.5-flare": "GPT Image 2.5 Flare", "gpt-image-2.5-sunburst": "GPT Image 2.5 Sunburst",
+             "gpt-image-2": "GPT Image 2", "gpt-image-1.5": "GPT Image 1.5"}.get(model, model)
+    return _finish("openai", model, title, "image", fields)
+
+
 GOOGLE_MODELS = [
     ("veo-3.1-generate-preview", "video"), ("veo-3.1-fast-generate-preview", "video"), ("veo-3.1-lite-generate-preview", "video"),
     ("gemini-3.1-flash-image", "image"), ("gemini-3-pro-image", "image"), ("gemini-3.1-flash-lite-image", "image"),
@@ -291,6 +311,8 @@ def default_model(provider: str, kind: str = "video") -> str:
 def manifest(provider: str, model: str, refresh: bool = False) -> dict:
     if provider == "google":
         return google_manifest(model)
+    if provider == "openai":
+        return openai_manifest(model)
     if provider == "comfyui":
         from . import comfy
         return comfy.manifest(model)
@@ -351,6 +373,9 @@ def catalog(provider: str, kind: str = "video") -> list[dict]:
 
 
 def _catalog(provider: str, kind: str = "video") -> list[dict]:
+    if provider == "openai":
+        return [{"provider": "openai", "model": m, "category": "image", "title": openai_manifest(m)["title"]}
+                for m in OPENAI_IMAGE_MODELS] if kind == "image" else []
     if provider == "comfyui":
         from . import comfy
         return [{"provider": "comfyui", "model": w["model"], "category": f"workflow-{w['kind']}", "title": w["title"]}
@@ -687,6 +712,21 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         pick = _nearest_aspect(fields[roles["aspect_ratio"]].get("enum"), ratio)
         if pick:
             payload[roles["aspect_ratio"]] = pick
+    size = fields.get("image_size")
+    if size and "aspect_ratio" not in roles and set(size.get("enum") or []) & set(SIZE_PRESETS):
+        ar = project.get("aspect_ratio", "16:9")
+        m = re.match(r"^([\d.]+):([\d.]+)$", ar)
+        want = float(m.group(1)) / float(m.group(2)) if m else 16 / 9
+        options = [(abs(r - want), name) for name, r in SIZE_PRESETS.items() if name in size["enum"]]
+        payload["image_size"] = min(options)[1]
+    if "size" in fields and fields["size"].get("enum") and "image_size" not in payload and "aspect_ratio" not in roles:
+        ar = project.get("aspect_ratio", "16:9")
+        m = re.match(r"^([\d.]+):([\d.]+)$", ar)
+        want = float(m.group(1)) / float(m.group(2)) if m else 16 / 9
+        dims = [(abs(int(e.split("x")[0]) / int(e.split("x")[1]) - want), e) for e in fields["size"]["enum"]
+                if re.fullmatch(r"\d+x\d+", str(e))]
+        if dims:
+            payload["size"] = min(dims)[1]
     if "resolution" in roles:
         payload[roles["resolution"]] = _pick_quality(fields[roles["resolution"]], project.get("quality", "standard"))
     if project.get("quality") == "max" and "bitrate_mode" in fields and "high" in (fields["bitrate_mode"].get("enum") or []):
@@ -870,7 +910,53 @@ class Google:
 
 from .comfy import ComfyUI  # noqa: E402  (comfy imports render lazily)
 
-PROVIDERS = {"fal": Fal, "kie": Kie, "google": Google, "comfyui": ComfyUI}
+
+class OpenAIImages:
+    """Keyframes from OpenAI's image models with your OpenAI key. Synchronous: the image comes back in the reply."""
+    name = "openai"
+
+    def __init__(self):
+        self.key = os.environ.get("PULSEFRAME_OPENAI_KEY")
+        if not self.key:
+            raise SystemExit("Add your OpenAI key in Settings to make keyframes with OpenAI.")
+        self.h = {}
+
+    def upload(self, path: str) -> str:
+        return "file:" + os.path.abspath(path)
+
+    def submit(self, model: str, payload: dict) -> dict:
+        from openai import OpenAI
+        client = OpenAI(api_key=self.key)
+        refs = [u[5:] if u.startswith("file:") else u for u in payload.get("image_urls") or []]
+        args = {"model": model, "prompt": payload.get("prompt", ""), "size": payload.get("size") or "1536x1024",
+                "quality": payload.get("quality") or "high"}
+        try:
+            if refs:
+                files = [open(p, "rb") for p in refs[:16]]
+                try:
+                    r = client.images.edit(image=files, **args)
+                finally:
+                    for f in files:
+                        f.close()
+            else:
+                r = client.images.generate(**args)
+        except Exception as e:
+            status = getattr(e, "status_code", None)
+            raise ProviderError(str(e), status or 500) from e
+        data = r.data[0].b64_json if r.data else None
+        if not data:
+            raise ProviderError("OpenAI returned no image (it may have been blocked by its safety system).", 422)
+        tmp = os.path.join(os.path.expanduser("~"), ".pulseframe", "incoming")
+        os.makedirs(tmp, exist_ok=True)
+        path = os.path.join(tmp, f"{uuid.uuid4().hex}.png")
+        with open(path, "wb") as f:
+            f.write(base64.b64decode(data))
+        return {"id": "inline-" + os.path.basename(path), "file": path}
+
+    def poll(self, model: str, rid: str, meta: dict | None = None) -> dict:
+        return {"state": "done", "url": "file:" + (meta or {}).get("file", "")}
+
+PROVIDERS = {"fal": Fal, "kie": Kie, "google": Google, "comfyui": ComfyUI, "openai": OpenAIImages}
 
 
 class ProviderError(RuntimeError):
@@ -1320,6 +1406,11 @@ def run(d: str, poll_every: float = 6.0) -> None:
                         store.update(j, error=describe_error(e), error_kind="download")
                 except RequestProblem as e:  # caught before anything was sent: nothing billed
                     store.update(j, state="failed", error=str(e), error_kind="missing_input")
+                except Exception as e:  # one job's unexpected error must not stop the others
+                    if j["state"] == "submitting":  # it may have reached the provider: never re-send blindly
+                        store.update(j, state="uncertain", error=f"Unexpected error while sending: {type(e).__name__}: {e}", error_kind="service")
+                    else:
+                        store.update(j, state="failed", error=f"Unexpected error: {type(e).__name__}: {e}", error_kind="service")
             if any(j["state"] == "submitted" for j in store.jobs):
                 time.sleep(poll_every)
     finally:
@@ -1557,6 +1648,8 @@ def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dic
     """Best-effort USD estimate for one request. Returns {'usd': float|None, 'basis': str}."""
     if provider == "comfyui":
         return {"usd": 0.0, "basis": "Runs on your ComfyUI: no provider charge."}
+    if provider == "openai":
+        return {"usd": None, "basis": "OpenAI bills per image by size and quality; see your OpenAI usage page."}
     if provider == "google":
         return {"usd": None, "basis": "Google bills per second of video / per image; see your Google AI Studio usage."}
     if provider != "fal":

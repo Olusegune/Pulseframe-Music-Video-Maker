@@ -82,6 +82,7 @@ export const AUTO_MODEL: Record<string, string> = {
 };
 export const AUTO_LIPSYNC_MODEL: Record<string, string> = { fal: "fal-ai/sync-lipsync/v3", kie: "volcengine/video-to-video-lip-sync" };
 export const AUTO_IMAGE_MODEL: Record<string, string> = {
+  openai: "gpt-image-2.5-flare",
   fal: "fal-ai/nano-banana/edit",
   kie: "google/nano-banana-edit",
   google: "gemini-3.1-flash-image",

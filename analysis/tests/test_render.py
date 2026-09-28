@@ -317,3 +317,24 @@ def test_out_of_credits_pauses_instead_of_failing_everything(project, fake, monk
     fake.submit_error = None                     # topped up: the next run sends them
     R.run(project, poll_every=0)
     assert [j["state"] for j in R.Store(project).jobs] == ["ready", "ready"]
+
+
+def test_an_unexpected_error_fails_one_job_not_the_run(project, fake, monkeypatch):
+    plan = json.load(open(os.path.join(project, "production.json")))
+    sh = plan["scenes"][0]["shots"][0]
+    plan["scenes"][0]["shots"].append({**sh, "id": "S01-02", "start": 2.0, "end": 4.0})
+    json.dump(plan, open(os.path.join(project, "production.json"), "w"))
+    real = R.compile_request
+    monkeypatch.setattr(R, "compile_request", lambda shot, *a, **k: (_ for _ in ()).throw(ValueError("boom")) if shot["id"] == "S01-01" else real(shot, *a, **k))
+    R.enqueue(project, ["S01-01", "S01-02"], "fal", "test/model", {})
+    R.run(project, poll_every=0)
+    states = {j["shot_id"]: j["state"] for j in R.Store(project).jobs}
+    assert states == {"S01-01": "failed", "S01-02": "ready"}
+
+
+def test_openai_size_mapping_skips_auto():
+    m = R.openai_manifest("gpt-image-2.5-flare")
+    shot = {"id": "S01-01", "start": 0, "end": 2, "beats": ["x"], "performers": []}
+    p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}, "aspect_ratio": "2.39:1"}, m, [])
+    assert p["size"] == "1536x1024"
+    f = R.manifest("fal", "x") if False else None
