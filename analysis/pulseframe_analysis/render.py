@@ -600,6 +600,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     acting = acting_direction(shot, plan)
     if acting:
         blocks.append((8, acting))
+    if shot.get("choreography"):  # the wizard's movement direction (style, per-section cues)
+        blocks.append((8, shot["choreography"]))
     cam = [shot.get("framing"), shot.get("lens"), shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
     cam = [c for c in cam if c]
     if cam:
@@ -1328,6 +1330,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
 def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
     shot, scene = _shot(plan, j["shot_id"])
+    shot = _with_movement(d, shot)
     man = manifest(j["provider"], j["model"])
     emit(event="progress", stage=f"preparing {j['shot_id']}")
     ref_files = _reference_files(d, project, shot, scene)
@@ -1362,6 +1365,15 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     emit(event="progress", stage=f"sending {j['shot_id']} to {j['provider']}")
     sub = p.submit(j["model"], payload)
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
+
+
+def _with_movement(d: str, shot: dict) -> dict:
+    from .onboarding import movement_for
+    try:
+        m = movement_for(d, shot)
+    except Exception:
+        m = None
+    return {**shot, "choreography": m} if m else shot
 
 
 def approved_keyframe(d: str, plan_name: str, shot_id: str) -> str | None:
@@ -1620,6 +1632,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     project = _read(os.path.join(d, "project.json"), {})
     _, plan = _load_plan(d)
     shot, scene = _shot(plan, shot_id)
+    shot = _with_movement(d, shot)
     man = manifest(provider, model or default_model(provider, kind))
     from . import library
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"

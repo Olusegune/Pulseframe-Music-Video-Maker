@@ -3,7 +3,7 @@ import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialo
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, type LoadedProject } from "./api";
 import { Home } from "./Home";
-import { NewProject } from "./NewProject";
+import { Wizard } from "./Wizard";
 import { Analysis } from "./Analysis";
 import { Studio } from "./Studio";
 import { Settings } from "./Settings";
@@ -14,11 +14,12 @@ import "./styles.css";
 type View =
   | { name: "home" }
   | { name: "analysis"; dir: string; title: string }
+  | { name: "wizard"; dir: string | null; file?: string | null }
   | { name: "studio"; project: LoadedProject };
 
 export default function App() {
   const [view, setView] = useState<View>({ name: "home" });
-  const [newSong, setNewSong] = useState<string | null>(null);
+  const newProject = useCallback((file?: string | null) => setView({ name: "wizard", dir: null, file: file ?? null }), []);
   const [settings, setSettings] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -34,6 +35,8 @@ export default function App() {
     setError("");
     try {
       const p = await api.loadProject(dir);
+      // Setup not finished: resume the wizard where it was left (never forced on finished projects).
+      if (p.project.onboarding && p.project.onboarding.stage !== "done") { setView({ name: "wizard", dir: p.dir }); return; }
       // A project that was never analysed (or was interrupted) resumes at the listening step.
       if (!p.song_map || p.project.state === "new" || p.project.state === "analyzing") setView({ name: "analysis", dir, title: p.project.title });
       else setView({ name: "studio", project: p });
@@ -58,11 +61,7 @@ export default function App() {
     const un = api.onMenu(async (id) => {
       try {
         switch (id) {
-          case "new": {
-            const f = await openDialog({ filters: [{ name: "Music", extensions: ["mp3", "wav", "m4a"] }] });
-            if (typeof f === "string") setNewSong(f);
-            break;
-          }
+          case "new": newProject(); break;
           case "open": await chooseProject(); break;
           case "settings": setSettings(true); break;
           case "help": setHelp(true); break;
@@ -83,19 +82,23 @@ export default function App() {
       } catch (e) { setError(errorText(e)); }
     });
     return () => { un.then((f) => f()); };
-  }, [current, chooseProject, openProject, say]);
+  }, [current, chooseProject, openProject, say, newProject]);
 
   return (
     <>
       {engine && !engine.ready && <EngineSetup gpu={engine.gpu} onReady={() => setEngine({ ...engine, ready: true })} />}
-      {(!engine || engine.ready) && view.name === "home" && <Home onSong={setNewSong} onOpen={openProject} onChooseProject={chooseProject} onSettings={() => setSettings(true)} onHelp={() => setHelp(true)} />}
+      {(!engine || engine.ready) && view.name === "home" && <Home onSong={(f) => newProject(f)} onNew={() => newProject()} onOpen={openProject} onChooseProject={chooseProject} onSettings={() => setSettings(true)} onHelp={() => setHelp(true)} />}
       {toast && <div className="toast glass mini" role="status">{toast}</div>}
       {view.name === "analysis" && <Analysis dir={view.dir} title={view.title}
                                              onDone={() => openProject(view.dir)} onBack={() => setView({ name: "home" })} />}
       {view.name === "studio" && <Studio project={view.project} onHome={() => setView({ name: "home" })}
                                          onSettings={() => setSettings(true)} onReload={() => openProject(view.project.dir)} />}
-      {newSong && <NewProject songPath={newSong} onCancel={() => setNewSong(null)}
-                              onCreated={(dir) => { setNewSong(null); setView({ name: "analysis", dir, title: "" }); }} />}
+      {view.name === "wizard" && <Wizard key={view.dir ?? "new"} initialDir={view.dir} initialFile={view.file}
+                                         onExit={() => setView({ name: "home" })}
+                                         onFinish={(dir, director) => {
+                                           try { localStorage.setItem(`pf-open-director:${dir}`, director ? "1" : "0"); } catch { /* optional */ }
+                                           openProject(dir);
+                                         }} />}
       {settings && <Settings onClose={() => setSettings(false)} />}
       {help && <HelpSheet onClose={() => setHelp(false)} />}
       {error && <div className="toast glass" role="alert"><div className="t" style={{ color: "var(--error)" }}>Could not open</div>

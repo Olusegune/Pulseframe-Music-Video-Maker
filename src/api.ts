@@ -30,11 +30,11 @@ export type Scene = {
 export type Character = { name: string; archetype: string; appearance: string; motivation: string; acting_notes: string };
 export type Plan = { meta: Record<string, string>; characters: Character[]; scenes: Scene[]; model?: string };
 
-export type ProjectSummary = { dir: string; title: string; state: string; modified: number; song: string };
+export type ProjectSummary = { dir: string; title: string; state: string; modified: number; song: string; onboarding?: { stage: string } };
 export type LoadedProject = {
   dir: string;
   project: { title: string; state: string; song: string; lyrics?: string; script?: string; aspect_ratio?: string; artist?: string; look?: Look | string;
-    quality?: ProjectSettings["quality"]; lip_sync?: ProjectSettings["lip_sync"] };
+    quality?: ProjectSettings["quality"]; lip_sync?: ProjectSettings["lip_sync"]; onboarding?: Onboarding; source_song?: string };
   song_path: string | null;
   song_map: SongMap | null;
   production: Plan | null;
@@ -58,7 +58,7 @@ export type Job = {
   created: number; updated: number; attempts: number; shot_start: number; shot_end: number; look?: string;
   fix_notes?: string[]; review?: Review; error_kind?: string;
 };
-export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off" };
+export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; title: string };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
   unknown: number; basis: string; kie_credits?: number; lipsync_shots?: number };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };
@@ -118,7 +118,24 @@ export type ProposedAction = { type: "action" | "direction" | "error"; message?:
 export type ProviderStatus = { providers: { provider: string; name: string; connected: boolean; families: string[]; verified: string[] }[];
   comfyui: { url: string; connected: boolean; device?: string; error?: string; workflows: { model: string; title: string; kind: string; placeholders: string[] }[] } };
 
+export type Probe = { duration: number; peaks: number[]; title?: string | null; artist?: string | null; kind: "audio" | "video" };
+export type Onboarding = { stage: WizardStage; done: WizardStage[]; skipped: WizardStage[]; concept?: "propose" | null;
+  concept_notes?: string; source_video?: string | null; song_name?: string; probe?: { duration: number; peaks: number[] } };
+export type WizardStage = "music" | "lyrics" | "script" | "assets" | "choreography" | "review" | "done";
+export type Choreography = { mode: "none" | "upload" | "written" | "style" | "ai" | null; style: string | null; notes: string;
+  files: string[]; sections: { section: string; performers: string[]; notes: string }[]; precise: boolean };
+
 export const api = {
+  probeMedia: (path: string) => invoke<Probe>("onboarding", { action: "probe", target: path }),
+  extractSoundtrack: (path: string) => invoke<{ path: string; duration: number }>("onboarding", { action: "extract", target: path }),
+  transcribeLyrics: (dir: string) => invoke<{ text: string; lines: { text: string; start: number; end: number }[] }>("onboarding", { action: "transcribe", target: dir }),
+  getChoreography: (dir: string) => invoke<Choreography>("onboarding", { action: "choreo_get", target: dir }),
+  setChoreography: (dir: string, data: Partial<Choreography>) => invoke<Choreography>("onboarding", { action: "choreo_set", target: dir, data }),
+  choreographyStyles: () => invoke<{ styles: string[] }>("onboarding", { action: "styles" }),
+  replaceSong: (dir: string, path: string) => invoke<{ song: string }>("replace_song", { dir, path }),
+  writeProjectText: (dir: string, kind: "lyrics" | "script", text: string) => invoke<Record<string, string | null>>("write_project_text", { dir, kind, text }),
+  attachScript: (dir: string, path: string) => invoke<{ script: string }>("attach_script", { dir, path }),
+  setOnboarding: (dir: string, value: Onboarding) => invoke<void>("set_onboarding", { dir, value }),
   parseAction: (dir: string, note: string, selected: string | null, playhead: number | null) =>
     invoke<ProposedAction>("parse_action", { dir, note, selected, playhead }),
   providers: (action: "status" | "comfy_config" | "comfy_add" | "comfy_remove", data: Record<string, unknown> = {}) =>

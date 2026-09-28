@@ -4,13 +4,52 @@
 <meta charset="utf-8" />
 <title>PULSEFRAME</title>
 <style>
+  /* Branded opening: dark stage → emblem lights up → wordmark → tagline. ~1 s the first time, ~0.35 s for
+     frequent launches, a still frame with reduced motion. The main window replaces this as soon as it is ready. */
   html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; cursor: default; user-select: none; }
-  img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; animation: in 450ms cubic-bezier(.2,.8,.2,1) forwards; }
-  @keyframes in { from { opacity: 0; transform: scale(1.02) } to { opacity: 1; transform: none } }
-  @media (prefers-reduced-motion: reduce) { img { animation: none; opacity: 1 } }
+  .layer { position: absolute; inset: 0; background: center / cover no-repeat; }
+  .dark { background-image: url("onboarding/splash_dark.jpg"); }
+  .scene { background-image: url("onboarding/splash_scene.jpg");
+    -webkit-mask-image: radial-gradient(circle at 50% 38%, #000 var(--r), transparent calc(var(--r) + 22%));
+            mask-image: radial-gradient(circle at 50% 38%, #000 var(--r), transparent calc(var(--r) + 22%)); --r: 0%; }
+  .glow { background: radial-gradient(ellipse 22% 16% at 50% 37%, rgba(140,200,255,0.28), rgba(232,180,92,0.12) 55%, transparent 75%); opacity: 0; mix-blend-mode: screen; }
+  .word { position: absolute; left: 0; right: 0; top: 55%; text-align: center; color: #f4f7fa; opacity: 0;
+    font: 350 50px/1 "Segoe UI Variable Display", "SF Pro Display", "Segoe UI", -apple-system, sans-serif; letter-spacing: 0.22em; padding-left: 0.22em;
+    background: linear-gradient(180deg, #ffffff 30%, #b9c4d2); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .tag { position: absolute; left: 0; right: 0; top: 65.5%; text-shadow: 0 1px 10px rgba(0,0,0,0.85); text-align: center; color: rgba(244,247,250,0.86); opacity: 0;
+    font: 400 16px/1 "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", -apple-system, sans-serif; letter-spacing: 0.16em; }
+
+  .play .scene { animation: reveal 700ms cubic-bezier(.2,.8,.2,1) 120ms forwards; }
+  .play .glow { animation: glow 900ms ease-out 350ms forwards; }
+  .play .word { animation: rise 420ms cubic-bezier(.2,.8,.2,1) 520ms forwards; }
+  .play .tag { animation: rise 420ms cubic-bezier(.2,.8,.2,1) 760ms forwards; }
+  .quick .scene { animation-duration: 260ms; animation-delay: 0ms; }
+  .quick .glow { animation-duration: 300ms; animation-delay: 60ms; }
+  .quick .word { animation-duration: 220ms; animation-delay: 120ms; }
+  .quick .tag { animation-duration: 220ms; animation-delay: 180ms; }
+  @keyframes reveal { from { --r: 0%; } to { --r: 140%; } }
+  @keyframes glow { 0% { opacity: 0; } 55% { opacity: 1; } 100% { opacity: 0.55; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @property --r { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+  .still .scene { --r: 140%; } .still .glow { opacity: .55; } .still .word, .still .tag { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .play .scene, .play .glow, .play .word, .play .tag { animation: none; } }
 </style>
 </head>
 <body>
-<img src="splash.jpg" alt="PULSEFRAME — Direct music into motion." draggable="false" />
+<div class="layer dark"></div>
+<div class="layer scene"></div>
+<div class="layer glow"></div>
+<div class="word" aria-label="PULSEFRAME">PULSEFRAME</div>
+<div class="tag">Direct music into motion.</div>
+<script>
+  // Frequent launches get the short version; reduced motion gets the finished frame.
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, quick = false;
+  try {
+    var last = Number(localStorage.getItem("pf-splash-last") || 0);
+    quick = Date.now() - last < 3 * 86400000;
+    localStorage.setItem("pf-splash-last", String(Date.now()));
+  } catch (e) {}
+  document.body.className = reduce ? "still" : quick ? "play quick" : "play";
+</script>
 </body>
 </html>

@@ -51,41 +51,6 @@ export function MaterialsChecklist({ items, compact }: { items: Item[]; compact?
   );
 }
 
-/** Pick character images (named) and a locations sheet. Used before the project exists (New Project). */
-export type PendingRefs = { cast: { name: string; path: string }[]; sets: string | null };
-
-export function ReferencePicker({ value, onChange }: { value: PendingRefs; onChange: (v: PendingRefs) => void }) {
-  const [name, setName] = useState("");
-  const pick = async () => {
-    const f = await open({ filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp"] }] });
-    return typeof f === "string" ? f : null;
-  };
-  const addChar = async () => {
-    const f = await pick();
-    if (f) { onChange({ ...value, cast: [...value.cast, { name: name.trim() || `Character ${value.cast.length + 1}`, path: f }] }); setName(""); }
-  };
-  return (
-    <div className="ref-picker">
-      {value.cast.map((c, i) => (
-        <div key={i} className="file-row"><I.Assets size={16} /><span className="name"><b>{c.name}</b> · {c.path.split(/[\\/]/).pop()}</span>
-          <button className="btn ghost small" onClick={() => onChange({ ...value, cast: value.cast.filter((_, k) => k !== i) })}>Remove</button></div>
-      ))}
-      <div className="key-row">
-        <input className="text-input" placeholder="Character name, e.g. Sege" value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn" onClick={addChar}>Add character image…</button>
-      </div>
-      {value.sets ? (
-        <div className="file-row"><I.Assets size={16} /><span className="name">Locations & props · {value.sets.split(/[\\/]/).pop()}</span>
-          <button className="btn ghost small" onClick={() => onChange({ ...value, sets: null })}>Remove</button></div>
-      ) : <button className="btn ghost" onClick={async () => { const f = await pick(); if (f) onChange({ ...value, sets: f }); }}>Add locations & props image…</button>}
-    </div>
-  );
-}
-
-export async function savePendingRefs(dir: string, r: PendingRefs) {
-  for (const c of r.cast) await api.addReference(dir, c.path, "cast", c.name);
-  if (r.sets) await api.addReference(dir, r.sets, "sets", null);
-}
 
 /** Studio: the checklist plus add/remove for an existing project. */
 export function MaterialsPanel({ project, hasPlan, onChanged }: { project: LoadedProject; hasPlan: boolean; onChanged: () => void }) {

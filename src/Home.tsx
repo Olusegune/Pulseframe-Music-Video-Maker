@@ -4,10 +4,10 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, type ProjectSummary } from "./api";
 import { Gear, Mark, Note } from "./icons";
 
-const AUDIO = ["mp3", "wav", "m4a"];
+const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 
-export function Home({ onSong, onOpen, onChooseProject, onSettings, onHelp }: {
-  onSong: (path: string) => void; onOpen: (dir: string) => void; onChooseProject: () => void; onSettings: () => void; onHelp: () => void;
+export function Home({ onSong, onNew, onOpen, onChooseProject, onSettings, onHelp }: {
+  onSong: (path: string) => void; onNew: () => void; onOpen: (dir: string) => void; onChooseProject: () => void; onSettings: () => void; onHelp: () => void;
 }) {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [over, setOver] = useState(false);
@@ -26,7 +26,7 @@ export function Home({ onSong, onOpen, onChooseProject, onSettings, onHelp }: {
         const song = p.paths.find((f) => AUDIO.includes(f.split(".").pop()!.toLowerCase()));
         if (proj) onOpen(proj);
         else if (song) onSong(song);
-        else setHint("PULSEFRAME accepts MP3, WAV or M4A songs.");
+        else setHint("PULSEFRAME accepts songs (MP3, WAV, M4A, FLAC) or a video with a soundtrack.");
       }
     });
     return () => { un.then((f) => f()); };
@@ -52,8 +52,9 @@ export function Home({ onSong, onOpen, onChooseProject, onSettings, onHelp }: {
         <div className={`dropcard ${over ? "over" : ""}`}>
           <div className="note-icon"><Note size={34} /></div>
           <div className="big">Drop a song here</div>
-          <button className="btn primary" onClick={choose}>Choose Music</button>
-          <div className="hint">{hint || "MP3, WAV or M4A"}</div>
+          <button className="btn primary" onClick={onNew}>New Project</button>
+          <button className="link" onClick={choose}>or choose a song file directly</button>
+          <div className="hint">{hint || "MP3, WAV, M4A, FLAC · or a video's soundtrack"}</div>
         </div>
         <button className="btn ghost" onClick={onChooseProject}>Open Project</button>
       </div>
@@ -65,7 +66,8 @@ export function Home({ onSong, onOpen, onChooseProject, onSettings, onHelp }: {
             {projects.map((p) => (
               <button key={p.dir} className="project-card" onClick={() => onOpen(p.dir)}>
                 <div className="t">{p.title}</div>
-                <div className="m">{stateLabel(p.state)} · {new Date(p.modified * 1000).toLocaleDateString()}</div>
+                <div className="m">{p.onboarding && p.onboarding.stage !== "done" ? <span className="setup-badge">Setup · {SETUP[p.onboarding.stage] ?? "in progress"}</span>
+                  : stateLabel(p.state)} · {new Date(p.modified * 1000).toLocaleDateString()}</div>
                 <div className="mini-wave">{Array.from({ length: 36 }, (_, i) =>
                   <i key={i} style={{ height: `${25 + 70 * Math.abs(Math.sin(i * 1.7 + p.title.length))}%` }} />)}</div>
               </button>
@@ -79,3 +81,5 @@ export function Home({ onSong, onOpen, onChooseProject, onSettings, onHelp }: {
 
 export const stateLabel = (s: string) =>
   ({ new: "New", analyzing: "Listening…", analyzed: "Ready to direct", directed: "Directed" } as Record<string, string>)[s] ?? s;
+
+const SETUP: Record<string, string> = { music: "Music", lyrics: "Lyrics", script: "Script", assets: "References", choreography: "Choreography", review: "Review" };

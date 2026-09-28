@@ -15,7 +15,7 @@ export function CreativeDirections({ project, onPlanned, onSettings }: {
   const styles = useStyles();
   const [concepts, setConcepts] = useState<Concept[]>(project.concepts?.concepts ?? []);
   const [pick, setPick] = useState<number | null>(null);
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(project.project.onboarding?.concept_notes ?? "");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 

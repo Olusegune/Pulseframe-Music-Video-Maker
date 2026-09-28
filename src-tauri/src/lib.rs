@@ -730,6 +730,97 @@ async fn providers(app: AppHandle, action: String, data: Option<Value>) -> Resul
     }).await.map_err(err)?
 }
 
+// ---------- setup wizard ----------
+
+/// Engine helpers for the setup wizard: probe | extract | transcribe | choreo_get | choreo_set | styles.
+#[tauri::command]
+async fn onboarding(app: AppHandle, action: String, target: Option<String>, data: Option<Value>) -> Result<Value, String> {
+    if !["probe", "extract", "transcribe", "choreo_get", "choreo_set", "styles"].contains(&action.as_str()) {
+        return Err("Unknown setup action.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut a = vec!["-m".to_string(), "pulseframe_analysis.onboarding".into(), action.clone()];
+        if let Some(t) = target.clone() {
+            // project actions take a project folder; probe/extract take a file the user chose
+            if action.starts_with("choreo") || action == "transcribe" { project_dir(&t)?; }
+            a.push(t);
+        }
+        if action == "extract" {
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+            let out = std::env::temp_dir().join(format!("pulseframe-soundtrack-{stamp}.wav"));
+            a.extend(["--out".into(), out.to_string_lossy().to_string()]);
+        }
+        if let Some(d) = data { a.extend(["--data".into(), d.to_string()]); }
+        run_engine_result(&app, "onboarding", &a, &[])
+    }).await.map_err(err)?
+}
+
+/// Replace a project's master audio (Upload Music step: the user picked a different song).
+#[tauri::command]
+fn replace_song(dir: String, path: String) -> Result<Value, String> {
+    let d = project_dir(&dir)?;
+    let src = Path::new(&path);
+    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("wav").to_lowercase();
+    let p = read_json(&d.join("project.json")).ok_or("Missing project file")?;
+    if let Some(old) = p["song"].as_str() {
+        let _ = fs::remove_file(d.join(old));
+    }
+    let song = format!("song.{ext}");
+    fs::copy(src, d.join(&song)).map_err(|e| format!("Could not copy the song: {e}"))?;
+    let _ = fs::remove_file(d.join("songmap.json")); // the old song's map no longer applies
+    update_project(&d, json!({"song": song, "source_song": path, "state": "new"}))?;
+    Ok(json!({"song": song}))
+}
+
+/// Lyrics or a pasted script as text in the project ("" removes it). The song itself is never touched.
+#[tauri::command]
+fn write_project_text(dir: String, kind: String, text: String) -> Result<Value, String> {
+    let d = project_dir(&dir)?;
+    let (file, key) = match kind.as_str() { "lyrics" => ("lyrics.txt", "lyrics"), "script" => ("script.txt", "script"),
+                                           _ => return Err("Unknown text.".into()) };
+    let mut p = read_json(&d.join("project.json")).ok_or("Missing project file")?;
+    if text.trim().is_empty() {
+        if let Some(o) = p.as_object_mut() { o.remove(key); }
+        write_json(&d.join("project.json"), &p)?;
+        return Ok(json!({key: null}));
+    }
+    if kind == "script" {
+        // a pasted script replaces an uploaded one only because the user chose to (the UI confirms); keep the file
+        if let Some(old) = p["script"].as_str().filter(|o| *o != "script.txt") {
+            let _ = fs::rename(d.join(old), d.join(format!("replaced {old}")));
+        }
+    }
+    fs::write(d.join(file), text).map_err(err)?;
+    p[key] = json!(file);
+    write_json(&d.join("project.json"), &p)?;
+    Ok(json!({key: file}))
+}
+
+/// Attach a screenplay file (PDF, TXT, MD) as the project's script.
+#[tauri::command]
+fn attach_script(dir: String, path: String) -> Result<Value, String> {
+    let d = project_dir(&dir)?;
+    let src = Path::new(&path);
+    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    if !["pdf", "txt", "md", "fountain"].contains(&ext.as_str()) {
+        return Err("Use a PDF, TXT or MD script.".into());
+    }
+    let name = format!("script.{ext}");
+    fs::copy(src, d.join(&name)).map_err(|e| format!("Could not copy the script: {e}"))?;
+    update_project(&d, json!({"script": name, "script_source": path}))?;
+    Ok(json!({"script": name}))
+}
+
+/// Where a project is in the setup wizard: {stage, done: [..], skipped: [..], concept, source_video, ...}.
+#[tauri::command]
+fn set_onboarding(dir: String, value: Value) -> Result<(), String> {
+    let d = project_dir(&dir)?;
+    if !value.is_object() {
+        return Err("Invalid setup state.".into());
+    }
+    update_project(&d, json!({"onboarding": value}))
+}
+
 // ---------- save / save as / launch ----------
 
 /// Everything is written to disk as you work; Save confirms that and stamps the project.
@@ -809,6 +900,13 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
             return Err("Unknown quality.".into());
         }
         patch.insert("quality".into(), json!(q));
+    }
+    if let Some(t) = settings["title"].as_str() {
+        let t = t.trim();
+        if t.is_empty() || t.len() > 120 {
+            return Err("Give the project a title (up to 120 characters).".into());
+        }
+        patch.insert("title".into(), json!(t));
     }
     if let Some(l) = settings["lip_sync"].as_str() {
         patch.insert("lip_sync".into(), json!(match l { "off" => "off", "closeups" => "closeups", _ => "auto" }));
@@ -1115,7 +1213,8 @@ pub fn run() {
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
-            creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers
+            creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

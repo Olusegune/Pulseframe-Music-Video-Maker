@@ -29,7 +29,10 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [muted, setMuted] = useState(false);
   const [songError, setSongError] = useState("");
   const [sel, setSel] = useState<Selection>(null);
-  const [director, setDirector] = useState(false);
+  // Production Review's "Open Director Mode" (read once for this project)
+  const [director, setDirector] = useState(() => {
+    try { const k = `pf-open-director:${project.dir}`; const v = localStorage.getItem(k) === "1"; localStorage.removeItem(k); return v; } catch { return false; }
+  });
   const [inspector, setInspector] = useState(true);
   const [job, setJob] = useState<{ title: string; detail: string } | null>(null);
   const [error, setError] = useState("");
