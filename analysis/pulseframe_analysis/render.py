@@ -894,10 +894,11 @@ def classify_error(e: Exception | str, status: int | None = None) -> str:
     status = status if status is not None else getattr(e, "status", None)
     if any(k in text for k in ("safety", "policy", "nsfw", "moderation", "sensitive", "prohibited", "blocked by", "content filter")):
         return "policy"
+    if status == 402 or any(k in text for k in ("insufficient", "balance", "credit", "quota", "billing", "payment",
+                                                 "top_up", "top up", "topup", "user is locked", "exhausted", "add funds")):
+        return "credits"
     if status in (401, 403) or "unauthorized" in text or "invalid api key" in text or "permission" in text:
         return "auth"
-    if status == 402 or any(k in text for k in ("insufficient", "balance", "credit", "quota", "billing", "payment")):
-        return "credits"
     if status == 404 or "not found" in text or "no such model" in text or "not available" in text:
         return "unavailable"
     if status == 429 or "rate limit" in text or "too many requests" in text:
@@ -968,13 +969,56 @@ def _read(path: str, default):
 
 
 def _write(path: str, data) -> None:
-    tmp = path + ".tmp"
+    """Atomic JSON write. Windows refuses to replace a file another process has open for a moment
+    (the app reading jobs while the renderer saves), so retry briefly instead of failing."""
+    tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
+    for i in range(40):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(0.05 * (i + 1) if i < 10 else 0.5)
     os.replace(tmp, path)
 
 
+class _FileLock:
+    """Cross-process lock for read-modify-write of a project file (renderer, review and the app's own calls)."""
+
+    def __init__(self, path: str, timeout: float = 15.0):
+        self.path, self.timeout, self.fd = path + ".lock", timeout, None
+
+    def __enter__(self):
+        start = time.time()
+        while True:
+            try:
+                self.fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(self.fd, str(os.getpid()).encode())
+                return self
+            except FileExistsError:
+                try:  # a lock left by a crashed process
+                    if time.time() - os.path.getmtime(self.path) > 30:
+                        os.remove(self.path)
+                        continue
+                except OSError:
+                    pass
+                if time.time() - start > self.timeout:
+                    raise RuntimeError("The project's job list is busy. Try again in a moment.")
+                time.sleep(0.03)
+
+    def __exit__(self, *exc):
+        os.close(self.fd)
+        try:
+            os.remove(self.path)
+        except OSError:
+            pass
+
+
 class Store:
+    """jobs.json shared by several processes. Every save merges this process's jobs (by id) into the file's
+    current contents under a lock, so concurrent writers never undo each other's updates."""
+
     def __init__(self, project_dir: str):
         self.dir = project_dir
         self.path = os.path.join(project_dir, "jobs.json")
@@ -984,12 +1028,34 @@ class Store:
     def jobs(self) -> list[dict]:
         return self.data["jobs"]
 
+    def _merge_save(self, only: dict | None = None, fields: dict | None = None) -> None:
+        with _FileLock(self.path):
+            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            idx = {j["id"]: i for i, j in enumerate(disk["jobs"])}
+            if only is not None and only["id"] in idx:
+                # apply just the changed fields to the file's copy, then adopt it (other processes' fields survive)
+                theirs = disk["jobs"][idx[only["id"]]]
+                theirs.update(fields or {})
+                only.clear()
+                only.update(theirs)
+            else:
+                for j in ([only] if only is not None else self.data["jobs"]):
+                    if j["id"] not in idx:
+                        disk["jobs"].append(j)
+                    elif j.get("updated", 0) >= disk["jobs"][idx[j["id"]]].get("updated", 0):
+                        disk["jobs"][idx[j["id"]]] = j
+            _write(self.path, disk)
+        # keep our objects (the runner holds references to them) and pick up jobs other processes added
+        have = {j["id"] for j in self.data["jobs"]}
+        self.data["jobs"] += [j for j in disk["jobs"] if j["id"] not in have]
+
     def save(self) -> None:
-        _write(self.path, self.data)
+        self._merge_save()
 
     def update(self, job: dict, **kw) -> None:
-        job.update(kw, updated=int(time.time()))
-        self.save()
+        kw = {**kw, "updated": int(time.time())}
+        job.update(kw)
+        self._merge_save(job, kw)
         emit(event="job", job=job)
 
 
@@ -1188,6 +1254,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
         return
     project = _read(os.path.join(d, "project.json"), {})
     providers: dict[str, object] = {}
+    paused: set[str] = set()  # providers that said "out of credits" this run
 
     def prov(name):
         if name not in providers:
@@ -1203,8 +1270,11 @@ def run(d: str, poll_every: float = 6.0) -> None:
         while True:
             with open(lock, "w") as f:
                 f.write(str(os.getpid()))
-            active = [j for j in store.jobs if j["state"] in ACTIVE]
+            active = [j for j in store.jobs if j["state"] in ACTIVE
+                      and not (j["state"] == "queued" and j["provider"] in paused)]
             if not active:
+                if any(j["state"] == "queued" for j in store.jobs):
+                    emit(event="progress", stage="paused: " + ", ".join(sorted(paused)) + " needs a top-up; the rest stay queued")
                 break
             for j in active:
                 try:
@@ -1225,6 +1295,12 @@ def run(d: str, poll_every: float = 6.0) -> None:
                             continue
                         if e.status >= 500:  # the provider may or may not have accepted it
                             store.update(j, state="uncertain", error=describe_error(e), error_kind="service")
+                            continue
+                        if classify_error(e) == "credits":  # refused, not billed: keep it and everything after it queued
+                            paused.add(j["provider"])
+                            store.update(j, state="queued", error=describe_error(e), error_kind="credits",
+                                         attempts=max(0, j["attempts"] - 1))
+                            emit(event="progress", stage=f"{j['provider']} is out of credits: rendering paused")
                             continue
                         store.update(j, state="failed", error=describe_error(e), error_kind=classify_error(e))
                         continue

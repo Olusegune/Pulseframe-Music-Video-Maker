@@ -66,7 +66,8 @@ def test_duration_enums_with_units(enum, need, expect):
 # ------------------------------------------------------------------ errors
 
 @pytest.mark.parametrize("text,status,kind", [
-    ("Unauthorized", 401, "auth"), ("Insufficient credits", 400, "credits"), ("Model not found", 404, "unavailable"),
+    ("Unauthorized", 401, "auth"), ("Insufficient credits", 400, "credits"),
+    ("403: User is locked. Reason: TOP_UP.", 403, "credits"), ("403: User is locked. Reason: TOP_UP.", None, "credits"), ("Model not found", 404, "unavailable"),
     ("Too Many Requests", 429, "rate_limit"), ("Input failed safety check", 422, "policy"),
     ("field 'duration' invalid", 422, "invalid"), ("upstream exploded", 502, "service")])
 def test_error_classification(text, status, kind):
@@ -271,3 +272,48 @@ def test_characters_are_described_not_just_named():
     shot = {"id": "S01-01", "start": 0, "end": 2, "beats": ["x"], "performers": ["Sege"]}
     p = R.compile_request(shot, None, plan, {"look": {"style": "auto"}}, m, [])["prompt"]
     assert "Sege (A Nigerian man in his late thirties. Medium-dark skin)" in p
+
+
+def test_concurrent_writers_do_not_lose_updates(project, fake):
+    """The renderer and the app's review both write jobs.json: neither may undo the other."""
+    R.enqueue(project, ["S01-01"], "fal", "test/model", {})
+    a, b = R.Store(project), R.Store(project)
+    a.update(a.jobs[0], state="submitted", provider_job_id="r1")
+    b.update(b.jobs[0], review={"reviewed": True})            # b still holds the stale 'queued' copy of other fields
+    j = R.Store(project).jobs[0]
+    assert j["review"] == {"reviewed": True} and j["state"] == "submitted" and j["provider_job_id"] == "r1"
+    extra = {**j, "id": "other"}
+    c = R.Store(project); c.data["jobs"].append(extra); c.save()
+    a.update(a.jobs[0], state="ready")
+    assert {x["id"] for x in R.Store(project).jobs} == {j["id"], "other"}
+
+
+def test_write_retries_when_windows_holds_the_file(tmp_path, monkeypatch):
+    calls = []
+    real = os.replace
+
+    def flaky(src, dst):
+        calls.append(1)
+        if len(calls) < 3:
+            raise PermissionError(5, "Access is denied")
+        real(src, dst)
+    monkeypatch.setattr(R.os, "replace", flaky)
+    monkeypatch.setattr(R.time, "sleep", lambda s: None)
+    R._write(str(tmp_path / "jobs.json"), {"jobs": []})
+    assert len(calls) == 3 and json.load(open(tmp_path / "jobs.json")) == {"jobs": []}
+
+
+def test_out_of_credits_pauses_instead_of_failing_everything(project, fake, monkeypatch):
+    plan = json.load(open(os.path.join(project, "production.json")))
+    sh = plan["scenes"][0]["shots"][0]
+    plan["scenes"][0]["shots"].append({**sh, "id": "S01-02", "start": 2.0, "end": 4.0})
+    json.dump(plan, open(os.path.join(project, "production.json"), "w"))
+    R.enqueue(project, ["S01-01", "S01-02"], "fal", "test/model", {})
+    fake.submit_error = R.ProviderError("403: User is locked. Reason: TOP_UP.", 403)
+    R.run(project, poll_every=0)
+    jobs = R.Store(project).jobs
+    assert [j["state"] for j in jobs] == ["queued", "queued"] and fake.submits == 0
+    assert jobs[0]["error_kind"] == "credits" and "credits" in jobs[0]["error"]
+    fake.submit_error = None                     # topped up: the next run sends them
+    R.run(project, poll_every=0)
+    assert [j["state"] for j in R.Store(project).jobs] == ["ready", "ready"]
