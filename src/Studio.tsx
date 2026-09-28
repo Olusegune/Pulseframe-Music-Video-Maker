@@ -25,6 +25,9 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [volume, setVolume] = useState(() => { try { const v = Number(localStorage.getItem("pf-volume")); return Number.isFinite(v) && localStorage.getItem("pf-volume") !== null ? v : 0.9; } catch { return 0.9; } });
+  const [muted, setMuted] = useState(false);
+  const [songError, setSongError] = useState("");
   const [sel, setSel] = useState<Selection>(null);
   const [director, setDirector] = useState(false);
   const [inspector, setInspector] = useState(true);
@@ -93,8 +96,15 @@ export function Studio({ project, onHome, onSettings, onReload }: {
     a.preload = "auto";
     audio.current = a;
     a.onended = () => setPlaying(false);
+    a.onerror = () => setSongError("The song file can't be played. It may have been moved or deleted from the project folder.");
+    a.oncanplay = () => setSongError("");
     return () => { a.pause(); audio.current = null; };
   }, [project.song_path]);
+
+  useEffect(() => {
+    if (audio.current) audio.current.volume = muted ? 0 : volume;
+    try { localStorage.setItem("pf-volume", String(volume)); } catch { /* optional */ }
+  }, [volume, muted, project.song_path]);
 
   useEffect(() => {
     let raf = 0;
@@ -106,7 +116,12 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const toggle = useCallback(() => {
     const a = audio.current;
     if (!a) return;
-    if (a.paused) { a.play(); setPlaying(true); } else { a.pause(); setPlaying(false); }
+    if (a.paused) {
+      a.play().then(() => setPlaying(true)).catch((e) => {
+        setPlaying(false);
+        setSongError(a.error ? "The song file can't be played. It may have been moved or deleted from the project folder." : `Couldn't start playback: ${e?.message ?? e}`);
+      });
+    } else { a.pause(); setPlaying(false); }
   }, []);
   const seek = useCallback((t: number) => {
     const a = audio.current;
@@ -120,6 +135,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       if ((e.target as HTMLElement).tagName === "INPUT" || (e.target as HTMLElement).tagName === "TEXTAREA") return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (plan) setCommanding(true); return; }
       if (e.code === "Space") { e.preventDefault(); toggle(); }
+      if (e.key === "m" || e.key === "M") setMuted((m) => !m);
       if (e.code === "ArrowLeft") seek(time - 5);
       if (e.code === "ArrowRight") seek(time + 5);
     };
@@ -208,6 +224,13 @@ export function Studio({ project, onHome, onSettings, onReload }: {
             <button className="play-btn" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>{playing ? <I.Pause /> : <I.Play />}</button>
             <button className="icon-btn" onClick={() => seek((map?.duration ?? 0))} aria-label="To end"><I.SkipFwd size={18} /></button>
             <div className="time num">{fmtTime(time)} / {fmtTime(map?.duration ?? 0)}</div>
+            <div className="volume">
+              <button className="icon-btn" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"} title={muted ? "Unmute" : "Mute"}>
+                {muted || volume === 0 ? <I.Mute size={18} /> : <I.Volume size={18} />}</button>
+              <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} aria-label="Volume"
+                     onChange={(e) => { setVolume(Number(e.target.value)); setMuted(false); }}
+                     style={{ ["--v" as string]: `${(muted ? 0 : volume) * 100}%` }} />
+            </div>
           </div>
         </div>
       </main>
@@ -259,6 +282,10 @@ export function Studio({ project, onHome, onSettings, onReload }: {
           <div className="progress indet"><i /></div>
         </div>
       )}
+      {songError && <div className="toast glass" role="alert" style={{ borderColor: "rgba(239,107,115,0.4)" }}>
+        <div className="t" style={{ color: "var(--error)" }}>Can't play</div><div className="s">{songError}</div>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}><button className="btn" onClick={() => setSongError("")}>OK</button></div>
+      </div>}
       {error && (
         <div className="toast glass" role="alert" style={{ borderColor: "rgba(239,107,115,0.4)" }}>
           <div className="t" style={{ color: "var(--error)" }}>Direction stopped</div>

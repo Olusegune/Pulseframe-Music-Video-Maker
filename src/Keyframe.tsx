@@ -55,7 +55,9 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
           const isApproved = !!ref && ref === approved;
           return (
             <div key={j.id} className={`still ${isApproved ? "approved" : ""}`}>
-              {j.state === "ready" && j.output ? <img src={api.mediaUrl(`${dir}/${j.output}`)} alt={`Keyframe for ${shot.id}`} />
+              {j.state === "ready" && j.output ? <img src={api.mediaUrl(`${dir}/${j.output}`)} alt={`Keyframe for ${shot.id}`}
+                     onError={(e) => { const el = e.currentTarget; el.replaceWith(Object.assign(document.createElement("span"),
+                       { className: "img-missing", textContent: "Image file missing from the project folder" })); }} />
                 : <div className="still-wait">{ACTIVE_STATES.includes(j.state) ? <><span className="spin" /> Making still…</> : j.error ?? j.state}</div>}
               {j.state === "ready" && ref && (
                 <button className={`btn small ${isApproved ? "" : "primary"}`} onClick={() => approve(isApproved ? null : ref)}>
