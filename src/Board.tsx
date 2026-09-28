@@ -333,3 +333,49 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged }: {
     </div>
   );
 }
+
+/** Approve the newest keyframe for every shot that has none yet. Shows them all first; never replaces an approved keyframe. */
+export function ApproveKeyframes({ dir, pending, onClose, onDone }: {
+  dir: string; pending: Record<string, string>; onClose: () => void; onDone: () => void;
+}) {
+  const ids = Object.keys(pending).sort();
+  const [skip, setSkip] = useState<Set<string>>(new Set());
+  const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.thumbs(dir, Object.values(pending)).then(setThumbs).catch(() => {}); }, [dir, pending]);
+  const chosen = ids.filter((i) => !skip.has(i));
+  const go = async () => {
+    setBusy(true); setErr("");
+    try { await api.library(dir, "approve_keyframes", { shots: chosen }); onDone(); }
+    catch (e) { setErr(errorText(e)); setBusy(false); }
+  };
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="sheet glass approve-sheet" role="dialog" aria-label="Approve keyframes" onClick={(e) => e.stopPropagation()}>
+        <div className="vs-head"><h2>Approve {chosen.length} keyframe{chosen.length === 1 ? "" : "s"}</h2><div style={{ flex: 1 }} />
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
+        <p className="sub">The newest keyframe of each shot that doesn't have one approved yet. Click any you don't want; you can make another
+          for those later. Approved keyframes are where each video render starts. Shots that already have one keep it.</p>
+        <div className="approve-grid">
+          {ids.map((id) => {
+            const t = thumbs[pending[id]];
+            const off = skip.has(id);
+            return (
+              <button key={id} className={`approve-cell ${off ? "off" : ""}`} title={off ? "Skipped: click to include" : "Click to skip"}
+                      onClick={() => setSkip((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; })}>
+                <span className="approve-img" style={{ backgroundImage: t ? `url("${media(dir, t)}")` : undefined }} />
+                <span className="num">{id}</span>{off ? <span className="dim"> · skip</span> : <I.Check size={11} />}
+              </button>
+            );
+          })}
+        </div>
+        {err && <div className="error-text">{err}</div>}
+        <div className="sheet-actions">
+          <button className="btn ghost" onClick={onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy || !chosen.length} onClick={go}>{busy ? "Approving…" : `Approve ${chosen.length}`}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -126,6 +126,14 @@ def parse(d: str, text: str, selected: str | None = None, playhead: float | None
     if verb in ("lock", "unlock"):
         return {"type": "action", "action": verb, "shots": ids, "what": what, "billable": False,
                 "summary": f"{verb.title()} {what}."}
+    if verb in ("approve", "use") and re.search(r"\bkeyframes?\b", t):
+        from .library import pending_keyframes
+        todo = sorted(pending_keyframes(d, ids))
+        if not todo:
+            return {"type": "error", "message": f"No new keyframes to approve for {what}."}
+        return {"type": "action", "action": "approve_keyframes", "shots": todo, "what": what, "billable": False,
+                "summary": f"Approve the newest keyframe for {len(todo)} shot{'s' if len(todo) > 1 else ''} in {what}. "
+                           "Shots that already have an approved keyframe keep it."}
     if verb in ("approve", "use"):
         return {"type": "action", "action": "approve_latest", "shots": [i for i in ids if i not in locked], "what": what,
                 "skipped": [{"id": i, "reason": "locked"} for i in locked], "billable": False,

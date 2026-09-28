@@ -140,3 +140,14 @@ def test_keyframes_never_get_the_sets_sheet(proj):
     assert any(f["label"].startswith("set and props") for f in files)       # videos still get it
     assert all(not f["label"].startswith("set and props") for f in files
                if not f["label"].startswith("set and props"))                # label is what the image filter keys on
+
+
+def test_approve_all_keyframes_keeps_existing_approvals(proj):
+    jobs = [_job(proj, "k1", created=1, kind="image"), _job(proj, "k2", created=2, kind="image")]
+    json.dump({"jobs": jobs}, open(os.path.join(proj, "jobs.json"), "w"))
+    assert L.pending_keyframes(proj) == {"S01-01": jobs[1]["output"]}
+    assert L.approve_keyframes(proj) == {"approved": ["S01-01"]}
+    kf = json.load(open(os.path.join(proj, "keyframes.json")))["production"]
+    assert kf["S01-01"] == "project:" + jobs[1]["output"]
+    json.dump({"jobs": jobs + [_job(proj, "k3", created=3, kind="image")]}, open(os.path.join(proj, "jobs.json"), "w"))
+    assert L.approve_keyframes(proj) == {"approved": []}      # never replaces an approved keyframe

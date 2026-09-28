@@ -57,3 +57,14 @@ def test_locked_shots_are_skipped_and_reported(proj):
 def test_unavailable_provider_explains(proj):
     r = A.parse(proj, "render shot 1 with hailuo on kie")
     assert r["type"] == "error" and "Kie.ai" in r["message"]
+
+
+def test_approve_keyframes_action(proj):
+    import os
+    from PIL import Image
+    os.makedirs(os.path.join(proj, "generations"))
+    Image.new("RGB", (8, 8)).save(os.path.join(proj, "generations", "a.png"))
+    json.dump({"jobs": [{"id": "a", "shot_id": "S02-01", "plan": "production", "kind": "image", "state": "ready",
+                         "output": "generations/a.png", "created": 1}]}, open(os.path.join(proj, "jobs.json"), "w"))
+    r = A.parse(proj, "approve all keyframes")
+    assert r["action"] == "approve_keyframes" and r["shots"] == ["S02-01"] and not r["billable"]

@@ -552,3 +552,10 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .action-card .ac-sum { font-size: 14px; margin-bottom: 8px; }
 .action-card .ac-shots { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; max-height: 84px; overflow-y: auto; }
 .ver-ok { color: var(--success); font-size: 12px; } .ver-no { color: var(--warning); font-size: 12px; }
+.approve-sheet { width: min(1100px, calc(100vw - 48px)); }
+.approve-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 58vh; overflow-y: auto; margin-bottom: 12px; }
+.approve-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--graphite); color: var(--frost); font-size: 11px; cursor: pointer; text-align: left; }
+.approve-cell .approve-img { width: 100%; aspect-ratio: 21 / 9; border-radius: 5px; background: var(--slate) center / cover; }
+.approve-cell svg { color: var(--success); margin-left: auto; }
+.approve-cell.off { opacity: 0.4; }

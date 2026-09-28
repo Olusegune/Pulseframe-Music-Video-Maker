@@ -318,6 +318,34 @@ def chosen_take(d: str, shot_id: str, plan_name: str, jobs: list[dict], state: d
     return max(takes, key=lambda j: j["created"], default=None)
 
 
+def pending_keyframes(d: str, shots: list[str] | None = None) -> dict:
+    """Newest finished keyframe for each shot that has none approved yet: {shot_id: project-relative image}."""
+    plan_name, plan = _plan(d)
+    ids = shots or [s["id"] for sc in plan["scenes"] for s in sc["shots"]]
+    kfs = (_read(os.path.join(d, "keyframes.json"), {}) or {}).get(plan_name, {})
+    jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
+    out = {}
+    for sid in ids:
+        if kfs.get(sid) or shot_state(d).get(sid, {}).get("locked"):
+            continue
+        imgs = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name and j.get("kind") == "image"
+                and j["state"] == "ready" and j.get("output") and os.path.exists(os.path.join(d, j["output"]))]
+        if imgs:
+            out[sid] = max(imgs, key=lambda j: j["created"])["output"]
+    return out
+
+
+def approve_keyframes(d: str, shots: list[str] | None = None) -> dict:
+    """Approve the newest keyframe for every shot that has none yet. Never replaces an approved keyframe."""
+    plan_name, _ = _plan(d)
+    todo = pending_keyframes(d, shots)
+    path = os.path.join(d, "keyframes.json")
+    kf = _read(path, {}) or {}
+    kf.setdefault(plan_name, {}).update({sid: "project:" + rel for sid, rel in todo.items()})
+    _write(path, kf)
+    return {"approved": sorted(todo)}
+
+
 def _status(st: dict, takes: list[dict], images: list[dict]) -> str:
     if st.get("locked"):
         return "locked"
@@ -445,7 +473,8 @@ def thumbs(d: str, srcs: list[str]) -> dict:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-library")
     ap.add_argument("action", choices=["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset",
-                                       "approve", "approve_latest", "lock", "shot_refs"])
+                                       "approve", "approve_latest", "lock", "shot_refs",
+                                       "pending_keyframes", "approve_keyframes"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -477,6 +506,10 @@ def main(argv: list[str]) -> int:
                          and j.get("output") and j.get("kind", "video") != "image"]
                 if takes and not shot_state(d).get(sid, {}).get("locked"):
                     res[sid] = approve(d, sid, max(takes, key=lambda j: j["created"])["id"])["approved"]
+        elif a.action == "pending_keyframes":
+            res = pending_keyframes(d, data.get("shots"))
+        elif a.action == "approve_keyframes":
+            res = approve_keyframes(d, data.get("shots"))
         elif a.action == "lock":
             res = set_shot(d, data["shot"], locked=bool(data.get("on", True)))
         else:

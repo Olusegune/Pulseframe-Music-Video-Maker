@@ -66,6 +66,8 @@ export function DirectorCommand({ dir, selected, playhead, onApplied, onClose, o
         }
       } else if (p.action === "lock" || p.action === "unlock") {
         for (const id of shots) await api.library(dir, "lock", { shot: id, on: p.action === "lock" });
+      } else if (p.action === "approve_keyframes") {
+        await api.library(dir, "approve_keyframes", { shots });
       } else if (p.action === "approve_latest") {
         await api.library(dir, "approve_latest", { shots });
       }
@@ -95,7 +97,7 @@ export function DirectorCommand({ dir, selected, playhead, onApplied, onClose, o
             <div className="sheet-actions">
               <button className="btn ghost" onClick={() => setProposal(null)}>Back</button>
               <button className="btn primary" onClick={() => proposal.billable ? setConfirming(true) : execute()}>
-                {proposal.action === "render" ? (proposal.billable ? "Check price…" : "Render") : proposal.action === "approve_latest" ? "Use newest versions" :
+                {proposal.action === "render" ? (proposal.billable ? "Check price…" : "Render") : proposal.action === "approve_latest" ? "Use newest versions" : proposal.action === "approve_keyframes" ? "Approve keyframes" :
                   proposal.action === "lock" ? "Lock" : "Unlock"}</button>
             </div>
           </div>

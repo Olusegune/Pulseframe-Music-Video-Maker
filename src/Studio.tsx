@@ -10,7 +10,7 @@ import { KeyframePanel } from "./Keyframe";
 import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
-import { LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
+import { ApproveKeyframes, LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
 
 type Selection = { kind: "shot"; id: string } | { kind: "section"; index: number } | null;
 
@@ -42,6 +42,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [look, setLook] = useState(normalizeLook(project.project.look));
   const [viewing, setViewing] = useState<string | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [pendingKf, setPendingKf] = useState<Record<string, string>>({});
+  const [approvingKf, setApprovingKf] = useState(false);
   const styles = useStyles();
   // Studio-level File/View menu items.
   useEffect(() => {
@@ -63,6 +65,10 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const planName = project.directed ? "directed" : "production";
   const latest = useMemo(() => latestJobs(jobs, planName), [jobs, planName]);
   const { board, reload: reloadBoard, thumbs, want } = useBoard(project.dir, jobs);
+  const refreshPendingKf = useCallback(() => {  // new keyframes waiting for approval
+    api.library<Record<string, string>>(project.dir, "pending_keyframes").then(setPendingKf).catch(() => {});
+  }, [project.dir]);
+  useEffect(() => { refreshPendingKf(); }, [refreshPendingKf, board]);
   const boardShot = useMemo(() => new Map((board?.shots ?? []).map((b) => [b.id, b])), [board]);
 
   const mergeJobs = useCallback((incoming: Job[]) => setJobs((cur) => {
@@ -175,6 +181,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
             <button className={director ? "on" : ""} onClick={() => setDirector(true)}>Director Mode</button>
           </div>
           {plan && <button className="btn ghost" onClick={() => setCommanding(true)} title="Director Command (Ctrl+K)">Direct… <kbd>Ctrl K</kbd></button>}
+          {Object.keys(pendingKf).length > 0 && <button className="btn" onClick={() => setApprovingKf(true)}
+                      title="Approve the newest keyframe for every shot without one">Approve {Object.keys(pendingKf).length} keyframes</button>}
           {plan && (keys.fal || keys.kie) && <button className="btn" onClick={() => setConfirmAll(true)}
                                    disabled={toRender.length === 0}>Render {toRender.length === shots.length ? "all" : toRender.length} shots</button>}
           {plan && <button className="btn hero" onClick={directVideo} disabled={!!job}>
@@ -222,11 +230,13 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {viewing && boardShot.get(viewing) && board && <ShotViewer dir={project.dir} shot={boardShot.get(viewing)!} library={board.library}
                                     onClose={() => setViewing(null)} onChanged={reloadBoard}
                                     onRegenerate={() => { setSel({ kind: "shot", id: viewing }); setInspector(true); setViewing(null); }} />}
+      {approvingKf && <ApproveKeyframes dir={project.dir} pending={pendingKf} onClose={() => setApprovingKf(false)}
+                                        onDone={() => { setApprovingKf(false); refreshPendingKf(); reloadBoard(); onReload(); }} />}
       {libraryOpen && <LibrarySheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
                                     onClose={() => setLibraryOpen(false)} onChanged={reloadBoard} />}
 
       {commanding && <DirectorCommand dir={project.dir} selected={sel?.kind === "shot" ? sel.id : null} playhead={time}
-                                      onJobs={mergeJobs} onChanged={reloadBoard}
+                                      onJobs={mergeJobs} onChanged={() => { reloadBoard(); refreshPendingKf(); onReload(); }}
                                       onClose={() => setCommanding(false)} onSettings={onSettings}
                                       onApplied={(r) => { setCommanding(false); setCmdResult(r); if (r.changed.length) onReload(); }} />}
       {cmdResult && <CommandToast result={cmdResult} onDismiss={() => setCmdResult(null)}
