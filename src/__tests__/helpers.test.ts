@@ -39,3 +39,15 @@ describe("reference names from file names", () => {
     expect(niceName("character.png")).toBe("character");
   });
 });
+
+import { planningDefault } from "../Settings";
+describe("local planning model default", () => {
+  const models = ["gemma-3-12b-it", "llava-v1.6-mistral-7b", "qwen2.5-14b-instruct", "deepseek-r1:14b", "nomic-embed-text"];
+  const vision = ["gemma-3-12b-it", "llava-v1.6-mistral-7b"];
+  it("prefers a strong text model over vision, embedding and slow reasoning models", () => {
+    expect(planningDefault("", models, vision)).toBe("qwen2.5-14b-instruct");
+    expect(planningDefault("gemma-3-12b-it", models, vision)).toBe("qwen2.5-14b-instruct");   // stale/vision choice replaced
+    expect(planningDefault("deepseek-r1:14b", models, vision)).toBe("deepseek-r1:14b");        // a valid text choice is kept
+    expect(planningDefault("", ["gemma-3-12b-it"], ["gemma-3-12b-it"])).toBe("gemma-3-12b-it"); // only option
+  });
+});

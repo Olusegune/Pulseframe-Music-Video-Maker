@@ -159,7 +159,8 @@ function BrainPanel({ openaiKey }: { openaiKey: boolean }) {
       const r = await api.aiBrain<{ base_url: string; models: string[]; vision_capable: string[] }>("models", { provider: b.provider, base_url: b.base_url });
       setModels(r.models); setVision(r.vision_capable);
       if (!r.models.length) setErr("The server is running but has no models yet. Download one first.");
-      setB({ ...b, base_url: r.base_url, model: b.model || r.models.find((m) => !r.vision_capable.includes(m)) || r.models[0] || "" });
+      setB({ ...b, base_url: r.base_url, model: planningDefault(b.model, r.models, r.vision_capable),
+             vision_model: r.models.includes(b.vision_model) ? b.vision_model : r.vision_capable[0] ?? "" });
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const save = async (next: Brain = b) => {
@@ -214,4 +215,17 @@ function BrainPanel({ openaiKey }: { openaiKey: boolean }) {
       {err && <div className="error-text">{err}</div>}
     </div>
   );
+}
+
+/** Planning model: keep a valid choice; else the best text model (vision models are usually weaker planners). */
+export function planningDefault(current: string, models: string[], vision: string[]): string {
+  if (current && models.includes(current) && !vision.includes(current)) return current;
+  const text = models.filter((m) => !vision.includes(m) && !/embed|whisper|tts|rerank/i.test(m));
+  const rank = (m: string) => {
+    const size = Number((m.match(/(\d+(?:\.\d+)?)\s*b/i) ?? [])[1] ?? 7);
+    const family = /qwen3|qwen2\.5|llama3\.[13]|mistral-small|gpt-oss|deepseek/i.test(m) ? 100 : 0;
+    const reasoning = /deepseek-r1|qwq/i.test(m) ? -20 : 0;   // slow thinkers: fine, but not first choice
+    return family + reasoning + Math.min(size, 32);
+  };
+  return [...text].sort((a, b) => rank(b) - rank(a))[0] ?? (current && models.includes(current) ? current : models[0] ?? "");
 }
