@@ -25,7 +25,8 @@ CHECK_SCHEMA = {
 SYSTEM = """You check keyframes (single stills) for an animated music video before they are animated.
 You see: reference images of the characters (labelled), then the keyframe, then the shot it is for.
 Fail the still ONLY for problems that would ruin the video:
-- collage: split screen, panels, inset portraits, a reference-sheet or storyboard layout instead of one camera frame
+- collage: split screen, panels, inset portraits, a reference-sheet or storyboard layout instead of one camera frame,
+  or a picture that doesn't fill the frame (white or coloured borders or margins around it)
 - text: text laid OVER the picture (titles, captions, subtitles, watermarks, logos, a reference-sheet banner).
   Writing that naturally belongs in the scene (station or shop signs, labels on objects, a letter a character holds)
   is fine unless the shot says otherwise, or it is garbled nonsense filling the frame

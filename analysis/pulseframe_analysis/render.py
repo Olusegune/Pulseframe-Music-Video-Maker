@@ -1438,7 +1438,8 @@ def run(d: str, poll_every: float = 6.0) -> None:
     finally:
         if os.path.exists(lock):
             os.remove(lock)
-    review_pending(d)
+    if review_pending(d, yield_to_renders=True):   # new work arrived while catching up on reviews: render it first
+        return run(d, poll_every)
     emit(event="progress", stage="all renders settled")
 
 
@@ -1651,8 +1652,9 @@ def _review(d: str, store: Store, j: dict) -> None:
         store.update(j, review={"reviewed": False, "error": f"{type(e).__name__}: {e}"})
 
 
-def review_pending(d: str) -> None:
-    """Review finished takes that were never checked (e.g. an OpenAI key was added later)."""
+def review_pending(d: str, yield_to_renders: bool = False) -> bool:
+    """Review finished takes that were never checked (e.g. an OpenAI key was added later).
+    With yield_to_renders, stops (returning True) as soon as new renders are queued, so they never wait behind reviews."""
     store = Store(d)
     from .llm import config as _brain
     _b = _brain()
@@ -1667,7 +1669,10 @@ def review_pending(d: str) -> None:
         missing_visual = can_see and rv and rv.get("visual") is None \
             and not any(i["severity"] == "major" for i in rv.get("technical", []))
         if never_checked or missing_visual:
+            if yield_to_renders and any(x["state"] in ACTIVE for x in Store(d).jobs):
+                return True
             _review(d, store, j)
+    return False
 
 
 # ---------------------------------------------------------------- cost estimates (PRD §57)

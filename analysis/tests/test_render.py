@@ -348,3 +348,14 @@ def test_production_bible_reaches_every_prompt():
     p = R.compile_request(shot, None, {"meta": {}}, proj, m, [])["prompt"]
     assert "World: Lagos at night." in p and "Always: The suitcase is brown leather." in p and "Never show: text on screen." in p
     assert "Palette:" not in p
+
+
+def test_review_catch_up_yields_to_new_renders(tmp_path, monkeypatch):
+    d = str(tmp_path)
+    jobs = [{"id": "t1", "shot_id": "S1", "plan": "production", "provider": "fal", "model": "m", "state": "ready", "output": "a.mp4", "created": 1, "updated": 1},
+            {"id": "q1", "shot_id": "S2", "plan": "production", "provider": "fal", "model": "m", "state": "queued", "output": None, "created": 2, "updated": 2}]
+    open(os.path.join(d, "jobs.json"), "w").write(json.dumps({"jobs": jobs}))
+    seen = []
+    monkeypatch.setattr(R, "_review", lambda d_, s, j: seen.append(j["id"]))
+    assert R.review_pending(d, yield_to_renders=True) is True and seen == []
+    assert R.review_pending(d) is False and seen == ["t1"]
