@@ -453,13 +453,16 @@ def storyboard(d: str) -> dict:
                          "output": j.get("output"), "kind": j.get("kind", "video"), "created": j["created"],
                          "error": j.get("error"), "error_kind": j.get("error_kind"), "cost": j.get("cost"),
                          "cost_unit": j.get("cost_unit"), "approved": st.get("approved") == j["id"],
-                         "review": j.get("review")} for i, j in enumerate(takes)]
+                         "review": j.get("review"), "media_kind": j.get("media_kind"), "motion": j.get("motion")}
+                        for i, j in enumerate(takes)]
             shots.append({
                 "id": sid, "scene": sc.get("number"), "heading": sc.get("heading"), "start": sh["start"], "end": sh["end"],
                 "framing": sh.get("framing"), "beat": " ".join(sh.get("beats") or [])[:220], "performers": sh.get("performers") or [],
                 "status": _status(st, takes, images), "locked": bool(st.get("locked")), "approved": st.get("approved"),
                 "thumb_src": thumb, "thumb_source": source, "preview": chosen["output"] if chosen else None,
-                "keyframe": kf_rel, "versions": versions,
+                "keyframe": kf_rel, "versions": versions, "transition": st.get("transition", "cut"),
+                "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,
+                "preview_motion": chosen.get("motion") if chosen else None,
                 "references": [{"id": i["id"], "kind": i["kind"], "name": i["name"], "from": i["from"]}
                                for i in shot_items(lib, sh, sc.get("number"))],
             })
@@ -477,11 +480,27 @@ def thumbs(d: str, srcs: list[str]) -> dict:
     return out
 
 
+BIBLE_FIELDS = ("world", "rules", "palette", "avoid")
+
+
+def bible(d: str, new: dict | None = None) -> dict:
+    """Production Bible basics: the world, its rules, the palette and what never appears. Every shot's prompt carries them."""
+    path = os.path.join(d, "project.json")
+    p = _read(path, {})
+    b = {k: str((p.get("bible") or {}).get(k) or "") for k in BIBLE_FIELDS}
+    if new is not None:
+        b.update({k: str(new[k]).strip()[:1500] for k in BIBLE_FIELDS if k in new})
+        p = _read(path, {})   # re-read: keep everything else as it is on disk
+        p["bible"] = b
+        _write(path, p)
+    return b
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-library")
     ap.add_argument("action", choices=["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset",
                                        "approve", "approve_latest", "lock", "shot_refs",
-                                       "pending_keyframes", "approve_keyframes"])
+                                       "pending_keyframes", "approve_keyframes", "bible"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -490,6 +509,8 @@ def main(argv: list[str]) -> int:
     try:
         if a.action == "storyboard":
             res = storyboard(d)
+        elif a.action == "bible":
+            res = bible(d, data.get("bible"))
         elif a.action == "thumbs":
             res = thumbs(d, data.get("srcs") or [])
         elif a.action == "library":

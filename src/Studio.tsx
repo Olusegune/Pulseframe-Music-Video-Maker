@@ -7,6 +7,7 @@ import { ExportSheet } from "./Export";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { needsAttention, ReviewSheet } from "./Review";
 import { KeyframePanel } from "./Keyframe";
+import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
 import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
@@ -110,6 +111,13 @@ export function Studio({ project, onHome, onSettings, onReload }: {
     api.library<Record<string, string>>(project.dir, "pending_keyframes").then(setPendingKf).catch(() => {});
   }, [project.dir]);
   useEffect(() => { refreshPendingKf(); }, [refreshPendingKf, board]);
+  const mediaChanged = useCallback(() => {
+    api.loadProject(project.dir).then((p) => p.jobs && mergeJobs(p.jobs)).catch(() => {});
+    reloadBoard(); refreshPendingKf();
+  }, [project.dir, reloadBoard, refreshPendingKf]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [mediaNote, setMediaNote] = useState("");
+  const [mediaMenu, setMediaMenu] = useState(false);
+  const stillable = (board?.shots ?? []).filter((b) => b.keyframe && !b.preview && !b.locked).length;
   const boardShot = useMemo(() => new Map((board?.shots ?? []).map((b) => [b.id, b])), [board]);
 
   const mergeJobs = useCallback((incoming: Job[]) => setJobs((cur) => {
@@ -206,7 +214,9 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   };
 
   const flagged = shots.filter((s) => (s.flags?.length ?? 0) > 0 || needsAttention(latest.get(s.id))).length;
-  const toRender = shots.filter((s) => { const j = latest.get(s.id); return !j || j.state === "failed"; });
+  // shots cut from the song alone have nothing described to render yet
+  const described = (s: Shot) => !!((s as { visual_prompt?: string }).visual_prompt || s.beats?.length || (s as { description?: string }).description);
+  const toRender = shots.filter((s) => { const j = latest.get(s.id); return (!j || j.state === "failed") && described(s); });
   const renderAll = async () => {
     setConfirmAll(false);
     const provider = defaultProvider(keys);
@@ -243,7 +253,21 @@ export function Studio({ project, onHome, onSettings, onReload }: {
           </div>
           <SpendChip dir={project.dir} jobsSig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
           <button className="btn" onClick={() => setAutopilot(true)} title="Song to finished video, stopping only for your decisions">Autopilot</button>
-          {plan && <button className="btn ghost" onClick={() => setCommanding(true)} title="Director Command (Ctrl+K)">Direct… <kbd>Ctrl K</kbd></button>}
+          {plan && <div className="menu-wrap">
+            <button className="btn ghost" onClick={() => setMediaMenu((v) => !v)} aria-expanded={mediaMenu}>My media ▾</button>
+            {mediaMenu && <div className="menu glass" role="menu" onMouseLeave={() => setMediaMenu(false)}>
+              <button role="menuitem" onClick={async () => { setMediaMenu(false);
+                try { const r = await addMediaToTimeline(project.dir, sel?.kind === "shot" ? sel.id : undefined); if (r) { mediaChanged();
+                  setMediaNote(`Placed ${r.placed.length} file${r.placed.length === 1 ? "" : "s"}${r.skipped.length ? `; ${r.skipped.length} not placed (${r.skipped[0].reason})` : ""}.`); } }
+                catch (e) { setMediaNote(errorText(e)); } }}>
+                <b>Add images and clips…</b><span>One per empty shot, in order{sel?.kind === "shot" ? `, from ${sel.id}` : ""}. Free.</span></button>
+              <button role="menuitem" disabled={stillable === 0} onClick={async () => { setMediaMenu(false);
+                try { const r = await api.media<{ made: string[] }>(project.dir, "stills"); mediaChanged();
+                  setMediaNote(`${r.made.length} moving stills made. Export any time; render video later only where you want it.`); } catch (e) { setMediaNote(errorText(e)); } }}>
+                <b>Moving stills from keyframes ({stillable})</b><span>Shots with a keyframe but no video get a slow camera move. Free.</span></button>
+            </div>}
+          </div>}
+          {plan && <button className="btn ghost cmd-btn" onClick={() => setCommanding(true)} title="Director Command (Ctrl+K)">Direct… <kbd>Ctrl K</kbd></button>}
           {Object.keys(pendingKf).length > 0 && <button className="btn" onClick={() => setApprovingKf(true)}
                       title="Approve the newest keyframe for every shot without one">Approve {Object.keys(pendingKf).length} keyframes</button>}
           {plan && (keys.fal || keys.kie) && toRender.length > 0 && <button className="btn" onClick={() => setConfirmAll(true)}
@@ -257,7 +281,10 @@ export function Studio({ project, onHome, onSettings, onReload }: {
         <div className="viewer-wrap" style={plan ? undefined : { display: "none" }}>
           <div className="stage">
           <div className="viewer" style={{ ["--ar" as string]: aspectNum(project.project.aspect_ratio) }}>
-            {shown && boardShot.get(shown.id)?.preview && /\.(mp4|mov|webm)$/i.test(boardShot.get(shown.id)!.preview!) ?
+            {shown && boardShot.get(shown.id)?.preview && boardShot.get(shown.id)!.preview_kind === "image" ?
+              <StillPreview src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} motion={boardShot.get(shown.id)!.preview_motion}
+                            duration={shown.end - shown.start} offset={time - shown.start} /> :
+             shown && boardShot.get(shown.id)?.preview && /\.(mp4|mov|webm|m4v)$/i.test(boardShot.get(shown.id)!.preview!) ?
               <Clip src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} offset={time - shown.start} playing={playing} /> :
               shown && boardShot.get(shown.id)?.keyframe ? <img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.keyframe}`)} /> : null}
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
@@ -288,6 +315,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                    onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot) => <>
+                     <OwnMediaPanel dir={project.dir} shot={boardShot.get(s.id)} onChanged={mediaChanged} />
                      <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(project.project.aspect_ratio)} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
                                     director={director} approved={keyframes[planName]?.[s.id] ?? null} onJobs={mergeJobs} onSettings={onSettings}
                                     onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />
@@ -338,6 +366,10 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {songError && <div className="toast glass" role="alert" style={{ borderColor: "rgba(239,107,115,0.4)" }}>
         <div className="t" style={{ color: "var(--error)" }}>Can't play</div><div className="s">{songError}</div>
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}><button className="btn" onClick={() => setSongError("")}>OK</button></div>
+      </div>}
+      {mediaNote && <div className="toast glass" role="status">
+        <div className="t">Your media</div><div className="s">{mediaNote}</div>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}><button className="btn" onClick={() => setMediaNote("")}>OK</button></div>
       </div>}
       {error && (
         <div className="toast glass" role="alert" style={{ borderColor: "rgba(239,107,115,0.4)" }}>

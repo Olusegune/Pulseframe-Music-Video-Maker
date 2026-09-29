@@ -92,7 +92,11 @@ export function CreativeDirections({ project, onPlanned, onSettings }: {
       )}
       {busy && <div className="progress indet" style={{ marginTop: 12 }}><i /></div>}
       {error && <div className="error-text">{error}</div>}
-      <p className="dim" style={{ marginTop: 12 }}><I.Script size={12} /> Have a script already?{" "}
+      <p className="dim" style={{ marginTop: 12 }}>Using your own images and clips?{" "}
+        <button className="link" disabled={!!busy} onClick={async () => {
+          setError(""); try { await api.media(project.dir, "plan", { bars: 4 }); onPlanned(); } catch (e) { setError(errorText(e)); } }}>
+          Cut shots on the beat, no AI</button> (free), then place your media on them.</p>
+      <p className="dim" style={{ marginTop: 6 }}><I.Script size={12} /> Have a script already?{" "}
         <button className="link" onClick={openScriptSheet}>Add your script</button> and PULSEFRAME follows it instead.</p>
     </div>
   );

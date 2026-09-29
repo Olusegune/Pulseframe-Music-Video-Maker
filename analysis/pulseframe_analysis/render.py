@@ -641,6 +641,15 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if shot.get("wardrobe"):
         blocks.append((6, f"Wardrobe: {shot['wardrobe'].rstrip('.')}."))
     blocks.append((9, f"Look: {look['prompt']}"))
+    bib = project.get("bible") or {}   # Production Bible: the same world rules in every shot
+    if bib.get("world"):
+        blocks.append((6, f"World: {bib['world'].rstrip('.')}."))
+    if bib.get("rules"):
+        blocks.append((8, f"Always: {bib['rules'].rstrip('.')}."))
+    if bib.get("palette"):
+        blocks.append((5, f"Palette: {bib['palette'].rstrip('.')}."))
+    if bib.get("avoid"):
+        blocks.append((8, f"Never show: {bib['avoid'].rstrip('.')}."))
     if style:
         blocks.append((3, f"Mood and colour: {style}"))
 
@@ -1319,6 +1328,10 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
                and j["state"] in ACTIVE for j in store.jobs):
             continue  # never double-queue the same shot on the same model (side-by-side comparisons are fine)
         shot, scene = _shot(plan, sid)
+        if not (shot.get("visual_prompt") or shot.get("beats") or shot.get("description")):
+            # a shot cut from the song alone has no picture described yet; never pay to render a blank prompt
+            emit(event="progress", stage=f"{sid} has no description yet, skipped")
+            continue
         if _read(os.path.join(d, "shots.json"), {}).get(sid, {}).get("locked"):
             emit(event="progress", stage=f"{sid} is locked, skipped")
             continue
@@ -1617,7 +1630,8 @@ def review_pending(d: str) -> None:
     _b = _brain()
     can_see = bool(os.environ.get("PULSEFRAME_OPENAI_KEY")) if _b["provider"] == "openai" else bool(_b["vision_model"])
     for j in store.jobs:
-        if j["state"] != "ready" or not j.get("output") or j.get("kind") == "image":  # stills aren't video takes
+        if j["state"] != "ready" or not j.get("output") or j.get("kind") == "image" or j["provider"] == "own":
+            # stills aren't video takes; your own media is yours to judge (and checking it would cost money)
             continue
         rv = j.get("review")
         never_checked = not rv or not rv.get("reviewed")

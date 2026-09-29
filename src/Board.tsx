@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errorText, fmtTime, type Board, type BoardShot, type Job, type Library, type RefItem, type RefKind, type ShotStatus, type Version } from "./api";
@@ -278,6 +278,7 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged }: {
         <p className="sub">Everything the models should match. Project-wide items reach every shot; turn them on or off per scene here,
           or per shot from the shot viewer. Drop images, clips or audio anywhere on this sheet. When a model takes fewer references than a
           shot has, characters go first, then wardrobe, sets, props, lighting and style.</p>
+        <BibleEditor dir={dir} />
         {draft && <div className="lib-draft">
           <div className="lib-draft-files">{draft.files.map((f) => <span key={f} className="chip num">{f.split("/").pop()}</span>)}</div>
           <div className="kv settings-kv">
@@ -376,6 +377,43 @@ export function ApproveKeyframes({ dir, pending, onClose, onDone }: {
           <button className="btn primary" disabled={busy || !chosen.length} onClick={go}>{busy ? "Approving…" : `Approve ${chosen.length}`}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+type Bible = { world: string; rules: string; palette: string; avoid: string };
+const BIBLE_ROWS: { k: keyof Bible; label: string; hint: string }[] = [
+  { k: "world", label: "World", hint: "e.g. Present-day Lagos, humid nights, lived-in homes" },
+  { k: "rules", label: "Always", hint: "e.g. Sege wears the white undershirt until scene 5; the suitcase is brown leather" },
+  { k: "palette", label: "Palette", hint: "e.g. predawn blue, sodium orange, warm amber skin light" },
+  { k: "avoid", label: "Never show", hint: "e.g. text on screen, weapons, snow" },
+];
+
+/** Production Bible basics: rules every shot's prompt carries. Saved with the project; free. */
+function BibleEditor({ dir }: { dir: string }) {
+  const [b, setB] = useState<Bible | null>(null);
+  const [saved, setSaved] = useState<Bible | null>(null);
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.library<Bible>(dir, "bible").then((x) => { setB(x); setSaved(x); setOpen(Object.values(x).some(Boolean)); }).catch(() => {}); }, [dir]);
+  if (!b) return null;
+  const dirty = JSON.stringify(b) !== JSON.stringify(saved);
+  const save = () => api.library<Bible>(dir, "bible", { bible: b }).then((x) => { setB(x); setSaved(x); setErr(""); }).catch((e) => setErr(errorText(e)));
+  return (
+    <div className="bible">
+      <button className="bible-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <b>Production Bible</b><span className="dim">World rules every shot follows{Object.values(saved ?? {}).some(Boolean) ? "" : " (empty)"}</span>
+        <span className="grow" />{open ? "Hide" : "Edit"}</button>
+      {open && <>
+        <div className="kv settings-kv">
+          {BIBLE_ROWS.map((r) => <Fragment key={r.k}><span className="k">{r.label}</span>
+            <textarea className="text-input" rows={2} value={b[r.k]} placeholder={r.hint}
+                      onChange={(e) => setB({ ...b, [r.k]: e.target.value })} /></Fragment>)}
+        </div>
+        {err && <div className="error-text">{err}</div>}
+        <div className="sheet-actions"><span className="dim">Used in every keyframe and video prompt from now on.</span>
+          <button className="btn primary" onClick={save} disabled={!dirty}>{dirty ? "Save bible" : "Saved"}</button></div>
+      </>}
     </div>
   );
 }

@@ -694,8 +694,8 @@ async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -
 /// Reference library, storyboard, versions and thumbnails (pulseframe_analysis.library). Nothing billable.
 #[tauri::command]
 async fn library(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 13] = ["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset", "approve", "approve_latest", "lock",
-                                 "shot_refs", "pending_keyframes", "approve_keyframes"];
+    const ACTIONS: [&str; 14] = ["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset", "approve", "approve_latest", "lock",
+                                 "shot_refs", "pending_keyframes", "approve_keyframes", "bible"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown library action.".into());
     }
@@ -888,6 +888,20 @@ async fn budget(app: AppHandle, action: String, dir: Option<String>, need: Optio
         if let Some(n) = need { a.extend(["--need".into(), n.to_string()]); }
         if let Some(p) = provider { a.extend(["--provider".into(), p]); }
         run_engine_result(&app, "budget", &a, &provider_env())
+    }).await.map_err(err)?
+}
+
+/// Bring Your Own Media (pulseframe_analysis.media): own images/clips as takes, moving stills, transitions,
+/// a plan cut from the song. Free: nothing is sent to any provider.
+#[tauri::command]
+async fn media(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
+    if !["import", "fill", "stills", "motion", "transition", "plan"].contains(&action.as_str()) {
+        return Err("Unknown media action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "media", &["-m".into(), "pulseframe_analysis.media".into(), action, d,
+                                           "--data".into(), data.unwrap_or_else(|| json!({})).to_string()], &[])
     }).await.map_err(err)?
 }
 
@@ -1326,7 +1340,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

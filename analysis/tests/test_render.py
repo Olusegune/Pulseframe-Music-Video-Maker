@@ -338,3 +338,13 @@ def test_openai_size_mapping_skips_auto():
     p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}, "aspect_ratio": "2.39:1"}, m, [])
     assert p["size"] == "1536x1024"
     f = R.manifest("fal", "x") if False else None
+
+
+def test_production_bible_reaches_every_prompt():
+    m = man(field("prompt", required=True), field("duration", enum=["5"]))
+    shot = {"id": "S01-01", "start": 0, "end": 2, "beats": ["x"]}
+    proj = {"look": {"style": "auto"}, "bible": {"world": "Lagos at night", "rules": "The suitcase is brown leather",
+                                                  "palette": "", "avoid": "text on screen"}}
+    p = R.compile_request(shot, None, {"meta": {}}, proj, m, [])["prompt"]
+    assert "World: Lagos at night." in p and "Always: The suitcase is brown leather." in p and "Never show: text on screen." in p
+    assert "Palette:" not in p

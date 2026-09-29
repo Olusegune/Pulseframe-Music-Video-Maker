@@ -107,10 +107,11 @@ export type Library = { items: RefItem[]; assign: { project: string[]; scenes: R
 export type ShotStatus = "planned" | "queued" | "generating" | "ready" | "failed" | "needs_review" | "locked";
 export type Version = { id: string; n: number; state: string; provider: string; model: string; output: string | null; kind: string;
   created: number; error?: string | null; error_kind?: string | null; cost?: number | null; cost_unit?: string | null; approved: boolean;
-  review?: Job["review"] };
+  review?: Job["review"]; media_kind?: "image" | "video" | null; motion?: string | null };
 export type BoardShot = { id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
   performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; thumb_src: string | null;
   thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
+  transition?: string; preview_kind?: "image" | "video" | null; preview_motion?: string | null;
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
 export type Board = { plan: string; shots: BoardShot[]; library: Library };
 
@@ -138,6 +139,8 @@ export type BudgetStatus = { balances: Record<string, Balance>;
   fits: Record<string, { fits: boolean | null; short?: number; reason?: string }> };
 
 export const api = {
+  media: <T = unknown>(dir: string, action: "import" | "fill" | "stills" | "motion" | "transition" | "plan", data: Record<string, unknown> = {}) =>
+    invoke<T>("media", { dir, action, data }),
   diagnostics: () => invoke<{ providers: Diagnosis[] }>("diagnostics"),
   budget: (dir: string | null, need: Record<string, number> = {}) => invoke<BudgetStatus>("budget", { action: "status", dir, need, provider: null }),
   reroute: (dir: string, provider: string) =>

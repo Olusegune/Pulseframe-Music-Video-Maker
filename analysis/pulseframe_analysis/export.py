@@ -81,6 +81,42 @@ def slate(path: str, w: int, h: int, shot: dict, scene: dict | None) -> None:
     im.save(path)
 
 
+FADE_S = 0.3
+
+
+def _fades(tin: str, tout: str, frames: int) -> str:
+    """How a shot enters (and the next one leaves it): a dip to black or a flash of white, 0.3 s each side."""
+    n = min(round(FADE_S * FPS), max(1, frames // 3))
+    f = ""
+    if tin in ("black", "white"):
+        f += f",fade=t=in:s=0:n={n}:color={tin}"
+    if tout in ("black", "white"):
+        f += f",fade=t=out:s={max(0, frames - n)}:n={n}:color={tout}"
+    return f
+
+
+def ken_burns(motion: str | None, frames: int, w: int, h: int) -> str:
+    """A slow camera move over a still: zoom in/out or pan, ending exactly on the shot's last frame."""
+    n = max(1, frames - 1)
+    W, H = w * 2, h * 2   # work at double size so the move stays smooth
+    pre = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1"
+    cx, cy = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    z, x, y = "1", cx, cy
+    if motion == "zoom_in":
+        z = f"1+0.18*on/{n}"
+    elif motion == "zoom_out":
+        z = f"1.18-0.18*on/{n}"
+    elif motion in ("pan_left", "pan_right", "pan_up", "pan_down"):
+        z = "1.18"
+        t = f"on/{n}" if motion in ("pan_right", "pan_down") else f"(1-on/{n})"
+        if motion in ("pan_left", "pan_right"):
+            x = f"(iw-iw/zoom)*{t}"
+        else:
+            y = f"(ih-ih/zoom)*{t}"
+    return (f"{pre},zoompan=z='{z}':x='{x}':y='{y}':d=1:s={w}x{h}:fps={FPS},"
+            f"setsar=1,format=yuv420p")
+
+
 def build(d: str, preset_key: str) -> dict:
     preset = PRESETS[preset_key]
     w, h = preset["w"], preset["h"]
@@ -117,6 +153,9 @@ def build(d: str, preset_key: str) -> dict:
     if cursor < total_frames:
         segments.append(("gap", None, None, total_frames - cursor))
 
+    transitions = {sh["id"]: state.get(sh["id"], {}).get("transition", "cut") for sh, _ in shots}
+    shot_segs = [s for s in segments if s[0] == "shot"]
+    next_of = {a[1]["id"]: b[1]["id"] for a, b in zip(shot_segs, shot_segs[1:])}
     vf_fill = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps={FPS},format=yuv420p")
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-an"]
     parts, rendered = [], 0
@@ -127,12 +166,21 @@ def build(d: str, preset_key: str) -> dict:
         src = os.path.join(d, take["output"]) if take else None
         if src and not os.path.exists(src):
             src = None
-        key = hashlib.sha1(json.dumps([kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h,
+        tin = transitions.get(sh["id"], "cut") if sh else "cut"
+        tout = transitions.get(next_of.get(sh["id"]), "cut") if sh else "cut"
+        motion = take.get("motion") if take and take.get("media_kind") == "image" else None
+        own_clip = bool(take and take.get("provider") == "own" and take.get("media_kind") != "image")
+        key = hashlib.sha1(json.dumps([kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
-            if src:
-                _run(["-i", src, "-vf", vf_fill, "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
+            fades = _fades(tin, tout, frames)
+            if src and take.get("media_kind") == "image":
+                _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(motion, frames, w, h) + fades,
+                      "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
+            elif src:
+                loop = ["-stream_loop", "-1"] if own_clip else []   # your own short clip repeats to fill the shot
+                _run([*loop, "-i", src, "-vf", vf_fill + fades, "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
             else:
                 img = out + ".png"
                 if sh:
