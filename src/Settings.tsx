@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type Brain, type KeyStatus, type ProviderStatus } from "./api";
+import { api, type Diagnosis, errorText, type Brain, type KeyStatus, type ProviderStatus } from "./api";
 import { Check, Close } from "./icons";
 
 const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
@@ -59,6 +59,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
         <BrainPanel openaiKey={status.openai} />
         <ComfyPanel />
         <ProviderOverview keys={status} />
+        <Diagnostics keys={status} />
       </div>
     </div>
   );
@@ -130,6 +131,41 @@ function ProviderOverview({ keys }: { keys: KeyStatus }) {
         ))}
       </tbody></table>
       <p className="dim">Other models appear in Director Mode. Models not yet tested with a real render are checked against the provider's published inputs only.</p>
+    </div>
+  );
+}
+
+const DIAG_LABEL = { verified: "Working", unverified: "Signed in, no finished render yet", blocked: "Out of credit", unavailable: "Not available" };
+const ago = (t: number) => { if (!t) return ""; const s = Date.now() / 1000 - (t > 1e12 ? t / 1000 : t);
+  return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
+
+/** Free health check per provider: sign-in, balance, last real success and failure, and what to do about it. */
+function Diagnostics({ keys }: { keys: KeyStatus }) {
+  const [d, setD] = useState<Diagnosis[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const run = () => { setBusy(true); setErr(""); api.diagnostics().then((r) => setD(r.providers)).catch((e) => setErr(String(e))).finally(() => setBusy(false)); };
+  useEffect(run, [keys]);
+  return (
+    <div className="field">
+      <div className="wiz-row" style={{ justifyContent: "space-between" }}>
+        <label>Provider health</label>
+        <button className="btn ghost small" onClick={run} disabled={busy}>{busy ? <><span className="spin sm" /> Checking…</> : "Check again"}</button>
+      </div>
+      {err && <div className="error-text">{err}</div>}
+      {d && <div className="diag-list">{d.map((p) => (
+        <div key={p.provider} className={`diag diag-${p.status}`}>
+          <div className="diag-head"><b>{p.name}</b><span className="diag-pill">{DIAG_LABEL[p.status]}</span></div>
+          <div className="dim">{p.message}</div>
+          {p.recovery && <div className="diag-fix">{p.explanation} {p.recovery}</div>}
+          <div className="dim diag-hist">
+            {p.history.ready} finished · {p.history.failed} failed
+            {p.history.last_ok && <> · last success {ago(p.history.last_ok.at)} ({p.history.last_ok.shot}, {p.history.last_ok.model.split("/").slice(-1)[0]})</>}
+          </div>
+          {p.history.last_fail && (!p.history.last_ok || p.history.last_fail.at > p.history.last_ok.at) &&
+            <div className="diag-fix">Last failure {ago(p.history.last_fail.at)} ({p.history.last_fail.shot}): {p.history.last_fail.recovery}</div>}
+        </div>))}</div>}
+      <p className="dim">These checks are free: they sign in and read your balance, and never send a render. “Working” means signed in now and at least one real render has finished.</p>
     </div>
   );
 }

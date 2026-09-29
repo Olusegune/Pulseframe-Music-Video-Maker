@@ -138,6 +138,7 @@ export type BudgetStatus = { balances: Record<string, Balance>;
   fits: Record<string, { fits: boolean | null; short?: number; reason?: string }> };
 
 export const api = {
+  diagnostics: () => invoke<{ providers: Diagnosis[] }>("diagnostics"),
   budget: (dir: string | null, need: Record<string, number> = {}) => invoke<BudgetStatus>("budget", { action: "status", dir, need, provider: null }),
   reroute: (dir: string, provider: string) =>
     invoke<{ moved: { shot: string; to: string; model: string; same_family: boolean }[]; stuck: string[] }>("budget", { action: "reroute", dir, need: null, provider }),
@@ -228,3 +229,11 @@ export const fmtTime = (t: number) => {
 };
 
 export const errorText = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : "Something went wrong.");
+
+export type Diagnosis = {
+  provider: string; name: string; status: "verified" | "unverified" | "blocked" | "unavailable";
+  message: string; error_kind: string | null; explanation: string; recovery: string | null;
+  history: { ready: number; failed: number;
+    last_ok: { project: string; shot: string; model: string; at: number } | null;
+    last_fail: { project: string; shot: string; model: string; at: number; error_kind: string; error: string; recovery: string } | null };
+};

@@ -245,3 +245,15 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .kf-dot.bad { right: 5px; background: var(--warning); box-shadow: 0 0 0 2px rgba(9,11,15,0.8); }
 .kf-lightbox { width: min(1400px, calc(100vw - 48px)); }
 .kf-lightbox img { width: 100%; max-height: calc(100vh - 140px); object-fit: contain; border-radius: 12px; background: #000; display: block; }
+
+/* provider health */
+.diag-list { display: flex; flex-direction: column; gap: 8px; }
+.diag { border: 1px solid var(--line-strong); border-left-width: 4px; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.diag-head { display: flex; justify-content: space-between; align-items: center; }
+.diag-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--graphite); }
+.diag-verified { border-left-color: var(--success); } .diag-verified .diag-pill { color: var(--success); }
+.diag-unverified { border-left-color: var(--signal); }
+.diag-blocked { border-left-color: var(--warning); } .diag-blocked .diag-pill { color: var(--warning); }
+.diag-unavailable { border-left-color: var(--mist); }
+.diag-fix { color: var(--warning); }
+.diag-hist { font-size: 11.5px; }

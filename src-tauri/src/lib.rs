@@ -891,6 +891,19 @@ async fn budget(app: AppHandle, action: String, dir: Option<String>, need: Optio
     }).await.map_err(err)?
 }
 
+/// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
+#[tauri::command]
+async fn diagnostics(app: AppHandle) -> Result<Value, String> {
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.diagnostics".into(), "run".into(),
+                                     projects_root(&app)?.to_string_lossy().to_string()];
+    if let Some(r) = recent_path(&app).and_then(|p| read_json(&p)) {
+        args.extend(r.as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "diagnostics", &args, &provider_env())
+    }).await.map_err(err)?
+}
+
 // ---------- save / save as / launch ----------
 
 /// Everything is written to disk as you work; Save confirms that and stamps the project.
@@ -1313,7 +1326,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
