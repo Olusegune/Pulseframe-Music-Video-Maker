@@ -64,6 +64,10 @@ def fits(need: dict, balances: dict) -> dict:
         b = balances.get(p) or {}
         if not b.get("known") or amount is None:
             verdict[p] = {"fits": None, "reason": "balance unknown"}
+        elif b["amount"] <= 0 and p == "fal":
+            # fal's billing figure isn't documented: it has accepted work while negative, so warn, don't block
+            verdict[p] = {"fits": None, "reason": f"fal reports {b['amount']} USD. Renders may be refused; if they are, "
+                                                  "PULSEFRAME pauses them uncharged and offers Kie."}
         elif b["amount"] <= 0:
             verdict[p] = {"fits": False, "reason": f"{p} balance is {b['amount']} {b['unit']}; top up first"}
         else:

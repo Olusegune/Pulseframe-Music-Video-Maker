@@ -89,4 +89,5 @@ def test_budget_reroutes_unsent_jobs_to_the_same_family(tmp_path, monkeypatch):
 def test_budget_fits():
     from pulseframe_analysis import budget as B
     v = B.fits({"fal": 4.0, "kie": 500}, {"fal": {"known": True, "amount": -2, "unit": "usd"}, "kie": {"known": True, "amount": 400, "unit": "credits"}})
-    assert v["fal"]["fits"] is False and v["kie"] == {"fits": False, "short": 100.0}
+    assert v["fal"]["fits"] is None and "may be refused" in v["fal"]["reason"]   # undocumented figure: warn only
+    assert v["kie"] == {"fits": False, "short": 100.0}

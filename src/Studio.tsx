@@ -52,6 +52,15 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [viewing, setViewing] = useState<string | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
+  const [inspW, setInspW] = useState(() => { try { return Math.min(720, Math.max(320, Number(localStorage.getItem("pf-insp-w")) || 400)); } catch { return 400; } });
+  const inspRef = useRef(inspW); inspRef.current = inspW;
+  const dragInspector = (e: React.PointerEvent) => {
+    const x0 = e.clientX, w0 = inspW;
+    const move = (ev: PointerEvent) => setInspW(Math.min(720, Math.max(320, w0 + (x0 - ev.clientX))));
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+      try { localStorage.setItem("pf-insp-w", String(Math.round(inspRef.current))); } catch { /* optional */ } };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
   const [choreoOpen, setChoreoOpen] = useState(false);
   // Autopilot: from the top bar, or straight after the setup wizard's "Direct my video"
   const [autopilot, setAutopilot] = useState(() => {
@@ -237,7 +246,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
           {plan && <button className="btn ghost" onClick={() => setCommanding(true)} title="Director Command (Ctrl+K)">Direct… <kbd>Ctrl K</kbd></button>}
           {Object.keys(pendingKf).length > 0 && <button className="btn" onClick={() => setApprovingKf(true)}
                       title="Approve the newest keyframe for every shot without one">Approve {Object.keys(pendingKf).length} keyframes</button>}
-          {plan && (keys.fal || keys.kie) && <button className="btn" onClick={() => setConfirmAll(true)}
+          {plan && (keys.fal || keys.kie) && toRender.length > 0 && <button className="btn" onClick={() => setConfirmAll(true)}
                                    disabled={toRender.length === 0}>Render {toRender.length === shots.length ? "all" : toRender.length} shots</button>}
           {plan && <button className="btn hero" onClick={directVideo} disabled={!!job}>
             {project.directed ? "Direct Again" : "Direct My Video"}</button>}
@@ -273,12 +282,13 @@ export function Studio({ project, onHome, onSettings, onReload }: {
         </div>
       </main>
 
-      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector">
+      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector" style={inspector ? { width: inspW } : undefined}>
+        {inspector && <div className="insp-resize" onPointerDown={dragInspector} title="Drag to resize" role="separator" aria-orientation="vertical" />}
         <Inspector sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
                    onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot) => <>
-                     <KeyframePanel dir={project.dir} shot={s} plan={planName} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
+                     <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(project.project.aspect_ratio)} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
                                     director={director} approved={keyframes[planName]?.[s.id] ?? null} onJobs={mergeJobs} onSettings={onSettings}
                                     onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />
                      <RenderPanel dir={project.dir} shot={s} jobs={jobs.filter((j) => j.plan === planName)}
@@ -341,6 +351,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   );
 }
 
+const aspectCss = (r?: string) => { const m = r?.match(/^([\d.]+):([\d.]+)$/); return m ? `${m[1]} / ${m[2]}` : "16 / 9"; };
 const aspectNum = (r?: string) => {
   const m = r?.match(/^([\d.]+):([\d.]+)$/);
   return m ? String(Number(m[1]) / Number(m[2])) : String(16 / 9);

@@ -26,13 +26,16 @@ SYSTEM = """You check keyframes (single stills) for an animated music video befo
 You see: reference images of the characters (labelled), then the keyframe, then the shot it is for.
 Fail the still ONLY for problems that would ruin the video:
 - collage: split screen, panels, inset portraits, a reference-sheet or storyboard layout instead of one camera frame
-- text: any visible title, caption, logo, banner, watermark or lettering
+- text: text laid OVER the picture (titles, captions, subtitles, watermarks, logos, a reference-sheet banner).
+  Writing that naturally belongs in the scene (station or shop signs, labels on objects, a letter a character holds)
+  is fine unless the shot says otherwise, or it is garbled nonsense filling the frame
 - identity: a named performer clearly isn't the person in their reference (face, skin tone, hair, age) or is a different ethnicity
 - missing: a performer who must be in the shot isn't visible
 - framing: framing is far from the request (e.g. a wide shot when an extreme close-up of an eye was asked)
 - artifact: extra limbs, malformed hands or faces that are obvious
 - look: clearly a different rendering style (e.g. photoreal when the project is animated)
-Small differences are fine: say ok. Be strict about collages and text; they always fail."""
+Small differences are fine: say ok. Be strict about collages and overlaid text; they always fail.
+A title card the shot itself asks for is not a failure."""
 
 
 def _read(path, default=None):

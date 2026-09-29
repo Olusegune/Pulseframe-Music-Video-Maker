@@ -248,6 +248,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
                         {" "}on {PROVIDER_NAME[gate.provider]} · {gate.kind === "image" ? "Nano Banana" : VIDEO_MODELS[family].label.split(" ·")[0]}</div>
                       <div className="ap-price">{gate.pricing ? "Pricing…" : gate.est?.usd != null ? `≈ $${gate.est.usd.toFixed(2)}` : gate.est?.kie_credits_est ? `≈ ${gate.est.kie_credits_est.toLocaleString()} Kie credits (≈ $${(gate.est.kie_credits_est * 0.005).toFixed(2)})` : "Price shown after rendering"}
                         {gate.kind === "image" && <span className="dim"> · keyframes that fail the check are re-made once (a few cents more)</span>}</div>
+                      {fit && fit.fits === null && fit.reason && <div className="dim" style={{ color: "var(--warning)", fontSize: 12.5 }}>{fit.reason}</div>}
                       {fit && fit.fits === false && <div className="error-text">{fit.reason ?? `Not enough balance (short by ${fit.short}). Top up or choose the other provider above.`}</div>}
                       <div className="wiz-row" style={{ marginTop: 8 }}>
                         <button className="btn primary" onClick={confirmGate} disabled={fit?.fits === false || !!gate.pricing}>Go · {PROVIDER_NAME[gate.provider]}</button>

@@ -193,7 +193,7 @@ textarea.text-input { min-height: 150px; resize: vertical; line-height: 1.55; }
 .chip.gold { color: var(--gold); background: var(--gold-wash); border-color: transparent; }
 
 /* ---------- inspector ---------- */
-.inspector { grid-column: 3; grid-row: 1; width: 360px; background: var(--carbon); border-left: 1px solid var(--line);
+.inspector { grid-column: 3; grid-row: 1; width: 400px; background: var(--carbon); border-left: 1px solid var(--line);
   display: flex; flex-direction: column; min-height: 0; transition: width var(--t-panel) var(--ease); }
 .inspector.collapsed { width: 0; overflow: hidden; border: none; }
 .inspector-head { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); }

@@ -57,6 +57,7 @@ export type Job = {
   output: string | null; error: string | null; cost: number | null; cost_unit?: string | null;
   created: number; updated: number; attempts: number; shot_start: number; shot_end: number; look?: string;
   fix_notes?: string[]; review?: Review; error_kind?: string;
+  still_check?: { ok: boolean | null; problems?: { kind: string; detail: string }[]; fix?: string; error?: string; model?: string };
 };
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; title: string };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
