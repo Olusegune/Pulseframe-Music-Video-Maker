@@ -9,6 +9,7 @@ import { needsAttention, ReviewSheet } from "./Review";
 import { KeyframePanel } from "./Keyframe";
 import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
 import { ContinuitySheet, ShotContinuity } from "./Continuity";
+import { PerformanceSheet, ShotPerformance } from "./Performance";
 import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
@@ -65,6 +66,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   };
   const [choreoOpen, setChoreoOpen] = useState(false);
   const [contOpen, setContOpen] = useState(false);
+  const [perfOpen, setPerfOpen] = useState(false);
   // Autopilot: from the top bar, or straight after the setup wizard's "Direct my video"
   const [autopilot, setAutopilot] = useState(() => {
     try { const k = `pf-autopilot:${project.dir}`; const v = localStorage.getItem(k) === "1"; localStorage.removeItem(k); return v; } catch { return false; }
@@ -234,6 +236,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
         <RailBtn icon={<I.Folder />} label="Project" disabled />
         <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
+        <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} />
         <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} />
         <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
                  badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
@@ -285,7 +288,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
           <div className="stage">
           <div className="viewer" style={{ ["--ar" as string]: aspectNum(project.project.aspect_ratio) }}>
             {shown && boardShot.get(shown.id)?.preview && boardShot.get(shown.id)!.preview_kind === "image" ?
-              <StillPreview src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} motion={boardShot.get(shown.id)!.preview_motion}
+              <StillPreview src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} motion={boardShot.get(shown.id)!.preview_motion} drift={boardShot.get(shown.id)!.preview_drift} playing={playing}
                             duration={shown.end - shown.start} offset={time - shown.start} /> :
              shown && boardShot.get(shown.id)?.preview && /\.(mp4|mov|webm|m4v)$/i.test(boardShot.get(shown.id)!.preview!) ?
               <Clip src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} offset={time - shown.start} playing={playing} /> :
@@ -319,6 +322,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot) => <>
                      <OwnMediaPanel dir={project.dir} shot={boardShot.get(s.id)} onChanged={mediaChanged} />
+                     <ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} />
                      <ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} />
                      <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(project.project.aspect_ratio)} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
                                     director={director} approved={keyframes[planName]?.[s.id] ?? null} onJobs={mergeJobs} onSettings={onSettings}
@@ -337,6 +341,9 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {approvingKf && <ApproveKeyframes dir={project.dir} pending={pendingKf} onClose={() => setApprovingKf(false)}
                                         onDone={() => { setApprovingKf(false); refreshPendingKf(); reloadBoard(); onReload(); }} />}
       {autopilot && <Autopilot project={project} onClose={() => setAutopilot(false)} onReload={onReload} />}
+      {perfOpen && <PerformanceSheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
+                                     characters={[...new Set(shots.flatMap((s) => s.performers ?? []))]}
+                                     onClose={() => setPerfOpen(false)} onChanged={reloadBoard} />}
       {contOpen && <ContinuitySheet dir={project.dir} onClose={() => setContOpen(false)} onSelectShot={(id) => setSel({ kind: "shot", id })} />}
       {choreoOpen && <ChoreoSheet project={project} onClose={() => setChoreoOpen(false)} onChanged={() => window.dispatchEvent(new Event("pf-choreo-changed"))} />}
       {scriptOpen && <ScriptSheet project={project} onClose={() => setScriptOpen(false)} onDone={() => { setScriptOpen(false); onReload(); }} />}

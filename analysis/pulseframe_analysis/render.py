@@ -489,7 +489,7 @@ def _character(plan: dict, name: str) -> dict:
     return next((c for c in plan.get("characters", []) if c.get("name", "").lower() == name.lower()), {})
 
 
-def acting_direction(shot: dict, plan: dict) -> str:
+def acting_direction(shot: dict, plan: dict, play: str | None = None) -> str:
     """Actor-language direction for the performance, the part video models most often get wrong.
 
     Combines the shot's directed performance (emotion, intensity, intention, body, face, gaze, movement)
@@ -509,9 +509,10 @@ def acting_direction(shot: dict, plan: dict) -> str:
         notes = _character(plan, name).get("acting_notes")
         if notes:
             lines.append(f"{name}'s acting style: {notes.strip().rstrip('.')}.")
-    if lines:
-        lines.append("Play it truthfully: motivated small gestures, eyes that think before they move, "
-                     "breathing that matches the emotion; no mugging or exaggerated poses.")
+    if lines or (play and shot.get("performers")):
+        # a chosen performance profile replaces the default truthful-and-small note
+        lines.append(play or "Play it truthfully: motivated small gestures, eyes that think before they move, "
+                             "breathing that matches the emotion; no mugging or exaggerated poses.")
     return " ".join(lines)
 
 
@@ -622,9 +623,13 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
             look_ = (_character(plan, n).get("appearance") or "").split(". ")
             who.append(f"{n} ({'. '.join(look_[:2]).rstrip('.')})" if look_[0] else n)
         blocks.append((9, "Characters: " + "; ".join(who) + "."))
-    acting = acting_direction(shot, plan)
+    from .performance import direction as perf_direction
+    perf = perf_direction(project, shot, video="duration" in roles)
+    acting = acting_direction(shot, plan, perf and perf["play"])
     if acting:
         blocks.append((8, acting))
+    if perf and perf.get("extra"):   # micro-animation for video; the matching expression for a still
+        blocks.append((7, perf["extra"]))
     # choreography: the starting pose for stills (keyframes), the motion for video
     move = shot.get("choreo_pose") if "duration" not in roles else shot.get("choreography")
     if move:

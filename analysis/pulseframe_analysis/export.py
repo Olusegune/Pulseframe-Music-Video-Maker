@@ -95,8 +95,9 @@ def _fades(tin: str, tout: str, frames: int) -> str:
     return f
 
 
-def ken_burns(motion: str | None, frames: int, w: int, h: int) -> str:
-    """A slow camera move over a still: zoom in/out or pan, ending exactly on the shot's last frame."""
+def ken_burns(motion: str | None, frames: int, w: int, h: int, drift: dict | None = None) -> str:
+    """A slow camera move over a still: zoom in/out or pan, ending exactly on the shot's last frame.
+    drift (performance micro-animation): a gentle breathing push and sway, sized by the performance profile."""
     n = max(1, frames - 1)
     W, H = w * 2, h * 2   # work at double size so the move stays smooth
     pre = f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1"
@@ -113,6 +114,10 @@ def ken_burns(motion: str | None, frames: int, w: int, h: int) -> str:
             x = f"(iw-iw/zoom)*{t}"
         else:
             y = f"(ih-ih/zoom)*{t}"
+    if drift:
+        a, per = float(drift["amp"]), max(0.5, float(drift["period"])) * FPS
+        z = f"({z})+{a}*(1+sin(2*PI*on/{per}))/2"          # breathing: never below the move's own zoom
+        x = f"({x})+iw*{a / 3:.5f}*sin(2*PI*on/{per * 1.7:.1f})"   # a slow sway at a different rhythm
     return (f"{pre},zoompan=z='{z}':x='{x}':y='{y}':d=1:s={w}x{h}:fps={FPS},"
             f"setsar=1,format=yuv420p")
 
@@ -169,14 +174,16 @@ def build(d: str, preset_key: str) -> dict:
         tin = transitions.get(sh["id"], "cut") if sh else "cut"
         tout = transitions.get(next_of.get(sh["id"]), "cut") if sh else "cut"
         motion = take.get("motion") if take and take.get("media_kind") == "image" else None
+        from .performance import drift_for
+        drift = drift_for(project, sh) if motion is not None else None
         own_clip = bool(take and take.get("provider") == "own" and take.get("media_kind") != "image")
-        key = hashlib.sha1(json.dumps([kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip,
+        key = hashlib.sha1(json.dumps([kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip, drift,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
             fades = _fades(tin, tout, frames)
             if src and take.get("media_kind") == "image":
-                _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(motion, frames, w, h) + fades,
+                _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(motion, frames, w, h, drift) + fades,
                       "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
             elif src:
                 loop = ["-stream_loop", "-1"] if own_clip else []   # your own short clip repeats to fill the shot

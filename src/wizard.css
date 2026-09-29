@@ -327,3 +327,21 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .cont-scene { min-width: 0; }
 .cont-row { grid-template-columns: minmax(100px, 160px) minmax(0, 1fr) minmax(0, 1fr); }
 .cont-text textarea.text-input { min-height: 0; height: auto; padding: 8px 10px; resize: vertical; line-height: 1.4; }
+
+/* acting */
+.sheet.perf-sheet { width: min(1100px, calc(100vw - 48px)); max-width: none; }
+.perf-h { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--mist); margin: 16px 0 8px; }
+.perf-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.perf-card { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--line-strong);
+  background: var(--graphite); color: var(--frost); cursor: pointer; font: inherit; }
+.perf-card span { font-size: 12px; color: var(--mist); line-height: 1.4; }
+.perf-card.on { border-color: var(--signal); box-shadow: 0 0 0 1px var(--signal) inset; background: rgba(100,183,255,0.1); }
+.perf-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 24px; }
+.perf-row { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 10px; align-items: center; padding: 4px 0; font-size: 13px; }
+.perf-scene { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perf-row select, .perf-shot { background: var(--graphite); color: var(--frost); border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 8px; width: 100%; }
+@media (max-width: 1100px) { .perf-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .perf-grid { grid-template-columns: 1fr; } }
+/* breathing micro-animation on moving stills (people) */
+.clip.breathe { overflow: hidden; animation-name: breathe; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.clip.breathe > img { position: absolute; inset: 0; }
+@keyframes breathe { 0%, 100% { transform: scale(1) translateX(0); } 50% { transform: scale(var(--amp)) translateX(var(--sway)); } }

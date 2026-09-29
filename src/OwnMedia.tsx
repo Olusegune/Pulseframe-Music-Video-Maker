@@ -69,7 +69,12 @@ export async function addMediaToTimeline(dir: string, start?: string) {
 
 /** Moving still on the preview: the same camera move the export makes, as a CSS animation. */
 // The song is the clock: the animation stays paused and is positioned at the playhead on every tick.
-export function StillPreview({ src, motion, duration, offset }: { src: string; motion?: string | null; duration: number; offset: number }) {
-  return <img className={`clip kb kb-${motion ?? "none"}`} alt="" src={src}
-              style={{ animationDuration: `${Math.max(0.5, duration)}s`, animationDelay: `${-Math.min(duration, Math.max(0, offset))}s` }} />;
+// drift: the performance profile's breathing micro-animation (people only), running while the song plays.
+export function StillPreview({ src, motion, duration, offset, drift, playing }: { src: string; motion?: string | null; duration: number; offset: number;
+  drift?: { amp: number; period: number } | null; playing?: boolean }) {
+  const img = <img className={`clip kb kb-${motion ?? "none"}`} alt="" src={src}
+                   style={{ animationDuration: `${Math.max(0.5, duration)}s`, animationDelay: `${-Math.min(duration, Math.max(0, offset))}s` }} />;
+  if (!drift) return img;
+  return <div className="clip breathe" style={{ ["--amp" as string]: String(1 + drift.amp), ["--sway" as string]: `${(drift.amp / 3) * 100}%`,
+    animationDuration: `${drift.period}s`, animationPlayState: playing ? "running" : "paused" }}>{img}</div>;
 }

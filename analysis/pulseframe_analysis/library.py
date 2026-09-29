@@ -423,6 +423,11 @@ def _duration(path: str) -> float | None:
         return None
 
 
+def _drift(project: dict, shot: dict):
+    from .performance import drift_for
+    return drift_for(project, shot)
+
+
 def storyboard(d: str) -> dict:
     """Every shot with its status, thumbnail source, versions and references. Thumbnails are made on demand and cached."""
     plan_name, plan = _plan(d)
@@ -463,6 +468,7 @@ def storyboard(d: str) -> dict:
                 "keyframe": kf_rel, "versions": versions, "transition": st.get("transition", "cut"),
                 "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,
                 "preview_motion": chosen.get("motion") if chosen else None,
+                "preview_drift": _drift(p, {**sh, "scene": sh.get("scene", sc.get("number"))}) if chosen and chosen.get("media_kind") == "image" else None,
                 "references": [{"id": i["id"], "kind": i["kind"], "name": i["name"], "from": i["from"]}
                                for i in shot_items(lib, sh, sc.get("number"))],
             })
