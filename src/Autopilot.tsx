@@ -11,7 +11,7 @@ import * as I from "./icons";
  */
 export const openAutopilot = () => window.dispatchEvent(new Event("pf-open-autopilot"));
 
-type StepId = "listen" | "plan" | "direct" | "keyframes" | "approve" | "video" | "fix" | "export";
+type StepId = "listen" | "plan" | "direct" | "keyframes" | "approve" | "preview" | "video" | "fix" | "export";
 type StepState = "done" | "active" | "waiting" | "blocked" | "todo" | "skipped";
 const STEPS: { id: StepId; title: string; what: string }[] = [
   { id: "listen", title: "Listen to the song", what: "Beats, sections, energy and lyric timing. Free, on this computer." },
@@ -19,7 +19,8 @@ const STEPS: { id: StepId; title: string; what: string }[] = [
   { id: "direct", title: "Direct every shot", what: "Acting, camera, lighting and intent for each shot (AI)." },
   { id: "keyframes", title: "Make keyframes", what: "A still for every shot. Each is checked; bad ones are re-made once." },
   { id: "approve", title: "Approve keyframes", what: "The best still of each shot becomes where its video starts." },
-  { id: "video", title: "Render the video", what: "Every shot animated from its keyframe." },
+  { id: "preview", title: "Watch a free preview", what: "Every shot as a moving still from its keyframe, cut to the song. Free. Then choose which shots get real video." },
+  { id: "video", title: "Render the video", what: "The shots you choose, animated from their keyframes. The rest stay moving stills." },
   { id: "fix", title: "Review and fix", what: "Takes the reviewer flags as needing attention get one corrected re-render." },
   { id: "export", title: "Export", what: "The finished music video, frame-exact to the song." },
 ];
@@ -38,6 +39,8 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const [p, setP] = useState<LoadedProject>(initial);
   const [pending, setPending] = useState<Record<string, string>>({});
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const [previewFile, setPreviewFile] = useState(() => { try { return localStorage.getItem(`pf-preview-file:${dir}`) ?? ""; } catch { return ""; } });
+  const [splitPlan, setSplitPlan] = useState<null | { kie: string[]; fal: string[]; kie_credits: number; fal_usd: number | null }>(null);
   const [budget, setBudget] = useState<BudgetStatus | null>(null);
   const [provider, setProvider] = useState<"fal" | "kie">("kie");
   const [family, setFamily] = useState<keyof typeof VIDEO_MODELS>("wan");
@@ -50,7 +53,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
       if (f) setFamily(f);
     }
   }, [route?.mode, route?.chosen, route?.video.model]);
-  const [gate, setGate] = useState<null | { step: StepId; shots: string[]; est: Estimate | null; kind: "image" | "video"; provider: "fal" | "kie"; pricing?: boolean }>(null);
+  const [gate, setGate] = useState<null | { step: StepId; shots: string[]; all?: string[]; est: Estimate | null; kind: "image" | "video"; provider: "fal" | "kie"; pricing?: boolean }>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [concepts, setConcepts] = useState<Concept[]>(initial.concepts?.concepts ?? []);
@@ -67,7 +70,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
       api.library<Record<string, string>>(dir, "pending_keyframes").catch(() => ({})),
       api.storyboard(dir).catch(() => null)]);
     setPending(pk);
-    if (sb) setChosen(Object.fromEntries(sb.shots.map((s) => [s.id, !!s.preview])));
+    if (sb) setChosen(Object.fromEntries(sb.shots.map((s) => [s.id, !!s.preview && s.preview_kind !== "image"])));   // a moving still isn't video yet
     if (sb || !(x.directed ?? x.production)) setLoaded(true);
     return x;
   }, [dir]);
@@ -103,7 +106,8 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
       case "direct": return p.directed ? "done" : plan ? "todo" : "waiting";
       case "keyframes": return !p.directed ? "waiting" : active("image").length ? "active" : needKf.length ? "todo" : "done";
       case "approve": return !p.directed || active("image").length || needKf.length ? "waiting" : Object.keys(pending).length ? "todo" : "done";
-      case "video": return !p.directed || Object.keys(kf).length < shots.length ? "waiting" : paused.length ? "blocked" : active("video").length ? "active" : needVideo.length ? "todo" : "done";
+      case "preview": return !p.directed || Object.keys(kf).length < shots.length ? "waiting" : !needVideo.length || previewFile ? "done" : "todo";
+      case "video": return !p.directed || Object.keys(kf).length < shots.length || (needVideo.length && !previewFile) ? "waiting" : paused.length ? "blocked" : active("video").length ? "active" : needVideo.length ? "todo" : "done";
       case "fix": return needVideo.length || active("video").length || !shots.length ? "waiting" : flagged.length ? "todo" : "done";
       case "export": return needVideo.length || active("video").length || !shots.length ? "waiting" : exportedAt(dir) >= newestTake ? "done" : "todo";
     }
@@ -127,11 +131,18 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
         if (!(await api.aiReady())) throw new Error("Choose an AI brain in Settings (OpenAI or a local model) to direct the shots.");
         setBusy("Directing…"); await api.directProject(dir);
       }
+      else if (id === "preview") {
+        setBusy("Making moving stills and cutting a free preview…");
+        const r = await api.golden<{ export: { path: string } }>(dir, "preview");
+        try { localStorage.setItem(`pf-preview-file:${dir}`, r.export.path); } catch { /* optional */ }
+        setPreviewFile(r.export.path); setBusy(""); setRunning(false); await refresh(); onReload();   // stop so you can watch it
+        return;
+      }
       else if (id === "keyframes" || id === "video" || id === "fix") {
         const ids = id === "keyframes" ? needKf : id === "video" ? needVideo : flagged;
         const kind = id === "keyframes" ? "image" : "video";
         setBusy("Pricing…");
-        await priceGate({ step: id, shots: ids, est: null, kind, provider }, provider);
+        await priceGate({ step: id, shots: ids, all: ids, est: null, kind, provider }, provider);
         setBusy(""); return;
       }
       else if (id === "approve") { setBusy("Approving the best keyframes…"); await api.library(dir, "approve_keyframes", {}); }
@@ -156,6 +167,32 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
     const b = await api.budget(dir, need).catch(() => null);
     if (b) setBudget(b);
     setGate({ ...g, provider: prov, est, pricing: false });
+  };
+
+  const confirmSplit = async () => {
+    if (!gate || !splitPlan) return;
+    const g = gate, sp = splitPlan; setGate(null); setSplitPlan(null); setBusy("Sending…"); setError("");
+    try {
+      for (const pv of ["kie", "fal"] as const) {
+        const ids = sp[pv]; if (!ids.length) continue;
+        const model = g.kind === "image" ? IMAGE_MODELS[pv] : VIDEO_MODELS[family][pv]!;
+        await api.queueRender(dir, ids, pv, model, {}, [], g.kind);
+      }
+      await api.ensureRenderer(dir); setBusy(""); setRunning(true); await refresh();
+    } catch (e) { setError(errorText(e)); setBusy(""); }
+  };
+  const planSplit = async () => {
+    if (!gate) return;
+    const models = gate.kind === "image" ? { kie: IMAGE_MODELS.kie, fal: IMAGE_MODELS.fal } : { kie: VIDEO_MODELS[family].kie, fal: VIDEO_MODELS[family].fal };
+    setBusy("Working out the split…");
+    try { setSplitPlan(await api.golden(dir, "split", { shots: gate.shots, kind: gate.kind, models })); } catch (e) { setError(errorText(e)); }
+    finally { setBusy(""); }
+  };
+  const toggleShot = (id: string) => {
+    if (!gate) return;
+    const shots = gate.shots.includes(id) ? gate.shots.filter((x) => x !== id) : [...gate.shots, id].sort();
+    setSplitPlan(null);
+    if (shots.length) priceGate({ ...gate, shots }, gate.provider); else setGate({ ...gate, shots, est: null });
   };
 
   const confirmGate = async () => {
@@ -253,16 +290,31 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
                         <button className="btn primary" onClick={() => reroute(paused[0].provider)}>Continue on {PROVIDER_NAME[paused[0].provider === "fal" ? "kie" : "fal"]} with the same model</button>
                         <button className="btn ghost" onClick={async () => { await api.ensureRenderer(dir); setRunning(true); }}>I topped up: retry</button>
                       </div></div>)}
+                  {isCur && s.id === "preview" && previewFile && <div className="ap-preview"><video src={api.mediaUrl(previewFile)} controls /></div>}
+                  {s.id === "video" && previewFile && st !== "waiting" && !gate && <div className="ap-preview small"><video src={api.mediaUrl(previewFile)} controls /></div>}
                   {gate?.step === s.id && (
                     <div className="ap-gate">
+                      {s.id === "video" && (gate.all?.length ?? 0) > 1 && <div className="ap-pick">
+                        <div className="dim">Choose the shots that get real video (the rest stay moving stills): {gate.shots.length} of {gate.all!.length}
+                          {" "}<button className="link" onClick={() => priceGate({ ...gate, shots: gate.all! }, gate.provider)}>all</button>
+                          {" · "}<button className="link" onClick={() => setGate({ ...gate, shots: [], est: null })}>none</button></div>
+                        <div className="ap-pick-chips">{gate.all!.map((id) => <button key={id} className={`chip num ${gate.shots.includes(id) ? "on" : ""}`}
+                                                                             onClick={() => toggleShot(id)} disabled={!!gate.pricing}>{id}</button>)}</div>
+                      </div>}
                       <div><b>{s.id === "keyframes" ? `Make ${gate.shots.length} keyframes` : s.id === "fix" ? `Fix ${gate.shots.length} flagged shots` : `Render ${gate.shots.length} shots`}</b>
                         {" "}on {PROVIDER_NAME[gate.provider]} · {gate.kind === "image" ? "Nano Banana" : VIDEO_MODELS[family].label.split(" ·")[0]}</div>
                       <div className="ap-price">{gate.pricing ? "Pricing…" : gate.est?.usd != null ? `≈ $${gate.est.usd.toFixed(2)}` : gate.est?.kie_credits_est ? `≈ ${gate.est.kie_credits_est.toLocaleString()} Kie credits (≈ $${(gate.est.kie_credits_est * 0.005).toFixed(2)})` : "Price shown after rendering"}
                         {gate.kind === "image" && <span className="dim"> · keyframes that fail the check are re-made once (a few cents more)</span>}</div>
                       {fit && fit.fits === null && fit.reason && <div className="dim" style={{ color: "var(--warning)", fontSize: 12.5 }}>{fit.reason}</div>}
                       {fit && fit.fits === false && <div className="error-text">{fit.reason ?? `Not enough balance (short by ${fit.short}). Top up or choose the other provider above.`}</div>}
+                      {fit && fit.fits === false && gate.kind !== undefined && !splitPlan && <button className="btn ghost small" onClick={planSplit}>Split across Kie and fal</button>}
+                      {splitPlan && <div className="ap-split">
+                        {splitPlan.kie.length} on Kie (≈ {splitPlan.kie_credits.toLocaleString()} credits) · {splitPlan.fal.length} on fal
+                        {splitPlan.fal_usd != null ? ` (≈ $${splitPlan.fal_usd.toFixed(2)})` : ""}
+                        <button className="btn primary small" onClick={confirmSplit} disabled={!splitPlan.kie.length && !splitPlan.fal.length}>Go · split</button>
+                        <button className="btn ghost small" onClick={() => setSplitPlan(null)}>Cancel</button></div>}
                       <div className="wiz-row" style={{ marginTop: 8 }}>
-                        <button className="btn primary" onClick={confirmGate} disabled={fit?.fits === false || !!gate.pricing}>Go · {PROVIDER_NAME[gate.provider]}</button>
+                        <button className="btn primary" onClick={confirmGate} disabled={fit?.fits === false || !!gate.pricing || !gate.shots.length}>Go · {PROVIDER_NAME[gate.provider]}</button>
                         <button className="btn ghost" onClick={() => { setGate(null); setRunning(false); }}>Not now</button>
                         {s.id === "fix" && <button className="btn ghost" onClick={() => { setGate(null); markSkipFix(dir); setRunning(true); refresh(); }}>Skip fixes</button>}
                       </div></div>)}
@@ -287,6 +339,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   function detail(id: StepId) {
     if (id === "keyframes") return `${shots.length - needKf.length}/${shots.length}${failedChecks ? ` · ${failedChecks} failed the check` : ""}`;
     if (id === "approve") return `${Object.keys(kf).length}/${shots.length} approved`;
+    if (id === "preview") return previewFile ? "ready to watch" : "";
     if (id === "video") return `${shots.length - needVideo.length}/${shots.length}${active("video").length ? ` · ${active("video").length} rendering` : ""}`;
     if (id === "fix") return flagged.length ? `${flagged.length} flagged` : "";
     return "";

@@ -1480,7 +1480,8 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         est = estimate_payload(j["provider"], j["model"], man, payload)
     except Exception:
         est = {"usd": None}
-    store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"))
+    kf_used = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" else None
+    store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=kf_used)
     emit(event="progress", stage=f"sending {j['shot_id']} to {j['provider']}")
     sub = p.submit(j["model"], payload)
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
@@ -1687,11 +1688,16 @@ def _fal_price(model: str) -> dict | None:
     cache_path = os.path.join(CACHE_DIR, "fal_prices.json")
     cache = _read(cache_path, {})
     hit = cache.get(model)
-    if hit and time.time() - hit["at"] < 86400:
+    if hit and time.time() - hit["at"] < (86400 if hit.get("price") else 3600):   # a failed lookup is retried within the hour
         return hit["price"]
-    r = requests.get("https://api.fal.ai/v1/models/pricing", params={"endpoint_id": model},
-                     headers={**UA, "Authorization": f"Key {key}"}, timeout=30)
-    price = next(iter(r.json().get("prices", [])), None) if r.ok else None
+    try:
+        r = requests.get("https://api.fal.ai/v1/models/pricing", params={"endpoint_id": model},
+                         headers={**UA, "Authorization": f"Key {key}"}, timeout=30)
+        price = next(iter(r.json().get("prices", [])), None) if r.ok else None
+    except (requests.RequestException, ValueError):
+        price = None
+    if price is None and hit and hit.get("price"):   # keep the last known price rather than forgetting it
+        return hit["price"]
     os.makedirs(CACHE_DIR, exist_ok=True)
     cache[model] = {"price": price, "at": int(time.time())}
     _write(cache_path, cache)

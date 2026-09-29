@@ -19,6 +19,13 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
   const [progress, setProgress] = useState<{ stage: string; p: number; detail?: string } | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState("");
+  const [sum, setSum] = useState<null | { video: number; still: number; none: number; stale: number; major: number; minor: number }>(null);
+  useEffect(() => {   // before exporting: what's in the cut, and what's still open
+    Promise.all([api.golden<{ video: string[]; still: string[]; none: string[]; stale: string[] }>(dir, "status"),
+                 api.supervisor<{ summary: { major: number; minor: number } }>(dir, "list").catch(() => null)])
+      .then(([g, s]) => setSum({ video: g.video.length, still: g.still.length, none: g.none.length, stale: g.stale.length,
+                                 major: s?.summary.major ?? 0, minor: s?.summary.minor ?? 0 })).catch(() => {});
+  }, [dir]);
 
   useEffect(() => {
     const un = api.onEngine((e) => {
@@ -46,6 +53,14 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
           {!progress && <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>}
         </div>
 
+        {sum && !result && <div className={`exp-sum ${sum.major || sum.none || sum.stale ? "warn" : "ok"}`}>
+          <div className="exp-counts"><span><b>{sum.video}</b> video</span><span><b>{sum.still}</b> moving stills</span>
+            <span><b>{sum.none}</b> storyboard cards</span></div>
+          {(sum.major > 0 || sum.stale > 0) ? <div>{sum.major > 0 && <>{sum.major} serious finding{sum.major === 1 ? "" : "s"} still open. </>}
+            {sum.stale > 0 && <>{sum.stale} video{sum.stale === 1 ? " was" : "s were"} made from an older keyframe. </>}
+            <button className="link" onClick={() => { onClose(); window.dispatchEvent(new Event("pf-open-supervisor")); }}>Review in the Supervisor</button> or export as it is.</div>
+            : <div>Nothing serious is open{sum.minor ? ` (${sum.minor} minor notes)` : ""}.</div>}
+        </div>}
         <div className="preset-grid" role="radiogroup" aria-label="Format">
           {PRESETS.map((p) => (
             <button key={p.id} role="radio" aria-checked={preset === p.id} className={`preset ${preset === p.id ? "on" : ""}`}

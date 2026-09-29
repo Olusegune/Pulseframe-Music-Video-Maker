@@ -85,6 +85,21 @@ def collect(d: str) -> list[dict]:
                     sev = "major" if p.get("kind") in ("collage", "text", "identity", "missing") else "minor"
                     add(sid, "keyframe check", sev, f"Keyframe: {p.get('kind', 'problem')}", p.get("detail", ""), sc.get("fix", ""),
                         "image", kj["id"], ["accept", "ignore", "fix", "regenerate"])
+        # 2b. the take was made from an older keyframe than the one approved now
+        from .golden import is_stale
+        if take and is_stale(d, take, ref if isinstance(ref, str) else None):
+            add(sid, "keyframe changed", "minor", "Video made from an older keyframe",
+                "The approved keyframe changed after this video was rendered, so the video doesn't match it.",
+                "", "video", take["id"] + "|" + str(ref), ["accept", "ignore", "regenerate"])
+        # 2c. lip-sync check of the take in use
+        ls = (take or {}).get("lipsync_check") or {}
+        if ls.get("verdict") == "off" and not (take.get("review") or {}).get("lipsync_accepted"):
+            from .render import AUTO_LIPSYNC, _lipsync_provider
+            lp = _lipsync_provider()
+            add(sid, "lip-sync check", "major", "Mouth out of sync with the vocal", ls.get("detail", ""),
+                ls.get("fix", "") or "Run a lip-sync pass on this take.", "lipsync", take["id"],
+                ["accept", "ignore", "regenerate"] if lp else ["accept", "ignore"])
+            items[-1]["render"] = {"provider": lp, "model": AUTO_LIPSYNC.get(lp)} if lp else None
         # 3. renders that failed or can't be confirmed
         latest = max(mine, key=lambda j: j["created"], default=None)
         if latest and latest["state"] in ("failed", "uncertain") and not (take and take["created"] > latest["created"]):
@@ -140,7 +155,7 @@ def listing(d: str) -> dict:
     out.sort(key=lambda x: (x["status"] not in ("open", "failed"), SEV_ORDER[x["severity"]], x["shot"]))
     open_ = [x for x in out if x["status"] in ("open", "failed")]
     majors = sum(1 for x in open_ if x["severity"] == "major")
-    return {"items": out, "summary": {"open": len(open_), "major": majors, "minor": sum(1 for x in open_ if x["severity"] == "minor"),
+    return {"items": out, "groups": groups(out), "summary": {"open": len(open_), "major": majors, "minor": sum(1 for x in open_ if x["severity"] == "minor"),
                                       "info": sum(1 for x in open_ if x["severity"] == "info"),
                                       "decided": len(out) - len(open_), "ready": majors == 0}}
 
@@ -164,11 +179,20 @@ def decide(d: str, item_id: str, action: str, provider: str | None = None, model
         if not provider:
             raise SystemExit("Choose which provider renders it.")
         notes = [it["fix"]] if action == "fix" and it["fix"] else []
-        made = enqueue(d, [it["shot"]], provider, model, {}, notes, kind=it["kind"] if it["kind"] in ("image", "video") else "video")
+        if it["kind"] == "lipsync":   # a lip-sync pass on the take itself
+            made = enqueue(d, [it["shot"]], provider, model, {}, [], kind="lipsync", source_job=it["basis"])
+        else:
+            made = enqueue(d, [it["shot"]], provider, model, {}, notes, kind=it["kind"] if it["kind"] in ("image", "video") else "video")
         if not made:
             raise SystemExit("Nothing was queued (the shot may be locked, have no description, or already be rendering).")
         rec["jobs"] = [m["id"] for m in made]
         rec["provider"], rec["model"] = provider, made[0]["model"]
+    elif action == "accept" and it["source"] == "lip-sync check":
+        from .render import Store
+        store = Store(d)
+        j = next((x for x in store.jobs if x["id"] == it["basis"]), None)
+        if j:
+            store.update(j, review={**(j.get("review") or {}), "lipsync_accepted": True})
     elif action == "accept" and it["source"] == "take review":
         from .render import Store   # the take's review is accepted, so Review and Autopilot stop flagging it too
         store = Store(d)
@@ -181,16 +205,61 @@ def decide(d: str, item_id: str, action: str, provider: str | None = None, model
     return listing(d)
 
 
+def groups(items: list[dict]) -> list[dict]:
+    """Open findings of the same kind in the same scene, fixable as one priced batch (2 or more)."""
+    by = {}
+    for i in items:
+        if i["status"] not in ("open", "failed") or not ({"fix", "regenerate"} & set(i["actions"])) or i["source"] == "coverage":
+            continue
+        scene = i["shot"].split("-")[0]
+        by.setdefault((scene, i["title"], i["kind"]), []).append(i)
+    out = []
+    for (scene, title, kind), its in by.items():
+        if len(its) >= 2:
+            act = "fix" if all("fix" in x["actions"] for x in its) else "regenerate"
+            out.append({"id": f"{scene}|{title}", "scene": scene.lstrip("S").lstrip("0") or scene, "title": title, "kind": kind,
+                        "action": act, "items": [x["id"] for x in its], "shots": sorted({x["shot"] for x in its}),
+                        "render": its[0].get("render")})
+    out.sort(key=lambda g: (-len(g["items"]), g["id"]))
+    return out
+
+
+def decide_many(d: str, item_ids: list[str], action: str, provider: str | None = None, model: str | None = None) -> dict:
+    """One decision for several findings. Paid batches are checked against the mode and budget as a whole first."""
+    items = {i["id"]: i for i in collect(d)}
+    chosen = [items[i] for i in item_ids if i in items]
+    if not chosen:
+        raise SystemExit("Those findings are no longer current; refresh the list.")
+    if action in ("fix", "regenerate"):
+        from .routing import guard
+        kind = chosen[0]["kind"] if chosen[0]["kind"] in ("image", "video", "lipsync") else "video"
+        guard(d, sorted({i["shot"] for i in chosen}), provider, model, kind)
+    done, skipped = [], []
+    for it in chosen:
+        try:
+            decide(d, it["id"], action, provider, model)
+            done.append(it["shot"])
+        except SystemExit as e:
+            skipped.append({"shot": it["shot"], "reason": str(e)})
+    res = listing(d)
+    res["batch"] = {"done": done, "skipped": skipped}
+    return res
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-supervisor")
-    ap.add_argument("action", choices=["list", "decide"])
+    ap.add_argument("action", choices=["list", "decide", "decide_many"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
-        res = listing(a.project) if a.action == "list" else \
-            decide(a.project, x["item"], x["action"], x.get("provider"), x.get("model"), x.get("note", ""))
+        if a.action == "list":
+            res = listing(a.project)
+        elif a.action == "decide_many":
+            res = decide_many(a.project, x["items"], x["action"], x.get("provider"), x.get("model"))
+        else:
+            res = decide(a.project, x["item"], x["action"], x.get("provider"), x.get("model"), x.get("note", ""))
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

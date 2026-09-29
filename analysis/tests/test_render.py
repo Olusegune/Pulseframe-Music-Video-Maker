@@ -359,3 +359,15 @@ def test_review_catch_up_yields_to_new_renders(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "_review", lambda d_, s, j: seen.append(j["id"]))
     assert R.review_pending(d, yield_to_renders=True) is True and seen == []
     assert R.review_pending(d) is False and seen == ["t1"]
+
+
+def test_fal_price_keeps_last_known_price_when_lookup_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("FAL_KEY", "k")
+    (tmp_path / "fal_prices.json").write_text(json.dumps({"m": {"price": {"unit": "seconds", "unit_price": 0.1}, "at": 0}}))
+    class Bad:
+        ok = False
+        def json(self):
+            return {}
+    monkeypatch.setattr(R.requests, "get", lambda *a, **k: Bad())
+    assert R._fal_price("m") == {"unit": "seconds", "unit_price": 0.1}

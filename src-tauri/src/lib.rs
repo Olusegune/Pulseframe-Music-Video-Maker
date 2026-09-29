@@ -1010,7 +1010,7 @@ async fn local_models(app: AppHandle, action: String, data: Option<Value>) -> Re
 /// (mode and budget apply in the engine) and start the renderer.
 #[tauri::command]
 async fn supervisor(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["list", "decide"].contains(&action.as_str()) {
+    if !["list", "decide", "decide_many"].contains(&action.as_str()) {
         return Err("Unknown supervisor action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
@@ -1037,6 +1037,34 @@ async fn direction_library(app: AppHandle, action: String, dir: Option<String>, 
     if let Some(d) = dir { args.push(project_dir(&d)?.to_string_lossy().to_string()); }
     args.extend(["--data".into(), data.unwrap_or_else(|| json!({})).to_string()]);
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "directions", &args, &[])).await.map_err(err)?
+}
+
+/// Golden-path helpers (pulseframe_analysis.golden): take status per shot, free preview, Kie/fal split.
+#[tauri::command]
+async fn golden(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
+    if !["status", "preview", "split"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let task = if action == "preview" { "export" } else { "golden" };
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, task, &["-m".into(), "pulseframe_analysis.golden".into(), action, d,
+                                         "--data".into(), data.unwrap_or_else(|| json!({})).to_string()], &provider_env())
+    }).await.map_err(err)?
+}
+
+/// Lip-sync check (pulseframe_analysis.lipsync_check): "count" is free; "run" uses the AI brain's vision model.
+#[tauri::command]
+async fn lipsync_check(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
+    if !["count", "run"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let env = if action == "run" { openai_env()? } else { vec![] };
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "lipsync_check", &["-m".into(), "pulseframe_analysis.lipsync_check".into(), action, d,
+                                                   "--data".into(), data.unwrap_or_else(|| json!({})).to_string()], &env)
+    }).await.map_err(err)?
 }
 
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
@@ -1502,7 +1530,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

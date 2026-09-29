@@ -82,8 +82,11 @@ export function RouteChip({ dir, onOpen, sig }: { dir: string; onOpen: () => voi
   const over = route.remaining_usd !== null && route.remaining_usd <= 0;
   return (
     <button className={`spend-chip route-chip ${over ? "low" : ""}`} onClick={onOpen} title="Plan & budget">
-      {!route.online && <span className="net-dot" title="Offline" />}{label} · <span className="num">{fmt(route.spent_usd)}</span>
-      {route.budget_usd ? <span className="dim"> / {fmt(route.budget_usd)}</span> : " spent"}
+      <span className={`rc-dot ${route.online ? "" : "off"}`} title={route.online ? "Online" : "Offline"} />
+      <span className="rc-mode">{label}</span>
+      <span className="rc-sep" />
+      <span className="num">{fmt(route.spent_usd)}</span>
+      {route.budget_usd ? <span className="rc-dim">/ {fmt(route.budget_usd)}</span> : <span className="rc-dim">spent</span>}
     </button>
   );
 }

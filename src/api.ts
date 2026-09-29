@@ -146,7 +146,9 @@ export const api = {
   performance: <T = unknown>(dir: string, action: "get" | "set", data: Record<string, unknown> = {}) => invoke<T>("performance", { dir, action, data }),
   routing: <T = unknown>(dir: string, action: "status" | "set" | "pick", data: Record<string, unknown> = {}) => invoke<T>("routing", { dir, action, data }),
   localModels: <T = unknown>(action: "status" | "pull" | "delete" | "use", data: Record<string, unknown> = {}) => invoke<T>("local_models", { action, data }),
-  supervisor: <T = unknown>(dir: string, action: "list" | "decide", data: Record<string, unknown> = {}) => invoke<T>("supervisor", { dir, action, data }),
+  golden: <T = unknown>(dir: string, action: "status" | "preview" | "split", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
+  lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),
+  supervisor: <T = unknown>(dir: string, action: "list" | "decide" | "decide_many", data: Record<string, unknown> = {}) => invoke<T>("supervisor", { dir, action, data }),
   directionLibrary: <T = unknown>(action: "list" | "match" | "apply" | "save" | "delete", dir: string | null, data: Record<string, unknown> = {}) =>
     invoke<T>("direction_library", { action, dir, data }),
   diagnostics: () => invoke<{ providers: Diagnosis[] }>("diagnostics"),

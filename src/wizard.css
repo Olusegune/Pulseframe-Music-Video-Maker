@@ -445,3 +445,29 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
   .wiz-drop .btn { height: auto; padding: clamp(8px, 0.6vw, 12px) clamp(16px, 1.2vw, 26px); font-size: clamp(13px, 0.9vw, 18px); }
   .wiz-foot .btn, .wiz-top .btn { font-size: clamp(13px, 0.85vw, 17px); }
 }
+
+/* golden path */
+.ap-preview video { width: 100%; max-height: 42vh; border-radius: 12px; background: #000; margin-top: 8px; }
+.ap-preview.small video { max-height: 26vh; }
+.ap-pick { margin: 6px 0 8px; }
+.ap-pick-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: 140px; overflow: auto; }
+.ap-pick-chips .chip { cursor: pointer; border: 1px solid var(--line-strong); background: none; color: var(--mist); font-size: 11.5px; padding: 2px 8px; }
+.ap-pick-chips .chip.on { background: rgba(100,183,255,0.18); border-color: var(--signal); color: var(--frost); }
+.ap-split { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+.exp-sum { border-radius: 12px; padding: 10px 12px; margin: 12px 0; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+.exp-sum.warn { background: rgba(240,180,80,0.1); color: var(--warning); } .exp-sum.ok { background: rgba(80,200,140,0.1); color: var(--success); }
+.exp-counts { display: flex; gap: 16px; color: var(--frost); }
+.sup-batches { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.sup-batch { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,0.04); font-size: 13px; }
+.sup-batch-confirm { padding: 8px 12px; border-radius: 10px; background: rgba(100,183,255,0.1); }
+
+/* top-bar plan chip: one compact line */
+.topbar .route-chip { appearance: none; height: 32px; padding: 0 12px; gap: 7px; white-space: nowrap; flex-shrink: 0; line-height: 1;
+  background: rgba(255,255,255,0.03); border: 1px solid var(--line-strong); color: var(--frost); font: 500 12.5px var(--font); cursor: pointer; }
+.topbar .route-chip:hover { border-color: var(--signal); background: rgba(100,183,255,0.08); }
+.route-chip .rc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); flex: none; }
+.route-chip .rc-dot.off { background: var(--error); }
+.route-chip .rc-mode { font-weight: 600; }
+.route-chip .rc-sep { width: 1px; height: 14px; background: var(--line-strong); }
+.route-chip .rc-dim { color: var(--mist); }
+.topbar .route-chip.low { border-color: rgba(230,183,90,0.5); } .topbar .route-chip.low .num { color: var(--warning); }

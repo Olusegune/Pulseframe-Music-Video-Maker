@@ -161,6 +161,24 @@ def batch_usd(d: str, shot_ids: list[str], provider: str, model: str | None, kin
     return round((e.get("usd_known") or 0) + FALLBACK_USD.get(kind, 1.0) * (e.get("unknown") or len(shot_ids)), 2)
 
 
+def pending_usd(d: str) -> float:
+    """Queued and in-flight renders not yet counted as spent (they will be)."""
+    from .budget import KIE_USD_PER_CREDIT
+    from .render import kie_cost_memory
+    jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
+    mem, total = kie_cost_memory(), 0.0
+    for j in jobs:
+        if j["state"] not in ("queued", "submitting") or j["provider"] in ("comfyui", "own"):
+            continue
+        if j.get("estimate_usd") is not None:
+            total += float(j["estimate_usd"])
+        elif j["provider"] == "kie" and mem.get(j["model"]):
+            total += mem[j["model"]] * KIE_USD_PER_CREDIT
+        else:
+            total += FALLBACK_USD.get(j.get("kind", "video"), 1.0)
+    return round(total, 2)
+
+
 def guard(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str) -> None:
     """Called before queueing. Raises SystemExit (nothing is sent) when the mode or the budget says no."""
     project = _read(os.path.join(d, "project.json"), {})
@@ -173,7 +191,7 @@ def guard(d: str, shot_ids: list[str], provider: str, model: str | None, kind: s
     if s["budget_usd"] is None:
         return
     from .budget import spent
-    used = spent(d)["total_usd"]
+    used = spent(d)["total_usd"] + pending_usd(d)
     need = batch_usd(d, shot_ids, provider, model, kind)
     if used + need > s["budget_usd"] + 1e-6:
         raise SystemExit(f"Over budget: this project has spent ${used:.2f} of its ${s['budget_usd']:.2f} budget, and this "

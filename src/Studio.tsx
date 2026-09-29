@@ -74,6 +74,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [supOpen, setSupOpen] = useState(false);
   const [dlOpen, setDlOpen] = useState(false);
   useEffect(() => { const f = () => setDlOpen(true); window.addEventListener("pf-open-directions", f); return () => window.removeEventListener("pf-open-directions", f); }, []);
+  useEffect(() => { const f = () => setSupOpen(true); window.addEventListener("pf-open-supervisor", f); return () => window.removeEventListener("pf-open-supervisor", f); }, []);
   const { route } = useRouting(project.dir);
   // Autopilot: from the top bar, or straight after the setup wizard's "Direct my video"
   const [autopilot, setAutopilot] = useState(() => {
