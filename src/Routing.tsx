@@ -65,7 +65,7 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
         </div>
         {route.budget_usd && <div className={`route-bar ${pct >= 90 ? "hot" : ""}`}><i style={{ width: `${pct}%` }} /></div>}
         <p className="dim">A batch that would go past the budget is refused before anything is sent. Kie credits count at $0.005 each;
-          models without a published price count high ($1 per video, $0.10 per still) so the budget is never under-counted.</p>
+          models without a published price count high ($1 per video, $0.25 per still) so the budget is never under-counted.</p>
         <h3 className="perf-h">Works without internet</h3>
         <ul className="route-offline">{route.works_offline.map((w) => <li key={w}><I.Check size={12} /> {w}</li>)}</ul>
       </div>

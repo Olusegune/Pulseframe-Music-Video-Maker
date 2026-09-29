@@ -957,6 +957,27 @@ async fn local_models(app: AppHandle, action: String, data: Option<Value>) -> Re
     }).await.map_err(err)?
 }
 
+/// Production Supervisor (pulseframe_analysis.supervisor): list findings, record decisions; Fix / Regenerate queue renders
+/// (mode and budget apply in the engine) and start the renderer.
+#[tauri::command]
+async fn supervisor(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
+    if !["list", "decide"].contains(&action.as_str()) {
+        return Err("Unknown supervisor action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let data = data.unwrap_or_else(|| json!({}));
+    let renders = matches!(data["action"].as_str(), Some("fix") | Some("regenerate"));
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app2, "supervisor", &["-m".into(), "pulseframe_analysis.supervisor".into(), action, d,
+                                                 "--data".into(), data.to_string()], &provider_env())
+    }).await.map_err(err)??;
+    if renders {
+        ensure_renderer(app, dir);
+    }
+    Ok(res)
+}
+
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
 #[tauri::command]
 async fn diagnostics(app: AppHandle) -> Result<Value, String> {
@@ -1392,7 +1413,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

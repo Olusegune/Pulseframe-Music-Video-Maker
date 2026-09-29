@@ -31,7 +31,7 @@ PREFS = {
     ("premium", "video"): [("seedance", ["fal", "kie"]), ("veo", ["google", "fal"]), ("kling", ["fal", "kie"])],
     ("premium", "image"): [("gpt-image", ["openai", "kie", "fal"]), ("nano-banana", ["fal", "kie", "google"])],
 }
-FALLBACK_USD = {"image": 0.10, "video": 1.00, "lipsync": 0.50}   # when a provider publishes no price: assume high, not zero
+FALLBACK_USD = {"image": 0.25, "video": 1.00, "lipsync": 0.50}   # when a provider publishes no price: assume high, not zero
 
 
 def _read(path, default=None):

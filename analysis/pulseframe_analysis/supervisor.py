@@ -1,0 +1,205 @@
+"""Production Supervisor: every quality finding in one queue, each with a decision.
+
+Sources: the review of each shot's take in use, the keyframe check of each approved keyframe, continuity (free rules and
+the AI cross-shot review), failed or uncertain renders, and shots still without a take. Each finding can be
+Accepted (fine as it is), Ignored (not a problem), Fixed (re-render with the finding's correction) or Regenerated
+(re-render as planned). Fix and Regenerate go through the normal queue, so the mode and the project budget apply,
+and the app shows the price first. Decisions are kept in supervisor.json; a finding whose shot has moved on (a new take
+or keyframe) is re-evaluated automatically.
+
+  python -m pulseframe_analysis.supervisor <action> <project> --data '{...}'   actions: list | decide
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+
+SEV_ORDER = {"major": 0, "minor": 1, "info": 2}
+
+
+def _read(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def _id(*parts) -> str:
+    return hashlib.sha1("|".join(str(p) for p in parts).encode()).hexdigest()[:12]
+
+
+def _plan(d):
+    name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
+    return name, _read(os.path.join(d, f"{name}.json"), {"scenes": []})
+
+
+def collect(d: str) -> list[dict]:
+    from .library import chosen_take, shot_state
+    plan_name, plan = _plan(d)
+    jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
+    state = shot_state(d)
+    kfs = (_read(os.path.join(d, "keyframes.json"), {}) or {}).get(plan_name, {})
+    shots = [s for sc in plan.get("scenes", []) for s in sorted(sc["shots"], key=lambda x: x["start"])]
+    items = []
+
+    def add(shot, source, severity, title, detail, fix, kind, basis, actions):
+        items.append({"id": _id(source, shot, title, detail[:80], basis), "shot": shot, "source": source, "severity": severity,
+                      "title": title, "detail": detail, "fix": fix, "kind": kind, "basis": basis, "actions": actions})
+
+    no_take, unchecked = [], []
+    for sh in shots:
+        sid = sh["id"]
+        if state.get(sid, {}).get("locked"):
+            continue
+        mine = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name]
+        take = chosen_take(d, sid, plan_name, jobs, state)
+        # 1. the take in use: its review
+        if take and take.get("provider") != "own":
+            rv = take.get("review") or {}
+            if not rv.get("accepted"):
+                for i in rv.get("issues") or []:
+                    sev = "major" if i.get("severity") == "major" else "minor"
+                    add(sid, "take review", sev, f"{(i.get('kind') or 'issue').replace('_', ' ').capitalize()} in the take",
+                        i.get("detail", ""), i.get("fix", ""), "video", take["id"], ["accept", "ignore", "fix", "regenerate"])
+                if rv.get("status") == "unchecked" or not rv.get("reviewed"):
+                    unchecked.append(sid)
+        # 2. the approved keyframe's check
+        ref = kfs.get(sid)
+        if isinstance(ref, str) and ref.startswith("project:"):
+            kj = next((j for j in mine if j.get("kind") == "image" and j.get("output") == ref[8:]), None)
+            sc = (kj or {}).get("still_check") or {}
+            if sc.get("ok") is False:
+                for p in sc.get("problems") or []:
+                    sev = "major" if p.get("kind") in ("collage", "text", "identity", "missing") else "minor"
+                    add(sid, "keyframe check", sev, f"Keyframe: {p.get('kind', 'problem')}", p.get("detail", ""), sc.get("fix", ""),
+                        "image", kj["id"], ["accept", "ignore", "fix", "regenerate"])
+        # 3. renders that failed or can't be confirmed
+        latest = max(mine, key=lambda j: j["created"], default=None)
+        if latest and latest["state"] in ("failed", "uncertain") and not (take and take["created"] > latest["created"]):
+            from .diagnostics import RECOVERY
+            kind = latest.get("error_kind") or "service"
+            title = "Render failed" if latest["state"] == "failed" else "Render status unknown (it may have been charged)"
+            add(sid, "renders", "major" if latest["state"] == "failed" else "minor", title, (latest.get("error") or "")[:400],
+                RECOVERY.get(kind, ""), latest.get("kind", "video"), latest["id"],
+                ["ignore", "regenerate"] if latest["state"] == "failed" else ["ignore"])
+        if not take and (sh.get("visual_prompt") or sh.get("beats") or sh.get("description")):
+            no_take.append(sid)
+    # 4. continuity
+    try:
+        from . import continuity
+        if os.path.exists(os.path.join(d, "continuity.json")):
+            for i in continuity.check(d)["issues"]:
+                sev = "minor" if i.get("severity") == "warning" else "info"
+                if i.get("source") == "ai" and i["kind"] in ("screen direction", "identity", "wardrobe"):
+                    sev = "major"
+                basis = (kfs.get(i["shot"]) or "") + "|" + i.get("source", "")
+                add(i["shot"], f"continuity ({'AI' if i.get('source') == 'ai' else 'rules'})", sev,
+                    f"Continuity: {i['kind']}", i["detail"], i.get("fix", ""), "image", basis,
+                    ["accept", "ignore", "fix", "regenerate"] if i["kind"] not in ("blocking", "first frame") else ["accept", "ignore"])
+    except Exception:
+        pass
+    # 5. coverage
+    if unchecked:
+        add(unchecked[0], "take review", "info", f"{len(unchecked)} take{'s' if len(unchecked) != 1 else ''} not visually checked",
+            ", ".join(unchecked[:30]) + ("…" if len(unchecked) > 30 else ""),
+            "Review runs automatically once the AI brain can see images (OpenAI, or a local vision model).",
+            "video", ",".join(unchecked), ["ignore"])
+    if no_take:
+        add(no_take[0], "coverage", "info", f"{len(no_take)} shot{'s' if len(no_take) != 1 else ''} without a take",
+            ", ".join(no_take[:30]) + ("…" if len(no_take) > 30 else ""), "Render them, or use moving stills (free).",
+            "video", ",".join(no_take), ["ignore"])
+    return items
+
+
+def listing(d: str) -> dict:
+    dec = _read(os.path.join(d, "supervisor.json"), {}) or {}
+    jobs = {j["id"]: j for j in _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]}
+    out = []
+    for it in collect(d):
+        dd = dec.get(it["id"])
+        status = "open"
+        if dd:
+            status = dd["action"]
+            if dd["action"] in ("fix", "regenerate"):
+                states = [jobs.get(x, {}).get("state") for x in dd.get("jobs", [])]
+                status = "working" if any(s in ("queued", "submitting", "submitted", "generating") for s in states) else \
+                    "failed" if states and all(s == "failed" for s in states) else "done"
+        out.append({**it, "status": status, "decision": dd})
+    out.sort(key=lambda x: (x["status"] not in ("open", "failed"), SEV_ORDER[x["severity"]], x["shot"]))
+    open_ = [x for x in out if x["status"] in ("open", "failed")]
+    majors = sum(1 for x in open_ if x["severity"] == "major")
+    return {"items": out, "summary": {"open": len(open_), "major": majors, "minor": sum(1 for x in open_ if x["severity"] == "minor"),
+                                      "info": sum(1 for x in open_ if x["severity"] == "info"),
+                                      "decided": len(out) - len(open_), "ready": majors == 0}}
+
+
+def decide(d: str, item_id: str, action: str, provider: str | None = None, model: str | None = None, note: str = "") -> dict:
+    from .render import enqueue
+    items = {i["id"]: i for i in collect(d)}
+    it = items.get(item_id)
+    if not it:
+        raise SystemExit("That finding is no longer current; refresh the list.")
+    path = os.path.join(d, "supervisor.json")
+    if action == "reopen":   # undo a decision (renders already sent stay as they are)
+        dec = _read(path, {}) or {}
+        dec.pop(item_id, None)
+        _write(path, dec)
+        return listing(d)
+    if action not in it["actions"]:
+        raise SystemExit(f"'{action}' isn't available for this finding.")
+    rec = {"action": action, "at": int(time.time()), "note": note[:300]}
+    if action in ("fix", "regenerate"):
+        if not provider:
+            raise SystemExit("Choose which provider renders it.")
+        notes = [it["fix"]] if action == "fix" and it["fix"] else []
+        made = enqueue(d, [it["shot"]], provider, model, {}, notes, kind=it["kind"] if it["kind"] in ("image", "video") else "video")
+        if not made:
+            raise SystemExit("Nothing was queued (the shot may be locked, have no description, or already be rendering).")
+        rec["jobs"] = [m["id"] for m in made]
+        rec["provider"], rec["model"] = provider, made[0]["model"]
+    elif action == "accept" and it["source"] == "take review":
+        from .render import Store   # the take's review is accepted, so Review and Autopilot stop flagging it too
+        store = Store(d)
+        j = next((x for x in store.jobs if x["id"] == it["basis"]), None)
+        if j:
+            store.update(j, review={**(j.get("review") or {}), "accepted": True})
+    dec = _read(path, {}) or {}
+    dec[item_id] = rec
+    _write(path, dec)
+    return listing(d)
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="pulseframe-supervisor")
+    ap.add_argument("action", choices=["list", "decide"])
+    ap.add_argument("project")
+    ap.add_argument("--data", default="{}")
+    a = ap.parse_args(argv)
+    x = json.loads(a.data)
+    try:
+        res = listing(a.project) if a.action == "list" else \
+            decide(a.project, x["item"], x["action"], x.get("provider"), x.get("model"), x.get("note", ""))
+        print(json.dumps({"event": "result", "data": res}), flush=True)
+        return 0
+    except SystemExit as e:
+        print(json.dumps({"event": "error", "message": str(e)}), flush=True)
+        return 1
+    except Exception as e:
+        print(json.dumps({"event": "error", "message": f"{type(e).__name__}: {e}"}), flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

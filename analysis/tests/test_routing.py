@@ -56,7 +56,7 @@ def test_budget_refuses_batch_that_does_not_fit(tmp_path, monkeypatch):
 def test_unknown_price_counts_high(tmp_path, monkeypatch):
     d = _proj(tmp_path)
     monkeypatch.setattr(render, "estimate", lambda *a, **k: {"usd": None, "usd_known": 0, "unknown": 3})
-    assert routing.batch_usd(d, ["a", "b", "c"], "openai", "m", "image") == pytest.approx(0.30)
+    assert routing.batch_usd(d, ["a", "b", "c"], "openai", "m", "image") == pytest.approx(0.75)
 
 
 def test_enqueue_is_guarded(tmp_path, monkeypatch):
