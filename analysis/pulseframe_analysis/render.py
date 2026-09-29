@@ -629,6 +629,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     move = shot.get("choreo_pose") if "duration" not in roles else shot.get("choreography")
     if move:
         blocks.append((8, move))
+    if shot.get("continuity"):   # Continuity Director: blocking, 180-degree line, eyelines, wardrobe, light
+        blocks.append((7, shot["continuity"]))
     cam = [shot.get("framing"), shot.get("lens"), shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
     cam = [c for c in cam if c]
     if cam:
@@ -1442,6 +1444,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     ref_files = _reference_files(d, project, shot, scene)
     if j.get("kind") == "image":
         ref_files = [r for r in ref_files if not r["label"].startswith("set and props") and r.get("media", "image") == "image"]
+        ref_files += _previous_shot_ref(d, j["plan"], plan, j["shot_id"])
     if j.get("kind") != "lipsync":
         from . import library
         kf = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" else None
@@ -1475,6 +1478,17 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
 
 
+def _previous_shot_ref(d: str, plan_name: str, plan: dict, shot_id: str) -> list[dict]:
+    """Continuity: the scene's previous approved keyframe, last in line (dropped first when the model takes few refs)."""
+    try:
+        from .continuity import previous_keyframe
+        p = previous_keyframe(d, plan_name, plan, shot_id)
+    except Exception:
+        p = None
+    return [{"label": "the previous shot of this scene (match its set, light, wardrobe and props, not its framing)",
+             "path": p, "kind": "continuity", "media": "image", "sheet": False}] if p else []
+
+
 def _with_movement(d: str, shot: dict) -> dict:
     """Attach the Choreography Engine's direction: motion for video prompts, pose for keyframe prompts."""
     from .onboarding import movement_for
@@ -1485,6 +1499,13 @@ def _with_movement(d: str, shot: dict) -> dict:
             extra["choreography"] = m
         if p:
             extra["choreo_pose"] = p
+    except Exception:
+        pass
+    try:
+        from .continuity import direction
+        c = direction(d, shot)
+        if c:
+            extra["continuity"] = c
     except Exception:
         pass
     return {**shot, **extra} if extra else shot
@@ -1794,6 +1815,8 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     kf = approved_keyframe(d, plan_name, shot_id) if kind == "video" else None
     files = [r for r in _reference_files(d, project, shot, scene)
              if kind != "image" or (not r["label"].startswith("set and props") and r.get("media", "image") == "image")]
+    if kind == "image":
+        files += _previous_shot_ref(d, plan_name, plan, shot_id)
     if kf:
         files = [r for r in files if not r.get("sheet")]
     files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf)))

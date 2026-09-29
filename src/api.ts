@@ -141,6 +141,8 @@ export type BudgetStatus = { balances: Record<string, Balance>;
 export const api = {
   media: <T = unknown>(dir: string, action: "import" | "fill" | "stills" | "motion" | "transition" | "plan", data: Record<string, unknown> = {}) =>
     invoke<T>("media", { dir, action, data }),
+  continuity: <T = unknown>(dir: string, action: "get" | "set" | "shot" | "chain" | "check" | "ai_check", data: Record<string, unknown> = {}) =>
+    invoke<T>("continuity", { dir, action, data }),
   diagnostics: () => invoke<{ providers: Diagnosis[] }>("diagnostics"),
   budget: (dir: string | null, need: Record<string, number> = {}) => invoke<BudgetStatus>("budget", { action: "status", dir, need, provider: null }),
   reroute: (dir: string, provider: string) =>

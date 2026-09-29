@@ -8,6 +8,7 @@ import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { needsAttention, ReviewSheet } from "./Review";
 import { KeyframePanel } from "./Keyframe";
 import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
+import { ContinuitySheet, ShotContinuity } from "./Continuity";
 import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
@@ -63,6 +64,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   };
   const [choreoOpen, setChoreoOpen] = useState(false);
+  const [contOpen, setContOpen] = useState(false);
   // Autopilot: from the top bar, or straight after the setup wizard's "Direct my video"
   const [autopilot, setAutopilot] = useState(() => {
     try { const k = `pf-autopilot:${project.dir}`; const v = localStorage.getItem(k) === "1"; localStorage.removeItem(k); return v; } catch { return false; }
@@ -112,7 +114,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   }, [project.dir]);
   useEffect(() => { refreshPendingKf(); }, [refreshPendingKf, board]);
   const mediaChanged = useCallback(() => {
-    api.loadProject(project.dir).then((p) => p.jobs && mergeJobs(p.jobs)).catch(() => {});
+    api.loadProject(project.dir).then((p) => { if (p.jobs) mergeJobs(p.jobs); if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {});
     reloadBoard(); refreshPendingKf();
   }, [project.dir, reloadBoard, refreshPendingKf]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [mediaNote, setMediaNote] = useState("");
@@ -232,6 +234,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
         <RailBtn icon={<I.Folder />} label="Project" disabled />
         <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
+        <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} />
         <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
                  badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
         <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} />
@@ -316,6 +319,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot) => <>
                      <OwnMediaPanel dir={project.dir} shot={boardShot.get(s.id)} onChanged={mediaChanged} />
+                     <ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} />
                      <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(project.project.aspect_ratio)} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
                                     director={director} approved={keyframes[planName]?.[s.id] ?? null} onJobs={mergeJobs} onSettings={onSettings}
                                     onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />
@@ -333,6 +337,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {approvingKf && <ApproveKeyframes dir={project.dir} pending={pendingKf} onClose={() => setApprovingKf(false)}
                                         onDone={() => { setApprovingKf(false); refreshPendingKf(); reloadBoard(); onReload(); }} />}
       {autopilot && <Autopilot project={project} onClose={() => setAutopilot(false)} onReload={onReload} />}
+      {contOpen && <ContinuitySheet dir={project.dir} onClose={() => setContOpen(false)} onSelectShot={(id) => setSel({ kind: "shot", id })} />}
       {choreoOpen && <ChoreoSheet project={project} onClose={() => setChoreoOpen(false)} onChanged={() => window.dispatchEvent(new Event("pf-choreo-changed"))} />}
       {scriptOpen && <ScriptSheet project={project} onClose={() => setScriptOpen(false)} onDone={() => { setScriptOpen(false); onReload(); }} />}
       {libraryOpen && <LibrarySheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
