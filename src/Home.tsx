@@ -13,7 +13,10 @@ export function Home({ onSong, onNew, onOpen, onChooseProject, onSettings, onHel
   const [over, setOver] = useState(false);
   const [hint, setHint] = useState("");
 
-  useEffect(() => { api.listProjects().then(setProjects).catch(() => setProjects([])); }, []);
+  const [hiddenN, setHiddenN] = useState(0);
+  const reloadList = () => { api.listProjects().then(setProjects).catch(() => setProjects([])); api.hiddenCount().then(setHiddenN).catch(() => {}); };
+  useEffect(reloadList, []);
+  const recent = async (action: "remove" | "clear" | "restore", dir: string | null = null) => { await api.recents(action, dir).catch(() => {}); reloadList(); };
 
   useEffect(() => {
     const un = getCurrentWebview().onDragDropEvent((e) => {
@@ -59,18 +62,24 @@ export function Home({ onSong, onNew, onOpen, onChooseProject, onSettings, onHel
         <button className="btn ghost" onClick={onChooseProject}>Open Project</button>
       </div>
 
-      {projects.length > 0 && (
+      {(projects.length > 0 || hiddenN > 0) && (
         <div className="recent">
-          <h2>Recent</h2>
+          <div className="recent-head"><h2>Recent</h2>
+            {projects.length > 0 && <button className="link" onClick={() => { if (confirm("Clear the Recent list? Your projects stay on disk; open them any time with Open Project.")) recent("clear"); }}>Clear list</button>}
+            {hiddenN > 0 && <button className="link" onClick={() => recent("restore")}>Show {hiddenN} hidden</button>}
+          </div>
           <div className="recent-row">
             {projects.map((p) => (
-              <button key={p.dir} className="project-card" onClick={() => onOpen(p.dir)}>
+              <div key={p.dir} className="project-card-wrap">
+              <button className="recent-x" title="Remove from Recent (the project stays on disk)" aria-label={`Remove ${p.title} from Recent`}
+                      onClick={() => recent("remove", p.dir)}>×</button>
+              <button className="project-card" onClick={() => onOpen(p.dir)}>
                 <div className="t">{p.title}</div>
                 <div className="m">{p.onboarding && p.onboarding.stage !== "done" ? <span className="setup-badge">Setup · {SETUP[p.onboarding.stage] ?? "in progress"}</span>
                   : stateLabel(p.state)} · {new Date(p.modified * 1000).toLocaleDateString()}</div>
                 <div className="mini-wave">{Array.from({ length: 36 }, (_, i) =>
                   <i key={i} style={{ height: `${25 + 70 * Math.abs(Math.sin(i * 1.7 + p.title.length))}%` }} />)}</div>
-              </button>
+              </button></div>
             ))}
           </div>
         </div>

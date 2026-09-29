@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type EngineEvent } from "./api";
 import * as I from "./icons";
 
-export type Pick = { provider: string | null; model?: string; label?: string; free: boolean; mode: string; reason?: string; verified?: boolean };
-export type RouteStatus = { mode: "local" | "balanced" | "premium"; budget_usd: number | null; chosen: boolean; spent_usd: number;
+export type Pick = { provider: string | null; model?: string; label?: string; free: boolean; mode: string; reason?: string; verified?: boolean; price_usd?: number | null };
+export type RouteStatus = { mode: "cheapest" | "local" | "balanced" | "premium"; budget_usd: number | null; chosen: boolean; spent_usd: number;
   remaining_usd: number | null; online: boolean; modes: { id: string; label: string; blurb: string }[];
   video: Pick; image: Pick; brain: { provider: string; local: boolean }; works_offline: string[] };
 
@@ -37,7 +37,7 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
   };
   if (!route) return null;
   const pct = route.budget_usd ? Math.min(100, (route.spent_usd / route.budget_usd) * 100) : 0;
-  const pickText = (p: Pick) => p.provider ? `${p.label} on ${p.provider === "comfyui" ? "your ComfyUI" : p.provider}${p.free ? " (free)" : ""}` : p.reason;
+  const pickText = (p: Pick) => p.provider ? `${p.label} on ${p.provider === "comfyui" ? "your ComfyUI" : p.provider}${p.free ? " (free)" : p.price_usd != null ? ` · about $${p.price_usd.toFixed(2)} per ${p === route.image ? "still" : "5-second shot"}` : ""}` : p.reason;
   return (
     <div className="overlay" onClick={onClose}>
       <div className="sheet glass route-sheet" role="dialog" aria-label="Plan and budget" onClick={(e) => e.stopPropagation()}>

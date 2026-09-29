@@ -408,9 +408,14 @@ fn remember(app: &AppHandle, dir: &Path) {
     let mut list: Vec<String> = read_json(&p).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
     let s = dir.to_string_lossy().to_string();
     list.retain(|x| x != &s);
-    list.insert(0, s);
+    list.insert(0, s.clone());
     list.truncate(20);
     let _ = write_json(&p, &json!(list));
+    // opening a project brings it back to the Recent list if it was hidden
+    if let Some(hp) = hidden_path(app) {
+        let mut h = hidden(app);
+        if h.iter().any(|x| x == &s) { h.retain(|x| x != &s); let _ = write_json(&hp, &json!(h)); }
+    }
 }
 
 /// Read a user-chosen text file (lyrics). Only reachable via the native file picker in the UI.
@@ -421,6 +426,48 @@ fn read_text(path: String) -> Result<String, String> {
         return Err("That file is too large to be lyrics.".into());
     }
     fs::read_to_string(&path).map_err(|_| "Could not read that file as text.".into())
+}
+
+/// Projects taken off the Recent list (never deleted: the folders stay where they are).
+fn hidden_path(app: &AppHandle) -> Option<PathBuf> {
+    recent_path(app).map(|p| p.with_file_name("hidden.json"))
+}
+
+fn hidden(app: &AppHandle) -> Vec<String> {
+    hidden_path(app).and_then(|p| read_json(&p)).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+}
+
+/// Recent list housekeeping: "remove" one project from the list, "clear" them all, or "restore" everything hidden.
+/// Only the list changes; project files are never touched.
+#[tauri::command]
+fn recents(app: AppHandle, action: String, dir: Option<String>) -> Result<Value, String> {
+    let hp = hidden_path(&app).ok_or("No app data folder.")?;
+    let rp = recent_path(&app).ok_or("No app data folder.")?;
+    let mut h = hidden(&app);
+    match action.as_str() {
+        "remove" => {
+            let d = dir.ok_or("Which project?")?;
+            if !h.contains(&d) { h.push(d.clone()); }
+            let mut r: Vec<String> = read_json(&rp).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+            r.retain(|x| x != &d);
+            write_json(&rp, &json!(r))?;
+        }
+        "clear" => {
+            for p in list_projects(app.clone())? {
+                if let Some(d) = p["dir"].as_str() { if !h.iter().any(|x| x == d) { h.push(d.to_string()); } }
+            }
+            write_json(&rp, &json!([]))?;
+        }
+        "restore" => h.clear(),
+        _ => return Err("Unknown action.".into()),
+    }
+    write_json(&hp, &json!(h))?;
+    Ok(json!({"hidden": h.len()}))
+}
+
+#[tauri::command]
+fn hidden_count(app: AppHandle) -> usize {
+    hidden(&app).len()
 }
 
 #[tauri::command]
@@ -435,7 +482,9 @@ fn list_projects(app: AppHandle) -> Result<Vec<Value>, String> {
             }
         }
     }
+    let hide = hidden(&app);
     for dir in dirs {
+        if hide.iter().any(|h| Path::new(h) == dir.as_path()) { continue; }
         let Ok(meta) = fs::metadata(dir.join("project.json")) else { continue };
         if let Some(mut p) = read_json(&dir.join("project.json")) {
             let modified = meta.modified().ok()
@@ -1056,10 +1105,37 @@ async fn save_project_as(app: AppHandle, dir: String, dest: String) -> Result<St
     }).await.map_err(err)?
 }
 
-/// A .pulseframe file the app was launched with (double-click in Explorer), if any.
+/// A .pulseframe or .pulse file the app was launched with (double-click in Explorer), if any.
 #[tauri::command]
 fn launch_path() -> Option<String> {
-    std::env::args().skip(1).find(|a| a.to_lowercase().ends_with(&format!(".{DOC_EXT}")) || Path::new(a).join("project.json").exists())
+    std::env::args().skip(1).find(|a| is_project_arg(a) || Path::new(a).join("project.json").exists())
+}
+
+fn is_project_arg(a: &str) -> bool {
+    let l = a.to_lowercase();
+    l.ends_with(&format!(".{DOC_EXT}")) || l.ends_with(".pulse")
+}
+
+/// Save the whole project as one .pulse file (a zip of the folder, without rebuildable caches).
+#[tauri::command]
+async fn pack_project(app: AppHandle, dir: String, dest: String) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "pack", &["-m".into(), "pulseframe_analysis.packer".into(), "pack".into(), d, dest], &[])
+    }).await.map_err(err)?
+}
+
+/// Open a .pulse file: unpack it into the projects folder under a new name and return that project folder.
+#[tauri::command]
+async fn open_pulse(app: AppHandle, path: String) -> Result<String, String> {
+    let root = projects_root(&app)?.to_string_lossy().to_string();
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app2, "pack", &["-m".into(), "pulseframe_analysis.packer".into(), "unpack".into(), path, root], &[])
+    }).await.map_err(err)??;
+    let dir = res["dir"].as_str().ok_or("The project could not be unpacked.")?.to_string();
+    remember(&app, Path::new(&dir));
+    Ok(dir)
 }
 
 // ---------- project settings & reference media ----------
@@ -1327,7 +1403,7 @@ pub fn run() {
                 let _ = main.unminimize();
                 let _ = main.set_focus();
             }
-            if let Some(p) = args.iter().skip(1).find(|a| a.to_lowercase().ends_with(&format!(".{DOC_EXT}"))) {
+            if let Some(p) = args.iter().skip(1).find(|a| is_project_arg(a)) {
                 let _ = app.emit("open-path", p.clone());
             }
         }))
@@ -1347,6 +1423,7 @@ pub fn run() {
                 .separator()
                 .item(&item("save", "Save", Some("CmdOrCtrl+S"))?)
                 .item(&item("save_as", "Save As…", Some("CmdOrCtrl+Shift+S"))?)
+                .item(&item("save_pulse", "Save as One File (.pulse)…", None)?)
                 .separator()
                 .item(&item("export", "Export…", Some("CmdOrCtrl+E"))?)
                 .item(&item("reveal", "Show in Explorer", None)?)
@@ -1425,7 +1502,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

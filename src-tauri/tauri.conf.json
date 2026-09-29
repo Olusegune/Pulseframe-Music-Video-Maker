@@ -21,13 +21,14 @@
         "theme": "Dark",
         "label": "main",
         "visible": false,
-        "center": true
+        "center": true,
+        "maximized": true
       },
       {
         "label": "splashscreen",
         "url": "splash.html",
-        "width": 720,
-        "height": 405,
+        "width": 960,
+        "height": 540,
         "resizable": false,
         "decorations": false,
         "center": true,
@@ -69,6 +70,15 @@
         "description": "PULSEFRAME music video project",
         "role": "Editor",
         "mimeType": "application/x-pulseframe"
+      },
+      {
+        "ext": [
+          "pulse"
+        ],
+        "name": "PULSEFRAME.Package",
+        "description": "PULSEFRAME project in one file",
+        "role": "Editor",
+        "mimeType": "application/x-pulseframe-package"
       }
     ],
     "resources": {

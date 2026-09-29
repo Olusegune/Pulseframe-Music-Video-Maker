@@ -88,3 +88,23 @@ def test_local_models_status_when_nothing_runs(monkeypatch):
     assert s["ollama"]["running"] is False and s["recommended"][0]["installed"] is False
     with pytest.raises(SystemExit, match="e.g."):
         localmodels.pull("bad name; rm")
+
+
+
+def test_cheapest_picks_lowest_real_price_among_proven(monkeypatch):
+    monkeypatch.setenv("KIE_KEY", "k")
+    monkeypatch.setenv("FAL_KEY", "k")
+    prices = {("kie", "hailuo/2-3-image-to-video-standard"): 0.15, ("kie", "wan/3-0-video"): 0.35, ("fal", "alibaba/wan-3.0/image-to-video"): 0.25,
+              ("kie", "google/nano-banana-edit"): 0.02, ("fal", "fal-ai/nano-banana/edit"): 0.04, ("fal", "fal-ai/ltx-2.3/image-to-video"): 0.01}
+    monkeypatch.setattr(routing, "shot_price", lambda p, m: prices.get((p, m)))
+    v = routing.pick({"routing": {"mode": "cheapest"}}, "video")
+    assert (v["provider"], v["model"], v["price_usd"]) == ("kie", "hailuo/2-3-image-to-video-standard", 0.15)   # LTX isn't proven
+    assert routing.pick({"routing": {"mode": "cheapest"}}, "image")["model"] == "google/nano-banana-edit"
+
+
+def test_shot_price_units(monkeypatch):
+    from pulseframe_analysis import render
+    monkeypatch.setattr(render, "kie_cost_memory", lambda: {"m": 30})
+    assert routing.shot_price("kie", "m") == 0.15
+    monkeypatch.setattr(render, "_fal_price", lambda m: {"unit": "seconds", "unit_price": 0.05})
+    assert routing.shot_price("fal", "x") == 0.25

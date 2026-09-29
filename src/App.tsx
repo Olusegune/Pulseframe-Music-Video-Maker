@@ -34,6 +34,11 @@ export default function App() {
   const openProject = useCallback(async (dir: string) => {
     setError("");
     try {
+      if (dir.toLowerCase().endsWith(".pulse")) {   // one-file project: unpack it into the projects folder first
+        setToast("Unpacking the project…");
+        dir = await api.openPulse(dir);
+        setToast("");
+      }
       const p = await api.loadProject(dir);
       // Setup not finished: resume the wizard where it was left (never forced on finished projects).
       if (p.project.onboarding && p.project.onboarding.stage !== "done") { setView({ name: "wizard", dir: p.dir }); return; }
@@ -51,7 +56,7 @@ export default function App() {
   }, [openProject]);
 
   const chooseProject = useCallback(async () => {
-    const f = await openDialog({ filters: [{ name: "PULSEFRAME Project", extensions: ["pulseframe"] }] });
+    const f = await openDialog({ filters: [{ name: "PULSEFRAME Project", extensions: ["pulseframe", "pulse"] }] });
     if (typeof f === "string") openProject(f);
   }, [openProject]);
 
@@ -73,6 +78,17 @@ export default function App() {
             const dest = await saveDialog({ defaultPath: `${current.project.title} copy.pulseframe`,
                                             filters: [{ name: "PULSEFRAME Project", extensions: ["pulseframe"] }] });
             if (dest) { const dir = await api.saveProjectAs(current.dir, dest); await openProject(dir); say("Saved a copy"); }
+            break;
+          }
+          case "save_pulse": {
+            if (!current) { say("Open a project first."); break; }
+            const dest = await saveDialog({ defaultPath: `${current.project.title}.pulse`, filters: [{ name: "PULSEFRAME project in one file", extensions: ["pulse"] }] });
+            if (dest) {
+              setToast("Packing the project into one file…");
+              const r = await api.packProject(current.dir, dest);
+              say(`Saved ${r.files} files as one .pulse (${(r.bytes / 1e6).toFixed(0)} MB)`);
+              await revealItemInDir(r.path).catch(() => {});
+            }
             break;
           }
           case "reveal": if (current) await revealItemInDir(current.doc ?? current.dir); break;

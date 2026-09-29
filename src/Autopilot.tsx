@@ -24,7 +24,8 @@ const STEPS: { id: StepId; title: string; what: string }[] = [
   { id: "export", title: "Export", what: "The finished music video, frame-exact to the song." },
 ];
 const VIDEO_MODELS: Record<string, { label: string; fal?: string; kie?: string }> = {
-  wan: { label: "Wan 3.0 · cheapest, good", fal: "alibaba/wan-3.0/image-to-video", kie: "wan/3-0-video" },
+  hailuo: { label: "Hailuo 2.3 · lowest price", fal: "fal-ai/minimax/hailuo-2.3/standard/image-to-video", kie: "hailuo/2-3-image-to-video-standard" },
+  wan: { label: "Wan 3.0 · cheap, good", fal: "alibaba/wan-3.0/image-to-video", kie: "wan/3-0-video" },
   kling: { label: "Kling · stronger motion", fal: "fal-ai/kling-video/v3/turbo/pro/image-to-video", kie: "kling-2.6/image-to-video" },
   seedance: { label: "Seedance 2 · best consistency, priciest", fal: "bytedance/seedance-2.0/reference-to-video", kie: "bytedance/seedance-2" },
 };
@@ -41,7 +42,14 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const [provider, setProvider] = useState<"fal" | "kie">("kie");
   const [family, setFamily] = useState<keyof typeof VIDEO_MODELS>("wan");
   const { route } = useRouting(dir);
-  useEffect(() => { if (route?.mode === "premium" && route.chosen) setFamily("seedance"); else if (route?.mode === "balanced") setFamily("wan"); }, [route?.mode, route?.chosen]);
+  useEffect(() => {
+    if (route?.mode === "premium" && route.chosen) setFamily("seedance");
+    else if (route?.mode === "balanced") setFamily("wan");
+    else if (route?.mode === "cheapest") {   // the family of whatever the Cheapest mode priced lowest
+      const f = (Object.keys(VIDEO_MODELS) as (keyof typeof VIDEO_MODELS)[]).find((k) => Object.values(VIDEO_MODELS[k]).includes(route.video.model ?? ""));
+      if (f) setFamily(f);
+    }
+  }, [route?.mode, route?.chosen, route?.video.model]);
   const [gate, setGate] = useState<null | { step: StepId; shots: string[]; est: Estimate | null; kind: "image" | "video"; provider: "fal" | "kie"; pricing?: boolean }>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");

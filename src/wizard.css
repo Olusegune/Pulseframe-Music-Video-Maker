@@ -348,7 +348,7 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 
 /* plan & budget */
 .sheet.route-sheet { width: min(980px, calc(100vw - 48px)); max-width: none; }
-.route-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.route-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
 .route-kv { margin: 6px 0 4px; }
 .route-budget { align-items: center; gap: 8px; }
 .route-budget .text-input { width: 140px; }
@@ -415,3 +415,33 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .dl-respect { display: flex; gap: 6px; color: var(--warning); font-size: 12.5px; margin: 8px 0; }
 .dl-parts { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; font-size: 12.5px; }
 .dl-parts label { display: flex; gap: 6px; align-items: center; }
+
+/* large screens: the wizard grows with the window instead of staying a small column top-left */
+@media (min-width: 1600px) {
+  .wiz-head { max-width: min(1400px, 62vw); }
+  .wiz-col { max-width: min(1100px, 52vw); }
+  .wiz-split { grid-template-columns: minmax(0, min(1100px, 52vw)) minmax(260px, 1fr); }
+  .wiz-head p { font-size: clamp(15px, 1.05vw, 22px); max-width: min(1000px, 50vw); }
+  .wiz-drop { grid-template-columns: clamp(124px, 8vw, 180px) 1fr; padding: clamp(28px, 2.4vw, 48px); }
+  .wiz-drop-icon { width: clamp(124px, 8vw, 180px); height: clamp(124px, 8vw, 180px); }
+  .wiz-brand { font-size: clamp(17px, 1.1vw, 24px); }
+}
+@media (min-height: 1100px) { .wiz-stage { display: flex; flex-direction: column; justify-content: center; } }
+
+/* recent list */
+.recent-head { display: flex; align-items: baseline; gap: 16px; }
+.project-card-wrap { position: relative; display: flex; }
+.recent-x { position: absolute; top: 6px; right: 6px; z-index: 2; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,0.55);
+  color: var(--frost); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity 120ms; }
+.project-card-wrap:hover .recent-x, .recent-x:focus-visible { opacity: 1; }
+
+/* keep the wizard's working column clear of the artwork on the right at any window size or zoom */
+.wiz-col { max-width: min(720px, calc(100vw - min(46vw, 760px) - 40px)); }
+.wiz-drop { max-width: min(720px, calc(100vw - min(46vw, 760px) - 40px)); }
+@media (min-width: 1600px) { .wiz-col, .wiz-drop { max-width: min(1100px, 52vw); } }
+@media (min-width: 1600px) {
+  .wiz-drop-title { font-size: clamp(19px, 1.35vw, 30px); }
+  .wiz-drop .dim, .wiz-drop small, .wiz-drop p { font-size: clamp(12.5px, 0.85vw, 17px); }
+  .wiz-drop .btn { height: auto; padding: clamp(8px, 0.6vw, 12px) clamp(16px, 1.2vw, 26px); font-size: clamp(13px, 0.9vw, 18px); }
+  .wiz-foot .btn, .wiz-top .btn { font-size: clamp(13px, 0.85vw, 17px); }
+}

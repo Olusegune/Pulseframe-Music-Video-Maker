@@ -205,7 +205,11 @@ export const api = {
   readText: (path: string) => invoke<string>("read_text", { path }),
   setKey: (provider: string, key: string) => invoke<void>("set_key", { provider, key }),
   deleteKey: (provider: string) => invoke<void>("delete_key", { provider }),
+  packProject: (dir: string, dest: string) => invoke<{ path: string; files: number; bytes: number }>("pack_project", { dir, dest }),
+  openPulse: (path: string) => invoke<string>("open_pulse", { path }),
   listProjects: () => invoke<ProjectSummary[]>("list_projects"),
+  recents: (action: "remove" | "clear" | "restore", dir: string | null = null) => invoke<{ hidden: number }>("recents", { action, dir }),
+  hiddenCount: () => invoke<number>("hidden_count"),
   createProject: (songPath: string, title: string, lyrics: string | null, scriptPath: string | null, look: Look | null) =>
     invoke<string>("create_project", { songPath, title, lyrics, scriptPath, look }),
   listStyles: () => invoke<Style[]>("list_styles"),

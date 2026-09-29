@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Diagnosis, errorText, type Brain, type KeyStatus, type ProviderStatus } from "./api";
 import { LocalModelsPanel } from "./Routing";
+import { savedScale, setScale, UI_SCALES } from "./uiScale";
 import { Check, Close } from "./icons";
 
 const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
@@ -57,6 +58,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
             {msg[p.id] && <div className="error-text">{msg[p.id]}</div>}
           </div>
         ))}
+        <InterfaceSize />
         <BrainPanel openaiKey={status.openai} />
         <ComfyPanel />
         <ProviderOverview keys={status} />
@@ -266,4 +268,22 @@ export function planningDefault(current: string, models: string[], vision: strin
     return family + reasoning + Math.min(size, 32);
   };
   return [...text].sort((a, b) => rank(b) - rank(a))[0] ?? (current && models.includes(current) ? current : models[0] ?? "");
+}
+
+/** Interface size for large screens and TVs. */
+function InterfaceSize() {
+  const [v, setV] = useState(savedScale());
+  const [now, setNow] = useState<number | null>(null);
+  return (
+    <div className="field">
+      <label>Interface size <span className="dim">(for large screens and TVs)</span></label>
+      <div className="wiz-row">
+        <select className="text-input" style={{ maxWidth: 280 }} value={v}
+                onChange={async (e) => { setV(e.target.value); setNow(await setScale(e.target.value)); }}>
+          {UI_SCALES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+        {now !== null && <span className="dim">Now {Math.round(now * 100)}%</span>}
+      </div>
+    </div>
+  );
 }

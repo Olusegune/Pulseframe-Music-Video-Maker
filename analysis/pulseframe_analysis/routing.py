@@ -19,6 +19,7 @@ import socket
 import sys
 
 MODES = {
+    "cheapest": {"label": "Cheapest", "blurb": "The lowest real price per shot among proven models on Kie and fal (often Hailuo video, Nano Banana stills)."},
     "local": {"label": "Local First", "blurb": "Only this computer: ComfyUI, a local AI model, moving stills. Free and works offline."},
     "balanced": {"label": "Balanced", "blurb": "The cheapest proven cloud models (Wan video, Nano Banana stills)."},
     "premium": {"label": "Premium", "blurb": "The best proven models (Seedance 2 or Veo video, GPT Image 2.5 stills)."},
@@ -31,6 +32,54 @@ PREFS = {
     ("premium", "video"): [("seedance", ["fal", "kie"]), ("veo", ["google", "fal"]), ("kling", ["fal", "kie"])],
     ("premium", "image"): [("gpt-image", ["openai", "kie", "fal"]), ("nano-banana", ["fal", "kie", "google"])],
 }
+SHOT_SECONDS = 5
+
+
+def shot_price(provider: str, model: str) -> float | None:
+    """Real USD per 5-second shot (video) or per still: Kie from what the model actually cost, fal from its price list."""
+    try:
+        if provider == "kie":
+            from .budget import KIE_USD_PER_CREDIT
+            from .render import kie_cost_memory
+            c = kie_cost_memory().get(model)
+            return round(float(c) * KIE_USD_PER_CREDIT, 3) if c else None
+        if provider == "fal":
+            from .render import _fal_price
+            p = _fal_price(model)
+            if not p:
+                return None
+            unit, up = str(p.get("unit", "")).lower(), float(p.get("unit_price", 0))
+            px = 1280 * 720 * 24 * SHOT_SECONDS
+            if "second" in unit:
+                return round(up * SHOT_SECONDS, 3)
+            if "megapixel" in unit:
+                return round(up * px / 1e6, 3)
+            if "token" in unit:
+                return round(px / 1024 / (1000 if "1000" in unit else 1) * up, 3)
+            if "minute" in unit:
+                return round(up * SHOT_SECONDS / 60, 3)
+            return round(up, 3)   # per image / video / unit
+    except Exception:
+        return None
+    return None
+
+
+def _cheapest(kind: str) -> dict | None:
+    from .router import FAMILIES, VERIFIED, available
+    best = None
+    for fam in FAMILIES.values():
+        if fam.get("kind") != kind:
+            continue
+        for p in ("kie", "fal"):
+            m = fam.get(p)
+            if not m or not available(p) or not VERIFIED.get((p, m)):   # proven models only: cheap must still work
+                continue
+            usd = shot_price(p, m)
+            if usd is not None and (best is None or usd < best["price_usd"]):
+                best = {"provider": p, "model": m, "label": fam["label"], "free": False, "verified": True, "price_usd": usd}
+    return best
+
+
 FALLBACK_USD = {"image": 0.25, "video": 1.00, "lipsync": 0.50}   # when a provider publishes no price: assume high, not zero
 
 
@@ -80,12 +129,18 @@ def pick(project: dict, kind: str = "video") -> dict:
         return {"provider": None, "mode": mode, "free": True,
                 "reason": f"Local First: no ComfyUI {kind} workflow is running on this computer. Use moving stills and your own "
                           "media (free), add a workflow in Settings, or switch to Balanced or Premium."}
-    for fam, provs in PREFS[(mode, kind if kind in ("image", "video") else "video")]:
+    k = kind if kind in ("image", "video") else "video"
+    if mode == "cheapest":
+        c = _cheapest(k)
+        if c:
+            return {**c, "mode": mode}
+        mode = "balanced"   # no priced proven model reachable: fall back to Balanced's order
+    for fam, provs in PREFS[(mode, k)]:
         for p in provs:
             m = FAMILIES[fam].get(p)
             if m and available(p):
-                return {"provider": p, "model": m, "label": FAMILIES[fam]["label"], "free": False, "mode": mode,
-                        "verified": bool(VERIFIED.get((p, m)))}
+                return {"provider": p, "model": m, "label": FAMILIES[fam]["label"], "free": False, "mode": settings(project)["mode"],
+                        "verified": bool(VERIFIED.get((p, m))), "price_usd": shot_price(p, m)}
     return {"provider": None, "mode": mode, "free": False, "reason": "Add a fal.ai, Kie.ai or OpenAI key in Settings to render."}
 
 
@@ -151,7 +206,7 @@ def set_(d: str, data: dict) -> dict:
     r = dict(p.get("routing") or {})
     if "mode" in data:
         if data["mode"] not in MODES:
-            raise SystemExit("Choose Local First, Balanced or Premium.")
+            raise SystemExit("Choose Cheapest, Local First, Balanced or Premium.")
         r["mode"] = data["mode"]
     if "budget_usd" in data:
         b = data["budget_usd"]
