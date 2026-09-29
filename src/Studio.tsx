@@ -12,6 +12,7 @@ import { ContinuitySheet, ShotContinuity } from "./Continuity";
 import { PerformanceSheet, ShotPerformance } from "./Performance";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { SupervisorSheet } from "./Supervisor";
+import { DirectionLibrarySheet } from "./DirectionLibrary";
 import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
@@ -71,6 +72,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [perfOpen, setPerfOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
   const [supOpen, setSupOpen] = useState(false);
+  const [dlOpen, setDlOpen] = useState(false);
+  useEffect(() => { const f = () => setDlOpen(true); window.addEventListener("pf-open-directions", f); return () => window.removeEventListener("pf-open-directions", f); }, []);
   const { route } = useRouting(project.dir);
   // Autopilot: from the top bar, or straight after the setup wizard's "Direct my video"
   const [autopilot, setAutopilot] = useState(() => {
@@ -244,6 +247,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
         <RailBtn icon={<I.Folder />} label="Project" disabled />
         <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
+        <RailBtn icon={<I.Mountain />} label="Directions" onClick={() => setDlOpen(true)} />
         <RailBtn icon={<I.Wand />} label="Supervisor" onClick={() => setSupOpen(true)} disabled={!plan} />
         <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} />
         <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} />
@@ -377,6 +381,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
                                     model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
                                     dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
+      {dlOpen && <DirectionLibrarySheet dir={project.dir} onClose={() => setDlOpen(false)} onApplied={onReload} />}
       {supOpen && <SupervisorSheet dir={project.dir} onClose={() => setSupOpen(false)} onChanged={mediaChanged}
                                    onReview={(id) => { setSel({ kind: "shot", id }); setViewing(id); }} />}
       {routeOpen && <RoutingSheet dir={project.dir} onClose={() => setRouteOpen(false)} />}

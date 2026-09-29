@@ -978,6 +978,18 @@ async fn supervisor(app: AppHandle, dir: String, action: String, data: Option<Va
     Ok(res)
 }
 
+/// Worldwide creative-direction library (pulseframe_analysis.directions_library). Free.
+#[tauri::command]
+async fn direction_library(app: AppHandle, action: String, dir: Option<String>, data: Option<Value>) -> Result<Value, String> {
+    if !["list", "match", "apply", "save", "delete"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.directions_library".into(), action];
+    if let Some(d) = dir { args.push(project_dir(&d)?.to_string_lossy().to_string()); }
+    args.extend(["--data".into(), data.unwrap_or_else(|| json!({})).to_string()]);
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "directions", &args, &[])).await.map_err(err)?
+}
+
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
 #[tauri::command]
 async fn diagnostics(app: AppHandle) -> Result<Value, String> {
@@ -1413,7 +1425,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

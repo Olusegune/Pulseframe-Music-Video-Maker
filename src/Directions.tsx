@@ -92,7 +92,10 @@ export function CreativeDirections({ project, onPlanned, onSettings }: {
       )}
       {busy && <div className="progress indet" style={{ marginTop: 12 }}><i /></div>}
       {error && <div className="error-text">{error}</div>}
-      <p className="dim" style={{ marginTop: 12 }}>Using your own images and clips?{" "}
+      <p className="dim" style={{ marginTop: 12 }}><I.Mountain size={12} /> Want a starting point?{" "}
+        <button className="link" onClick={() => window.dispatchEvent(new Event("pf-open-directions"))}>Browse the world direction library</button>{" "}
+        (Lagos Nights, Bollywood Spectacle, Nordic Noir, Magic Realism and more).</p>
+      <p className="dim" style={{ marginTop: 6 }}>Using your own images and clips?{" "}
         <button className="link" disabled={!!busy} onClick={async () => {
           setError(""); try { await api.media(project.dir, "plan", { bars: 4 }); onPlanned(); } catch (e) { setError(errorText(e)); } }}>
           Cut shots on the beat, no AI</button> (free), then place your media on them.</p>
