@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Diagnosis, errorText, type Brain, type KeyStatus, type ProviderStatus } from "./api";
+import { LocalModelsPanel } from "./Routing";
 import { Check, Close } from "./icons";
 
 const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
@@ -60,6 +61,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
         <ComfyPanel />
         <ProviderOverview keys={status} />
         <Diagnostics keys={status} />
+        <LocalModelsPanel />
       </div>
     </div>
   );

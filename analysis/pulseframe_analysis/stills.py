@@ -104,7 +104,11 @@ def after_still(d: str, store, job: dict) -> None:
     notes = [res["fix"]] if res["fix"] else []
     if kinds & {"collage", "text"}:
         notes.append("One single continuous camera frame; no panels, inset portraits or lettering anywhere.")
-    made = enqueue(d, [job["shot_id"]], job["provider"], job["model"], job.get("overrides") or {}, notes, kind="image")
+    try:
+        made = enqueue(d, [job["shot_id"]], job["provider"], job["model"], job.get("overrides") or {}, notes, kind="image")
+    except SystemExit as e:   # the budget or Local First said no: keep the still, just don't re-make it
+        emit(event="progress", stage=f"keyframe {job['shot_id']} not re-made: {e}")
+        return
     for m in made:   # the runner's store picks the new job up on this save (merge)
         store.update(m, remake_of=job["id"])
     emit(event="progress", stage=f"re-making keyframe {job['shot_id']}: {', '.join(sorted(kinds))}")

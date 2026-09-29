@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorText, type BudgetStatus, type Concept, type EngineEvent, type Estimate, type Job, type LoadedProject } from "./api";
+import { useRouting } from "./Routing";
 import { PROVIDER_NAME } from "./Render";
 import * as I from "./icons";
 
@@ -39,6 +40,8 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const [budget, setBudget] = useState<BudgetStatus | null>(null);
   const [provider, setProvider] = useState<"fal" | "kie">("kie");
   const [family, setFamily] = useState<keyof typeof VIDEO_MODELS>("wan");
+  const { route } = useRouting(dir);
+  useEffect(() => { if (route?.mode === "premium" && route.chosen) setFamily("seedance"); else if (route?.mode === "balanced") setFamily("wan"); }, [route?.mode, route?.chosen]);
   const [gate, setGate] = useState<null | { step: StepId; shots: string[]; est: Estimate | null; kind: "image" | "video"; provider: "fal" | "kie"; pricing?: boolean }>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");

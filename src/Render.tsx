@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type Job, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
+import { useRouting } from "./Routing";
 import * as I from "./icons";
 import { needsAttention } from "./Review";
 import { MediaInput, mediaKind } from "./Media";
@@ -48,6 +49,12 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 }) {
   const [provider, setProvider] = useState(defaultProvider(keys));
   const [model, setModel] = useState(AUTO_MODEL[defaultProvider(keys)]);
+  const { route } = useRouting(dir);
+  const routed = useRef(false);
+  useEffect(() => {   // start from what the project's mode picks (once; the user can still change it)
+    const p = route?.video;
+    if (!routed.current && p?.provider && p.provider !== "comfyui") { routed.current = true; setProvider(p.provider); setModel(p.model!); }
+  }, [route]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [auto, setAuto] = useState<Record<string, unknown>>({});

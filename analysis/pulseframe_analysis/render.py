@@ -1327,6 +1327,8 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
         if not src:
             raise SystemExit("Choose a finished take to lip-sync.")
     man = manifest(provider, model)
+    from .routing import guard   # Local First refuses paid cloud work; a project budget refuses a batch that won't fit
+    guard(d, shot_ids, provider, man["model"], kind)
     store = Store(d)
     made = []
     for sid in shot_ids:

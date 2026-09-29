@@ -10,13 +10,14 @@ import { KeyframePanel } from "./Keyframe";
 import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
 import { ContinuitySheet, ShotContinuity } from "./Continuity";
 import { PerformanceSheet, ShotPerformance } from "./Performance";
+import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
 import { ApproveKeyframes, LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
 import { ScriptSheet } from "./ScriptSheet";
 import { ChoreoSheet, ShotChoreo } from "./ChoreoSheet";
-import { Autopilot, SpendChip } from "./Autopilot";
+import { Autopilot } from "./Autopilot";
 
 type Selection = { kind: "shot"; id: string } | { kind: "section"; index: number } | null;
 
@@ -67,6 +68,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [choreoOpen, setChoreoOpen] = useState(false);
   const [contOpen, setContOpen] = useState(false);
   const [perfOpen, setPerfOpen] = useState(false);
+  const [routeOpen, setRouteOpen] = useState(false);
+  const { route } = useRouting(project.dir);
   // Autopilot: from the top bar, or straight after the setup wizard's "Direct my video"
   const [autopilot, setAutopilot] = useState(() => {
     try { const k = `pf-autopilot:${project.dir}`; const v = localStorage.getItem(k) === "1"; localStorage.removeItem(k); return v; } catch { return false; }
@@ -223,8 +226,11 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const toRender = shots.filter((s) => { const j = latest.get(s.id); return (!j || j.state === "failed") && described(s); });
   const renderAll = async () => {
     setConfirmAll(false);
-    const provider = defaultProvider(keys);
-    try { mergeJobs(await api.queueRender(project.dir, toRender.map((s) => s.id), provider, AUTO_MODEL[provider], {})); }
+    // the project's mode decides Auto (Local First: ComfyUI; Balanced: cheapest; Premium: best)
+    const provider = route?.video.provider ?? defaultProvider(keys);
+    const model = route?.video.provider ? route.video.model! : AUTO_MODEL[provider];
+    if (route?.mode === "local" && !route.video.provider) { setError(route.video.reason ?? "Local First: nothing to render with."); return; }
+    try { mergeJobs(await api.queueRender(project.dir, toRender.map((s) => s.id), provider, model, {})); }
     catch (e) { setError(errorText(e)); }
   };
 
@@ -257,7 +263,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
             <button className={!director ? "on" : ""} onClick={() => setDirector(false)}>Simple</button>
             <button className={director ? "on" : ""} onClick={() => setDirector(true)}>Director Mode</button>
           </div>
-          <SpendChip dir={project.dir} jobsSig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
+          <RouteChip dir={project.dir} onOpen={() => setRouteOpen(true)} sig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
           <button className="btn" onClick={() => setAutopilot(true)} title="Song to finished video, stopping only for your decisions">Autopilot</button>
           {plan && <div className="menu-wrap">
             <button className="btn ghost" onClick={() => setMediaMenu((v) => !v)} aria-expanded={mediaMenu}>My media ▾</button>
@@ -365,9 +371,12 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {exporting && <ExportSheet dir={project.dir} projectAspect={project.project.aspect_ratio} shots={shots.length}
                                  rendered={shots.filter((s) => latest.get(s.id)?.state === "ready").length}
                                  onClose={() => setExporting(false)} />}
-      {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={defaultProvider(keys)}
-                                    model={AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
-                                    dir={project.dir} shots={toRender.map((s) => s.id)} modelId={AUTO_MODEL[defaultProvider(keys)]} />}
+      {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
+                                    model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
+                                    dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
+      {routeOpen && <RoutingSheet dir={project.dir} onClose={() => setRouteOpen(false)} />}
+      {route && !route.online && <div className="offline-banner" role="status">Offline: cloud renders wait until you are back online. Your own media,
+        moving stills, continuity, acting and export all keep working{route.brain.local ? ", and so does the local AI brain" : ""}.</div>}
       {job && (
         <div className="toast glass" role="status">
           <div className="t">{job.title}</div>

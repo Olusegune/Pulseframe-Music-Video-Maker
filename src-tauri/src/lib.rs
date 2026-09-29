@@ -932,6 +932,31 @@ async fn performance(app: AppHandle, dir: String, action: String, data: Option<V
     }).await.map_err(err)?
 }
 
+/// Routing modes and the project budget (pulseframe_analysis.routing).
+#[tauri::command]
+async fn routing(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
+    if !["status", "set", "pick"].contains(&action.as_str()) {
+        return Err("Unknown routing action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "routing", &["-m".into(), "pulseframe_analysis.routing".into(), action, d,
+                                             "--data".into(), data.unwrap_or_else(|| json!({})).to_string()], &provider_env())
+    }).await.map_err(err)?
+}
+
+/// Local Model Manager (pulseframe_analysis.localmodels): Ollama / LM Studio / ComfyUI on this computer.
+#[tauri::command]
+async fn local_models(app: AppHandle, action: String, data: Option<Value>) -> Result<Value, String> {
+    if !["status", "pull", "delete", "use"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "localmodels", &["-m".into(), "pulseframe_analysis.localmodels".into(), action,
+                                                 "--data".into(), data.unwrap_or_else(|| json!({})).to_string()], &[])
+    }).await.map_err(err)?
+}
+
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
 #[tauri::command]
 async fn diagnostics(app: AppHandle) -> Result<Value, String> {
@@ -1367,7 +1392,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type Job, type KeyStatus, type Shot } from "./api";
+import { useRouting } from "./Routing";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, PROVIDER_NAME } from "./Render";
 import * as I from "./icons";
 
@@ -14,6 +15,12 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
 }) {
   const [provider, setProvider] = useState(defaultProvider(keys));
   const [model, setModel] = useState(AUTO_IMAGE_MODEL[defaultProvider(keys)]);
+  const { route } = useRouting(dir);
+  const routed = useRef(false);
+  useEffect(() => {
+    const p = route?.image;
+    if (!routed.current && p?.provider && p.provider !== "comfyui") { routed.current = true; setProvider(p.provider); setModel(p.model!); }
+  }, [route]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");

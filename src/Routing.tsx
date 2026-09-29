@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, errorText, type EngineEvent } from "./api";
+import * as I from "./icons";
+
+export type Pick = { provider: string | null; model?: string; label?: string; free: boolean; mode: string; reason?: string; verified?: boolean };
+export type RouteStatus = { mode: "local" | "balanced" | "premium"; budget_usd: number | null; chosen: boolean; spent_usd: number;
+  remaining_usd: number | null; online: boolean; modes: { id: string; label: string; blurb: string }[];
+  video: Pick; image: Pick; brain: { provider: string; local: boolean }; works_offline: string[] };
+
+const cache = new Map<string, RouteStatus>();
+const listeners = new Set<() => void>();
+
+/** Routing status for a project, shared by every panel (one engine call, refreshed when changed). */
+export function useRouting(dir: string) {
+  const [s, setS] = useState<RouteStatus | null>(cache.get(dir) ?? null);
+  const load = useCallback(() => api.routing<RouteStatus>(dir, "status").then((r) => { cache.set(dir, r); listeners.forEach((f) => f()); }).catch(() => {}), [dir]);
+  useEffect(() => {
+    const f = () => setS(cache.get(dir) ?? null);
+    listeners.add(f);
+    if (!cache.has(dir)) load();
+    return () => { listeners.delete(f); };
+  }, [dir, load]);
+  return { route: s, reloadRoute: load };
+}
+
+const fmt = (n: number) => `$${n.toFixed(2)}`;
+
+/** Plan & budget: Local First / Balanced / Premium, the project budget, and what works offline. */
+export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => void }) {
+  const { route, reloadRoute } = useRouting(dir);
+  const [budget, setBudget] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => { if (route) setBudget(route.budget_usd ? String(route.budget_usd) : ""); }, [route?.budget_usd]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = async (data: Record<string, unknown>) => {
+    setErr("");
+    try { const r = await api.routing<RouteStatus>(dir, "set", data); cache.set(dir, r); await reloadRoute(); } catch (e) { setErr(errorText(e)); }
+  };
+  if (!route) return null;
+  const pct = route.budget_usd ? Math.min(100, (route.spent_usd / route.budget_usd) * 100) : 0;
+  const pickText = (p: Pick) => p.provider ? `${p.label} on ${p.provider === "comfyui" ? "your ComfyUI" : p.provider}${p.free ? " (free)" : ""}` : p.reason;
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="sheet glass route-sheet" role="dialog" aria-label="Plan and budget" onClick={(e) => e.stopPropagation()}>
+        <div className="vs-head"><h2>Plan & budget</h2><div style={{ flex: 1 }} />
+          <span className={`net-pill ${route.online ? "on" : "off"}`}>{route.online ? "Online" : "Offline"}</span>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
+        <p className="sub">Where this project's work runs, and the most it may spend. Auto renders follow the mode; you can still pick any
+          model for a shot in Director Mode (the budget still applies).</p>
+        {err && <div className="error-text">{err}</div>}
+        <div className="route-modes" role="radiogroup">{route.modes.map((m) => (
+          <button key={m.id} role="radio" aria-checked={route.mode === m.id} className={`perf-card ${route.mode === m.id ? "on" : ""}`}
+                  onClick={() => set({ mode: m.id })}><b>{m.label}</b><span>{m.blurb}</span></button>))}</div>
+        <div className="kv settings-kv route-kv">
+          <span className="k">Videos render with</span><span>{pickText(route.video)}</span>
+          <span className="k">Keyframes render with</span><span>{pickText(route.image)}</span>
+          <span className="k">AI brain</span><span>{route.brain.local ? "A local model on this computer (free)" : "OpenAI (small cost per plan or check)"}</span>
+        </div>
+        <h3 className="perf-h">Project budget</h3>
+        <div className="wiz-row route-budget">
+          <span>$</span>
+          <input className="text-input" inputMode="decimal" placeholder="No limit" value={budget} onChange={(e) => setBudget(e.target.value)}
+                 onKeyDown={(e) => e.key === "Enter" && set({ budget_usd: budget })} />
+          <button className="btn" onClick={() => set({ budget_usd: budget })} disabled={budget === (route.budget_usd ? String(route.budget_usd) : "")}>Save</button>
+          <span className="dim">Spent so far {fmt(route.spent_usd)}{route.remaining_usd !== null ? ` · ${fmt(Math.max(0, route.remaining_usd))} left` : ""}</span>
+        </div>
+        {route.budget_usd && <div className={`route-bar ${pct >= 90 ? "hot" : ""}`}><i style={{ width: `${pct}%` }} /></div>}
+        <p className="dim">A batch that would go past the budget is refused before anything is sent. Kie credits count at $0.005 each;
+          models without a published price count high ($1 per video, $0.10 per still) so the budget is never under-counted.</p>
+        <h3 className="perf-h">Works without internet</h3>
+        <ul className="route-offline">{route.works_offline.map((w) => <li key={w}><I.Check size={12} /> {w}</li>)}</ul>
+      </div>
+    </div>
+  );
+}
+
+/** Top-bar chip: the mode and spend; opens Plan & budget. */
+export function RouteChip({ dir, onOpen, sig }: { dir: string; onOpen: () => void; sig: string }) {
+  const { route, reloadRoute } = useRouting(dir);
+  useEffect(() => { reloadRoute(); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!route) return null;
+  const label = route.modes.find((m) => m.id === route.mode)?.label ?? route.mode;
+  const over = route.remaining_usd !== null && route.remaining_usd <= 0;
+  return (
+    <button className={`spend-chip route-chip ${over ? "low" : ""}`} onClick={onOpen} title="Plan & budget">
+      {!route.online && <span className="net-dot" title="Offline" />}{label} · <span className="num">{fmt(route.spent_usd)}</span>
+      {route.budget_usd ? <span className="dim"> / {fmt(route.budget_usd)}</span> : " spent"}
+    </button>
+  );
+}
+
+/** Settings: models on this computer. Download and remove Ollama models, choose what plans and what sees. */
+type LocalStatus = { ollama: { running: boolean; models: { name: string; size_gb: number; vision: boolean; params?: string }[] };
+  lmstudio: { running: boolean; models: { name: string; vision: boolean }[] }; comfyui: { connected: boolean; device?: string; workflows: { title: string; kind: string }[] };
+  brain: { provider: string; model: string; vision_model: string }; recommended: { name: string; role: string; size_gb: number; why: string; installed: boolean }[] };
+
+export function LocalModelsPanel() {
+  const [s, setS] = useState<LocalStatus | null>(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [custom, setCustom] = useState("");
+  const load = useCallback(() => api.localModels<LocalStatus>("status").then(setS).catch((e) => setErr(errorText(e))), []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const un = api.onEngine((e: EngineEvent) => { if (e.task === "localmodels" && e.stage) setBusy(`${e.stage[0].toUpperCase()}${e.stage.slice(1)}${typeof e.progress === "number" ? ` ${Math.round(e.progress * 100)}%` : ""}`); });
+    return () => { un.then((f) => f()); };
+  }, []);
+  const act = async (action: "pull" | "delete" | "use", data: Record<string, unknown>, label: string) => {
+    setBusy(label); setErr("");
+    try { setS(await api.localModels<LocalStatus>(action, data)); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  if (!s) return null;
+  const role = (n: string) => [s.brain.model === n && s.brain.provider !== "openai" ? "plans" : "", s.brain.vision_model === n && s.brain.provider !== "openai" ? "sees" : ""].filter(Boolean).join(" & ");
+  return (
+    <div className="field">
+      <div className="wiz-row" style={{ justifyContent: "space-between" }}><label>Models on this computer</label>
+        <button className="btn ghost small" onClick={load} disabled={!!busy}>Refresh</button></div>
+      <div className="lm-grid">
+        <div className={`diag ${s.ollama.running ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>Ollama</b>
+          <span className="diag-pill">{s.ollama.running ? `${s.ollama.models.length} models` : "Not running"}</span></div>
+          {!s.ollama.running && <div className="dim">Install from ollama.com and open it; then models can be downloaded here.</div>}
+          {s.ollama.models.map((m) => <div key={m.name} className="lm-row"><span><b>{m.name}</b> <span className="dim">{m.size_gb} GB{m.vision ? " · sees images" : ""}</span>
+            {role(m.name) && <span className="chip">{role(m.name)}</span>}</span>
+            <span className="lm-actions">
+              <button className="btn ghost small" disabled={!!busy} onClick={() => act("use", { name: m.name, role: m.vision ? "both" : "planning" }, "Saving…")}>Use</button>
+              <button className="btn ghost small" disabled={!!busy} onClick={() => { if (confirm(`Remove ${m.name} from this computer (frees ${m.size_gb} GB)? You can download it again later.`)) act("delete", { name: m.name }, "Removing…"); }}>Remove</button>
+            </span></div>)}
+        </div>
+        <div className={`diag ${s.lmstudio.running ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>LM Studio</b>
+          <span className="diag-pill">{s.lmstudio.running ? `${s.lmstudio.models.length} loaded` : "Server off"}</span></div>
+          {s.lmstudio.models.map((m) => <div key={m.name} className="lm-row"><span><b>{m.name}</b>{m.vision ? <span className="dim"> · sees images</span> : null}</span>
+            <button className="btn ghost small" disabled={!!busy} onClick={() => act("use", { name: m.name, role: m.vision ? "both" : "planning", server: "lmstudio" }, "Saving…")}>Use</button></div>)}
+          {!s.lmstudio.running && <div className="dim">Download models in LM Studio, then turn on its local server (Developer tab).</div>}
+        </div>
+        <div className={`diag ${s.comfyui.connected ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>ComfyUI</b>
+          <span className="diag-pill">{s.comfyui.connected ? s.comfyui.device ?? "Connected" : "Not running"}</span></div>
+          <div className="dim">{s.comfyui.workflows.length ? s.comfyui.workflows.map((w) => `${w.title} (${w.kind})`).join(" · ") : "No workflows yet (see ComfyUI above)."}</div>
+        </div>
+      </div>
+      <label style={{ marginTop: 12 }}>Recommended to download (free, through Ollama)</label>
+      <div className="lm-rec">{s.recommended.map((r) => <div key={r.name} className="lm-row"><span><b>{r.name}</b> <span className="dim">{r.size_gb} GB · {r.why}</span></span>
+        {r.installed ? <span className="status-ok">Installed</span> :
+          <button className="btn small" disabled={!!busy || !s.ollama.running} onClick={() => act("pull", { name: r.name }, `Downloading ${r.name}…`)}>Download</button>}</div>)}</div>
+      <div className="wiz-row" style={{ marginTop: 8 }}>
+        <input className="text-input" placeholder="Other Ollama model, e.g. mistral-small3.1" value={custom} onChange={(e) => setCustom(e.target.value)} />
+        <button className="btn" disabled={!custom.trim() || !!busy || !s.ollama.running} onClick={() => act("pull", { name: custom.trim() }, `Downloading ${custom.trim()}…`)}>Download</button>
+      </div>
+      {busy && <div className="dim" style={{ marginTop: 6 }}><span className="spin sm" /> {busy}</div>}
+      {err && <div className="error-text">{err}</div>}
+    </div>
+  );
+}
