@@ -1067,6 +1067,18 @@ async fn lipsync_check(app: AppHandle, dir: String, action: String, data: Option
     }).await.map_err(err)?
 }
 
+/// Takes never visually checked: count them (free), or check them now (run: one AI look each).
+#[tauri::command]
+async fn review_backlog(app: AppHandle, dir: String, run: bool) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let env = if run { provider_env() } else { vec![] };
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut a = render_args("backlog", &[d]);
+        if run { a.push("--run".into()); }
+        run_engine_result(&app, "review", &a, &env)
+    }).await.map_err(err)?
+}
+
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
 #[tauri::command]
 async fn diagnostics(app: AppHandle) -> Result<Value, String> {
@@ -1530,7 +1542,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

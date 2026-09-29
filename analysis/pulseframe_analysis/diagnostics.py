@@ -33,6 +33,7 @@ RECOVERY = {
     "download": "Retry the download from the take's menu; the render itself was paid for and finished.",
     "missing_input": "Give the shot the input it needs (usually an approved keyframe).",
     "offline": "PULSEFRAME couldn't reach the provider. Check the internet connection.",
+    "expired_input": "Retry the render: PULSEFRAME uploads the reference images again.",
 }
 
 

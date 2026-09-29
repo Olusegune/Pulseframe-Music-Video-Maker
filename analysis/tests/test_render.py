@@ -371,3 +371,21 @@ def test_fal_price_keeps_last_known_price_when_lookup_fails(tmp_path, monkeypatc
             return {}
     monkeypatch.setattr(R.requests, "get", lambda *a, **k: Bad())
     assert R._fal_price("m") == {"unit": "seconds", "unit_price": 0.1}
+
+
+def test_expired_uploads_are_uploaded_again(tmp_path, monkeypatch):
+    d = str(tmp_path)
+    f = tmp_path / "a.png"
+    f.write_bytes(b"img")
+    import hashlib, time as _t
+    key = "kie:" + hashlib.sha256(b"img").hexdigest()[:16]
+    os.makedirs(os.path.join(d, "cache"))
+    open(os.path.join(d, "cache", "uploads.json"), "w").write(json.dumps({key: {"url": "https://old/a.png", "at": int(_t.time()) - 7200}}))
+    class P:
+        name = "kie"
+        def upload(self, path):
+            return "https://new/a.png"
+    monkeypatch.setattr(R, "_still_there", lambda url: False)
+    assert R._uploaded(d, P(), [{"label": "x", "path": str(f)}])[0]["url"] == "https://new/a.png"
+    monkeypatch.setattr(R, "_still_there", lambda url: True)
+    assert R._uploaded(d, P(), [{"label": "x", "path": str(f)}])[0]["url"] == "https://new/a.png"   # fresh one reused

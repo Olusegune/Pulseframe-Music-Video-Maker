@@ -95,6 +95,23 @@ def _fades(tin: str, tout: str, frames: int) -> str:
     return f
 
 
+DISSOLVE_S = 0.5
+
+
+def _dissolve(prev: str, cur: str, frames: int, enc: list[str]) -> None:
+    """The previous shot's final frame fades out over the start of this one (a cross-dissolve that keeps every cut
+    exactly on its frame: nothing is shifted or overlapped in time)."""
+    n = max(2, min(round(DISSOLVE_S * FPS), frames // 2))
+    last = cur + ".last.png"
+    _run(["-sseof", "-0.1", "-i", prev, "-frames:v", "1", "-update", "1", last])
+    tmp = cur + ".dx.mp4"
+    _run(["-i", cur, "-loop", "1", "-framerate", str(FPS), "-i", last, "-filter_complex",
+          f"[1:v]format=rgba,fade=t=out:s=0:n={n}:alpha=1,trim=end_frame={n}[ov];[0:v][ov]overlay=eof_action=pass,format=yuv420p",
+          "-frames:v", str(frames), *enc, tmp])
+    os.replace(tmp, cur)
+    os.remove(last)
+
+
 def ken_burns(motion: str | None, frames: int, w: int, h: int, drift: dict | None = None) -> str:
     """A slow camera move over a still: zoom in/out or pan, ending exactly on the shot's last frame.
     drift (performance micro-animation): a gentle breathing push and sway, sized by the performance profile."""
@@ -177,7 +194,7 @@ def build(d: str, preset_key: str) -> dict:
         from .performance import drift_for
         drift = drift_for(project, sh) if motion is not None else None
         own_clip = bool(take and take.get("provider") == "own" and take.get("media_kind") != "image")
-        key = hashlib.sha1(json.dumps([kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip, drift,
+        key = hashlib.sha1(json.dumps([kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip, drift, parts[-1] if tin == "dissolve" and parts else None,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
@@ -198,6 +215,8 @@ def build(d: str, preset_key: str) -> dict:
                 _run(["-loop", "1", "-framerate", str(FPS), "-i", img, "-vf", f"setsar=1,format=yuv420p",
                       "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
                 os.remove(img)
+            if tin == "dissolve" and parts:   # cross-dissolve from the end of the previous shot
+                _dissolve(parts[-1], out + ".tmp.mp4", frames, enc)
             _check_frames(out + ".tmp.mp4", frames)
             os.replace(out + ".tmp.mp4", out)
         rendered += 1 if src else 0

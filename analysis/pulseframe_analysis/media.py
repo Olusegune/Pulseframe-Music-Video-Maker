@@ -20,7 +20,7 @@ import uuid
 IMAGE_EXT = {"png", "jpg", "jpeg", "webp"}
 VIDEO_EXT = {"mp4", "mov", "webm", "m4v", "mkv"}
 MOTIONS = ["none", "zoom_in", "zoom_out", "pan_left", "pan_right", "pan_up", "pan_down"]
-TRANSITIONS = ["cut", "black", "white"]   # how a shot enters: straight cut, dip to black, flash of white
+TRANSITIONS = ["cut", "dissolve", "black", "white"]   # how a shot enters: cut, cross-dissolve, dip to black, flash of white
 OWN = "own"
 
 

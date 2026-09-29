@@ -117,3 +117,22 @@ def test_song_only_shots_are_never_sent_to_paid_render(tmp_path, monkeypatch):
     d = _project(tmp_path)
     monkeypatch.setattr(render, "manifest", lambda p, m: {"model": m or "x", "roles": {}, "inputs": []})
     assert render.enqueue(d, ["S01-01"], "fal", "x", {}) == []
+
+
+
+def test_dissolve_export_keeps_exact_length(tmp_path):
+    """Real ffmpeg: a cross-dissolve between two stills; the video stays exactly as long as the song."""
+    d = _project(tmp_path)
+    ff = export.ffmpeg()
+    subprocess.run([ff, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=8", os.path.join(d, "song.wav")], check=True)
+    media.import_media(d, "S01-01", _img(tmp_path, "r.png", (220, 20, 20)), "none")
+    media.import_media(d, "S01-02", _img(tmp_path, "b.png", (20, 20, 220)), "none")
+    media.set_transition(d, ["S01-02"], "dissolve")
+    res = export.build(d, next(iter(export.PRESETS)))
+    p = subprocess.run([ff, "-hide_banner", "-i", res["path"]], capture_output=True, text=True)
+    assert "Duration: 00:00:08" in p.stderr or "Duration: 00:00:07.9" in p.stderr
+    shot2 = json.load(open(os.path.join(d, "production.json")))["scenes"][0]["shots"][1]
+    mid = str(tmp_path / "mid.png")
+    subprocess.run([ff, "-y", "-loglevel", "error", "-ss", str(shot2["start"] + 0.2), "-i", res["path"], "-frames:v", "1", mid], check=True)
+    r, g, b = Image.open(mid).convert("RGB").resize((1, 1)).getpixel((0, 0))
+    assert r > 40 and b > 40   # red and blue mixed mid-dissolve

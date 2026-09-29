@@ -10,7 +10,7 @@ export const MOTIONS: { id: string; label: string }[] = [
   { id: "pan_up", label: "Tilt up" }, { id: "pan_down", label: "Tilt down" }, { id: "none", label: "Hold still" },
 ];
 export const TRANSITIONS: { id: string; label: string }[] = [
-  { id: "cut", label: "Cut" }, { id: "black", label: "Dip to black" }, { id: "white", label: "Flash of white" },
+  { id: "cut", label: "Cut" }, { id: "dissolve", label: "Cross-dissolve" }, { id: "black", label: "Dip to black" }, { id: "white", label: "Flash of white" },
 ];
 
 const pick = async (multiple: boolean, images = true, clips = true) => {

@@ -19,3 +19,24 @@
 
 - 160 engine tests pass, 10 of them new.
 - 5 app tests pass; the TypeScript build is clean.
+
+## Follow-up the same afternoon
+
+### Re-render of the 12 stale Exit Plan videos (Kie, Wan 3.0)
+
+- **First attempt:** 1 of 12 succeeded; 11 failed with "input file could not be downloaded", at no charge (Kie balance fell by exactly the 96 credits of the one success).
+  - **Root cause:** Kie deletes temporary uploads after about a day, but PULSEFRAME reused upload links for 2 days. The 404s were confirmed on the three character reference images, 26.7 hours old.
+  - **Fix:** Kie links are reused for at most 12 hours. A link older than an hour gets a free check that it still exists, and is uploaded again if not. The error now reads "A reference image had expired at the provider (nothing is charged). Retry: it is uploaded again."
+- **Retry:** all 11 succeeded. Total for the 12 videos: 832 credits (about $4.16).
+- **Result:** no stale videos are left, and a new full export was made (`Exit Plan copy - Cinema - 2026-09-29 1643.mp4`).
+- **To review:** S05-06 drifts to a stairwell door mid-shot.
+
+### Recommendations implemented
+
+- **No unasked AI spending.** The renderer no longer reviews old, never-checked takes on its own; that is what spent OpenAI credit earlier today. New takes are still reviewed as they finish. The backlog is a Supervisor button that shows the count first.
+- **Cross-dissolve transition.** Added next to cut, dip to black and flash of white. Every cut stays exactly on its frame. It was tested with a real export whose length stays exact.
+
+### Tests
+
+- 162 engine tests pass.
+- 5 app tests pass.

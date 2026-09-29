@@ -64,6 +64,13 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
       await load();
     } catch (e) { setErr(errorText(e)); setLipMsg(""); } finally { setBusy(""); }
   };
+  const [backlog, setBacklog] = useState(0);
+  useEffect(() => { api.reviewBacklog(dir, false).then((r) => setBacklog(r.unchecked)).catch(() => {}); }, [dir]);
+  const runBacklog = async () => {
+    setBusy("backlog"); setErr("");
+    try { const r = await api.reviewBacklog(dir, true); setBacklog(r.unchecked); await load(); }
+    catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
   const stale = (l?.items ?? []).filter((i) => i.source === "keyframe changed" && ["open", "failed"].includes(i.status));
 
   const price = async (item: Item, action: "fix" | "regenerate") => {
@@ -105,6 +112,10 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
             <span>Scene {g.scene} · <b>{g.title}</b> in {g.shots.length} shots ({g.shots.join(", ")})</span>
             <button className="btn small ghost" disabled={!!busy} onClick={() => priceBatch(g.id, `${g.action === "fix" ? "Fix" : "Re-render"} ${g.shots.length} shots: ${g.title}`,
               g.items, g.shots, g.kind, g.action, g.render)}>{g.action === "fix" ? "Fix all" : "Re-render all"} {g.shots.length}</button></div>)}
+          {backlog > 0 && <div className="sup-batch">
+            <span><b>{backlog} take{backlog === 1 ? "" : "s"}</b> never visually checked. PULSEFRAME no longer checks old takes on its own; check them now
+              {route?.brain.local ? " (free on your local model)" : " (one AI look each, a few cents on OpenAI)"}?</span>
+            <button className="btn small ghost" disabled={!!busy} onClick={runBacklog}>{busy === "backlog" ? "Checking…" : `Check ${backlog}`}</button></div>}
           {lip && lip.shots > 0 && <div className="sup-batch">
             <span>{lipMsg || <>Lip-sync: <b>{lip.shots} singing shot{lip.shots === 1 ? "" : "s"}</b> can be checked (one AI look each{route?.brain.local ? ", free on your local model" : ", a few cents each on OpenAI"}).</>}</span>
             <button className="btn small ghost" disabled={!!busy} onClick={runLip}>{busy === "lip" ? "Checking…" : "Check lip-sync"}</button></div>}

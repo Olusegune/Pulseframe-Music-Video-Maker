@@ -992,12 +992,15 @@ ERROR_KINDS = {
     "service": "The provider had an internal error.",
     "download": "The render finished but the file couldn't be downloaded.",
     "missing_input": "This model needs an input PULSEFRAME can't supply automatically.",
+    "expired_input": "A reference image had expired at the provider (nothing is charged for this). Retry: it is uploaded again.",
 }
 
 
 def classify_error(e: Exception | str, status: int | None = None) -> str:
     text = str(e).lower()
     status = status if status is not None else getattr(e, "status", None)
+    if "could not be downloaded" in text or "publicly accessible url" in text or "failed to download" in text:
+        return "expired_input"
     if any(k in text for k in ("safety", "policy", "nsfw", "moderation", "sensitive", "prohibited", "blocked by", "content filter")):
         return "policy"
     if status == 402 or any(k in text for k in ("insufficient", "balance", "credit", "quota", "billing", "payment",
@@ -1205,17 +1208,29 @@ def _legacy_reference_files(d: str, project: dict, shot: dict | None = None) -> 
     return out
 
 
+def _still_there(url: str) -> bool:
+    """A free check that an uploaded file can still be downloaded (a failed check means: upload again)."""
+    try:
+        r = requests.head(url, timeout=10, allow_redirects=True, headers=UA)
+        return r.status_code < 400
+    except requests.RequestException:
+        return False
+
+
 def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
     """Upload reference images once per provider; reuse URLs until they are close to expiring."""
     cache_path = os.path.join(d, "cache", "uploads.json")
     cache = _read(cache_path, {})
-    ttl = 2 * 86400 if provider.name == "kie" else 6 * 86400
+    # Kie deletes temporary uploads after about a day (seen 404 at ~26 h): reuse for 12 h at most
+    ttl = 12 * 3600 if provider.name == "kie" else 6 * 86400
     out = []
     for f in files:
         with open(f["path"], "rb") as fh:
             digest = hashlib.sha256(fh.read()).hexdigest()[:16]
         key = f"{provider.name}:{digest}"
         hit = cache.get(key)
+        if hit and time.time() - hit["at"] > 3600 and not _still_there(hit["url"]):
+            hit = None   # the provider already removed it: upload again rather than send a dead link
         if not hit or time.time() - hit["at"] > ttl:
             emit(event="progress", stage=f"uploading {os.path.basename(f['path'])}")
             hit = {"url": provider.upload(f["path"]), "at": int(time.time())}
@@ -1438,8 +1453,6 @@ def run(d: str, poll_every: float = 6.0) -> None:
     finally:
         if os.path.exists(lock):
             os.remove(lock)
-    if review_pending(d, yield_to_renders=True):   # new work arrived while catching up on reviews: render it first
-        return run(d, poll_every)
     emit(event="progress", stage="all renders settled")
 
 
@@ -1653,6 +1666,13 @@ def _review(d: str, store: Store, j: dict) -> None:
         store.update(j, review={"reviewed": False, "error": f"{type(e).__name__}: {e}"})
 
 
+def review_backlog_count(d: str) -> int:
+    """Finished takes that were never visually checked (free to count)."""
+    store = Store(d)
+    return sum(1 for j in store.jobs if j["state"] == "ready" and j.get("output") and j.get("kind") != "image" and j["provider"] != "own"
+               and (not j.get("review") or not j["review"].get("reviewed")))
+
+
 def review_pending(d: str, yield_to_renders: bool = False) -> bool:
     """Review finished takes that were never checked (e.g. an OpenAI key was added later).
     With yield_to_renders, stops (returning True) as soon as new renders are queued, so they never wait behind reviews."""
@@ -1862,6 +1882,7 @@ def main(argv: list[str]) -> int:
     r = sub.add_parser("run"); r.add_argument("project")
     es = sub.add_parser("estimate"); es.add_argument("project"); es.add_argument("--shots", required=True)
     es.add_argument("--provider", required=True); es.add_argument("--model"); es.add_argument("--kind", default="video")
+    rb = sub.add_parser("backlog"); rb.add_argument("project"); rb.add_argument("--run", action="store_true")
     rs = sub.add_parser("resolve"); rs.add_argument("project"); rs.add_argument("--job", required=True)
     rs.add_argument("--action", choices=["retry", "dismiss", "accept"], required=True)
     a = p.parse_args(argv)
@@ -1879,6 +1900,10 @@ def main(argv: list[str]) -> int:
             run(a.project)
         elif a.cmd == "estimate":
             emit(event="result", data=estimate(a.project, a.shots.split(","), a.provider, a.model, a.kind))
+        elif a.cmd == "backlog":   # count (free), or review them (--run: one AI look per take)
+            if a.run:
+                review_pending(a.project)
+            emit(event="result", data={"unchecked": review_backlog_count(a.project)})
         elif a.cmd == "resolve":
             emit(event="result", data=resolve(a.project, a.job, a.action))
     except SystemExit as e:
