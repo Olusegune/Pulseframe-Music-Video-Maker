@@ -694,16 +694,20 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     else:
         blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip else " Performers do not lip-sync.")))
 
-    limit = (fields.get(roles.get("prompt", "prompt")) or {}).get("max_length") or 0
+    limit = (fields.get(roles.get("prompt", "prompt")) or {}).get("max_length") or known_prompt_limit(man.get("model", ""))
     keep = set(range(len(blocks)))
     drop_order = sorted(range(len(blocks)), key=lambda i: blocks[i][0])
 
     def text() -> str:
         return " ".join(blocks[i][1] for i in sorted(keep))
 
-    while limit and len(text()) > limit and drop_order:
+    # limits are in bytes for some providers: measure UTF-8 so curly quotes and accents can't push it over
+    while limit and len(text().encode("utf-8")) > limit and drop_order:
         keep.discard(drop_order.pop(0))
-    payload[roles.get("prompt", "prompt")] = text()[:limit] if limit else text()
+    final = text()
+    while limit and len(final.encode("utf-8")) > limit:
+        final = final[:-50]
+    payload[roles.get("prompt", "prompt")] = final
 
     keyframe = next((r["url"] for r in refs if r.get("keyframe")), None)
     if keyframe and "first_frame" in roles:
@@ -1222,6 +1226,29 @@ def _still_there(url: str) -> bool:
         return False
 
 
+MAX_UPLOAD_SIDE = 3840
+
+
+def _upload_size(d: str, path: str) -> str:
+    """Images larger than 3840 px on a side are sent as a scaled copy (cached); everything else as is."""
+    if os.path.splitext(path)[1].lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+        return path
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            if max(im.size) <= MAX_UPLOAD_SIDE:
+                return path
+            out = os.path.join(d, "cache", "upload-sized", f"{hashlib.sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.jpg")
+            if not os.path.exists(out):
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                im = im.convert("RGB")
+                im.thumbnail((MAX_UPLOAD_SIDE, MAX_UPLOAD_SIDE))
+                im.save(out, quality=94)
+            return out
+    except Exception:
+        return path
+
+
 def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
     """Upload reference images once per provider; reuse URLs until they are close to expiring."""
     cache_path = os.path.join(d, "cache", "uploads.json")
@@ -1230,6 +1257,7 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
     ttl = 12 * 3600 if provider.name == "kie" else 6 * 86400
     out = []
     for f in files:
+        f = {**f, "path": _upload_size(d, f["path"])}
         with open(f["path"], "rb") as fh:
             digest = hashlib.sha256(fh.read()).hexdigest()[:16]
         key = f"{provider.name}:{digest}"
@@ -1458,6 +1486,12 @@ def run(d: str, poll_every: float = 6.0) -> None:
     finally:
         if os.path.exists(lock):
             os.remove(lock)
+    try:   # Overnight on ComfyUI: approve, queue the next free step, or export when everything is done
+        from .overnight import advance
+        if advance(d):
+            return run(d, poll_every)
+    except Exception as e:
+        emit(event="progress", stage=f"overnight step failed: {e}")
     emit(event="progress", stage="all renders settled")
 
 
@@ -1546,6 +1580,17 @@ def approved_keyframe(d: str, plan_name: str, shot_id: str) -> str | None:
     return ref if ref and os.path.exists(os.path.join(d, ref[len(PROJECT_MEDIA):])) else None
 
 
+# Prompt limits some providers enforce but don't publish in their schema (bytes, with a little headroom).
+PROMPT_LIMITS = {"pixverse": 2000, "vidu": 1500}
+
+
+def known_prompt_limit(model: str) -> int:
+    return next((n for k, n in PROMPT_LIMITS.items() if k in model.lower()), 0)
+
+
+# Models that take only one image (the provider wants a template for more).
+SINGLE_IMAGE = {("kie", "pixverse/image-to-video")}
+
 # Models that accept a first frame OR reference images, never both (the provider refuses the request).
 EXCLUSIVE_FIRST_FRAME = {("kie", "bytedance/seedance-2")}
 
@@ -1555,6 +1600,8 @@ def exclusive_inputs(provider: str, model: str, payload: dict) -> dict:
     if (provider, model) in EXCLUSIVE_FIRST_FRAME and payload.get("first_frame_url"):
         for k in ("reference_image_urls", "last_frame_url"):
             payload.pop(k, None)
+    if (provider == "kie" and "pixverse" in model) and isinstance(payload.get("image_urls"), list):
+        payload["image_urls"] = payload["image_urls"][:1]   # the keyframe comes first
     return payload
 
 
@@ -1773,6 +1820,12 @@ def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dic
         return {"usd": round(tokens / per * unit_price, 3), "basis": f"≈{tokens / 1000:.0f}k tokens × ${unit_price}/{per:,} tokens"}
     if any(u in unit for u in ("video", "request", "generation", "image")):
         return {"usd": round(unit_price, 3), "basis": f"${unit_price} per {unit}"}
+    if "megapixel" in unit:   # stills: about one megapixel; video: every frame counts
+        if "duration" in roles:
+            mp = 1280 * 720 * 24 * secs / 1e6
+        else:
+            mp = 1.05
+        return {"usd": round(unit_price * mp, 3), "basis": f"${unit_price}/megapixel × ≈{mp:.1f} MP"}
     return {"usd": None, "basis": f"Billed per {unit}."}
 
 

@@ -417,3 +417,27 @@ def test_renderer_exits_quietly_when_app_is_gone(monkeypatch):
     monkeypatch.setattr(R.os, "_exit", lambda code: exited.append(code))
     R.emit(event="progress", stage="x")
     assert exited == [0]
+
+
+def test_known_prompt_limits_are_measured_in_bytes():
+    m = man(field("prompt", required=True), field("duration", enum=["5"]))
+    m["model"] = "fal-ai/pixverse/v5.5/image-to-video"
+    shot = {"id": "S1", "start": 0, "end": 2, "beats": ["“quoted” — " * 400], "performers": []}
+    p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}}, m, [])["prompt"]
+    assert len(p.encode("utf-8")) <= 2000
+
+
+def test_pixverse_on_kie_gets_one_image():
+    p = R.exclusive_inputs("kie", "pixverse/image-to-video", {"image_urls": ["k", "a", "b"]})
+    assert p["image_urls"] == ["k"]
+
+
+def test_huge_images_are_uploaded_scaled_down(tmp_path):
+    from PIL import Image
+    big = tmp_path / "big.png"
+    Image.new("RGB", (6336, 2688), (10, 20, 30)).save(big)
+    small = tmp_path / "small.png"
+    Image.new("RGB", (1024, 512)).save(small)
+    out = R._upload_size(str(tmp_path), str(big))
+    assert out != str(big) and max(Image.open(out).size) == 3840
+    assert R._upload_size(str(tmp_path), str(small)) == str(small)

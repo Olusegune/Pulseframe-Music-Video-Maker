@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import subprocess
 import sys
 
 import requests
 
+_NOWIN = 0x08000000 if sys.platform == "win32" else 0
 OLLAMA = "http://127.0.0.1:11434"
 LMSTUDIO = "http://127.0.0.1:1234/v1"
 RECOMMENDED = [   # tested sizes that fit an ordinary 8–16 GB GPU or run slowly on CPU
@@ -56,6 +59,52 @@ def _lmstudio() -> dict:
         return {"running": False, "models": []}
 
 
+def _lms() -> str | None:
+    p = os.path.join(os.path.expanduser("~"), ".lmstudio", "bin", "lms.exe" if sys.platform == "win32" else "lms")
+    return p if os.path.exists(p) else None
+
+
+def _installed() -> dict:
+    local = os.environ.get("LOCALAPPDATA", os.path.join(os.path.expanduser("~"), "AppData", "Local"))
+    pf = os.environ.get("ProgramFiles", "C:\\Program Files")
+    ollama = next((p for p in (os.path.join(local, "Programs", "Ollama", "ollama app.exe"), os.path.join(pf, "Ollama", "ollama app.exe"),
+                               "/Applications/Ollama.app") if os.path.exists(p)), None)
+    lmstudio = next((p for p in (os.path.join(pf, "LM Studio", "LM Studio.exe"), os.path.join(local, "Programs", "LM Studio", "LM Studio.exe"),
+                                 os.path.join(local, "Programs", "lm-studio", "LM Studio.exe"), "/Applications/LM Studio.app") if os.path.exists(p)), None)
+    return {"ollama": ollama, "lmstudio": lmstudio, "lms": _lms()}
+
+
+def start(which: str) -> dict:
+    """Start Ollama, or LM Studio's local API server (headless, through its own lms tool)."""
+    inst = _installed()
+    if which == "ollama":
+        if not inst["ollama"]:
+            raise SystemExit("Ollama isn't installed. It's free from ollama.com.")
+        subprocess.Popen([inst["ollama"]] if not inst["ollama"].endswith(".app") else ["open", inst["ollama"]])
+    elif which == "lmstudio":
+        if inst["lms"]:
+            subprocess.run([inst["lms"], "server", "start"], capture_output=True, timeout=60, creationflags=_NOWIN)
+        elif inst["lmstudio"]:
+            subprocess.Popen([inst["lmstudio"]])
+        else:
+            raise SystemExit("LM Studio isn't installed. It's free from lmstudio.ai.")
+    else:
+        raise SystemExit("Start what?")
+    return status()
+
+
+def lms_get(name: str) -> dict:
+    """Download a model into LM Studio (its own lms tool; progress is LM Studio's)."""
+    if not _lms():
+        raise SystemExit("LM Studio's command-line tool (lms) wasn't found. Open LM Studio once, then try again.")
+    if not re.match(r"^[\w.\-/@:]+$", name or ""):
+        raise SystemExit("Enter a model name, e.g. qwen2.5-vl-7b-instruct.")
+    p = subprocess.run([_lms(), "get", name, "--yes"], capture_output=True, text=True, timeout=7200, creationflags=_NOWIN)
+    if p.returncode:
+        raise SystemExit(f"LM Studio couldn't download {name}: {(p.stderr or p.stdout).strip()[-300:]}")
+    return status()
+
+
 def status() -> dict:
     from . import comfy
     from .llm import config
@@ -65,7 +114,7 @@ def status() -> dict:
         cs = {"connected": False, "workflows": []}
     o = _ollama()
     have = {m["name"] for m in o["models"]}
-    return {"ollama": o, "lmstudio": _lmstudio(), "comfyui": cs, "brain": config(),
+    return {"ollama": o, "lmstudio": _lmstudio(), "comfyui": cs, "brain": config(), "installed": _installed(),
             "recommended": [{**r, "installed": r["name"] in have} for r in RECOMMENDED]}
 
 
@@ -126,13 +175,14 @@ def use(name: str, role: str, server: str = "ollama") -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-localmodels")
-    ap.add_argument("action", choices=["status", "pull", "delete", "use"])
+    ap.add_argument("action", choices=["status", "pull", "delete", "use", "start", "lms_get"])
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
         res = {"status": status, "pull": lambda: pull(x.get("name", "")), "delete": lambda: delete(x.get("name", "")),
-               "use": lambda: use(x.get("name", ""), x.get("role", "both"), x.get("server", "ollama"))}[a.action]()
+               "use": lambda: use(x.get("name", ""), x.get("role", "both"), x.get("server", "ollama")),
+               "start": lambda: start(x.get("which", "")), "lms_get": lambda: lms_get(x.get("name", ""))}[a.action]()
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

@@ -12,6 +12,7 @@ import { ContinuitySheet, ShotContinuity } from "./Continuity";
 import { PerformanceSheet, ShotPerformance } from "./Performance";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { SupervisorSheet } from "./Supervisor";
+import { UpgradePanel } from "./Upgrade";
 import { DirectionLibrarySheet } from "./DirectionLibrary";
 import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
@@ -73,6 +74,24 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [routeOpen, setRouteOpen] = useState(false);
   const [supOpen, setSupOpen] = useState(false);
   const [focus, setFocus] = useState(false);
+  const [keysHelp, setKeysHelp] = useState(false);
+  const [rerender, setRerender] = useState<string | null>(null);
+  const [night, setNight] = useState<{ active?: boolean; ready?: boolean; shots?: number; with_video?: number; export?: string | null; finished?: number | null; comfy_video?: string } | null>(null);
+  const [toastMsg, setToastMsg] = useState("");
+  const say = (t: string) => { setToastMsg(t); window.setTimeout(() => setToastMsg(""), 2600); };
+  const quickApprove = async (id: string) => {   // A: approve this shot's waiting keyframe, or its newest take
+    try {
+      if (pendingKf[id]) { await api.library(project.dir, "approve_keyframes", { shots: [id] }); say(`Keyframe approved for ${id}`); }
+      else { const t = latest.get(id); if (t?.state === "ready") { await api.library(project.dir, "approve", { shot: id, job: t.id }); say(`Take approved for ${id}`); } else say(`${id} has nothing new to approve`); }
+      mediaChanged();
+    } catch (e) { say(errorText(e)); }
+  };
+  useEffect(() => {   // overnight status: poll while it runs
+    let alive = true;
+    const pull = () => api.overnight<typeof night>(project.dir, "status").then((s) => alive && setNight(s)).catch(() => {});
+    pull(); const t = window.setInterval(pull, 20000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [project.dir]);   // eslint-disable-line react-hooks/exhaustive-deps
   const setFocusMode = useCallback(async (on: boolean) => {
     setFocus(on);
     try { const { getCurrentWindow } = await import("@tauri-apps/api/window"); await getCurrentWindow().setFullscreen(on); } catch { /* browser preview */ }
@@ -210,12 +229,17 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       if (e.key === "m" || e.key === "M") setMuted((m) => !m);
       if (e.key === "f" || e.key === "F") setFocusMode(!focus);
       if (e.key === "Escape" && focus) setFocusMode(false);
-      if (e.code === "ArrowLeft") seek(time - 5);
-      if (e.code === "ArrowRight") seek(time + 5);
+      const starts = shots.map((s) => s.start).sort((a, b) => a - b);
+      if (e.code === "ArrowLeft") { e.preventDefault(); if (e.shiftKey) seek(time - 5); else { const prev = [...starts].reverse().find((t) => t < time - 0.25); seek(prev ?? 0); } }
+      if (e.code === "ArrowRight") { e.preventDefault(); if (e.shiftKey) seek(time + 5); else { const next = starts.find((t) => t > time + 0.05); if (next !== undefined) seek(next); } }
+      const cur = shots.find((s) => time >= s.start && time < s.end);
+      if ((e.key === "a" || e.key === "A") && cur) { e.preventDefault(); quickApprove(cur.id); }
+      if ((e.key === "r" || e.key === "R") && cur) { e.preventDefault(); setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); }
+      if (e.key === "?") setKeysHelp((v) => !v);
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [toggle, seek, time, focus, setFocusMode]);
+  }, [toggle, seek, time, focus, setFocusMode, shots]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
   const shown = sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
@@ -279,6 +303,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
             <button className={!director ? "on" : ""} onClick={() => setDirector(false)}>Simple</button>
             <button className={director ? "on" : ""} onClick={() => setDirector(true)}>Director Mode</button>
           </div>
+          {night?.active && <button className="spend-chip route-chip" title="Stop the overnight render" onClick={async () => setNight(await api.overnight(project.dir, "stop"))}>
+            <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
           <RouteChip dir={project.dir} onOpen={() => setRouteOpen(true)} sig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
           <button className="btn" onClick={() => setAutopilot(true)} title="Song to finished video, stopping only for your decisions">Autopilot</button>
           {plan && <div className="menu-wrap">
@@ -289,6 +315,11 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                   setMediaNote(`Placed ${r.placed.length} file${r.placed.length === 1 ? "" : "s"}${r.skipped.length ? `; ${r.skipped.length} not placed (${r.skipped[0].reason})` : ""}.`); } }
                 catch (e) { setMediaNote(errorText(e)); } }}>
                 <b>Add images and clips…</b><span>One per empty shot, in order{sel?.kind === "shot" ? `, from ${sel.id}` : ""}. Free.</span></button>
+              <button role="menuitem" disabled={!night?.ready || !!night?.active} onClick={async () => { setMediaMenu(false);
+                try { const r = await api.overnight<{ keyframes_queued: number }>(project.dir, "start"); setNight(await api.overnight(project.dir, "status"));
+                  setMediaNote(`Overnight started on ComfyUI: ${r.keyframes_queued} keyframes first, then videos, then an export. Free. Leave PULSEFRAME and ComfyUI running.`); }
+                catch (e) { setMediaNote(errorText(e)); } }}>
+                <b>Render overnight on ComfyUI</b><span>{night?.ready ? "Keyframes, videos and the final cut on your own computer, while you sleep. Free." : "Needs ComfyUI with keyframe and video workflows (Settings → Find ComfyUI)."}</span></button>
               <button role="menuitem" disabled={stillable === 0} onClick={async () => { setMediaMenu(false);
                 try { const r = await api.media<{ made: string[] }>(project.dir, "stills"); mediaChanged();
                   setMediaNote(`${r.made.length} moving stills made. Export any time; render video later only where you want it.`); } catch (e) { setMediaNote(errorText(e)); } }}>
@@ -327,6 +358,9 @@ export function Studio({ project, onHome, onSettings, onReload }: {
             <button className="play-btn" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>{playing ? <I.Pause /> : <I.Play />}</button>
             <button className="icon-btn" onClick={() => seek((map?.duration ?? 0))} aria-label="To end"><I.SkipFwd size={18} /></button>
             <div className="time num">{fmtTime(time)} / {fmtTime(map?.duration ?? 0)}</div>
+            <input className="scrub" type="range" min={0} max={map?.duration ?? 0} step={0.04} value={Math.min(time, map?.duration ?? 0)}
+                   aria-label="Scrub through the video" onChange={(e) => seek(Number(e.target.value))}
+                   style={{ ["--v" as string]: `${map?.duration ? (time / map.duration) * 100 : 0}%` }} />
             <div className="volume">
               <button className="icon-btn" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"} title={muted ? "Unmute" : "Mute"}>
                 {muted || volume === 0 ? <I.Mute size={18} /> : <I.Volume size={18} />}</button>
@@ -345,6 +379,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot) => <>
                      <OwnMediaPanel dir={project.dir} shot={boardShot.get(s.id)} onChanged={mediaChanged} />
+                     <UpgradePanel dir={project.dir} shot={boardShot.get(s.id)} open={rerender === s.id} onDone={() => { setRerender(null); mediaChanged(); }} />
                      <ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} />
                      <ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} />
                      <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(project.project.aspect_ratio)} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
@@ -394,6 +429,16 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {dlOpen && <DirectionLibrarySheet dir={project.dir} onClose={() => setDlOpen(false)} onApplied={onReload} />}
       {supOpen && <SupervisorSheet dir={project.dir} onClose={() => setSupOpen(false)} onChanged={mediaChanged}
                                    onReview={(id) => { setSel({ kind: "shot", id }); setViewing(id); }} />}
+      {keysHelp && <div className="overlay" onClick={() => setKeysHelp(false)}><div className="sheet glass keys-help" onClick={(e) => e.stopPropagation()}>
+        <h2>Keyboard shortcuts</h2>
+        <dl>{[["Space", "Play / pause"], ["← →", "Previous / next shot"], ["Shift + ← →", "Back / forward 5 seconds"], ["A", "Approve this shot's new keyframe or take"],
+          ["R", "Re-render this shot (shows the price first)"], ["F", "Full screen: just the video (Esc leaves)"], ["M", "Mute"], ["Ctrl K", "Director Command"], ["?", "This list"]]
+          .map(([k, v]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}</dl>
+        <div className="sheet-actions"><button className="btn" onClick={() => setKeysHelp(false)}>Close</button></div></div></div>}
+      {toastMsg && <div className="toast glass mini" role="status">{toastMsg}</div>}
+      {night && !night.active && night.finished && night.export && (Date.now() / 1000 - night.finished < 86400) &&
+        <div className="toast glass" role="status"><div className="t">Overnight render finished</div><div className="s">{night.export.split(/[\\/]/).pop()}</div>
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}><button className="btn" onClick={() => setNight({ ...night, finished: null })}>OK</button></div></div>}
       {routeOpen && <RoutingSheet dir={project.dir} onClose={() => setRouteOpen(false)} />}
       {route && !route.online && <div className="offline-banner" role="status">Offline: cloud renders wait until you are back online. Your own media,
         moving stills, continuity, acting and export all keep working{route.brain.local ? ", and so does the local AI brain" : ""}.</div>}

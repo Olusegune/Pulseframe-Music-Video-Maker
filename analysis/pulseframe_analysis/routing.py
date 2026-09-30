@@ -58,7 +58,9 @@ def shot_price(provider: str, model: str) -> float | None:
                 return round(px / 1024 / (1000 if "1000" in unit else 1) * up, 3)
             if "minute" in unit:
                 return round(up * SHOT_SECONDS / 60, 3)
-            return round(up, 3)   # per image / video / unit
+            if unit.strip() in ("units", "unit"):   # fal's "units" differ per model: don't guess a price
+                return None
+            return round(up, 3)   # per image / per video
     except Exception:
         return None
     return None
@@ -122,6 +124,12 @@ def pick(project: dict, kind: str = "video") -> dict:
     """What 'Auto' renders with in this project's mode: {provider, model, label, free} or {provider: None, reason}."""
     from .router import FAMILIES, VERIFIED, available
     mode = settings(project)["mode"]
+    pin = ((project.get("routing") or {}).get("pins") or {}).get(kind if kind in ("image", "video") else "video")
+    if pin and mode != "local" and available(pin.get("provider", "")):
+        fam = next((f for f in FAMILIES.values() if f.get(pin["provider"]) == pin["model"]), {})
+        return {"provider": pin["provider"], "model": pin["model"], "label": fam.get("label") or pin["model"].split("/")[-1],
+                "free": False, "mode": mode, "pinned": True, "verified": bool(VERIFIED.get((pin["provider"], pin["model"]))),
+                "price_usd": shot_price(pin["provider"], pin["model"])}
     if mode == "local":
         w = _comfy_flow(kind)
         if w:
@@ -198,6 +206,23 @@ def guard(d: str, shot_ids: list[str], provider: str, model: str | None, kind: s
                          f"would add about ${need:.2f}. Nothing was sent. Raise the budget in Plan & budget, or render fewer shots.")
 
 
+def models(kind: str) -> list[dict]:
+    """Every model PULSEFRAME knows for this kind on your connected providers, cheapest first, with the real price
+    per shot (Kie: what it actually charged; fal: its price list) and whether a real render has proved it here."""
+    from .router import FAMILIES, VERIFIED, available
+    out = []
+    for fam in FAMILIES.values():
+        if fam.get("kind") != kind:
+            continue
+        for p in ("kie", "fal", "google", "openai"):
+            m = fam.get(p)
+            if m and available(p):
+                out.append({"label": fam["label"], "provider": p, "model": m, "price_usd": shot_price(p, m),
+                            "verified": bool(VERIFIED.get((p, m)))})
+    out.sort(key=lambda x: (x["price_usd"] is None, x["price_usd"] or 0, not x["verified"]))
+    return out
+
+
 def status(d: str) -> dict:
     from .budget import spent
     project = _read(os.path.join(d, "project.json"), {})
@@ -212,6 +237,7 @@ def status(d: str) -> dict:
     return {**s, "modes": [{"id": k, **v} for k, v in MODES.items()], "spent_usd": used,
             "remaining_usd": round(s["budget_usd"] - used, 2) if s["budget_usd"] else None, "online": net,
             "video": pick(project, "video"), "image": pick(project, "image"),
+            "pins": (project.get("routing") or {}).get("pins") or {},
             "brain": {"provider": brain["provider"], "local": brain["provider"] != "openai"},
             "works_offline": ["Moving stills and your own media", "Transitions, camera moves, acting micro-motion",
                               "Continuity rules", "Export"] + (["The AI brain (local model)"] if brain["provider"] != "openai" else [])
@@ -226,6 +252,19 @@ def set_(d: str, data: dict) -> dict:
         if data["mode"] not in MODES:
             raise SystemExit("Choose Cheapest, Local First, Balanced or Premium.")
         r["mode"] = data["mode"]
+    if "pin" in data:   # {"kind": "video"|"image", "provider": ..., "model": ...} or {"kind": ..., "clear": true}
+        pins = dict(r.get("pins") or {})
+        x = data["pin"] or {}
+        if x.get("kind") not in ("image", "video"):
+            raise SystemExit("Pin a video or a keyframe model.")
+        if x.get("clear"):
+            pins.pop(x["kind"], None)
+        else:
+            from .router import FAMILIES
+            if not any(f.get(x.get("provider")) == x.get("model") and f.get("kind") == x["kind"] for f in FAMILIES.values()):
+                raise SystemExit("That model isn't in PULSEFRAME's list for this kind.")
+            pins[x["kind"]] = {"provider": x["provider"], "model": x["model"]}
+        r["pins"] = pins
     if "budget_usd" in data:
         b = data["budget_usd"]
         if b in (None, "", 0):
@@ -249,7 +288,7 @@ def set_(d: str, data: dict) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-routing")
-    ap.add_argument("action", choices=["status", "set", "pick"])
+    ap.add_argument("action", choices=["status", "set", "pick", "models"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -259,6 +298,8 @@ def main(argv: list[str]) -> int:
             res = status(a.project)
         elif a.action == "set":
             res = set_(a.project, x)
+        elif a.action == "models":
+            res = {"video": models("video"), "image": models("image")}
         else:
             res = pick(_read(os.path.join(a.project, "project.json"), {}), x.get("kind", "video"))
         print(json.dumps({"event": "result", "data": res}), flush=True)

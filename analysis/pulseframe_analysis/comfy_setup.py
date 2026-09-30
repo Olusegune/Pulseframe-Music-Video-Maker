@@ -33,9 +33,22 @@ def _get(url: str, timeout: float = 2.0):
         return None
 
 
+def _desktop_ports() -> list[int]:
+    """Comfy Desktop writes the port it runs on (port-locks/port-8188.json)."""
+    roaming = os.environ.get("APPDATA", os.path.join(os.path.expanduser("~"), "AppData", "Roaming"))
+    out = []
+    for p in glob.glob(os.path.join(roaming, "Comfy Desktop", "port-locks", "port-*.json")) + \
+            glob.glob(os.path.join(roaming, "ComfyUI", "port-locks", "port-*.json")):
+        try:
+            out.append(int(os.path.basename(p)[5:-5]))
+        except ValueError:
+            pass
+    return out
+
+
 def running() -> list[dict]:
     found = []
-    for port in PORTS:
+    for port in list(dict.fromkeys(_desktop_ports() + PORTS)):
         for host in HOSTS:
             r = _get(f"http://{host}:{port}/system_stats", 1.5)
             if r is not None:
@@ -55,12 +68,21 @@ def installs() -> list[dict]:
     home = os.path.expanduser("~")
     local = os.environ.get("LOCALAPPDATA", os.path.join(home, "AppData", "Local"))
     out = []
+    pf = [os.environ.get("ProgramFiles", "C:\\Program Files"), os.environ.get("ProgramFiles(x86)", "C:\\Program Files (x86)")]
     desktop_exes = [os.path.join(local, "Programs", n, "ComfyUI.exe") for n in ("ComfyUI", "@comfyorgcomfyui-electron", "comfyui-electron")]
-    desktop_exes += ["/Applications/ComfyUI.app"]
+    desktop_exes += [os.path.join(b, "Comfy Desktop", "Comfy Desktop.exe") for b in pf + [os.path.join(local, "Programs")]]
+    desktop_exes += [os.path.join(b, "ComfyUI", "ComfyUI.exe") for b in pf]
+    desktop_exes += ["/Applications/ComfyUI.app", "/Applications/Comfy Desktop.app"]
     for exe in desktop_exes:
         if os.path.exists(exe):
             out.append({"kind": "ComfyUI Desktop", "path": exe, "start": exe})
-    roots = [home, os.path.join(home, "Documents"), os.path.join(home, "Desktop"), os.path.join(home, "Downloads"), "C:\\", "D:\\"]
+    roots = [home, os.path.join(home, "Documents"), os.path.join(home, "Desktop"), os.path.join(home, "Downloads"), "C:\\", "D:\\", "E:\\"]
+    # Stability Matrix keeps ComfyUI in <root>/Stability Matrix/Packages/ComfyUI*
+    for r in ("C:\\", "D:\\", "E:\\", home, local):
+        for p in glob.glob(os.path.join(r, "Stability Matrix", "Packages", "ComfyUI*")) + glob.glob(os.path.join(r, "StabilityMatrix", "Data", "Packages", "ComfyUI*")):
+            if os.path.isdir(p):
+                out.append({"kind": "ComfyUI (Stability Matrix)", "path": p, "start": None,
+                            "hint": "Start it from Stability Matrix, then press Find ComfyUI."})
     seen = set()
     for r in roots:
         for pat in ("ComfyUI_windows_portable*", "ComfyUI*", "*/ComfyUI_windows_portable*"):
@@ -196,14 +218,90 @@ def setup(url: str | None = None) -> dict:
     return {"url": base, "templates": [{k: v for k, v in it.items() if k != "graph"} for it in items], "workflows": comfy.workflows()}
 
 
+MODEL_FILES = {
+    "pulseframe-keyframes": [("checkpoints", "sd_xl_base_1.0.safetensors",
+                              "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors", 6.94)],
+    "pulseframe-video-wan22": [
+        ("diffusion_models", "wan2.2_ti2v_5B_fp16.safetensors",
+         "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors", 10.0),
+        ("text_encoders", "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+         "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors", 6.74),
+        ("vae", "wan2.2_vae.safetensors",
+         "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors", 1.41)],
+}
+
+
+def _folders(base: str) -> dict:
+    r = _get(base + "/internal/folder_paths", 10)
+    if r is None:
+        raise SystemExit("ComfyUI isn't answering. Start it, then try again.")
+    return r.json()
+
+
+def downloads(templates: list[str], url: str | None = None) -> dict:
+    """What would be downloaded (and where), for the price line: nothing is fetched here."""
+    from . import comfy
+    base = (url or comfy.config()["url"]).rstrip("/")
+    folders = _folders(base)
+    files = []
+    for t in templates:
+        for key, name, src, gb in MODEL_FILES.get(t, []):
+            dests = folders.get(key) or folders.get({"diffusion_models": "unet", "text_encoders": "clip"}.get(key, key)) or []
+            if not dests:
+                raise SystemExit(f"ComfyUI has no {key} folder.")
+            have = any(os.path.exists(os.path.join(p, name)) for p in dests)
+            if not have:
+                files.append({"folder": dests[0], "name": name, "url": src, "gb": gb})
+    import shutil
+    need = sum(f["gb"] for f in files)
+    free = None
+    if files:
+        probe = files[0]["folder"]
+        while probe and not os.path.exists(probe) and os.path.dirname(probe) != probe:   # the folder may not exist yet
+            probe = os.path.dirname(probe)
+        free = shutil.disk_usage(probe).free / 1e9
+    return {"files": files, "gb": round(need, 1), "free_gb": round(free, 1) if free else None}
+
+
+def download(templates: list[str], url: str | None = None) -> dict:
+    """Download the missing model files into ComfyUI's model folders (resumable), then set the workflows up."""
+    plan_ = downloads(templates, url)
+    if plan_["free_gb"] is not None and plan_["gb"] + 2 > plan_["free_gb"]:
+        raise SystemExit(f"Not enough disk space: {plan_['gb']} GB needed, {plan_['free_gb']} GB free.")
+    total = sum(f["gb"] for f in plan_["files"]) * 1e9 or 1
+    done_before = 0.0
+    for f in plan_["files"]:
+        os.makedirs(f["folder"], exist_ok=True)
+        dest = os.path.join(f["folder"], f["name"])
+        part = dest + ".pulseframe-part"
+        have = os.path.getsize(part) if os.path.exists(part) else 0
+        headers = {"Range": f"bytes={have}-"} if have else {}
+        with requests.get(f["url"], stream=True, timeout=(10, 120), headers=headers) as r:
+            if r.status_code not in (200, 206):
+                raise SystemExit(f"Download of {f['name']} failed ({r.status_code}).")
+            mode = "ab" if r.status_code == 206 else "wb"
+            got = have if mode == "ab" else 0
+            with open(part, mode) as out:
+                for chunk in r.iter_content(4 << 20):
+                    out.write(chunk)
+                    got += len(chunk)
+                    print(json.dumps({"event": "progress", "stage": f"downloading {f['name']}",
+                                      "progress": round((done_before + got) / total, 3)}), flush=True)
+        os.replace(part, dest)
+        done_before += f["gb"] * 1e9
+    return setup(url)
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-comfy-setup")
-    ap.add_argument("action", choices=["detect", "start", "setup"])
+    ap.add_argument("action", choices=["detect", "start", "setup", "downloads", "download"])
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
-        res = detect() if a.action == "detect" else start(x.get("path", "")) if a.action == "start" else setup(x.get("url"))
+        res = detect() if a.action == "detect" else start(x.get("path", "")) if a.action == "start" else \
+            downloads(x.get("templates") or [], x.get("url")) if a.action == "downloads" else \
+            download(x.get("templates") or [], x.get("url")) if a.action == "download" else setup(x.get("url"))
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

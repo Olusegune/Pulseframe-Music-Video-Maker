@@ -984,7 +984,7 @@ async fn performance(app: AppHandle, dir: String, action: String, data: Option<V
 /// Routing modes and the project budget (pulseframe_analysis.routing).
 #[tauri::command]
 async fn routing(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["status", "set", "pick"].contains(&action.as_str()) {
+    if !["status", "set", "pick", "models"].contains(&action.as_str()) {
         return Err("Unknown routing action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
@@ -997,7 +997,7 @@ async fn routing(app: AppHandle, dir: String, action: String, data: Option<Value
 /// Local Model Manager (pulseframe_analysis.localmodels): Ollama / LM Studio / ComfyUI on this computer.
 #[tauri::command]
 async fn local_models(app: AppHandle, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["status", "pull", "delete", "use"].contains(&action.as_str()) {
+    if !["status", "pull", "delete", "use", "start", "lms_get"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
@@ -1082,13 +1082,31 @@ async fn review_backlog(app: AppHandle, dir: String, run: bool) -> Result<Value,
 /// ComfyUI without the nodes (pulseframe_analysis.comfy_setup): detect | start | setup. Local only, free.
 #[tauri::command]
 async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["detect", "start", "setup"].contains(&action.as_str()) {
+    if !["detect", "start", "setup", "downloads", "download"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         run_engine_result(&app, "comfy", &["-m".into(), "pulseframe_analysis.comfy_setup".into(), action,
                                            "--data".into(), data.unwrap_or_else(|| json!({})).to_string()], &[])
     }).await.map_err(err)?
+}
+
+/// Overnight on ComfyUI (pulseframe_analysis.overnight): start | stop | status. Free: ComfyUI only.
+#[tauri::command]
+async fn overnight(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
+    if !["start", "stop", "status"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let starts = action == "start";
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app2, "overnight", &["-m".into(), "pulseframe_analysis.overnight".into(), action, d], &provider_env())
+    }).await.map_err(err)??;
+    if starts {
+        ensure_renderer(app, dir);
+    }
+    Ok(res)
 }
 
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
@@ -1554,7 +1572,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

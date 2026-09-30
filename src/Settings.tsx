@@ -81,6 +81,21 @@ function ComfyPanel() {
   const [url, setUrl] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
+  const [dl, setDl] = useState<{ gb: number; free_gb: number | null; files: { name: string; gb: number }[] } | null>(null);
+  useEffect(() => {
+    const un = api.onEngine((e) => { if (e.task === "comfy" && e.stage) setBusy(`${e.stage[0].toUpperCase()}${e.stage.slice(1)}${typeof e.progress === "number" ? ` · ${Math.round((e.progress as number) * 100)}%` : ""}`); });
+    return () => { un.then((f) => f()); };
+  }, []);
+  const planDownload = async () => {
+    const ids = (templates ?? []).filter((t) => !t.ready).map((t) => t.id);
+    try { setDl(await api.comfySetup("downloads", { templates: ids, url })); } catch (e) { setErr(errorText(e)); }
+  };
+  const runDownload = async () => {
+    const ids = (templates ?? []).filter((t) => !t.ready).map((t) => t.id);
+    setDl(null); setBusy("Starting the download…"); setErr("");
+    try { const r = await api.comfySetup<{ templates: ComfyTemplate[] }>("download", { templates: ids, url }); setTemplates(r.templates); await run("status"); }
+    catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
   const run = async (action: "status" | "comfy_config" | "comfy_add" | "comfy_remove", data: Record<string, unknown> = {}) => {
     setBusy("…"); setErr("");
     try {
@@ -132,6 +147,7 @@ function ComfyPanel() {
         <span className="dim">{busy || "Looks for a running ComfyUI (Desktop or portable) and installed copies, then sets everything up. No nodes to wire."}</span>
       </div>
       {found && !found.running.length && (found.installs.length ? <div className="comfy-installs">
+          {found.installs.some((i) => (i as { hint?: string }).hint) && <div className="dim">{(found.installs.find((i) => (i as { hint?: string }).hint) as { hint?: string }).hint}</div>}
           <div className="dim">ComfyUI is installed but not running:</div>
           {found.installs.map((i) => <div key={i.path} className="comfy-flow"><span><b>{i.kind}</b> <span className="dim">{i.path}</span></span>
             {i.start ? <button className="btn small" disabled={!!busy} onClick={() => start(i.start!)}>Start it</button> : <span className="dim">start it yourself</span>}</div>)}
@@ -142,6 +158,14 @@ function ComfyPanel() {
       {found?.running[0] && <div className="dim" style={{ marginTop: 6 }}>Found at {found.running[0].url}
         {found.running[0].device ? ` · ${found.running[0].device}` : ""}{found.running[0].vram_gb ? ` · ${found.running[0].vram_gb} GB` : ""}
         {found.running[0].version ? ` · ComfyUI ${found.running[0].version}` : ""}</div>}
+      {templates && templates.some((t) => !t.ready) && <div className="comfy-dl">
+        {!dl ? <button className="btn" disabled={!!busy} onClick={planDownload}>Download the missing models for me…</button> :
+          <div className="sup-confirm">
+            <span>Download <b>{dl.files.length} files, {dl.gb} GB</b> into ComfyUI's model folders{dl.free_gb ? ` (${dl.free_gb} GB free)` : ""}.
+              Free, from Hugging Face; can take a while. You can keep working.</span>
+            <button className="btn primary small" onClick={runDownload}>Download</button>
+            <button className="btn ghost small" onClick={() => setDl(null)}>Cancel</button></div>}
+      </div>}
       {templates && <div className="comfy-templates">{templates.map((t) => (
         <div key={t.id} className={`diag ${t.ready ? "diag-verified" : "diag-blocked"}`}>
           <div className="diag-head"><b>{t.title}</b><span className="diag-pill">{t.ready ? "Ready" : "Needs a download"}</span></div>

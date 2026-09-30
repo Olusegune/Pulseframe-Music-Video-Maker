@@ -59,3 +59,26 @@ def test_detect_nothing_running_and_start_is_restricted(monkeypatch):
     assert CS.detect()["running"] == []
     with pytest.raises(SystemExit):
         CS.start("C:/Windows/System32/cmd.exe")
+
+
+def test_downloads_plan_puts_files_in_comfys_folders(tmp_path, monkeypatch):
+    folders = {"checkpoints": [str(tmp_path / "ck")], "diffusion_models": [str(tmp_path / "dm")], "text_encoders": [str(tmp_path / "te")],
+               "vae": [str(tmp_path / "vae")]}
+    class R:
+        def json(self):
+            return folders
+    monkeypatch.setattr(CS, "_get", lambda url, timeout=2.0: R())
+    (tmp_path / "vae").mkdir()
+    (tmp_path / "vae" / "wan2.2_vae.safetensors").write_bytes(b"x")   # already there: not downloaded again
+    p = CS.downloads(["pulseframe-keyframes", "pulseframe-video-wan22"], "http://x")
+    names = {f["name"] for f in p["files"]}
+    assert names == {"sd_xl_base_1.0.safetensors", "wan2.2_ti2v_5B_fp16.safetensors", "umt5_xxl_fp8_e4m3fn_scaled.safetensors"}
+    assert p["gb"] == pytest.approx(23.7, abs=0.1)
+
+
+def test_desktop_port_lock_is_read(tmp_path, monkeypatch):
+    lock = tmp_path / "Comfy Desktop" / "port-locks"
+    lock.mkdir(parents=True)
+    (lock / "port-8765.json").write_text("{}")
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert CS._desktop_ports() == [8765]

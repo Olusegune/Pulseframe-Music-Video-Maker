@@ -22,6 +22,17 @@ FAMILIES: dict[str, dict] = {
                   "fal": "openai/gpt-image-2.5/flare/edit", "kie": "gpt/gpt-image-2-5-flare-image-to-image"},
     "gpt-image-sunburst": {"label": "GPT Image 2.5 Sunburst", "kind": "image", "openai": "gpt-image-2.5-sunburst",
                            "fal": "openai/gpt-image-2.5/sunburst/edit", "kie": "gpt/gpt-image-2-5-sunburst-image-to-image"},
+    # budget models (priced from fal's list and Kie's real charges, Sept 2026)
+    "vidu-turbo": {"label": "Vidu Q3 Turbo", "kind": "video", "fal": "fal-ai/vidu/q3/image-to-video/turbo"},
+    "pixverse": {"label": "PixVerse 5.5", "kind": "video", "fal": "fal-ai/pixverse/v5.5/image-to-video", "kie": "pixverse/image-to-video"},
+    "wan-turbo": {"label": "Wan 2.2 Turbo", "kind": "video", "fal": "fal-ai/wan/v2.2-a14b/image-to-video/turbo",
+                  "kie": "wan/2-2-a14b-image-to-video-turbo"},
+    "hailuo-fast": {"label": "Hailuo 02 Fast", "kind": "video", "fal": "fal-ai/minimax/hailuo-02-fast/image-to-video",
+                    "kie": "hailuo/02-image-to-video-standard"},
+    "flux-klein": {"label": "FLUX.2 Klein", "kind": "image", "fal": "fal-ai/flux-2/klein/4b/edit"},
+    "seedream-flash": {"label": "Seedream 5 Flash", "kind": "image", "fal": "bytedance/seedream/v5/flash/edit"},
+    "seedream": {"label": "Seedream 4.5", "kind": "image", "fal": "fal-ai/bytedance/seedream/v4.5/edit", "kie": "seedream/4-5-edit"},
+    "qwen-edit": {"label": "Qwen Image Edit", "kind": "image", "fal": "fal-ai/qwen-image-edit-2511", "kie": "qwen2/image-edit"},
     "nano-banana": {"label": "Nano Banana", "kind": "image", "fal": "fal-ai/nano-banana/edit", "kie": "google/nano-banana-edit",
                     "google": "gemini-3.1-flash-image"},
 }
@@ -31,6 +42,8 @@ ALIASES = {
     "gpt image": "gpt-image", "gpt-image": "gpt-image", "openai image": "gpt-image", "flare": "gpt-image",
     "sunburst": "gpt-image-sunburst", "gpt image sunburst": "gpt-image-sunburst",
     "nano banana": "nano-banana", "nanobanana": "nano-banana", "gemini image": "nano-banana",
+    "vidu": "vidu-turbo", "pixverse": "pixverse", "wan turbo": "wan-turbo", "wan 2.2": "wan-turbo", "hailuo fast": "hailuo-fast",
+    "flux": "flux-klein", "klein": "flux-klein", "seedream flash": "seedream-flash", "seedream": "seedream", "qwen": "qwen-edit",
 }
 # Real end-to-end renders (not mocks). Update only after a live test.
 VERIFIED = {  # where the real render happened
@@ -50,6 +63,17 @@ VERIFIED = {  # where the real render happened
     ("fal", "openai/gpt-image-2.5/flare/edit"): "QA keyframe, shot S05-01",
     ("kie", "gpt/gpt-image-2-5-flare-image-to-image"): "QA keyframe, shot S05-01",
     ("kie", "wan/3-0-video"): "Exit Plan takes",
+    # budget models, one real test render each on Exit Plan S04-02 (30 Sep 2026)
+    ("fal", "fal-ai/flux-2/klein/4b/edit"): "model test S04-02",
+    ("fal", "bytedance/seedream/v5/flash/edit"): "model test S04-02",
+    ("kie", "seedream/4-5-edit"): "model test S04-02 (6.5 credits)",
+    ("fal", "fal-ai/qwen-image-edit-2511"): "model test S04-02",
+    ("fal", "fal-ai/vidu/q3/image-to-video/turbo"): "model test S04-02",
+    ("fal", "fal-ai/wan/v2.2-a14b/image-to-video/turbo"): "model test S04-02",
+    ("fal", "fal-ai/minimax/hailuo-02-fast/image-to-video"): "model test S04-02",
+    ("kie", "hailuo/02-image-to-video-standard"): "model test S04-02 (30 credits)",
+    ("kie", "qwen2/image-edit"): "model test S04-02 (5.6 credits)",
+    ("kie", "pixverse/image-to-video"): "model test S04-02 (28.8 credits)",
 }
 PROVIDER_ORDER = ["fal", "kie", "google", "openai", "comfyui"]
 PROVIDER_NAMES = {"fal": "fal.ai", "kie": "Kie.ai", "google": "Google", "openai": "OpenAI", "comfyui": "ComfyUI"}

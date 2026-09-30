@@ -853,6 +853,7 @@ function ReviewStage({ dir, ob, onEdit, onStart, onError }: {
             <span className="dim">{[choreo.files.length && `${choreo.files.length} file(s)`, choreo.sections.length && `${choreo.sections.length} section cue(s)`, choreo.notes && "notes"].filter(Boolean).join(" · ") || "Style only"}</span></>
             : <span className="dim">None: acting and performance led.</span>}
         </ReviewCard>
+        <RenderChoice dir={dir} />
         <ReviewCard title="Project settings">
           <b>{p.project.aspect_ratio ?? "16:9"} · {p.project.quality ?? "standard"} quality</b>
           <span className="dim">Look: {typeof p.project.look === "object" ? (p.project.look.style === "auto" ? "Auto, matches your references" : p.project.look.style) : "Auto"} · change in the Studio</span>
@@ -876,5 +877,43 @@ function ReviewCard({ title, required, note, onEdit, children }: { title: string
         {onEdit && <button className="link" onClick={onEdit}>Edit</button>}</div>
       <div className="wiz-rcard-body">{children}</div>
     </section>
+  );
+}
+
+/** Review step: where the renders happen, starting with "free on my computer" (ComfyUI). */
+function RenderChoice({ dir }: { dir: string }) {
+  const [mode, setMode] = useState<string>("");
+  const [comfy, setComfy] = useState<"unknown" | "looking" | "ready" | "partial" | "missing">("unknown");
+  const [note, setNote] = useState("");
+  useEffect(() => { api.routing<{ mode: string; chosen: boolean }>(dir, "status").then((r) => setMode(r.chosen ? r.mode : "")).catch(() => {}); }, [dir]);
+  const set = async (m: string) => { setMode(m); await api.routing(dir, "set", { mode: m }).catch(() => {}); if (m === "local" && comfy === "unknown") find(); };
+  const find = async () => {
+    setComfy("looking"); setNote("");
+    try {
+      const f = await api.comfySetup<{ running: { url: string }[]; installs: { kind: string }[] }>("detect");
+      if (!f.running.length) { setComfy("missing"); setNote(f.installs.length ? `${f.installs[0].kind} is installed but not running: start it, then look again.` : "ComfyUI isn't on this computer. It's free from comfy.org (ComfyUI Desktop)."); return; }
+      const r = await api.comfySetup<{ templates: { kind: string; ready: boolean; missing: string[] }[] }>("setup", { url: f.running[0].url });
+      const ok = r.templates.filter((t) => t.ready).length;
+      setComfy(ok === r.templates.length ? "ready" : "partial");
+      setNote(ok === r.templates.length ? "Found and set up: keyframes and video render free on this computer." :
+        `Found. Still to download in ComfyUI: ${r.templates.filter((t) => !t.ready).flatMap((t) => t.missing).join("; ")}`);
+    } catch { setComfy("missing"); setNote("Couldn't check for ComfyUI."); }
+  };
+  const OPTS = [
+    { id: "local", label: "Free on my computer", sub: "ComfyUI on your graphics card. No bills; slower, softer video." },
+    { id: "cheapest", label: "Cheapest cloud", sub: "Lowest real price per shot (often cents)." },
+    { id: "balanced", label: "Balanced", sub: "Good quality at a modest price." },
+    { id: "premium", label: "Premium", sub: "The best models. Costs the most." },
+  ];
+  return (
+    <div className="wiz-card wiz-render-choice">
+      <div className="wiz-label">How it renders</div>
+      <div className="wrc-grid">{OPTS.map((o) => (
+        <button key={o.id} className={`wrc ${mode === o.id ? "on" : ""}`} onClick={() => set(o.id)}><b>{o.label}</b><span>{o.sub}</span></button>))}</div>
+      {mode === "local" && <div className="wrc-note">
+        {comfy === "looking" ? "Looking for ComfyUI…" : note || "PULSEFRAME will look for ComfyUI on this computer."}
+        {comfy !== "looking" && comfy !== "ready" && <button className="link" onClick={find}> Look again</button>}</div>}
+      <span className="dim">You can change this any time in the Studio (Plan & budget). Nothing is billed until you confirm a price.</span>
+    </div>
   );
 }

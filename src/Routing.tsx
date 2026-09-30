@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type EngineEvent } from "./api";
 import * as I from "./icons";
 
-export type Pick = { provider: string | null; model?: string; label?: string; free: boolean; mode: string; reason?: string; verified?: boolean; price_usd?: number | null };
+export type Pick = { provider: string | null; model?: string; label?: string; free: boolean; mode: string; reason?: string; verified?: boolean; price_usd?: number | null; pinned?: boolean };
+type ModelRow = { label: string; provider: string; model: string; price_usd: number | null; verified: boolean };
 export type RouteStatus = { mode: "cheapest" | "local" | "balanced" | "premium"; budget_usd: number | null; chosen: boolean; spent_usd: number;
   remaining_usd: number | null; online: boolean; modes: { id: string; label: string; blurb: string }[];
   video: Pick; image: Pick; brain: { provider: string; local: boolean }; works_offline: string[] };
@@ -55,6 +56,7 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
           <span className="k">Keyframes render with</span><span>{pickText(route.image)}</span>
           <span className="k">AI brain</span><span>{route.brain.local ? "A local model on this computer (free)" : "OpenAI (small cost per plan or check)"}</span>
         </div>
+        <ModelPicker dir={dir} route={route} onChanged={reloadRoute} />
         <h3 className="perf-h">Project budget</h3>
         <div className="wiz-row route-budget">
           <span>$</span>
@@ -92,7 +94,7 @@ export function RouteChip({ dir, onOpen, sig }: { dir: string; onOpen: () => voi
 }
 
 /** Settings: models on this computer. Download and remove Ollama models, choose what plans and what sees. */
-type LocalStatus = { ollama: { running: boolean; models: { name: string; size_gb: number; vision: boolean; params?: string }[] };
+type LocalStatus = { installed?: { ollama: string | null; lmstudio: string | null; lms: string | null }; ollama: { running: boolean; models: { name: string; size_gb: number; vision: boolean; params?: string }[] };
   lmstudio: { running: boolean; models: { name: string; vision: boolean }[] }; comfyui: { connected: boolean; device?: string; workflows: { title: string; kind: string }[] };
   brain: { provider: string; model: string; vision_model: string }; recommended: { name: string; role: string; size_gb: number; why: string; installed: boolean }[] };
 
@@ -107,7 +109,7 @@ export function LocalModelsPanel() {
     const un = api.onEngine((e: EngineEvent) => { if (e.task === "localmodels" && e.stage) setBusy(`${e.stage[0].toUpperCase()}${e.stage.slice(1)}${typeof e.progress === "number" ? ` ${Math.round(e.progress * 100)}%` : ""}`); });
     return () => { un.then((f) => f()); };
   }, []);
-  const act = async (action: "pull" | "delete" | "use", data: Record<string, unknown>, label: string) => {
+  const act = async (action: "pull" | "delete" | "use" | "start" | "lms_get", data: Record<string, unknown>, label: string) => {
     setBusy(label); setErr("");
     try { setS(await api.localModels<LocalStatus>(action, data)); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
@@ -120,7 +122,9 @@ export function LocalModelsPanel() {
       <div className="lm-grid">
         <div className={`diag ${s.ollama.running ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>Ollama</b>
           <span className="diag-pill">{s.ollama.running ? `${s.ollama.models.length} models` : "Not running"}</span></div>
-          {!s.ollama.running && <div className="dim">Install from ollama.com and open it; then models can be downloaded here.</div>}
+          {!s.ollama.running && (s.installed?.ollama
+            ? <div className="lm-row"><span className="dim">Installed but not running.</span><button className="btn small" disabled={!!busy} onClick={() => act("start", { which: "ollama" }, "Starting Ollama…")}>Start Ollama</button></div>
+            : <div className="dim">Install from ollama.com (free), then models can be downloaded here.</div>)}
           {s.ollama.models.map((m) => <div key={m.name} className="lm-row"><span><b>{m.name}</b> <span className="dim">{m.size_gb} GB{m.vision ? " · sees images" : ""}</span>
             {role(m.name) && <span className="chip">{role(m.name)}</span>}</span>
             <span className="lm-actions">
@@ -130,9 +134,13 @@ export function LocalModelsPanel() {
         </div>
         <div className={`diag ${s.lmstudio.running ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>LM Studio</b>
           <span className="diag-pill">{s.lmstudio.running ? `${s.lmstudio.models.length} loaded` : "Server off"}</span></div>
-          {s.lmstudio.models.map((m) => <div key={m.name} className="lm-row"><span><b>{m.name}</b>{m.vision ? <span className="dim"> · sees images</span> : null}</span>
+          {s.lmstudio.models.filter((m) => !/embed/i.test(m.name)).map((m) => <div key={m.name} className="lm-row"><span><b>{m.name}</b>{m.vision ? <span className="dim"> · sees images</span> : null}</span>
             <button className="btn ghost small" disabled={!!busy} onClick={() => act("use", { name: m.name, role: m.vision ? "both" : "planning", server: "lmstudio" }, "Saving…")}>Use</button></div>)}
-          {!s.lmstudio.running && <div className="dim">Download models in LM Studio, then turn on its local server (Developer tab).</div>}
+          {!s.lmstudio.running && (s.installed?.lmstudio || s.installed?.lms
+            ? <div className="lm-row"><span className="dim">Installed; its local server is off.</span><button className="btn small" disabled={!!busy} onClick={() => act("start", { which: "lmstudio" }, "Starting LM Studio's server…")}>Start the server</button></div>
+            : <div className="dim">Install from lmstudio.ai (free).</div>)}
+          {s.installed?.lms && <div className="lm-row"><span className="dim">qwen2.5-vl-7b-instruct · 6 GB · plans and sees</span>
+            <button className="btn small ghost" disabled={!!busy} onClick={() => act("lms_get", { name: "qwen2.5-vl-7b-instruct" }, "LM Studio is downloading qwen2.5-vl-7b-instruct (about 6 GB)…")}>Download into LM Studio</button></div>}
         </div>
         <div className={`diag ${s.comfyui.connected ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>ComfyUI</b>
           <span className="diag-pill">{s.comfyui.connected ? s.comfyui.device ?? "Connected" : "Not running"}</span></div>
@@ -150,5 +158,42 @@ export function LocalModelsPanel() {
       {busy && <div className="dim" style={{ marginTop: 6 }}><span className="spin sm" /> {busy}</div>}
       {err && <div className="error-text">{err}</div>}
     </div>
+  );
+}
+
+/** Every model on your providers with its real price per shot; pin one to use it whatever the mode. */
+function ModelPicker({ dir, route, onChanged }: { dir: string; route: RouteStatus; onChanged: () => Promise<void> }) {
+  const [m, setM] = useState<{ video: ModelRow[]; image: ModelRow[] } | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.routing<{ video: ModelRow[]; image: ModelRow[] }>(dir, "models").then(setM).catch(() => {}); }, [dir]);
+  const pin = async (kind: "video" | "image", row: ModelRow | null) => {
+    setErr("");
+    try { await api.routing(dir, "set", { pin: row ? { kind, provider: row.provider, model: row.model } : { kind, clear: true } }); await onChanged(); }
+    catch (e) { setErr(errorText(e)); }
+  };
+  if (!m || route.mode === "local") return null;
+  const section = (kind: "video" | "image", rows: ModelRow[]) => {
+    const cur = kind === "video" ? route.video : route.image;
+    return (
+      <div className="mp-col">
+        <div className="mp-head"><b>{kind === "video" ? "Video models" : "Keyframe models"}</b>
+          {cur.pinned ? <button className="link" onClick={() => pin(kind, null)}>Back to the mode's choice</button> : <span className="dim">using the mode's choice</span>}</div>
+        <div className="mp-list">{rows.map((r) => {
+          const on = cur.provider === r.provider && cur.model === r.model;
+          return (
+            <button key={r.provider + r.model} className={`mp-row ${on ? "on" : ""}`} onClick={() => pin(kind, r)} title={r.model}>
+              <span className="mp-name">{r.label} <span className="dim">· {r.provider}</span></span>
+              <span className="mp-price">{r.price_usd != null ? `$${r.price_usd.toFixed(r.price_usd < 0.1 ? 3 : 2)}` : "price after first render"}</span>
+              <span className={`mp-tag ${r.verified ? "ok" : ""}`}>{r.verified ? "proven" : "untested"}</span>
+            </button>);
+        })}</div>
+      </div>);
+  };
+  return (
+    <>
+      <h3 className="perf-h">Models <span className="dim" style={{ textTransform: "none", letterSpacing: 0 }}>price per {""}5-second shot or still · click to use it in this project</span></h3>
+      <div className="mp-grid">{section("video", m.video)}{section("image", m.image)}</div>
+      {err && <div className="error-text">{err}</div>}
+    </>
   );
 }

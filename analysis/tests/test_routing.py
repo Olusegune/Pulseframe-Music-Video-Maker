@@ -1,4 +1,5 @@
 import json
+import os
 
 import pytest
 
@@ -108,3 +109,34 @@ def test_shot_price_units(monkeypatch):
     assert routing.shot_price("kie", "m") == 0.15
     monkeypatch.setattr(render, "_fal_price", lambda m: {"unit": "seconds", "unit_price": 0.05})
     assert routing.shot_price("fal", "x") == 0.25
+
+
+def test_pinned_model_wins_over_mode_but_not_local(tmp_path, monkeypatch):
+    monkeypatch.setenv("KIE_KEY", "k")
+    monkeypatch.setattr(routing, "shot_price", lambda p, m: 0.1)
+    proj = {"routing": {"mode": "premium", "pins": {"video": {"provider": "kie", "model": "hailuo/2-3-image-to-video-standard"}}}}
+    v = routing.pick(proj, "video")
+    assert v["pinned"] and v["model"] == "hailuo/2-3-image-to-video-standard"
+    proj["routing"]["mode"] = "local"
+    monkeypatch.setattr(routing, "_comfy_flow", lambda k: None)
+    assert routing.pick(proj, "video")["provider"] is None
+
+
+def test_set_pin_validates_and_clears(tmp_path, monkeypatch):
+    d = _proj(tmp_path)
+    monkeypatch.setattr(routing, "online", lambda timeout=2.0: True)
+    routing.set_(d, {"pin": {"kind": "video", "provider": "kie", "model": "wan/3-0-video"}})
+    assert json.load(open(os.path.join(d, "project.json")))["routing"]["pins"]["video"]["model"] == "wan/3-0-video"
+    with pytest.raises(SystemExit):
+        routing.set_(d, {"pin": {"kind": "video", "provider": "kie", "model": "made-up"}})
+    routing.set_(d, {"pin": {"kind": "video", "clear": True}})
+    assert json.load(open(os.path.join(d, "project.json")))["routing"]["pins"] == {}
+
+
+def test_models_list_sorted_by_price(monkeypatch):
+    monkeypatch.setenv("FAL_KEY", "k")
+    monkeypatch.delenv("KIE_KEY", raising=False)
+    prices = {"fal-ai/vidu/q3/image-to-video/turbo": 0.04, "fal-ai/pixverse/v5.5/image-to-video": 0.05}
+    monkeypatch.setattr(routing, "shot_price", lambda p, m: prices.get(m, 0.9))
+    rows = routing.models("video")
+    assert rows[0]["model"] == "fal-ai/vidu/q3/image-to-video/turbo" and all(r["provider"] == "fal" for r in rows)
