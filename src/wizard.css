@@ -486,3 +486,10 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .studio.focus .viewer { max-width: none; border-radius: 0; }
 .focus-exit { position: fixed; top: 14px; right: 14px; z-index: 70; opacity: 0; transition: opacity 200ms; }
 .studio.focus:hover .focus-exit { opacity: 1; }
+
+/* ComfyUI setup */
+.comfy-find { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.comfy-none { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.04); font-size: 13px; line-height: 1.5; }
+.comfy-installs, .comfy-templates { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.comfy-advanced { margin-top: 10px; font-size: 13px; }
+.comfy-advanced summary { cursor: pointer; color: var(--mist); }

@@ -1,0 +1,218 @@
+"""ComfyUI without the nodes: find it, start it, and install ready-made PULSEFRAME workflows.
+
+detect()   finds a running ComfyUI on the usual ports (8188 classic/portable, 8000 ComfyUI Desktop, ...) and, if none
+           is running, installed copies it could start (ComfyUI Desktop, the portable build, common folders).
+start()    launches an installed copy.
+setup()    reads what the running ComfyUI has (nodes and model files) and writes ready-made workflows for it:
+             - Keyframes: text-to-image with any image checkpoint (SDXL, SD 1.5, ...)
+             - Video: Wan 2.2 5B image-to-video (starts from the approved keyframe; runs on ordinary GPUs)
+           Each template says exactly which model file is missing when it can't be installed yet.
+
+  python -m pulseframe_analysis.comfy_setup <detect|start|setup> --data '{...}'
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import subprocess
+import sys
+
+import requests
+
+PORTS = [8188, 8000, 8189, 8288, 8001]
+HOSTS = ["127.0.0.1", "localhost"]
+
+
+def _get(url: str, timeout: float = 2.0):
+    try:
+        r = requests.get(url, timeout=timeout)
+        return r if r.status_code == 200 else None
+    except requests.RequestException:
+        return None
+
+
+def running() -> list[dict]:
+    found = []
+    for port in PORTS:
+        for host in HOSTS:
+            r = _get(f"http://{host}:{port}/system_stats", 1.5)
+            if r is not None:
+                try:
+                    s = r.json()
+                except ValueError:
+                    continue
+                dev = (s.get("devices") or [{}])[0]
+                found.append({"url": f"http://{host}:{port}", "version": (s.get("system") or {}).get("comfyui_version"),
+                              "device": dev.get("name"), "vram_gb": round((dev.get("vram_total") or 0) / 1e9, 1)})
+                break
+    return found
+
+
+def installs() -> list[dict]:
+    """Installed ComfyUI copies we know how to start (nothing is run here)."""
+    home = os.path.expanduser("~")
+    local = os.environ.get("LOCALAPPDATA", os.path.join(home, "AppData", "Local"))
+    out = []
+    desktop_exes = [os.path.join(local, "Programs", n, "ComfyUI.exe") for n in ("ComfyUI", "@comfyorgcomfyui-electron", "comfyui-electron")]
+    desktop_exes += ["/Applications/ComfyUI.app"]
+    for exe in desktop_exes:
+        if os.path.exists(exe):
+            out.append({"kind": "ComfyUI Desktop", "path": exe, "start": exe})
+    roots = [home, os.path.join(home, "Documents"), os.path.join(home, "Desktop"), os.path.join(home, "Downloads"), "C:\\", "D:\\"]
+    seen = set()
+    for r in roots:
+        for pat in ("ComfyUI_windows_portable*", "ComfyUI*", "*/ComfyUI_windows_portable*"):
+            for p in glob.glob(os.path.join(r, pat)):
+                if not os.path.isdir(p) or p.lower() in seen:
+                    continue
+                seen.add(p.lower())
+                bat = next((b for b in ("run_nvidia_gpu.bat", "run_cpu.bat") if os.path.exists(os.path.join(p, b))), None)
+                if bat:
+                    out.append({"kind": "ComfyUI portable", "path": p, "start": os.path.join(p, bat)})
+                elif os.path.exists(os.path.join(p, "main.py")) and os.path.isdir(os.path.join(p, "comfy")):
+                    out.append({"kind": "ComfyUI (from source)", "path": p, "start": None})
+    return out
+
+
+def detect() -> dict:
+    from . import comfy
+    run = running()
+    if run:
+        comfy.set_config(url=run[0]["url"])   # remember where it is
+    return {"running": run, "installs": [] if run else installs(), "configured_url": comfy.config()["url"]}
+
+
+def start(path: str) -> dict:
+    """Start an installed copy (the user pressed the button). Returns immediately; call detect() again in a moment."""
+    ok = {i["start"] for i in installs() if i["start"]}
+    if path not in ok:
+        raise SystemExit("That isn't a ComfyUI copy PULSEFRAME found on this computer.")
+    if path.endswith(".app"):
+        subprocess.Popen(["open", path])
+    elif path.lower().endswith(".bat"):
+        subprocess.Popen(["cmd", "/c", "start", "", path], cwd=os.path.dirname(path), creationflags=0x08000000)
+    else:
+        subprocess.Popen([path], cwd=os.path.dirname(path), creationflags=0x00000008 if sys.platform == "win32" else 0)
+    return {"started": path}
+
+
+# ---------------------------------------------------------------- ready-made workflows
+
+def _options(info: dict, node: str, field: str) -> list[str]:
+    try:
+        spec = info[node]["input"]["required"][field][0]
+        return list(spec) if isinstance(spec, list) else []
+    except (KeyError, IndexError, TypeError):
+        return []
+
+
+def _pick(options: list[str], *needles: str) -> str | None:
+    low = [(o, o.lower()) for o in options]
+    for n in needles:
+        hit = next((o for o, l in low if n in l), None)
+        if hit:
+            return hit
+    return None
+
+
+def still_template(ckpt: str) -> dict:
+    return {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "{{prompt}}", "clip": ["1", 1]}},
+        "3": {"class_type": "CLIPTextEncode", "inputs": {"text": "{{negative}}", "clip": ["1", 1]}},
+        "4": {"class_type": "EmptyLatentImage", "inputs": {"width": "{{width}}", "height": "{{height}}", "batch_size": 1}},
+        "5": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0],
+                                                    "seed": "{{seed}}", "steps": 28, "cfg": 6.0, "sampler_name": "dpmpp_2m",
+                                                    "scheduler": "karras", "denoise": 1.0}},
+        "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+        "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "pulseframe_still"}},
+    }
+
+
+def wan22_template(unet: str, clip: str, vae: str) -> dict:
+    """Wan 2.2 TI2V 5B, image-to-video from the approved keyframe (the layout of ComfyUI's own template)."""
+    return {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": clip, "type": "wan", "device": "default"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": vae}},
+        "4": {"class_type": "LoadImage", "inputs": {"image": "{{image}}"}},
+        "5": {"class_type": "CLIPTextEncode", "inputs": {"text": "{{prompt}}", "clip": ["2", 0]}},
+        "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "{{negative}}", "clip": ["2", 0]}},
+        "7": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
+        "8": {"class_type": "Wan22ImageToVideoLatent", "inputs": {"vae": ["3", 0], "start_image": ["4", 0], "width": "{{width}}",
+                                                                   "height": "{{height}}", "length": "{{frames}}", "batch_size": 1}},
+        "9": {"class_type": "KSampler", "inputs": {"model": ["7", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["8", 0],
+                                                    "seed": "{{seed}}", "steps": 20, "cfg": 5.0, "sampler_name": "uni_pc",
+                                                    "scheduler": "simple", "denoise": 1.0}},
+        "10": {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["3", 0]}},
+        "11": {"class_type": "CreateVideo", "inputs": {"images": ["10", 0], "fps": "{{fps}}"}},
+        "12": {"class_type": "SaveVideo", "inputs": {"video": ["11", 0], "filename_prefix": "pulseframe_take", "format": "mp4", "codec": "h264"}},
+    }
+
+
+WAN_FILES = {"unet": "wan2.2_ti2v_5B_fp16.safetensors (diffusion_models)", "clip": "umt5_xxl_fp8_e4m3fn_scaled.safetensors (text_encoders)",
+             "vae": "wan2.2_vae.safetensors (vae)"}
+
+
+def plan(info: dict) -> list[dict]:
+    """What ready-made workflows this ComfyUI can run, from its node list and model files. Pure: no network."""
+    out = []
+    ckpts = _options(info, "CheckpointLoaderSimple", "ckpt_name")
+    ck = _pick(ckpts, "xl", "juggernaut", "realvis", "dreamshaper", "sd_xl", "v1-5", "") if ckpts else None
+    out.append({"id": "pulseframe-keyframes", "title": "PULSEFRAME keyframes (image)", "kind": "image",
+                "ready": bool(ck), "uses": ck, "graph": still_template(ck) if ck else None,
+                "missing": [] if ck else ["any image checkpoint in models/checkpoints (for example an SDXL model)"]})
+    needs_nodes = [n for n in ("UNETLoader", "CLIPLoader", "VAELoader", "Wan22ImageToVideoLatent", "CreateVideo", "SaveVideo", "ModelSamplingSD3")
+                   if n not in info]
+    unets, clips, vaes = (_options(info, "UNETLoader", "unet_name"), _options(info, "CLIPLoader", "clip_name"), _options(info, "VAELoader", "vae_name"))
+    u, c, v = _pick(unets, "ti2v_5b", "wan2.2_ti2v", "ti2v"), _pick(clips, "umt5"), _pick(vaes, "wan2.2_vae", "wan2_2_vae")
+    missing = []
+    if needs_nodes:
+        missing.append("a newer ComfyUI (update it: missing " + ", ".join(needs_nodes) + ")")
+    for key, have in (("unet", u), ("clip", c), ("vae", v)):
+        if not have:
+            missing.append(WAN_FILES[key])
+    ready = not missing
+    out.append({"id": "pulseframe-video-wan22", "title": "PULSEFRAME video (Wan 2.2 5B, from the keyframe)", "kind": "video",
+                "ready": ready, "uses": ", ".join(x for x in (u, c, v) if x), "graph": wan22_template(u, c, v) if ready else None,
+                "missing": missing})
+    return out
+
+
+def setup(url: str | None = None) -> dict:
+    from . import comfy
+    base = (url or comfy.config()["url"]).rstrip("/")
+    r = _get(base + "/object_info", 30)
+    if r is None:
+        raise SystemExit(f"ComfyUI isn't answering at {base}. Start it, then press Find ComfyUI.")
+    items = plan(r.json())
+    os.makedirs(comfy.FLOWS, exist_ok=True)
+    for it in items:
+        if it["ready"]:
+            with open(os.path.join(comfy.FLOWS, it["id"] + ".json"), "w", encoding="utf-8") as f:
+                json.dump(it["graph"], f, indent=1)
+    return {"url": base, "templates": [{k: v for k, v in it.items() if k != "graph"} for it in items], "workflows": comfy.workflows()}
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="pulseframe-comfy-setup")
+    ap.add_argument("action", choices=["detect", "start", "setup"])
+    ap.add_argument("--data", default="{}")
+    a = ap.parse_args(argv)
+    x = json.loads(a.data)
+    try:
+        res = detect() if a.action == "detect" else start(x.get("path", "")) if a.action == "start" else setup(x.get("url"))
+        print(json.dumps({"event": "result", "data": res}), flush=True)
+        return 0
+    except SystemExit as e:
+        print(json.dumps({"event": "error", "message": str(e)}), flush=True)
+        return 1
+    except Exception as e:
+        print(json.dumps({"event": "error", "message": f"{type(e).__name__}: {e}"}), flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

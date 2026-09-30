@@ -70,20 +70,52 @@ export function Settings({ onClose }: { onClose: () => void }) {
 }
 
 /** Local rendering with your own ComfyUI workflows: no key, no per-render charge. */
+type ComfyFound = { running: { url: string; version?: string; device?: string; vram_gb?: number }[];
+  installs: { kind: string; path: string; start: string | null }[]; configured_url: string };
+type ComfyTemplate = { id: string; title: string; kind: string; ready: boolean; uses?: string; missing: string[] };
+
 function ComfyPanel() {
   const [c, setC] = useState<ProviderStatus["comfyui"] | null>(null);
+  const [found, setFound] = useState<ComfyFound | null>(null);
+  const [templates, setTemplates] = useState<ComfyTemplate[] | null>(null);
   const [url, setUrl] = useState("");
   const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const run = async (action: "status" | "comfy_config" | "comfy_add" | "comfy_remove", data: Record<string, unknown> = {}) => {
-    setBusy(true); setErr("");
+    setBusy("…"); setErr("");
     try {
       const r = await api.providers(action, data);
       const next = "providers" in r ? r.comfyui : r;
       setC(next); setUrl((u) => u || next.url);
-    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   useEffect(() => { run("status"); }, []);
+  const find = async () => {
+    setBusy("Looking for ComfyUI on this computer…"); setErr("");
+    try {
+      const f = await api.comfySetup<ComfyFound>("detect");
+      setFound(f);
+      if (f.running.length) {
+        setUrl(f.running[0].url);
+        setBusy("Setting up ready-made workflows…");
+        const r = await api.comfySetup<{ templates: ComfyTemplate[] }>("setup", { url: f.running[0].url });
+        setTemplates(r.templates);
+      }
+      await run("status");
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  const start = async (path: string) => {
+    setBusy("Starting ComfyUI… (the first start can take a minute)"); setErr("");
+    try {
+      await api.comfySetup("start", { path });
+      for (let i = 0; i < 24; i++) {   // wait up to two minutes for it to answer
+        await new Promise((r) => setTimeout(r, 5000));
+        const f = await api.comfySetup<ComfyFound>("detect");
+        if (f.running.length) { setBusy(""); await find(); return; }
+      }
+      setErr("ComfyUI didn't answer yet. When its window says it's ready, press Find ComfyUI.");
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
   const add = async () => {
     const f = await open({ filters: [{ name: "ComfyUI workflow (API format)", extensions: ["json"] }] });
     if (typeof f === "string") run("comfy_add", { path: f });
@@ -91,27 +123,50 @@ function ComfyPanel() {
   return (
     <div className="field comfy-panel">
       <label style={{ display: "flex", justifyContent: "space-between" }}>
-        <span>ComfyUI <span className="opt">Render on your own GPU with your own workflows · no charge</span></span>
+        <span>ComfyUI <span className="opt">Free renders on your own graphics card</span></span>
         {c?.connected ? <span className="status-ok"><Check size={14} /> Running{c.device ? ` · ${c.device}` : ""}</span> :
           <span className="status-missing">{c ? "Not running" : "Checking…"}</span>}
       </label>
-      <div className="key-row">
-        <input className="text-input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://127.0.0.1:8188" spellCheck={false} />
-        <button className="btn" disabled={busy} onClick={() => run("comfy_config", { url })}>{busy ? "Checking…" : "Connect"}</button>
+      <div className="comfy-find">
+        <button className="btn primary" onClick={find} disabled={!!busy}>{c?.connected ? "Check ComfyUI and update workflows" : "Find ComfyUI"}</button>
+        <span className="dim">{busy || "Looks for a running ComfyUI (Desktop or portable) and installed copies, then sets everything up. No nodes to wire."}</span>
       </div>
-      {c && !c.connected && <div className="dim" style={{ marginTop: 4 }}>Start ComfyUI, then click Connect.</div>}
-      <div className="comfy-flows">
-        {c?.workflows.map((w) => (
-          <div key={w.model} className="comfy-flow">
-            <span><b>{w.title}</b> <span className="dim">· {w.kind} · {w.placeholders.length ? w.placeholders.map((p) => `{{${p}}}`).join(" ") : "auto-wired"}</span></span>
-            <button className="btn ghost small" onClick={() => run("comfy_remove", { model: w.model })}>Remove</button>
-          </div>
-        ))}
-        <button className="btn small" onClick={add}>Add workflow…</button>
-        <p className="dim" style={{ marginTop: 6 }}>In ComfyUI, export your workflow with <b>Export (API)</b>. Type <code>{"{{prompt}}"}</code>,{" "}
-          <code>{"{{image}}"}</code>, <code>{"{{seed}}"}</code>, <code>{"{{width}}"}</code>, <code>{"{{height}}"}</code> or <code>{"{{frames}}"}</code> into
-          any field you want PULSEFRAME to fill. Without them, the prompt goes into the positive text node and the start frame into the first Load Image node.</p>
-      </div>
+      {found && !found.running.length && (found.installs.length ? <div className="comfy-installs">
+          <div className="dim">ComfyUI is installed but not running:</div>
+          {found.installs.map((i) => <div key={i.path} className="comfy-flow"><span><b>{i.kind}</b> <span className="dim">{i.path}</span></span>
+            {i.start ? <button className="btn small" disabled={!!busy} onClick={() => start(i.start!)}>Start it</button> : <span className="dim">start it yourself</span>}</div>)}
+        </div> : <div className="comfy-none">
+          <b>ComfyUI isn't on this computer yet.</b> It's free: download <b>ComfyUI Desktop</b> from comfy.org (Windows and Mac), open it once,
+          then press Find ComfyUI. A graphics card with 8 GB or more is recommended for video.
+        </div>)}
+      {found?.running[0] && <div className="dim" style={{ marginTop: 6 }}>Found at {found.running[0].url}
+        {found.running[0].device ? ` · ${found.running[0].device}` : ""}{found.running[0].vram_gb ? ` · ${found.running[0].vram_gb} GB` : ""}
+        {found.running[0].version ? ` · ComfyUI ${found.running[0].version}` : ""}</div>}
+      {templates && <div className="comfy-templates">{templates.map((t) => (
+        <div key={t.id} className={`diag ${t.ready ? "diag-verified" : "diag-blocked"}`}>
+          <div className="diag-head"><b>{t.title}</b><span className="diag-pill">{t.ready ? "Ready" : "Needs a download"}</span></div>
+          {t.ready ? <div className="dim">Uses {t.uses}. Choose Local First in Plan & budget to render with it.</div>
+            : <div className="dim">In ComfyUI open <b>Manager → Model Manager</b> (or the template browser) and download: {t.missing.join("; ")}. Then press the button above again.</div>}
+        </div>))}</div>}
+      <details className="comfy-advanced">
+        <summary>Advanced: address and your own workflows</summary>
+        <div className="key-row" style={{ marginTop: 8 }}>
+          <input className="text-input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://127.0.0.1:8188" spellCheck={false} />
+          <button className="btn" disabled={!!busy} onClick={() => run("comfy_config", { url })}>Connect</button>
+        </div>
+        <div className="comfy-flows">
+          {c?.workflows.map((w) => (
+            <div key={w.model} className="comfy-flow">
+              <span><b>{w.title}</b> <span className="dim">· {w.kind} · {w.placeholders.length ? w.placeholders.map((p) => `{{${p}}}`).join(" ") : "auto-wired"}</span></span>
+              <button className="btn ghost small" onClick={() => run("comfy_remove", { model: w.model })}>Remove</button>
+            </div>
+          ))}
+          <button className="btn small" onClick={add}>Add your own workflow…</button>
+          <p className="dim" style={{ marginTop: 6 }}>In ComfyUI, export your workflow with <b>Export (API)</b>. Type <code>{"{{prompt}}"}</code>,{" "}
+            <code>{"{{image}}"}</code>, <code>{"{{seed}}"}</code>, <code>{"{{width}}"}</code>, <code>{"{{height}}"}</code> or <code>{"{{frames}}"}</code> into
+            any field you want PULSEFRAME to fill.</p>
+        </div>
+      </details>
       {err && <div className="error-text">{err}</div>}
     </div>
   );
