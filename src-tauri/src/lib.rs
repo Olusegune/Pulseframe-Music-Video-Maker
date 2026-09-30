@@ -645,16 +645,32 @@ fn ensure_renderer(app: AppHandle, dir: String) {
     {
         let mut r = RUNNERS.lock().unwrap();
         if r.contains(&dir) {
+            // a renderer is running (maybe just finishing): make it look again before it stops,
+            // so work queued in that moment is never left waiting
+            let mut again = RERUN.lock().unwrap();
+            if !again.contains(&dir) { again.push(dir); }
             return;
         }
         r.push(dir.clone());
     }
     std::thread::spawn(move || {
-        let res = run_engine(&app, "render", &render_args("run", &[dir.clone()]), &provider_env());
-        RUNNERS.lock().unwrap().retain(|d| d != &dir);
-        let _ = app.emit("render-idle", json!({"dir": dir, "error": res.err()}));
+        loop {
+            let res = run_engine(&app, "render", &render_args("run", &[dir.clone()]), &provider_env());
+            let mut runners = RUNNERS.lock().unwrap();
+            let mut again = RERUN.lock().unwrap();
+            if again.contains(&dir) {
+                again.retain(|d| d != &dir);
+                continue;   // new work arrived while it was running: go round once more
+            }
+            runners.retain(|d| d != &dir);
+            let _ = app.emit("render-idle", json!({"dir": dir, "error": res.err()}));
+            break;
+        }
     });
 }
+
+/// Projects whose renderer should look for work once more before it stops.
+static RERUN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 #[tauri::command]
 async fn render_catalog(app: AppHandle, provider: String, kind: Option<String>) -> Result<Value, String> {

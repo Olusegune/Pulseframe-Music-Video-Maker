@@ -206,9 +206,9 @@ def apply(d: str, path: str) -> dict:
         p["look"] = look
     cont = m.get("continuity") or {}
     bible = dict(p.get("bible") or {})
+    # Only world rules go in the Bible: a character's locked design travels with the shots that character is in
+    # (in the Bible it reaches every shot, and models then draw that character into shots they aren't in).
     rules = list(cont.get("rules") or [])
-    for it in [v[3] for v in ids.values() if v[3].get("canonical") and v[3].get("locked_rules")]:
-        rules.append(f"{it['name']}: " + "; ".join(it["locked_rules"]))
     if rules:
         bible["rules"] = " ".join(r.rstrip(".") + "." for r in rules)[:1500]
     if cont.get("known_exceptions"):

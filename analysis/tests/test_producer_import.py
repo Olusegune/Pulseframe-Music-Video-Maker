@@ -76,7 +76,8 @@ def test_minimal_package_maps_everything_and_reaches_the_prompt(tmp_path):
     rep = PI.apply(d, _minimal_package(tmp_path))
     p = json.load(open(os.path.join(d, "project.json")))
     assert p["aspect_ratio"] == "21:9" and p["look"]["notes"] == "neo-noir 3D animation"
-    assert "always raining" in p["bible"]["rules"] and "red bob haircut" in p["bible"]["rules"] and "Neon" in p["bible"]["world"]
+    assert "always raining" in p["bible"]["rules"] and "Neon" in p["bible"]["world"]
+    assert "red bob haircut" not in p["bible"]["rules"]   # locked design goes only to shots with that character
     assert rep["missing_files"] == [{"asset": "Ben", "file": "media/missing.png"}]
     assert {"where": "shot SH_040", "ref": "char_ghost"} in rep["unknown_refs"]
     assert performance.get(d)["characters"]["Ben"] == "restrained"
@@ -142,3 +143,16 @@ def test_import_report_shows_in_the_supervisor(tmp_path):
     titles = [i["title"] for i in items]
     assert "Missing file: Ben" in titles and any(t.startswith("Unknown reference char_ghost") for t in titles)
     assert any("READY WITH WARNINGS" in t for t in titles)
+
+
+def test_locked_design_only_reaches_shots_with_that_character(tmp_path):
+    d = _project(tmp_path)
+    PI.apply(d, _minimal_package(tmp_path))
+    plan = json.load(open(os.path.join(d, "production.json")))
+    by = {s["external_id"]: s for sc in plan["scenes"] for s in sc["shots"]}
+    project = json.load(open(os.path.join(d, "project.json")))
+    m = {"roles": {"prompt": "prompt", "duration": "duration"}, "inputs": [{"name": "prompt", "type": "string", "required": True},
+         {"name": "duration", "type": "string", "enum": ["5"]}], "model": "m", "title": "m"}
+    with_ada = R.compile_request(R._with_movement(d, by["SH_010"]), None, plan, project, m, [])["prompt"]
+    without = R.compile_request(R._with_movement(d, by["SH_040"]), None, plan, project, m, [])["prompt"]
+    assert "red bob haircut" in with_ada and "red bob haircut" not in without
