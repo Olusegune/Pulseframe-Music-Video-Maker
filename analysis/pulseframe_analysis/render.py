@@ -641,6 +641,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((8, move))
     if shot.get("continuity"):   # Continuity Director: blocking, 180-degree line, eyelines, wardrobe, light
         blocks.append((7, shot["continuity"]))
+    if shot.get("locked_design"):   # canonical assets (e.g. from a Producer package)
+        blocks.append((9, shot["locked_design"]))
+    if shot.get("continuity_notes"):   # the shot's own continuity requirements
+        blocks.append((8, "Continuity for this shot: " + "; ".join(n.rstrip(".") for n in shot["continuity_notes"]) + "."))
     cam = [shot.get("framing"), shot.get("lens"), shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
     cam = [c for c in cam if c]
     if cam:
@@ -1561,6 +1565,15 @@ def _with_movement(d: str, shot: dict) -> dict:
             extra["choreography"] = m
         if p:
             extra["choreo_pose"] = p
+    except Exception:
+        pass
+    try:   # canonical designs: their locked rules go into the prompt in full (reference labels are short)
+        from .library import load as _load_lib, shot_items
+        _, lib = _load_lib(d)
+        locked = [f"{it['name']}: {'; '.join(it['locked_rules'])}" for it in shot_items(lib, shot, shot.get("scene"))
+                  if it.get("locked_rules")]
+        if locked:
+            extra["locked_design"] = "Locked design, keep exactly: " + " | ".join(locked) + "."
     except Exception:
         pass
     try:

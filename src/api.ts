@@ -149,6 +149,7 @@ export const api = {
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
   comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
   overnight: <T = unknown>(dir: string, action: "start" | "stop" | "status") => invoke<T>("overnight", { dir, action }),
+  producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
   lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),
   supervisor: <T = unknown>(dir: string, action: "list" | "decide" | "decide_many", data: Record<string, unknown> = {}) => invoke<T>("supervisor", { dir, action, data }),

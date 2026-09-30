@@ -587,6 +587,11 @@ async fn analyze_project(app: AppHandle, dir: String) -> Result<(), String> {
                 update_project(&d, json!({"script_note": e}))?;
             }
         }
+        // an imported Producer package waits for the song map to place its shots
+        if read_json(&d.join("project.json")).map(|p| p["producer_pending"] == json!(true)).unwrap_or(false) {
+            let _ = run_engine(&app, "producer", &["-m".into(), "pulseframe_analysis.producer_import".into(), "plan".into(),
+                                                   d.to_string_lossy().to_string()], &[]);
+        }
         update_project(&d, json!({"state": "analyzed"}))
     })
     .await
@@ -1109,6 +1114,22 @@ async fn overnight(app: AppHandle, dir: String, action: String) -> Result<Value,
     Ok(res)
 }
 
+/// PULSEFRAME Producer packages (pulseframe_analysis.producer_import): inspect a package (free, read-only) or apply it
+/// to a project. Shots are placed on the song by apply when it has been analysed, otherwise right after analysis.
+#[tauri::command]
+async fn producer(app: AppHandle, action: String, path: String, dir: Option<String>) -> Result<Value, String> {
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.producer_import".into()];
+    match action.as_str() {
+        "inspect" => { args.extend(["inspect".into(), path]); }
+        "apply" => {
+            let d = project_dir(&dir.ok_or("Which project?")?)?.to_string_lossy().to_string();
+            args.extend(["apply".into(), d, path]);
+        }
+        _ => return Err("Unknown action.".into()),
+    }
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "producer", &args, &[])).await.map_err(err)?
+}
+
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
 #[tauri::command]
 async fn diagnostics(app: AppHandle) -> Result<Value, String> {
@@ -1572,7 +1593,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

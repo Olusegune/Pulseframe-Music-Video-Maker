@@ -3,6 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type ProjectSummary } from "./api";
 import { Gear, Mark, Note } from "./icons";
+import { ProducerImport } from "./ProducerImport";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 
@@ -12,6 +13,7 @@ export function Home({ onSong, onNew, onOpen, onChooseProject, onSettings, onHel
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [over, setOver] = useState(false);
   const [hint, setHint] = useState("");
+  const [importing, setImporting] = useState(false);
 
   const [hiddenN, setHiddenN] = useState(0);
   const reloadList = () => { api.listProjects().then(setProjects).catch(() => setProjects([])); api.hiddenCount().then(setHiddenN).catch(() => {}); };
@@ -59,7 +61,11 @@ export function Home({ onSong, onNew, onOpen, onChooseProject, onSettings, onHel
           <button className="link" onClick={choose}>or choose a song file directly</button>
           <div className="hint">{hint || "MP3, WAV, M4A, FLAC · or a video's soundtrack"}</div>
         </div>
-        <button className="btn ghost" onClick={onChooseProject}>Open Project</button>
+        <div className="home-secondary">
+          <button className="btn ghost" onClick={onChooseProject}>Open Project</button>
+          <button className="btn ghost" onClick={() => setImporting(true)} title="A package from PULSEFRAME Producer (ZIP, folder or manifest)">Import production package</button>
+        </div>
+        {importing && <ProducerImport onClose={() => setImporting(false)} onOpen={(d) => { setImporting(false); onOpen(d); }} />}
       </div>
 
       {(projects.length > 0 || hiddenN > 0) && (

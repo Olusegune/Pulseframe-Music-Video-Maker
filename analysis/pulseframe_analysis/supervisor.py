@@ -125,6 +125,25 @@ def collect(d: str) -> list[dict]:
                     ["accept", "ignore", "fix", "regenerate"] if i["kind"] not in ("blocking", "first frame") else ["accept", "ignore"])
     except Exception:
         pass
+    # 4b. a PULSEFRAME Producer package import
+    rep = (_read(os.path.join(d, "project.json"), {}) or {}).get("producer_import") or {}
+    if rep:
+        first = shots[0]["id"] if shots else "S01-01"
+        for m in rep.get("missing_files") or []:
+            add(first, "production package", "major",
+                f"Missing file: {m.get('asset')}", f"The package names {m.get('file')} but it wasn't in the package.",
+                "Add the image in the Reference library (Library → the item → Add files).", "image", "missing|" + str(m.get("file")), ["ignore"])
+        for u in rep.get("unknown_refs") or []:
+            add(first, "production package", "minor", f"Unknown reference {u.get('ref')}",
+                f"{u.get('where')} refers to {u.get('ref')}, which isn't in the package.",
+                "Add it to the Reference library, or ignore it.", "image", "ref|" + str(u.get("ref")) + str(u.get("where")), ["ignore"])
+        if rep.get("untimed_shots"):
+            add(first, "production package", "info", f"{len(rep['untimed_shots'])} shots placed by estimate",
+                ", ".join(rep["untimed_shots"][:20]) + " had no time, lyric cue or song section; they share the time between their neighbours.",
+                "Check their timing on the timeline.", "video", "untimed|" + ",".join(rep["untimed_shots"]), ["ignore"])
+        if rep.get("readiness") and rep["readiness"] != "READY":
+            add(first, "production package", "info", f"Producer marked the package {rep['readiness']}", rep.get("qa_report") or "",
+                "", "video", "readiness|" + str(rep.get("at")), ["accept", "ignore"])
     # 5. coverage
     if unchecked:
         add(unchecked[0], "take review", "info", f"{len(unchecked)} take{'s' if len(unchecked) != 1 else ''} not visually checked",

@@ -533,3 +533,13 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 @media (max-width: 1100px) { .wrc-grid { grid-template-columns: 1fr 1fr; } }
 
 .comfy-dl { margin-top: 8px; }
+
+/* production package import */
+.home-secondary { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.sheet.pi-sheet { width: min(760px, calc(100vw - 48px)); max-width: none; }
+.pi-body { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.pi-title { display: flex; gap: 10px; align-items: center; font-size: 18px; }
+.pi-ready.ok { color: var(--success); } .pi-ready.warn { color: var(--warning); } .pi-ready.no { color: var(--error); }
+.pi-counts { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13.5px; }
+.pi-missing { color: var(--warning); font-size: 13px; line-height: 1.45; }
+.pi-song { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.04); }
