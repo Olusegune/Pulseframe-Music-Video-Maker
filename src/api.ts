@@ -232,7 +232,7 @@ export const api = {
     invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob }),
   renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" = "video") =>
     invoke<Estimate>("render_estimate", { dir, shots, provider, model, kind }),
-  resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept") => invoke<Job>("resolve_job", { dir, job, action }),
+  resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck") => invoke<Job>("resolve_job", { dir, job, action }),
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
   exportProject: (dir: string, preset: string) => invoke<ExportResult>("export_project", { dir, preset }),

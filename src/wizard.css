@@ -471,3 +471,18 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .route-chip .rc-sep { width: 1px; height: 14px; background: var(--line-strong); }
 .route-chip .rc-dim { color: var(--mist); }
 .topbar .route-chip.low { border-color: rgba(230,183,90,0.5); } .topbar .route-chip.low .num { color: var(--warning); }
+
+/* menus from the top bar must never be clipped */
+.topbar { overflow: visible; position: relative; z-index: 20; }
+.topbar > div:first-child { overflow: hidden; }
+.menu-wrap .menu { z-index: 60; }
+
+/* focus mode: just the picture */
+.studio.focus { grid-template-columns: 0 1fr 0; }
+.studio.focus .rail, .studio.focus .topbar, .studio.focus .inspector, .studio.focus .timeline { display: none !important; }
+.studio.focus .center { grid-column: 1 / -1; grid-row: 1 / -1; }
+.studio.focus .viewer-wrap { padding: 0; }
+.studio.focus .stage { padding: 0; }
+.studio.focus .viewer { max-width: none; border-radius: 0; }
+.focus-exit { position: fixed; top: 14px; right: 14px; z-index: 70; opacity: 0; transition: opacity 200ms; }
+.studio.focus:hover .focus-exit { opacity: 1; }

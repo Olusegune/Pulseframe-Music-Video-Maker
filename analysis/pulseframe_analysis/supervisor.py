@@ -108,7 +108,7 @@ def collect(d: str) -> list[dict]:
             title = "Render failed" if latest["state"] == "failed" else "Render status unknown (it may have been charged)"
             add(sid, "renders", "major" if latest["state"] == "failed" else "minor", title, (latest.get("error") or "")[:400],
                 RECOVERY.get(kind, ""), latest.get("kind", "video"), latest["id"],
-                ["ignore", "regenerate"] if latest["state"] == "failed" else ["ignore"])
+                (["recheck"] if latest.get("provider_job_id") else []) + (["ignore", "regenerate"] if latest["state"] == "failed" else ["ignore"]))
         if not take and (sh.get("visual_prompt") or sh.get("beats") or sh.get("description")):
             no_take.append(sid)
     # 4. continuity
@@ -175,6 +175,10 @@ def decide(d: str, item_id: str, action: str, provider: str | None = None, model
     if action not in it["actions"]:
         raise SystemExit(f"'{action}' isn't available for this finding.")
     rec = {"action": action, "at": int(time.time()), "note": note[:300]}
+    if action == "recheck":   # free: fetch a result the provider may already have finished
+        from .render import resolve
+        resolve(d, it["basis"], "recheck")
+        rec["jobs"] = [it["basis"]]
     if action in ("fix", "regenerate"):
         if not provider:
             raise SystemExit("Choose which provider renders it.")

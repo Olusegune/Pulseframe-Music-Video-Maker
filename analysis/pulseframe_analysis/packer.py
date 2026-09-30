@@ -23,7 +23,10 @@ STORED = {".mp4", ".mov", ".webm", ".m4v", ".png", ".jpg", ".jpeg", ".webp", ".m
 
 
 def emit(**kw) -> None:
-    print(json.dumps(kw), flush=True)
+    try:
+        print(json.dumps(kw), flush=True)
+    except (OSError, ValueError):   # the app went away: nobody to tell
+        pass
 
 
 def _files(d: str):

@@ -30,7 +30,10 @@ ACTIVE = ("queued", "submitting", "submitted")
 
 
 def emit(**kw) -> None:
-    print(json.dumps(kw), flush=True)
+    try:
+        print(json.dumps(kw), flush=True)
+    except (OSError, ValueError):   # the app went away: nobody to tell
+        pass
 
 
 def _read(path: str, default):

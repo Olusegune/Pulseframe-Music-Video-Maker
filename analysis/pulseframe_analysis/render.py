@@ -74,7 +74,12 @@ def http_get(url: str, *, params=None, headers=None, timeout: int = 30, attempts
 
 
 def emit(**kw) -> None:
-    print(json.dumps(kw, ensure_ascii=False), flush=True)
+    try:
+        print(json.dumps(kw, ensure_ascii=False), flush=True)
+    except (OSError, ValueError):
+        # The app that started this renderer has gone (closed or updated), so nobody can hear us. Stop quietly:
+        # nothing is marked failed, and in-flight renders are picked up again the next time the app starts.
+        os._exit(0)
 
 
 # ---------------------------------------------------------------- manifests
@@ -1484,6 +1489,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
             refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]))
         payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung)
         payload = fill_required(man, payload, refs)
+        payload = exclusive_inputs(j["provider"], man["model"], payload)
     problems = validate_request(man, payload)
     if problems:
         raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
@@ -1538,6 +1544,18 @@ def approved_keyframe(d: str, plan_name: str, shot_id: str) -> str | None:
     kf = _read(os.path.join(d, "keyframes.json"), {}) or {}
     ref = (kf.get(plan_name) or {}).get(shot_id)
     return ref if ref and os.path.exists(os.path.join(d, ref[len(PROJECT_MEDIA):])) else None
+
+
+# Models that accept a first frame OR reference images, never both (the provider refuses the request).
+EXCLUSIVE_FIRST_FRAME = {("kie", "bytedance/seedance-2")}
+
+
+def exclusive_inputs(provider: str, model: str, payload: dict) -> dict:
+    """With a first frame (the approved keyframe, which already shows the characters), drop the reference images."""
+    if (provider, model) in EXCLUSIVE_FIRST_FRAME and payload.get("first_frame_url"):
+        for k in ("reference_image_urls", "last_frame_url"):
+            payload.pop(k, None)
+    return payload
 
 
 def _with_keyframe(refs: list[dict], kf: str | None) -> list[dict]:
@@ -1832,6 +1850,9 @@ def resolve(d: str, job_id: str, action: str) -> dict:
         raise SystemExit("That render job no longer exists.")
     if action == "retry" and j["state"] in ("failed", "uncertain"):
         store.update(j, state="queued", error=None, provider_job_id=None)
+    elif action == "recheck" and j["state"] in ("failed", "uncertain") and j.get("provider_job_id"):
+        # the provider already has this render: ask it again for the result (never sends or pays twice)
+        store.update(j, state="submitted", error=None, error_kind=None)
     elif action == "dismiss" and j["state"] not in ACTIVE:
         store.update(j, state="dismissed")
     elif action == "accept" and j["state"] == "ready":
@@ -1863,6 +1884,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     refs = _with_keyframe(refs, kf)
     sung = _sung_for(d, shot, plan, man) if kind == "video" else None
     payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung), refs)
+    payload = exclusive_inputs(provider, man["model"], payload)
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload),
             "keyframe": kf, "references": refs, "dropped_references": dropped,
             "lip_sync": bool(sung), "singing": singing(d, shot, plan)}
@@ -1884,7 +1906,7 @@ def main(argv: list[str]) -> int:
     es.add_argument("--provider", required=True); es.add_argument("--model"); es.add_argument("--kind", default="video")
     rb = sub.add_parser("backlog"); rb.add_argument("project"); rb.add_argument("--run", action="store_true")
     rs = sub.add_parser("resolve"); rs.add_argument("project"); rs.add_argument("--job", required=True)
-    rs.add_argument("--action", choices=["retry", "dismiss", "accept"], required=True)
+    rs.add_argument("--action", choices=["retry", "dismiss", "accept", "recheck"], required=True)
     a = p.parse_args(argv)
     try:
         if a.cmd == "catalog":

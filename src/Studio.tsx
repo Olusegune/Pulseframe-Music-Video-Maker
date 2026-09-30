@@ -72,6 +72,11 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [perfOpen, setPerfOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
   const [supOpen, setSupOpen] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const setFocusMode = useCallback(async (on: boolean) => {
+    setFocus(on);
+    try { const { getCurrentWindow } = await import("@tauri-apps/api/window"); await getCurrentWindow().setFullscreen(on); } catch { /* browser preview */ }
+  }, []);
   const [dlOpen, setDlOpen] = useState(false);
   useEffect(() => { const f = () => setDlOpen(true); window.addEventListener("pf-open-directions", f); return () => window.removeEventListener("pf-open-directions", f); }, []);
   useEffect(() => { const f = () => setSupOpen(true); window.addEventListener("pf-open-supervisor", f); return () => window.removeEventListener("pf-open-supervisor", f); }, []);
@@ -203,12 +208,14 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (plan) setCommanding(true); return; }
       if (e.code === "Space") { e.preventDefault(); toggle(); }
       if (e.key === "m" || e.key === "M") setMuted((m) => !m);
+      if (e.key === "f" || e.key === "F") setFocusMode(!focus);
+      if (e.key === "Escape" && focus) setFocusMode(false);
       if (e.code === "ArrowLeft") seek(time - 5);
       if (e.code === "ArrowRight") seek(time + 5);
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [toggle, seek, time]);
+  }, [toggle, seek, time, focus, setFocusMode]);
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
   const shown = sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
@@ -241,7 +248,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   };
 
   return (
-    <div className="studio">
+    <div className={`studio ${focus ? "focus" : ""}`}>
+      {focus && <button className="btn ghost focus-exit" onClick={() => setFocusMode(false)}>Exit full screen (Esc)</button>}
       <nav className="rail" aria-label="Main">
         <div className="logo"><I.Mark size={26} /></div>
         <RailBtn icon={<I.Home />} label="Home" onClick={onHome} />
@@ -294,6 +302,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                                    disabled={toRender.length === 0}>Render {toRender.length === shots.length ? "all" : toRender.length} shots</button>}
           {plan && <button className="btn hero" onClick={directVideo} disabled={!!job}>
             {project.directed ? "Direct Again" : "Direct My Video"}</button>}
+          <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
 

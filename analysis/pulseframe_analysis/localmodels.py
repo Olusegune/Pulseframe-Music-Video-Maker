@@ -27,7 +27,10 @@ VISION_HINT = ("vl", "llava", "vision", "gemma3", "minicpm-v", "moondream", "pix
 
 
 def emit(**kw) -> None:
-    print(json.dumps(kw), flush=True)
+    try:
+        print(json.dumps(kw), flush=True)
+    except (OSError, ValueError):   # the app went away: nobody to tell
+        pass
 
 
 def _ollama() -> dict:

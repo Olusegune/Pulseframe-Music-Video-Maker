@@ -27,7 +27,10 @@ STYLES = ["Contemporary", "Hip-hop", "Afrobeats", "Amapiano", "Ballet", "Jazz", 
 
 
 def emit(**kw) -> None:
-    print(json.dumps(kw, ensure_ascii=False), flush=True)
+    try:
+        print(json.dumps(kw, ensure_ascii=False), flush=True)
+    except (OSError, ValueError):   # the app went away: nobody to tell
+        pass
 
 
 def ffmpeg() -> str:

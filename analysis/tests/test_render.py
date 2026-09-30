@@ -389,3 +389,31 @@ def test_expired_uploads_are_uploaded_again(tmp_path, monkeypatch):
     assert R._uploaded(d, P(), [{"label": "x", "path": str(f)}])[0]["url"] == "https://new/a.png"
     monkeypatch.setattr(R, "_still_there", lambda url: True)
     assert R._uploaded(d, P(), [{"label": "x", "path": str(f)}])[0]["url"] == "https://new/a.png"   # fresh one reused
+
+
+def test_seedance_on_kie_sends_first_frame_or_references_not_both():
+    p = {"first_frame_url": "k.png", "reference_image_urls": ["a.png"], "prompt": "x"}
+    assert R.exclusive_inputs("kie", "bytedance/seedance-2", dict(p)) == {"first_frame_url": "k.png", "prompt": "x"}
+    assert R.exclusive_inputs("fal", "bytedance/seedance-2.0/reference-to-video", dict(p)) == p
+    refs_only = {"reference_image_urls": ["a.png"]}
+    assert R.exclusive_inputs("kie", "bytedance/seedance-2", dict(refs_only)) == refs_only
+
+
+def test_recheck_asks_provider_again_without_resubmitting(tmp_path):
+    d = str(tmp_path)
+    open(os.path.join(d, "jobs.json"), "w").write(json.dumps({"jobs": [
+        {"id": "a", "shot_id": "S1", "plan": "production", "provider": "kie", "model": "m", "state": "failed",
+         "provider_job_id": "T1", "error": "Unexpected error: OSError", "created": 1, "updated": 1}]}))
+    j = R.resolve(d, "a", "recheck")
+    assert j["state"] == "submitted" and j["provider_job_id"] == "T1" and j["error"] is None
+
+
+def test_renderer_exits_quietly_when_app_is_gone(monkeypatch):
+    import builtins
+    def broken(*a, **k):
+        raise OSError(22, "Invalid argument")
+    monkeypatch.setattr(builtins, "print", broken)
+    exited = []
+    monkeypatch.setattr(R.os, "_exit", lambda code: exited.append(code))
+    R.emit(event="progress", stage="x")
+    assert exited == [0]

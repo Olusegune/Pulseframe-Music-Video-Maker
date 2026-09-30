@@ -1015,7 +1015,7 @@ async fn supervisor(app: AppHandle, dir: String, action: String, data: Option<Va
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let data = data.unwrap_or_else(|| json!({}));
-    let renders = matches!(data["action"].as_str(), Some("fix") | Some("regenerate"));
+    let renders = matches!(data["action"].as_str(), Some("fix") | Some("regenerate") | Some("recheck"));
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || {
         run_engine_result(&app2, "supervisor", &["-m".into(), "pulseframe_analysis.supervisor".into(), action, d,

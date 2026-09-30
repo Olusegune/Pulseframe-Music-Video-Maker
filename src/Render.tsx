@@ -106,7 +106,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     catch (e) { setError(errorText(e)); }
     finally { setBusy(""); }
   };
-  const resolve = async (job: Job, action: "retry" | "dismiss") => {
+  const resolve = async (job: Job, action: "retry" | "dismiss" | "recheck") => {
     try { onQueued([await api.resolveJob(dir, job.id, action)]); } catch (e) { setError(errorText(e)); }
   };
 
@@ -183,6 +183,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                 </div>)}
               {(j.state === "failed" || j.state === "uncertain") && (
                 <div className="take-actions">
+                  {j.provider_job_id && <button className="btn small" title="The provider already has this render: ask for the result again (no charge)"
+                                                 onClick={() => resolve(j, "recheck")}>Check again (no charge)</button>}
                   <button className="btn small" onClick={() => resolve(j, "retry")}>{j.state === "uncertain" ? "Send again" : "Retry"}</button>
                   <button className="btn ghost small" onClick={() => resolve(j, "dismiss")}>Dismiss</button>
                 </div>

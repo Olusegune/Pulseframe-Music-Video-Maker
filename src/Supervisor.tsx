@@ -4,7 +4,7 @@ import * as I from "./icons";
 import { useRouting } from "./Routing";
 
 type Item = { id: string; shot: string; source: string; severity: "major" | "minor" | "info"; title: string; detail: string; fix: string;
-  kind: "image" | "video" | "lipsync"; render?: { provider: string; model: string } | null; actions: ("accept" | "ignore" | "fix" | "regenerate")[]; status: string;
+  kind: "image" | "video" | "lipsync"; render?: { provider: string; model: string } | null; actions: ("accept" | "ignore" | "fix" | "regenerate" | "recheck")[]; status: string;
   decision?: { action: string; at: number; note?: string; provider?: string; model?: string } | null };
 type Group = { id: string; scene: string; title: string; kind: string; action: "fix" | "regenerate"; items: string[]; shots: string[];
   render?: { provider: string; model: string } | null };
@@ -13,8 +13,8 @@ type Pending = { item: Item; action: "fix" | "regenerate"; provider: string; mod
 type Batch = { key: string; label: string; ids: string[]; shots: string[]; kind: string; action: "fix" | "regenerate"; provider: string; model: string;
   est: Estimate | null; pricing: boolean };
 
-const ACTION_LABEL = { accept: "Accept", ignore: "Ignore", fix: "Fix", regenerate: "Regenerate" };
-const STATUS_LABEL: Record<string, string> = { accept: "Accepted", ignore: "Ignored", working: "Re-rendering…", done: "Re-rendered", failed: "Re-render failed" };
+const ACTION_LABEL = { accept: "Accept", ignore: "Ignore", fix: "Fix", regenerate: "Regenerate", recheck: "Check again (no charge)" };
+const STATUS_LABEL: Record<string, string> = { recheck: "Checking with the provider…", accept: "Accepted", ignore: "Ignored", working: "Re-rendering…", done: "Re-rendered", failed: "Re-render failed" };
 
 /** Production Supervisor: every finding in one queue, with Review / Accept / Fix / Regenerate / Ignore. */
 export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: string; onClose: () => void; onReview: (shot: string) => void; onChanged: () => void }) {
