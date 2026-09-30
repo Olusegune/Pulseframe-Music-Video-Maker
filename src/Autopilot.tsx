@@ -53,7 +53,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
       if (f) setFamily(f);
     }
   }, [route?.mode, route?.chosen, route?.video.model]);
-  const [gate, setGate] = useState<null | { step: StepId; shots: string[]; all?: string[]; est: Estimate | null; kind: "image" | "video"; provider: "fal" | "kie"; pricing?: boolean }>(null);
+  const [gate, setGate] = useState<null | { step: StepId; shots: string[]; all?: string[]; est: Estimate | null; kind: "image" | "video"; provider: "fal" | "kie" | "comfyui"; pricing?: boolean }>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [concepts, setConcepts] = useState<Concept[]>(initial.concepts?.concepts ?? []);
@@ -159,11 +159,16 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const [doneFile, setDoneFile] = useState("");
 
   /** Price a gate for one provider (and check it against that provider's balance). Switching provider re-prices. */
-  const priceGate = async (g: NonNullable<typeof gate>, prov: "fal" | "kie") => {
+  const localVideo = route?.mode === "hybrid" && route.video.provider === "comfyui" ? route.video.model! : null;
+  const modelFor = (kind: "image" | "video", prov: "fal" | "kie" | "comfyui") =>
+    prov === "comfyui" ? localVideo! : kind === "image" ? IMAGE_MODELS[prov] : VIDEO_MODELS[family][prov]!;
+  const priceGate = async (g: NonNullable<typeof gate>, prov: "fal" | "kie" | "comfyui") => {
+    if (g.kind === "video" && localVideo) prov = "comfyui";   // Hybrid: videos on your ComfyUI, free
+    else if (prov === "comfyui") prov = provider;
     setGate({ ...g, provider: prov, est: null, pricing: true });
-    const model = g.kind === "image" ? IMAGE_MODELS[prov] : VIDEO_MODELS[family][prov]!;
+    const model = modelFor(g.kind, prov);
     const est = await api.renderEstimate(dir, g.shots, prov, model, g.kind).catch(() => null);
-    const need: Record<string, number> = prov === "fal" ? { fal: est?.usd ?? est?.usd_known ?? 0 } : { kie: est?.kie_credits_est ?? 0 };
+    const need: Record<string, number> = prov === "comfyui" ? {} : prov === "fal" ? { fal: est?.usd ?? est?.usd_known ?? 0 } : { kie: est?.kie_credits_est ?? 0 };
     const b = await api.budget(dir, need).catch(() => null);
     if (b) setBudget(b);
     setGate({ ...g, provider: prov, est, pricing: false });
@@ -200,7 +205,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
     const g = gate; setGate(null); setBusy("Sending…"); setError("");
     const provider = g.provider;
     try {
-      const model = g.kind === "image" ? IMAGE_MODELS[provider] : VIDEO_MODELS[family][provider]!;
+      const model = modelFor(g.kind, provider);
       if (g.step === "fix") {
         for (const id of g.shots) {
           const t = takesInUse.get(id);

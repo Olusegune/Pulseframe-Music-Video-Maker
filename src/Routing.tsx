@@ -4,7 +4,7 @@ import * as I from "./icons";
 
 export type Pick = { provider: string | null; model?: string; label?: string; free: boolean; mode: string; reason?: string; verified?: boolean; price_usd?: number | null; pinned?: boolean };
 type ModelRow = { label: string; provider: string; model: string; price_usd: number | null; verified: boolean };
-export type RouteStatus = { mode: "cheapest" | "local" | "balanced" | "premium"; budget_usd: number | null; chosen: boolean; spent_usd: number;
+export type RouteStatus = { mode: "cheapest" | "hybrid" | "local" | "balanced" | "premium"; budget_usd: number | null; chosen: boolean; spent_usd: number;
   remaining_usd: number | null; online: boolean; modes: { id: string; label: string; blurb: string }[];
   video: Pick; image: Pick; brain: { provider: string; local: boolean }; works_offline: string[] };
 

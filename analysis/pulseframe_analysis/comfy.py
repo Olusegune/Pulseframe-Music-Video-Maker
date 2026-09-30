@@ -147,7 +147,9 @@ def manifest(model: str) -> dict:
         fields.append(F("image_url", "string", "Start frame / reference image ({{image}} or the first LoadImage node)"))
     fields.append(F("aspect_ratio", "string", "Frame shape → {{width}} × {{height}}", enum=ASPECTS, default="16:9"))
     if kind == "video":
-        fields.append({**F("duration", "number", "Seconds → {{frames}} at {{fps}}", minimum=1, maximum=20, default=5), "exact": True})
+        # the ready-made Wan 2.2 5B workflow is made for 5-second clips (121 frames); longer shots hold their last frame
+        cap = 5 if model.startswith("pulseframe-video") else 20
+        fields.append({**F("duration", "number", "Seconds → {{frames}} at {{fps}}", minimum=1, maximum=cap, default=5), "exact": True})
     m = _finish("comfyui", model, f"ComfyUI · {model}", f"workflow-{kind}", fields)
     m["comfy_kind"] = kind
     return m
@@ -168,7 +170,7 @@ def fill(g: dict, payload: dict, image_name: str | None, cfg: dict) -> dict:
     seed = payload.get("seed")
     vals = {"prompt": payload.get("prompt", ""), "negative": payload.get("negative_prompt", ""), "image": image_name or "",
             "seed": int(seed) if seed not in (None, "") else random.randint(0, 2 ** 31 - 1), "width": w, "height": h,
-            "frames": int(round(dur * fps)) + 1, "fps": fps, "duration": dur}
+            "frames": int(round(dur * fps / 4)) * 4 + 1, "fps": fps, "duration": dur}   # 4n+1: what Wan-style models need
     ph = _placeholders(g)
     for n in g.values():
         for k, v in list((n.get("inputs") or {}).items()):

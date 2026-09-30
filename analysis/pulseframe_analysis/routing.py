@@ -20,6 +20,7 @@ import sys
 
 MODES = {
     "cheapest": {"label": "Cheapest", "blurb": "The lowest real price per shot among proven models on Kie and fal (often Hailuo video, Nano Banana stills)."},
+    "hybrid": {"label": "Hybrid", "blurb": "Keyframes on Kie (cheap, and they see your characters), videos free on your ComfyUI."},
     "local": {"label": "Local First", "blurb": "Only this computer: ComfyUI, a local AI model, moving stills. Free and works offline."},
     "balanced": {"label": "Balanced", "blurb": "The cheapest proven cloud models (Wan video, Nano Banana stills)."},
     "premium": {"label": "Premium", "blurb": "The best proven models (Seedance 2 or Veo video, GPT Image 2.5 stills)."},
@@ -66,13 +67,13 @@ def shot_price(provider: str, model: str) -> float | None:
     return None
 
 
-def _cheapest(kind: str) -> dict | None:
+def _cheapest(kind: str, providers: tuple = ("kie", "fal")) -> dict | None:
     from .router import FAMILIES, VERIFIED, available
     best = None
     for fam in FAMILIES.values():
         if fam.get("kind") != kind:
             continue
-        for p in ("kie", "fal"):
+        for p in providers:
             m = fam.get(p)
             if not m or not available(p) or not VERIFIED.get((p, m)):   # proven models only: cheap must still work
                 continue
@@ -125,11 +126,22 @@ def pick(project: dict, kind: str = "video") -> dict:
     from .router import FAMILIES, VERIFIED, available
     mode = settings(project)["mode"]
     pin = ((project.get("routing") or {}).get("pins") or {}).get(kind if kind in ("image", "video") else "video")
-    if pin and mode != "local" and available(pin.get("provider", "")):
+    if pin and mode != "local" and not (mode == "hybrid" and kind == "video") and available(pin.get("provider", "")):
         fam = next((f for f in FAMILIES.values() if f.get(pin["provider"]) == pin["model"]), {})
         return {"provider": pin["provider"], "model": pin["model"], "label": fam.get("label") or pin["model"].split("/")[-1],
                 "free": False, "mode": mode, "pinned": True, "verified": bool(VERIFIED.get((pin["provider"], pin["model"]))),
                 "price_usd": shot_price(pin["provider"], pin["model"])}
+    if mode == "hybrid":
+        if kind == "image":   # the cheapest proven Kie image model: it sees the character references
+            c = _cheapest("image", providers=("kie",))
+            if c:
+                return {**c, "mode": mode}
+            return {"provider": None, "mode": mode, "free": False, "reason": "Hybrid needs a Kie key for keyframes (Settings → Keys)."}
+        w = _comfy_flow("video")
+        if w:
+            return {"provider": "comfyui", "model": w["model"], "label": w.get("title") or "ComfyUI", "free": True, "mode": mode, "price_usd": 0.0}
+        return {"provider": None, "mode": mode, "free": True,
+                "reason": "Hybrid renders videos on ComfyUI: start it and press Find ComfyUI in Settings."}
     if mode == "local":
         w = _comfy_flow(kind)
         if w:
@@ -250,7 +262,7 @@ def set_(d: str, data: dict) -> dict:
     r = dict(p.get("routing") or {})
     if "mode" in data:
         if data["mode"] not in MODES:
-            raise SystemExit("Choose Cheapest, Local First, Balanced or Premium.")
+            raise SystemExit("Choose Cheapest, Hybrid, Local First, Balanced or Premium.")
         r["mode"] = data["mode"]
     if "pin" in data:   # {"kind": "video"|"image", "provider": ..., "model": ...} or {"kind": ..., "clear": true}
         pins = dict(r.get("pins") or {})

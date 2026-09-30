@@ -1,9 +1,10 @@
-"""Overnight on ComfyUI: the whole video rendered for free while you sleep.
+"""Overnight on ComfyUI: the whole video rendered while you sleep.
 
-start()    queues a keyframe (ComfyUI image workflow) for every described shot without one.
+start()    queues a keyframe for every described shot without one: on ComfyUI (free), or in Hybrid mode on the cloud
+           (cheap, and the model sees the character images). Cloud keyframes need confirming at their price first.
 advance()  is called by the renderer whenever its queue empties: it approves the best new keyframes, queues a ComfyUI
            video for every shot that has a keyframe but no take, and when nothing is left, exports the video.
-Everything runs on your own ComfyUI, so nothing here can cost money. Paid providers are never used.
+Videos always render on your own ComfyUI; the only possible cost is the confirmed Hybrid keyframes.
 
   python -m pulseframe_analysis.overnight <start|stop|status> <project>
 """
@@ -46,20 +47,36 @@ def status(d: str) -> dict:
     img, vid = _flows()
     o = (_read(os.path.join(d, "project.json"), {}) or {}).get("overnight") or {}
     g = gs(d)
+    src = _keyframe_source(d, img)
     return {**o, "comfy_image": (img or {}).get("title"), "comfy_video": (vid or {}).get("title"),
-            "ready": bool(img and vid), "shots": g["total"], "with_video": len(g["video"])}
+            "keyframes_from": (src or {}).get("provider"), "ready": bool(vid and src), "shots": g["total"], "with_video": len(g["video"])}
 
 
-def start(d: str) -> dict:
+def _keyframe_source(d: str, img: dict | None) -> dict | None:
+    """Where overnight keyframes come from: the cloud in Hybrid mode (cheap, sees the characters), else ComfyUI."""
+    from .routing import pick, settings
+    p = _read(os.path.join(d, "project.json"), {}) or {}
+    if settings(p)["mode"] == "hybrid":
+        k = pick(p, "image")
+        return k if k.get("provider") else None
+    return {"provider": "comfyui", "model": img["model"], "free": True} if img else None
+
+
+def start(d: str, confirmed: bool = False) -> dict:
     from .golden import status as gs
     from .render import enqueue
     img, vid = _flows()
-    if not (img and vid):
-        raise SystemExit("Overnight needs ComfyUI running with a keyframe and a video workflow. Settings → ComfyUI → Find ComfyUI.")
+    src = _keyframe_source(d, img)
+    if not (vid and src):
+        raise SystemExit("Overnight needs ComfyUI running with a video workflow (and a keyframe source). Settings → ComfyUI → Find ComfyUI.")
     g = gs(d)
     todo = [s["id"] for s in g["shots"] if s["described"] and not s["locked"] and not s["keyframe"] and s["take"] == "none"]
-    made = enqueue(d, todo, "comfyui", img["model"], {}, [], kind="image") if todo else []
-    _set(d, active=True, started=int(time.time()), finished=None, export=None, image=img["model"], video=vid["model"], log=[])
+    if todo and not src.get("free") and not confirmed:   # keyframes cost money in Hybrid: show the price first
+        from .routing import batch_usd
+        return {"needs_confirm": True, "keyframes": len(todo), "provider": src["provider"], "model": src["model"],
+                "label": src.get("label"), "usd": batch_usd(d, todo, src["provider"], src["model"], "image"), **status(d)}
+    made = enqueue(d, todo, src["provider"], src["model"], {}, [], kind="image") if todo else []
+    _set(d, active=True, started=int(time.time()), finished=None, export=None, image=src["model"], video=vid["model"], log=[], video_tried=[])
     advanced = advance(d) if not made else False
     return {"keyframes_queued": len(made), "advanced": advanced, **status(d)}
 
@@ -103,7 +120,7 @@ def advance(d: str) -> bool:
 
 def main(argv: list[str]) -> int:
     try:
-        res = {"start": start, "stop": stop, "status": status}[argv[0]](argv[1])
+        res = start(argv[1], confirmed="--confirmed" in argv) if argv[0] == "start" else {"stop": stop, "status": status}[argv[0]](argv[1])
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

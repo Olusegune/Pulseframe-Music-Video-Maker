@@ -348,7 +348,7 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 
 /* plan & budget */
 .sheet.route-sheet { width: min(980px, calc(100vw - 48px)); max-width: none; }
-.route-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.route-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
 .route-kv { margin: 6px 0 4px; }
 .route-budget { align-items: center; gap: 8px; }
 .route-budget .text-input { width: 140px; }

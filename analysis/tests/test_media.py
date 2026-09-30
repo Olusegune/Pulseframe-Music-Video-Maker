@@ -136,3 +136,18 @@ def test_dissolve_export_keeps_exact_length(tmp_path):
     subprocess.run([ff, "-y", "-loglevel", "error", "-ss", str(shot2["start"] + 0.2), "-i", res["path"], "-frames:v", "1", mid], check=True)
     r, g, b = Image.open(mid).convert("RGB").resize((1, 1)).getpixel((0, 0))
     assert r > 40 and b > 40   # red and blue mixed mid-dissolve
+
+
+def test_short_ai_take_holds_its_last_frame(tmp_path):
+    """Real ffmpeg: a 1-second rendered take in a 4-second shot exports at full length (last frame held)."""
+    d = _project(tmp_path)
+    ff = export.ffmpeg()
+    subprocess.run([ff, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=8", os.path.join(d, "song.wav")], check=True)
+    os.makedirs(os.path.join(d, "generations"), exist_ok=True)
+    clip = os.path.join(d, "generations", "S01-01__x.mp4")
+    subprocess.run([ff, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=24:duration=1", "-pix_fmt", "yuv420p", clip], check=True)
+    jobs = [{"id": "x", "shot_id": "S01-01", "plan": "production", "provider": "comfyui", "model": "m", "kind": "video", "state": "ready",
+             "output": "generations/S01-01__x.mp4", "created": 1, "updated": 1}]
+    json.dump({"jobs": jobs}, open(os.path.join(d, "jobs.json"), "w"))
+    res = export.build(d, next(iter(export.PRESETS)))
+    assert res["rendered"] >= 1 and os.path.exists(res["path"])

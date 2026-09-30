@@ -55,3 +55,31 @@ def test_full_overnight_flow_is_free_and_ends_in_export(tmp_path, comfy, monkeyp
 
 def test_advance_does_nothing_when_not_active(tmp_path):
     assert O.advance(_proj(tmp_path)) is False
+
+
+def test_hybrid_picks_kie_keyframes_and_comfy_videos(monkeypatch):
+    monkeypatch.setenv("KIE_KEY", "k")
+    monkeypatch.setattr(routing, "_comfy_flow", lambda k: {"model": f"pulseframe-{k}", "title": k} if k == "video" else None)
+    monkeypatch.setattr(routing, "shot_price", lambda p, m: 0.02 if "nano-banana" in m else 0.03)
+    proj = {"routing": {"mode": "hybrid"}}
+    img, vid = routing.pick(proj, "image"), routing.pick(proj, "video")
+    assert img["provider"] == "kie" and img["model"] == "google/nano-banana-edit"
+    assert vid["provider"] == "comfyui" and vid["free"]
+
+
+def test_hybrid_overnight_asks_before_paying_for_keyframes(tmp_path, monkeypatch):
+    monkeypatch.setenv("KIE_KEY", "k")
+    monkeypatch.setattr(routing, "_comfy_flow", lambda k: {"model": "pulseframe-video", "title": "v"} if k == "video" else None)
+    monkeypatch.setattr(routing, "shot_price", lambda p, m: 0.02)
+    monkeypatch.setattr(routing, "batch_usd", lambda *a: 0.04)
+    monkeypatch.setattr(render, "manifest", lambda p, m: {"model": m, "roles": {}, "inputs": []})
+    d = _proj(tmp_path)
+    p = json.load(open(os.path.join(d, "project.json")))
+    p["routing"] = {"mode": "hybrid"}
+    json.dump(p, open(os.path.join(d, "project.json"), "w"))
+    r = O.start(d)
+    assert r["needs_confirm"] and r["keyframes"] == 2 and r["usd"] == 0.04
+    assert json.load(open(os.path.join(d, "jobs.json")))["jobs"] == []   # nothing queued without the yes
+    r = O.start(d, confirmed=True)
+    jobs = json.load(open(os.path.join(d, "jobs.json")))["jobs"]
+    assert r["keyframes_queued"] == 2 and all(j["provider"] == "kie" and j["kind"] == "image" for j in jobs)

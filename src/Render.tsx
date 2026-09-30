@@ -53,7 +53,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const routed = useRef(false);
   useEffect(() => {   // start from what the project's mode picks (once; the user can still change it)
     const p = route?.video;
-    if (!routed.current && p?.provider && p.provider !== "comfyui") { routed.current = true; setProvider(p.provider); setModel(p.model!); }
+    if (!routed.current && p?.provider) { routed.current = true; setProvider(p.provider); setModel(p.model!); }   // incl. ComfyUI (Hybrid / Local First)
   }, [route]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [manifest, setManifest] = useState<Manifest | null>(null);

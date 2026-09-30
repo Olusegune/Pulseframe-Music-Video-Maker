@@ -207,7 +207,8 @@ def build(d: str, preset_key: str) -> dict:
                       "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
             elif src:
                 loop = ["-stream_loop", "-1"] if own_clip else []   # your own short clip repeats to fill the shot
-                _run([*loop, "-i", src, "-vf", vf_fill + fades, "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
+                hold = "" if own_clip else ",tpad=stop_mode=clone:stop=-1"   # a take shorter than its shot holds its last frame
+                _run([*loop, "-i", src, "-vf", vf_fill + hold + fades, "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
             else:
                 img = out + ".png"
                 if sh:

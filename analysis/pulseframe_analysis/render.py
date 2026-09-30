@@ -457,8 +457,8 @@ def _nearest_aspect(options: list[str] | None, ratio: float) -> str | None:
 def _duration_value(field: dict, need: float):
     """Smallest allowed duration >= shot length + a short handle for trimming on the beat."""
     want = need + 0.5
-    if field.get("exact"):  # local renderers (ComfyUI) make exactly what's needed
-        return round(want, 2)
+    if field.get("exact"):  # local renderers (ComfyUI) make exactly what's needed, within what the workflow allows
+        return round(min(float(field.get("maximum") or want), max(float(field.get("minimum") or 0), want)), 2)
     if field.get("enum"):
         nums = sorted(float(str(e).rstrip("s")) for e in field["enum"] if re.match(r"^\d+(\.\d+)?$", str(e).rstrip("s")))
         pick = next((n for n in nums if n >= want), nums[-1] if nums else None)

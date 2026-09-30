@@ -1114,16 +1114,16 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
 
 /// Overnight on ComfyUI (pulseframe_analysis.overnight): start | stop | status. Free: ComfyUI only.
 #[tauri::command]
-async fn overnight(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
+async fn overnight(app: AppHandle, dir: String, action: String, confirmed: Option<bool>) -> Result<Value, String> {
     if !["start", "stop", "status"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let starts = action == "start";
     let app2 = app.clone();
-    let res = tauri::async_runtime::spawn_blocking(move || {
-        run_engine_result(&app2, "overnight", &["-m".into(), "pulseframe_analysis.overnight".into(), action, d], &provider_env())
-    }).await.map_err(err)??;
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.overnight".into(), action, d];
+    if confirmed.unwrap_or(false) { args.push("--confirmed".into()); }
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "overnight", &args, &provider_env())).await.map_err(err)??;
     if starts {
         ensure_renderer(app, dir);
     }

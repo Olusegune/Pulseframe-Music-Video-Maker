@@ -316,10 +316,18 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                 catch (e) { setMediaNote(errorText(e)); } }}>
                 <b>Add images and clips…</b><span>One per empty shot, in order{sel?.kind === "shot" ? `, from ${sel.id}` : ""}. Free.</span></button>
               <button role="menuitem" disabled={!night?.ready || !!night?.active} onClick={async () => { setMediaMenu(false);
-                try { const r = await api.overnight<{ keyframes_queued: number }>(project.dir, "start"); setNight(await api.overnight(project.dir, "status"));
-                  setMediaNote(`Overnight started on ComfyUI: ${r.keyframes_queued} keyframes first, then videos, then an export. Free. Leave PULSEFRAME and ComfyUI running.`); }
+                try {
+                  let r = await api.overnight<{ keyframes_queued?: number; needs_confirm?: boolean; keyframes?: number; label?: string; provider?: string; usd?: number }>(project.dir, "start");
+                  if (r.needs_confirm) {
+                    if (!confirm(`Hybrid overnight: ${r.keyframes} keyframes on ${r.label} (${r.provider}) for about $${(r.usd ?? 0).toFixed(2)}, then every video free on your ComfyUI, then the export. Start?`)) return;
+                    r = await api.overnight(project.dir, "start", true);
+                  }
+                  setNight(await api.overnight(project.dir, "status"));
+                  setMediaNote(`Overnight started: ${r.keyframes_queued ?? 0} keyframes first, then videos on ComfyUI, then an export. Leave PULSEFRAME and ComfyUI running.`); }
                 catch (e) { setMediaNote(errorText(e)); } }}>
-                <b>Render overnight on ComfyUI</b><span>{night?.ready ? "Keyframes, videos and the final cut on your own computer, while you sleep. Free." : "Needs ComfyUI with keyframe and video workflows (Settings → Find ComfyUI)."}</span></button>
+                <b>Render overnight on ComfyUI</b><span>{!night?.ready ? "Needs ComfyUI with a video workflow (Settings → Find ComfyUI)."
+                  : (night as { keyframes_from?: string }).keyframes_from === "comfyui" ? "Keyframes, videos and the final cut on your own computer, while you sleep. Free."
+                  : "Hybrid: keyframes on Kie (price shown first), videos free on ComfyUI, then the final cut."}</span></button>
               <button role="menuitem" disabled={stillable === 0} onClick={async () => { setMediaMenu(false);
                 try { const r = await api.media<{ made: string[] }>(project.dir, "stills"); mediaChanged();
                   setMediaNote(`${r.made.length} moving stills made. Export any time; render video later only where you want it.`); } catch (e) { setMediaNote(errorText(e)); } }}>
