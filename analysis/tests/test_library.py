@@ -160,3 +160,35 @@ def test_sheets_are_not_sent_when_a_keyframe_sets_the_scene(proj, monkeypatch):
     assert any(f["sheet"] for f in files) and any(not f["sheet"] for f in files)
     kf = [f for f in files if not f["sheet"]]
     assert all(f["label"].startswith("reference for") for f in kf)
+
+
+def test_keyframe_options_choose_and_reject(proj):
+    jobs = [_job(proj, "k1", created=1, kind="image"), _job(proj, "k2", created=2, kind="image"),
+            {**_job(proj, "k3", created=3, kind="image"), "state": "queued", "output": None}]
+    json.dump({"jobs": jobs}, open(os.path.join(proj, "jobs.json"), "w"))
+    o = L.keyframe_options(proj, ["S01-01", "S01-02"])
+    assert [x["job"] for x in o["S01-01"]["options"]] == ["k2", "k1"] and o["S01-01"]["active"] == 1
+    assert o["S01-01"]["chosen"] is None and o["S01-02"]["options"] == []
+    L.set_keyframe_flag(proj, "k2", rejected=True)                   # a rejected still is never picked automatically
+    assert L.pending_keyframes(proj) == {"S01-01": jobs[0]["output"]}
+    L.choose_keyframe(proj, "S01-01", "k2")                          # ...but you can still choose it yourself
+    assert L.keyframe_options(proj, ["S01-01"])["S01-01"]["chosen"] == jobs[1]["output"]
+    assert not json.load(open(os.path.join(proj, "jobs.json")))["jobs"][1]["rejected"]
+    L.choose_keyframe(proj, "S01-01", "k1")                          # changing your mind replaces the choice, keeps the files
+    assert L.keyframe_options(proj, ["S01-01"])["S01-01"]["chosen"] == jobs[0]["output"]
+    assert os.path.exists(os.path.join(proj, jobs[1]["output"]))
+    with pytest.raises(SystemExit):
+        L.choose_keyframe(proj, "S01-01", "k3")                      # not finished yet
+    L.set_shot(proj, "S01-01", locked=True)
+    with pytest.raises(SystemExit, match="locked"):
+        L.choose_keyframe(proj, "S01-01", "k2")
+
+
+def test_keyframe_variants_queue_several_options_once(proj, monkeypatch):
+    m = R._finish("fal", "test/model", "T", "", [F(**{"name": "prompt", "type": "string"})])
+    monkeypatch.setattr(R, "manifest", lambda *a, **k: m)
+    monkeypatch.setattr("pulseframe_analysis.routing.guard", lambda *a, **k: None)
+    made = R.enqueue(proj, ["S01-01"], "fal", "test/model", {"_variants": 3}, kind="image")
+    assert len(made) == 3 and all("_variants" not in j["overrides"] for j in made)
+    assert R.enqueue(proj, ["S01-01"], "fal", "test/model", {"_variants": 3}, kind="image") == []   # never doubled
+    assert len(R.enqueue(proj, ["S01-02"], "fal", "test/model", {"_variants": 3}, kind="video")) == 1  # videos: one take

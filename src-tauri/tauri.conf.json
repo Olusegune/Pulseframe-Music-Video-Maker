@@ -79,6 +79,15 @@
         "description": "PULSEFRAME project in one file",
         "role": "Editor",
         "mimeType": "application/x-pulseframe-package"
+      },
+      {
+        "ext": [
+          "pfproducer"
+        ],
+        "name": "PULSEFRAME.Producer",
+        "description": "PULSEFRAME Producer package",
+        "role": "Viewer",
+        "mimeType": "application/x-pulseframe-producer"
       }
     ],
     "resources": {

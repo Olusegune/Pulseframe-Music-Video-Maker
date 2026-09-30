@@ -29,3 +29,7 @@
 - Write file paths relative to the manifest.
 - Give every shot a `song_section` or `lyric_cue`.
 - Include the song file in the package.
+
+## Opening a package straight into PULSEFRAME
+
+A Producer ZIP renamed to `.pfproducer` opens PULSEFRAME with a double-click (the installer registers the file type), and goes straight to the import review. Dropping a `.zip`, `.pfproducer` or `manifest.json` on the Home screen does the same. The Producer plugin can save its package with the `.pfproducer` extension to make this one step.

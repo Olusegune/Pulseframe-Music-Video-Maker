@@ -156,3 +156,9 @@ def test_locked_design_only_reaches_shots_with_that_character(tmp_path):
     with_ada = R.compile_request(R._with_movement(d, by["SH_010"]), None, plan, project, m, [])["prompt"]
     without = R.compile_request(R._with_movement(d, by["SH_040"]), None, plan, project, m, [])["prompt"]
     assert "red bob haircut" in with_ada and "red bob haircut" not in without
+
+
+def test_pfproducer_file_opens_like_the_zip(tmp_path):
+    p = tmp_path / "Type 7.pfproducer"
+    shutil.copy(PLUGIN_ZIP, p)
+    assert PI.inspect(str(p))["title"] == "Type 7"

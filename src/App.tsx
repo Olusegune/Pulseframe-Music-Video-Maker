@@ -8,8 +8,11 @@ import { Analysis } from "./Analysis";
 import { Studio } from "./Studio";
 import { Settings } from "./Settings";
 import { HelpSheet } from "./Help";
+import { BackupsSheet } from "./Backups";
+import { ProducerImport, isProducerPackage } from "./ProducerImport";
 import { EngineSetup } from "./EngineSetup";
 import "./styles.css";
+import "./motion.css";
 
 type View =
   | { name: "home" }
@@ -24,6 +27,8 @@ export default function App() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [help, setHelp] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [importPath, setImportPath] = useState<string | null>(null);
   const [engine, setEngine] = useState<{ ready: boolean; gpu: boolean } | null>(null);
   useEffect(() => { api.engineStatus().then(setEngine).catch(() => setEngine({ ready: true, gpu: false })); }, []);
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(""), 1800); }, []);
@@ -33,6 +38,7 @@ export default function App() {
 
   const openProject = useCallback(async (dir: string) => {
     setError("");
+    if (isProducerPackage(dir)) { setImportPath(dir); setView({ name: "home" }); return; }   // Producer package: review, then a project
     try {
       if (dir.toLowerCase().endsWith(".pulse")) {   // one-file project: unpack it into the projects folder first
         setToast("Unpacking the project…");
@@ -71,7 +77,8 @@ export default function App() {
           case "settings": setSettings(true); break;
           case "help": setHelp(true); break;
           case "save":
-            if (current) { await api.saveProject(current.dir); say("Saved"); } else say("Open a project to save it.");
+            if (current) { await api.saveProject(current.dir); await api.backups(current.dir, "backup", "saved").catch(() => {}); say("Saved"); }
+            else say("Open a project to save it.");
             break;
           case "save_as": {
             if (!current) { say("Open a project first."); break; }
@@ -91,6 +98,7 @@ export default function App() {
             }
             break;
           }
+          case "backups": if (current) setRestoring(true); else say("Open a project first."); break;
           case "reveal": if (current) await revealItemInDir(current.doc ?? current.dir); break;
           case "close": setView({ name: "home" }); break;
           default: window.dispatchEvent(new CustomEvent("pf-menu", { detail: id })); // studio-level items
@@ -120,6 +128,9 @@ export default function App() {
                                          }} />}
       {settings && <Settings onClose={() => setSettings(false)} onHelp={() => { setSettings(false); setHelp(true); }} />}
       {help && <HelpSheet onClose={() => setHelp(false)} />}
+      {importPath && <ProducerImport initial={importPath} onClose={() => setImportPath(null)} onOpen={(d) => { setImportPath(null); openProject(d); }} />}
+      {restoring && current && <BackupsSheet dir={current.dir} onClose={() => setRestoring(false)}
+                                             onRestored={() => { setRestoring(false); openProject(current.dir); say("Restored. The state before is kept as a backup."); }} />}
       {error && <div className="toast glass" role="alert"><div className="t" style={{ color: "var(--error)" }}>Could not open</div>
         <div className="s">{error}</div><div style={{ textAlign: "right", marginTop: 10 }}><button className="btn" onClick={() => setError("")}>OK</button></div></div>}
     </>

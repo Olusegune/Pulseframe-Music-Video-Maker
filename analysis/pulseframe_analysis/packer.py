@@ -6,6 +6,11 @@ unpacks it into the PULSEFRAME projects folder under a new name, so it never ove
 
   python -m pulseframe_analysis.packer pack <project_dir> <dest.pulse>
   python -m pulseframe_analysis.packer unpack <file.pulse> <projects_root>
+  python -m pulseframe_analysis.packer backup|backups|restore <project_dir> [name]
+
+Backups are automatic snapshots of the project's decisions (plan, shots, keyframe choices, approvals, library, Bible):
+the small .json files, not the media. Media is never deleted, so a snapshot is enough to go back to any earlier state.
+The newest 20 are kept in <project>/backups; a restore first snapshots the current state, so it can be undone.
 """
 from __future__ import annotations
 
@@ -17,7 +22,8 @@ import time
 import zipfile
 
 FORMAT = 1
-SKIP_DIRS = {"cache", "thumbnails", "__pycache__"}
+SKIP_DIRS = {"cache", "thumbnails", "__pycache__", "backups"}
+KEEP_BACKUPS = 20
 SKIP_FILES = re.compile(r"(\.tmp|\.lock|\.part\.mp4|\.tmp\.mp4)$", re.I)
 STORED = {".mp4", ".mov", ".webm", ".m4v", ".png", ".jpg", ".jpeg", ".webp", ".mp3", ".m4a", ".flac", ".zip", ".pdf"}
 
@@ -105,9 +111,81 @@ def unpack(path: str, root: str) -> dict:
     return {"dir": dest, "title": name}
 
 
+def _state_files(d: str) -> list[str]:
+    return sorted(f for f in os.listdir(d) if f.endswith((".json", ".md")) and os.path.isfile(os.path.join(d, f)))
+
+
+def _digest(d: str) -> str:
+    import hashlib
+    h = hashlib.sha1()
+    for f in _state_files(d):
+        h.update(f.encode())
+        with open(os.path.join(d, f), "rb") as fh:
+            h.update(fh.read())
+    return h.hexdigest()
+
+
+def backups(d: str) -> list[dict]:
+    root = os.path.join(d, "backups")
+    out = []
+    for f in sorted(os.listdir(root), reverse=True) if os.path.isdir(root) else []:
+        if f.endswith(".zip"):
+            try:
+                with zipfile.ZipFile(os.path.join(root, f)) as z:
+                    meta = json.loads(z.read("backup.json"))
+            except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+                continue
+            out.append({"name": f, **meta})
+    return out
+
+
+def backup(d: str, reason: str = "auto") -> dict:
+    """Snapshot the project's state files. Skipped when nothing changed since the last snapshot."""
+    if not os.path.exists(os.path.join(d, "project.json")):
+        raise SystemExit("That isn't a PULSEFRAME project.")
+    digest = _digest(d)
+    prev = backups(d)
+    if prev and prev[0].get("digest") == digest:
+        return {"made": False, "latest": prev[0]["name"], "count": len(prev)}
+    root = os.path.join(d, "backups")
+    os.makedirs(root, exist_ok=True)
+    now = time.time()
+    name = time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + f"-{int(now * 1000) % 1000:03d}.zip"
+    files = _state_files(d)
+    tmp = os.path.join(root, name + ".part")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("backup.json", json.dumps({"at": int(now), "reason": reason, "digest": digest, "files": files}))
+        for f in files:
+            z.write(os.path.join(d, f), f)
+    os.replace(tmp, os.path.join(root, name))
+    for old in backups(d)[KEEP_BACKUPS:]:
+        os.remove(os.path.join(root, old["name"]))
+    return {"made": True, "latest": name, "count": min(len(prev) + 1, KEEP_BACKUPS)}
+
+
+def restore(d: str, name: str) -> dict:
+    """Go back to a snapshot. The current state is snapshotted first, so this can be undone."""
+    path = os.path.join(d, "backups", os.path.basename(name))
+    if not os.path.isfile(path):
+        raise SystemExit("That backup no longer exists.")
+    with zipfile.ZipFile(path) as z:
+        meta = json.loads(z.read("backup.json"))
+        files = [f for f in meta["files"] if f == os.path.basename(f) and f.endswith((".json", ".md"))]
+        before = backup(d, "before restore")
+        for f in files:
+            tmp = os.path.join(d, f + ".tmp")
+            with open(tmp, "wb") as out:
+                out.write(z.read(f))
+            os.replace(tmp, os.path.join(d, f))
+    return {"restored": name, "files": len(files), "undo": before["latest"]}
+
+
 def main(argv: list[str]) -> int:
     try:
-        res = pack(argv[1], argv[2]) if argv[0] == "pack" else unpack(argv[1], argv[2])
+        if argv[0] in ("backup", "backups", "restore"):
+            res = backup(argv[1], argv[2] if len(argv) > 2 else "auto") if argv[0] == "backup" else                 {"backups": backups(argv[1])} if argv[0] == "backups" else restore(argv[1], argv[2])
+        else:
+            res = pack(argv[1], argv[2]) if argv[0] == "pack" else unpack(argv[1], argv[2])
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

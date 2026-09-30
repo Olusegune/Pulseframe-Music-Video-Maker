@@ -764,8 +764,8 @@ async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -
 /// Reference library, storyboard, versions and thumbnails (pulseframe_analysis.library). Nothing billable.
 #[tauri::command]
 async fn library(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 14] = ["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset", "approve", "approve_latest", "lock",
-                                 "shot_refs", "pending_keyframes", "approve_keyframes", "bible"];
+    const ACTIONS: [&str; 17] = ["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset", "approve", "approve_latest", "lock",
+                                 "shot_refs", "pending_keyframes", "approve_keyframes", "bible", "keyframe_options", "choose_keyframe", "reject_keyframe"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown library action.".into());
     }
@@ -1220,7 +1220,7 @@ fn launch_path() -> Option<String> {
 
 fn is_project_arg(a: &str) -> bool {
     let l = a.to_lowercase();
-    l.ends_with(&format!(".{DOC_EXT}")) || l.ends_with(".pulse")
+    l.ends_with(&format!(".{DOC_EXT}")) || l.ends_with(".pulse") || l.ends_with(".pfproducer")
 }
 
 /// Save the whole project as one .pulse file (a zip of the folder, without rebuildable caches).
@@ -1230,6 +1230,18 @@ async fn pack_project(app: AppHandle, dir: String, dest: String) -> Result<Value
     tauri::async_runtime::spawn_blocking(move || {
         run_engine_result(&app, "pack", &["-m".into(), "pulseframe_analysis.packer".into(), "pack".into(), d, dest], &[])
     }).await.map_err(err)?
+}
+
+/// Automatic project snapshots (the decisions, not the media): "backup" (skipped if nothing changed), "backups", "restore".
+#[tauri::command]
+async fn backups(app: AppHandle, dir: String, action: String, name: Option<String>) -> Result<Value, String> {
+    if !["backup", "backups", "restore"].contains(&action.as_str()) {
+        return Err("Unknown backup action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.packer".into(), action, d];
+    if let Some(n) = name { args.push(n); }
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "backup", &args, &[])).await.map_err(err)?
 }
 
 /// Open a .pulse file: unpack it into the projects folder under a new name and return that project folder.
@@ -1531,6 +1543,7 @@ pub fn run() {
                 .item(&item("save", "Save", Some("CmdOrCtrl+S"))?)
                 .item(&item("save_as", "Save As…", Some("CmdOrCtrl+Shift+S"))?)
                 .item(&item("save_pulse", "Save as One File (.pulse)…", None)?)
+                .item(&item("backups", "Restore from Backup…", None)?)
                 .separator()
                 .item(&item("export", "Export…", Some("CmdOrCtrl+E"))?)
                 .item(&item("reveal", "Show in Explorer", None)?)
@@ -1607,7 +1620,7 @@ pub fn run() {
             key_status, set_key, delete_key, read_text, list_projects, create_project, load_project,
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
-            save_project, save_project_as, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
+            save_project, save_project_as, backups, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
             onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer
         ])

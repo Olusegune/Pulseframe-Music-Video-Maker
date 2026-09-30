@@ -49,3 +49,36 @@ def test_rejects_unsafe_and_foreign_files(tmp_path):
         z.writestr("pulse.json", json.dumps({"format": 99}))
     with pytest.raises(SystemExit, match="newer"):
         packer.unpack(str(newer), str(tmp_path))
+
+
+def test_backups_snapshot_skip_unchanged_restore_and_undo(tmp_path):
+    from pulseframe_analysis import packer as P
+    d = tmp_path / "proj"
+    (d / "generations").mkdir(parents=True)
+    (d / "project.json").write_text('{"title": "A"}')
+    (d / "generations" / "take.mp4").write_bytes(b"x" * 10)
+    first = P.backup(str(d))
+    assert first["made"] and P.backup(str(d))["made"] is False        # nothing changed: no new snapshot
+    (d / "project.json").write_text('{"title": "B"}')
+    assert P.backup(str(d), "saved")["made"]
+    old = P.backups(str(d))[-1]["name"]
+    r = P.restore(str(d), old)
+    assert (d / "project.json").read_text() == '{"title": "A"}'
+    assert (d / "generations" / "take.mp4").exists()                  # media untouched
+    P.restore(str(d), r["undo"])                                      # the restore itself can be undone
+    assert (d / "project.json").read_text() == '{"title": "B"}'
+    with __import__("pytest").raises(SystemExit):
+        P.restore(str(d), "../../evil.zip")
+
+
+def test_backups_keep_the_newest_20_and_stay_out_of_pulse_files(tmp_path):
+    from pulseframe_analysis import packer as P
+    d = tmp_path / "proj"
+    d.mkdir()
+    for i in range(23):
+        (d / "project.json").write_text('{"title": "%d"}' % i)
+        P.backup(str(d))
+    assert len(P.backups(str(d))) == 20
+    out = P.pack(str(d), str(tmp_path / "x.pulse"))
+    import zipfile
+    assert not any("backups/" in n for n in zipfile.ZipFile(out["path"]).namelist())

@@ -59,7 +59,7 @@ def open_package(path: str) -> tuple[str, str, dict]:
     if not os.path.exists(path):
         raise SystemExit("That package can't be found.")
     root = path
-    if os.path.isfile(path) and path.lower().endswith(".zip"):
+    if os.path.isfile(path) and path.lower().endswith((".zip", ".pfproducer")):   # .pfproducer: a Producer ZIP that opens in PULSEFRAME
         root = tempfile.mkdtemp(prefix="pf_producer_")
         with zipfile.ZipFile(path) as z:
             base = os.path.realpath(root)

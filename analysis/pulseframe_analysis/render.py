@@ -1383,10 +1383,11 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
     guard(d, shot_ids, provider, man["model"], kind)
     store = Store(d)
     made = []
-    for sid in shot_ids:
-        if any(j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider and j["model"] == man["model"]
-               and j.get("kind", "video") == kind
-               and j["state"] in ACTIVE for j in store.jobs):
+    overrides = dict(overrides or {})
+    variants = max(1, min(4, int(overrides.pop("_variants", 1)))) if kind == "image" else 1   # keyframe options to choose from
+    for sid in [s for s in shot_ids for _ in range(variants)]:
+        if sum(1 for j in store.jobs if j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider
+               and j["model"] == man["model"] and j.get("kind", "video") == kind and j["state"] in ACTIVE) >= variants:
             continue  # never double-queue the same shot on the same model (side-by-side comparisons are fine)
         shot, scene = _shot(plan, sid)
         if not (shot.get("visual_prompt") or shot.get("beats") or shot.get("description")):

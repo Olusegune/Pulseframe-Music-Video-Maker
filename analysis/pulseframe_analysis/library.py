@@ -337,7 +337,7 @@ def pending_keyframes(d: str, shots: list[str] | None = None) -> dict:
     for sid in ids:
         if kfs.get(sid) or shot_state(d).get(sid, {}).get("locked"):
             continue
-        imgs = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name and j.get("kind") == "image"
+        imgs = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name and j.get("kind") == "image" and not j.get("rejected")
                 and j["state"] == "ready" and j.get("output") and os.path.exists(os.path.join(d, j["output"]))]
         if imgs:   # a still that passed the keyframe check beats a newer one that failed it
             rank = lambda j: ({True: 2, None: 1, False: 0}[(j.get("still_check") or {}).get("ok")], j["created"])
@@ -354,6 +354,53 @@ def approve_keyframes(d: str, shots: list[str] | None = None) -> dict:
     kf.setdefault(plan_name, {}).update({sid: "project:" + rel for sid, rel in todo.items()})
     _write(path, kf)
     return {"approved": sorted(todo)}
+
+
+def keyframe_options(d: str, shots: list[str]) -> dict:
+    """Every keyframe made for these shots, to choose from: {shot: {chosen, options: [...], active}}. Newest first."""
+    plan_name, _ = _plan(d)
+    kfs = (_read(os.path.join(d, "keyframes.json"), {}) or {}).get(plan_name, {})
+    jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
+    out = {}
+    for sid in shots:
+        mine = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name and j.get("kind") == "image"]
+        opts = [{"job": j["id"], "image": j["output"], "model": j["model"], "provider": j["provider"], "created": j["created"],
+                 "rejected": bool(j.get("rejected")), "check": (j.get("still_check") or {}).get("ok")}
+                for j in mine if j["state"] == "ready" and j.get("output") and os.path.exists(os.path.join(d, j["output"]))]
+        chosen = (kfs.get(sid) or "").removeprefix("project:") or None
+        out[sid] = {"chosen": chosen, "options": sorted(opts, key=lambda o: -o["created"]),
+                    "active": sum(1 for j in mine if j["state"] in ("queued", "submitting", "submitted")),
+                    "failed": sum(1 for j in mine if j["state"] in ("failed", "uncertain"))}
+    return out
+
+
+def choose_keyframe(d: str, shot_id: str, job_id: str) -> dict:
+    """Make this still the shot's keyframe (where its video starts). The earlier choice stays among the options."""
+    if shot_state(d).get(shot_id, {}).get("locked"):
+        raise SystemExit(f"{shot_id} is locked. Unlock it to change its keyframe.")
+    plan_name, _ = _plan(d)
+    jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
+    j = next((x for x in jobs if x["id"] == job_id and x["shot_id"] == shot_id and x.get("kind") == "image" and x["state"] == "ready"), None)
+    if not j or not j.get("output"):
+        raise SystemExit("Choose a finished keyframe of this shot.")
+    path = os.path.join(d, "keyframes.json")
+    kf = _read(path, {}) or {}
+    kf.setdefault(plan_name, {})[shot_id] = "project:" + j["output"]
+    _write(path, kf)
+    set_keyframe_flag(d, job_id, rejected=False)
+    return {"shot": shot_id, "keyframe": j["output"]}
+
+
+def set_keyframe_flag(d: str, job_id: str, rejected: bool) -> dict:
+    """Reject (or restore) one keyframe option. Nothing is deleted; a rejected still is only hidden from automatic picks."""
+    path = os.path.join(d, "jobs.json")
+    data = _read(path, {"jobs": []})
+    j = next((x for x in data["jobs"] if x["id"] == job_id), None)
+    if not j:
+        raise SystemExit("That keyframe no longer exists.")
+    j["rejected"] = rejected
+    _write(path, data)
+    return {"job": job_id, "rejected": rejected}
 
 
 def _status(st: dict, takes: list[dict], images: list[dict]) -> str:
@@ -509,7 +556,8 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-library")
     ap.add_argument("action", choices=["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset",
                                        "approve", "approve_latest", "lock", "shot_refs",
-                                       "pending_keyframes", "approve_keyframes", "bible"])
+                                       "pending_keyframes", "approve_keyframes", "bible",
+                                       "keyframe_options", "choose_keyframe", "reject_keyframe"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -547,6 +595,12 @@ def main(argv: list[str]) -> int:
             res = pending_keyframes(d, data.get("shots"))
         elif a.action == "approve_keyframes":
             res = approve_keyframes(d, data.get("shots"))
+        elif a.action == "keyframe_options":
+            res = keyframe_options(d, data.get("shots") or [])
+        elif a.action == "choose_keyframe":
+            res = choose_keyframe(d, data["shot"], data["job"])
+        elif a.action == "reject_keyframe":
+            res = set_keyframe_flag(d, data["job"], bool(data.get("on", True)))
         elif a.action == "lock":
             res = set_shot(d, data["shot"], locked=bool(data.get("on", True)))
         else:

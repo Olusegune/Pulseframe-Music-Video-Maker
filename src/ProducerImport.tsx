@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText } from "./api";
 import * as I from "./icons";
@@ -10,8 +10,11 @@ const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 const LABEL: Record<string, string> = { characters: "characters", wardrobe: "wardrobe", props: "props", environments: "environments",
   references: "style references", choreography: "choreography", shots: "shots" };
 
+/** A Producer package opened from Explorer, dropped on the window, or handed over by the Producer plugin. */
+export const isProducerPackage = (p: string) => /\.(pfproducer|zip)$|[\\/]manifest\.json$/i.test(p);
+
 /** Import a PULSEFRAME Producer package → review → a normal project (listening, then the Studio). */
-export function ProducerImport({ onClose, onOpen }: { onClose: () => void; onOpen: (dir: string) => void }) {
+export function ProducerImport({ onClose, onOpen, initial }: { onClose: () => void; onOpen: (dir: string) => void; initial?: string }) {
   const [pkg, setPkg] = useState("");
   const [info, setInfo] = useState<Inspect | null>(null);
   const [song, setSong] = useState("");
@@ -22,8 +25,9 @@ export function ProducerImport({ onClose, onOpen }: { onClose: () => void; onOpe
     try { const r = await api.producer<Inspect>("inspect", path); setPkg(path); setInfo(r); setSong(r.song_file ?? ""); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
+  useEffect(() => { if (initial) read(initial); }, [initial]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pickFile = async () => {
-    const f = await open({ filters: [{ name: "PULSEFRAME Producer package", extensions: ["zip", "json"] }] });
+    const f = await open({ filters: [{ name: "PULSEFRAME Producer package", extensions: ["pfproducer", "zip", "json"] }] });
     if (typeof f === "string") read(f);
   };
   const pickFolder = async () => { const f = await open({ directory: true }); if (typeof f === "string") read(f); };

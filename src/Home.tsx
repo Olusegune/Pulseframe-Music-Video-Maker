@@ -3,7 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type ProjectSummary } from "./api";
 import { Gear, Mark, Note } from "./icons";
-import { ProducerImport } from "./ProducerImport";
+import { ProducerImport, isProducerPackage } from "./ProducerImport";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 
@@ -27,11 +27,11 @@ export function Home({ onSong, onNew, onOpen, onChooseProject, onSettings, onHel
       else if (p.type === "leave") setOver(false);
       else if (p.type === "drop") {
         setOver(false);
-        const proj = p.paths.find((f) => f.toLowerCase().endsWith(".pulseframe"));
+        const proj = p.paths.find((f) => /\.(pulseframe|pulse)$/i.test(f) || isProducerPackage(f));
         const song = p.paths.find((f) => AUDIO.includes(f.split(".").pop()!.toLowerCase()));
         if (proj) onOpen(proj);
         else if (song) onSong(song);
-        else setHint("PULSEFRAME accepts songs (MP3, WAV, M4A, FLAC) or a video with a soundtrack.");
+        else setHint("PULSEFRAME accepts songs (MP3, WAV, M4A, FLAC), a video with a soundtrack, a project, or a Producer package.");
       }
     });
     return () => { un.then((f) => f()); };

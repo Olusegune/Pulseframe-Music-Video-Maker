@@ -18,6 +18,7 @@ import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
 import { ApproveKeyframes, LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
+import { SelectReview } from "./SelectReview";
 import { ScriptSheet } from "./ScriptSheet";
 import { ChoreoSheet, ShotChoreo } from "./ChoreoSheet";
 import { Autopilot } from "./Autopilot";
@@ -49,6 +50,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [jobs, setJobs] = useState<Job[]>(project.jobs ?? []);
   const [keys, setKeys] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false });
   const [confirmAll, setConfirmAll] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [lookOpen, setLookOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -86,6 +88,12 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       mediaChanged();
     } catch (e) { say(errorText(e)); }
   };
+  useEffect(() => {   // automatic backups: on open, then every 10 minutes (skipped when nothing changed)
+    const snap = () => api.backups(project.dir, "backup", "auto").catch(() => {});
+    snap();
+    const t = setInterval(snap, 10 * 60_000);
+    return () => clearInterval(t);
+  }, [project.dir]);
   useEffect(() => {   // overnight status: poll while it runs
     let alive = true;
     const pull = () => api.overnight<typeof night>(project.dir, "status").then((s) => alive && setNight(s)).catch(() => {});
@@ -337,6 +345,8 @@ export function Studio({ project, onHome, onSettings, onReload }: {
           {plan && <button className="btn ghost cmd-btn" onClick={() => setCommanding(true)} title="Director Command (Ctrl+K)">Direct… <kbd>Ctrl K</kbd></button>}
           {Object.keys(pendingKf).length > 0 && <button className="btn" onClick={() => setApprovingKf(true)}
                       title="Approve the newest keyframe for every shot without one">Approve {Object.keys(pendingKf).length} keyframes</button>}
+          {plan && board && <button className="btn" onClick={() => setSelecting(true)}
+                  title="Choose shots, approve their keyframes, then pay for video only where the still is right">Select &amp; review</button>}
           {plan && (keys.fal || keys.kie) && toRender.length > 0 && <button className="btn" onClick={() => setConfirmAll(true)}
                                    disabled={toRender.length === 0}>Render {toRender.length === shots.length ? "all" : toRender.length} shots</button>}
           {plan && <button className="btn hero" onClick={directVideo} disabled={!!job}>
@@ -431,6 +441,9 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {exporting && <ExportSheet dir={project.dir} projectAspect={project.project.aspect_ratio} shots={shots.length}
                                  rendered={shots.filter((s) => latest.get(s.id)?.state === "ready").length}
                                  onClose={() => setExporting(false)} />}
+      {selecting && board && <SelectReview dir={project.dir} shots={board.shots} sections={map?.sections ?? []}
+                                           initial={sel?.kind === "shot" ? [sel.id] : []} onClose={() => { setSelecting(false); reloadBoard(); refreshPendingKf(); }}
+                                           onQueued={(js) => { mergeJobs(js); reloadBoard(); }} />}
       {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
                                     model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
                                     dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}

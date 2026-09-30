@@ -105,6 +105,9 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const v = takes.find((t) => t.id === pick) ?? null;
+  const [comparing, setComparing] = useState(false);   // side by side: the picked take (left) and another one (right)
+  const [other, setOther] = useState<string | null>(null);
+  const w = comparing ? takes.find((t) => t.id === other) ?? null : null;
   const act = async (f: () => Promise<unknown>) => {
     setBusy(true); setErr("");
     try { await f(); onChanged(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
@@ -129,19 +132,30 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
         </div>
         <div className="vs-body">
           <div className="vs-main">
+            {comparing ? <div className="vs-compare">
+              {[v, w].map((t, i) => (
+                <figure key={i} className="vs-cmp">
+                  {t?.output && isVideo(t.output) ? <video key={t.id} src={media(dir, t.output)} controls autoPlay muted loop playsInline />
+                    : <div className="ph big">{t ? stateText(t) : i ? "Click a version on the right" : "Pick a version"}</div>}
+                  {t && <figcaption><b>v{t.n}</b> · <span className="num">{t.model.split("/").slice(-2).join("/")}</span>
+                    {t.approved ? <span className="chip ready"><I.Check size={10} /> In the video</span>
+                      : t.state === "ready" && <button className="btn primary sm" disabled={busy || shot.locked}
+                          onClick={() => act(() => api.library(dir, "approve", { shot: shot.id, job: t.id }))}>Use this one</button>}</figcaption>}
+                </figure>))}
+            </div> :
             <div className="vs-media">
               {v?.output && isVideo(v.output) ? <video key={v.id} src={media(dir, v.output)} controls autoPlay muted loop playsInline /> :
                 shot.keyframe ? <img src={media(dir, shot.keyframe)} alt="Keyframe" /> :
                   <div className="ph big">{v ? stateText(v) : "Nothing rendered yet"}</div>}
-            </div>
-            {v && <div className="vs-take">
+            </div>}
+            {v && !comparing && <div className="vs-take">
               <b>Version {v.n}</b> · {v.provider} · <span className="num">{v.model}</span>
               {v.cost != null && <> · <span className="num">{v.cost} {v.cost_unit === "credits" ? "credits" : "USD"}</span></>}
               {v.approved && <span className="chip ready" style={{ marginLeft: 8 }}><I.Check size={11} /> In the video</span>}
               {v.error && <div className="error-text" style={{ marginTop: 6 }}>{v.error}</div>}
             </div>}
             <div className="vs-actions">
-              {v && v.state === "ready" && !v.approved && <button className="btn primary" disabled={busy || shot.locked}
+              {v && !comparing && v.state === "ready" && !v.approved && <button className="btn primary" disabled={busy || shot.locked}
                 onClick={() => act(() => api.library(dir, "approve", { shot: shot.id, job: v.id }))}>Use this version</button>}
               {v && (v.state === "failed" || v.state === "uncertain") &&
                 <button className="btn" disabled={busy} onClick={() => act(() => api.resolveJob(dir, v.id, "retry"))}>Retry</button>}
@@ -150,15 +164,20 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
               <button className="btn ghost" disabled={busy} onClick={() => act(() => api.library(dir, "lock", { shot: shot.id, on: !shot.locked }))}>
                 <I.Lock size={13} /> {shot.locked ? "Unlock" : "Lock"}</button>
             </div>
+            <PromptView dir={dir} shot={shot.id} />
             {shot.locked && <p className="dim">Locked: this shot won't be re-rendered and its version can't change until you unlock it.</p>}
             {err && <div className="error-text">{err}</div>}
           </div>
           <div className="vs-side">
-            <h4>Versions ({takes.length})</h4>
+            <h4>Versions ({takes.length})
+              {takes.filter((t) => t.state === "ready").length > 1 && <button className="link" style={{ marginLeft: 8 }}
+                onClick={() => { setComparing((c) => !c); setOther(null); }}>{comparing ? "Done comparing" : "Compare side by side"}</button>}</h4>
+            {comparing && <p className="dim">Click a version to show it on the right.</p>}
             {takes.length === 0 && <p className="dim">No renders yet. Regenerate to make the first one.</p>}
             <div className="vs-versions">
               {[...takes].reverse().map((t) => (
-                <button key={t.id} className={`vs-ver ${pick === t.id ? "on" : ""}`} onClick={() => setPick(t.id)}>
+                <button key={t.id} className={`vs-ver ${pick === t.id || (comparing && other === t.id) ? "on" : ""}`}
+                        onClick={() => (comparing && t.id !== pick ? setOther(t.id) : setPick(t.id))}>
                   <span className="num">v{t.n}</span>
                   <span className="vv-model">{t.model.split("/").slice(-2).join("/")}</span>
                   {t.approved ? <span className="chip ready"><I.Check size={10} /> In use</span> : <span className={`chip ${verCls(t)}`}>{stateText(t)}</span>}
@@ -185,6 +204,41 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
         </div>
       </div>
     </div>
+  );
+}
+
+/** The exact words the next render of this shot sends (on the model this project's routing would use). Free: nothing is rendered. */
+function PromptView({ dir, shot }: { dir: string; shot: string }) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<"video" | "image">("video");
+  const [res, setRes] = useState<{ prompt: string; model: string; refs: string[] } | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setRes(null); setErr("");
+    (async () => {
+      const r = await api.routing<{ provider: string | null; model?: string; label?: string; reason?: string }>(dir, "pick", { kind });
+      if (!r.provider) throw new Error(r.reason ?? "No renderer is set up for this yet.");
+      const p = await api.renderPreview(dir, shot, r.provider, r.model ?? null, {}, kind);
+      const role = p.manifest.roles?.prompt ?? "prompt";
+      if (live) setRes({ prompt: String(p.payload[role] ?? ""), model: r.label ?? p.manifest.title, refs: (p.references ?? []).map((x) => x.label) });
+    })().catch((e) => live && setErr(errorText(e)));
+    return () => { live = false; };
+  }, [open, kind, dir, shot]);
+  return (
+    <details className="vs-prompt" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>Prompt that will be sent</summary>
+      <div className="vs-prompt-kind">
+        {(["video", "image"] as const).map((k) => <button key={k} className={`link ${kind === k ? "on" : ""}`} onClick={() => setKind(k)}>{k === "video" ? "Video" : "Keyframe"}</button>)}
+        {res && <span className="dim">· {res.model}</span>}
+        {res && <button className="link" style={{ marginLeft: "auto" }} onClick={() => navigator.clipboard.writeText(res.prompt)}>Copy</button>}
+      </div>
+      {!res && !err && <p className="dim"><span className="spin sm" /> Building the request…</p>}
+      {err && <p className="error-text">{err}</p>}
+      {res && <><pre className="vs-prompt-text">{res.prompt || "(this model takes no text prompt)"}</pre>
+        {res.refs.length > 0 && <p className="dim">With {res.refs.length} reference image{res.refs.length === 1 ? "" : "s"}: {res.refs.join(", ")}</p>}</>}
+    </details>
   );
 }
 

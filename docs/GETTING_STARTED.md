@@ -272,6 +272,26 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 
 ---
 
+## 19. Select & review: pay for video only where it's right
+
+**Select & review** in the Studio's top bar is the careful alternative to rendering everything:
+
+1. **Select shots**: click shots, or a song section (Verse, Chorus…) to take all of its shots.
+2. **Keyframes**: make 1–3 stills per shot (the price is shown first). Click the still you want; it becomes the first frame of that shot's video. **Re-roll** one shot with a note such as *closer, warmer light*, or reject a still with **×** (nothing is deleted; **↺** brings it back).
+3. **Video**: renders only the shots with a chosen keyframe, after one price confirmation.
+
+To compare takes, open a shot and click **Compare side by side** under Versions, then **Use this one** on the take that should be in the video. Earlier takes are always kept.
+
+## 20. See the prompt
+
+In a shot's viewer, open **Prompt that will be sent** to read the exact words the next video or keyframe render sends, on the model this project would use, with its reference images. It's free: nothing is rendered. **Copy** puts it on the clipboard.
+
+## 21. Backups
+
+PULSEFRAME snapshots each project's decisions (plan, keyframe choices, approvals, library, Bible) when it opens, every 10 minutes if something changed, and whenever you save. The last 20 are kept. **File → Restore from Backup…** goes back to any of them; the state before is backed up first, so a restore can be undone. Renders and media are never deleted.
+
+---
+
 ## Keyboard shortcuts
 
 | Action | Shortcut |
