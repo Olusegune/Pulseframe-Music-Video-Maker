@@ -1,0 +1,29 @@
+# Changelog
+
+## 1.0.0 (2026-10-01)
+
+The first public release.
+
+### Direct
+- Song analysis (tempo, beats, sections, energy, vocals, lyric timing), creative directions, treatment, and a shot list on the beat; or your own script, followed exactly.
+- Director Mode with every model input, Director Command (`Ctrl+K`), Production Bible, Reference library with per-shot locked designs, choreography and acting profiles.
+- Import packages from PULSEFRAME Producer (ZIP, folder, `manifest.json`, or a `.pfproducer` file opened by double-click).
+
+### Render
+- fal.ai, Kie.ai, Google and ComfyUI; routing modes Cheapest, Hybrid (keyframes on Kie, videos free on ComfyUI), Local First, Balanced and Premium; per-project model pins. Only models verified with a real render are chosen automatically.
+- ComfyUI without the nodes: Find ComfyUI, ready-made keyframe and Wan 2.2 video workflows, and a model downloader.
+- **Select & review**: choose shots (or whole song sections), make 1–3 keyframe options each, re-roll one with a note, reject or restore stills, and render video only for chosen keyframes, priced first.
+- Compare two takes side by side and choose the one in the video; quality ladder; overnight rendering; Autopilot.
+- Prompt view: the exact request a render will send, free.
+
+### Review and export
+- Supervisor (review findings, lip-sync checks, render recheck, package issues), keyframe check, Focus mode, scrub bar, keyboard shortcuts.
+- Export presets for YouTube, cinema, vertical and square; dissolve transitions; short takes hold their last frame.
+
+### Safety
+- API keys only in the OS credential store; a price confirmation before any paid render; approved takes never overwritten.
+- Automatic project backups (on open, every 10 minutes when something changed, on save; the last 20), with **File → Restore from Backup…**, undoable.
+- A crash on one screen shows a recovery screen instead of a blank window; a strict content security policy.
+
+### App
+- In-app Documentation (`F1`) with contents and search; two alternating splash screens; micro-animations that respect "reduce motion"; `.pulseframe`, `.pulse` and `.pfproducer` files with their own icon.

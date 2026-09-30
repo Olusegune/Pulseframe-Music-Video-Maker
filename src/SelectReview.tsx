@@ -178,7 +178,9 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued 
             <span className="dim">{r?.label ?? r?.model ?? "…"} · {money(est, r?.provider)}</span>
             <div style={{ flex: 1 }} />
             <button className="btn" disabled={!!busy || !needKf.length || !r?.provider}
-                    onClick={() => confirm(`Make ${needKf.length * variants} stills (${variants} per shot) on ${r?.label ?? r?.model}: ${money(est, r?.provider)}?`) && queue(needKf, "image", variants)}>
+                    onClick={() => confirm(`Make ${needKf.length * variants} stills (${variants} per shot) on ${r?.label ?? r?.model}.
+
+Cost: ${money(est, r?.provider)}. Start?`) && queue(needKf, "image", variants)}>
               {busy === "image" ? "Queuing…" : `Make stills for ${needKf.length} shot${needKf.length === 1 ? "" : "s"}`}</button>
             <button className="btn primary" disabled={!chosenN} onClick={() => setStep("video")}>Next: video ({chosenN})</button>
           </div>
@@ -200,7 +202,9 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued 
             <div style={{ flex: 1 }} />
             <button className="btn ghost" onClick={() => setStep("review")}>Back</button>
             <button className="btn primary" disabled={!!busy || !chosenN || !r?.provider}
-                    onClick={() => confirm(`Render ${chosenN} video${chosenN === 1 ? "" : "s"} on ${r?.label ?? r?.model}: ${money(est, r?.provider)}?`)
+                    onClick={() => confirm(`Render ${chosenN} video${chosenN === 1 ? "" : "s"} on ${r?.label ?? r?.model}.
+
+Cost: ${money(est, r?.provider)}${r?.provider === "comfyui" ? " (runs on your computer)" : ""}. Start?`)
                       && queue(target, "video", 1).then((ok) => ok && onClose())}>
               {busy === "video" ? "Queuing…" : `Render ${chosenN} video${chosenN === 1 ? "" : "s"}`}</button>
           </div>

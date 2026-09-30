@@ -666,3 +666,7 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .vs-prompt-kind { display: flex; gap: 10px; align-items: center; margin: 8px 0 6px; font-size: 13px; }
 .vs-prompt-kind .link.on { color: var(--gold); text-decoration: underline; }
 .vs-prompt-text { white-space: pre-wrap; user-select: text; max-height: 240px; overflow-y: auto; font: 12.5px/1.55 ui-monospace, "Cascadia Mono", monospace; color: var(--mist); background: var(--slate); padding: 10px; border-radius: 7px; margin: 0 0 6px; }
+.crash { max-width: 620px; margin: 14vh auto; padding: 0 24px; color: var(--mist); }
+.crash h1 { font: 600 26px var(--font-display); color: var(--frost); margin: 0 0 10px; }
+.crash-actions { display: flex; gap: 8px; margin: 18px 0; }
+.crash pre { white-space: pre-wrap; font-size: 12px; background: var(--slate); padding: 10px; border-radius: 8px; }

@@ -1,7 +1,57 @@
-# Tauri + React + Typescript
+# PULSEFRAME
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+**Direct music into motion.** PULSEFRAME turns a song into a directed music video. It listens to the music, plans every shot on the beat, renders the shots with the AI models you choose (or for free on your own ComfyUI), checks them, and exports the finished video with your song as the soundtrack.
 
-## Recommended IDE Setup
+You stay the director. Nothing is charged to your accounts without a confirmation that shows the price first.
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+## Install
+
+Windows 10/11 (64-bit): run `PULSEFRAME_<version>_x64-setup.exe`. On first launch PULSEFRAME sets up its engine once (about 2 GB, or 3 GB with an NVIDIA card).
+
+## Documentation
+
+The user guide is built into the app: **Documentation** on the Home screen, in Settings, or press `F1`. The same guide is at [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Importing packages from PULSEFRAME Producer is described in [docs/PRODUCER_IMPORT.md](docs/PRODUCER_IMPORT.md).
+
+## What it does
+
+- **Understands the song**: tempo, beats, sections, energy, vocals and lyric timing.
+- **Directs**: creative directions, a treatment, and a shot list timed to the music; or follows your own script.
+- **Renders** on fal.ai, Kie.ai, Google, or free on ComfyUI, in five modes: Cheapest, Hybrid, Local First, Balanced, Premium.
+- **Select & review**: pick shots, choose between keyframe options, and pay for video only where the still is right.
+- **Keeps your characters consistent** with a Reference library, a Production Bible and per-shot locked designs.
+- **Supervises**: review findings, lip-sync checks and render problems in one place.
+- **Exports** for YouTube, cinema, vertical and square.
+- **Protects your work**: approved takes are never overwritten, and automatic backups can restore any earlier state.
+
+## Security and privacy
+
+API keys are stored only in the operating system's credential store (Windows Credential Manager, macOS Keychain), never in projects or logs. Projects stay on your computer; media is sent only to the renderer you choose, when you confirm a render.
+
+## Development
+
+Requirements: Node 20+, Rust (stable), Python 3.11.
+
+```bash
+npm install
+npm run tauri dev
+```
+
+Tests:
+
+```bash
+npx vitest run
+```
+
+```bash
+cd analysis && python -m pytest -q
+```
+
+Release build (installer in `src-tauri/target/release/bundle/`):
+
+```bash
+npm run tauri build
+```
+
+Layout: `src/` (React UI), `src-tauri/` (Tauri shell and commands), `analysis/pulseframe_analysis/` (the Python engine: analysis, direction, rendering, export), `docs/` (guide and release notes).
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.

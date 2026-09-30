@@ -92,6 +92,9 @@ def _kind(g: dict) -> str:
     return "video" if any(k in types for k in ("video", "vhs_", "animatediff", "wan", "ltx", "hunyuan", "frames")) else "image"
 
 
+BUILT_IN_TITLES = {"pulseframe-keyframes": "ComfyUI · SDXL keyframes", "pulseframe-video-wan22": "ComfyUI · Wan 2.2 video"}
+
+
 def workflows() -> list[dict]:
     out = []
     if not os.path.isdir(FLOWS):
@@ -104,7 +107,7 @@ def workflows() -> list[dict]:
             g = _load(model)
         except SystemExit:
             continue
-        out.append({"model": model, "title": model.replace("_", " ").replace("-", " "), "kind": _kind(g),
+        out.append({"model": model, "title": BUILT_IN_TITLES.get(model) or model.replace("_", " ").replace("-", " "), "kind": _kind(g),
                     "placeholders": sorted(_placeholders(g))})
     return out
 

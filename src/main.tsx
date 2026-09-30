@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { applyScale } from "./uiScale";
 
 async function boot() {
@@ -10,7 +11,7 @@ async function boot() {
   await applyScale();   // big screens and TVs: scale the interface before the first paint
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
-      <App />
+      <ErrorBoundary><App /></ErrorBoundary>
     </React.StrictMode>,
   );
 }

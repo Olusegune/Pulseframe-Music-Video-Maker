@@ -136,7 +136,8 @@ def backups(d: str) -> list[dict]:
             except (OSError, KeyError, ValueError, zipfile.BadZipFile):
                 continue
             out.append({"name": f, **meta})
-    return out
+    seq = lambda b: (b.get("at_ns") or b.get("at", 0) * 10**9, b["name"])
+    return sorted(out, key=seq, reverse=True)   # newest first, exact even within one millisecond
 
 
 def backup(d: str, reason: str = "auto") -> dict:
@@ -150,11 +151,14 @@ def backup(d: str, reason: str = "auto") -> dict:
     root = os.path.join(d, "backups")
     os.makedirs(root, exist_ok=True)
     now = time.time()
-    name = time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + f"-{int(now * 1000) % 1000:03d}.zip"
+    stem = time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + f"-{int(now * 1000) % 1000:03d}"
+    name, n = stem + ".zip", 1
+    while os.path.exists(os.path.join(root, name)):   # two snapshots in the same millisecond never overwrite each other
+        name, n = f"{stem}-{n}.zip", n + 1
     files = _state_files(d)
     tmp = os.path.join(root, name + ".part")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("backup.json", json.dumps({"at": int(now), "reason": reason, "digest": digest, "files": files}))
+        z.writestr("backup.json", json.dumps({"at": int(now), "at_ns": max(time.time_ns(), (prev[0].get("at_ns") or 0) + 1 if prev else 0), "reason": reason, "digest": digest, "files": files}))
         for f in files:
             z.write(os.path.join(d, f), f)
     os.replace(tmp, os.path.join(root, name))

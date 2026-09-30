@@ -655,7 +655,7 @@ fn ensure_renderer(app: AppHandle, dir: String) {
     }
     std::thread::spawn(move || {
         loop {
-            let res = run_engine(&app, "render", &render_args("run", &[dir.clone()]), &provider_env());
+            let res = run_engine(&app, "render", &render_args("run", std::slice::from_ref(&dir)), &provider_env());
             let mut runners = RUNNERS.lock().unwrap();
             let mut again = RERUN.lock().unwrap();
             if again.contains(&dir) {
