@@ -34,25 +34,38 @@
   @property --r { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
   .still .scene { --r: 140%; } .still .glow { opacity: .55; } .still .word, .still .tag { opacity: 1; }
   @media (prefers-reduced-motion: reduce) { .play .scene, .play .glow, .play .word, .play .tag { animation: none; } }
+  /* The "steps" design: one finished image (its own wordmark, tagline and the six steps), faded in, no overlay text. */
+  .steps { background: #05070a url("onboarding/splash_steps.jpg") center / contain no-repeat; opacity: 0; display: none; }
+  .v-steps .steps { display: block; }
+  .v-steps .dark, .v-steps .scene, .v-steps .glow, .v-steps .brand { display: none; }
+  .v-steps.play .steps { animation: fade 450ms ease-out forwards; }
+  .v-steps.play.quick .steps { animation-duration: 200ms; }
+  .v-steps.still .steps { opacity: 1; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .v-steps .steps { animation: none !important; opacity: 1; } }
 </style>
 </head>
 <body>
 <div class="layer dark"></div>
 <div class="layer scene"></div>
 <div class="layer glow"></div>
+<div class="layer steps" role="img" aria-label="PULSEFRAME. Direct music into motion. Music, Lyrics, Story, Assets, Performance, Direct."></div>
 <div class="brand">
   <div class="word" aria-label="PULSEFRAME">PULSEFRAME</div>
   <div class="tag">Direct music into motion.</div>
 </div>
 <script>
   // Frequent launches get the short version; reduced motion gets the finished frame.
-  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, quick = false;
+  // The two designs alternate each launch; the very first launch shows the steps (it teaches the workflow).
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, quick = false, n = 0;
   try {
     var last = Number(localStorage.getItem("pf-splash-last") || 0);
     quick = Date.now() - last < 3 * 86400000;
     localStorage.setItem("pf-splash-last", String(Date.now()));
+    n = Number(localStorage.getItem("pf-splash-count") || 0);
+    localStorage.setItem("pf-splash-count", String(n + 1));
   } catch (e) {}
-  document.body.className = reduce ? "still" : quick ? "play quick" : "play";
+  document.body.className = (reduce ? "still" : quick ? "play quick" : "play") + (n % 2 === 0 ? " v-steps" : "");
 </script>
 </body>
 </html>

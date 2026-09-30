@@ -195,10 +195,88 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 - Tighter shots (under ~2 seconds) and shots with several story beats are the hardest for models; the Director Engine and Review flag them.
 - Model lip-sync is good, not perfect; for hero close-ups, use **Lip-sync this take…**.
 
+---
+
+## 11. Choosing where shots render
+
+The **route chip** at the top of the Studio shows how this project renders. Click it to change the mode or pin a model.
+
+| Mode | What it does |
+|---|---|
+| **Cheapest** | The lowest-priced model that has passed a real test render, per kind (image or video). |
+| **Hybrid** | Keyframes on Kie (cheap, and the model sees your character sheets); videos free on your own ComfyUI. |
+| **Local First** | Everything on your ComfyUI when it can; nothing is charged. |
+| **Balanced** | Good quality at a sensible price (the default). |
+| **Premium** | The best models, whatever they cost. |
+
+**Pin a model** in the same sheet to use one specific image or video model for the whole project. Only models PULSEFRAME has verified with a real render are offered as automatic choices.
+
+---
+
+## 12. Free rendering on your own computer (ComfyUI)
+
+If you have an NVIDIA graphics card, PULSEFRAME can render on **ComfyUI** for free, without you ever touching its node graphs.
+
+1. Install ComfyUI (ComfyUI Desktop or Stability Matrix both work) and start it.
+2. **Settings → ComfyUI → Find ComfyUI.** PULSEFRAME finds a running server or an installed copy it can start.
+3. If models are missing it lists exactly which files, their size, and offers **Download** (resumable, checks disk space first).
+4. Ready-made workflows appear: **keyframes** (SDXL, about 20 s each on a mid-range card) and **video** (Wan 2.2 5B, several minutes per 5-second clip).
+
+Local video clips are capped at 5 seconds; a longer shot holds its last frame in the export. **Ollama** and **LM Studio** are detected too, and can be started from Settings for local text help.
+
+---
+
+## 13. Render overnight
+
+**My Media → Render overnight** queues a keyframe for every described shot, approves the best one, renders every video on ComfyUI, and exports the finished cut, while you sleep. In Local First it is completely free. In Hybrid the keyframes are made on Kie, and the price is shown for confirmation first. Leave PULSEFRAME and ComfyUI running; a chip in the Studio shows progress.
+
+---
+
+## 14. Improve a shot: the quality ladder
+
+In a shot panel, the **Quality ladder** re-renders the shot from its keyframe on a better (or cheaper) model, with the price of each step. Earlier takes are always kept, so you can go back at any time. Approved clips are never overwritten.
+
+---
+
+## 15. Import a production package (PULSEFRAME Producer)
+
+**Home → Import production package** accepts a Producer ZIP, folder or `manifest.json`. PULSEFRAME shows a review step first, then brings in:
+
+- characters, environments, wardrobe and props into the **Reference library**, with their locked design rules (these reach only the shots that character appears in);
+- the continuity rules into the **Production Bible**;
+- choreography and acting profiles per character;
+- the shot list, placed on the song by time, lyric cue or song section and snapped to the beat (if the song hasn't been analysed yet, shots are placed right after analysis).
+
+Missing files, unknown references and the package's own readiness verdict appear in the **Supervisor**.
+
+---
+
+## 16. The Supervisor
+
+The Supervisor collects everything that needs your attention: review findings, lip-sync checks, changed keyframes, render failures and package issues. Handle items one at a time or as a batch (accept, ignore, re-render). **Recheck** asks the provider again about a job that looked failed; often it had actually finished and nothing is re-charged.
+
+---
+
+## 17. Focus mode and the scrub bar
+
+Press `F` for **Focus mode**: every panel hides and the preview goes full screen. `Esc` returns. Drag the **scrub bar** under the preview to move through the video frame by frame.
+
+---
+
+## 18. Troubleshooting
+
+- **"Not sent (nothing was charged)"**: the request was refused before it reached the provider. The message says why (e.g. the model's duration or prompt limit).
+- **A render looks stuck after closing the app**: reopen the project; PULSEFRAME rechecks jobs that were in progress, and the Supervisor offers **Recheck**.
+- **ComfyUI not found**: make sure it is running, then press **Find ComfyUI** again. ComfyUI Desktop usually uses port 8000 or 8188.
+- **The interface is too large or small**: **Settings → Interface size**.
+
+---
+
 ## Keyboard shortcuts
 
 | Action | Shortcut |
 |---|---|
+| Documentation | `F1` |
 | New music video | `Ctrl+N` |
 | Open project | `Ctrl+O` |
 | Save / Save As | `Ctrl+S` / `Ctrl+Shift+S` |
@@ -207,4 +285,9 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 | Toggle inspector | `Ctrl+I` |
 | Director Command | `Ctrl+K` |
 | Play / pause | `Space` |
-| Back / forward 5 seconds | `←` / `→` |
+| Previous / next shot | `←` / `→` |
+| Back / forward 5 seconds | `Shift+←` / `Shift+→` |
+| Approve the shot | `A` |
+| Re-render the shot | `R` |
+| Focus mode / leave | `F` / `Esc` |
+| Show shortcuts | `?` |

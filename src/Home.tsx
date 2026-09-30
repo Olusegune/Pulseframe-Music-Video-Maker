@@ -47,7 +47,7 @@ export function Home({ onSong, onNew, onOpen, onChooseProject, onSettings, onHel
       <div className="home-top">
         <div className="wordmark"><Mark size={24} /> PULSEFRAME</div>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <button className="btn ghost" onClick={onHelp}>Getting started</button>
+          <button className="btn ghost" onClick={onHelp} title="The user guide (F1)">Documentation</button>
           <button className="icon-btn" onClick={onSettings} title="Settings" aria-label="Settings"><Gear /></button>
         </div>
       </div>

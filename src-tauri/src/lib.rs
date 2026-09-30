@@ -1548,7 +1548,7 @@ pub fn run() {
                 .item(&item("command", "Director Command…", Some("CmdOrCtrl+K"))?)
                 .build()?;
             let help = SubmenuBuilder::new(app, "Help")
-                .item(&item("help", "Getting Started", Some("F1"))?)
+                .item(&item("help", "Documentation", Some("F1"))?)
                 .build()?;
             let mut bar = MenuBuilder::new(app);
             #[cfg(target_os = "macos")]

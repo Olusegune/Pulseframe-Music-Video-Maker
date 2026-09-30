@@ -13,7 +13,7 @@ const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
 ];
 
 /** Keys go straight to the Windows Credential Manager / macOS Keychain; they never touch project files. */
-export function Settings({ onClose }: { onClose: () => void }) {
+export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: () => void }) {
   const [status, setStatus] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false });
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
@@ -39,7 +39,10 @@ export function Settings({ onClose }: { onClose: () => void }) {
             <h2>Connections</h2>
             <p className="sub">Keys are stored securely by Windows, never in your projects.</p>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            {onHelp && <button className="btn ghost sm" onClick={onHelp} title="The user guide (F1)">Documentation</button>}
+            <button className="icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
+          </div>
         </div>
         {PROVIDERS.map((p) => (
           <div className="field" key={p.id}>
