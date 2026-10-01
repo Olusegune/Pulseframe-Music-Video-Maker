@@ -441,3 +441,18 @@ def test_huge_images_are_uploaded_scaled_down(tmp_path):
     out = R._upload_size(str(tmp_path), str(big))
     assert out != str(big) and max(Image.open(out).size) == 3840
     assert R._upload_size(str(tmp_path), str(small)) == str(small)
+
+
+def test_http_errors_from_client_libraries_are_explained():
+    from pulseframe_analysis import render as R
+
+    class Resp:
+        status_code = 403
+        text = '{"detail": "User is locked. Reason: Exhausted balance."}'
+
+    class HTTPStatusError(Exception):
+        response = Resp()
+
+    said, status = R.http_detail(HTTPStatusError("Client error '403 Forbidden' for url 'https://rest.fal.ai/storage/auth/token'"))
+    assert status == 403 and "Exhausted balance" in said and R.classify_error(said, status) == "credits"
+    assert R.http_detail(ValueError("plain"))[1] is None

@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errorText, fmtTime, type Board, type BoardShot, type Job, type Library, type RefItem, type RefKind, type ShotStatus, type Version } from "./api";
 import * as I from "./icons";
+import { FramesPanel } from "./Frames";
 
 /**
  * Storyboard data for the timeline: status, thumbnail source and versions per shot, plus the reference library.
@@ -164,6 +165,7 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
               <button className="btn ghost" disabled={busy} onClick={() => act(() => api.library(dir, "lock", { shot: shot.id, on: !shot.locked }))}>
                 <I.Lock size={13} /> {shot.locked ? "Unlock" : "Lock"}</button>
             </div>
+            <FramesPanel dir={dir} shot={shot.id} onChanged={onChanged} />
             <PromptView dir={dir} shot={shot.id} />
             {shot.locked && <p className="dim">Locked: this shot won't be re-rendered and its version can't change until you unlock it.</p>}
             {err && <div className="error-text">{err}</div>}

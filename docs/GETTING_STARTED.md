@@ -292,6 +292,14 @@ PULSEFRAME snapshots each project's decisions (plan, keyframe choices, approvals
 
 ---
 
+## 22. Start and end frames
+
+Open a shot and use **Start & end frames** (also in Select & review). The **start** is the shot's keyframe, or the last frame of the previous shot's take. The **end** can be none, the shot's own end frame (describe how it ends and make end stills, or use your own image), or **Flow into** the next shot: it lands exactly on the next shot's start so they play as one continuous move. **Flow selected shots together** in Select & review does a whole run at once.
+
+Models that take an end frame animate between the two. When the chosen model can't, PULSEFRAME switches that shot to the same family's start + end version where one exists, and the confirmation says so with its price. If none exists, it tells you the end frame won't be used before anything is paid.
+
+---
+
 ## Keyboard shortcuts
 
 | Action | Shortcut |

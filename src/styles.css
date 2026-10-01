@@ -670,3 +670,28 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .crash h1 { font: 600 26px var(--font-display); color: var(--frost); margin: 0 0 10px; }
 .crash-actions { display: flex; gap: 8px; margin: 18px 0; }
 .crash pre { white-space: pre-wrap; font-size: 12px; background: var(--slate); padding: 10px; border-radius: 8px; }
+
+/* start & end frames */
+.fr-panel { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.fr-panel h4 { margin: 0 0 8px; }
+.fr-panel.compact { margin-top: 8px; padding: 8px; }
+.fr-pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: start; }
+.fr-arrow { align-self: center; color: var(--gold); font-size: 20px; padding-bottom: 28px; }
+.fr-frame { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fr-img { aspect-ratio: 16 / 9; border-radius: 8px; background: var(--slate) center / cover; display: grid; place-items: center; text-align: center; padding: 6px;
+  font-size: 12px; color: var(--smoke); border: 1px solid var(--line); }
+.fr-img.empty { border-style: dashed; }
+.fr-panel.compact .fr-img { max-height: 110px; }
+.fr-frame figcaption { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; }
+.fr-frame select { background: var(--slate); color: var(--frost); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12px; padding: 2px 4px; max-width: 100%; }
+.fr-modes { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.fr-modes button { background: none; border: none; color: var(--mist); font: inherit; font-size: 12px; padding: 3px 9px; cursor: pointer; }
+.fr-modes button.on { background: var(--gold); color: #111; }
+.fr-modes button:disabled { opacity: .4; cursor: default; }
+.fr-own { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.fr-own textarea { resize: vertical; font-size: 13px; }
+.fr-own-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fr-note { font-size: 12.5px; margin: 8px 0 0; }
+.fr-note.ok { color: var(--success); } .fr-note.warn { color: var(--warning); }
+.sr-endframe { margin: 0 0 8px; }
+.sr-endframe summary { cursor: pointer; font-size: 12.5px; color: var(--mist); }

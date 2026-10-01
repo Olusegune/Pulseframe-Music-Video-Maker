@@ -91,7 +91,7 @@ ROLE_NAMES = {
                    "input_image_urls", "input_urls"],
     "ref_videos": ["video_urls", "reference_video_urls", "reference_videos"],
     "ref_audio": ["audio_urls", "reference_audio_urls"],
-    "first_frame": ["image_url", "first_frame_url", "start_image_url", "first_frame_image", "input_image"],
+    "first_frame": ["image_url", "first_frame_url", "start_image_url", "first_image_url", "first_frame_image", "input_image"],
     "last_frame": ["end_image_url", "last_frame_url", "tail_image_url", "last_frame_image"],
     "duration": ["duration", "duration_seconds", "seconds"],
     "aspect_ratio": ["aspect_ratio"],
@@ -713,6 +713,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         final = final[:-50]
     payload[roles.get("prompt", "prompt")] = final
 
+    endframe = next((r["url"] for r in refs if r.get("endframe")), None)
+    image_refs = [r for r in image_refs if not r.get("endframe")]
+    if endframe and "last_frame" in roles:   # where the shot lands (frames.py); models without the input never get it
+        payload[roles["last_frame"]] = endframe
     keyframe = next((r["url"] for r in refs if r.get("keyframe")), None)
     if keyframe and "first_frame" in roles:
         payload[roles["first_frame"]] = keyframe
@@ -1032,6 +1036,19 @@ def classify_error(e: Exception | str, status: int | None = None) -> str:
     if status and status >= 500:
         return "service"
     return "service"
+
+
+def http_detail(e: Exception) -> tuple[str, int | None]:
+    """The provider's own words and status from an HTTP error raised by a client library (httpx, requests)."""
+    resp = getattr(e, "response", None)
+    status = getattr(resp, "status_code", None)
+    if resp is None or status is None:
+        return str(e), None
+    try:
+        body = resp.text
+    except Exception:
+        body = ""
+    return f"{status}: {(body or str(e))[:300]}", status
 
 
 def describe_error(e: Exception | str, status: int | None = None) -> str:
@@ -1385,9 +1402,11 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
     made = []
     overrides = dict(overrides or {})
     variants = max(1, min(4, int(overrides.pop("_variants", 1)))) if kind == "image" else 1   # keyframe options to choose from
+    frame_kind = overrides.pop("_frame", "start") if kind == "image" else "start"   # "end": stills for where the shot lands
     for sid in [s for s in shot_ids for _ in range(variants)]:
         if sum(1 for j in store.jobs if j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider
-               and j["model"] == man["model"] and j.get("kind", "video") == kind and j["state"] in ACTIVE) >= variants:
+               and j["model"] == man["model"] and j.get("kind", "video") == kind and j.get("frame", "start") == frame_kind
+               and j["state"] in ACTIVE) >= variants:
             continue  # never double-queue the same shot on the same model (side-by-side comparisons are fine)
         shot, scene = _shot(plan, sid)
         if not (shot.get("visual_prompt") or shot.get("beats") or shot.get("description")):
@@ -1397,10 +1416,23 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
         if _read(os.path.join(d, "shots.json"), {}).get(sid, {}).get("locked"):
             emit(event="progress", stage=f"{sid} is locked, skipped")
             continue
+        model_id, extra = man["model"], {}
+        if kind == "video":
+            from . import frames
+            end = frames.end_ref(d, plan_name, plan, sid)
+            if end:
+                m = frames.model_for(provider, man["model"], True)
+                model_id = m["model"]
+                extra = {"end_frame": end, "end_supported": m["supports_end"], **({"swapped_from": man["model"]} if m["swapped"] else {})}
+                if any(j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider and j["model"] == model_id
+                       and j.get("kind", "video") == kind and j["state"] in ACTIVE for j in store.jobs):
+                    continue
+        if frame_kind == "end":
+            extra["frame"] = "end"
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
-               "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": man["model"],
+               "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": model_id,
                "kind": kind, "source_job": source_job, "overrides": overrides or {}, "fix_notes": fix_notes or [], "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
-               "created": int(time.time()), "updated": int(time.time()), "output": None, "error": None, "cost": None}
+               "created": int(time.time()), "updated": int(time.time()), "output": None, "error": None, "cost": None, **extra}
         store.jobs.append(job)
         made.append(job)
     store.save()
@@ -1482,8 +1514,14 @@ def run(d: str, poll_every: float = 6.0) -> None:
                 except RequestProblem as e:  # caught before anything was sent: nothing billed
                     store.update(j, state="failed", error=str(e), error_kind="missing_input")
                 except Exception as e:  # one job's unexpected error must not stop the others
+                    said, status = http_detail(e)
                     if j["state"] == "submitting":  # it may have reached the provider: never re-send blindly
                         store.update(j, state="uncertain", error=f"Unexpected error while sending: {type(e).__name__}: {e}", error_kind="service")
+                    elif status is not None:   # an HTTP refusal from a provider's own library (e.g. fal uploads): explain it
+                        kind = classify_error(said, status)
+                        if j["provider"] == "fal" and status == 403 and kind == "auth" and "storage" in str(e):
+                            kind = "credits"   # fal refuses uploads on an account with no balance
+                        store.update(j, state="failed", error=f"{ERROR_KINDS[kind]} Nothing was sent or charged. Provider said: {said}", error_kind=kind)
                     else:
                         store.update(j, state="failed", error=f"Unexpected error: {type(e).__name__}: {e}", error_kind="service")
             if any(j["state"] == "submitted" for j in store.jobs):
@@ -1510,6 +1548,13 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     if j.get("kind") == "image":
         ref_files = [r for r in ref_files if not r["label"].startswith("set and props") and r.get("media", "image") == "image"]
         ref_files += _previous_shot_ref(d, j["plan"], plan, j["shot_id"])
+        if j.get("frame") == "end":
+            from . import frames
+            shot = frames.end_still_prompt(shot, (_read(os.path.join(d, "shots.json"), {}).get(j["shot_id"]) or {}).get("end_state", ""))
+            start = approved_keyframe(d, j["plan"], j["shot_id"])
+            if start:   # the same shot's first frame first in line: same people, clothes, set and light
+                ref_files = [{"label": "the FIRST frame of this same shot: keep its characters, wardrobe, set, lens and light exactly",
+                              "path": os.path.join(d, start[len(PROJECT_MEDIA):]), "media": "image", "sheet": False}] + ref_files
     if j.get("kind") != "lipsync":
         from . import library
         kf = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" else None
@@ -1526,6 +1571,11 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         sung = _sung_for(d, shot, plan, man, p) if j.get("kind", "video") == "video" else None
         if j.get("kind", "video") == "video":
             refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]))
+            if j.get("end_frame") and man["caps"].get("last_frame"):
+                local = os.path.join(d, j["end_frame"][len(PROJECT_MEDIA):])
+                if not os.path.exists(local):
+                    raise RequestProblem("Not sent (nothing was charged). The end frame chosen for this shot is missing; choose it again.")
+                refs = refs + [{"label": "end frame", "url": _upload_cached(d, p, local), "endframe": True}]
         payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung)
         payload = fill_required(man, payload, refs)
         payload = exclusive_inputs(j["provider"], man["model"], payload)
@@ -1612,7 +1662,7 @@ EXCLUSIVE_FIRST_FRAME = {("kie", "bytedance/seedance-2")}
 def exclusive_inputs(provider: str, model: str, payload: dict) -> dict:
     """With a first frame (the approved keyframe, which already shows the characters), drop the reference images."""
     if (provider, model) in EXCLUSIVE_FIRST_FRAME and payload.get("first_frame_url"):
-        for k in ("reference_image_urls", "last_frame_url"):
+        for k in ("reference_image_urls", "last_frame_url"):   # see frames.NO_END_IN_PRACTICE
             payload.pop(k, None)
     if (provider == "kie" and "pixverse" in model) and isinstance(payload.get("image_urls"), list):
         payload["image_urls"] = payload["image_urls"][:1]   # the keyframe comes first
@@ -1876,10 +1926,23 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     refs = [{"label": r["label"], "url": "x"} for r in _reference_files(d, project, None)]
     lip_prov = _lipsync_provider() if kind == "video" else None
     lip_shots = 0
+    plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
+    swapped, no_end = [], []
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
-        payload = compile_request(shot, scene, plan, project, man, refs)
-        e = estimate_payload(provider, man["model"], man, payload)
+        sman, srefs = man, refs
+        if kind == "video":   # a shot with an end frame is priced on the model version that will really render it
+            from . import frames
+            if frames.end_ref(d, plan_name, plan, sid):
+                m = frames.model_for(provider, man["model"], True)
+                if m["swapped"]:
+                    sman = manifest(provider, m["model"])
+                    swapped.append({"shot": sid, "model": m["model"], "title": sman["title"]})
+                if not m["supports_end"]:
+                    no_end.append(sid)
+                srefs = refs + [{"label": "end frame", "url": "x", "endframe": True}]
+        payload = compile_request(shot, scene, plan, project, sman, srefs)
+        e = estimate_payload(provider, sman["model"], sman, payload)
         if lip_prov and wants_lipsync_pass(d, project, plan, shot):
             lip_shots += 1
             lman = manifest(lip_prov, AUTO_LIPSYNC[lip_prov])
@@ -1894,7 +1957,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             total += e["usd"]
     out = {"provider": provider, "model": man["model"], "shots": len(shot_ids), "usd": round(total, 2) if not unknown else None,
            "usd_known": round(total, 2), "unknown": unknown, "basis": per[0]["basis"] if per else "",
-           "lipsync_shots": lip_shots}
+           "lipsync_shots": lip_shots, "end_frame_models": swapped, "end_frame_unsupported": no_end}
     if provider == "kie":   # Kie publishes no per-model price: estimate from what this model actually cost before
         seen = [float(j["cost"]) for j in Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
         per = sorted(seen)[len(seen) // 2] if seen else kie_cost_memory().get(man["model"])
@@ -1939,6 +2002,15 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     from . import library
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     kf = approved_keyframe(d, plan_name, shot_id) if kind == "video" else None
+    end, frame_info = None, None
+    if kind == "video":   # show what really goes out: the start+end version of the model when the shot lands on an end frame
+        from . import frames
+        end = frames.end_ref(d, plan_name, plan, shot_id)
+        if end:
+            m = frames.model_for(provider, man["model"], True)
+            if m["swapped"]:
+                man = manifest(provider, m["model"])
+            frame_info = {"end": end, "model": man["model"], "title": man["title"], "swapped": m["swapped"], "supports_end": m["supports_end"]}
     files = [r for r in _reference_files(d, project, shot, scene)
              if kind != "image" or (not r["label"].startswith("set and props") and r.get("media", "image") == "image")]
     if kind == "image":
@@ -1949,11 +2021,14 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     refs = [{"label": r["label"], "url": f"(upload) {os.path.basename(r['path'])}", "media": r.get("media", "image"),
              "path": os.path.relpath(r["path"], d).replace(os.sep, "/")} for r in files]
     refs = _with_keyframe(refs, kf)
+    if end and man["caps"].get("last_frame"):
+        refs = refs + [{"label": "end frame", "url": f"(upload) {os.path.basename(end)}", "endframe": True,
+                        "path": end[len(PROJECT_MEDIA):]}]
     sung = _sung_for(d, shot, plan, man) if kind == "video" else None
     payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung), refs)
     payload = exclusive_inputs(provider, man["model"], payload)
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload),
-            "keyframe": kf, "references": refs, "dropped_references": dropped,
+            "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
             "lip_sync": bool(sung), "singing": singing(d, shot, plan)}
 
 

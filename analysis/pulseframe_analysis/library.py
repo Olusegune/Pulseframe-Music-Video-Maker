@@ -338,6 +338,7 @@ def pending_keyframes(d: str, shots: list[str] | None = None) -> dict:
         if kfs.get(sid) or shot_state(d).get(sid, {}).get("locked"):
             continue
         imgs = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name and j.get("kind") == "image" and not j.get("rejected")
+                and j.get("frame", "start") != "end"
                 and j["state"] == "ready" and j.get("output") and os.path.exists(os.path.join(d, j["output"]))]
         if imgs:   # a still that passed the keyframe check beats a newer one that failed it
             rank = lambda j: ({True: 2, None: 1, False: 0}[(j.get("still_check") or {}).get("ok")], j["created"])
@@ -363,7 +364,8 @@ def keyframe_options(d: str, shots: list[str]) -> dict:
     jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
     out = {}
     for sid in shots:
-        mine = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name and j.get("kind") == "image"]
+        mine = [j for j in jobs if j["shot_id"] == sid and j["plan"] == plan_name and j.get("kind") == "image"
+                and j.get("frame", "start") != "end"]
         opts = [{"job": j["id"], "image": j["output"], "model": j["model"], "provider": j["provider"], "created": j["created"],
                  "rejected": bool(j.get("rejected")), "check": (j.get("still_check") or {}).get("ok")}
                 for j in mine if j["state"] == "ready" and j.get("output") and os.path.exists(os.path.join(d, j["output"]))]

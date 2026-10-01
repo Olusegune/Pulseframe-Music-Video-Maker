@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText, fmtTime, type BoardShot, type Estimate, type Job, type Section } from "./api";
 import * as I from "./icons";
+import { FramesPanel } from "./Frames";
 
 /** Select → keyframes → review → video: pay for video only where the still is already right.
  *  Nothing is deleted: rejected stills are only hidden from automatic picks, and earlier takes stay in each shot's versions. */
@@ -16,6 +17,19 @@ export const money = (e: Estimate | null, provider?: string | null) => !e ? "…
   : "price not known in advance (billed by the provider)";
 
 /** Song sections as the selection chips: neighbours with the same label merged, repeats numbered, empty ones left out. */
+/** What the confirmation must say about end frames: which shots switch model, which can't use theirs. */
+export const endNote = (e: Estimate | null) => {
+  if (!e) return "";
+  const sw = (e as Estimate & { end_frame_models?: { shot: string; title: string }[] }).end_frame_models ?? [];
+  const no = (e as Estimate & { end_frame_unsupported?: string[] }).end_frame_unsupported ?? [];
+  return (sw.length ? `
+
+Shots with an end frame render on the start + end version: ${sw.map((s) => `${s.shot} → ${s.title}`).join(", ")}.` : "")
+    + (no.length ? `
+
+This model can't use an end frame, so it won't be sent for: ${no.join(", ")}.` : "");
+};
+
 export function sectionGroups(sections: Section[], shots: { start: number; end: number }[]) {
   const merged: { label: string; start: number; end: number }[] = [];
   for (const s of sections) {
@@ -157,6 +171,10 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued 
                            onChange={(e) => setNote((n) => ({ ...n, [id]: e.target.value }))} aria-label={`Note for ${id}`} />
                     <button className="btn ghost sm" disabled={!!busy} onClick={() => queue([id], "image", 1, note[id]?.trim() ? [note[id].trim()] : [])}>Re-roll</button>
                   </div>
+                  <details className="sr-endframe">
+                    <summary>Start &amp; end frames</summary>
+                    <FramesPanel dir={dir} shot={id} compact onQueued={onQueued} />
+                  </details>
                   <div className="sr-options">
                     {(o?.options ?? []).map((p) => (
                       <div key={p.job} className={`sr-opt ${o.chosen === p.image ? "on" : ""} ${p.rejected ? "off" : ""}`}>
@@ -173,6 +191,10 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued 
             })}
           </div>
           <div className="sheet-actions sr-foot">
+            {ids.length > 1 && <button className="btn ghost sm" disabled={!!busy} title="Each selected shot ends exactly on the next shot's start frame: they play as one continuous move"
+              onClick={async () => { setErr(""); try { const r = await api.frames<{ chained: string[]; skipped: { shot: string; reason: string }[] }>(dir, "chain", { shots: ids });
+                setErr(r.skipped.length ? `Flowing ${r.chained.length} shots together. Not changed: ${r.skipped.map((s) => `${s.shot} (${s.reason})`).join("; ")}` : ""); await refresh(); }
+                catch (e) { setErr(errorText(e)); } }}>Flow selected shots together</button>}
             <label className="dim">Options per shot <select value={variants} onChange={(e) => setVariants(Number(e.target.value))}>
               {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
             <span className="dim">{r?.label ?? r?.model ?? "…"} · {money(est, r?.provider)}</span>
@@ -202,7 +224,7 @@ Cost: ${money(est, r?.provider)}. Start?`) && queue(needKf, "image", variants)}>
             <div style={{ flex: 1 }} />
             <button className="btn ghost" onClick={() => setStep("review")}>Back</button>
             <button className="btn primary" disabled={!!busy || !chosenN || !r?.provider}
-                    onClick={() => confirm(`Render ${chosenN} video${chosenN === 1 ? "" : "s"} on ${r?.label ?? r?.model}.
+                    onClick={() => confirm(`Render ${chosenN} video${chosenN === 1 ? "" : "s"} on ${r?.label ?? r?.model}.${endNote(est)}
 
 Cost: ${money(est, r?.provider)}${r?.provider === "comfyui" ? " (runs on your computer)" : ""}. Start?`)
                       && queue(target, "video", 1).then((ok) => ok && onClose())}>

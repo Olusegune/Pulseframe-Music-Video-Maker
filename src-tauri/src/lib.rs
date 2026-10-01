@@ -1130,6 +1130,18 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
     }).await.map_err(err)?
 }
 
+/// Start and end frames per shot (pulseframe_analysis.frames): get | set | start | chain | support | options | choose | use_image.
+#[tauri::command]
+async fn frames(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 8] = ["get", "set", "start", "chain", "support", "options", "choose", "use_image"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown frames action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.frames".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "frames", &args, &provider_env())).await.map_err(err)?
+}
+
 /// Overnight on ComfyUI (pulseframe_analysis.overnight): start | stop | status. Free: ComfyUI only.
 #[tauri::command]
 async fn overnight(app: AppHandle, dir: String, action: String, confirmed: Option<bool>) -> Result<Value, String> {
@@ -1638,7 +1650,7 @@ pub fn run() {
             key_status, set_key, delete_key, read_text, list_projects, create_project, load_project,
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
-            save_project, save_project_as, backups, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
+            save_project, save_project_as, backups, frames, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
             onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer
         ])

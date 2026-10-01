@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-10-01)
+
+- **Start and end frames for every shot**: start from the keyframe or continue from the previous take; end on nothing, an end still made for the shot (or your own image), or flow seamlessly into the next shot. Shots switch automatically to a model's start + end version when needed, shown and priced first; models that can't use an end frame are named up front. Proven with a real render on Hailuo 02 (Kie).
+- Release builds always use their own engine; first-launch setup shows elapsed time and GB installed.
+- Provider refusals from upload libraries are explained (e.g. a fal account with no balance) instead of "Unexpected error".
+
 ## 1.0.0 (2026-10-01)
 
 The first public release.

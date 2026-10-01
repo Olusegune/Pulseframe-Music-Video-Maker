@@ -5,7 +5,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 import { isProducerPackage } from "../ProducerImport";
-import { money, sectionGroups } from "../SelectReview";
+import { endNote, money, sectionGroups } from "../SelectReview";
 import type { Estimate, Section } from "../api";
 
 const est = (e: Partial<Estimate>): Estimate => ({ provider: "fal", model: "m", shots: 1, usd: null, usd_known: 0, unknown: 0, basis: "", ...e });
@@ -41,5 +41,15 @@ describe("sectionGroups", () => {
     const shots = [{ start: 0, end: 4 }, { start: 12, end: 14 }, { start: 22, end: 26 }, { start: 33, end: 36 }];
     expect(sectionGroups(s, shots).map((g) => g.label)).toEqual(["Intro", "Verse 1", "Chorus", "Verse 2"]);
     expect(sectionGroups(s, shots)[1]).toMatchObject({ start: 5, end: 20 });
+  });
+});
+
+describe("endNote", () => {
+  it("says which shots switch model and which can't use their end frame", () => {
+    expect(endNote(null)).toBe("");
+    expect(endNote(est({}))).toBe("");
+    const e = { ...est({}), end_frame_models: [{ shot: "S01-02", title: "Kling 3 Pro" }], end_frame_unsupported: ["S01-05"] } as Estimate;
+    expect(endNote(e)).toContain("S01-02 → Kling 3 Pro");
+    expect(endNote(e)).toContain("won't be sent for: S01-05");
   });
 });
