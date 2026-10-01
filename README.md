@@ -46,7 +46,7 @@ npx vitest run
 cd analysis && python -m pytest -q
 ```
 
-Release build (installer in `src-tauri/target/release/bundle/`):
+Release build (installer in `src-tauri/target/release/bundle/`; signing setup in [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)):
 
 ```bash
 npm run tauri build
@@ -55,3 +55,7 @@ npm run tauri build
 Layout: `src/` (React UI), `src-tauri/` (Tauri shell and commands), `analysis/pulseframe_analysis/` (the Python engine: analysis, direction, rendering, export), `docs/` (guide and release notes).
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
+
+## License
+
+Proprietary. Copyright (c) 2026 PULSEFRAME. All rights reserved. See [LICENSE.txt](LICENSE.txt). Not for redistribution.

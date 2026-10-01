@@ -3,6 +3,8 @@ name = "pulseframe"
 version = "1.0.0"
 description = "PULSEFRAME: direct music into motion"
 authors = ["PULSEFRAME"]
+license-file = "../LICENSE.txt"
+publish = false
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

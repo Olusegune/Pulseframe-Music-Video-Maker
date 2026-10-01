@@ -112,11 +112,13 @@
       "nsis": {
         "installerHooks": "./windows/hooks.nsh",
         "installerIcon": "icons/icon.ico"
-      }
+      },
+      "signCommand": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/sign.ps1 -File %1"
     },
     "shortDescription": "Direct music into motion.",
     "publisher": "PULSEFRAME",
-    "copyright": "© 2026 PULSEFRAME",
-    "longDescription": "PULSEFRAME turns a song into a directed music video: it listens, plans every shot on the beat, renders with the AI models you choose (or free on your own ComfyUI), and exports the finished video."
+    "copyright": "Copyright (c) 2026 PULSEFRAME. All rights reserved.",
+    "longDescription": "PULSEFRAME turns a song into a directed music video: it listens, plans every shot on the beat, renders with the AI models you choose (or free on your own ComfyUI), and exports the finished video.",
+    "licenseFile": "../LICENSE.txt"
   }
 }
