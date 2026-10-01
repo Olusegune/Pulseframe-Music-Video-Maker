@@ -31,6 +31,11 @@ fn projects_root(app: &AppHandle) -> Result<PathBuf, String> {
 static ENGINE: std::sync::OnceLock<(PathBuf, PathBuf)> = std::sync::OnceLock::new();
 
 fn dev_engine() -> Option<(PathBuf, PathBuf)> {
+    // Release builds always use their own engine (exactly what customers get); the source tree's engine is for
+    // `tauri dev`, or a release build started with PULSEFRAME_DEV_ENGINE=1.
+    if !cfg!(debug_assertions) && std::env::var_os("PULSEFRAME_DEV_ENGINE").is_none() {
+        return None;
+    }
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("analysis");
     let py = if cfg!(windows) { dir.join(".venv").join("Scripts").join("python.exe") } else { dir.join(".venv").join("bin").join("python") };
     (py.exists() && dir.join("pulseframe_analysis").exists()).then_some((dir, py))
@@ -258,6 +263,19 @@ cpython-3.11.16+20260924-{arch}-apple-darwin-install_only.tar.gz");
 
 const PY_EMBED: &str = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip";
 const GET_PIP: &str = "https://bootstrap.pypa.io/get-pip.py";
+
+/// How much of the engine is on disk so far, for the first-launch progress line.
+#[tauri::command]
+async fn engine_setup_size(app: AppHandle) -> u64 {
+    fn walk(p: &Path) -> u64 {
+        fs::read_dir(p).map(|rd| rd.flatten().map(|e| match e.file_type() {
+            Ok(t) if t.is_dir() => walk(&e.path()),
+            _ => e.metadata().map(|m| m.len()).unwrap_or(0),
+        }).sum()).unwrap_or(0)
+    }
+    let Some(env) = installed_env(&app) else { return 0 };
+    tauri::async_runtime::spawn_blocking(move || walk(&env)).await.unwrap_or(0)
+}
 
 /// One-time engine install for the packaged app (Windows): private Python 3.11 + pinned engine packages
 /// in local app data. GPU builds of PyTorch are used when an NVIDIA card is present. Resumable: each
@@ -1620,7 +1638,7 @@ pub fn run() {
             key_status, set_key, delete_key, read_text, list_projects, create_project, load_project,
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
-            save_project, save_project_as, backups, launch_path, engine_status, setup_engine, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
+            save_project, save_project_as, backups, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
             onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer
         ])

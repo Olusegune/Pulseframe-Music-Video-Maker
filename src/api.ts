@@ -188,6 +188,7 @@ export const api = {
   thumbs: (dir: string, srcs: string[]) => invoke<Record<string, string | null>>("library", { dir, action: "thumbs", data: { srcs } }),
   appReady: () => invoke<void>("app_ready"),
   engineStatus: () => invoke<{ ready: boolean; dev: boolean; gpu: boolean }>("engine_status"),
+  engineSetupSize: () => invoke<number>("engine_setup_size"),
   setupEngine: () => invoke<{ ready: boolean }>("setup_engine"),
   setProjectSettings: (dir: string, settings: Partial<ProjectSettings>) => invoke<void>("set_project_settings", { dir, settings }),
   importReference: (dir: string, path: string) =>
