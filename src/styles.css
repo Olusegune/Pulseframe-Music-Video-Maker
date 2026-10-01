@@ -695,3 +695,50 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .fr-note.ok { color: var(--success); } .fr-note.warn { color: var(--warning); }
 .sr-endframe { margin: 0 0 8px; }
 .sr-endframe summary { cursor: pointer; font-size: 12.5px; color: var(--mist); }
+
+/* shows */
+.show-page { max-width: 1100px; margin: 0 auto; padding: 22px 28px 60px; display: flex; flex-direction: column; gap: 14px; height: 100vh; overflow-y: auto; box-sizing: border-box; }
+.show-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.show-title { flex: 1; min-width: 240px; display: flex; flex-direction: column; }
+.show-name, .show-act-name { background: none; border: 1px solid transparent; border-radius: 6px; color: var(--frost); font: 600 26px var(--font-display); padding: 2px 6px; }
+.show-act-name { font-size: 17px; }
+.show-name:hover, .show-name:focus, .show-act-name:hover, .show-act-name:focus { border-color: var(--line); outline: none; }
+.show-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.show-act { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.show-act-head { display: flex; align-items: center; gap: 10px; }
+.show-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.show-item { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--carbon); border: 1px solid var(--line); }
+.show-item .si-kind { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--slate); color: var(--gold); font-size: 16px; }
+.show-item.scene .si-kind { color: var(--signal-bright); font-size: 22px; }
+.si-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.si-main .dim { font-size: 12px; }
+.si-progress { height: 3px; border-radius: 2px; background: var(--slate); overflow: hidden; margin-top: 4px; }
+.si-progress i { display: block; height: 100%; background: var(--gold); }
+.si-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.si-actions select, .si-transition select { background: var(--slate); color: var(--frost); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12px; padding: 2px 4px; }
+.si-transition { grid-column: 2 / -1; display: flex; gap: 8px; align-items: center; font-size: 12px; }
+.show-add { display: flex; gap: 6px; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 13px; }
+/* dialogue */
+.dlg-sheet { width: min(980px, calc(100vw - 48px)); max-height: calc(100vh - 64px); }
+.dlg-lines { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.dlg-line { display: grid; grid-template-columns: 150px 1fr 120px 70px auto; gap: 6px; align-items: start; }
+.dlg-line select { background: var(--slate); color: var(--frost); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12.5px; padding: 6px 4px; }
+.dlg-text { resize: vertical; min-height: 34px; }
+.dlg-pause { display: flex; align-items: center; gap: 3px; }
+.dlg-pause input { width: 52px; background: var(--slate); color: var(--frost); border: 1px solid var(--line); border-radius: 6px; padding: 6px 4px; font: inherit; font-size: 12.5px; }
+.dlg-line-actions { display: flex; }
+.dlg-audio { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.dlg-audio audio { height: 34px; }
+@media (max-width: 760px) { .dlg-line { grid-template-columns: 1fr 1fr; } .dlg-text { grid-column: 1 / -1; } }
+/* voices */
+.voice-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.voice-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.voice-list li b { min-width: 120px; }
+.voice-list select, .voice-list input { background: var(--slate); color: var(--frost); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12.5px; padding: 4px; }
+.voice-list input { width: 56px; }
+.voice-list audio { height: 30px; }
+.voice-add { display: flex; gap: 8px; margin-top: 8px; }
+/* compact text boxes where many sit together (dialogue lines, end-frame descriptions, short forms) */
+.dlg-sheet textarea.text-input, .fr-own textarea.text-input, .show-page textarea.text-input, form.sheet textarea.text-input { min-height: 0; }
+.dlg-sheet .dlg-text { min-height: 38px; }

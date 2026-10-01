@@ -300,6 +300,19 @@ Models that take an end frame animate between the two. When the chosen model can
 
 ---
 
+## 23. Shows: musicals and multi-song productions
+
+**Home → New show** makes a show: a musical, a visual album or a stage show, in acts.
+
+- **+ Song** adds a number (a normal PULSEFRAME song project inside the show; **Open** it to analyse, direct and render it as usual). **+ Existing project…** copies one of your projects in (the original is untouched).
+- **+ Spoken scene** adds a scene without a song. Click **Dialogue**: write who says what, how (emotion) and the pause after each line, then **Voice the scene**. Each line is spoken with its character's voice (MiniMax Speech on fal, price shown first); lines you didn't change are reused for free. The voiced dialogue becomes the scene's track, timed exactly, so **Open in the Studio** directs and renders it like a song, and speaking close-ups are lip-synced to the right character.
+- **Voices**: cast one voice per speaking character (17 voices, with speed and pitch; **Hear** plays a sample). Every spoken scene uses it.
+- **Cast & Bible**: the characters, places, props and world rules shared by every number and scene. Changes reach every item when you close it.
+- Reorder with ↑ ↓, move items between acts, and choose how each item hands over to the next: **cut**, **through black**, or **flow** (its last shot ends on the next item's first frame).
+- **Export the show** joins every item into one film (or **Export this act**). Removing an item keeps its folder in the show's "removed" folder.
+
+---
+
 ## Keyboard shortcuts
 
 | Action | Shortcut |

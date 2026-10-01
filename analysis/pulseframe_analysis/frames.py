@@ -41,6 +41,9 @@ NO_END_IN_PRACTICE = {("kie", "bytedance/seedance-2")}   # Kie Seedance refuses 
 # Proven with a real render that landed on its end frame (see docs/END_FRAMES.md). Others are offered, flagged as untested.
 PROVEN_END: set[tuple[str, str]] = {
     ("kie", "hailuo/02-image-to-video-standard"),   # 2026-10-01: last frame matched the end frame (diff 1.9 vs 21 to the start)
+    ("fal", "fal-ai/wan/v2.2-a14b/image-to-video/turbo"),          # 2026-10-01: 3.3 vs 19.8
+    ("fal", "fal-ai/minimax/hailuo-02/standard/image-to-video"),   # 2026-10-01: via the automatic switch from Hailuo 2.3; 2.3 vs 21.3
+    ("fal", "fal-ai/vidu/q3/image-to-video/turbo"),                # 2026-10-01: 0.8 vs 20.7
 }
 END_MODES = ("none", "own", "next")
 START_MODES = ("keyframe", "previous")

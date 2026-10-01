@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, type ProjectSummary } from "./api";
+import { api, errorText, type ProjectSummary } from "./api";
 import { Gear, Mark, Note } from "./icons";
 import { ProducerImport, isProducerPackage } from "./ProducerImport";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 
-export function Home({ onSong, onNew, onOpen, onChooseProject, onSettings, onHelp }: {
-  onSong: (path: string) => void; onNew: () => void; onOpen: (dir: string) => void; onChooseProject: () => void; onSettings: () => void; onHelp: () => void;
+export function Home({ onSong, onNew, onOpen, onShow, onChooseProject, onSettings, onHelp }: {
+  onSong: (path: string) => void; onNew: () => void; onOpen: (dir: string) => void; onShow: (dir: string) => void;
+  onChooseProject: () => void; onSettings: () => void; onHelp: () => void;
 }) {
+  const [newShow, setNewShow] = useState<string | null>(null);
+  const [showErr, setShowErr] = useState("");
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [over, setOver] = useState(false);
   const [hint, setHint] = useState("");
@@ -64,7 +67,21 @@ export function Home({ onSong, onNew, onOpen, onChooseProject, onSettings, onHel
         <div className="home-secondary">
           <button className="btn ghost" onClick={onChooseProject}>Open Project</button>
           <button className="btn ghost" onClick={() => setImporting(true)} title="A package from PULSEFRAME Producer (ZIP, folder or manifest)">Import production package</button>
+          <button className="btn ghost" onClick={() => setNewShow("")} title="A musical or multi-song production: numbers and spoken scenes with one cast">New show</button>
         </div>
+        {newShow !== null && <div className="overlay" onClick={() => setNewShow(null)}>
+          <form className="sheet glass" onClick={(e) => e.stopPropagation()} style={{ width: "min(520px, calc(100vw - 48px))" }}
+                onSubmit={async (e) => { e.preventDefault(); setShowErr("");
+                  try { const r = await api.show<{ dir: string }>("create", null, { title: newShow.trim() || "My Show" }); setNewShow(null); onShow(r.dir); }
+                  catch (x) { setShowErr(errorText(x)); } }}>
+            <h2>New show</h2>
+            <p className="sub">A musical, a visual album or a stage show: songs and spoken scenes in acts, with one cast and one look, exported as one film.</p>
+            <label className="field"><span>Title</span><input className="text-input" autoFocus value={newShow} onChange={(e) => setNewShow(e.target.value)} placeholder="My Musical" /></label>
+            {showErr && <p className="error-text">{showErr}</p>}
+            <div className="sheet-actions"><button type="button" className="btn ghost" onClick={() => setNewShow(null)}>Cancel</button>
+              <button className="btn primary" type="submit">Create show</button></div>
+          </form>
+        </div>}
         {importing && <ProducerImport onClose={() => setImporting(false)} onOpen={(d) => { setImporting(false); onOpen(d); }} />}
       </div>
 

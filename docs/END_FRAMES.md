@@ -34,5 +34,8 @@ PULSEFRAME reads each model's real input schema. When a shot has an end frame:
 | Model | Date | Result |
 |---|---|---|
 | Hailuo 02 standard (Kie) | 2026-10-01 | Last frame matched the end frame (difference 1.9 vs 21.0 to the start frame). 50 credits. |
+| Wan 2.2 Turbo (fal) | 2026-10-01 | 3.3 vs 19.8. $0.10. |
+| Hailuo 02 standard (fal), reached by the automatic switch from Hailuo 2.3 | 2026-10-01 | 2.3 vs 21.3. $0.45. |
+| Vidu Q3 Turbo (fal) | 2026-10-01 | 0.8 vs 20.7. $0.04. |
 
-Models not yet proven show "Not yet proven on this model with a real render: check the result" in the shot panel. fal tests (Wan 2.2 Turbo, Vidu Q3 Turbo) were refused before sending because the fal account balance was $0.00; nothing was charged.
+Models not yet proven show "Not yet proven on this model with a real render: check the result" in the shot panel. 

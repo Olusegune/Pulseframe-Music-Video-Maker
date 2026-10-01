@@ -1,0 +1,293 @@
+"""Voices for spoken scenes: each character gets a voice once (show-wide), each scene's dialogue becomes its track.
+
+  dialogue.json (in the scene)  {"setting", "lines": [{"id", "character", "text", "emotion", "pause"}], "timings": [...]}
+  show.json "voices"            {character: {"voice_id", "speed", "pitch", "emotion"}}
+
+Generating a scene: every line is spoken with its character's voice (MiniMax Speech 02 HD on fal by default), the lines
+are joined with their pauses into the scene's song.wav, and the exact start and end of every line, with who speaks it,
+are written down. Song analysis then uses those exact timings (analyze._apply_dialogue) instead of guessing, so shots
+are cut on the lines and speaking close-ups get the usual lip-sync pass. Lines already spoken with the same voice and
+text are reused (cached), so editing one line only pays for that line. Nothing is spent without a confirmed price.
+
+  python -m pulseframe_analysis.voices <action> <scene_or_show_dir> --data '{...}'
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+import uuid
+
+MODEL = "fal-ai/minimax/speech-02-hd"
+VOICES = [  # MiniMax preset voices (fal schema, 2026-10-01)
+    ("Wise_Woman", "Wise woman"), ("Friendly_Person", "Friendly person"), ("Inspirational_girl", "Inspirational girl"),
+    ("Deep_Voice_Man", "Deep-voiced man"), ("Calm_Woman", "Calm woman"), ("Casual_Guy", "Casual guy"),
+    ("Lively_Girl", "Lively girl"), ("Patient_Man", "Patient man"), ("Young_Knight", "Young knight"),
+    ("Determined_Man", "Determined man"), ("Lovely_Girl", "Lovely girl"), ("Decent_Boy", "Decent boy"),
+    ("Imposing_Manner", "Imposing manner"), ("Elegant_Man", "Elegant man"), ("Abbess", "Abbess"),
+    ("Sweet_Girl_2", "Sweet girl"), ("Exuberant_Girl", "Exuberant girl"),
+]
+EMOTIONS = ("neutral", "happy", "sad", "angry", "fearful", "disgusted", "surprised")
+RATE = 44100
+LEAD_IN, TAIL, DEFAULT_PAUSE = 0.6, 1.2, 0.45
+MAX_LINE = 1500
+
+
+def emit(**kw) -> None:
+    try:
+        print(json.dumps(kw), flush=True)
+    except (OSError, ValueError):
+        pass
+
+
+def _read(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write(path, data) -> None:
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def _show_of(scene: str) -> str:
+    s = os.path.dirname(os.path.dirname(os.path.abspath(scene)))
+    if not os.path.isfile(os.path.join(s, "show.json")):
+        raise SystemExit("This scene isn't part of a show.")
+    return s
+
+
+# ---------------------------------------------------------------- voices (show-wide)
+
+def voices(show: str) -> dict:
+    data = _read(os.path.join(show, "show.json"), {}) or {}
+    return {"voices": data.get("voices") or {}, "presets": [{"id": i, "label": l} for i, l in VOICES], "emotions": list(EMOTIONS),
+            "model": MODEL}
+
+
+def set_voice(show: str, character: str, v: dict) -> dict:
+    character = (character or "").strip()
+    if not character:
+        raise SystemExit("Choose a character.")
+    if v.get("voice_id") not in {i for i, _ in VOICES}:
+        raise SystemExit("Choose one of the voices.")
+    clean = {"voice_id": v["voice_id"], "speed": min(2.0, max(0.5, float(v.get("speed", 1.0)))),
+             "pitch": int(min(12, max(-12, int(v.get("pitch", 0))))), "emotion": v.get("emotion") if v.get("emotion") in EMOTIONS else None}
+    path = os.path.join(show, "show.json")
+    data = _read(path, {}) or {}
+    data.setdefault("voices", {})[character] = clean
+    _write(path, data)
+    return voices(show)
+
+
+# ---------------------------------------------------------------- dialogue (per scene)
+
+def dialogue(scene: str) -> dict:
+    return _read(os.path.join(scene, "dialogue.json"), {"setting": "", "lines": []}) or {"setting": "", "lines": []}
+
+
+def set_dialogue(scene: str, x: dict) -> dict:
+    """Replace the scene's lines (the editor sends the whole list). Each line: character, text, emotion, pause (s)."""
+    cur = dialogue(scene)
+    lines = []
+    for ln in x.get("lines") or []:
+        text = " ".join(str(ln.get("text") or "").split())[:MAX_LINE]
+        who = str(ln.get("character") or "").strip()[:60]
+        if not text and not who:
+            continue
+        if not who:
+            raise SystemExit(f"Line {len(lines) + 1} needs a character.")
+        if not text:
+            raise SystemExit(f"Line {len(lines) + 1} ({who}) has no words.")
+        emo = ln.get("emotion") if ln.get("emotion") in EMOTIONS else None
+        pause = min(5.0, max(0.0, float(ln.get("pause", DEFAULT_PAUSE) or 0)))
+        lines.append({"id": ln.get("id") or uuid.uuid4().hex[:8], "character": who, "text": text, "emotion": emo, "pause": pause})
+    cur["lines"] = lines
+    if "setting" in x:
+        cur["setting"] = str(x["setting"] or "")[:1500]
+    _write(os.path.join(scene, "dialogue.json"), cur)
+    return {**cur, "stale": _stale(scene, cur)}
+
+
+def _voice_for(show: str, character: str) -> dict:
+    v = (_read(os.path.join(show, "show.json"), {}) or {}).get("voices", {}).get(character)
+    if not v:
+        raise SystemExit(f"{character} has no voice yet. Choose one under Voices.")
+    return v
+
+
+def _key(text: str, v: dict, emotion: str | None) -> str:
+    raw = json.dumps([MODEL, text, v.get("voice_id"), v.get("speed"), v.get("pitch"), emotion or v.get("emotion")], sort_keys=True)
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _cache(scene: str, key: str) -> str:
+    return os.path.join(scene, "cache", "voice", f"{key}.mp3")
+
+
+def _todo(scene: str) -> tuple[list[dict], list[dict]]:
+    show = _show_of(scene)
+    lines = dialogue(scene)["lines"]
+    if not lines:
+        raise SystemExit("Write the scene's dialogue first.")
+    plan, todo = [], []
+    for ln in lines:
+        v = _voice_for(show, ln["character"])
+        k = _key(ln["text"], v, ln.get("emotion"))
+        item = {**ln, "voice": v, "key": k}
+        plan.append(item)
+        if not os.path.exists(_cache(scene, k)):
+            todo.append(item)
+    return plan, todo
+
+
+def _stale(scene: str, d: dict) -> bool:
+    """True when the lines changed since the scene's audio was made."""
+    t = d.get("timings") or []
+    return [(x.get("character"), x.get("text")) for x in t] != [(x["character"], x["text"]) for x in d.get("lines") or []]
+
+
+def estimate(scene: str) -> dict:
+    """What generating this scene costs: only lines not already spoken with the same voice and words are billed."""
+    from .render import _fal_price
+    _, todo = _todo(scene)
+    chars = sum(len(x["text"]) for x in todo)
+    price = _fal_price(MODEL)
+    usd = None
+    basis = "MiniMax Speech 02 HD on fal; price not published right now."
+    if price:
+        unit, per_unit = str(price.get("unit", "")).lower(), float(price.get("unit_price", 0))
+        if "character" in unit:
+            per = 1000 if "1000" in unit or "thousand" in unit else 1_000_000 if "million" in unit else 1
+            usd = round(per_unit * chars / per, 3)
+            basis = f"${per_unit} per {per:,} characters × {chars:,} characters"
+        elif any(u in unit for u in ("request", "generation", "audio")):
+            usd = round(per_unit * len(todo), 3)
+            basis = f"${per_unit} per line × {len(todo)} lines"
+        else:
+            basis = f"MiniMax bills per {unit}."
+    return {"lines": len(todo), "characters": chars, "usd": usd, "basis": basis, "model": MODEL}
+
+
+def _speak(text: str, v: dict, emotion: str | None, out: str) -> float:
+    """One line of speech to an mp3. Returns its length in seconds."""
+    import fal_client
+    import requests
+    setting = {"voice_id": v["voice_id"], "speed": v.get("speed", 1.0), "pitch": v.get("pitch", 0)}
+    if emotion or v.get("emotion"):
+        setting["emotion"] = emotion or v.get("emotion")
+    res = fal_client.subscribe(MODEL, arguments={"text": text, "voice_setting": setting, "output_format": "url"})
+    url = (res.get("audio") or {}).get("url")
+    if not url:
+        raise SystemExit("The voice service returned no audio.")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    r = requests.get(url, timeout=120)
+    r.raise_for_status()
+    tmp = out + ".part"
+    with open(tmp, "wb") as f:
+        f.write(r.content)
+    os.replace(tmp, out)
+    return float(res.get("duration_ms") or 0) / 1000
+
+
+def _decode(path: str):
+    """An audio file as mono float32 samples at RATE."""
+    import numpy as np
+    from .export import ffmpeg
+    r = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"],
+                       capture_output=True, creationflags=0x08000000 if sys.platform == "win32" else 0)
+    if r.returncode:
+        raise SystemExit(f"Couldn't read the voice audio: {r.stderr.decode(errors='ignore')[-200:]}")
+    return np.frombuffer(r.stdout, dtype=np.float32)
+
+
+def preview(show: str, character: str, text: str | None = None) -> dict:
+    """Hear a character's voice on one short line (a few characters billed)."""
+    v = _voice_for(show, character)
+    text = (text or f"Hello, I'm {character}.").strip()[:200]
+    k = _key(text, v, None)
+    out = os.path.join(show, "cast", "cache", "voice", f"{k}.mp3")
+    if not os.path.exists(out):
+        _speak(text, v, None, out)
+    return {"path": out}
+
+
+def generate(scene: str) -> dict:
+    """Speak every line (reusing cached ones), join them with their pauses into song.wav, record exact timings."""
+    import numpy as np
+    import soundfile as sf
+    plan, todo = _todo(scene)
+    for n, ln in enumerate(todo, 1):
+        emit(event="progress", stage=f"voicing {ln['character']}: line {n} of {len(todo)}", progress=round(0.9 * n / max(1, len(todo)), 3))
+        _speak(ln["text"], ln["voice"], ln.get("emotion"), _cache(scene, ln["key"]))
+    emit(event="progress", stage="putting the scene together", progress=0.95)
+    parts, timings, t = [np.zeros(int(LEAD_IN * RATE), dtype=np.float32)], [], LEAD_IN
+    for i, ln in enumerate(plan):
+        a = _decode(_cache(scene, ln["key"]))
+        dur = len(a) / RATE
+        timings.append({"id": ln["id"], "character": ln["character"], "text": ln["text"], "start": round(t, 3), "end": round(t + dur, 3)})
+        parts.append(a)
+        t += dur
+        gap = ln.get("pause", DEFAULT_PAUSE) if i < len(plan) - 1 else TAIL
+        parts.append(np.zeros(int(gap * RATE), dtype=np.float32))
+        t += gap
+    audio = np.concatenate(parts)
+    peak = float(np.max(np.abs(audio))) or 1.0
+    audio = (audio / peak * 0.89).astype(np.float32)   # about -1 dBFS: the same loudness scene to scene
+    tmp = os.path.join(scene, "song.tmp.wav")
+    sf.write(tmp, np.stack([audio, audio], axis=1), RATE, subtype="PCM_16")
+    os.replace(tmp, os.path.join(scene, "song.wav"))
+    d = dialogue(scene)
+    d["timings"] = timings
+    d["generated"] = int(time.time())
+    _write(os.path.join(scene, "dialogue.json"), d)
+    p = _read(os.path.join(scene, "project.json"), {}) or {}
+    p.update({"song": "song.wav", "state": "new" if p.get("state") in (None, "dialogue") else p["state"], "dialogue": True})
+    _write(os.path.join(scene, "project.json"), p)
+    return {"duration": round(len(audio) / RATE, 2), "lines": len(timings), "voiced": len(todo), "reused": len(plan) - len(todo)}
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="pulseframe-voices")
+    ap.add_argument("action", choices=["voices", "set_voice", "dialogue", "set_dialogue", "estimate", "preview", "generate"])
+    ap.add_argument("target")
+    ap.add_argument("--data", default="{}")
+    a = ap.parse_args(argv)
+    x = json.loads(a.data)
+    try:
+        if a.action == "voices":
+            res = voices(a.target)
+        elif a.action == "set_voice":
+            res = set_voice(a.target, x.get("character", ""), x)
+        elif a.action == "dialogue":
+            d = dialogue(a.target)
+            res = {**d, "stale": _stale(a.target, d)}
+        elif a.action == "set_dialogue":
+            res = set_dialogue(a.target, x)
+        elif a.action == "estimate":
+            res = estimate(a.target)
+        elif a.action == "preview":
+            res = preview(a.target, x["character"], x.get("text"))
+        else:
+            res = generate(a.target)
+        emit(event="result", data=res)
+        return 0
+    except SystemExit as e:
+        emit(event="error", message=str(e))
+        return 1
+    except Exception as e:
+        emit(event="error", message=f"{type(e).__name__}: {e}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

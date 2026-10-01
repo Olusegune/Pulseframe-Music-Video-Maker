@@ -1307,6 +1307,11 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
              and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]]
     if not lines or not shot.get("performers"):
         return None
+    spoken = [l for l in lines if l.get("performer") in shot["performers"]]
+    if spoken:   # a spoken scene: who says each line is known exactly, so the speaker is lip-synced
+        return {"performer": spoken[0]["performer"], "lyrics": [l["text"] for l in spoken], "spoken": True}
+    if any(l.get("performer") for l in lines):
+        return None   # someone off-screen is talking
     text = " ".join(str(shot.get(k, "")) for k in ("visual_prompt", "performance", "movement", "description")) + " ".join(shot.get("beats", []))
     if not SING_WORDS.search(text):
         return None

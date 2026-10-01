@@ -230,6 +230,29 @@ def _apply_lyrics(sm: SongMap, audio: str, lyrics_path: str, work_dir: str) -> N
     emit("sections", 0.99, sections=[asdict(x) for x in out], lyrics=sm.lyrics)
 
 
+def _apply_dialogue(sm: SongMap, project_dir: str) -> bool:
+    """A spoken scene: its exact line timings and speakers (voices.generate) replace lyric guessing."""
+    import os
+    try:
+        with open(os.path.join(project_dir, "dialogue.json"), encoding="utf-8") as f:
+            t = (json.load(f) or {}).get("timings") or []
+    except (OSError, ValueError):
+        return False
+    if not t:
+        return False
+    curve = np.array(sm.energy_curve) if sm.energy_curve else None
+    e = 3
+    if curve is not None and len(curve):
+        e = int(np.clip(round(1 + 9 * float(curve[:, 1].mean())), 1, 10))
+    sm.sections = [Section(0.0, round(sm.duration, 2), "Scene", "SCENE", e, _mood(e))]
+    sm.lyrics = [{"section": "Scene", "text": x["text"], "start": round(x["start"], 2), "end": round(x["end"], 2),
+                  "performer": x["character"]} for x in t]
+    sm.lyric_match = 1.0
+    sm.analyzer = "librosa-baseline+dialogue-exact"
+    emit("sections", 0.99, sections=[asdict(x) for x in sm.sections], lyrics=sm.lyrics)
+    return True
+
+
 def main(argv: list[str]) -> int:
     import argparse
     p = argparse.ArgumentParser(prog="pulseframe-analysis")
@@ -240,7 +263,10 @@ def main(argv: list[str]) -> int:
     a = p.parse_args(argv)
     try:
         sm = analyze(a.audio)
-        if a.lyrics:
+        import os
+        if _apply_dialogue(sm, os.path.dirname(os.path.abspath(a.out))):
+            pass
+        elif a.lyrics:
             import os
             _apply_lyrics(sm, a.audio, a.lyrics, a.work_dir or os.path.join(os.path.dirname(os.path.abspath(a.out)), "stems"))
     except Exception as e:  # surfaced to the app as a structured error

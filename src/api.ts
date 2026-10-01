@@ -214,6 +214,12 @@ export const api = {
   deleteKey: (provider: string) => invoke<void>("delete_key", { provider }),
   frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image",
                         data: Record<string, unknown> = {}) => invoke<T>("frames", { dir, action, data }),
+  show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" |
+                         "rename" | "transition" | "remove" | "settings" | "sync" | "export", target: string | null, data: Record<string, unknown> = {}) =>
+    invoke<T>("show", { action, target, data }),
+  voices: <T = unknown>(action: "voices" | "set_voice" | "dialogue" | "set_dialogue" | "estimate" | "preview" | "generate", target: string,
+                        data: Record<string, unknown> = {}) => invoke<T>("voices", { action, target, data }),
+  isShow: (path: string) => invoke<boolean>("is_show", { path }),
   backups: <T = unknown>(dir: string, action: "backup" | "backups" | "restore", name: string | null = null) => invoke<T>("backups", { dir, action, name }),
   packProject: (dir: string, dest: string) => invoke<{ path: string; files: number; bytes: number }>("pack_project", { dir, dest }),
   openPulse: (path: string) => invoke<string>("open_pulse", { path }),
@@ -262,3 +268,10 @@ export type Diagnosis = {
     last_ok: { project: string; shot: string; model: string; at: number } | null;
     last_fail: { project: string; shot: string; model: string; at: number; error_kind: string; error: string; recovery: string } | null };
 };
+
+export type ShowItem = { id: string; kind: "number" | "scene"; title: string; dir: string; path: string; transition: "cut" | "black" | "flow";
+  state: string; duration: number; shots: number; rendered: number; analysed: boolean; cost: { usd: number; kie_credits: number };
+  lines: number; has_audio: boolean };
+export type ShowStatus = { dir: string; title: string; duration: number; acts: { index: number; name: string; items: ShowItem[] }[];
+  voices: Record<string, { voice_id: string; speed: number; pitch: number; emotion: string | null }>; characters: string[];
+  look?: unknown; aspect_ratio?: string; routing?: unknown; cast_dir: string };

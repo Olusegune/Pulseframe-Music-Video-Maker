@@ -1,0 +1,170 @@
+import { useEffect, useMemo, useState } from "react";
+import { api, errorText, type ShowItem, type ShowStatus } from "./api";
+import * as I from "./icons";
+
+type Line = { id?: string; character: string; text: string; emotion: string | null; pause: number };
+type Dlg = { setting: string; lines: Line[]; timings?: { character: string; text: string; start: number; end: number }[]; stale?: boolean };
+type VoiceInfo = { voices: ShowStatus["voices"]; presets: { id: string; label: string }[]; emotions: string[]; model: string };
+type Est = { lines: number; characters: number; usd: number | null; basis: string };
+
+const blank = (character = ""): Line => ({ character, text: "", emotion: null, pause: 0.45 });
+
+/** A spoken scene's dialogue: who says what, how, and the pause after. Voicing it makes the scene's track. */
+export function DialogueEditor({ item, characters, voices, onVoices, onClose, onOpen }: {
+  item: ShowItem; characters: string[]; voices: ShowStatus["voices"];
+  onVoices: () => void; onClose: () => void; onOpen: (path: string) => void;
+}) {
+  const [d, setD] = useState<Dlg | null>(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [progress, setProgress] = useState("");
+  const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    api.voices<Dlg>("dialogue", item.path).then((x) => setD({ ...x, lines: x.lines.length ? x.lines : [blank(characters[0])] })).catch((e) => setErr(errorText(e)));
+  }, [item.path]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const un = api.onEngine((e) => { if (e.task === "voices" && e.stage) setProgress(String(e.stage)); });
+    return () => { un.then((f) => f()); };
+  }, []);
+
+  const names = useMemo(() => Array.from(new Set([...characters, ...(d?.lines.map((l) => l.character).filter(Boolean) ?? [])])), [characters, d]);
+  const unvoiced = names.filter((n) => d?.lines.some((l) => l.character === n) && !voices[n]);
+  const edit = (i: number, patch: Partial<Line>) => { setDirty(true); setD((x) => x && { ...x, lines: x.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) }); };
+  const moveLine = (i: number, delta: number) => setD((x) => {
+    if (!x) return x;
+    const j = i + delta;
+    if (j < 0 || j >= x.lines.length) return x;
+    const lines = [...x.lines];
+    [lines[i], lines[j]] = [lines[j], lines[i]];
+    setDirty(true);
+    return { ...x, lines };
+  });
+  const save = async () => {
+    if (!d) return null;
+    const r = await api.voices<Dlg>("set_dialogue", item.path, { setting: d.setting, lines: d.lines.filter((l) => l.text.trim() || l.character.trim()) });
+    setD({ ...r, lines: r.lines.length ? r.lines : [blank(characters[0])] });
+    setDirty(false);
+    return r;
+  };
+  const run = async (label: string, fn: () => Promise<unknown>) => {
+    setBusy(label); setErr("");
+    try { await fn(); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); setProgress(""); }
+  };
+  const voiceScene = () => run("voice", async () => {
+    await save();
+    const e = await api.voices<Est>("estimate", item.path);
+    if (e.lines > 0) {
+      const cost = e.usd != null ? `≈ $${e.usd.toFixed(3)}` : "price not known in advance (MiniMax on fal)";
+      if (!confirm(`Voice ${e.lines} line${e.lines === 1 ? "" : "s"} (${e.characters.toLocaleString()} characters) with MiniMax Speech.\n\nCost: ${cost}.\nLines already voiced with the same words and voice are reused for free. Start?`)) return;
+    }
+    await api.voices("generate", item.path);
+    const x = await api.voices<Dlg>("dialogue", item.path);
+    setD({ ...x, lines: x.lines.length ? x.lines : [blank()] });
+  });
+
+  if (!d) return null;
+  const voiced = !!d.timings?.length && !d.stale && !dirty;
+  const audio = api.mediaUrl(`${item.path}/song.wav`) + `?v=${d.timings?.length ?? 0}-${d.lines.length}`;
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="sheet glass dlg-sheet" role="dialog" aria-label={`Dialogue for ${item.title}`} onClick={(e) => e.stopPropagation()}>
+        <div className="vs-head"><h2>{item.title}: dialogue</h2><div style={{ flex: 1 }} />
+          <button className="icon-btn" onClick={async () => { if (dirty) await save().catch(() => {}); onClose(); }} aria-label="Close"><I.Close size={18} /></button></div>
+        <label className="field"><span>Where and when</span>
+          <textarea className="text-input" rows={2} value={d.setting} placeholder="e.g. A rooftop at dusk, after the market closes"
+                    onChange={(e) => { setDirty(true); setD({ ...d, setting: e.target.value }); }} /></label>
+        <datalist id="dlg-characters">{names.map((n) => <option key={n} value={n} />)}</datalist>
+        <ol className="dlg-lines">
+          {d.lines.map((l, i) => (
+            <li key={l.id ?? `n${i}`} className="dlg-line">
+              <input className="text-input dlg-who" list="dlg-characters" value={l.character} placeholder="Character" aria-label={`Line ${i + 1} character`}
+                     onChange={(e) => edit(i, { character: e.target.value })} />
+              <textarea className="text-input dlg-text" rows={1} value={l.text} placeholder="What they say" aria-label={`Line ${i + 1} words`}
+                        onChange={(e) => edit(i, { text: e.target.value })} />
+              <select value={l.emotion ?? ""} aria-label={`Line ${i + 1} emotion`} onChange={(e) => edit(i, { emotion: e.target.value || null })}>
+                <option value="">Voice default</option>
+                {["neutral", "happy", "sad", "angry", "fearful", "surprised", "disgusted"].map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <label className="dlg-pause" title="Silence after this line"><input type="number" min={0} max={5} step={0.1} value={l.pause}
+                     aria-label={`Pause after line ${i + 1}`} onChange={(e) => edit(i, { pause: Number(e.target.value) })} /><span className="dim">s</span></label>
+              <div className="dlg-line-actions">
+                <button className="icon-btn" aria-label="Move line up" disabled={i === 0} onClick={() => moveLine(i, -1)}>↑</button>
+                <button className="icon-btn" aria-label="Move line down" disabled={i === d.lines.length - 1} onClick={() => moveLine(i, 1)}>↓</button>
+                <button className="icon-btn" aria-label="Remove line" onClick={() => { setDirty(true); setD({ ...d, lines: d.lines.filter((_, k) => k !== i) }); }}><I.Close size={13} /></button>
+              </div>
+            </li>))}
+        </ol>
+        <button className="btn ghost sm" onClick={() => { setDirty(true); setD({ ...d, lines: [...d.lines, blank(d.lines[d.lines.length - 2]?.character ?? names[0] ?? "")] }); }}>+ Line</button>
+
+        {unvoiced.length > 0 && <p className="fr-note warn">No voice yet for {unvoiced.join(", ")}. <button className="link" onClick={onVoices}>Cast voices</button></p>}
+        {voiced && <div className="dlg-audio"><audio controls src={audio} /><span className="dim">{d.timings!.length} lines voiced</span></div>}
+        {d.stale && d.timings?.length ? <p className="fr-note warn">The lines changed since the scene was voiced: voice it again (unchanged lines are reused for free).</p> : null}
+        {(progress || err) && <p className={err ? "error-text" : "dim"} role={err ? "alert" : "status"}>{err || progress}</p>}
+        <div className="sheet-actions">
+          <button className="btn ghost" disabled={!!busy || !dirty} onClick={() => run("save", save)}>{busy === "save" ? "Saving…" : "Save"}</button>
+          <button className="btn" disabled={!!busy || unvoiced.length > 0} onClick={voiceScene}>{busy === "voice" ? "Voicing…" : voiced ? "Voice again" : "Voice the scene"}</button>
+          <button className="btn primary" disabled={!!busy || !voiced} title={voiced ? "Analyse the scene, then direct and render it like a song" : "Voice the scene first"}
+                  onClick={() => onOpen(item.path)}>Open in the Studio</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Cast a voice for every character once; every spoken scene in the show uses it. */
+export function VoicesSheet({ show, characters, onClose }: { show: string; characters: string[]; onClose: () => void }) {
+  const [info, setInfo] = useState<VoiceInfo | null>(null);
+  const [extra, setExtra] = useState("");
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [playing, setPlaying] = useState<Record<string, string>>({});
+  useEffect(() => { api.voices<VoiceInfo>("voices", show).then(setInfo).catch((e) => setErr(errorText(e))); }, [show]);
+  const names = useMemo(() => Array.from(new Set([...characters, ...Object.keys(info?.voices ?? {})])), [characters, info]);
+  const setVoice = async (who: string, patch: Record<string, unknown>) => {
+    const cur = info?.voices[who] ?? { voice_id: info?.presets[0].id, speed: 1, pitch: 0, emotion: null };
+    setErr("");
+    try { setInfo(await api.voices<VoiceInfo>("set_voice", show, { ...cur, ...patch, character: who })); } catch (e) { setErr(errorText(e)); }
+  };
+  const hear = async (who: string) => {
+    if (!confirm(`Play a short sample of ${who}'s voice? It costs a fraction of a cent on fal (MiniMax); the same sample is free afterwards.`)) return;
+    setBusy(who); setErr("");
+    try { const r = await api.voices<{ path: string }>("preview", show, { character: who }); setPlaying((p) => ({ ...p, [who]: api.mediaUrl(r.path) })); }
+    catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  if (!info) return null;
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="sheet glass" role="dialog" aria-label="Voices" onClick={(e) => e.stopPropagation()} style={{ width: "min(720px, calc(100vw - 48px))" }}>
+        <div className="vs-head"><h2>Voices</h2><div style={{ flex: 1 }} />
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
+        <p className="sub">One voice per character, used in every spoken scene of the show (MiniMax Speech on fal). Songs keep the singers' recordings.</p>
+        <ul className="voice-list">
+          {names.map((who) => {
+            const v = info.voices[who];
+            return (
+              <li key={who}>
+                <b>{who}</b>
+                <select value={v?.voice_id ?? ""} aria-label={`Voice for ${who}`} onChange={(e) => setVoice(who, { voice_id: e.target.value })}>
+                  {!v && <option value="">Choose a voice…</option>}
+                  {info.presets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                </select>
+                {v && <>
+                  <label className="dim">Speed <input type="number" min={0.5} max={2} step={0.05} value={v.speed} aria-label={`Speed for ${who}`}
+                                                      onChange={(e) => setVoice(who, { speed: Number(e.target.value) })} /></label>
+                  <label className="dim">Pitch <input type="number" min={-12} max={12} step={1} value={v.pitch} aria-label={`Pitch for ${who}`}
+                                                      onChange={(e) => setVoice(who, { pitch: Number(e.target.value) })} /></label>
+                  <button className="btn ghost sm" disabled={!!busy} onClick={() => hear(who)}>{busy === who ? "…" : "Hear"}</button>
+                  {playing[who] && <audio src={playing[who]} autoPlay controls />}
+                </>}
+              </li>);
+          })}
+        </ul>
+        <form className="voice-add" onSubmit={(e) => { e.preventDefault(); if (extra.trim()) { setVoice(extra.trim(), {}); setExtra(""); } }}>
+          <input className="text-input" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="Another speaking character (e.g. Narrator)" aria-label="Add a character" />
+          <button className="btn ghost sm" type="submit">Add</button>
+        </form>
+        {err && <p className="error-text" role="alert">{err}</p>}
+      </div>
+    </div>
+  );
+}

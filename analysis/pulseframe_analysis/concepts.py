@@ -18,6 +18,11 @@ from .director import openai_error, DEFAULT_MODEL, _client, resolve_model
 from .script_import import Character, Scene, _make_shot, consolidate, time_shots
 
 
+
+def _said(line: dict) -> str:
+    """A lyric or dialogue line; spoken scenes name the speaker ("Ada: Where were you?")."""
+    return f"{line['performer']}: {line['text']}" if line.get("performer") else line["text"]
+
 def emit(**kw) -> None:
     try:
         print(json.dumps(kw, ensure_ascii=False), flush=True)
@@ -56,7 +61,7 @@ def song_brief(d: str) -> dict:
     sm = _read(os.path.join(d, "songmap.json"), {})
     lyrics = {}
     for l in sm.get("lyrics", []):
-        lyrics.setdefault(l["section"], []).append(l["text"])
+        lyrics.setdefault(l["section"], []).append(_said(l))
     return {
         "title": project.get("title"), "artist": project.get("artist"), "bpm": sm.get("bpm"),
         "duration_seconds": sm.get("duration"),
@@ -65,7 +70,20 @@ def song_brief(d: str) -> dict:
         "lyrics_by_section": lyrics,
         "has_character_sheet": bool((project.get("references") or {}).get("characters")),
         "chosen_look": (project.get("look") or {}).get("style") if isinstance(project.get("look"), dict) else None,
+        **_scene_brief(d, project),
     }
+
+
+def _scene_brief(d: str, project: dict) -> dict:
+    """A spoken scene of a show: say so, with its setting and cast, so the concept is a dialogue scene, not a music video."""
+    if not project.get("dialogue"):
+        return {}
+    dlg = _read(os.path.join(d, "dialogue.json"), {}) or {}
+    cast = [i["name"] for i in ((project.get("library") or {}).get("items") or []) if i.get("kind") == "character"]
+    return {"kind": "SPOKEN SCENE of a musical, not a music video: the characters talk (no singing, no dancing unless the "
+                    "setting asks for it). Cut on the lines; whoever speaks a line is on camera, in a framing that shows their "
+                    "face, while they say it. lyrics_by_section holds the dialogue as 'Name: line'.",
+            "setting": dlg.get("setting") or project.get("scene_setting") or "", "cast": cast}
 
 
 # ------------------------------------------------------------------ three directions
@@ -206,7 +224,7 @@ def build_plan(d: str, concept: dict, t: dict) -> dict:
             continue
         fields = {"LOGLINE": raw["action"], "SETTING": raw["setting"], "ATMOSPHERE": raw["atmosphere"],
                   "CHARACTER(S)": ", ".join(raw["characters"]), "ACTION": raw["action"],
-                  "DIALOGUE": " ".join(l["text"] for l in sm.get("lyrics", [])
+                  "DIALOGUE": " ".join(_said(l) for l in sm.get("lyrics", [])
                                        if l.get("start") is not None and sections[first]["start"] <= l["start"] < sections[last]["end"])}
         notes = {"CAMERA": raw["camera"], "LIGHTING": raw["lighting"], "PERFORMANCE": raw["performance"],
                  "VFX/EFFECTS": raw["vfx"], "CONTINUITY": raw["continuity"]}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-10-01)
+
+- **Shows (musical mode, phases 1 and 2)**: a show holds acts of numbers (each a normal song project) and spoken scenes, with one shared cast, Bible, look and routing synced into every item; reorder, move between acts, transitions (cut, through black, flow into the next item), export the whole show or one act as one film. Items are never deleted.
+- **Spoken scenes**: write dialogue (character, words, emotion, pause), cast one MiniMax voice per character (17 voices, speed, pitch, preview), voice the scene (priced first; unchanged lines reused free). The dialogue becomes the scene's track with exact line timings and speakers, so the director cuts on the lines, puts the speaker on camera, and lip-syncs the right character.
+- End frames proven on fal Wan 2.2 Turbo, Vidu Q3 Turbo and Hailuo 02 (via the automatic switch).
+
 ## 1.1.0 (2026-10-01)
 
 - **Start and end frames for every shot**: start from the keyframe or continue from the previous take; end on nothing, an end still made for the shot (or your own image), or flow seamlessly into the next shot. Shots switch automatically to a model's start + end version when needed, shown and priced first; models that can't use an end frame are named up front. Proven with a real render on Hailuo 02 (Kie).

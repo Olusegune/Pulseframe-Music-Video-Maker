@@ -8,6 +8,7 @@ import { Analysis } from "./Analysis";
 import { Studio } from "./Studio";
 import { Settings } from "./Settings";
 import { HelpSheet } from "./Help";
+import { ShowView, showDirOf } from "./ShowView";
 import { BackupsSheet } from "./Backups";
 import { ProducerImport, isProducerPackage } from "./ProducerImport";
 import { EngineSetup } from "./EngineSetup";
@@ -18,7 +19,8 @@ type View =
   | { name: "home" }
   | { name: "analysis"; dir: string; title: string }
   | { name: "wizard"; dir: string | null; file?: string | null }
-  | { name: "studio"; project: LoadedProject };
+  | { name: "studio"; project: LoadedProject }
+  | { name: "show"; dir: string };
 
 export default function App() {
   const [view, setView] = useState<View>({ name: "home" });
@@ -40,6 +42,7 @@ export default function App() {
     setError("");
     if (isProducerPackage(dir)) { setImportPath(dir); setView({ name: "home" }); return; }   // Producer package: review, then a project
     try {
+      if (await api.isShow(dir)) { setView({ name: "show", dir: dir.replace(/[\\/]show\.json$/i, "") }); return; }
       if (dir.toLowerCase().endsWith(".pulse")) {   // one-file project: unpack it into the projects folder first
         setToast("Unpacking the project…");
         dir = await api.openPulse(dir);
@@ -60,6 +63,12 @@ export default function App() {
     const un = api.onOpenPath((p) => openProject(p));
     return () => { un.then((f) => f()); };
   }, [openProject]);
+
+  // An item of a show goes back to its show; anything else goes Home.
+  const backFrom = useCallback(async (dir: string) => {
+    const show = showDirOf(dir);
+    setView(show && (await api.isShow(show).catch(() => false)) ? { name: "show", dir: show } : { name: "home" });
+  }, []);
 
   const chooseProject = useCallback(async () => {
     const f = await openDialog({ filters: [{ name: "PULSEFRAME Project", extensions: ["pulseframe", "pulse"] }] });
@@ -111,11 +120,13 @@ export default function App() {
   return (
     <>
       {engine && !engine.ready && <EngineSetup gpu={engine.gpu} onReady={() => setEngine({ ...engine, ready: true })} />}
-      {(!engine || engine.ready) && view.name === "home" && <Home onSong={(f) => newProject(f)} onNew={() => newProject()} onOpen={openProject} onChooseProject={chooseProject} onSettings={() => setSettings(true)} onHelp={() => setHelp(true)} />}
+      {(!engine || engine.ready) && view.name === "home" && <Home onSong={(f) => newProject(f)} onNew={() => newProject()} onOpen={openProject}
+                                                                     onShow={(d) => setView({ name: "show", dir: d })} onChooseProject={chooseProject} onSettings={() => setSettings(true)} onHelp={() => setHelp(true)} />}
       {toast && <div className="toast glass mini" role="status">{toast}</div>}
       {view.name === "analysis" && <Analysis dir={view.dir} title={view.title}
-                                             onDone={() => openProject(view.dir)} onBack={() => setView({ name: "home" })} />}
-      {view.name === "studio" && <Studio project={view.project} onHome={() => setView({ name: "home" })}
+                                             onDone={() => openProject(view.dir)} onBack={() => backFrom(view.dir)} />}
+      {view.name === "show" && <ShowView key={view.dir} dir={view.dir} onOpenItem={openProject} onHome={() => setView({ name: "home" })} />}
+      {view.name === "studio" && <Studio project={view.project} onHome={() => backFrom(view.project.dir)}
                                          onSettings={() => setSettings(true)} onReload={() => openProject(view.project.dir)} />}
       {view.name === "wizard" && <Wizard key={view.dir ?? "new"} initialDir={view.dir} initialFile={view.file}
                                          onExit={() => setView({ name: "home" })}
