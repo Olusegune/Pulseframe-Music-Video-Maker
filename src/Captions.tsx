@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type CaptionsState } from "./api";
+import { FontPicker } from "./FontPicker";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -45,6 +46,7 @@ export function CaptionsPanel({ dir }: { dir: string }) {
           <label>Size {Math.round(s.size * 100)}%<input type="range" min={2} max={15} defaultValue={Math.round(s.size * 100)} onPointerUp={(e) => call("set", { size: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("set", { size: Number(e.currentTarget.value) / 100 })} /></label>
           <label>Down {Math.round(s.y * 100)}%<input type="range" min={5} max={95} defaultValue={Math.round(s.y * 100)} onPointerUp={(e) => call("set", { y: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("set", { y: Number(e.currentTarget.value) / 100 })} /></label>
           <label>Colour<input type="color" defaultValue={s.color} onBlur={(e) => call("set", { color: e.target.value })} /></label>
+          <FontPicker dir={dir} value={s.font ?? ""} onChange={(id) => call("set", { font: id })} />
         </div>
         {st.section_names.length > 1 && <details className="ov-sub">
           <summary>Style by section {Object.keys(st.sections).length ? <span className="dim">({Object.keys(st.sections).length} changed)</span> : null}</summary>
@@ -59,6 +61,7 @@ export function CaptionsPanel({ dir }: { dir: string }) {
                 <label>Down {Math.round((own.y ?? s.y) * 100)}%<input type="range" min={5} max={95} defaultValue={Math.round((own.y ?? s.y) * 100)}
                        onPointerUp={(e) => call("section", { section: sec, y: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("section", { section: sec, y: Number(e.currentTarget.value) / 100 })} /></label>
                 <label>Colour<input type="color" defaultValue={own.color ?? s.color} onBlur={(e) => call("section", { section: sec, color: e.target.value })} /></label>
+                <FontPicker dir={dir} value={own.font ?? ""} inherit="Like the film" allowAdd={false} onChange={(id) => call("section", { section: sec, font: id })} />
                 {Object.keys(own).length > 0 && <button className="link" onClick={() => call("section", { section: sec, reset: true })}>reset</button>}
               </div>);
           })}
@@ -76,7 +79,7 @@ export function CaptionsPanel({ dir }: { dir: string }) {
                      onBlur={(e) => e.target.value.trim() && e.target.value !== l.text && call("edit", { key: l.key, text: e.target.value })} />
               <label title="Don't show this line"><input type="checkbox" checked={l.hidden} onChange={(e) => call("edit", { key: l.key, hidden: e.target.checked })} /> hide</label>
               {l.edited && <button className="link" title={`Put back: ${l.original}`} onClick={() => call("edit", { key: l.key, reset: true })}>reset</button>}
-              <button className="link" aria-expanded={styling === l.key} title="This line's own size, position and colour" onClick={() => setStyling(styling === l.key ? null : l.key)}>
+              <button className="link" aria-expanded={styling === l.key} title="This line's own size, position, colour and font" onClick={() => setStyling(styling === l.key ? null : l.key)}>
                 {Object.keys(l.own).length ? "style •" : "style"}</button>
               {styling === l.key && <div className="ov-grid cap-style">
                 <label>Size {Math.round(l.look.size * 100)}%<input type="range" min={2} max={15} defaultValue={Math.round(l.look.size * 100)}
@@ -84,7 +87,8 @@ export function CaptionsPanel({ dir }: { dir: string }) {
                 <label>Down {Math.round(l.look.y * 100)}%<input type="range" min={5} max={95} defaultValue={Math.round(l.look.y * 100)}
                        onPointerUp={(e) => call("edit", { key: l.key, y: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("edit", { key: l.key, y: Number(e.currentTarget.value) / 100 })} /></label>
                 <label>Colour<input type="color" defaultValue={l.look.color} onBlur={(e) => call("edit", { key: l.key, color: e.target.value })} /></label>
-                {Object.keys(l.own).length > 0 && <button className="link" onClick={() => call("edit", { key: l.key, size: "", y: "", color: "" })}>like its section</button>}
+                <FontPicker dir={dir} value={l.own.font ?? ""} inherit="Like its section" allowAdd={false} onChange={(id) => call("edit", { key: l.key, font: id })} />
+                {Object.keys(l.own).length > 0 && <button className="link" onClick={() => call("edit", { key: l.key, size: "", y: "", color: "", font: "" })}>like its section</button>}
               </div>}
             </li>
           ))}

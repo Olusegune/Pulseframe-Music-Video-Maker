@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Send to Premiere Pro or DaVinci Resolve**: after an export, *Send to Premiere Pro* / *Send to DaVinci Resolve* writes one Final Cut Pro XML import file (both editors read it) with a bin of two timelines: the finished film as one clip, and every shot's chosen take laid out at its place over the film's own soundtrack, ready to re-edit (without the drawn-in captions and text). The files are used where they are; nothing is copied. Checked against an independent FCP XML reader, not against the editors themselves.
+
+- **Fonts for captions and on-screen text**: choose a typeface from the fonts installed on your computer, or add a `.ttf` / `.otf` file of your own (copied into the project, so the film still exports if the font is later uninstalled). Set it for all lyric captions, for a whole song section, for a single line, or for any piece of on-screen text. A font that has gone missing falls back to the default instead of failing the export.
+
 ## 1.6.1 (2026-10-02)
 
 - **Native dialogue prompts, tuned to the models' published guidance**: a line's emotion now shapes how it is said ("Ada says angrily: …"), a shot with several speakers is told that each line is spoken only by the person named, in turn, with a restrained delivery and no subtitles or written words. The price sheet flags shots that hold more speech than fits (the model may rush or cut it off). Based on public prompting guides for Veo 3.1, Kling 2.6 and Seedance 2.0, not yet on real renders.

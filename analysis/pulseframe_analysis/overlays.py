@@ -164,9 +164,10 @@ def render_image(d: str, o: dict, W: int, H: int):
     from PIL import Image, ImageDraw
     kind = o.get("kind", "text")
     if kind == "text":
-        from .show_finish import _font, _wrap
+        from . import fonts
+        from .show_finish import _wrap
         size = max(10, int(H * min(0.3, max(0.02, float(o.get("size") or 0.06)))))
-        font = _font(size)
+        font = fonts.load(d, o.get("font"), size)
         probe = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
         lines = []
         for para in str(o.get("text", "")).splitlines() or [""]:
@@ -205,7 +206,9 @@ def render_image(d: str, o: dict, W: int, H: int):
 
 def render_png(d: str, o: dict, W: int, H: int) -> tuple[str, tuple[int, int]]:
     """The overlay's picture on disk (cached by what it is made from) and its size."""
-    key = hashlib.sha1(json.dumps([o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), W, H],
+    from . import fonts
+    key = hashlib.sha1(json.dumps([o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), W, H,
+                                   fonts.signature(d, o.get("font")) if o.get("kind", "text") == "text" else ""],
                                   sort_keys=True).encode()).hexdigest()[:14]
     out = os.path.join(d, "cache", "overlays", f"{key}.png")
     if not os.path.exists(out):
@@ -303,6 +306,9 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
     if "color" in x:
         o["color"] = "#%02x%02x%02x" % _hex(str(x["color"]))
     o.setdefault("color", "#ffffff")
+    if "font" in x:
+        from . import fonts
+        o["font"] = fonts.check(d, x["font"])
     if "enabled" in x:
         o["enabled"] = bool(x["enabled"])
     o.setdefault("enabled", True)

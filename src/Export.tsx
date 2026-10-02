@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { api, errorText, fmtTime, type ExportResult } from "./api";
+import { api, errorText, fmtTime, type EditorPackage, type ExportResult } from "./api";
 import { CaptionsPanel } from "./Captions";
 import { OverlaysPanel } from "./Overlays";
 import * as I from "./icons";
@@ -21,6 +21,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
   const [progress, setProgress] = useState<{ stage: string; p: number; detail?: string } | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState("");
+  const [pkg, setPkg] = useState<EditorPackage | null>(null);
+  const [sending, setSending] = useState("");
   const [sum, setSum] = useState<null | { video: number; still: number; none: number; stale: number; major: number; minor: number }>(null);
   useEffect(() => {   // before exporting: what's in the cut, and what's still open
     Promise.all([api.golden<{ video: string[]; still: string[]; none: string[]; stale: string[] }>(dir, "status"),
@@ -36,8 +38,14 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
     return () => { un.then((f) => f()); };
   }, []);
 
+  const toEditor = async (target: "premiere" | "resolve") => {
+    if (!result) return;
+    setError(""); setSending(target);
+    try { const r = await api.editorExport(dir, target, result.path); setPkg(r); await revealItemInDir(r.path).catch(() => {}); }
+    catch (e) { setError(errorText(e)); } finally { setSending(""); }
+  };
   const run = async () => {
-    setError(""); setResult(null); setProgress({ stage: "starting", p: 0 });
+    setPkg(null); setError(""); setResult(null); setProgress({ stage: "starting", p: 0 });
     try { setResult(await api.exportProject(dir, preset)); } catch (e) { setError(errorText(e)); }
     finally { setProgress(null); }
   };
@@ -90,6 +98,21 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
             {!!result.captions && <div className="dim">Lyric captions drawn{result.subtitles ? <>; subtitles file written: <span style={{ wordBreak: "break-all" }}>{result.subtitles}</span></> : "."}</div>}
             {!!result.overlays && <div className="dim">{result.overlays} on-screen text{result.overlays === 1 ? "" : "s"} drawn.</div>}
             {result.overlay_error && <div className="error-text">On-screen text wasn't added: {result.overlay_error} The film itself is fine.</div>}
+            <div className="editor-send">
+              <span className="dim">Edit it further:</span>
+              <button className="btn sm" disabled={!!sending} onClick={() => toEditor("premiere")} title="Writes one import file: a bin with this film and its shots as timelines">
+                {sending === "premiere" ? "Preparing…" : "Send to Premiere Pro"}</button>
+              <button className="btn sm" disabled={!!sending} onClick={() => toEditor("resolve")} title="Writes one import file: a media pool with this film and its shots as timelines">
+                {sending === "resolve" ? "Preparing…" : "Send to DaVinci Resolve"}</button>
+            </div>
+            {pkg && <div className="editor-done">
+              <div className="status-ok"><I.Check size={16} /> Import file for {pkg.app} is ready</div>
+              <div className="dim">{pkg.steps}</div>
+              <div className="dim">{pkg.sequences === 2 ? `Two timelines: the finished film, and ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} laid out to re-edit` : "One timeline: the finished film"}.
+                {pkg.missing.length > 0 ? ` ${pkg.missing.length} shot${pkg.missing.length === 1 ? " has" : "s have"} no take yet and ${pkg.missing.length === 1 ? "is" : "are"} left out of the shots timeline.` : ""}
+                {" "}The files are used where they are: keep them in place, or relink in {pkg.app} if you move them.</div>
+              <button className="link" onClick={() => revealItemInDir(pkg.path)}>Show the import file</button>
+            </div>}
           </div>
         )}
         {error && <div className="error-text">{error}</div>}

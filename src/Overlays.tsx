@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Overlay } from "./api";
+import { FontPicker } from "./FontPicker";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -68,6 +69,7 @@ export function OverlaysPanel({ dir, onCount }: { dir: string; onCount?: (n: num
                     ? <label>Size {Math.round(o.size * 100)}%<input type="range" min={2} max={30} defaultValue={Math.round(o.size * 100)} onPointerUp={(e) => call("update", { id: o.id, size: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("update", { id: o.id, size: Number(e.currentTarget.value) / 100 })} /></label>
                     : <label>Width {Math.round(o.width * 100)}%<input type="range" min={5} max={100} defaultValue={Math.round(o.width * 100)} onPointerUp={(e) => call("update", { id: o.id, width: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("update", { id: o.id, width: Number(e.currentTarget.value) / 100 })} /></label>}
                   {o.kind === "text" && <label>Colour<input type="color" defaultValue={o.color} onBlur={(e) => call("update", { id: o.id, color: e.target.value })} /></label>}
+                  {o.kind === "text" && <FontPicker dir={dir} value={o.font ?? ""} onChange={(id) => call("update", { id: o.id, font: id })} />}
                 </div>
                 <div className="sheet-actions" style={{ marginTop: 6 }}>
                   <button className="btn sm ghost" onClick={() => call("remove", { id: o.id })}>Remove</button>

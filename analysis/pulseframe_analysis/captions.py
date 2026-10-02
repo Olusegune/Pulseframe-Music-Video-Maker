@@ -31,15 +31,18 @@ MAX_LINES = 600
 MIN_SHOW = 0.8          # seconds a caption stays at least
 LINGER = 0.15
 GAP = 0.05
-DEFAULTS = {"size": 0.05, "y": 0.9, "color": "#ffffff", "names": False, "srt": True, "uppercase": False}
-LOOK = ("size", "y", "color")          # what a section or a single line may set for itself
+DEFAULTS = {"size": 0.05, "y": 0.9, "color": "#ffffff", "font": "", "names": False, "srt": True, "uppercase": False}
+LOOK = ("size", "y", "color", "font")          # what a section or a single line may set for itself
 LOOK_LIMITS = {"size": (0.02, 0.15), "y": (0.05, 0.95)}
 
 
-def _look_value(k: str, v):
-    """A size, position or colour, clamped; None (or "") means inherit."""
+def _look_value(d: str, k: str, v):
+    """A size, position, colour or font, clamped or checked; None (or "") means inherit."""
     if v in (None, ""):
         return None
+    if k == "font":
+        from . import fonts
+        return fonts.check(d, v)
     if k == "color":
         c = str(v).strip().lstrip("#")
         return "#" + c.lower() if re.fullmatch(r"[0-9a-fA-F]{6}", c) else None
@@ -119,8 +122,9 @@ def _frame_png(d: str, o: dict, style: dict, W: int, H: int) -> str:
     from . import overlays as O
     style = {**style, **(o.get("look") or {})}
     text = caption_text(o, style)
-    spec = {"kind": "text", "text": text, "size": style["size"], "color": style["color"]}
-    key = hashlib.sha1(json.dumps([text, style["size"], style["y"], style["color"], W, H]).encode()).hexdigest()[:14]
+    from . import fonts
+    spec = {"kind": "text", "text": text, "size": style["size"], "color": style["color"], "font": style.get("font") or ""}
+    key = hashlib.sha1(json.dumps([text, style["size"], style["y"], style["color"], W, H, fonts.signature(d, spec["font"])]).encode()).hexdigest()[:14]
     out = os.path.join(d, "cache", "captions", f"{key}.png")
     if not os.path.exists(out):
         os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -214,6 +218,9 @@ def set_style(d: str, x: dict) -> dict:
     if "color" in x:
         c = str(x["color"]).strip().lstrip("#")
         st["color"] = "#" + (c if re.fullmatch(r"[0-9a-fA-F]{6}", c) else "ffffff")
+    if "font" in x:
+        from . import fonts
+        st["font"] = fonts.check(d, x["font"])
     _save(d, cfg)
     return get(d)
 
@@ -230,7 +237,7 @@ def set_section(d: str, section: str, x: dict) -> dict:
         cur = dict(cfg["sections"].get(name) or {})
         for k in LOOK:
             if k in x:
-                v = _look_value(k, x[k])
+                v = _look_value(d, k, x[k])
                 if v is None:
                     cur.pop(k, None)
                 else:
@@ -261,7 +268,7 @@ def edit(d: str, key: str, x: dict) -> dict:
             e["hidden"] = bool(x["hidden"])
         for k in LOOK:                                  # this line's own size, colour or position (empty = like its section)
             if k in x:
-                e[k] = _look_value(k, x[k])
+                e[k] = _look_value(d, k, x[k])
         for k in ("start", "end"):
             if k in x:
                 e[k] = None if x[k] in (None, "") else max(0.0, float(x[k]))

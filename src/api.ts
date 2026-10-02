@@ -156,6 +156,9 @@ export const api = {
     invoke<T>("overlays", { dir, action, data }),
   refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
+  editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve", film?: string) =>
+    invoke<T>("editor_export", { dir, action: "package", data: { target, film } }),
+  fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
   songgen: <T = SongMade>(action: "plan" | "make", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
@@ -282,20 +285,24 @@ export type ShowItem = { id: string; kind: "number" | "scene" | "intermission"; 
   lines: number; has_audio: boolean; problems: string[]; song_pending: boolean;
   seconds?: number; subtitle?: string; ambience?: { file: string; volume_db: number } };
 export type Overlay = { id: string; kind: "text" | "svg" | "image"; text: string; file?: string; source: string; section?: string; start: number | null; end: number | null;
-  x: number; y: number; size: number; width: number; color: string; fade: number; enabled: boolean; placed: boolean; reason: string; explicit: boolean; explicit_end: boolean };
+  x: number; y: number; size: number; width: number; color: string; font?: string; fade: number; enabled: boolean; placed: boolean; reason: string; explicit: boolean; explicit_end: boolean };
 export type DirectorAudit = { planned: number; directed: number; ok: boolean;
   merges: { shot: string; scene: number; start: number; end: number; duration: number; check: boolean; risks: string[]; note: string;
             sources: { id: string; cue: string[]; people: string[]; description: string }[] }[];
   drops: { shot: string; beats: string[] }[]; uncovered: { id: string; description: string; cue: string[] }[] };
-export type CaptionLook = { size: number; y: number; color: string };
+export type CaptionLook = { size: number; y: number; color: string; font: string };
 export type CaptionLine = { key: string; text: string; original: string; start: number; end: number; hidden: boolean; edited: boolean; section: string; performer: string;
   look: CaptionLook; own: Partial<CaptionLook> };
 export type CaptionsState = { enabled: boolean; available: boolean; reason: string; lines: CaptionLine[]; sections: Record<string, Partial<CaptionLook>>; section_names: string[];
-  style: { size: number; y: number; color: string; names: boolean; srt: boolean; uppercase: boolean } };
+  style: { size: number; y: number; color: string; font: string; names: boolean; srt: boolean; uppercase: boolean } };
 export type RefCandidate = { id: string; name: string; kind: string; reason: string; prompt: string; prompt_from: string; refs: { path: string; label: string }[] };
 export type RefJob = { id: string; asset_id: string; asset_name: string; asset_kind: string; state: string; output: string | null; error: string | null;
   model: string; provider: string; cost: number | null; cost_unit: string | null; used?: boolean };
-export type SongPlan = { sections: { name: string; lines: number; seconds: number }[]; seconds: number; warnings: string[] };
+export type EditorPackage = { path: string; folder: string; target: "premiere" | "resolve"; app: string; film: string; sequences: number; shot_clips: number;
+  missing: string[]; steps: string };
+export type FontEntry ={ id: string; name: string; file: string };
+export type FontList = { installed: FontEntry[]; project: FontEntry[]; default: string };
+export type SongPlan ={ sections: { name: string; lines: number; seconds: number }[]; seconds: number; warnings: string[] };
 export type SongMade = { path: string; seconds: number; asked_seconds: number; model: string; bytes: number };
 export type RefGenStatus ={ candidates: RefCandidate[]; jobs: RefJob[] };
 export type ScriptPlan = { title: string; format?: string; characters: string[]; warnings: string[];

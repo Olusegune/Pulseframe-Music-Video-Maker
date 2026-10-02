@@ -177,6 +177,16 @@ Click **Review** on the left rail to see *"N shots may need attention"*. For eac
 
 Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok / Reels 9:16**, **Square 1:1** or **Cinema 2.39:1**. Each take is trimmed to its shot and placed on its exact frame; your song is the soundtrack. Shots not rendered yet appear as storyboard cards, so you can export a draft any time (the file name says *(draft)*). **Show in folder** opens the result.
 
+### Send to Premiere Pro or DaVinci Resolve
+
+Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve** (on the Export sheet, under the result) writes an import file into `exports/<title> - editor/` and shows it in its folder.
+
+- **In Premiere Pro:** *File > Import*, choose the `.xml`. A bin named after your film appears in the Project panel.
+- **In DaVinci Resolve:** *File > Import > Timeline*, choose the `.xml`, leaving "Automatically import source clips into media pool" on.
+- You get **two timelines**: *finished film* (the exported film as one clip, with its sound) and *shots (to re-edit)* (each shot's chosen take at its place in the song, over the film's own soundtrack, so any shot can be re-cut, swapped or graded). The shots timeline has no captions or on-screen text, since those are drawn into the finished film; shots with no take yet are left out and listed.
+- The files are used where they are (nothing is copied), so keep the project's folders in place, or relink in the editor if you move them. A take shorter than its shot is placed at its own length, not stretched.
+- This is a standard Final Cut Pro XML file, so other editors that read it work the same way. PULSEFRAME can't push into a running editor: Resolve only allows that in its paid Studio edition, and Premiere has no stable way in. This covers whole projects and numbers; a whole-show export isn't packaged yet.
+
 ---
 
 ### Lyric captions
@@ -187,6 +197,7 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 - **Size**, **Down** (how far down the frame), **Colour**, **CAPITALS** and **Show who is speaking** (spoken scenes: "Ada: Where were you?") are set once for the whole film. **Preview** shows a caption on a stand-in frame.
 - **Edit lines** lists every line with its time. Change the words (the line keeps its place and timing), **hide** a line, or **reset** it to what was sung. Your edits are kept apart from the song, follow the line they were made on, and survive analysing the song again. Spoken wording that analysis misheard, a line you'd rather not show, or a lyric you want spelled differently: fix it here.
 - A caption never runs into the next one and stays up long enough to read. The player in the Studio shows the same edited wording and leaves out hidden lines as you play.
+- **Font**: pick any font installed on your computer (a list of every installed family), or **Add a font file…** (.ttf or .otf, up to 20 MB) to use one that isn't installed: it is copied into the project, so the film still exports if you later uninstall it or open the project elsewhere. Fonts can be set for the film, per section and per line, like size and colour. If letters show as boxes, the font lacks them (accented or non-Latin letters): choose another. The Studio player's caption uses a standard font; the **Preview** and the exported film show the chosen one. Fonts are set per project (in a show, per number or scene).
 - **Style by section or by line**: under *Style by section* set a different size, position or colour for a whole song section (a shouted chorus, a whispered bridge); on any line in *Edit lines* set its own. A line's own setting wins over its section, which wins over the film-wide one; reset returns it to the default.
 - The **.srt** is written with the film (untick it to skip). Captions are drawn in the same extra pass as on-screen text (below), and the two can be used together: a title up top and the lyric at the bottom.
 - A show export writes its own subtitles for the whole show (see section 23). Captions you turn on in a number or scene are drawn into that item's part of the film.
@@ -198,7 +209,7 @@ Image and video models can't spell, so a title, a sign or a chart that must read
 - **+ Text** adds a line of text; **+ Picture or sign…** adds a PNG, JPG, WebP or a text-sign SVG (a sign made only of text, like the ones a Producer package makes; an SVG with other shapes is refused with a message).
 - Each one is shown **between a start and an end** (seconds), or **through a song section**: type `chorus1` (the first chorus), `verse2`, `pre1` (the first pre-chorus), `bridge`, `intro`, `outro`, or `final` (the last chorus). Overlays that share a section are shown one after another through it, up to five seconds each, so they never pile up. Times you type win over a section.
 - **Across / Down** place it (the centre of the lettering, kept inside a safe margin). **Size** (text) or **Width** (pictures and signs), **Colour** (text) and **Fade** (the fade in and out, in seconds) are adjustable. **Preview** shows it on a stand-in frame. The checkbox turns one off without removing it.
-- Lettering gets a soft dark shadow so it reads over bright or busy pictures.
+- Lettering gets a soft dark shadow so it reads over bright or busy pictures. Each piece of text has its own **Font** (an installed font, or one you add: see *Lyric captions*).
 - A **Producer package's text signs** (its `overlay_map.json`) are brought in automatically when you import the package, each timed by the section it names: single-line signs sit in the lower third, multi-line charts in the middle. Importing again updates their text and picture but keeps your timing and position changes.
 - Exporting draws the text in one extra pass over the finished film (the picture is re-encoded once; the sound is copied untouched). If that pass fails, the film is kept without text and the export says why. A show export includes each number's and scene's text.
 - The **Studio player** shows your on-screen text where it will appear, as you play or scrub.

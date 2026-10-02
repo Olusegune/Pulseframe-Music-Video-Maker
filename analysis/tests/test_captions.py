@@ -174,19 +174,19 @@ def test_captions_and_on_screen_text_appear_together(tmp_path):
 def test_look_is_layered_film_then_section_then_line(tmp_path):
     d = _project(tmp_path)
     ls = C.lines(d)
-    assert all(x["look"] == {"size": 0.05, "y": 0.9, "color": "#ffffff"} and x["own"] == {} for x in ls)
+    assert all(x["look"] == {"size": 0.05, "y": 0.9, "color": "#ffffff", "font": ""} and x["own"] == {} for x in ls)
     g = C.set_section(d, "chorus", {"size": 0.09, "color": "#FFCC00"})                              # every chorus line: bigger and yellow
     assert g["sections"] == {"CHORUS": {"size": 0.09, "color": "#ffcc00"}} and g["section_names"] == ["CHORUS", "VERSE"]
     ls = C.lines(d)
-    assert ls[0]["look"]["size"] == 0.05 and ls[2]["look"] == {"size": 0.09, "y": 0.9, "color": "#ffcc00"}
+    assert ls[0]["look"]["size"] == 0.05 and ls[2]["look"] == {"size": 0.09, "y": 0.9, "color": "#ffcc00", "font": ""}
     C.edit(d, ls[3]["key"], {"color": "#ff0000", "y": 0.2})                                         # one chorus line: red and up top
     last = C.lines(d)[3]
-    assert last["look"] == {"size": 0.09, "y": 0.2, "color": "#ff0000"} and last["own"] == {"color": "#ff0000", "y": 0.2}
+    assert last["look"] == {"size": 0.09, "y": 0.2, "color": "#ff0000", "font": ""} and last["own"] == {"color": "#ff0000", "y": 0.2}
     C.set_style(d, {"size": 0.07})                                                                  # the film's own size changes: verses follow, the chorus doesn't
     ls = C.lines(d)
     assert ls[0]["look"]["size"] == 0.07 and ls[2]["look"]["size"] == 0.09
     C.edit(d, ls[3]["key"], {"color": "", "y": None})                                               # empty = inherit again
-    assert C.lines(d)[3]["look"] == {"size": 0.09, "y": 0.9, "color": "#ffcc00"} and not C.lines(d)[3]["edited"]
+    assert C.lines(d)[3]["look"] == {"size": 0.09, "y": 0.9, "color": "#ffcc00", "font": ""} and not C.lines(d)[3]["edited"]
     C.set_section(d, "CHORUS", {"reset": True})
     assert C.lines(d)[2]["look"]["size"] == 0.07
 
