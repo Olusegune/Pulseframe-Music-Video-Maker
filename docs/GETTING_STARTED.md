@@ -325,7 +325,9 @@ A **show** is a musical, a visual album or a stage show made of **numbers** (son
 
 ### Import a script
 
-**Import script…** (top of the show) builds acts, numbers and spoken scenes from a script in one go. Use a text, Markdown or PDF file. Put these markers at the start of a line (capitals or not):
+**Import script…** (top of the show) builds acts, numbers and spoken scenes from a script in one go. Use a text, Markdown or PDF file. There are two ways to write it; PULSEFRAME works out which you used.
+
+**1. With markers.** Put these at the start of a line (capitals or not):
 
 ```
 TITLE: Night Market                 optional
@@ -338,6 +340,15 @@ and a smile if you have one.        a line that wraps joins the one before it
 SONG: Opening Number                a number (NUMBER: works too); the lines that follow are its lyrics
 [Verse 1] ...                       lyrics are kept exactly as written
 ```
+
+**2. As a screenplay** (no markers needed). Headings and capitals say what is what:
+
+- A `# HEADING` starts a section. If its first words are musical (VERSE, PRE-CHORUS, CHORUS, BRIDGE, DANCE BREAK, ANTHEM, REPRISE, FINALE, SONG, NUMBER), it is music, and **consecutive music sections become one number**. Anything else is a spoken scene: `# SCENE — ARTICLE ONE`, `# COLD OPEN`, `# OUTRO`, `# THE WORD THAT SHAKES THE KINGDOM`. `# ACT TWO` starts an act. `# END` stops the reading.
+- A character's name in CAPITALS on its own line, with the words directly under it, is that character speaking: a spoken line in a scene, a sung line in a number. `QUEEN BEE (O.S.)` is read as Queen Bee; a lower-case note after the name, such as `ZARA (angry)`, sets the emotion when it is one of the voice emotions. A line of just "..." is a pause, not something to voice.
+- `### INT. THE HOUSE — MORNING` lines, `##` and `###` headings and action paragraphs become the scene's setting. A `### TITLE CARD:` heading followed by a `# TITLE` is read as the card, not a new section; `### POST-CREDIT STINGER`, `EPILOGUE` or `PROLOGUE` start a scene of their own.
+- Sung sections become the number's lyrics, tagged `[Verse 1]`, `[Chorus]` and so on. Singers' names are not written into the lyrics, because a `[Name]` line would be read as a new section. Action paragraphs are not sung.
+- Dialogue must sit directly under the character's name. A speech that carries on after a blank line is read as action, so keep each speech together.
+- If you have **one recorded song** that holds all the music, tick **My music is one recorded song** in the preview: all the music goes into a single number named after the episode, and the scenes stay around it.
 
 PULSEFRAME shows what it found (acts, numbers, scenes, lines, characters and any warnings) before it changes anything. Then **Import**:
 

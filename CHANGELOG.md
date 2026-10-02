@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Import script reads screenplays**: a script with `# VERSE / # CHORUS / # SCENE` headings and CHARACTER NAMES above their words is imported without markers. Music sections (consecutive ones merged) become numbers with `[Section]`-tagged lyrics; everything else becomes spoken scenes with their dialogue and setting. A "my music is one recorded song" option puts all the music in one number.
+- Anyone who speaks in a scene is now added to the show's cast when the dialogue is saved, so they can be given a voice and a costume (previously only the script importer did this).
+- Names such as PASTOR'S WIFE are cased correctly (Pastor's Wife).
 - **Subtitles and chapters (musical mode, phase 4)**: exporting a show also writes an `.srt` (spoken lines and lyrics) and a chapters list, and builds both into the film.
 - **Intermissions**: title cards between acts or numbers, made at export, free.
 - **Ambience and underscore**: an audio file loops under a spoken scene or an intermission at a set level, mixed at export.

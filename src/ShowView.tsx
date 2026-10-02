@@ -23,7 +23,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
   const [voicesOpen, setVoicesOpen] = useState(false);
   const [dialogue, setDialogue] = useState<ShowItem | null>(null);
   const [progress, setProgress] = useState("");
-  const [script, setScript] = useState<null | { file: string; songs?: string; plan?: ScriptPlan; err?: string }>(null);
+  const [script, setScript] = useState<null | { file: string; songs?: string; one?: boolean; plan?: ScriptPlan; err?: string }>(null);
   const [costumeAct, setCostumeAct] = useState<number | null>(null);
   const [card, setCard] = useState<null | { act: number; item?: ShowItem }>(null);
   const [ambience, setAmbience] = useState<ShowItem | null>(null);
@@ -49,10 +49,10 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
     const f = await open({ filters: [{ name: "PULSEFRAME Project", extensions: ["pulseframe"] }] });
     if (typeof f === "string") await act("existing", () => api.show("add_existing", dir, { project: f.replace(/[\\/][^\\/]+\.pulseframe$/i, ""), act: actIndex }));
   };
-  const previewScript = async (file: string, songs?: string) => {
-    setScript({ file, songs });
-    try { setScript({ file, songs, plan: await api.show<ScriptPlan>("preview_script", dir, { file, songs_dir: songs }) }); }
-    catch (e) { setScript({ file, songs, err: errorText(e) }); }
+  const previewScript = async (file: string, songs?: string, one?: boolean) => {
+    setScript({ file, songs, one });
+    try { setScript({ file, songs, one, plan: await api.show<ScriptPlan>("preview_script", dir, { file, songs_dir: songs, one_song: !!one }) }); }
+    catch (e) { setScript({ file, songs, one, err: errorText(e) }); }
   };
   const chooseScript = async () => {
     const f = await open({ filters: [{ name: "Script", extensions: ["txt", "md", "fountain", "pdf"] }] });
@@ -60,7 +60,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
   };
   const chooseSongsFolder = async () => {
     const f = await open({ directory: true });
-    if (script && typeof f === "string") await previewScript(script.file, f);
+    if (script && typeof f === "string") await previewScript(script.file, f, script.one);
   };
   const importScript = () => {
     const x = script;
@@ -68,7 +68,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
     if (!x) return;
     act("script", async () => {
       const r = await api.show<ShowStatus & { imported: { numbers: number; scenes: number; characters_added: number; songs_missing: number } }>(
-        "import_script", dir, { file: x.file, songs_dir: x.songs });
+        "import_script", dir, { file: x.file, songs_dir: x.songs, one_song: !!x.one });
       const n = r.imported;
       setNote(`Imported ${n.numbers} number${n.numbers === 1 ? "" : "s"} and ${n.scenes} scene${n.scenes === 1 ? "" : "s"}`
         + (n.characters_added ? `, ${n.characters_added} new character${n.characters_added === 1 ? "" : "s"} (cast their voices and images)` : "")
@@ -212,6 +212,9 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
               <ul className="script-items">{a.items.map((it, k) => <li key={k}>{it.kind === "number" ? "♪" : "”"} {it.title}
                 {it.kind === "number" && <span className="dim"> {it.song ? `· song: ${it.song.split(/[\\/]/).pop()}` : "· needs a song"}</span>}</li>)}</ul></div>)}
             {script.plan.warnings.map((w) => <p key={w} className="si-problems"><span>{w}</span></p>)}
+            {script.plan.format === "screenplay" && <label className="dim" style={{ display: "flex", gap: 6, alignItems: "center", margin: "6px 0" }}
+                   title="Put all the music into one number, for a single recorded song that holds every verse and chorus">
+              <input type="checkbox" checked={!!script.one} onChange={(e) => previewScript(script.file, script.songs, e.target.checked)} /> My music is one recorded song</label>}
             <p className="dim">Songs are not in a script. Pick a folder of recorded songs to match them by name, or attach each song afterwards. Nothing already in the show is changed.</p>
           </>}
           <div className="sheet-actions">

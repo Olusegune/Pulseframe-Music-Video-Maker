@@ -800,10 +800,10 @@ def main(argv: list[str]) -> int:
             res = set_costume(s, int(x["act"]), x["character"], x.get("image"), x.get("note", ""), bool(x.get("clear")))
         elif a.action == "preview_script":
             from . import show_script
-            res = show_script.preview(x["file"], x.get("songs_dir"))
+            res = show_script.preview(x["file"], x.get("songs_dir"), bool(x.get("one_song")))
         elif a.action == "import_script":
             from . import show_script
-            res = show_script.import_script(s, x["file"], x.get("songs_dir"))
+            res = show_script.import_script(s, x["file"], x.get("songs_dir"), bool(x.get("one_song")))
         elif a.action == "remove_act":
             res = remove_act(s, int(x["act"]))
         elif a.action == "settings":

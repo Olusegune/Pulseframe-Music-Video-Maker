@@ -273,7 +273,7 @@ export type ShowItem = { id: string; kind: "number" | "scene" | "intermission"; 
   state: string; duration: number; shots: number; rendered: number; analysed: boolean; cost: { usd: number; kie_credits: number };
   lines: number; has_audio: boolean; problems: string[]; song_pending: boolean;
   seconds?: number; subtitle?: string; ambience?: { file: string; volume_db: number } };
-export type ScriptPlan = { title: string; characters: string[]; warnings: string[];
+export type ScriptPlan = { title: string; format?: string; characters: string[]; warnings: string[];
   totals: { acts: number; numbers: number; scenes: number; lines: number; songs_matched: number; songs_missing: number };
   acts: { name: string; items: { kind: "number" | "scene"; title: string; lines?: unknown[]; song?: string | null }[] }[] };
 export type ShowStatus = { dir: string; title: string; duration: number; acts: { index: number; name: string; items: ShowItem[]; costumes: Record<string, { file?: string; note?: string }> }[];

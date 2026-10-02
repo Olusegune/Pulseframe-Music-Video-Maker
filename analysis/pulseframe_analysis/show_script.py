@@ -11,6 +11,12 @@ The script is plain lines. Markers go at the start of a line (any capitals):
   SONG: Opening Number           a number (NUMBER: works too); the lines after it are its lyrics
   [Verse 1] ...                  lyrics are kept exactly as written
 
+A script written the screenplay way is read too (no markers needed). Markdown headings (# ...) are the sections: VERSE, PRE-CHORUS,
+CHORUS, BRIDGE, DANCE BREAK and the like are music (consecutive ones become one number); SCENE, COLD OPEN, OUTRO and any heading
+without a musical word are spoken scenes. A character's name in capitals on its own line, with the words directly under it, is a
+spoken line in a scene and a sung line in a number. ## and ### headings and action paragraphs become the scene's setting, and
+`# END` stops the reading.
+
 Nothing is spent and nothing is run: the script is read as data. Reading is bounded (file size, pages, items, lines,
 text length), every title becomes a folder name only through show._slug, and the importer only adds to a show, it never
 deletes. Songs are not in a script, so a number starts without audio until a recorded song is attached (or matched by
@@ -71,7 +77,7 @@ def read_script(path: str) -> str:
 
 def _name(raw: str) -> str:
     raw = " ".join(raw.split())
-    return raw.title() if raw.isupper() else raw
+    return " ".join(w[:1] + w[1:].lower() for w in raw.split()) if raw.isupper() else raw
 
 
 def _emotion(raw: str | None) -> str | None:
@@ -80,8 +86,20 @@ def _emotion(raw: str | None) -> str | None:
     return e if e in EMOTIONS else None
 
 
-def parse(text: str) -> dict:
-    """The script as {title, acts: [{name, items: [number | scene]}], characters, warnings, totals}. Pure: no files, no network."""
+def parse(text: str, one_song: bool = False) -> dict:
+    """The script as {title, acts: [{name, items: [number | scene]}], characters, warnings, totals}. Pure: no files, no network.
+    Marker scripts (SONG: / SCENE:) are read as written; anything else is read as a screenplay with # headings."""
+    lines = [x.strip() for x in text.splitlines()]
+    if any(_SONG.match(x) or _SCENE.match(x) for x in lines):
+        return _parse_markers(text)
+    plan = _parse_screenplay(text, one_song)
+    if plan is None:
+        raise SystemExit("No SONG or SCENE found. Start a number with \"SONG: Title\" and a scene with \"SCENE: Title\", or use # headings "
+                         "such as # VERSE 1, # CHORUS and # SCENE for the sections of a screenplay.")
+    return plan
+
+
+def _parse_markers(text: str) -> dict:
     warnings: list[str] = []
 
     def warn(msg: str) -> None:
@@ -164,6 +182,193 @@ def parse(text: str) -> dict:
                        "scenes": sum(i["kind"] == "scene" for i in items), "lines": sum(len(i.get("lines", [])) for i in items)}}
 
 
+_HEAD = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+_CUE = re.compile(r"^([A-Z][A-Z0-9'.\- ]{1,38}?)\s*(?:\(([^)\n]{1,20})\))?$")
+_MUSICAL = re.compile(r"\b(verse|pre-?chorus|chorus|bridge|dance break|refrain|hook|reprise|finale|interlude|song|number|anthem)\b", re.I)
+_SPOKEN = re.compile(r"\b(scene|cold open|intro|outro|stinger|epilogue|prologue|credits?)\b", re.I)
+_OWN_SCENE = re.compile(r"stinger|post-credit|epilogue|prologue|cold open", re.I)
+_SLUG = re.compile(r"^(?:INT|EXT)\.", re.I)
+_OFFSCREEN = re.compile(r"^(?:O\.?S\.?|V\.?O\.?|O\.?C\.?|CONT.?D|OFF)$", re.I)
+_DASH = re.compile(r"\s+[\u2014\u2013-]+\s+|\s*:\s+")
+
+
+def _md(line: str) -> str:
+    """A line without markdown emphasis or quote marks, with curly quotes made plain."""
+    return line.replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"').replace("**", "").replace("__", "").strip().lstrip(">").strip("*_ ")
+
+
+def _heading_parts(text: str) -> tuple[str, str]:
+    """('VERSE 1', 'THE QUEEN ADDRESSES HER SUBJECTS') from 'VERSE 1 \u2014 THE QUEEN ADDRESSES HER SUBJECTS'."""
+    bits = _DASH.split(_md(text), maxsplit=1)
+    return bits[0].strip(), (bits[1].strip() if len(bits) > 1 else "")
+
+
+def _nice(text: str) -> str:
+    text = " ".join(text.split())
+    return " ".join(w[:1] + w[1:].lower() for w in text.split()) if text.isupper() else text
+
+
+def _parse_screenplay(text: str, one_song: bool) -> dict | None:
+    """Sections from # headings; see the module notes. Returns None when the text has no headings and no character cues."""
+    warnings: list[str] = []
+    chars: dict[str, str] = {}
+    title = subtitle = ""
+    acts: list[dict] = []
+    sections: list[dict] = []
+    cur: dict | None = None
+    act_name = "Act 1"
+    dialogue_lines = 0
+
+    def close() -> None:
+        nonlocal cur
+        if cur is not None:
+            sections.append(cur)
+        cur = None
+
+    def open_section(heading: str) -> None:
+        nonlocal cur
+        close()
+        key, rest = _heading_parts(heading)
+        musical = bool(_MUSICAL.search(key)) and not _SPOKEN.search(key)
+        label = _nice(key) + (f": {_nice(rest)}" if rest and not key.lower() == "scene" else "")
+        name = _nice(rest) if key.lower() == "scene" and rest else label
+        cur = {"musical": musical, "title": name[:80], "tag": _nice(key)[:60], "lyrics": [], "lines": [], "setting": "", "act": act_name,
+               "heard": False}
+
+    def say(extra: str) -> None:
+        if cur is not None and not cur["musical"]:
+            cur["setting"] = (cur["setting"] + " " + extra).strip()[:1500]
+
+    blocks: list[list[str]] = []
+    block: list[str] = []
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        if not line.strip() or re.fullmatch(r"\s*(?:-{3,}|\*{3,}|_{3,})\s*", line):
+            if block:
+                blocks.append(block)
+            block = []
+        elif _HEAD.match(line.strip()):
+            if block:
+                blocks.append(block)
+            blocks.append([line.strip()])
+            block = []
+        else:
+            block.append(line.strip())
+    if block:
+        blocks.append(block)
+
+    cues = 0
+    title_card = False
+    for b in blocks:
+        h = _HEAD.match(b[0]) if len(b) == 1 else None
+        if h:
+            level, head = len(h.group(1)), _md(h.group(2))
+            if level == 1:
+                if not title:
+                    title = head
+                    continue
+                if head.upper() == "END":
+                    break
+                if title_card:                       # "### TITLE CARD:" then "# I AM YOUR MOTHER!": the card, not a new section
+                    title_card = False
+                    say(f"Title card: {head}")
+                    continue
+                if (a := _ACT.match(head)):
+                    close()
+                    act_name = f"Act {a.group(1).upper() if re.fullmatch(r'[ivxlc]{1,6}', a.group(1), re.I) else a.group(1).title()}" + (f": {a.group(2)}" if a.group(2) else "")
+                    continue
+                open_section(head)
+            elif level == 2 and cur is None:
+                subtitle = re.sub(r"^episode\s*\d+\s*[:\-\u2014]\s*", "", head, flags=re.I)
+            elif level == 3 and _OWN_SCENE.search(head) and not _SLUG.match(head) and (cur is not None or sections):
+                open_section(head)
+            elif cur is not None:
+                title_card = bool(re.search(r"title card", head, re.I))
+                say(head)
+            continue
+        if cur is None:
+            continue
+        title_card = False
+        lines = [_md(x) for x in b if _md(x)]
+        if not lines:
+            continue
+        m = _CUE.match(lines[0]) if len(lines) >= 2 else None
+        if m and not re.search(r"[a-z]", m.group(1)) and not re.search(r"[.!?:;,]$", lines[0]):
+            name = _name(m.group(1))
+            key = name.lower()
+            chars.setdefault(key, name)
+            words = [x for x in lines[1:] if not _DIRECTION.match(x) and re.search(r"\w", x)]   # "..." alone is a pause, not a line
+            if not words:
+                continue
+            cues += 1
+            cur["heard"] = True
+            if cur["musical"]:
+                cur["lyrics"] += [x[:MAX_LINE] for x in words] + [""]
+            else:
+                dialogue_lines += 1
+                if dialogue_lines > MAX_LINES:
+                    raise SystemExit(f"That script has more than {MAX_LINES} lines of dialogue; split it into several scripts.")
+                emo = _emotion(m.group(2)) if m.group(2) and not _OFFSCREEN.match(m.group(2).strip()) else None
+                cur["lines"].append({"character": chars[key], "text": " ".join(words)[:MAX_LINE], "emotion": emo})
+        else:
+            say(" ".join(lines))
+    close()
+    if not sections or not (cues or any(s["musical"] for s in sections)):
+        return None
+
+    # Consecutive music sections become one number (or all of them, when the music is one recorded song).
+    items_by_act: dict[str, list[dict]] = {}
+    order: list[str] = []
+    number: dict | None = None
+    one: dict | None = None
+    nice_title = _name(subtitle or title)
+
+    def push(act: str, it: dict) -> None:
+        if act not in items_by_act:
+            items_by_act[act] = []
+            order.append(act)
+        items_by_act[act].append(it)
+
+    def flush_number() -> None:
+        nonlocal number
+        number = None
+
+    for sec in sections:
+        if sec["musical"]:
+            tag = f"[{sec['tag']}]"
+            body = "\n".join(x for x in sec["lyrics"]).strip()
+            chunk = tag + ("\n" + body if body else "")
+            if one_song and one is not None:
+                one["lyrics"] += "\n\n" + chunk
+                one["_tags"].append(sec["tag"])
+            elif number is not None and not one_song:
+                number["lyrics"] += "\n\n" + chunk
+                number["_tags"].append(sec["tag"])
+            else:
+                number = {"kind": "number", "title": sec["title"], "lyrics": chunk, "_tags": [sec["tag"]]}
+                if one_song:
+                    one = number
+                push(sec["act"], number)
+        else:
+            flush_number()
+            push(sec["act"], {"kind": "scene", "title": sec["title"], "setting": sec["setting"], "lines": sec["lines"]})
+            if not sec["lines"] and len(warnings) < MAX_WARNINGS:
+                warnings.append(f"The scene \"{sec['title']}\" has no spoken lines.")
+    for a in items_by_act.values():
+        for it in a:
+            if it["kind"] == "number":
+                tags = it.pop("_tags")
+                it["title"] = nice_title if one_song and nice_title else (tags[0] if len(tags) == 1 else f"{tags[0]} \u2013 {tags[-1]}")
+    acts = [{"name": n, "items": items_by_act[n]} for n in order]
+    items = [i for a in acts for i in a["items"]]
+    if len(items) > MAX_ITEMS:
+        raise SystemExit(f"That script has more than {MAX_ITEMS} numbers and scenes; split it into several scripts.")
+    return {"title": title and _nice(title), "acts": acts, "characters": sorted(chars.values()), "warnings": warnings,
+            "format": "screenplay",
+            "totals": {"acts": len(acts), "numbers": sum(i["kind"] == "number" for i in items), "scenes": sum(i["kind"] == "scene" for i in items),
+                       "lines": sum(len(i.get("lines", [])) for i in items)}}
+
+
 def _key(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", s.lower())
 
@@ -194,8 +399,8 @@ def match_songs(plan: dict, songs_dir: str | None) -> dict[str, str]:
     return out
 
 
-def preview(file: str, songs_dir: str | None = None) -> dict:
-    plan = parse(read_script(file))
+def preview(file: str, songs_dir: str | None = None, one_song: bool = False) -> dict:
+    plan = parse(read_script(file), one_song)
     songs = match_songs(plan, songs_dir)
     for a in plan["acts"]:
         for it in a["items"]:
@@ -206,11 +411,11 @@ def preview(file: str, songs_dir: str | None = None) -> dict:
     return plan
 
 
-def import_script(show: str, file: str, songs_dir: str | None = None) -> dict:
+def import_script(show: str, file: str, songs_dir: str | None = None, one_song: bool = False) -> dict:
     """Add the script's acts, numbers and scenes to the show. Existing items are never touched. The script is read again
     here, so what is imported is what the file says now, whatever a screen showed earlier."""
     from . import library, show as S, voices
-    plan = preview(file, songs_dir)
+    plan = preview(file, songs_dir, one_song)
     data = S._show(show)
     if data["items"] and not data["acts"]:
         raise SystemExit("This show has no acts.")

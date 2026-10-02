@@ -115,7 +115,27 @@ def set_dialogue(scene: str, x: dict) -> dict:
     if "setting" in x:
         cur["setting"] = str(x["setting"] or "")[:1500]
     _write(os.path.join(scene, "dialogue.json"), cur)
+    _cast_speakers(scene, {ln["character"] for ln in lines})
     return {**cur, "stale": _stale(scene, cur)}
+
+
+def _cast_speakers(scene: str, names: set[str]) -> None:
+    """Everyone who speaks in a scene belongs to the show's cast, so they can be given a voice and a costume and appear in
+    shots. Names already in the cast (in any capitals) are left alone."""
+    try:
+        show = _show_of(scene)
+    except SystemExit:
+        return
+    from . import library, show as S
+    cast = os.path.join(show, "cast")
+    have = {(i.get("name") or "").strip().lower() for i in library.load(cast)[1]["items"] if i.get("kind") == "character"}
+    added = False
+    for name in sorted(names):
+        if name.lower() not in have:
+            library.upsert(cast, {"kind": "character", "name": name, "files": []})
+            added = True
+    if added:
+        S.sync(show)
 
 
 def _voice_for(show: str, character: str) -> dict:

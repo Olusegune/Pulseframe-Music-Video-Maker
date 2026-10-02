@@ -256,3 +256,14 @@ def test_a_dropped_connection_is_retried_but_a_refused_key_is_not(monkeypatch, t
     monkeypatch.setattr(V, "_speak_once", lambda *a: (_ for _ in ()).throw(RuntimeError("403 Forbidden")))
     with pytest.raises(RuntimeError):
         V._speak("Hi", {"voice_id": "Wise_Woman"}, None, str(tmp_path / "b.mp3"))
+
+
+def test_people_who_speak_in_a_scene_join_the_cast_once(show):
+    a = S.add_scene(show, "Cold open")["dir"]
+    V.set_dialogue(a, {"lines": [{"character": "Queen Bee", "text": "Children!"}, {"character": "Tunde", "text": "We are downstairs."}]})
+    assert set(S.status(show)["characters"]) == {"Queen Bee", "Tunde"}
+    b = S.add_scene(show, "Next")["dir"]
+    V.set_dialogue(b, {"lines": [{"character": "queen bee", "text": "Again."}, {"character": "Zara", "text": "No."}]})   # same person, other capitals
+    assert sorted(S.status(show)["characters"]) == ["Queen Bee", "Tunde", "Zara"]
+    names = {i["name"] for i in library.load(b)[1]["items"]}
+    assert {"Queen Bee", "Tunde", "Zara"} <= names                                    # and they reach every scene
