@@ -6,6 +6,9 @@ timings), so there is nothing to keep in step. What you change is kept apart fro
 
   <project>/captions.json   {"enabled": bool, "style": {...}, "edits": {line_key: {"text", "hidden", "start", "end"}}}
 
+Look is layered: the film's style, then a section's (say every CHORUS line bigger), then a single line's own size, colour or
+position. A layer that says nothing inherits the one below it.
+
 A line's key is made from its own words (and how many times those words have occurred), not from its position, so your edits
 survive re-analysing the song, and an edit follows the line it was made to even if timings move.
 
@@ -29,6 +32,19 @@ MIN_SHOW = 0.8          # seconds a caption stays at least
 LINGER = 0.15
 GAP = 0.05
 DEFAULTS = {"size": 0.05, "y": 0.9, "color": "#ffffff", "names": False, "srt": True, "uppercase": False}
+LOOK = ("size", "y", "color")          # what a section or a single line may set for itself
+LOOK_LIMITS = {"size": (0.02, 0.15), "y": (0.05, 0.95)}
+
+
+def _look_value(k: str, v):
+    """A size, position or colour, clamped; None (or "") means inherit."""
+    if v in (None, ""):
+        return None
+    if k == "color":
+        c = str(v).strip().lstrip("#")
+        return "#" + c.lower() if re.fullmatch(r"[0-9a-fA-F]{6}", c) else None
+    lo, hi = LOOK_LIMITS[k]
+    return min(hi, max(lo, float(v)))
 
 
 def _read(path, default=None):
@@ -48,7 +64,8 @@ def _write(path, data) -> None:
 
 def load(d: str) -> dict:
     c = _read(os.path.join(d, "captions.json"), {}) or {}
-    return {"enabled": bool(c.get("enabled")), "style": {**DEFAULTS, **(c.get("style") or {})}, "edits": c.get("edits") or {}}
+    return {"enabled": bool(c.get("enabled")), "style": {**DEFAULTS, **(c.get("style") or {})}, "edits": c.get("edits") or {},
+            "sections": c.get("sections") or {}}
 
 
 def _save(d: str, c: dict) -> None:
@@ -75,8 +92,12 @@ def lines(d: str) -> list[dict]:
         text = " ".join(str(e.get("text") if e.get("text") is not None else x["text"]).split())[:300]
         start = float(e["start"]) if e.get("start") is not None else float(x["start"])
         end = float(e["end"]) if e.get("end") is not None else float(x["end"] if x.get("end") is not None else start + 3.0)
+        section = str(x.get("section") or "")
+        sec = cfg["sections"].get(section.upper()) or {}
+        own = {k: e[k] for k in LOOK if e.get(k) is not None}
         out.append({"key": key, "text": text, "original": str(x["text"]), "start": start, "end": end, "hidden": bool(e.get("hidden")),
-                    "edited": bool(e), "section": x.get("section") or "", "performer": x.get("performer") or ""})
+                    "edited": bool(e), "section": section, "performer": x.get("performer") or "", "own": own,
+                    "look": {k: own.get(k, sec.get(k, cfg["style"][k])) for k in LOOK}})
     # a caption never runs into the next one and stays long enough to read
     visible = [o for o in out if not o["hidden"]]
     for a, b in zip(visible, visible[1:] + [None]):
@@ -96,6 +117,7 @@ def _frame_png(d: str, o: dict, style: dict, W: int, H: int) -> str:
     """One caption as a transparent full-frame still (so it needs no position of its own at export)."""
     from PIL import Image
     from . import overlays as O
+    style = {**style, **(o.get("look") or {})}
     text = caption_text(o, style)
     spec = {"kind": "text", "text": text, "size": style["size"], "color": style["color"]}
     key = hashlib.sha1(json.dumps([text, style["size"], style["y"], style["color"], W, H]).encode()).hexdigest()[:14]
@@ -174,7 +196,8 @@ def get(d: str) -> dict:
     cfg = load(d)
     ls = lines(d)
     reason = "" if ls else ("The song hasn't been analysed yet." if not sm else "The song map has no timed lyrics. Add the lyrics when you set up the song, then analyse it again.")
-    return {"enabled": cfg["enabled"], "style": cfg["style"], "lines": ls, "available": bool(ls), "reason": reason}
+    return {"enabled": cfg["enabled"], "style": cfg["style"], "lines": ls, "available": bool(ls), "reason": reason,
+            "sections": cfg["sections"], "section_names": sorted({o["section"].upper() for o in ls if o["section"]})}
 
 
 def set_style(d: str, x: dict) -> dict:
@@ -195,6 +218,31 @@ def set_style(d: str, x: dict) -> dict:
     return get(d)
 
 
+def set_section(d: str, section: str, x: dict) -> dict:
+    """The look of every caption in one song section (CHORUS, VERSE...). Say nothing for a value to inherit the film's; reset clears it."""
+    name = str(section or "").strip().upper()[:40]
+    if not name:
+        raise SystemExit("Choose a section.")
+    cfg = load(d)
+    if x.get("reset"):
+        cfg["sections"].pop(name, None)
+    else:
+        cur = dict(cfg["sections"].get(name) or {})
+        for k in LOOK:
+            if k in x:
+                v = _look_value(k, x[k])
+                if v is None:
+                    cur.pop(k, None)
+                else:
+                    cur[k] = v
+        if cur:
+            cfg["sections"][name] = cur
+        else:
+            cfg["sections"].pop(name, None)
+    _save(d, cfg)
+    return get(d)
+
+
 def edit(d: str, key: str, x: dict) -> dict:
     """Change one line: its words, its times, hide it, or put it back (reset)."""
     cfg = load(d)
@@ -211,6 +259,9 @@ def edit(d: str, key: str, x: dict) -> dict:
             e["text"] = t
         if "hidden" in x:
             e["hidden"] = bool(x["hidden"])
+        for k in LOOK:                                  # this line's own size, colour or position (empty = like its section)
+            if k in x:
+                e[k] = _look_value(k, x[k])
         for k in ("start", "end"):
             if k in x:
                 e[k] = None if x[k] in (None, "") else max(0.0, float(x[k]))
@@ -240,7 +291,7 @@ def preview(d: str, key: str | None = None, W: int = 960, H: int = 540) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-captions")
-    ap.add_argument("action", choices=["get", "set", "edit", "preview"])
+    ap.add_argument("action", choices=["get", "set", "edit", "preview", "section"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -252,6 +303,8 @@ def main(argv: list[str]) -> int:
             res = set_style(a.project, x)
         elif a.action == "edit":
             res = edit(a.project, x["key"], x)
+        elif a.action == "section":
+            res = set_section(a.project, x["section"], x)
         else:
             res = preview(a.project, x.get("key"))
         print(json.dumps({"event": "result", "data": res}), flush=True)

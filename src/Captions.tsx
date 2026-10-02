@@ -12,12 +12,13 @@ export function CaptionsPanel({ dir }: { dir: string }) {
   const [err, setErr] = useState("");
   const [preview, setPreview] = useState("");
   const [showLines, setShowLines] = useState(false);
+  const [styling, setStyling] = useState<string | null>(null);
 
   const apply = (r: CaptionsState) => { setSt(r); window.dispatchEvent(new Event("pf-captions-changed")); };
   const load = useCallback(async () => { setSt(await api.captions(dir, "get")); }, [dir]);
   useEffect(() => { load().catch((e) => setErr(errorText(e))); }, [load]);
 
-  const call = async (action: "set" | "edit", data: Record<string, unknown>) => {
+  const call = async (action: "set" | "edit" | "section", data: Record<string, unknown>) => {
     setErr("");
     try { apply(await api.captions<CaptionsState>(dir, action, data)); setPreview(""); } catch (e) { setErr(errorText(e)); }
   };
@@ -45,6 +46,23 @@ export function CaptionsPanel({ dir }: { dir: string }) {
           <label>Down {Math.round(s.y * 100)}%<input type="range" min={5} max={95} defaultValue={Math.round(s.y * 100)} onPointerUp={(e) => call("set", { y: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("set", { y: Number(e.currentTarget.value) / 100 })} /></label>
           <label>Colour<input type="color" defaultValue={s.color} onBlur={(e) => call("set", { color: e.target.value })} /></label>
         </div>
+        {st.section_names.length > 1 && <details className="ov-sub">
+          <summary>Style by section {Object.keys(st.sections).length ? <span className="dim">({Object.keys(st.sections).length} changed)</span> : null}</summary>
+          <p className="dim">Give every line in a section its own size, position or colour (for example bigger chorus lines). Lines can still override it one by one.</p>
+          {st.section_names.map((sec) => {
+            const own = st.sections[sec] ?? {};
+            return (
+              <div key={sec} className="ov-grid sec-style">
+                <b>{sec}</b>
+                <label>Size {Math.round((own.size ?? s.size) * 100)}%<input type="range" min={2} max={15} defaultValue={Math.round((own.size ?? s.size) * 100)}
+                       onPointerUp={(e) => call("section", { section: sec, size: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("section", { section: sec, size: Number(e.currentTarget.value) / 100 })} /></label>
+                <label>Down {Math.round((own.y ?? s.y) * 100)}%<input type="range" min={5} max={95} defaultValue={Math.round((own.y ?? s.y) * 100)}
+                       onPointerUp={(e) => call("section", { section: sec, y: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("section", { section: sec, y: Number(e.currentTarget.value) / 100 })} /></label>
+                <label>Colour<input type="color" defaultValue={own.color ?? s.color} onBlur={(e) => call("section", { section: sec, color: e.target.value })} /></label>
+                {Object.keys(own).length > 0 && <button className="link" onClick={() => call("section", { section: sec, reset: true })}>reset</button>}
+              </div>);
+          })}
+        </details>}
         <div className="ov-add">
           <button className="btn sm" onClick={() => show()}>Preview</button>
           <button className="btn sm ghost" onClick={() => setShowLines(!showLines)} aria-expanded={showLines}>{showLines ? "Hide lines" : `Edit lines (${st.lines.length}${edited ? `, ${edited} changed` : ""})`}</button>
@@ -58,6 +76,16 @@ export function CaptionsPanel({ dir }: { dir: string }) {
                      onBlur={(e) => e.target.value.trim() && e.target.value !== l.text && call("edit", { key: l.key, text: e.target.value })} />
               <label title="Don't show this line"><input type="checkbox" checked={l.hidden} onChange={(e) => call("edit", { key: l.key, hidden: e.target.checked })} /> hide</label>
               {l.edited && <button className="link" title={`Put back: ${l.original}`} onClick={() => call("edit", { key: l.key, reset: true })}>reset</button>}
+              <button className="link" aria-expanded={styling === l.key} title="This line's own size, position and colour" onClick={() => setStyling(styling === l.key ? null : l.key)}>
+                {Object.keys(l.own).length ? "style •" : "style"}</button>
+              {styling === l.key && <div className="ov-grid cap-style">
+                <label>Size {Math.round(l.look.size * 100)}%<input type="range" min={2} max={15} defaultValue={Math.round(l.look.size * 100)}
+                       onPointerUp={(e) => call("edit", { key: l.key, size: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("edit", { key: l.key, size: Number(e.currentTarget.value) / 100 })} /></label>
+                <label>Down {Math.round(l.look.y * 100)}%<input type="range" min={5} max={95} defaultValue={Math.round(l.look.y * 100)}
+                       onPointerUp={(e) => call("edit", { key: l.key, y: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("edit", { key: l.key, y: Number(e.currentTarget.value) / 100 })} /></label>
+                <label>Colour<input type="color" defaultValue={l.look.color} onBlur={(e) => call("edit", { key: l.key, color: e.target.value })} /></label>
+                {Object.keys(l.own).length > 0 && <button className="link" onClick={() => call("edit", { key: l.key, size: "", y: "", color: "" })}>like its section</button>}
+              </div>}
             </li>
           ))}
         </ul>}

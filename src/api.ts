@@ -96,7 +96,7 @@ export type ExportResult = {
   path: string; preset: string; width: number; height: number; fps: number; duration: number;
   shots: number; rendered: number; draft: boolean; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string };
 
-export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: boolean };
+export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: boolean; elevenlabs: boolean };
 export type EngineEvent = { task: string; event: string; job?: unknown; stage?: string; progress?: number; message?: string; [k: string]: unknown };
 
 export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
@@ -148,12 +148,14 @@ export const api = {
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
   comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
   overnight: <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) => invoke<T>("overnight", { dir, action, confirmed }),
-  captions: <T = CaptionsState>(dir: string, action: "get" | "set" | "edit" | "preview", data: Record<string, unknown> = {}) =>
+  directorAudit: <T = DirectorAudit>(dir: string, action: "audit" | "split", data: Record<string, unknown> = {}) => invoke<T>("director_audit", { dir, action, data }),
+  captions: <T = CaptionsState>(dir: string, action: "get" | "set" | "edit" | "preview" | "section", data: Record<string, unknown> = {}) =>
     invoke<T>("captions", { dir, action, data }),
   overlays: <T = Overlay[]>(dir: string, action: "list" | "add" | "update" | "remove" | "preview" | "sync", data: Record<string, unknown> = {}) =>
     invoke<T>("overlays", { dir, action, data }),
   refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
+  songgen: <T = SongMade>(action: "plan" | "make", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
   lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),
@@ -222,7 +224,7 @@ export const api = {
   show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" | "attach_song" | "set_costume" | "preview_script" | "import_script" | "add_intermission" | "set_card" | "set_ambience" | "set_budget" |
                          "rename" | "transition" | "remove" | "settings" | "sync" | "export", target: string | null, data: Record<string, unknown> = {}) =>
     invoke<T>("show", { action, target, data }),
-  voices: <T = unknown>(action: "voices" | "set_voice" | "dialogue" | "set_dialogue" | "estimate" | "preview" | "generate" | "set_recording" | "clear_recording", target: string,
+  voices: <T = unknown>(action: "voices" | "set_voice" | "dialogue" | "set_dialogue" | "estimate" | "preview" | "generate" | "set_recording" | "clear_recording" | "eleven_voices", target: string,
                         data: Record<string, unknown> = {}) => invoke<T>("voices", { action, target, data }),
   isShow: (path: string) => invoke<boolean>("is_show", { path }),
   backups: <T = unknown>(dir: string, action: "backup" | "backups" | "restore", name: string | null = null) => invoke<T>("backups", { dir, action, name }),
@@ -280,18 +282,28 @@ export type ShowItem = { id: string; kind: "number" | "scene" | "intermission"; 
   seconds?: number; subtitle?: string; ambience?: { file: string; volume_db: number } };
 export type Overlay = { id: string; kind: "text" | "svg" | "image"; text: string; file?: string; source: string; section?: string; start: number | null; end: number | null;
   x: number; y: number; size: number; width: number; color: string; fade: number; enabled: boolean; placed: boolean; reason: string; explicit: boolean; explicit_end: boolean };
-export type CaptionLine = { key: string; text: string; original: string; start: number; end: number; hidden: boolean; edited: boolean; section: string; performer: string };
-export type CaptionsState = { enabled: boolean; available: boolean; reason: string; lines: CaptionLine[];
+export type DirectorAudit = { planned: number; directed: number; ok: boolean;
+  merges: { shot: string; scene: number; start: number; end: number; duration: number; check: boolean; risks: string[]; note: string;
+            sources: { id: string; cue: string[]; people: string[]; description: string }[] }[];
+  drops: { shot: string; beats: string[] }[]; uncovered: { id: string; description: string; cue: string[] }[] };
+export type CaptionLook = { size: number; y: number; color: string };
+export type CaptionLine = { key: string; text: string; original: string; start: number; end: number; hidden: boolean; edited: boolean; section: string; performer: string;
+  look: CaptionLook; own: Partial<CaptionLook> };
+export type CaptionsState = { enabled: boolean; available: boolean; reason: string; lines: CaptionLine[]; sections: Record<string, Partial<CaptionLook>>; section_names: string[];
   style: { size: number; y: number; color: string; names: boolean; srt: boolean; uppercase: boolean } };
 export type RefCandidate = { id: string; name: string; kind: string; reason: string; prompt: string; prompt_from: string; refs: { path: string; label: string }[] };
 export type RefJob = { id: string; asset_id: string; asset_name: string; asset_kind: string; state: string; output: string | null; error: string | null;
   model: string; provider: string; cost: number | null; cost_unit: string | null; used?: boolean };
-export type RefGenStatus = { candidates: RefCandidate[]; jobs: RefJob[] };
+export type SongPlan = { sections: { name: string; lines: number; seconds: number }[]; seconds: number; warnings: string[] };
+export type SongMade = { path: string; seconds: number; asked_seconds: number; model: string; bytes: number };
+export type RefGenStatus ={ candidates: RefCandidate[]; jobs: RefJob[] };
 export type ScriptPlan = { title: string; format?: string; characters: string[]; warnings: string[];
   totals: { acts: number; numbers: number; scenes: number; lines: number; songs_matched: number; songs_missing: number };
   acts: { name: string; items: { kind: "number" | "scene"; title: string; lines?: unknown[]; song?: string | null }[] }[] };
+export type VoiceEntry = { voice_id: string; speed: number; pitch?: number; emotion?: string | null; provider?: "elevenlabs"; voice_name?: string; model?: string;
+  stability?: number; similarity?: number; style?: number };
 export type ShowStatus = { dir: string; title: string; duration: number; acts: { index: number; name: string; items: ShowItem[]; costumes: Record<string, { file?: string; note?: string }> }[];
-  voices: Record<string, { voice_id: string; speed: number; pitch: number; emotion: string | null }>; characters: string[];
+  voices: Record<string, VoiceEntry>; characters: string[];
   look?: unknown; aspect_ratio?: string; routing?: unknown; cast_dir: string;
   budget: { cap_usd: number | null; spent_usd: number; rate_per_shot: number | null; remaining_shots: number; estimate_remaining_usd: number | null;
             remaining_usd: number | null; over: boolean; near: boolean; estimate_over: boolean } };

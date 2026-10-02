@@ -14,6 +14,7 @@ export function OverlaysPanel({ dir, onCount }: { dir: string; onCount?: (n: num
   const [err, setErr] = useState("");
   const [preview, setPreview] = useState<{ id: string; path: string } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => { if (items) window.dispatchEvent(new Event("pf-overlays-changed")); }, [items]);   // the Studio player follows
   const load = useCallback(async () => { const r = await api.overlays(dir, "list"); setItems(r); onCount?.(r.filter((o) => o.enabled && o.placed).length); }, [dir, onCount]);
   useEffect(() => { load().catch((e) => setErr(errorText(e))); }, [load]);
 

@@ -167,3 +167,47 @@ def test_captions_and_on_screen_text_appear_together(tmp_path):
     f = _frame(r["path"], 0.8, str(tmp_path / "t.png"))
     top = lambda im: int((np.asarray(im.crop((0, 0, im.width, int(im.height * 0.4)))).astype(int).sum(axis=2) > 600).sum())
     assert top(f) > top(base_top) + 150 and _bottom_bright(f) > _bottom_bright(base_top) + 150      # the sign up top and the lyric at the bottom
+
+
+# ---------------------------------------------------------------- a section's look and a single line's look
+
+def test_look_is_layered_film_then_section_then_line(tmp_path):
+    d = _project(tmp_path)
+    ls = C.lines(d)
+    assert all(x["look"] == {"size": 0.05, "y": 0.9, "color": "#ffffff"} and x["own"] == {} for x in ls)
+    g = C.set_section(d, "chorus", {"size": 0.09, "color": "#FFCC00"})                              # every chorus line: bigger and yellow
+    assert g["sections"] == {"CHORUS": {"size": 0.09, "color": "#ffcc00"}} and g["section_names"] == ["CHORUS", "VERSE"]
+    ls = C.lines(d)
+    assert ls[0]["look"]["size"] == 0.05 and ls[2]["look"] == {"size": 0.09, "y": 0.9, "color": "#ffcc00"}
+    C.edit(d, ls[3]["key"], {"color": "#ff0000", "y": 0.2})                                         # one chorus line: red and up top
+    last = C.lines(d)[3]
+    assert last["look"] == {"size": 0.09, "y": 0.2, "color": "#ff0000"} and last["own"] == {"color": "#ff0000", "y": 0.2}
+    C.set_style(d, {"size": 0.07})                                                                  # the film's own size changes: verses follow, the chorus doesn't
+    ls = C.lines(d)
+    assert ls[0]["look"]["size"] == 0.07 and ls[2]["look"]["size"] == 0.09
+    C.edit(d, ls[3]["key"], {"color": "", "y": None})                                               # empty = inherit again
+    assert C.lines(d)[3]["look"] == {"size": 0.09, "y": 0.9, "color": "#ffcc00"} and not C.lines(d)[3]["edited"]
+    C.set_section(d, "CHORUS", {"reset": True})
+    assert C.lines(d)[2]["look"]["size"] == 0.07
+
+
+def test_looks_are_clamped_and_bad_values_ignored(tmp_path):
+    d = _project(tmp_path)
+    C.set_section(d, "verse", {"size": 9, "y": -4, "color": "not-a-colour"})
+    assert C.load(d)["sections"]["VERSE"] == {"size": 0.15, "y": 0.05}                              # clamped; the bad colour inherits instead
+    with pytest.raises(SystemExit, match="Choose a section"):
+        C.set_section(d, "  ", {"size": 0.05})
+    C.edit(d, C.lines(d)[0]["key"], {"size": 0.001, "color": "zzz"})
+    assert C.lines(d)[0]["own"] == {"size": 0.02}
+
+
+def test_the_export_draws_each_line_in_its_own_look(tmp_path):
+    d = _exp_project(tmp_path)
+    plain = E.build(d, "square")
+    base = {t: _frame(plain["path"], t, str(tmp_path / f"b{t}.png")) for t in (0.8, 2.5)}
+    C.set_style(d, {"enabled": True, "size": 0.04})
+    C.set_section(d, "chorus", {"size": 0.1})
+    r = E.build(d, "square")
+    verse = _bottom_bright(_frame(r["path"], 0.8, str(tmp_path / "v.png"))) - _bottom_bright(base[0.8])
+    chorus = _bottom_bright(_frame(r["path"], 2.5, str(tmp_path / "c.png"))) - _bottom_bright(base[2.5])
+    assert verse > 100 and chorus > 2 * verse                                                       # the same words are far larger in the chorus

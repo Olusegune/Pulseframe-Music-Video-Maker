@@ -22,6 +22,7 @@ Open **Settings** (the gear icon, or **File → Settings…**, `Ctrl+,`) and pas
 | **fal.ai** | Video and image models (Seedance, Kling, Veo, Wan, Hailuo, Happy Horse, Sora, Nano Banana, Seedream, lip-sync…) | At least one renderer |
 | **Kie.ai** | The same families of models, billed in Kie credits | Optional |
 | **Google Gemini** | Veo 3.1 video and Nano Banana images directly from Google | Optional |
+| **ElevenLabs** | Voices for spoken scenes, and songs from Eleven Music (the music API needs a paid plan) | Optional |
 
 You can start without any keys: song analysis and planning from a script work offline.
 
@@ -186,6 +187,7 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 - **Size**, **Down** (how far down the frame), **Colour**, **CAPITALS** and **Show who is speaking** (spoken scenes: "Ada: Where were you?") are set once for the whole film. **Preview** shows a caption on a stand-in frame.
 - **Edit lines** lists every line with its time. Change the words (the line keeps its place and timing), **hide** a line, or **reset** it to what was sung. Your edits are kept apart from the song, follow the line they were made on, and survive analysing the song again. Spoken wording that analysis misheard, a line you'd rather not show, or a lyric you want spelled differently: fix it here.
 - A caption never runs into the next one and stays up long enough to read. The player in the Studio shows the same edited wording and leaves out hidden lines as you play.
+- **Style by section or by line**: under *Style by section* set a different size, position or colour for a whole song section (a shouted chorus, a whispered bridge); on any line in *Edit lines* set its own. A line's own setting wins over its section, which wins over the film-wide one; reset returns it to the default.
 - The **.srt** is written with the film (untick it to skip). Captions are drawn in the same extra pass as on-screen text (below), and the two can be used together: a title up top and the lyric at the bottom.
 - A show export writes its own subtitles for the whole show (see section 23). Captions you turn on in a number or scene are drawn into that item's part of the film.
 
@@ -199,6 +201,7 @@ Image and video models can't spell, so a title, a sign or a chart that must read
 - Lettering gets a soft dark shadow so it reads over bright or busy pictures.
 - A **Producer package's text signs** (its `overlay_map.json`) are brought in automatically when you import the package, each timed by the section it names: single-line signs sit in the lower third, multi-line charts in the middle. Importing again updates their text and picture but keeps your timing and position changes.
 - Exporting draws the text in one extra pass over the finished film (the picture is re-encoded once; the sound is copied untouched). If that pass fails, the film is kept without text and the export says why. A show export includes each number's and scene's text.
+- The **Studio player** shows your on-screen text where it will appear, as you play or scrub.
 - A section only exists once the song has been analysed. Until then the overlay is listed as "not placed" with the reason.
 
 ## 9. Files and saving
@@ -291,6 +294,8 @@ Review each result before using it: the generated picture is a design to approve
 ## 16. The Supervisor
 
 The Supervisor collects everything that needs your attention: review findings, lip-sync checks, changed keyframes, render failures and package issues. Handle items one at a time or as a batch (accept, ignore, re-render). **Recheck** asks the provider again about a job that looked failed; often it had actually finished and nothing is re-charged.
+
+**Director changes.** When a package is directed, the Director may fold several planned shots into one. The *Director changes* card lists each merge with the shots it came from and the Director's reason, and flags the risky ones: different people in one shot, two separate lyric lines, or less than two seconds for each action. **Split back into separate shots** restores them (time shared in proportion to the originals, a backup kept beside the plan; nothing is rendered or charged). It also reports any planned shot the Director dropped or left uncovered.
 
 ---
 
@@ -404,6 +409,17 @@ PULSEFRAME shows what it found (acts, numbers, scenes, lines, characters and any
 5. If you change the dialogue afterwards, the scene shows **"The dialogue changed since it was voiced"**. Voice it again so the track matches before you export.
 
 **Your own recordings.** Under any line, **Use my own recording…** replaces the generated voice for that line with an actor's take (wav, mp3, m4a, flac, aac or ogg, up to 100 MB and three minutes; one file per line). It is free, and the character needs no voice for that line. PULSEFRAME copies the file into the scene (your original is never touched), trims the silence at its start and end so the scene's own pauses stay in charge, and brings it to the same loudness as the voiced lines, so a quiet take and a generated line sit together. You can mix: record some lines and voice the rest. **Change…** swaps the take; **Use a generated voice** goes back (the take stays in the scene's `recordings` folder). When every line is recorded the button reads **Put the scene together** and nothing is priced or billed. After changing or removing a recording, put the scene together again before exporting; the scene says so.
+
+**ElevenLabs voices.** With an ElevenLabs key in Settings, **Voices** gives each character a choice of **MiniMax** or **ElevenLabs**. For ElevenLabs, type a name or style (such as "warm older woman") and press search, then **Use** on a result; or paste a voice ID from your own library. Pick a model and tune stability, similarity, style and speed. **Hear** and **Voice the scene** show the cost in ElevenLabs credits (about one per character, half for Flash models), billed to your ElevenLabs plan. A scene can use both providers, and an unchanged line is never voiced twice.
+
+### Making a song (optional)
+
+PULSEFRAME works from any song you bring. If you'd rather compose one, choose **Make a song** on Home, or **+ Make a song…** under an act in a show. It uses **ElevenLabs Music** with your own key and a paid ElevenLabs plan.
+
+- **From my lyrics**: put a tag above each part (`[Verse 1]`, `[Chorus]`…). **Show the plan** lists the sections, their lines and lengths before anything is sent. Add style words ("Afrobeat, highlife, gospel choir") and anything to keep out.
+- **Describe it**: say what you want, pick a length (up to five minutes) and whether it should have vocals.
+- You confirm first (the price is in ElevenLabs credits and can't be shown in advance), wait a minute or two, then **listen**. **Use this song** starts a project (Home) or adds a number (in a show), carrying your lyrics. Nothing is added until you choose it; songs are kept in `.pulseframe/songs` in your user folder.
+- Suno has no public API, so there's no Suno button. Download a Suno song and drop it in like any other.
 
 A dropped connection while voicing is retried automatically. A refused key or an empty fal balance is not retried; the message says which. Lines already voiced are kept, so you pick up where it stopped without paying twice.
 

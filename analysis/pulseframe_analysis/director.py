@@ -165,6 +165,19 @@ def retime(scene: dict, shots: list[dict], beats: list[float]) -> None:
         s.setdefault("state", "planned")
 
 
+def normalize_sources(scene: dict, shots: list[dict]) -> None:
+    """The model sometimes names a planned shot by its own id (S05-04) instead of the source id the plan lists for it (a Producer
+    package's shot_028). Both mean the same beat, so the id is replaced by the planned shot's own source ids, and the order check
+    and the audit of what was merged work the same for scripts and packages."""
+    planned = {sh["id"]: sh for sh in scene["shots"]}
+    listed = {sid for sh in scene["shots"] for sid in sh["source_shots"]}
+    for s in shots:
+        out: list[str] = []
+        for sid in s.get("source_shots") or []:
+            out += planned[sid]["source_shots"] if sid in planned and sid not in listed else [sid]
+        s["source_shots"] = list(dict.fromkeys(out))
+
+
 def validate(scene: dict, shots: list[dict]) -> list[str]:
     known = {sid for sh in scene["shots"] for sid in sh["source_shots"]}
     issues = []
@@ -237,6 +250,7 @@ def main(argv: list[str]) -> int:
         except Exception as e:  # surface a readable reason to the app instead of a traceback
             print(json.dumps({"event": "error", "message": f"Scene {scene['number']}: {openai_error(e)}"}), flush=True)
             return 1
+        normalize_sources(scene, directed["shots"])
         retime(scene, directed["shots"], song_map["beats"])
         issues = validate(scene, directed["shots"])
         out["scenes"].append({**{k: scene[k] for k in ("number", "heading", "start", "end", "notes")},

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **ElevenLabs voices**: in a show's *Voices*, each character can use an ElevenLabs voice instead of MiniMax. Search the whole ElevenLabs library by name or style, choose a model (Multilingual v2, v3, Flash…), and tune stability, similarity, style and speed. A scene can mix both. ElevenLabs lines are shown in credits on your own plan, not dollars; MiniMax lines are priced as before and nothing already voiced is paid for again.
+- **Make a song (ElevenLabs Music)**: *Make a song* on Home, or *+ Make a song…* in a show's act. Give it your tagged lyrics (each `[Verse]` / `[Chorus]` becomes a section that sings your words, with a plan shown first) or just describe it. You listen before anything is added. Optional: songs you bring still work exactly as before. The music API needs a paid ElevenLabs plan and its price can't be shown in advance, so you confirm first. Suno has no public API, so it isn't included; export a Suno song and use it like any other.
+- **Director changes**: after a Producer package is directed, a card on the Supervisor lists every place the Director merged several planned shots into one, flags the risky ones (different people, separate lyric lines, under two seconds per action) and offers *Split back into separate shots* (a backup is kept). Dropped or uncovered shots are reported.
+- **On-screen text in the Studio player**: titles and signs are drawn over the player as you scrub, where they will appear in the export.
+- **Per-line and per-section caption styling**: size, position and colour can be set for a whole song section or a single line.
+
 ## 1.4.0 (2026-10-02)
 
 - **Lyric captions**: Export → *Lyric captions* draws the song's words on the film as they are sung (one extra stream, so a long song costs about what one overlay does) and writes a matching `.srt`. Size, position, colour, capitals and speaker names are set once; any line can be reworded, hidden or reset, and your edits survive analysing the song again. A spoken scene's captions can show who is speaking. The Studio player's caption follows your edits.

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type ShowItem, type ShowStatus } from "./api";
+import { api, errorText, type ShowItem, type ShowStatus, type VoiceEntry } from "./api";
 import * as I from "./icons";
 
 type Line = { id?: string; character: string; text: string; emotion: string | null; pause: number; recording?: string; recording_name?: string };
 type Dlg = { setting: string; lines: Line[]; timings?: { character: string; text: string; start: number; end: number; recording?: string | null }[]; stale?: boolean };
-type VoiceInfo = { voices: ShowStatus["voices"]; presets: { id: string; label: string }[]; emotions: string[]; model: string };
+type VoiceInfo = { voices: ShowStatus["voices"]; presets: { id: string; label: string }[]; emotions: string[]; model: string; eleven_models: { id: string; label: string }[]; eleven_key: boolean };
+type ElevenVoice = { voice_id: string; name: string; category: string; description: string; labels: Record<string, string> };
 type Est = { lines: number; characters: number; usd: number | null; basis: string };
 
 const blank = (character = ""): Line => ({ character, text: "", emotion: null, pause: 0.45 });
@@ -146,15 +147,26 @@ export function VoicesSheet({ show, characters, onClose }: { show: string; chara
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [playing, setPlaying] = useState<Record<string, string>>({});
+  const [pick, setPick] = useState<null | { who: string; query: string; results: ElevenVoice[]; next: string | null; busy: boolean }>(null);
+  const search = async (who: string, query: string, page?: string | null) => {
+    setPick((p) => ({ who, query, results: page ? p?.results ?? [] : [], next: null, busy: true }));
+    setErr("");
+    try {
+      const r = await api.voices<{ voices: ElevenVoice[]; next: string | null }>("eleven_voices", show, { query, page });
+      setPick((p) => ({ who, query, results: [...(page ? p?.results ?? [] : []), ...r.voices], next: r.next, busy: false }));
+    } catch (e) { setErr(errorText(e)); setPick((p) => (p ? { ...p, busy: false } : p)); }
+  };
   useEffect(() => { api.voices<VoiceInfo>("voices", show).then(setInfo).catch((e) => setErr(errorText(e))); }, [show]);
   const names = useMemo(() => Array.from(new Set([...characters, ...Object.keys(info?.voices ?? {})])), [characters, info]);
   const setVoice = async (who: string, patch: Record<string, unknown>) => {
-    const cur = info?.voices[who] ?? { voice_id: info?.presets[0].id, speed: 1, pitch: 0, emotion: null };
+    const cur: VoiceEntry = info?.voices[who] ?? { voice_id: info?.presets[0].id ?? "", speed: 1, pitch: 0, emotion: null };
+    if (patch.provider === undefined && cur.provider === "elevenlabs") patch = { provider: "elevenlabs", ...patch };
     setErr("");
     try { setInfo(await api.voices<VoiceInfo>("set_voice", show, { ...cur, ...patch, character: who })); } catch (e) { setErr(errorText(e)); }
   };
   const hear = async (who: string) => {
-    if (!confirm(`Play a short sample of ${who}'s voice? It costs a fraction of a cent on fal (MiniMax); the same sample is free afterwards.`)) return;
+    const el = info?.voices[who]?.provider === "elevenlabs";
+    if (!confirm(`Play a short sample of ${who}'s voice? ${el ? "It uses a few credits from your ElevenLabs plan" : "It costs a fraction of a cent on fal (MiniMax)"}; the same sample is free afterwards.`)) return;
     setBusy(who); setErr("");
     try { const r = await api.voices<{ path: string }>("preview", show, { character: who }); setPlaying((p) => ({ ...p, [who]: api.mediaUrl(r.path) })); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
@@ -165,25 +177,63 @@ export function VoicesSheet({ show, characters, onClose }: { show: string; chara
       <div className="sheet glass" role="dialog" aria-label="Voices" onClick={(e) => e.stopPropagation()} style={{ width: "min(720px, calc(100vw - 48px))" }}>
         <div className="vs-head"><h2>Voices</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        <p className="sub">One voice per character, used in every spoken scene of the show (MiniMax Speech on fal). Songs keep the singers' recordings.</p>
+        <p className="sub">One voice per character, used in every spoken scene of the show: a MiniMax preset voice (on fal) or any voice from your ElevenLabs library.
+          Songs keep the singers' recordings, and any line can use your own recording instead.</p>
         <ul className="voice-list">
           {names.map((who) => {
             const v = info.voices[who];
             return (
-              <li key={who}>
+              <li key={who} className="voice-row">
                 <b>{who}</b>
-                <select value={v?.voice_id ?? ""} aria-label={`Voice for ${who}`} onChange={(e) => setVoice(who, { voice_id: e.target.value })}>
-                  {!v && <option value="">Choose a voice…</option>}
-                  {info.presets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                <select value={v?.provider === "elevenlabs" ? "elevenlabs" : "minimax"} aria-label={`Voice source for ${who}`}
+                        onChange={(e) => e.target.value === "elevenlabs" ? search(who, "") : v?.provider === "elevenlabs" && setVoice(who, { provider: "minimax", voice_id: info.presets[0].id })}>
+                  <option value="minimax">MiniMax (fal)</option>
+                  <option value="elevenlabs">ElevenLabs</option>
                 </select>
-                {v && <>
+                {v?.provider !== "elevenlabs" ? (
+                  <select value={v?.voice_id ?? ""} aria-label={`Voice for ${who}`} onChange={(e) => setVoice(who, { voice_id: e.target.value })}>
+                    {!v && <option value="">Choose a voice…</option>}
+                    {info.presets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                  </select>
+                ) : <button className="btn ghost sm" onClick={() => search(who, "")} title="Search your ElevenLabs voice library">{v.voice_name || "Choose a voice"}…</button>}
+                {v && v.provider !== "elevenlabs" && <>
                   <label className="dim">Speed <input type="number" min={0.5} max={2} step={0.05} value={v.speed} aria-label={`Speed for ${who}`}
                                                       onChange={(e) => setVoice(who, { speed: Number(e.target.value) })} /></label>
-                  <label className="dim">Pitch <input type="number" min={-12} max={12} step={1} value={v.pitch} aria-label={`Pitch for ${who}`}
+                  <label className="dim">Pitch <input type="number" min={-12} max={12} step={1} value={v.pitch ?? 0} aria-label={`Pitch for ${who}`}
                                                       onChange={(e) => setVoice(who, { pitch: Number(e.target.value) })} /></label>
-                  <button className="btn ghost sm" disabled={!!busy} onClick={() => hear(who)}>{busy === who ? "…" : "Hear"}</button>
-                  {playing[who] && <audio src={playing[who]} autoPlay controls />}
                 </>}
+                {v?.provider === "elevenlabs" && <>
+                  <select value={v.model} aria-label={`ElevenLabs model for ${who}`} onChange={(e) => setVoice(who, { model: e.target.value })}>
+                    {info.eleven_models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+                  <label className="dim" title="Lower = more varied, higher = steadier">Steady <input type="number" min={0} max={1} step={0.05} value={v.stability} onChange={(e) => setVoice(who, { stability: Number(e.target.value) })} /></label>
+                  <label className="dim" title="How closely it keeps to the original voice">Match <input type="number" min={0} max={1} step={0.05} value={v.similarity} onChange={(e) => setVoice(who, { similarity: Number(e.target.value) })} /></label>
+                  <label className="dim" title="Exaggeration of the speaking style">Style <input type="number" min={0} max={1} step={0.05} value={v.style} onChange={(e) => setVoice(who, { style: Number(e.target.value) })} /></label>
+                  <label className="dim">Speed <input type="number" min={0.7} max={1.2} step={0.05} value={v.speed} onChange={(e) => setVoice(who, { speed: Number(e.target.value) })} /></label>
+                </>}
+                {v && <button className="btn ghost sm" disabled={!!busy} onClick={() => hear(who)}>{busy === who ? "…" : "Hear"}</button>}
+                {playing[who] && <audio src={playing[who]} autoPlay controls />}
+                {pick?.who === who && (
+                  <div className="eleven-pick">
+                    {!info.eleven_key ? <p className="dim">Add your ElevenLabs key in Settings first.</p> : <>
+                      <form onSubmit={(e) => { e.preventDefault(); search(who, pick.query); }} className="voice-add">
+                        <input className="text-input" autoFocus value={pick.query} placeholder="Search your voices (calm, British, narrator…)" aria-label="Search ElevenLabs voices"
+                               onChange={(e) => setPick({ ...pick, query: e.target.value })} />
+                        <button className="btn sm" type="submit" disabled={pick.busy}>{pick.busy ? "…" : "Search"}</button>
+                        <button className="btn ghost sm" type="button" onClick={() => setPick(null)}>Close</button>
+                      </form>
+                      <ul className="eleven-results">
+                        {pick.results.map((r) => (
+                          <li key={r.voice_id}><b>{r.name}</b> <span className="dim">{[r.category, ...Object.values(r.labels)].filter(Boolean).join(" · ")}</span>
+                            {r.description && <div className="dim">{r.description}</div>}
+                            <button className="btn sm" onClick={async () => {
+                              await setVoice(who, { provider: "elevenlabs", voice_id: r.voice_id, voice_name: r.name, model: v?.model, stability: v?.stability, similarity: v?.similarity, style: v?.style, speed: v?.provider === "elevenlabs" ? v.speed : 1 });
+                              setPick(null);
+                            }}>Use</button></li>))}
+                        {!pick.busy && pick.results.length === 0 && <li className="dim">No voices found.</li>}
+                      </ul>
+                      {pick.next && <button className="link" onClick={() => search(who, pick.query, pick.next)}>More…</button>}
+                    </>}
+                  </div>)}
               </li>);
           })}
         </ul>

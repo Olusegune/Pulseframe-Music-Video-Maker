@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use tauri::{AppHandle, Emitter, Manager};
 
 const KEY_SERVICE: &str = "pulseframe";
-const PROVIDERS: [&str; 4] = ["openai", "fal", "kie", "google"];
+const PROVIDERS: [&str; 5] = ["openai", "fal", "kie", "google", "elevenlabs"];
 
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
@@ -645,7 +645,7 @@ async fn direct_project(app: AppHandle, dir: String) -> Result<(), String> {
 fn provider_env() -> Vec<(&'static str, String)> {
     let mut env = vec![];
     // OpenAI powers the visual review of finished takes.
-    for (provider, var) in [("fal", "FAL_KEY"), ("kie", "KIE_KEY"), ("openai", "PULSEFRAME_OPENAI_KEY"), ("google", "GEMINI_API_KEY")] {
+    for (provider, var) in [("fal", "FAL_KEY"), ("kie", "KIE_KEY"), ("openai", "PULSEFRAME_OPENAI_KEY"), ("google", "GEMINI_API_KEY"), ("elevenlabs", "ELEVENLABS_KEY")] {
         if let Ok(k) = keyring::Entry::new(KEY_SERVICE, provider).and_then(|e| e.get_password()) {
             env.push((var, k));
         }
@@ -1179,11 +1179,11 @@ async fn show(app: AppHandle, action: String, target: Option<String>, data: Valu
 /// the dialogue actions take the scene's folder.
 #[tauri::command]
 async fn voices(app: AppHandle, action: String, target: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 9] = ["voices", "set_voice", "dialogue", "set_dialogue", "estimate", "preview", "generate", "set_recording", "clear_recording"];
+    const ACTIONS: [&str; 10] = ["voices", "set_voice", "dialogue", "set_dialogue", "estimate", "preview", "generate", "set_recording", "clear_recording", "eleven_voices"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown voices action.".into());
     }
-    let dir = if ["voices", "set_voice", "preview"].contains(&action.as_str()) { show_dir(&target)? } else { project_dir(&target)? };
+    let dir = if ["voices", "set_voice", "preview", "eleven_voices"].contains(&action.as_str()) { show_dir(&target)? } else { project_dir(&target)? };
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.voices".into(), action, dir.to_string_lossy().into(),
                                  "--data".into(), data.to_string()];
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "voices", &args, &provider_env())).await.map_err(err)?
@@ -1230,10 +1230,22 @@ async fn producer(app: AppHandle, action: String, path: String, dir: Option<Stri
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "producer", &args, &[])).await.map_err(err)?
 }
 
+/// What the Director changed from the plan (pulseframe_analysis.director_audit): audit | split. Free and local; nothing is rendered.
+#[tauri::command]
+async fn director_audit(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 2] = ["audit", "split"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.director_audit".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "director_audit", &args, &[])).await.map_err(err)?
+}
+
 /// Lyric captions on the exported film (pulseframe_analysis.captions): get | set | edit | preview. Free and local.
 #[tauri::command]
 async fn captions(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 4] = ["get", "set", "edit", "preview"];
+    const ACTIONS: [&str; 5] = ["get", "set", "edit", "preview", "section"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1270,6 +1282,18 @@ async fn refgen(app: AppHandle, dir: String, action: String, data: Value) -> Res
         ensure_renderer(app, dir);
     }
     Ok(res)
+}
+
+/// Make a song with ElevenLabs Music (pulseframe_analysis.songgen): plan | make. `plan` is free and local; `make` spends the user's own
+/// ElevenLabs credits, so the UI confirms first. The key reaches the engine only through the environment.
+#[tauri::command]
+async fn songgen(app: AppHandle, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 2] = ["plan", "make"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.songgen".into(), action, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "songgen", &args, &provider_env())).await.map_err(err)?
 }
 
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
@@ -1748,7 +1772,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

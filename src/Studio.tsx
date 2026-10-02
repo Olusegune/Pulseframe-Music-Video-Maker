@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PlayerOverlays } from "./PlayerOverlays";
 import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, RenderPanel } from "./Render";
@@ -48,7 +49,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [job, setJob] = useState<{ title: string; detail: string } | null>(null);
   const [error, setError] = useState("");
   const [jobs, setJobs] = useState<Job[]>(project.jobs ?? []);
-  const [keys, setKeys] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false });
+  const [keys, setKeys] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false, elevenlabs: false });
   const [confirmAll, setConfirmAll] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -378,6 +379,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
                                  hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
               <div className="empty">{plan ? "Press play to preview the song map" : "Add a script or press Direct My Video to plan shots"}</div>}
+            <PlayerOverlays dir={project.dir} time={time} />
             <div className="subtitle" style={{ opacity: lyric ? 1 : 0 }}>{lyric?.text ?? ""}</div>
           </div>
           </div>

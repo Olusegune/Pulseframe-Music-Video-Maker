@@ -4,6 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type ProjectSummary } from "./api";
 import { Gear, Mark, Note } from "./icons";
 import { ProducerImport, isProducerPackage } from "./ProducerImport";
+import { SongMaker } from "./SongMaker";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 
@@ -17,6 +18,7 @@ export function Home({ onSong, onNew, onOpen, onShow, onChooseProject, onSetting
   const [over, setOver] = useState(false);
   const [hint, setHint] = useState("");
   const [importing, setImporting] = useState(false);
+  const [making, setMaking] = useState(false);
 
   const [hiddenN, setHiddenN] = useState(0);
   const reloadList = () => { api.listProjects().then(setProjects).catch(() => setProjects([])); api.hiddenCount().then(setHiddenN).catch(() => {}); };
@@ -67,6 +69,7 @@ export function Home({ onSong, onNew, onOpen, onShow, onChooseProject, onSetting
         <div className="home-secondary">
           <button className="btn ghost" onClick={onChooseProject}>Open Project</button>
           <button className="btn ghost" onClick={() => setImporting(true)} title="A package from PULSEFRAME Producer (ZIP, folder or manifest)">Import production package</button>
+          <button className="btn ghost" onClick={() => setMaking(true)} title="Optional: compose a song with ElevenLabs Music, from your lyrics or a description">Make a song</button>
           <button className="btn ghost" onClick={() => setNewShow("")} title="A musical or multi-song production: numbers and spoken scenes with one cast">New show</button>
         </div>
         {newShow !== null && <div className="overlay" onClick={() => setNewShow(null)}>
@@ -82,6 +85,9 @@ export function Home({ onSong, onNew, onOpen, onShow, onChooseProject, onSetting
               <button className="btn primary" type="submit">Create show</button></div>
           </form>
         </div>}
+        {making && <SongMaker onClose={() => setMaking(false)}
+          onUse={async (s) => { try { const d = await api.createProject(s.path, s.title, s.lyrics.trim() || null, null, null); setMaking(false); onOpen(d); }
+                                catch (x) { setHint(errorText(x)); setMaking(false); } }} />}
         {importing && <ProducerImport onClose={() => setImporting(false)} onOpen={(d) => { setImporting(false); onOpen(d); }} />}
       </div>
 

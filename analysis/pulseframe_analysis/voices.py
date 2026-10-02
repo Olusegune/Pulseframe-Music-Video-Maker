@@ -10,6 +10,10 @@ silence at its ends, brought to the loudness of the voiced lines, and costs noth
 are cut on the lines and speaking close-ups get the usual lip-sync pass. Lines already spoken with the same voice and
 text are reused (cached), so editing one line only pays for that line. Nothing is spent without a confirmed price.
 
+A character's voice can come from MiniMax (the preset voices, on fal) or from ElevenLabs (any voice in your ElevenLabs library, found by
+search). Each character picks one, so a show can mix them. ElevenLabs bills your own ElevenLabs plan by the character, so it is shown as
+characters and credits, never as a dollar price PULSEFRAME can't know; MiniMax is priced from fal's list as before.
+
   python -m pulseframe_analysis.voices <action> <scene_or_show_dir> --data '{...}'
 """
 from __future__ import annotations
@@ -18,6 +22,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -32,6 +37,11 @@ VOICES = [  # MiniMax preset voices (fal schema, 2026-10-01)
     ("Imposing_Manner", "Imposing manner"), ("Elegant_Man", "Elegant man"), ("Abbess", "Abbess"),
     ("Sweet_Girl_2", "Sweet girl"), ("Exuberant_Girl", "Exuberant girl"),
 ]
+ELEVEN = "https://api.elevenlabs.io"
+ELEVEN_MODELS = [("eleven_multilingual_v2", "Multilingual v2 (steady, best for long lines)"), ("eleven_flash_v2_5", "Flash v2.5 (fast, half the credits)"),
+                 ("eleven_v3", "v3 (most expressive; accepts [sad], [laughs]... in the words)")]
+ELEVEN_CREDITS = {"eleven_flash_v2_5": 0.5}          # credits per character; other models cost one
+ELEVEN_VOICE_ID = re.compile(r"[A-Za-z0-9]{8,40}")
 EMOTIONS = ("neutral", "happy", "sad", "angry", "fearful", "disgusted", "surprised")
 RATE = 44100
 LEAD_IN, TAIL, DEFAULT_PAUSE = 0.6, 1.2, 0.45
@@ -78,17 +88,33 @@ def _show_of(scene: str) -> str:
 def voices(show: str) -> dict:
     data = _read(os.path.join(show, "show.json"), {}) or {}
     return {"voices": data.get("voices") or {}, "presets": [{"id": i, "label": l} for i, l in VOICES], "emotions": list(EMOTIONS),
-            "model": MODEL}
+            "model": MODEL, "eleven_models": [{"id": i, "label": l} for i, l in ELEVEN_MODELS], "eleven_key": bool(os.environ.get("ELEVENLABS_KEY"))}
+
+
+def _num(v, lo: float, hi: float, default: float) -> float:
+    try:
+        return min(hi, max(lo, float(v)))
+    except (TypeError, ValueError):
+        return default
 
 
 def set_voice(show: str, character: str, v: dict) -> dict:
     character = (character or "").strip()
     if not character:
         raise SystemExit("Choose a character.")
-    if v.get("voice_id") not in {i for i, _ in VOICES}:
-        raise SystemExit("Choose one of the voices.")
-    clean = {"voice_id": v["voice_id"], "speed": min(2.0, max(0.5, float(v.get("speed", 1.0)))),
-             "pitch": int(min(12, max(-12, int(v.get("pitch", 0))))), "emotion": v.get("emotion") if v.get("emotion") in EMOTIONS else None}
+    if v.get("provider") == "elevenlabs":
+        vid = str(v.get("voice_id") or "")
+        if not ELEVEN_VOICE_ID.fullmatch(vid):
+            raise SystemExit("Choose a voice from your ElevenLabs library.")
+        model = v.get("model") if v.get("model") in {i for i, _ in ELEVEN_MODELS} else ELEVEN_MODELS[0][0]
+        clean = {"provider": "elevenlabs", "voice_id": vid, "voice_name": str(v.get("voice_name") or "")[:80], "model": model,
+                 "stability": _num(v.get("stability"), 0, 1, 0.5), "similarity": _num(v.get("similarity"), 0, 1, 0.75),
+                 "style": _num(v.get("style"), 0, 1, 0.0), "speed": _num(v.get("speed"), 0.7, 1.2, 1.0)}
+    else:
+        if v.get("voice_id") not in {i for i, _ in VOICES}:
+            raise SystemExit("Choose one of the voices.")
+        clean = {"voice_id": v["voice_id"], "speed": min(2.0, max(0.5, float(v.get("speed", 1.0)))),
+                 "pitch": int(min(12, max(-12, int(v.get("pitch", 0))))), "emotion": v.get("emotion") if v.get("emotion") in EMOTIONS else None}
     path = os.path.join(show, "show.json")
     data = _read(path, {}) or {}
     data.setdefault("voices", {})[character] = clean
@@ -235,6 +261,9 @@ def _voice_for(show: str, character: str) -> dict:
 
 
 def _key(text: str, v: dict, emotion: str | None) -> str:
+    if v.get("provider") == "elevenlabs":
+        raw = json.dumps(["elevenlabs", v.get("model"), text, v.get("voice_id"), v.get("stability"), v.get("similarity"), v.get("style"), v.get("speed")], sort_keys=True)
+        return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
     raw = json.dumps([MODEL, text, v.get("voice_id"), v.get("speed"), v.get("pitch"), emotion or v.get("emotion")], sort_keys=True)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -276,6 +305,14 @@ def estimate(scene: str) -> dict:
     _, todo = _todo(scene)
     if not todo:
         return {"lines": 0, "characters": 0, "usd": 0.0, "basis": "Every line uses a recording or is already voiced: nothing to pay.", "model": MODEL}
+    eleven = [x for x in todo if x["voice"].get("provider") == "elevenlabs"]
+    todo = [x for x in todo if x["voice"].get("provider") != "elevenlabs"]
+    e_chars = sum(len(x["text"]) for x in eleven)
+    e_credits = round(sum(len(x["text"]) * ELEVEN_CREDITS.get(x["voice"].get("model"), 1.0) for x in eleven))
+    e_note = f"ElevenLabs: {e_chars:,} characters, about {e_credits:,} credits of your ElevenLabs plan" if eleven else ""
+    if not todo:
+        return {"lines": len(eleven), "characters": e_chars, "usd": 0.0, "basis": e_note + ". Billed by ElevenLabs to your plan, not in dollars here.",
+                "model": "elevenlabs", "eleven_characters": e_chars, "eleven_credits": e_credits}
     chars = sum(len(x["text"]) for x in todo)
     price = _fal_price(MODEL)
     usd = None
@@ -291,7 +328,8 @@ def estimate(scene: str) -> dict:
             basis = f"${per_unit} per line × {len(todo)} lines"
         else:
             basis = f"MiniMax bills per {unit}."
-    return {"lines": len(todo), "characters": chars, "usd": usd, "basis": basis, "model": MODEL}
+    return {"lines": len(todo) + len(eleven), "characters": chars + e_chars, "usd": usd, "basis": basis + (f". {e_note}" if e_note else ""), "model": MODEL,
+            "eleven_characters": e_chars, "eleven_credits": e_credits}
 
 
 def _speak(text: str, v: dict, emotion: str | None, out: str) -> float:
@@ -303,13 +341,80 @@ def _speak(text: str, v: dict, emotion: str | None, out: str) -> float:
             raise
         except Exception as e:
             msg = str(e).lower()
-            if attempt == 2 or any(k in msg for k in ("401", "403", "unauthor", "forbidden", "balance", "exhausted", "402", "400", "422")):
+            if attempt == 2 or any(k in msg for k in ("401", "403", "unauthor", "forbidden", "balance", "exhausted", "402", "400", "422", "quota")):
                 raise
             time.sleep(2 * (attempt + 1))
     return 0.0
 
 
+def _eleven_error(r) -> str:
+    """One sentence from an ElevenLabs refusal ({"detail": {"status", "message"}} or a plain string)."""
+    try:
+        d = r.json().get("detail")
+    except (ValueError, AttributeError):
+        d = None
+    if isinstance(d, dict):
+        return f"{d.get('status', '')}: {d.get('message', '')}".strip(": ")[:300]
+    if isinstance(d, list) and d:
+        return str(d[0].get("msg") if isinstance(d[0], dict) else d[0])[:300]
+    return (str(d) if d else (getattr(r, "text", "") or f"HTTP {getattr(r, 'status_code', '?')}"))[:300]
+
+
+def _eleven_headers() -> dict:
+    key = os.environ.get("ELEVENLABS_KEY")
+    if not key:
+        raise SystemExit("Add your ElevenLabs key in Settings to use ElevenLabs voices.")
+    return {"xi-api-key": key, "Accept": "application/json"}
+
+
+def eleven_voices(query: str = "", page_token: str | None = None) -> dict:
+    """Search your ElevenLabs voice library (your own, saved and default voices). Names and labels only: nothing is played or downloaded."""
+    import requests
+    params = {"page_size": 50, "include_total_count": "false"}
+    if query.strip():
+        params["search"] = query.strip()[:80]
+    if page_token:
+        params["next_page_token"] = str(page_token)[:400]
+    r = requests.get(f"{ELEVEN}/v2/voices", headers=_eleven_headers(), params=params, timeout=30)
+    if r.status_code in (401, 403):
+        raise SystemExit("ElevenLabs refused the key. Check it in Settings.")
+    if not r.ok:
+        raise SystemExit(f"ElevenLabs: {_eleven_error(r)}")
+    data = r.json()
+    voices = []
+    for x in data.get("voices") or []:
+        vid = str(x.get("voice_id") or "")
+        if ELEVEN_VOICE_ID.fullmatch(vid):
+            voices.append({"voice_id": vid, "name": str(x.get("name") or "")[:80], "category": str(x.get("category") or "")[:30],
+                           "description": str(x.get("description") or "")[:200],
+                           "labels": {str(k)[:30]: str(val)[:40] for k, val in list((x.get("labels") or {}).items())[:8]}})
+    return {"voices": voices, "next": data.get("next_page_token") if data.get("has_more") else None}
+
+
+def _speak_eleven(text: str, v: dict, out: str) -> float:
+    import requests
+    body = {"text": text, "model_id": v.get("model") or ELEVEN_MODELS[0][0],
+            "voice_settings": {"stability": v.get("stability", 0.5), "similarity_boost": v.get("similarity", 0.75), "style": v.get("style", 0.0),
+                               "speed": v.get("speed", 1.0), "use_speaker_boost": True}}
+    r = requests.post(f"{ELEVEN}/v1/text-to-speech/{v['voice_id']}", headers={**_eleven_headers(), "Accept": "audio/mpeg"},
+                      params={"output_format": "mp3_44100_128"}, json=body, timeout=180)
+    if r.status_code in (401, 403):
+        raise RuntimeError("401 unauthorized: ElevenLabs refused the key. Check it in Settings.")
+    if r.status_code == 402 or "quota" in _eleven_error(r).lower() and not r.ok:
+        raise RuntimeError(f"402 quota: {_eleven_error(r)}")
+    if not r.ok:
+        raise RuntimeError(f"{r.status_code} {_eleven_error(r)}")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tmp = out + ".part"
+    with open(tmp, "wb") as f:
+        f.write(r.content)
+    os.replace(tmp, out)
+    return 0.0
+
+
 def _speak_once(text: str, v: dict, emotion: str | None, out: str) -> float:
+    if v.get("provider") == "elevenlabs":
+        return _speak_eleven(text, v, out)
     import fal_client
     import requests
     setting = {"voice_id": v["voice_id"], "speed": v.get("speed", 1.0), "pitch": v.get("pitch", 0)}
@@ -399,7 +504,7 @@ def generate(scene: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-voices")
-    ap.add_argument("action", choices=["voices", "set_voice", "dialogue", "set_dialogue", "estimate", "preview", "generate", "set_recording", "clear_recording"])
+    ap.add_argument("action", choices=["voices", "set_voice", "dialogue", "set_dialogue", "estimate", "preview", "generate", "set_recording", "clear_recording", "eleven_voices"])
     ap.add_argument("target")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -412,6 +517,8 @@ def main(argv: list[str]) -> int:
         elif a.action == "dialogue":
             d = dialogue(a.target)
             res = {**d, "stale": _stale(a.target, d)}
+        elif a.action == "eleven_voices":
+            res = eleven_voices(x.get("query", ""), x.get("page"))
         elif a.action == "set_recording":
             res = set_recording(a.target, x["line"], x["file"])
         elif a.action == "clear_recording":

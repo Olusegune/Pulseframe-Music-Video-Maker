@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type Estimate } from "./api";
+import { DirectorChanges } from "./DirectorChanges";
 import * as I from "./icons";
 import { useRouting } from "./Routing";
 
@@ -98,6 +99,7 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
         <p className="sub">Every quality finding in one place: take reviews, keyframe checks, continuity, failed renders and shots still
           missing. Decide each one. Fix re-renders with the finding's correction; Regenerate re-renders as planned. Both show the price first
           and follow the project's mode and budget. Nothing is ever re-rendered without you.</p>
+        <DirectorChanges dir={dir} onChanged={onChanged} />
         {l && <div className={`sup-summary ${l.summary.ready ? "ready" : ""}`}>
           {l.summary.ready ? <><I.Check size={16} /> <b>Release ready:</b> no open major findings.</> :
             <><I.Alert size={16} /> <b>{l.summary.major} major</b> finding{l.summary.major === 1 ? "" : "s"} to decide before release.</>}
