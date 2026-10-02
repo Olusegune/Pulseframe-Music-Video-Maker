@@ -270,6 +270,7 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 - **ComfyUI not found**: make sure it is running, then press **Find ComfyUI** again. ComfyUI Desktop usually uses port 8000 or 8188.
 - **The interface is too large or small**: **Settings → Interface size**.
 - **"The show can't be exported yet"**: the message lists every item that is missing its song or its voiced dialogue. Fix those and export again (section 23).
+- **"No SONG or SCENE found"** when importing a script: start each number with `SONG: Title` and each scene with `SCENE: Title` on its own line (section 23).
 - **A voice line failed**: connection problems are retried twice. A message about balance or an API key means the account needs attention; lines already voiced are kept and are not billed again.
 
 ---
@@ -308,9 +309,9 @@ A **show** is a musical, a visual album or a stage show made of **numbers** (son
 
 ### The short version
 
-1. **Cast & Bible**: add the characters, places and props once (see section 5, References). Every number and scene shares them.
-2. **Voices**: choose a voice for each speaking character.
-3. **+ Song** for each number and **+ Spoken scene** for each dialogue scene, in the order they play. Add acts as you need them.
+1. **Start from a script** (**Import script…**, see below) or build by hand with **+ Song** and **+ Spoken scene**.
+2. **Cast & Bible**: add the characters, places and props once (see section 5, References). Every number and scene shares them. A script adds its characters for you; give them images.
+3. **Voices**: choose a voice for each speaking character.
 4. **Open** each item and make it the way you make any video: analyse, direct, render (sections 3 to 8).
 5. **Export the show** when every item is ready.
 
@@ -321,6 +322,30 @@ A **show** is a musical, a visual album or a stage show made of **numbers** (son
 - **Act**: a group of items. Rename an act by clicking its name. An act can be removed only when it is empty, so nothing is ever lost with it.
 - **Transition**: how an item hands over to the next one. **Cut**, **Through black** (a short fade out and in), or **Flow into next** (the item's last shot ends exactly on the next item's first frame; both items need a shot plan, and the next item needs a keyframe on its first shot). The last item has nothing to hand over to, so it is always a cut.
 
+### Import a script
+
+**Import script…** (top of the show) builds acts, numbers and spoken scenes from a script in one go. Use a text, Markdown or PDF file. Put these markers at the start of a line (capitals or not):
+
+```
+TITLE: Night Market                 optional
+ACT 1: The Market                   starts an act (ACT TWO, ACT II and "Act 3 - Title" work too)
+SCENE: Closing time                 a spoken scene; the lines that follow are its dialogue
+(Ada wipes the counter.)            a stage direction: kept as the scene's setting
+ADA (happy): Fresh bread!           a spoken line; the emotion is optional (neutral, happy, sad, angry, fearful, disgusted, surprised)
+BEN: I'll take two,
+and a smile if you have one.        a line that wraps joins the one before it
+SONG: Opening Number                a number (NUMBER: works too); the lines that follow are its lyrics
+[Verse 1] ...                       lyrics are kept exactly as written
+```
+
+PULSEFRAME shows what it found (acts, numbers, scenes, lines, characters and any warnings) before it changes anything. Then **Import**:
+
+- Every character who speaks is added to the show's cast (with no image yet), so you can cast their voices and give them a look.
+- Scenes get their dialogue and setting; numbers get their lyrics.
+- Songs are not in a script. **Match songs from a folder…** pairs each number with a recorded song in a folder, by name: `Opening Number.wav` goes with "Opening Number". Only a single clear match is used, and the folder's sub-folders are not searched. Numbers without a song wait for one: click **Attach song…** on them. A waiting number can't be opened or exported until it has its song.
+- Importing only adds. Nothing already in the show is changed, so you can import a second script (for example Act 2) into the same show.
+- A script can have up to 300 numbers and scenes, 5,000 lines of dialogue and 2 MB of text (PDFs up to 400 pages). A line before the first SONG or SCENE is ignored and reported.
+
 ### Spoken scenes
 
 1. Click **Dialogue**. Add lines: who speaks, what they say, how (an emotion, optional) and the pause after the line. A line needs both a character and words.
@@ -330,6 +355,10 @@ A **show** is a musical, a visual album or a stage show made of **numbers** (son
 5. If you change the dialogue afterwards, the scene shows **"The dialogue changed since it was voiced"**. Voice it again so the track matches before you export.
 
 A dropped connection while voicing is retried automatically. A refused key or an empty fal balance is not retried; the message says which. Lines already voiced are kept, so you pick up where it stopped without paying twice.
+
+### Costumes per act
+
+A character can wear something different in each act. In an act's header, click **Costumes**, choose a character, and give them an image and/or a note ("a blue ball gown, hair up"). Every number and scene in that act then uses the costume image in place of the cast image, and the note is added to the character's notes. Other acts and the cast itself are not changed. **Remove** puts the cast look back. Move an item to another act and it takes that act's costumes.
 
 ### One cast, one world
 
@@ -371,7 +400,7 @@ My Musical/
 
 ### Not in this version yet
 
-These are planned (see `docs/MUSICAL_MODE_PLAN.md`) and are not available today: importing a whole musical script and splitting it into numbers and scenes automatically, your own recorded dialogue in place of generated voices, native dialogue on video models, underscore and ambience, subtitles and chapter markers, a costume change per act, and a show-level budget with overnight rendering of the whole show. PULSEFRAME does not make music: you supply the recorded songs.
+These are planned (see `docs/MUSICAL_MODE_PLAN.md`) and are not available today: your own recorded dialogue in place of generated voices, native dialogue on video models, underscore and ambience, subtitles and chapter markers, intermissions between acts, and a show-level budget with overnight rendering of the whole show. PULSEFRAME does not make music: you supply the recorded songs.
 
 ---
 

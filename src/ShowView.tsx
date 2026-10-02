@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { api, errorText, fmtTime, type ShowItem, type ShowStatus } from "./api";
+import { api, errorText, fmtTime, type ScriptPlan, type ShowItem, type ShowStatus } from "./api";
 import { LibrarySheet } from "./Board";
 import { DialogueEditor, VoicesSheet } from "./Dialogue";
 import * as I from "./icons";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg"];
+const IMAGE = ["png", "jpg", "jpeg", "webp"];
 const TRANSITION: Record<ShowItem["transition"], string> = { cut: "Cut", black: "Through black", flow: "Flow into next" };
 const mins = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
@@ -21,6 +22,8 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
   const [voicesOpen, setVoicesOpen] = useState(false);
   const [dialogue, setDialogue] = useState<ShowItem | null>(null);
   const [progress, setProgress] = useState("");
+  const [script, setScript] = useState<null | { file: string; songs?: string; plan?: ScriptPlan; err?: string }>(null);
+  const [costumeAct, setCostumeAct] = useState<number | null>(null);
 
   const load = useCallback(async () => { setSt(await api.show("status", dir)); }, [dir]);
   useEffect(() => { load().catch((e) => setErr(errorText(e))); }, [load]);
@@ -40,6 +43,36 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
   const addExisting = async (actIndex: number) => {
     const f = await open({ filters: [{ name: "PULSEFRAME Project", extensions: ["pulseframe"] }] });
     if (typeof f === "string") await act("existing", () => api.show("add_existing", dir, { project: f.replace(/[\\/][^\\/]+\.pulseframe$/i, ""), act: actIndex }));
+  };
+  const previewScript = async (file: string, songs?: string) => {
+    setScript({ file, songs });
+    try { setScript({ file, songs, plan: await api.show<ScriptPlan>("preview_script", dir, { file, songs_dir: songs }) }); }
+    catch (e) { setScript({ file, songs, err: errorText(e) }); }
+  };
+  const chooseScript = async () => {
+    const f = await open({ filters: [{ name: "Script", extensions: ["txt", "md", "fountain", "pdf"] }] });
+    if (typeof f === "string") await previewScript(f);
+  };
+  const chooseSongsFolder = async () => {
+    const f = await open({ directory: true });
+    if (script && typeof f === "string") await previewScript(script.file, f);
+  };
+  const importScript = () => {
+    const x = script;
+    setScript(null);
+    if (!x) return;
+    act("script", async () => {
+      const r = await api.show<ShowStatus & { imported: { numbers: number; scenes: number; characters_added: number; songs_missing: number } }>(
+        "import_script", dir, { file: x.file, songs_dir: x.songs });
+      const n = r.imported;
+      setNote(`Imported ${n.numbers} number${n.numbers === 1 ? "" : "s"} and ${n.scenes} scene${n.scenes === 1 ? "" : "s"}`
+        + (n.characters_added ? `, ${n.characters_added} new character${n.characters_added === 1 ? "" : "s"} (cast their voices and images)` : "")
+        + (n.songs_missing ? `. ${n.songs_missing} number${n.songs_missing === 1 ? " is" : "s are"} waiting for a song.` : "."));
+    });
+  };
+  const attachSong = async (it: ShowItem) => {
+    const f = await open({ filters: [{ name: "Song", extensions: AUDIO }] });
+    if (typeof f === "string") await act("attach", () => api.show("attach_song", dir, { item: it.id, song: f }));
   };
   const exportShow = (actIndex?: number) => act("export", async () => {
     const r = await api.show<{ path: string; items: number; duration: number }>("export", dir, actIndex === undefined ? {} : { act: actIndex });
@@ -61,6 +94,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
           <span className="dim num">{all.length} item{all.length === 1 ? "" : "s"} · {mins(st.duration)}</span>
         </div>
         <div className="show-actions">
+          <button className="btn ghost" disabled={!!busy} onClick={chooseScript} title="Build acts, numbers and scenes from a script">Import script…</button>
           <button className="btn ghost" onClick={() => setCastOpen(true)} title="Characters, places and props shared by every number and scene">Cast &amp; Bible</button>
           <button className="btn ghost" onClick={() => setVoicesOpen(true)}>Voices{noVoice.length ? ` (${noVoice.length} to cast)` : ""}</button>
           <button className="btn primary" disabled={!!busy || !all.length} onClick={() => exportShow()}>{busy === "export" ? "Exporting…" : "Export the show"}</button>
@@ -75,6 +109,8 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
                    onBlur={(e) => e.target.value.trim() && e.target.value !== a.name && act("rename", () => api.show("rename", dir, { title: e.target.value, act: a.index }))} />
             <span className="dim num">{mins(a.items.reduce((t, i) => t + i.duration, 0))}</span>
             <div style={{ flex: 1 }} />
+            {st.characters.length > 0 && <button className="link" disabled={!!busy} onClick={() => setCostumeAct(a.index)}
+                    title="Change what a character wears in this act">Costumes{Object.keys(a.costumes).length ? ` (${Object.keys(a.costumes).length})` : ""}</button>}
             {a.items.length > 0 && <button className="link" disabled={!!busy} onClick={() => exportShow(a.index)}>Export this act</button>}
             {a.items.length === 0 && st.acts.length > 1 && <button className="link" disabled={!!busy} onClick={() => act("act", () => api.show("remove_act", dir, { act: a.index }))}>Remove this empty act</button>}
           </div>
@@ -98,7 +134,8 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
                   </div>
                   <div className="si-actions">
                     {it.kind === "scene" && <button className="btn sm" onClick={() => setDialogue(it)}>Dialogue</button>}
-                    <button className="btn sm primary" disabled={needsDialogue} title={needsDialogue ? "Write and voice the dialogue first" : undefined}
+                    {it.song_pending && <button className="btn sm" disabled={!!busy} onClick={() => attachSong(it)}>Attach song…</button>}
+                    <button className="btn sm primary" disabled={needsDialogue || it.song_pending} title={needsDialogue ? "Write and voice the dialogue first" : it.song_pending ? "Attach its song first" : undefined}
                             onClick={() => onOpenItem(it.path)}>Open</button>
                     <button className="icon-btn" disabled={!!busy || k === 0} aria-label={`Move ${it.title} earlier`} onClick={() => act("move", () => api.show("move", dir, { item: it.id, delta: -1 }))}>↑</button>
                     <button className="icon-btn" disabled={!!busy || k === all.length - 1} aria-label={`Move ${it.title} later`} onClick={() => act("move", () => api.show("move", dir, { item: it.id, delta: 1 }))}>↓</button>
@@ -142,6 +179,31 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
             <button className="btn primary" type="submit">Add</button></div>
         </form>
       </div>}
+      {script && <div className="overlay" onClick={() => setScript(null)}>
+        <div className="sheet glass" onClick={(e) => e.stopPropagation()} style={{ width: "min(620px, calc(100vw - 48px))", maxHeight: "80vh", overflow: "auto" }}>
+          <h2>Import a script</h2>
+          <p className="dim">{script.file.split(/[\\/]/).pop()}</p>
+          {script.err && <p className="error-text" role="alert">{script.err}</p>}
+          {!script.plan && !script.err && <p className="dim">Reading the script…</p>}
+          {script.plan && <>
+            <p><b>{script.plan.totals.acts}</b> act{script.plan.totals.acts === 1 ? "" : "s"}, <b>{script.plan.totals.numbers}</b> number{script.plan.totals.numbers === 1 ? "" : "s"},
+              {" "}<b>{script.plan.totals.scenes}</b> spoken scene{script.plan.totals.scenes === 1 ? "" : "s"}, <b>{script.plan.totals.lines}</b> line{script.plan.totals.lines === 1 ? "" : "s"} of dialogue.
+              {script.plan.characters.length > 0 && <> Characters: {script.plan.characters.join(", ")}.</>}</p>
+            {script.plan.acts.map((a, i) => <div key={i}><b>{a.name}</b>
+              <ul className="script-items">{a.items.map((it, k) => <li key={k}>{it.kind === "number" ? "♪" : "”"} {it.title}
+                {it.kind === "number" && <span className="dim"> {it.song ? `· song: ${it.song.split(/[\\/]/).pop()}` : "· needs a song"}</span>}</li>)}</ul></div>)}
+            {script.plan.warnings.map((w) => <p key={w} className="si-problems"><span>{w}</span></p>)}
+            <p className="dim">Songs are not in a script. Pick a folder of recorded songs to match them by name, or attach each song afterwards. Nothing already in the show is changed.</p>
+          </>}
+          <div className="sheet-actions">
+            <button className="btn ghost" onClick={() => setScript(null)}>Cancel</button>
+            <button className="btn ghost" onClick={chooseSongsFolder} disabled={!script.plan}>{script.songs ? "Change songs folder…" : "Match songs from a folder…"}</button>
+            <button className="btn primary" disabled={!script.plan} onClick={importScript}>Import</button>
+          </div>
+        </div>
+      </div>}
+      {costumeAct !== null && st.acts[costumeAct] && <CostumeSheet dir={dir} act={st.acts[costumeAct]} characters={Array.from(new Set(st.characters))}
+                                                                 onClose={() => { setCostumeAct(null); load(); }} />}
       {castOpen && <LibrarySheet dir={st.cast_dir} scenes={[]} onClose={() => { setCastOpen(false); act("sync", () => api.show("sync", dir, {})); }} onChanged={() => {}} />}
       {voicesOpen && <VoicesSheet show={dir} characters={st.characters} onClose={() => { setVoicesOpen(false); load(); }} />}
       {dialogue && <DialogueEditor item={dialogue} characters={st.characters} voices={st.voices}
@@ -157,4 +219,41 @@ export function showDirOf(dir: string): string | null {
   if (parts.length < 3 || parts[parts.length - 2].toLowerCase() !== "items") return null;
   const sep = dir.includes("\\") ? "\\" : "/";
   return parts.slice(0, -2).join(sep);
+}
+
+/** What each character wears in one act: an image and a note that stand in for the cast image in every item of the act. */
+function CostumeSheet({ dir, act, characters, onClose }: { dir: string; act: ShowStatus["acts"][number]; characters: string[]; onClose: () => void }) {
+  const [costumes, setCostumes] = useState(act.costumes);
+  const [notes, setNotes] = useState<Record<string, string>>(Object.fromEntries(Object.entries(act.costumes).map(([k, v]) => [k, v.note ?? ""])));
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const call = async (who: string, data: Record<string, unknown>) => {
+    setBusy(who); setErr("");
+    try { const r = await api.show("set_costume", dir, { act: act.index, character: who, ...data }); setCostumes(r.acts[act.index].costumes); }
+    catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  const pick = async (who: string) => {
+    const f = await open({ filters: [{ name: "Costume image", extensions: IMAGE }] });
+    if (typeof f === "string") await call(who, { image: f, note: notes[who] ?? "" });
+  };
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="sheet glass" onClick={(e) => e.stopPropagation()} style={{ width: "min(620px, calc(100vw - 48px))", maxHeight: "80vh", overflow: "auto" }}>
+        <h2>Costumes: {act.name}</h2>
+        <p className="dim">A costume replaces the character's cast image, and adds your note, for every number and scene in this act. The cast itself is not changed.</p>
+        {err && <p className="error-text" role="alert">{err}</p>}
+        {characters.map((c) => (
+          <div key={c} className="costume-row">
+            <b>{c}</b>
+            <input className="text-input" value={notes[c] ?? ""} placeholder="e.g. a blue ball gown, hair up" aria-label={`Costume note for ${c}`}
+                   onChange={(e) => setNotes({ ...notes, [c]: e.target.value })} />
+            <button className="btn sm" disabled={!!busy} onClick={() => pick(c)}>{costumes[c]?.file ? "Change image…" : "Choose image…"}</button>
+            <button className="btn sm" disabled={!!busy || (!(notes[c] ?? "").trim() && !costumes[c]?.file)} onClick={() => call(c, { note: notes[c] ?? "" })}>Save note</button>
+            {costumes[c] && <button className="btn sm ghost" disabled={!!busy} onClick={() => { setNotes({ ...notes, [c]: "" }); call(c, { clear: true }); }}>Remove</button>}
+          </div>
+        ))}
+        <div className="sheet-actions"><button className="btn primary" onClick={onClose}>Done</button></div>
+      </div>
+    </div>
+  );
 }

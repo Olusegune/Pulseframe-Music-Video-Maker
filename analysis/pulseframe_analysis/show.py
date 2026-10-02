@@ -88,6 +88,14 @@ def _order(data: dict) -> list[str]:
     return [i for a in data["acts"] for i in a["items"] if i in data["items"]]
 
 
+def _inside(base: str, path: str) -> bool:
+    b, p = os.path.normcase(os.path.realpath(base)), os.path.normcase(os.path.realpath(path))
+    try:
+        return os.path.commonpath([b, p]) == b and p != b
+    except ValueError:
+        return False
+
+
 def item_dir(s: str, data: dict, item_id: str) -> str:
     """An item's folder. It must sit inside <Show>/items: a hand-edited show.json can't point the show at other folders."""
     d = os.path.normpath(os.path.join(s, data["items"][item_id]["dir"]))
@@ -136,17 +144,21 @@ def _place(data: dict, item_id: str, act: int | None) -> None:
     a["items"].append(item_id)
 
 
-def add_number(s: str, song: str, title: str, lyrics: str | None = None, act: int | None = None) -> dict:
-    """A song: a normal project inside the show (the song is copied; the original is never touched)."""
-    if not os.path.isfile(song):
+def add_number(s: str, song: str | None, title: str, lyrics: str | None = None, act: int | None = None) -> dict:
+    """A song: a normal project inside the show (the song is copied; the original is never touched). Without a song file
+    (a number made from a script) it waits for one: see attach_song."""
+    if song and not os.path.isfile(song):
         raise SystemExit("That song file can't be found.")
     data = _show(s)
     rel = _new_item_dir(s, data, title)
     d = os.path.join(s, rel)
-    ext = os.path.splitext(song)[1].lower() or ".wav"
-    shutil.copy2(song, os.path.join(d, f"song{ext}"))
-    p = {"schema_version": 1, "title": title, "song": f"song{ext}", "source_song": song, "created": int(time.time()),
-         "state": "new", "look": data.get("look", {"style": "auto"})}
+    p = {"schema_version": 1, "title": title, "created": int(time.time()), "state": "new", "look": data.get("look", {"style": "auto"})}
+    if song:
+        ext = os.path.splitext(song)[1].lower() or ".wav"
+        shutil.copy2(song, os.path.join(d, f"song{ext}"))
+        p.update({"song": f"song{ext}", "source_song": song})
+    else:
+        p.update({"song": "", "song_pending": True})
     if lyrics and lyrics.strip():
         with open(os.path.join(d, "lyrics.txt"), "w", encoding="utf-8") as f:
             f.write(lyrics)
@@ -159,6 +171,27 @@ def add_number(s: str, song: str, title: str, lyrics: str | None = None, act: in
     _save(s, data)
     sync(s)
     return {**status(s), "item": item_id, "dir": d}
+
+
+def attach_song(s: str, item_id: str, song: str) -> dict:
+    """Give a number that was made from a script its recorded song (copied in; the original is never touched)."""
+    data = _show(s)
+    if item_id not in data["items"] or data["items"][item_id]["kind"] != "number":
+        raise SystemExit("That isn't a number in the show.")
+    if not os.path.isfile(song):
+        raise SystemExit("That song file can't be found.")
+    if os.path.splitext(song)[1].lower() not in (".mp3", ".wav", ".m4a", ".flac", ".aac", ".ogg"):
+        raise SystemExit("Use an audio file (mp3, wav, m4a, flac, aac or ogg).")
+    d = item_dir(s, data, item_id)
+    p = _read(os.path.join(d, "project.json"), {}) or {}
+    if not p.get("song_pending"):
+        raise SystemExit("This number already has a song.")
+    ext = os.path.splitext(song)[1].lower() or ".wav"
+    shutil.copy2(song, os.path.join(d, f"song{ext}"))
+    p.update({"song": f"song{ext}", "source_song": song})
+    p.pop("song_pending", None)
+    _write(os.path.join(d, "project.json"), p)
+    return status(s)
 
 
 def add_existing(s: str, project: str, act: int | None = None) -> dict:
@@ -256,6 +289,45 @@ def remove_act(s: str, act: int) -> dict:
         raise SystemExit("A show needs at least one act.")
     data["acts"].pop(act)
     _save(s, data)
+    return status(s)
+
+
+COSTUME_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+MAX_COSTUME = 25_000_000
+
+
+def set_costume(s: str, act: int, character: str, image: str | None = None, note: str = "", clear: bool = False) -> dict:
+    """A character's costume for one act: its reference image (and a note) replace the cast image for every item in
+    that act, so a change of clothes is one setting, not a copy of the show. The cast itself is never changed."""
+    data = _show(s)
+    if not 0 <= act < len(data["acts"]):
+        raise SystemExit("No such act.")
+    character = (character or "").strip()
+    if not character:
+        raise SystemExit("Choose a character.")
+    costumes = data["acts"][act].setdefault("costumes", {})
+    if clear:
+        costumes.pop(character, None)
+    else:
+        entry = dict(costumes.get(character) or {})
+        if image:
+            ext = os.path.splitext(image)[1].lower()
+            if ext not in COSTUME_EXT or not os.path.isfile(image):
+                raise SystemExit("Use a PNG, JPG or WebP image for the costume.")
+            if os.path.getsize(image) > MAX_COSTUME:
+                raise SystemExit("That image is too large (25 MB at most).")
+            rel = f"assets/costumes/{_slug(character)}-act{act + 1}-{uuid.uuid4().hex[:6]}{ext}"
+            os.makedirs(os.path.join(s, "cast", "assets", "costumes"), exist_ok=True)
+            shutil.copy2(image, os.path.join(s, "cast", rel))
+            entry["file"] = rel
+        entry["note"] = (note or "").strip()[:300]
+        if not entry.get("file") and not entry["note"]:
+            raise SystemExit("Choose an image or write a note for the costume.")
+        costumes[character] = entry
+    if not costumes:
+        data["acts"][act].pop("costumes", None)
+    _save(s, data)
+    sync(s)
     return status(s)
 
 
@@ -367,13 +439,21 @@ def sync(s: str) -> dict:
     _, cast = library.load(cast_dir)
     cast_bible = library.bible(cast_dir)
     synced = 0
+    act_of = {i: a for a in data["acts"] for i in a["items"]}
     for item_id in _order(data):
         d = item_dir(s, data, item_id)
         if not os.path.isfile(os.path.join(d, "project.json")):
             continue
         p, lib = library.load(d)
         keep = [i for i in lib["items"] if not str(i.get("id", "")).startswith("show-")]
+        costumes = (act_of.get(item_id) or {}).get("costumes") or {}
         for it in cast["items"]:
+            cos = next((c for n, c in costumes.items() if n.strip().lower() == str(it.get("name", "")).strip().lower()), None)
+            if cos and cos.get("file") and not _inside(cast_dir, os.path.join(cast_dir, cos["file"])):
+                cos = {**cos, "file": None}                      # a costume image must live in the show's cast folder
+            if cos:      # this act's costume stands in for the cast image
+                it = {**it, "files": [cos["file"]] if cos.get("file") else it.get("files"),
+                      "notes": " ".join(x for x in (it.get("notes"), f"Costume for this act: {cos['note']}" if cos.get("note") else "") if x)}
             files = []
             for f in it.get("files") or []:
                 src = os.path.join(cast_dir, f)
@@ -385,7 +465,8 @@ def sync(s: str) -> dict:
                 if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
                     shutil.copy2(src, dst)
                 files.append(rel)
-            keep.append({**{k: v for k, v in it.items() if k != "files"}, "id": f"show-{it['id']}", "files": files, "from_show": True})
+            keep.append({**{k: v for k, v in it.items() if k != "files"}, "id": f"show-{it['id']}", "files": files, "from_show": True,
+                         **({"costume": True} if cos else {})})
         lib["items"] = keep
         library.save_library(d, p, lib)
         p = _read(os.path.join(d, "project.json"), {})
@@ -420,6 +501,8 @@ def _problems(meta: dict, p: dict, dlg: dict, has_audio: bool, analysed: bool, d
             out.append("The dialogue hasn't been voiced yet.")
         elif [(t.get("character"), t.get("text")) for t in dlg["timings"]] != [(x["character"], x["text"]) for x in dlg["lines"]]:
             out.append("The dialogue changed since it was voiced. Voice it again so the track matches.")
+    elif p.get("song_pending"):
+        out.append("No song attached yet. Use Attach song.")
     elif not has_audio:
         out.append("The song file is missing.")
     if has_audio and not analysed:
@@ -446,7 +529,8 @@ def status(s: str) -> dict:
                 d = item_dir(s, data, item_id)
             except SystemExit as e:
                 items.append({"id": item_id, **meta, "path": "", "state": "broken", "duration": 0, "shots": 0, "rendered": 0, "analysed": False,
-                              "cost": {"usd": 0, "kie_credits": 0}, "lines": 0, "has_audio": False, "problems": [str(e)]})
+                              "cost": {"usd": 0, "kie_credits": 0}, "lines": 0, "has_audio": False, "problems": [str(e)],
+                              "song_pending": False})
                 continue
             p = _read(os.path.join(d, "project.json"), {}) or {}
             sm = _read(os.path.join(d, "songmap.json"), {}) or {}
@@ -459,12 +543,13 @@ def status(s: str) -> dict:
             dur = float(sm.get("duration") or 0)
             total += dur
             dlg = _read(os.path.join(d, "dialogue.json"), {}) or {}
-            has_audio = os.path.exists(os.path.join(d, p.get("song", "song.wav")))
+            has_audio = bool(p.get("song")) and os.path.exists(os.path.join(d, p["song"]))
             problems = _problems(meta, p, dlg, has_audio, bool(sm), bool(shots), a["items"][-1] == item_id and ai == len(data["acts"]) - 1)
             items.append({"id": item_id, **meta, "path": d, "state": p.get("state", "new"), "duration": round(dur, 1),
                           "shots": len(shots), "rendered": rendered, "analysed": bool(sm), "cost": _cost(d),
-                          "lines": len(dlg.get("lines") or []), "has_audio": has_audio, "problems": problems})
-        acts.append({"index": ai, "name": a["name"], "items": items})
+                          "lines": len(dlg.get("lines") or []), "has_audio": has_audio, "problems": problems,
+                          "song_pending": bool(p.get("song_pending"))})
+        acts.append({"index": ai, "name": a["name"], "items": items, "costumes": a.get("costumes") or {}})
     cast = _read(os.path.join(s, "cast", "project.json"), {}) or {}
     chars = [i["name"] for i in ((cast.get("library") or {}).get("items") or []) if i.get("kind") == "character"]
     return {"dir": s, "title": data["title"], "acts": acts, "duration": round(total, 1), "voices": data["voices"],
@@ -491,8 +576,9 @@ def export(s: str, preset: str = "youtube", act: int | None = None) -> dict:
         kind, title = data["items"][item_id]["kind"], data["items"][item_id]["title"]
         if not p:
             blocked.append(f"{title}: its project file is missing.")
-        elif not os.path.exists(os.path.join(d, p.get("song", "song.wav"))):
-            blocked.append(f"{title}: " + ("voice the dialogue first." if kind == "scene" else "the song file is missing."))
+        elif not (p.get("song") and os.path.exists(os.path.join(d, p["song"]))):
+            blocked.append(f"{title}: " + ("voice the dialogue first." if kind == "scene" else
+                                           "attach its song first." if p.get("song_pending") else "the song file is missing."))
     if blocked:
         raise SystemExit("The show can't be exported yet. " + " ".join(blocked))
     parts = []
@@ -556,7 +642,8 @@ def _duration(path: str) -> float:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-show")
     ap.add_argument("action", choices=["create", "status", "add_number", "add_existing", "add_scene", "move", "set_act", "add_act",
-                                       "rename", "transition", "remove", "remove_act", "settings", "sync", "export"])
+                                       "rename", "transition", "remove", "remove_act", "settings", "sync", "export", "attach_song", "set_costume",
+                                       "preview_script", "import_script"])
     ap.add_argument("target")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -585,6 +672,16 @@ def main(argv: list[str]) -> int:
             res = set_transition(s, x["item"], x["kind"])
         elif a.action == "remove":
             res = remove(s, x["item"])
+        elif a.action == "attach_song":
+            res = attach_song(s, x["item"], x["song"])
+        elif a.action == "set_costume":
+            res = set_costume(s, int(x["act"]), x["character"], x.get("image"), x.get("note", ""), bool(x.get("clear")))
+        elif a.action == "preview_script":
+            from . import show_script
+            res = show_script.preview(x["file"], x.get("songs_dir"))
+        elif a.action == "import_script":
+            from . import show_script
+            res = show_script.import_script(s, x["file"], x.get("songs_dir"))
         elif a.action == "remove_act":
             res = remove_act(s, int(x["act"]))
         elif a.action == "settings":

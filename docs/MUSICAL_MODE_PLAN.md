@@ -1,6 +1,6 @@
 # Musical mode: plan
 
-Status: phases 1 and 2 shipped in 1.2.0 (2026-10-01). Voices: MiniMax. Dialogue: generated voices + lip-sync.
+Status: phases 1 and 2 shipped in 1.2.0 (2026-10-01). Phase 3 (script to show, flow between items, costumes per act) is built and unreleased. Phase 4 is still to do, along with recorded dialogue. Voices: MiniMax. Dialogue: generated voices + lip-sync.
 
 ## Goal
 

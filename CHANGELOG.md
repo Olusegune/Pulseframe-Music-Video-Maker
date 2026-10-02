@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Script to show (musical mode, phase 3)**: **Import script…** turns a text, Markdown or PDF script into acts, numbers and spoken scenes (previewed first, add-only), adds its characters to the cast, and can match recorded songs from a folder by name. Numbers without a song wait for **Attach song…** and can't be opened or exported until they have one.
+- **Costumes per act**: a character's image and note can change for one act, in every number and scene of it, without touching the cast.
 - **Shows are more robust**: the show screen lists what would stop an item from exporting; export checks every item first and names all problems before any work starts; items made at different sizes or frame rates join cleanly; a damaged show file recovers from its last good copy; a show file can no longer point at folders outside the show; empty acts can be removed; a transition on the last item resets to a cut; voicing retries a dropped connection (but never a refused key).
 - Documentation: the Shows guide (section 23) now covers the workflow, spoken scenes, checks, export, costs, safety and what is not available yet; the README lists musical mode.
 

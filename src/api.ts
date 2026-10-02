@@ -214,7 +214,7 @@ export const api = {
   deleteKey: (provider: string) => invoke<void>("delete_key", { provider }),
   frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image",
                         data: Record<string, unknown> = {}) => invoke<T>("frames", { dir, action, data }),
-  show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" |
+  show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" | "attach_song" | "set_costume" | "preview_script" | "import_script" |
                          "rename" | "transition" | "remove" | "settings" | "sync" | "export", target: string | null, data: Record<string, unknown> = {}) =>
     invoke<T>("show", { action, target, data }),
   voices: <T = unknown>(action: "voices" | "set_voice" | "dialogue" | "set_dialogue" | "estimate" | "preview" | "generate", target: string,
@@ -271,7 +271,10 @@ export type Diagnosis = {
 
 export type ShowItem = { id: string; kind: "number" | "scene"; title: string; dir: string; path: string; transition: "cut" | "black" | "flow";
   state: string; duration: number; shots: number; rendered: number; analysed: boolean; cost: { usd: number; kie_credits: number };
-  lines: number; has_audio: boolean; problems: string[] };
-export type ShowStatus = { dir: string; title: string; duration: number; acts: { index: number; name: string; items: ShowItem[] }[];
+  lines: number; has_audio: boolean; problems: string[]; song_pending: boolean };
+export type ScriptPlan = { title: string; characters: string[]; warnings: string[];
+  totals: { acts: number; numbers: number; scenes: number; lines: number; songs_matched: number; songs_missing: number };
+  acts: { name: string; items: { kind: "number" | "scene"; title: string; lines?: unknown[]; song?: string | null }[] }[] };
+export type ShowStatus = { dir: string; title: string; duration: number; acts: { index: number; name: string; items: ShowItem[]; costumes: Record<string, { file?: string; note?: string }> }[];
   voices: Record<string, { voice_id: string; speed: number; pitch: number; emotion: string | null }>; characters: string[];
   look?: unknown; aspect_ratio?: string; routing?: unknown; cast_dir: string };
