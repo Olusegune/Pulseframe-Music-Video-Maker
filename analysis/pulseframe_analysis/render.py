@@ -651,6 +651,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if cam:
         energy = f"; {shot['camera_energy']} energy" if shot.get("camera_energy") else ""
         blocks.append((7, "Camera: " + "; ".join(cam) + energy + "."))
+    focus = "; ".join(x for x in (shot.get("focus"), shot.get("focus_motion") if "duration" in roles else None) if x)   # a rack focus needs time: video only
+    if focus:
+        blocks.append((7, f"Focus: {focus.rstrip('.')}."))
     if shot.get("environment"):
         blocks.append((5, f"Setting: {shot['environment'].rstrip('.')}."))
     if shot.get("lighting"):
@@ -1724,8 +1727,14 @@ def _previous_shot_ref(d: str, plan_name: str, plan: dict, shot_id: str) -> list
 
 
 def _with_movement(d: str, shot: dict) -> dict:
-    """Attach the Choreography Engine's direction: motion for video prompts, pose for keyframe prompts."""
+    """Attach the Choreography Engine's direction: motion for video prompts, pose for keyframe prompts. Camera and lighting choices
+    made in the shot's camera picker (camera.json) are written over the Director's wording first."""
     from .onboarding import movement_for
+    try:
+        from . import camera
+        shot = camera.apply(d, shot)
+    except Exception:
+        pass
     extra = {}
     try:
         m, p = movement_for(d, shot, "video"), movement_for(d, shot, "image")

@@ -5,6 +5,7 @@ import * as I from "./icons";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, RenderPanel } from "./Render";
 import { AUTO_MODEL, type Job, type KeyStatus } from "./api";
 import { ExportSheet } from "./Export";
+import { ShotCamera } from "./Camera";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { needsAttention, ReviewSheet } from "./Review";
 import { KeyframePanel } from "./Keyframe";
@@ -411,6 +412,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
                      <OwnMediaPanel dir={project.dir} shot={boardShot.get(s.id)} onChanged={mediaChanged} />
                      <UpgradePanel dir={project.dir} shot={boardShot.get(s.id)} open={rerender === s.id} onDone={() => { setRerender(null); mediaChanged(); }} />
                      <ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} />
+                     <ShotCamera dir={project.dir} shotId={s.id} sceneShotIds={shots.filter((x) => x.scene === s.scene).map((x) => x.id)} onChanged={mediaChanged} />
                      <ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} />
                      <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(project.project.aspect_ratio)} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
                                     director={director} approved={keyframes[planName]?.[s.id] ?? null} onJobs={mergeJobs} onSettings={onSettings}

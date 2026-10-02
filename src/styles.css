@@ -803,3 +803,10 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 /* send to an editor */
 .editor-send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 .editor-done { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+
+/* camera and lighting picker */
+.cam-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 6px 0; font-size: 12px; }
+.cam-grid label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cam-grid select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.cam-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.cam-now { word-break: break-word; }

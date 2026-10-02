@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Camera & lighting picker**: a named choice for every shot's shot size, angle, movement, lens, lighting, focus (including rack focus and follow focus) and energy, in the Studio inspector. Each menu shows the term the Director already chose; picking another writes its wording into that shot's prompt in place of the Director's, without changing the plan. Movement and rack focus go to video models only. You can apply your choices to a whole scene, go back to the Director's, and see when a shot's camera changed after its last take. The Director and the Director Command now share the same vocabulary and are told to use a rack focus when attention moves between subjects and to vary sizes and angles across a scene. Not yet judged on real renders: models differ in how faithfully they follow camera words.
+
 ## 1.7.1 (2026-10-02)
 
 - **Fixed**: the font choice in the lyric captions panel was wider than its row and pushed the Export sheet sideways with a horizontal scrollbar; it now fits at any window width.

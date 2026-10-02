@@ -156,6 +156,7 @@ export const api = {
     invoke<T>("overlays", { dir, action, data }),
   refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
+  camera: <T = ShotCamera>(dir: string, action: "vocab" | "get" | "set" | "reset", data: Record<string, unknown> = {}) => invoke<T>("camera", { dir, action, data }),
   editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve", film?: string) =>
     invoke<T>("editor_export", { dir, action: "package", data: { target, film } }),
   fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
@@ -298,7 +299,12 @@ export type CaptionsState = { enabled: boolean; available: boolean; reason: stri
 export type RefCandidate = { id: string; name: string; kind: string; reason: string; prompt: string; prompt_from: string; refs: { path: string; label: string }[] };
 export type RefJob = { id: string; asset_id: string; asset_name: string; asset_kind: string; state: string; output: string | null; error: string | null;
   model: string; provider: string; cost: number | null; cost_unit: string | null; used?: boolean };
-export type EditorPackage = { path: string; folder: string; target: "premiere" | "resolve"; app: string; film: string; sequences: number; shot_clips: number;
+export type CameraGroup = "size" | "angle" | "movement" | "lens" | "lighting" | "focus" | "energy";
+export type CameraVocab = Record<CameraGroup, { label: string; terms: { id: string; label: string; video_only: boolean }[] }>;
+export type ShotCamera = { shot: string; picked: Partial<Record<CameraGroup, string>>; detected: Record<CameraGroup, string | null>;
+  director: { framing: string; lens: string; movement: string; lighting: string; energy: string };
+  effective: { framing: string; movement: string; lens: string; lighting: string; focus: string }; changed_since_take: boolean };
+export type EditorPackage ={ path: string; folder: string; target: "premiere" | "resolve"; app: string; film: string; sequences: number; shot_clips: number;
   missing: string[]; steps: string };
 export type FontEntry ={ id: string; name: string; file: string };
 export type FontList = { installed: FontEntry[]; project: FontEntry[]; default: string };

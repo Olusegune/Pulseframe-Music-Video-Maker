@@ -141,6 +141,17 @@ PULSEFRAME works out which shots the note is about and re-directs them: acting, 
 
 ---
 
+### Camera and lighting
+
+Every shot's camera and light come from the Director as plain wording. Under **Camera & lighting** in the shot's inspector you can choose them by name instead:
+
+- **Shot size** (extreme wide to extreme close-up, insert), **Angle** (eye level, low, high, overhead, Dutch, over the shoulder, point of view), **Movement** (locked off, push in, pull back, pan, tilt, tracking, dolly, orbit, crane, handheld, Steadicam, whip pan, snap zoom, drone), **Lens** (16mm to telephoto, anamorphic, fisheye, macro, tilt-shift), **Lighting** (daylight, golden hour, blue hour, overcast, high key, low key, rim, silhouette, hard key, neon, practicals, firelight, moonlight, haze, stage spotlight), **Focus** (shallow, deep, soft, **rack focus**, follow focus) and **Energy**.
+- Each menu starts on **Director: …**, showing the term the Director's wording already names. Pick another and its wording goes into this shot's prompt in place of the Director's for that one thing; the Director's plan is not changed. **Back to the Director's choices** undoes all of them, and **Apply these to every shot in this scene** copies your choices to the scene.
+- Choosing a size or an angle replaces the Director's framing sentence (a part you didn't choose keeps what the Director named). Movement, rack focus and follow focus change over time, so they are marked *(video)* and sent to video models only, never to a still keyframe.
+- The change is free. Render the shot again to see it; the panel tells you when a shot's camera changed after its last take. **See the prompt** (Director Mode) shows exactly what is sent.
+- The Director and the Director Command use the same vocabulary, so a note such as "rack focus from the glass to her eyes" or "lower, moodier, low-key light" lands on the same terms. Your choices in the picker win over later Director Command notes for the same thing.
+- Models follow camera words with varying faithfulness (rack focus in particular): try one shot on a couple of models.
+
 ### Render from Director Command
 
 `Ctrl+K` also takes actions, in plain English:

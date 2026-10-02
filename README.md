@@ -16,6 +16,7 @@ The user guide is built into the app: **Documentation** on the Home screen, in S
 
 - **Understands the song**: tempo, beats, sections, energy, vocals and lyric timing.
 - **Directs**: creative directions, a treatment, and a shot list timed to the music; or follows your own script.
+- **Camera and lighting by name**: shot size, angle, movement, lens, lighting and focus (including rack focus) for every shot, chosen by the Director or by you.
 - **Renders** on fal.ai, Kie.ai, Google, or free on ComfyUI, in five modes: Cheapest, Hybrid, Local First, Balanced, Premium.
 - **Select & review**: pick shots, choose between keyframe options, and pay for video only where the still is right.
 - **Keeps your characters consistent** with a Reference library, a Production Bible and per-shot locked designs.

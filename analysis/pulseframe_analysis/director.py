@@ -77,7 +77,10 @@ You direct one scene at a time from a writer's script. The writer is the creativ
 - Follow the scene's production notes (camera, lighting, performance, audio, VFX, continuity)
   and the character bible (appearance, acting notes). Performance means acting, not dancing.
 - visual_prompt describes what the frame shows (characters by name and look, wardrobe, setting,
-  light, action), so a video model can render it. Keep the stated visual style."""
+  light, action), so a video model can render it. Keep the stated visual style.
+- {CAMERA}"""
+from .camera import director_vocabulary_text  # noqa: E402  (the same named choices the shot's camera picker offers)
+SYSTEM = SYSTEM.replace("{CAMERA}", director_vocabulary_text())
 
 
 def _is_local() -> bool:

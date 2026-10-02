@@ -1266,6 +1266,19 @@ async fn overlays(app: AppHandle, dir: String, action: String, data: Value) -> R
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "overlays", &args, &[])).await.map_err(err)?
 }
 
+/// Camera and lighting choices for a shot (pulseframe_analysis.camera): vocab | get | set | reset. Free and local: it only changes the words
+/// written into that shot's prompt; nothing is rendered or billed until you render the shot.
+#[tauri::command]
+async fn camera(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["vocab", "get", "set", "reset"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.camera".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "camera", &args, &[])).await.map_err(err)?
+}
+
 /// Send the exported film to Premiere Pro or DaVinci Resolve (pulseframe_analysis.editor_export): package. Writes one Final Cut Pro XML
 /// import file (a bin with the finished film and the shots as timelines) into the project's exports folder. Free and local; it never
 /// touches the editors themselves.
@@ -1798,7 +1811,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

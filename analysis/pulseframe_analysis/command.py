@@ -42,7 +42,10 @@ Apply the note by re-directing shots. Rules:
 - Never change story events, their order, who appears, or timing. Keep continuity with neighbouring shots.
 - visual_prompt must stay a complete, concrete description of the frame, consistent with your other edits.
 - Be proportionate: a small note means small edits. If part of the note can't be done this way (e.g. changing the
-  song, or rendering), say so in not_done."""
+  song, or rendering), say so in not_done.
+- {CAMERA}"""
+from .camera import director_vocabulary_text  # noqa: E402
+SYSTEM = SYSTEM.replace("{CAMERA}", director_vocabulary_text())
 
 
 def _read(path, default=None):
