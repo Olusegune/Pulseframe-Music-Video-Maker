@@ -167,3 +167,92 @@ def test_spoken_lines_lipsync_the_speaker_not_whoever_is_first(tmp_path):
     shot = {"start": 0, "end": 3, "performers": ["Ada", "Ben"], "beats": ["they talk"]}
     assert R.singing(str(d), shot, {})["performer"] == "Ben"
     assert R.singing(str(d), {**shot, "performers": ["Ada"]}, {}) is None                        # Ben is off-screen
+
+
+# ---------------------------------------------------------------- robustness
+
+def test_an_item_pointing_outside_the_show_is_refused_and_never_moved(show, tmp_path):
+    victim = tmp_path / "precious"
+    victim.mkdir()
+    (victim / "keep.txt").write_text("x")
+    i = S.add_number(show, _song(tmp_path), "Solo")["item"]
+    data = json.load(open(os.path.join(show, "show.json")))
+    data["items"][i]["dir"] = "../../precious"
+    json.dump(data, open(os.path.join(show, "show.json"), "w"))
+    with pytest.raises(SystemExit, match="outside"):
+        S.remove(show, i)
+    assert (victim / "keep.txt").exists()
+    assert S.status(show)["acts"][0]["items"][0]["state"] == "broken"          # shown, not a crash
+
+
+def test_a_damaged_show_file_recovers_from_the_last_good_copy(show, tmp_path):
+    S.add_number(show, _song(tmp_path), "Solo")
+    S.add_act(show, "Act 2")                                                    # a second save, so a .bak exists
+    open(os.path.join(show, "show.json"), "w").write("{ not json")
+    st = S.status(show)
+    assert st["title"] == "Night Market" and len(st["acts"]) in (1, 2)
+    assert json.load(open(os.path.join(show, "show.json")))["title"] == "Night Market"
+
+
+def test_acts_validate_and_only_empty_acts_can_be_removed(show, tmp_path):
+    with pytest.raises(SystemExit, match="at least one"):
+        S.remove_act(show, 0)
+    i = S.add_number(show, _song(tmp_path), "Solo")["item"]
+    S.add_act(show, "Act 2")
+    with pytest.raises(SystemExit, match="elsewhere"):
+        S.remove_act(show, 0)
+    with pytest.raises(SystemExit, match="No such act"):
+        S.set_act(show, i, 5)
+    with pytest.raises(SystemExit, match="No such act"):
+        S.rename(show, None, "Nope", act=9)
+    with pytest.raises(SystemExit, match="isn't in the show"):
+        S.set_act(show, "ghost", 1)
+    S.remove_act(show, 1)
+    assert [a["name"] for a in S.status(show)["acts"]] == ["Act 1"]
+
+
+def test_the_last_item_never_keeps_a_transition_into_nothing(show, tmp_path):
+    a = S.add_number(show, _song(tmp_path, name="a.wav"), "A")["item"]
+    b = S.add_number(show, _song(tmp_path, name="b.wav"), "B")["item"]
+    S.set_transition(show, a, "black")
+    S.move(show, a, +1)                                                         # A is now last: black into nothing
+    items = {i["id"]: i for i in S.status(show)["acts"][0]["items"]}
+    assert items[a]["transition"] == "cut" and items[b]["transition"] == "cut"
+
+
+def test_status_says_what_is_wrong_with_each_item(show, tmp_path):
+    scene = S.add_scene(show, "Quarrel")
+    num = S.add_number(show, _song(tmp_path), "Song")
+    items = {i["id"]: i for i in S.status(show)["acts"][0]["items"]}
+    assert "No dialogue written yet." in items[scene["item"]]["problems"]
+    assert "Not analysed yet." in items[num["item"]]["problems"]
+    V.set_dialogue(scene["dir"], {"lines": [{"character": "Ada", "text": "Hello."}]})
+    items = {i["id"]: i for i in S.status(show)["acts"][0]["items"]}
+    assert "The dialogue hasn't been voiced yet." in items[scene["item"]]["problems"]
+
+
+def test_export_names_every_unfinished_item_before_doing_any_work(show, tmp_path):
+    S.add_scene(show, "Quarrel")
+    S.add_number(show, _song(tmp_path), "Song")
+    os.remove(os.path.join(S.status(show)["acts"][0]["items"][1]["path"], "song.wav"))
+    with pytest.raises(SystemExit) as e:
+        S.export(show)
+    assert "Quarrel: voice the dialogue first." in str(e.value) and "Song: the song file is missing." in str(e.value)
+    assert os.listdir(os.path.join(show, "exports")) == []
+
+
+def test_a_dropped_connection_is_retried_but_a_refused_key_is_not(monkeypatch, tmp_path):
+    calls = {"n": 0}
+
+    def flaky(text, v, emotion, out):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise ConnectionError("connection reset")
+        return 1.0
+    monkeypatch.setattr(V, "_speak_once", flaky)
+    monkeypatch.setattr(V.time, "sleep", lambda s: None)
+    assert V._speak("Hi", {"voice_id": "Wise_Woman"}, None, str(tmp_path / "a.mp3")) == 1.0 and calls["n"] == 3
+    calls["n"] = 0
+    monkeypatch.setattr(V, "_speak_once", lambda *a: (_ for _ in ()).throw(RuntimeError("403 Forbidden")))
+    with pytest.raises(RuntimeError):
+        V._speak("Hi", {"voice_id": "Wise_Woman"}, None, str(tmp_path / "b.mp3"))

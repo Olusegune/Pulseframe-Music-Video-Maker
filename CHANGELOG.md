@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Shows are more robust**: the show screen lists what would stop an item from exporting; export checks every item first and names all problems before any work starts; items made at different sizes or frame rates join cleanly; a damaged show file recovers from its last good copy; a show file can no longer point at folders outside the show; empty acts can be removed; a transition on the last item resets to a cut; voicing retries a dropped connection (but never a refused key).
+- Documentation: the Shows guide (section 23) now covers the workflow, spoken scenes, checks, export, costs, safety and what is not available yet; the README lists musical mode.
+
 ## 1.2.0 (2026-10-01)
 
 - **Shows (musical mode, phases 1 and 2)**: a show holds acts of numbers (each a normal song project) and spoken scenes, with one shared cast, Bible, look and routing synced into every item; reorder, move between acts, transitions (cut, through black, flow into the next item), export the whole show or one act as one film. Items are never deleted.

@@ -19,6 +19,7 @@ The user guide is built into the app: **Documentation** on the Home screen, in S
 - **Renders** on fal.ai, Kie.ai, Google, or free on ComfyUI, in five modes: Cheapest, Hybrid, Local First, Balanced, Premium.
 - **Select & review**: pick shots, choose between keyframe options, and pay for video only where the still is right.
 - **Keeps your characters consistent** with a Reference library, a Production Bible and per-shot locked designs.
+- **Makes musicals**: a **Show** holds acts of songs and spoken scenes with one shared cast, look and Production Bible. Dialogue is voiced per character (MiniMax) and timed exactly so the director cuts on the lines; the whole show, or one act, exports as one film.
 - **Supervises**: review findings, lip-sync checks and render problems in one place.
 - **Exports** for YouTube, cinema, vertical and square.
 - **Protects your work**: approved takes are never overwritten, and automatic backups can restore any earlier state.

@@ -269,6 +269,8 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 - **A render looks stuck after closing the app**: reopen the project; PULSEFRAME rechecks jobs that were in progress, and the Supervisor offers **Recheck**.
 - **ComfyUI not found**: make sure it is running, then press **Find ComfyUI** again. ComfyUI Desktop usually uses port 8000 or 8188.
 - **The interface is too large or small**: **Settings → Interface size**.
+- **"The show can't be exported yet"**: the message lists every item that is missing its song or its voiced dialogue. Fix those and export again (section 23).
+- **A voice line failed**: connection problems are retried twice. A message about balance or an API key means the account needs attention; lines already voiced are kept and are not billed again.
 
 ---
 
@@ -302,14 +304,74 @@ Models that take an end frame animate between the two. When the chosen model can
 
 ## 23. Shows: musicals and multi-song productions
 
-**Home → New show** makes a show: a musical, a visual album or a stage show, in acts.
+A **show** is a musical, a visual album or a stage show made of **numbers** (songs) and **spoken scenes**, grouped into **acts**, with one cast, one look and one finished film. **Home → New show** creates one.
 
-- **+ Song** adds a number (a normal PULSEFRAME song project inside the show; **Open** it to analyse, direct and render it as usual). **+ Existing project…** copies one of your projects in (the original is untouched).
-- **+ Spoken scene** adds a scene without a song. Click **Dialogue**: write who says what, how (emotion) and the pause after each line, then **Voice the scene**. Each line is spoken with its character's voice (MiniMax Speech on fal, price shown first); lines you didn't change are reused for free. The voiced dialogue becomes the scene's track, timed exactly, so **Open in the Studio** directs and renders it like a song, and speaking close-ups are lip-synced to the right character.
-- **Voices**: cast one voice per speaking character (17 voices, with speed and pitch; **Hear** plays a sample). Every spoken scene uses it.
-- **Cast & Bible**: the characters, places, props and world rules shared by every number and scene. Changes reach every item when you close it.
-- Reorder with ↑ ↓, move items between acts, and choose how each item hands over to the next: **cut**, **through black**, or **flow** (its last shot ends on the next item's first frame).
-- **Export the show** joins every item into one film (or **Export this act**). Removing an item keeps its folder in the show's "removed" folder.
+### The short version
+
+1. **Cast & Bible**: add the characters, places and props once (see section 5, References). Every number and scene shares them.
+2. **Voices**: choose a voice for each speaking character.
+3. **+ Song** for each number and **+ Spoken scene** for each dialogue scene, in the order they play. Add acts as you need them.
+4. **Open** each item and make it the way you make any video: analyse, direct, render (sections 3 to 8).
+5. **Export the show** when every item is ready.
+
+### What a show is made of
+
+- **Number**: a normal PULSEFRAME song project inside the show. **+ Song** copies the song file in (your original is never touched). **+ Existing project…** copies one of your projects in; its caches and exports are left behind and the original stays exactly as it was.
+- **Spoken scene**: a scene with no song. You write the dialogue, PULSEFRAME voices it, and the voiced dialogue becomes the scene's track.
+- **Act**: a group of items. Rename an act by clicking its name. An act can be removed only when it is empty, so nothing is ever lost with it.
+- **Transition**: how an item hands over to the next one. **Cut**, **Through black** (a short fade out and in), or **Flow into next** (the item's last shot ends exactly on the next item's first frame; both items need a shot plan, and the next item needs a keyframe on its first shot). The last item has nothing to hand over to, so it is always a cut.
+
+### Spoken scenes
+
+1. Click **Dialogue**. Add lines: who speaks, what they say, how (an emotion, optional) and the pause after the line. A line needs both a character and words.
+2. **Voices** (top of the show): one voice per character, with speed and pitch. **Hear** plays a short sample (a few characters are billed).
+3. **Voice the scene**. The price is shown first. Lines you haven't changed since the last time (same words, same voice, same emotion) are reused for free, so fixing one line pays for one line.
+4. The voiced dialogue becomes the scene's audio, loudness-matched from scene to scene. Each line's exact start, end and speaker are recorded, so the director cuts on the lines, puts the speaker on camera, and lip-syncs the right character.
+5. If you change the dialogue afterwards, the scene shows **"The dialogue changed since it was voiced"**. Voice it again so the track matches before you export.
+
+A dropped connection while voicing is retried automatically. A refused key or an empty fal balance is not retried; the message says which. Lines already voiced are kept, so you pick up where it stopped without paying twice.
+
+### One cast, one world
+
+The cast, Production Bible, look, aspect ratio and routing mode are shared by every item. Changes reach every item when you close **Cast & Bible** (or change the show's settings). Cast images are copied into each item, so an item also works on its own if you open it from Home.
+
+Characters you add inside a single item (not in the show's cast) stay in that item only. If you take a character out of the show's cast, it is taken out of each item's library too; the image files stay on disk.
+
+### Checks before you export
+
+Each item shows what would stop or spoil the export, in plain words under its title: no dialogue yet, not voiced, dialogue changed since voicing, song file missing, not analysed, no shot plan, a "flow" into nothing, or a project file that is missing. **Export the show** first checks every item and lists everything that is wrong at once, before any work starts, so you never wait through half an export to find a missing file.
+
+Shots you haven't rendered yet export as storyboard cards (the export is a draft), exactly as in a single video.
+
+### Export
+
+**Export the show** exports each item with the same preset and joins them into one film in your show's **exports** folder; **Export this act** does one act. Every item is brought to the first item's picture size and frame rate and to the same audio format, so numbers made at different settings still join cleanly. Items made at a different shape are letter-boxed, not stretched.
+
+### Cost
+
+Each item shows what it has cost so far. Voices are inexpensive next to video, and their price is shown before you voice a scene; video renders cost whatever your routing mode and models cost for songs (section 10). A full-length musical is hundreds of shots, so Hybrid or Local First (section 11) is the way to keep it affordable. Nothing is charged without a confirmation that shows the price.
+
+### Keeping your work safe
+
+- Removing an item moves its folder to the show's **removed** folder. Nothing is deleted.
+- The show file keeps a copy of its last good version (`show.json.bak`). If the show file is damaged, PULSEFRAME restores from that copy when you open the show.
+- A show can only use folders inside its own **items** folder. A show file edited by hand to point elsewhere is refused for that item and shown as broken, never touched.
+- Each number and scene is a normal project with its own backups (section 21).
+
+### Show folder layout
+
+```
+My Musical/
+  show.json        acts, order, transitions, voices, look, aspect ratio, routing
+  cast/            the shared Reference library and Production Bible
+  items/01 …/      each number or scene: a normal PULSEFRAME project
+  exports/         the whole show, an act, or an item
+  removed/         items you removed
+```
+
+### Not in this version yet
+
+These are planned (see `docs/MUSICAL_MODE_PLAN.md`) and are not available today: importing a whole musical script and splitting it into numbers and scenes automatically, your own recorded dialogue in place of generated voices, native dialogue on video models, underscore and ambience, subtitles and chapter markers, a costume change per act, and a show-level budget with overnight rendering of the whole show. PULSEFRAME does not make music: you supply the recorded songs.
 
 ---
 

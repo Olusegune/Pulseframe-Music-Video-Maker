@@ -179,7 +179,21 @@ def estimate(scene: str) -> dict:
 
 
 def _speak(text: str, v: dict, emotion: str | None, out: str) -> float:
-    """One line of speech to an mp3. Returns its length in seconds."""
+    """One line of speech to an mp3, retrying a dropped connection or a busy service twice. Returns its length in seconds."""
+    for attempt in range(3):
+        try:
+            return _speak_once(text, v, emotion, out)
+        except SystemExit:
+            raise
+        except Exception as e:
+            msg = str(e).lower()
+            if attempt == 2 or any(k in msg for k in ("401", "403", "unauthor", "forbidden", "balance", "exhausted", "402", "400", "422")):
+                raise
+            time.sleep(2 * (attempt + 1))
+    return 0.0
+
+
+def _speak_once(text: str, v: dict, emotion: str | None, out: str) -> float:
     import fal_client
     import requests
     setting = {"voice_id": v["voice_id"], "speed": v.get("speed", 1.0), "pitch": v.get("pitch", 0)}

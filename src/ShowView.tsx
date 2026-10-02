@@ -76,6 +76,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
             <span className="dim num">{mins(a.items.reduce((t, i) => t + i.duration, 0))}</span>
             <div style={{ flex: 1 }} />
             {a.items.length > 0 && <button className="link" disabled={!!busy} onClick={() => exportShow(a.index)}>Export this act</button>}
+            {a.items.length === 0 && st.acts.length > 1 && <button className="link" disabled={!!busy} onClick={() => act("act", () => api.show("remove_act", dir, { act: a.index }))}>Remove this empty act</button>}
           </div>
           <ol className="show-items">
             {a.items.map((it) => {
@@ -92,6 +93,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
                       {it.shots ? ` · ${it.rendered}/${it.shots} shots rendered` : it.analysed ? " · not directed yet" : needsDialogue ? "" : " · not analysed yet"}
                       {it.cost.usd || it.cost.kie_credits ? ` · spent ${it.cost.usd ? `$${it.cost.usd.toFixed(2)}` : ""}${it.cost.usd && it.cost.kie_credits ? " + " : ""}${it.cost.kie_credits ? `${it.cost.kie_credits} credits` : ""}` : ""}
                     </span>
+                    {it.problems.length > 0 && <ul className="si-problems">{it.problems.map((x) => <li key={x}>{x}</li>)}</ul>}
                     <div className="si-progress" aria-hidden><i style={{ width: `${it.shots ? (100 * it.rendered) / it.shots : 0}%` }} /></div>
                   </div>
                   <div className="si-actions">

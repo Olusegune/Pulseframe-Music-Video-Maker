@@ -64,6 +64,10 @@ def is_show(path: str) -> bool:
 def _show(s: str) -> dict:
     data = _read(os.path.join(s, "show.json"))
     if not data:
+        data = _read(os.path.join(s, "show.json.bak"))    # a damaged show.json falls back to the last good copy
+        if data:
+            _write(os.path.join(s, "show.json"), data)
+    if not data:
         raise SystemExit("That isn't a PULSEFRAME show.")
     data.setdefault("acts", [{"name": "Act 1", "items": []}])
     data.setdefault("items", {})
@@ -73,7 +77,10 @@ def _show(s: str) -> dict:
 
 def _save(s: str, data: dict) -> dict:
     data["modified"] = int(time.time())
-    _write(os.path.join(s, "show.json"), data)
+    path = os.path.join(s, "show.json")
+    if os.path.isfile(path) and _read(path):
+        shutil.copy2(path, path + ".bak")                  # the last good copy, never replaced by an unreadable one
+    _write(path, data)
     return data
 
 
@@ -82,7 +89,17 @@ def _order(data: dict) -> list[str]:
 
 
 def item_dir(s: str, data: dict, item_id: str) -> str:
-    return os.path.normpath(os.path.join(s, data["items"][item_id]["dir"]))
+    """An item's folder. It must sit inside <Show>/items: a hand-edited show.json can't point the show at other folders."""
+    d = os.path.normpath(os.path.join(s, data["items"][item_id]["dir"]))
+    root = os.path.normcase(os.path.realpath(os.path.join(s, "items")))
+    real = os.path.normcase(os.path.realpath(d))
+    try:
+        inside = os.path.commonpath([root, real]) == root and real != root
+    except ValueError:                                  # a different drive
+        inside = False
+    if not inside:
+        raise SystemExit(f"{data['items'][item_id].get('title', 'An item')} points outside the show's items folder.")
+    return d
 
 
 # ---------------------------------------------------------------- create
@@ -208,6 +225,7 @@ def move(s: str, item_id: str, delta: int) -> dict:
         other = order[j]
         pos = acts.index(other) if other in acts else len(acts)
         acts.insert(pos + (1 if delta > 0 else 0), item_id)
+    _tidy(data)
     _save(s, data)
     return status(s)
 
@@ -216,12 +234,36 @@ def set_act(s: str, item_id: str, act: int) -> dict:
     data = _show(s)
     if not 0 <= act < len(data["acts"]):
         raise SystemExit("No such act.")
+    if item_id not in data["items"]:
+        raise SystemExit("That item isn't in the show.")
     for a in data["acts"]:
         if item_id in a["items"]:
             a["items"].remove(item_id)
     data["acts"][act]["items"].append(item_id)
+    _tidy(data)
     _save(s, data)
     return status(s)
+
+
+def remove_act(s: str, act: int) -> dict:
+    """Take away an act. Only an empty act can go, so no number or scene is ever lost with it."""
+    data = _show(s)
+    if not 0 <= act < len(data["acts"]):
+        raise SystemExit("No such act.")
+    if data["acts"][act]["items"]:
+        raise SystemExit("Move this act's numbers and scenes elsewhere first.")
+    if len(data["acts"]) == 1:
+        raise SystemExit("A show needs at least one act.")
+    data["acts"].pop(act)
+    _save(s, data)
+    return status(s)
+
+
+def _tidy(data: dict) -> None:
+    """The last item has nothing to hand over to, so a leftover 'flow' or 'black' on it goes back to a cut."""
+    order = _order(data)
+    if order and data["items"][order[-1]].get("transition") != "cut":
+        data["items"][order[-1]]["transition"] = "cut"
 
 
 def add_act(s: str, name: str | None = None) -> dict:
@@ -237,6 +279,8 @@ def rename(s: str, item_id: str | None, title: str, act: int | None = None) -> d
     if not title:
         raise SystemExit("Give it a name.")
     if act is not None:
+        if not 0 <= act < len(data["acts"]):
+            raise SystemExit("No such act.")
         data["acts"][act]["name"] = title
     elif item_id in data["items"]:
         data["items"][item_id]["title"] = title
@@ -297,6 +341,7 @@ def remove(s: str, item_id: str) -> dict:
         if item_id in a["items"]:
             a["items"].remove(item_id)
     data["items"].pop(item_id)
+    _tidy(data)
     _save(s, data)
     return status(s)
 
@@ -363,6 +408,29 @@ def _cost(d: str) -> dict:
     return {"usd": round(usd, 2), "kie_credits": round(credits)}
 
 
+def _problems(meta: dict, p: dict, dlg: dict, has_audio: bool, analysed: bool, directed: bool, last: bool) -> list[str]:
+    """Plain-language things that would stop or spoil the export of this item (shown on the show screen)."""
+    out = []
+    if not p:
+        return ["Its project file is missing. Restore the folder or remove the item."]
+    if meta["kind"] == "scene":
+        if not dlg.get("lines"):
+            out.append("No dialogue written yet.")
+        elif not has_audio or not dlg.get("timings"):
+            out.append("The dialogue hasn't been voiced yet.")
+        elif [(t.get("character"), t.get("text")) for t in dlg["timings"]] != [(x["character"], x["text"]) for x in dlg["lines"]]:
+            out.append("The dialogue changed since it was voiced. Voice it again so the track matches.")
+    elif not has_audio:
+        out.append("The song file is missing.")
+    if has_audio and not analysed:
+        out.append("Not analysed yet.")
+    elif analysed and not directed:
+        out.append("No shot plan yet.")
+    if meta.get("transition") == "flow" and last:
+        out.append("It flows into nothing: it is the last item.")
+    return out
+
+
 def status(s: str) -> dict:
     from .library import chosen_take, shot_state
     data = _show(s)
@@ -374,7 +442,12 @@ def status(s: str) -> dict:
             meta = data["items"].get(item_id)
             if not meta:
                 continue
-            d = os.path.normpath(os.path.join(s, meta["dir"]))
+            try:
+                d = item_dir(s, data, item_id)
+            except SystemExit as e:
+                items.append({"id": item_id, **meta, "path": "", "state": "broken", "duration": 0, "shots": 0, "rendered": 0, "analysed": False,
+                              "cost": {"usd": 0, "kie_credits": 0}, "lines": 0, "has_audio": False, "problems": [str(e)]})
+                continue
             p = _read(os.path.join(d, "project.json"), {}) or {}
             sm = _read(os.path.join(d, "songmap.json"), {}) or {}
             plan = _read(os.path.join(d, "directed.json")) or _read(os.path.join(d, "production.json")) or {}
@@ -386,9 +459,11 @@ def status(s: str) -> dict:
             dur = float(sm.get("duration") or 0)
             total += dur
             dlg = _read(os.path.join(d, "dialogue.json"), {}) or {}
+            has_audio = os.path.exists(os.path.join(d, p.get("song", "song.wav")))
+            problems = _problems(meta, p, dlg, has_audio, bool(sm), bool(shots), a["items"][-1] == item_id and ai == len(data["acts"]) - 1)
             items.append({"id": item_id, **meta, "path": d, "state": p.get("state", "new"), "duration": round(dur, 1),
                           "shots": len(shots), "rendered": rendered, "analysed": bool(sm), "cost": _cost(d),
-                          "lines": len(dlg.get("lines") or []), "has_audio": os.path.exists(os.path.join(d, p.get("song", "song.wav")))})
+                          "lines": len(dlg.get("lines") or []), "has_audio": has_audio, "problems": problems})
         acts.append({"index": ai, "name": a["name"], "items": items})
     cast = _read(os.path.join(s, "cast", "project.json"), {}) or {}
     chars = [i["name"] for i in ((cast.get("library") or {}).get("items") or []) if i.get("kind") == "character"]
@@ -405,6 +480,21 @@ def export(s: str, preset: str = "youtube", act: int | None = None) -> dict:
     ids = [i for i in ids if i in data["items"]]
     if not ids:
         raise SystemExit("Add numbers or scenes to the show first.")
+    blocked = []
+    for item_id in ids:
+        try:
+            d = item_dir(s, data, item_id)
+        except SystemExit as e:
+            blocked.append(str(e))
+            continue
+        p = _read(os.path.join(d, "project.json"), {}) or {}
+        kind, title = data["items"][item_id]["kind"], data["items"][item_id]["title"]
+        if not p:
+            blocked.append(f"{title}: its project file is missing.")
+        elif not os.path.exists(os.path.join(d, p.get("song", "song.wav"))):
+            blocked.append(f"{title}: " + ("voice the dialogue first." if kind == "scene" else "the song file is missing."))
+    if blocked:
+        raise SystemExit("The show can't be exported yet. " + " ".join(blocked))
     parts = []
     for k, item_id in enumerate(ids):
         d = item_dir(s, data, item_id)
@@ -415,14 +505,16 @@ def export(s: str, preset: str = "youtube", act: int | None = None) -> dict:
             raise SystemExit(f"{data['items'][item_id]['title']}: {e}")
     emit(event="progress", stage="joining the show", progress=round(len(ids) / (len(ids) + 1), 3))
     fade = 0.6
+    w, h, fps = _video_format(parts[0][1])      # every item is brought to the first item's size and frame rate
     inputs, chains, labels = [], [], []
     for n, (item_id, path) in enumerate(parts):
         inputs += ["-i", path]
         dur = _duration(path)
         black_out = data["items"][item_id].get("transition") == "black" and n < len(parts) - 1
         black_in = n > 0 and data["items"][parts[n - 1][0]].get("transition") == "black"
-        v = f"[{n}:v]settb=AVTB,setpts=PTS-STARTPTS"
-        a = f"[{n}:a]asetpts=PTS-STARTPTS"
+        v = (f"[{n}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
+             f"fps={fps},settb=AVTB,setpts=PTS-STARTPTS")
+        a = f"[{n}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS"
         if black_in:
             v += f",fade=t=in:st=0:d={fade}"
             a += f",afade=t=in:st=0:d={fade}"
@@ -443,6 +535,16 @@ def export(s: str, preset: str = "youtube", act: int | None = None) -> dict:
     return {"path": out, "items": len(parts), "duration": round(_duration(out), 1)}
 
 
+def _video_format(path: str) -> tuple[int, int, str]:
+    from .export import ffmpeg
+    r = subprocess.run([ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True,
+                       creationflags=0x08000000 if sys.platform == "win32" else 0)
+    m = re.search(r"Video:.*?,\s*(\d{2,5})x(\d{2,5})", r.stderr or "")
+    f = re.search(r"([\d.]+) fps", r.stderr or "")
+    w, h = (int(m.group(1)), int(m.group(2))) if m else (1920, 1080)
+    return w - w % 2, h - h % 2, f.group(1) if f else "30"
+
+
 def _duration(path: str) -> float:
     from .export import ffmpeg
     r = subprocess.run([ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True,
@@ -454,7 +556,7 @@ def _duration(path: str) -> float:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-show")
     ap.add_argument("action", choices=["create", "status", "add_number", "add_existing", "add_scene", "move", "set_act", "add_act",
-                                       "rename", "transition", "remove", "settings", "sync", "export"])
+                                       "rename", "transition", "remove", "remove_act", "settings", "sync", "export"])
     ap.add_argument("target")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -483,6 +585,8 @@ def main(argv: list[str]) -> int:
             res = set_transition(s, x["item"], x["kind"])
         elif a.action == "remove":
             res = remove(s, x["item"])
+        elif a.action == "remove_act":
+            res = remove_act(s, int(x["act"]))
         elif a.action == "settings":
             res = set_settings(s, x)
         elif a.action == "sync":
