@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0 (2026-10-02)
 
 - **Send to Premiere Pro or DaVinci Resolve**: after an export, *Send to Premiere Pro* / *Send to DaVinci Resolve* writes one Final Cut Pro XML import file (both editors read it) with a bin of two timelines: the finished film as one clip, and every shot's chosen take laid out at its place over the film's own soundtrack, ready to re-edit (without the drawn-in captions and text). The files are used where they are; nothing is copied. Checked against an independent FCP XML reader, not against the editors themselves.
 
