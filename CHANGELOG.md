@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 (2026-10-02)
 
 - **Lyric captions**: Export → *Lyric captions* draws the song's words on the film as they are sung (one extra stream, so a long song costs about what one overlay does) and writes a matching `.srt`. Size, position, colour, capitals and speaker names are set once; any line can be reworded, hidden or reset, and your edits survive analysing the song again. A spoken scene's captions can show who is speaking. The Studio player's caption follows your edits.
 - **On-screen text**: Export → *On-screen text* draws titles, signs, charts, captions and logos over the finished film, each between a start and an end or through a song section (`chorus1`, `verse2`, `final`…), with position, size, colour and fade, a soft shadow for legibility, and a preview. A Producer package's `overlay_map.json` signs are imported automatically and timed by the sections they name.
