@@ -159,7 +159,7 @@ def test_text_appears_only_between_its_times_and_the_sound_is_kept(tmp_path):
     _video(video)
     O.add(d, {"kind": "text", "text": "BOUNDARIES?", "size": 0.14, "y": 0.5, "color": "#ffffff", "start": 1.0, "end": 3.0, "fade": 0.2})
     r = O.burn(d, video, 320, 180)
-    assert r == {"count": 1}
+    assert r == {"count": 1, "captions": 0}
     before, during, after = (_frame(video, t, str(tmp_path / f"f{t}.png")) for t in (0.5, 2.0, 3.6))
     assert _bright(before) == 0 and _bright(after) == 0                                               # plain blue outside the window
     assert _bright(during) > 150                                                                      # white lettering in the middle of it
@@ -172,9 +172,9 @@ def test_nothing_is_changed_when_there_is_no_text_or_it_cannot_be_drawn(tmp_path
     video = str(tmp_path / "v.mp4")
     _video(video)
     before = open(video, "rb").read()
-    assert O.burn(d, video, 320, 180) == {"count": 0} and open(video, "rb").read() == before
+    assert O.burn(d, video, 320, 180) == {"count": 0, "captions": 0} and open(video, "rb").read() == before
     O.add(d, {"kind": "text", "text": "off", "start": 1, "end": 2, "enabled": False})
-    assert O.burn(d, video, 320, 180) == {"count": 0} and open(video, "rb").read() == before             # a switched-off overlay is skipped
+    assert O.burn(d, video, 320, 180) == {"count": 0, "captions": 0} and open(video, "rb").read() == before             # a switched-off overlay is skipped
     items = O.load(d)
     items.append({"id": "bad", "kind": "image", "file": "assets/gone.png", "text": "gone", "start": 1, "end": 2, "enabled": True})
     O._save(d, items)

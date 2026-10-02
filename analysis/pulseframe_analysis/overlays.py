@@ -228,17 +228,30 @@ def _position(o: dict, size: tuple[int, int], W: int, H: int) -> tuple[int, int]
     return max(mx, min(x, W - w - mx)), max(my, min(y, H - h - my))
 
 
-def burn(d: str, video: str, W: int, H: int, fps: int = 24) -> dict:
-    """Draw every enabled, placed overlay onto the finished video (re-encoded once; the sound is copied). The original file is only
-    replaced when the new one was made. Returns {count, error?}."""
+def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | None = None) -> dict:
+    """Draw the lyric captions (one stream) and every enabled, placed overlay onto the finished video (re-encoded once; the sound is
+    copied). The original file is only replaced when the new one was made. Returns {count, captions, error?}."""
+    from . import captions
     from .export import ffmpeg
     placed = [o for o in resolve(d) if o.get("enabled", True) and o["placed"]]
-    if not placed:
-        return {"count": 0}
+    if duration is None:
+        duration = float((_read(os.path.join(d, "songmap.json"), {}) or {}).get("duration") or 0)
+    cap = None
+    if duration:
+        try:
+            cap = captions.track(d, W, H, duration)
+        except SystemExit as e:
+            return {"count": 0, "captions": 0, "error": str(e)}
+    if not placed and not cap:
+        return {"count": 0, "captions": 0}
     cmd = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", video]
-    chains, prev = [], "0:v"
+    chains, prev, first = [], "0:v", 1
+    if cap:     # every caption is a transparent full-frame still held for its time: one input, however many lines
+        cmd += ["-f", "concat", "-safe", "0", "-i", cap]
+        chains.append(f"[1:v]fps={fps},format=rgba[cap];[0:v][cap]overlay=eof_action=pass:shortest=0[vc]")
+        prev, first = "vc", 2
     try:
-        for k, o in enumerate(placed, 1):
+        for k, o in enumerate(placed, first):
             png, size = render_png(d, o, W, H)
             x, y = _position(o, size, W, H)
             s, e = float(o["start"]), float(o["end"])
@@ -248,7 +261,7 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24) -> dict:
             chains.append(f"[{prev}][o{k}]overlay=x={x}:y={y}:shortest=1:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
             prev = f"v{k}"
     except SystemExit as e:
-        return {"count": 0, "error": str(e)}
+        return {"count": 0, "captions": 0, "error": str(e)}
     tmp = video + ".overlay.mp4"
     cmd += ["-filter_complex", ";".join(chains), "-map", f"[{prev}]", "-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "medium",
             "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", tmp]
@@ -256,9 +269,9 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24) -> dict:
     if r.returncode or not os.path.exists(tmp):
         if os.path.exists(tmp):
             os.remove(tmp)
-        return {"count": 0, "error": "Drawing the text failed: " + (r.stderr or "")[-200:]}
+        return {"count": 0, "captions": 0, "error": "Drawing the text failed: " + (r.stderr or "")[-200:]}
     os.replace(tmp, video)
-    return {"count": len(placed)}
+    return {"count": len(placed), "captions": 1 if cap else 0}
 
 
 # ---------------------------------------------------------------- editing

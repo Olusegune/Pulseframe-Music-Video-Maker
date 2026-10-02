@@ -773,3 +773,6 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .ov-grid label { display: flex; flex-direction: column; gap: 3px; }
 .ov-preview { width: 100%; border-radius: 8px; margin-top: 8px; border: 1px solid var(--line); }
 .ov-add { display: flex; gap: 8px; }
+.ov-check { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
+.cap-line { display: grid; grid-template-columns: 44px 1fr auto auto; gap: 8px; align-items: center; font-size: 12.5px; }
+.cap-line.off input.text-input { opacity: 0.5; }

@@ -242,14 +242,17 @@ def build(d: str, preset_key: str) -> dict:
           "-t", f"{duration:.3f}", "-movflags", "+faststart", out_path + ".part.mp4"])
     os.replace(out_path + ".part.mp4", out_path)
     from . import overlays   # on-screen text, drawn over the finished picture (one more pass, only when there is any)
-    if any(o.get("enabled", True) for o in overlays.load(d)):
+    from . import captions
+    if any(o.get("enabled", True) for o in overlays.load(d)) or captions.load(d)["enabled"]:
         emit(event="progress", stage="adding on-screen text", progress=0.97)
-    ov = overlays.burn(d, out_path, w, h, FPS)
+    ov = overlays.burn(d, out_path, w, h, FPS, duration)
+    srt = captions.write_srt(d, out_path)
     emit(event="progress", stage="done", progress=1.0)
     shot_count = sum(1 for s in segments if s[0] == "shot")
     return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
             "duration": duration, "shots": shot_count, "rendered": rendered, "draft": rendered < shot_count,
-            "overlays": ov.get("count", 0), **({"overlay_error": ov["error"]} if ov.get("error") else {})}
+            "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": srt,
+            **({"overlay_error": ov["error"]} if ov.get("error") else {})}
 
 
 def _check_frames(path: str, want: int) -> None:

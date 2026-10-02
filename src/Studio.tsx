@@ -251,7 +251,17 @@ export function Studio({ project, onHome, onSettings, onReload }: {
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
   const shown = sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
-  const lyric = map?.lyrics.find((l) => l.start != null && l.end != null && time >= l.start && time <= l.end + 0.3);
+  // the player's caption follows your edits (Export > Lyric captions): changed wording, hidden lines
+  const [capLines, setCapLines] = useState<{ text: string; start: number; end: number; hidden: boolean }[]>([]);
+  useEffect(() => {
+    const pull = () => api.captions(project.dir, "get").then((c) => setCapLines(c.lines)).catch(() => setCapLines([]));
+    pull();
+    window.addEventListener("pf-captions-changed", pull);
+    return () => window.removeEventListener("pf-captions-changed", pull);
+  }, [project.dir, map]);
+  const lyric = capLines.length
+    ? capLines.find((l) => !l.hidden && time >= l.start && time <= l.end)
+    : map?.lyrics.find((l) => l.start != null && l.end != null && time >= l.start && time <= l.end + 0.3);
 
   const directVideo = async () => {
     if (!(await api.aiReady())) { onSettings(); return; }

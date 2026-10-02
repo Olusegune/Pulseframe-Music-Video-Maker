@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, fmtTime, type ExportResult } from "./api";
+import { CaptionsPanel } from "./Captions";
 import { OverlaysPanel } from "./Overlays";
 import * as I from "./icons";
 
@@ -72,6 +73,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
             </button>
           ))}
         </div>
+        {!progress && <CaptionsPanel dir={dir} />}
         {!progress && <OverlaysPanel dir={dir} />}
         {preset !== natural && <p className="dim" style={{ marginTop: 10 }}>Shots are framed for {projectAspect ?? "16:9"}; this format crops them to fill the frame.</p>}
 
@@ -85,6 +87,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
           <div className="export-done">
             <div className="status-ok"><I.Check size={16} /> Exported {result.draft ? "draft " : ""}— {result.width}×{result.height}, {result.fps} fps, {fmtTime(result.duration)}</div>
             <div className="dim" style={{ wordBreak: "break-all", marginTop: 6 }}>{result.path}</div>
+            {!!result.captions && <div className="dim">Lyric captions drawn{result.subtitles ? <>; subtitles file written: <span style={{ wordBreak: "break-all" }}>{result.subtitles}</span></> : "."}</div>}
             {!!result.overlays && <div className="dim">{result.overlays} on-screen text{result.overlays === 1 ? "" : "s"} drawn.</div>}
             {result.overlay_error && <div className="error-text">On-screen text wasn't added: {result.overlay_error} The film itself is fine.</div>}
           </div>

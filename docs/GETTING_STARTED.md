@@ -178,6 +178,17 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 
 ---
 
+### Lyric captions
+
+**Export → Lyric captions** draws the words of the song on the film as they are sung, and writes a matching **subtitles file (.srt)** next to it.
+
+- Turn on **Draw lyric captions on the exported film**. The lines come from the analysed song (the lyrics aligned to the audio; for a spoken scene, its exact dialogue timings), so nothing needs keeping in step. Without lyrics in the song, or before it has been analysed, the panel says what to do.
+- **Size**, **Down** (how far down the frame), **Colour**, **CAPITALS** and **Show who is speaking** (spoken scenes: "Ada: Where were you?") are set once for the whole film. **Preview** shows a caption on a stand-in frame.
+- **Edit lines** lists every line with its time. Change the words (the line keeps its place and timing), **hide** a line, or **reset** it to what was sung. Your edits are kept apart from the song, follow the line they were made on, and survive analysing the song again. Spoken wording that analysis misheard, a line you'd rather not show, or a lyric you want spelled differently: fix it here.
+- A caption never runs into the next one and stays up long enough to read. The player in the Studio shows the same edited wording and leaves out hidden lines as you play.
+- The **.srt** is written with the film (untick it to skip). Captions are drawn in the same extra pass as on-screen text (below), and the two can be used together: a title up top and the lyric at the bottom.
+- A show export writes its own subtitles for the whole show (see section 23). Captions you turn on in a number or scene are drawn into that item's part of the film.
+
 ### On-screen text
 
 Image and video models can't spell, so a title, a sign or a chart that must read correctly is added at export. Open **On-screen text** on the Export sheet:
