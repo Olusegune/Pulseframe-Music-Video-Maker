@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1 (2026-10-02)
+
+- **Fixed**: the font choice in the lyric captions panel was wider than its row and pushed the Export sheet sideways with a horizontal scrollbar; it now fits at any window width.
+- **Fixed**: in *Make a song*, if you edited the lyrics after the song was made, *Use this song* attached the edited lyrics to a song made from the old ones. It now keeps the lyrics the song was made from (a renamed title still carries over).
+- **Documentation**: the guide, README and musical-mode plan now cover ElevenLabs voices and music, native dialogue, fonts and sending to Premiere Pro or DaVinci Resolve, with new costs and troubleshooting entries. The guide no longer says native dialogue and song-making are unavailable.
+
 ## 1.7.0 (2026-10-02)
 
 - **Send to Premiere Pro or DaVinci Resolve**: after an export, *Send to Premiere Pro* / *Send to DaVinci Resolve* writes one Final Cut Pro XML import file (both editors read it) with a bin of two timelines: the finished film as one clip, and every shot's chosen take laid out at its place over the film's own soundtrack, ready to re-edit (without the drawn-in captions and text). The files are used where they are; nothing is copied. Checked against an independent FCP XML reader, not against the editors themselves.
