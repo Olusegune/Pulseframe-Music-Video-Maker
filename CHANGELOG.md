@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 (2026-10-02)
 
 - **Native dialogue**: in a spoken scene's Dialogue, *Let the video model speak this scene* skips generated voices. Each shot is rendered with sound on and told exactly what is said (and by whom), the Director cuts on timings estimated from the words, and the export uses each shot's own sound, cut to its shot, brought to one loudness and silent where a shot has none. Nothing is voiced or billed for the lines. A model that makes no sound is refused (before anything is sent) for any shot where someone speaks; the price shows a note that sound-on renders can cost more. Off by default; your own recordings can't be mixed with it. Not yet tried against a live render: try one shot first.
 
