@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Native dialogue prompts, tuned to the models' published guidance**: a line's emotion now shapes how it is said ("Ada says angrily: …"), a shot with several speakers is told that each line is spoken only by the person named, in turn, with a restrained delivery and no subtitles or written words. The price sheet flags shots that hold more speech than fits (the model may rush or cut it off). Based on public prompting guides for Veo 3.1, Kling 2.6 and Seedance 2.0, not yet on real renders.
+
 ## 1.6.0 (2026-10-02)
 
 - **Native dialogue**: in a spoken scene's Dialogue, *Let the video model speak this scene* skips generated voices. Each shot is rendered with sound on and told exactly what is said (and by whom), the Director cuts on timings estimated from the words, and the export uses each shot's own sound, cut to its shot, brought to one loudness and silent where a shot has none. Nothing is voiced or billed for the lines. A model that makes no sound is refused (before anything is sent) for any shot where someone speaks; the price shows a note that sound-on renders can cost more. Off by default; your own recordings can't be mixed with it. Not yet tried against a live render: try one shot first.

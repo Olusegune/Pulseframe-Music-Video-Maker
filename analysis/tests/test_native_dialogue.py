@@ -81,14 +81,40 @@ def test_a_shot_where_people_speak_asks_the_model_to_say_it_with_sound_on(scene)
                      {"text": "Later line", "start": 5.0, "end": 6.0, "performer": "Ada"}])
     man = _talking()
     n = R.native_for(scene, SHOT, man)
-    assert n == {"lines": [{"who": "Ada", "text": "Where were 'you'?"}, {"who": "Ben", "text": "Out."}]}      # only the lines under this shot; quotes can't break the prompt
+    assert n == {"lines": [{"who": "Ada", "text": "Where were 'you'?", "how": ""}, {"who": "Ben", "text": "Out.", "how": ""}]}   # only the lines under this shot; quotes can't break the prompt
     p = R.compile_request(SHOT, None, PLAN, {"look": {"style": "auto"}}, man, [], native=n)
     assert p["generate_audio"] is True
     assert "Ada says: \"Where were 'you'?\" Then Ben says: \"Out.\"" in p["prompt"] and "no background music" in p["prompt"]
     assert "Performers do not lip-sync" not in p["prompt"]
+    assert "in turn, while the others listen with their mouths closed" in p["prompt"] and "no subtitles, captions or written words" in p["prompt"]
+    solo = R.compile_request(SHOT, None, PLAN, {"look": {"style": "auto"}}, man, [], native={"lines": [n["lines"][0]]})["prompt"]
+    assert "in turn" not in solo                                                                       # nobody to take turns with
     off = R.compile_request(SHOT, None, PLAN, {"look": {"style": "auto"}}, man, [])
     assert off["generate_audio"] is False and "says:" not in off["prompt"]                            # every other scene still renders silent
     assert R.native_problem(scene, SHOT, man) is None and R.native_for(scene, {**SHOT, "start": 6.5, "end": 8.0}, man) is None
+
+
+def test_a_lines_emotion_becomes_how_it_is_said(scene):
+    V.set_dialogue(scene, {"lines": [{"character": "Ada", "text": "Where were you?", "emotion": "angry"}, {"character": "Ben", "text": "Out.", "emotion": "neutral"}], "native": True})
+    _songmap(scene, [{"text": "Where were you?", "start": 0.6, "end": 2.0, "performer": "Ada"}, {"text": "Out.", "start": 2.2, "end": 2.8, "performer": "Ben"}])
+    n = R.native_for(scene, SHOT, _talking())
+    assert [x["how"] for x in n["lines"]] == ["angrily", ""]                                           # neutral adds nothing
+    p = R.compile_request(SHOT, None, PLAN, {"look": {"style": "auto"}}, _talking(), [], native=n)["prompt"]
+    assert 'Ada says angrily: "Where were you?" Then Ben says: "Out."' in p
+
+
+def test_a_shot_with_more_speech_than_it_holds_is_flagged_in_the_price_sheet(scene, monkeypatch):
+    words = " ".join(["word"] * 20)                                                                    # about eight seconds of speech
+    V.set_dialogue(scene, {"lines": [{"character": "Ada", "text": words}], "native": True})
+    _songmap(scene, [{"text": words, "start": 0.6, "end": 8.6, "performer": "Ada"}])
+    plan = {"meta": {}, "characters": [], "scenes": [{"number": 1, "heading": "INT.", "shots": [{**SHOT, "start": 0.6, "end": 3.0}]}]}
+    json.dump(plan, open(os.path.join(scene, "production.json"), "w"))
+    json.dump({"title": "T", "look": {"style": "auto"}}, open(os.path.join(scene, "project.json"), "w"))
+    monkeypatch.setattr(R, "manifest", lambda p, m: _talking())
+    monkeypatch.setattr(R, "_reference_files", lambda *a, **k: [])
+    monkeypatch.setattr(R, "_fal_price", lambda m: {"unit": "second", "unit_price": 0.2})
+    e = R.estimate(scene, ["S01-01"], "fal", "test/talker")
+    assert e["native_shots"] == 1 and e["native_crowded"] == ["S01-01"] and "more speech than" in e["native_note"]
 
 
 def test_a_model_that_cannot_make_sound_is_refused_before_anything_is_sent(scene):

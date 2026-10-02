@@ -689,9 +689,13 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((9, f"{sung['performer']} sings along to {tag}: \"{lyric}\". Mouth shapes, breaths and phrasing "
                           f"follow the vocal exactly; the performance is felt, not mimed."))
     if native and "audio" in roles:
-        said = " Then ".join(f"{x['who']} says: \"{x['text']}\"" for x in native["lines"])
-        blocks.append((10, f"Spoken dialogue, said aloud in a natural voice with the lips matching the words exactly: {said}. "
-                           "Only these words are spoken, nothing is sung, and there is no background music."))
+        # "Name says: "line"" (the colon and the quotes are what the models key on), one speaker at a time, short lines, no printed words
+        said = " Then ".join(f"{x['who']} says{' ' + x['how'] if x.get('how') else ''}: \"{x['text']}\"" for x in native["lines"])
+        turns = (" Each line is spoken only by the person named, in turn, while the others listen with their mouths closed."
+                 if len({x["who"] for x in native["lines"]}) > 1 else "")
+        blocks.append((10, f"Spoken dialogue, said aloud with the lips matching the words exactly: {said}.{turns} "
+                           "A natural, restrained delivery. Only these words are spoken; nothing is sung, there is no background music, "
+                           "and no subtitles, captions or written words appear."))
     if look["avoid"] and "negative_prompt" not in roles:
         blocks.append((4, f"Avoid: {look['avoid']}."))
     if fix_notes:
@@ -1366,6 +1370,9 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
     return {"performer": singer, "lyrics": [l["text"] for l in lines]}
 
 
+NATIVE_DELIVERY = {"happy": "cheerfully", "sad": "sadly", "angry": "angrily", "fearful": "fearfully", "disgusted": "with disgust", "surprised": "in surprise"}
+
+
 def native_mode(d: str) -> bool:
     """A spoken scene whose lines the video model speaks itself (set in the scene's dialogue editor)."""
     return bool((_read(os.path.join(d, "dialogue.json"), {}) or {}).get("native"))
@@ -1376,8 +1383,14 @@ def native_lines(d: str, shot: dict) -> list[dict]:
     if not native_mode(d):
         return []
     lyrics = (_read(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics", [])
-    return [{"who": str(l["performer"]), "text": " ".join(str(l["text"]).replace('"', "'").split())} for l in lyrics
-            if l.get("performer") and l.get("start") is not None and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]]
+    emotion = {(x.get("character"), " ".join(str(x.get("text", "")).split())): x.get("emotion")
+               for x in (_read(os.path.join(d, "dialogue.json"), {}) or {}).get("lines", [])}
+    out = []
+    for l in lyrics:
+        if l.get("performer") and l.get("start") is not None and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]:
+            text = " ".join(str(l["text"]).split())
+            out.append({"who": str(l["performer"]), "text": text.replace('"', "'"), "how": NATIVE_DELIVERY.get(emotion.get((l["performer"], text)) or "", "")})
+    return out
 
 
 def native_for(d: str, shot: dict, man: dict) -> dict | None:
@@ -2040,7 +2053,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     lip_prov = _lipsync_provider() if kind == "video" else None
     lip_shots = 0
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
-    swapped, no_end, blocked_native, native_shots = [], [], [], 0
+    swapped, no_end, blocked_native, native_shots, crowded_native = [], [], [], 0, []
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
         sman, srefs = man, refs
@@ -2060,6 +2073,9 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             blocked_native.append(sid)
         if "audio" in sman["roles"] and payload.get(sman["roles"]["audio"]) is True:
             native_shots += 1
+            from .voices import native_seconds
+            if sum(native_seconds(x["text"]) for x in native_lines(d, shot)) > (shot["end"] - shot["start"]) + 0.3:
+                crowded_native.append(sid)       # more speech than the shot holds: the model rushes it or cuts it off
         if lip_prov and wants_lipsync_pass(d, project, plan, shot):
             lip_shots += 1
             lman = manifest(lip_prov, AUTO_LIPSYNC[lip_prov])
@@ -2075,9 +2091,11 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     out = {"provider": provider, "model": man["model"], "shots": len(shot_ids), "usd": round(total, 2) if not unknown else None,
            "usd_known": round(total, 2), "unknown": unknown, "basis": per[0]["basis"] if per else "",
            "lipsync_shots": lip_shots, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
-           "native_shots": native_shots,
+           "native_shots": native_shots, "native_crowded": crowded_native,
            **({"native_note": f"{native_shots} shot(s) are spoken by the model, so they are rendered with sound on. Some models charge more with "
-                              "sound on than the listed price: treat this estimate as a minimum."} if native_shots else {})}
+                              "sound on than the listed price: treat this estimate as a minimum."
+                              + (f" {len(crowded_native)} of them ({', '.join(crowded_native[:4])}{'…' if len(crowded_native) > 4 else ''}) hold more speech than "
+                                 "fits, so the model may rush or cut it off: shorten the lines or split the shot." if crowded_native else "")} if native_shots else {})}
     if provider == "kie":   # Kie publishes no per-model price: estimate from what this model actually cost before
         seen = [float(j["cost"]) for j in Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
         per = sorted(seen)[len(seen) // 2] if seen else kie_cost_memory().get(man["model"])
