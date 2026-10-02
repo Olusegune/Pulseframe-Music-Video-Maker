@@ -1270,15 +1270,53 @@ def _upload_size(d: str, path: str) -> str:
         return path
 
 
+ACCEPTED_IMAGES = (".png", ".jpg", ".jpeg", ".webp")
+CONVERTIBLE_IMAGES = (".gif", ".bmp", ".tif", ".tiff", ".avif", ".jfif", ".ico")
+
+
+def _plain_reference(d: str, f: dict) -> dict | None:
+    """An image reference in a type the providers accept. PNG, JPEG and WebP go as they are; other pictures (GIF, BMP, TIFF...)
+    become a PNG copy; a text-sign SVG (what a Producer package makes for signs and charts) is drawn as a PNG; anything else
+    (a PDF, a complex SVG, a broken file) returns None so it is left out instead of failing the whole render. Cached copies sit in
+    the project's cache folder; the original is never changed."""
+    if f.get("media", "image") != "image":
+        return f
+    path = f["path"]
+    ext = os.path.splitext(path)[1].lower()
+    if ext in ACCEPTED_IMAGES:
+        return f
+    out = os.path.join(d, "cache", "refs", f"{hashlib.sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.png")
+    try:
+        if not os.path.exists(out):
+            if ext == ".svg":
+                from .svg_text import to_png
+                to_png(path, out)
+            elif ext in CONVERTIBLE_IMAGES:
+                from PIL import Image
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                with Image.open(path) as im:
+                    im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB").save(out + ".part.png")
+                os.replace(out + ".part.png", out)
+            else:
+                return None
+    except Exception:
+        return None
+    return {**f, "path": out}
+
+
 def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
     """Upload reference images once per provider; reuse URLs until they are close to expiring."""
     cache_path = os.path.join(d, "cache", "uploads.json")
     cache = _read(cache_path, {})
     # Kie deletes temporary uploads after about a day (seen 404 at ~26 h): reuse for 12 h at most
     ttl = 12 * 3600 if provider.name == "kie" else 6 * 86400
-    out = []
+    out, skipped = [], []
     for f in files:
-        f = {**f, "path": _upload_size(d, f["path"])}
+        g = _plain_reference(d, f)
+        if g is None:
+            skipped.append(os.path.basename(f["path"]))
+            continue
+        f = {**g, "path": _upload_size(d, g["path"])}
         with open(f["path"], "rb") as fh:
             digest = hashlib.sha256(fh.read()).hexdigest()[:16]
         key = f"{provider.name}:{digest}"
@@ -1292,6 +1330,9 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
             os.makedirs(os.path.dirname(cache_path), exist_ok=True)
             _write(cache_path, cache)
         out.append({"label": f["label"], "url": hit["url"], "media": f.get("media", "image"), "kind": f.get("kind")})
+    if skipped:
+        emit(event="progress", stage=f"left out {len(skipped)} reference{'s' if len(skipped) != 1 else ''} image models can't read "
+                                     f"({', '.join(skipped[:3])}{'…' if len(skipped) > 3 else ''}); use PNG, JPEG or WebP")
     return out
 
 
@@ -1543,7 +1584,28 @@ def run(d: str, poll_every: float = 6.0) -> None:
     emit(event="progress", stage="all renders settled")
 
 
+def _submit_asset(d: str, store: Store, p, j: dict) -> None:
+    """A reference picture made from a spec (refgen): not a shot, so no shot plan, keyframes or continuity are involved."""
+    from . import refgen
+    man = manifest(j["provider"], j["model"])
+    emit(event="progress", stage=f"preparing {j.get('asset_name') or 'picture'}")
+    payload = refgen.build_payload(d, p, j, man)
+    problems = validate_request(man, payload)
+    if problems:
+        raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
+    try:
+        est = estimate_payload(j["provider"], j["model"], man, payload)
+    except Exception:
+        est = {"usd": None}
+    store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"))   # intent first, then the billable call
+    emit(event="progress", stage=f"sending {j.get('asset_name') or 'picture'} to {j['provider']}")
+    sub = p.submit(j["model"], payload)
+    store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
+
+
 def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
+    if j.get("kind") == "asset":
+        return _submit_asset(d, store, p, j)
     _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
     shot, scene = _shot(plan, j["shot_id"])
     shot = _with_movement(d, shot)
@@ -1736,10 +1798,10 @@ def _check(d: str, store: Store, p, j: dict) -> None:
     url = res["url"] or ""
     named = re.search(r"[?&]filename=([^&]+)", url)  # ComfyUI /view?filename=...
     ext = os.path.splitext(requests.utils.unquote(named.group(1)))[1].lower() if named else \
-        (".mp4" if j.get("kind", "video") != "image" else (os.path.splitext(url.split("?")[0])[1].lower() or ".png"))
+        (".mp4" if j.get("kind", "video") not in ("image", "asset") else (os.path.splitext(url.split("?")[0])[1].lower() or ".png"))
     if ext not in (".mp4", ".mov", ".webm", ".png", ".jpg", ".jpeg", ".webp"):
-        ext = ".png" if j.get("kind") == "image" else ".mp4"
-    out = os.path.join(out_dir, f"{j['shot_id']}__{j['id']}{ext}")
+        ext = ".png" if j.get("kind") in ("image", "asset") else ".mp4"
+    out = os.path.join(out_dir, f"{re.sub(r'[^A-Za-z0-9._-]+', '_', j['shot_id'])}__{j['id']}{ext}")
     emit(event="progress", stage=f"downloading {j['shot_id']}")
     if url.startswith("file:"):
         import shutil
@@ -1752,6 +1814,15 @@ def _check(d: str, store: Store, p, j: dict) -> None:
                 for chunk in r.iter_content(1 << 20):
                     f.write(chunk)
         os.replace(out + ".part", out)
+    if j.get("kind") == "asset":   # it must open as a real picture before anyone is offered it
+        from .refgen import verify_picture
+        try:
+            verify_picture(out)
+        except Exception:
+            os.remove(out)
+            store.update(j, state="failed", error_kind="invalid", cost=res.get("cost"), cost_unit=res.get("cost_unit"),
+                         error="The provider sent back something that isn't a picture. It may still have been billed: check your provider dashboard.")
+            return
     if j["provider"] == "kie" and res.get("cost"):
         remember_kie_cost(j["model"], float(res["cost"]))
     store.update(j, state="ready", output=os.path.relpath(out, d).replace(os.sep, "/"), output_url=res["url"],

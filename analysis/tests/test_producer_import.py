@@ -162,3 +162,114 @@ def test_pfproducer_file_opens_like_the_zip(tmp_path):
     p = tmp_path / "Type 7.pfproducer"
     shutil.copy(PLUGIN_ZIP, p)
     assert PI.inspect(str(p))["title"] == "Type 7"
+
+
+def test_imported_shots_can_be_directed(tmp_path):
+    """Direction reads every shot of the plan: an imported plan must carry every field it needs (it once lacked sync_accents)."""
+    from pulseframe_analysis import director
+    d = _project(tmp_path)
+    sm = dict(SONGMAP, accents=[1.0, 5.5, 13.0, 26.5, 30.0])
+    open(os.path.join(d, "songmap.json"), "w").write(json.dumps(sm))
+    PI.apply(d, _minimal_package(tmp_path))
+    plan = json.load(open(os.path.join(d, "production.json")))
+    shots = [s for sc in plan["scenes"] for s in sc["shots"]]
+    assert all(isinstance(s["sync_accents"], list) for s in shots)
+    assert any(s["sync_accents"] for s in shots) and all(a >= s["start"] and a < s["end"] for s in shots for a in s["sync_accents"])
+    for sc in plan["scenes"]:
+        brief = json.loads(director.scene_brief(plan, sc, sm))
+        assert len(brief["planned_shots"]) == len(sc["shots"])
+    # a plan imported before the fix has no sync_accents; it must direct too, without being re-imported
+    for s in shots:
+        s.pop("sync_accents")
+    for sc in plan["scenes"]:
+        assert all(x["sync_accents"] == [] for x in json.loads(director.scene_brief(plan, sc, sm))["planned_shots"])
+
+
+def _package_with_specs(tmp_path):
+    """A package like the real plugin makes: written specs beside a few pictures, one lineup shared by everyone."""
+    pk = tmp_path / "specpkg"
+    (pk / "assets").mkdir(parents=True)
+    Image.new("RGB", (64, 64), (10, 200, 10)).save(pk / "assets" / "CAST_MASTER.png")
+    Image.new("RGB", (64, 64), (10, 10, 200)).save(pk / "assets" / "HOME.png")
+    for name in ("ADA", "BEN", "BELL", "HOME"):
+        (pk / "assets" / f"{name}_SPEC.md").write_text(f"# {name}\nLOCKED IDENTITY ...")
+    (pk / "docs").mkdir()
+    (pk / "docs" / "notes.pdf").write_bytes(b"%PDF-1.4")
+    m = {"schema_version": "1.0", "project": {"id": "p", "title": "Spec package"}, "song": {},
+         "assets": {"characters": [{"id": "char_ada", "name": "Ada", "kind": "character", "files": ["assets/ADA_SPEC.md", "assets/CAST_MASTER.png"]},
+                                   {"id": "char_ben", "name": "Ben", "kind": "character", "files": ["assets/BEN_SPEC.md", "assets/CAST_MASTER.png"]}],
+                    "environments": [{"id": "env_home", "name": "Home", "kind": "environment", "files": ["assets/HOME_SPEC.md", "assets/HOME.png"]}],
+                    "wardrobe": [{"id": "w_ada", "name": "Ada outfit", "kind": "wardrobe", "files": ["assets/ADA_SPEC.md"]}],
+                    "props": [{"id": "prop_bell", "name": "Bell", "kind": "prop", "files": ["assets/BELL_SPEC.md"]}],
+                    "references": [{"id": "ref_notes", "name": "Notes", "kind": "style", "files": ["docs/notes.pdf"]}]},
+         "choreography": [],
+         "shots": [{"id": "SH_1", "song_section": "Intro", "environment_id": "env_home", "character_ids": ["char_ada", "char_ben"],
+                    "wardrobe_ids": ["w_ada"], "prop_ids": ["prop_bell"], "reference_assets": ["char_ada", "char_ben", "prop_bell", "env_home"],
+                    "action": "They meet", "expression": "wary, then amused", "scene": "Home dressed for the party"}],
+         "continuity": {}, "qa": {"readiness": "NOT READY"}}
+    (pk / "manifest.json").write_text(json.dumps(m))
+    return str(pk)
+
+
+def test_written_specs_and_documents_are_never_sent_as_images(tmp_path):
+    d = _project(tmp_path)
+    PI.apply(d, _package_with_specs(tmp_path))
+    plan = json.load(open(os.path.join(d, "production.json")))
+    project = json.load(open(os.path.join(d, "project.json")))
+    shot = plan["scenes"][0]["shots"][0]
+    refs = library.reference_files(d, project, shot, 1)
+    names = sorted(os.path.basename(r["path"]) for r in refs)
+    assert names == ["CAST_MASTER.png", "HOME.png"]                                       # no .md spec, no .pdf, nothing but pictures
+    assert all(r["media"] == "image" for r in refs)
+    assert library.media_kind("x.md") == "document" and library.media_kind("x.pdf") == "document" and library.media_kind("x.json") == "document"
+    assert library.media_kind("a.PNG") == "image" and library.media_kind("a.svg") == "image" and library.media_kind("a.mp4") == "video"
+    kept = [f for it in project["library"]["items"] for f in it["files"] if f.endswith(".md")]
+    assert kept                                                                            # the specs stay in the project; they just aren't references
+
+
+def test_one_shared_picture_is_sent_once_and_names_everyone_in_it(tmp_path):
+    d = _project(tmp_path)
+    PI.apply(d, _package_with_specs(tmp_path))
+    plan = json.load(open(os.path.join(d, "production.json")))
+    project = json.load(open(os.path.join(d, "project.json")))
+    refs = library.reference_files(d, project, plan["scenes"][0]["shots"][0], 1)
+    cast = [r for r in refs if r["path"].endswith("CAST_MASTER.png")]
+    assert len(cast) == 1 and cast[0]["label"].startswith("reference for Ada, Ben (face, expressions, full-body turnaround)")
+
+
+def test_assets_with_no_picture_are_reported_before_and_after_import(tmp_path):
+    pk = _package_with_specs(tmp_path)
+    missing = {x["name"] for x in PI.inspect(pk)["without_images"]}
+    assert missing == {"Ada outfit", "Bell"}                                                # characters share the lineup; outfit and prop have words only
+    d = _project(tmp_path)
+    assert {x["name"] for x in PI.apply(d, pk)["without_images"]} == missing
+
+
+def test_expression_and_the_set_variant_reach_the_shot(tmp_path):
+    d = _project(tmp_path)
+    PI.apply(d, _package_with_specs(tmp_path))
+    shot = json.load(open(os.path.join(d, "production.json")))["scenes"][0]["shots"][0]
+    assert shot["expression"] == "wary, then amused" and shot["environment"].endswith("(Home dressed for the party)")
+    from pulseframe_analysis import render as R
+    lines = R.compile_request(R._with_movement(d, shot), None, {"scenes": []}, json.load(open(os.path.join(d, "project.json"))),
+                              {"roles": {"prompt": "prompt"}, "inputs": [{"name": "prompt", "type": "string", "required": True}], "model": "m", "title": "m"}, [])["prompt"]
+    assert "wary, then amused" in lines
+
+
+def test_the_packages_lyrics_travel_with_it_so_cues_can_be_placed(tmp_path):
+    pk = _package_with_specs(tmp_path)
+    m = json.load(open(os.path.join(pk, "manifest.json")))
+    os.makedirs(os.path.join(pk, "sources"))
+    open(os.path.join(pk, "sources", "lyrics.txt"), "w", encoding="utf-8").write("[Verse 1]\nWe ride the night\nStars fall down\n")
+    open(os.path.join(pk, "sources", "lyrics.pdf"), "wb").write(b"%PDF-1.4")
+    m["song"]["lyrics_file"] = "sources/lyrics.txt"
+    m["shots"][0]["lyric_cue"] = "We ride the night"
+    json.dump(m, open(os.path.join(pk, "manifest.json"), "w"))
+    info = PI.inspect(pk)
+    assert info["lyrics_text"].startswith("[Verse 1]") and "Stars fall down" in info["lyrics_text"] and info["shots_with_cues"] == 1
+    open(os.path.join(pk, "sources", "lyrics.txt"), "w", encoding="utf-8").write("**Style:** Afrobeat" + chr(10) * 2 + "[Verse 1]" + chr(10) + "We **ride** the night" + chr(10))
+    cleaned = PI.inspect(pk)["lyrics_text"]
+    assert "Style" not in cleaned and "**" not in cleaned and "We ride the night" in cleaned      # a plugin's markdown is not lyrics
+    m["song"]["lyrics_file"] = "sources/lyrics.pdf"                                     # a PDF is not read as text
+    json.dump(m, open(os.path.join(pk, "manifest.json"), "w"))
+    assert PI.inspect(pk)["lyrics_text"] == ""

@@ -115,6 +115,10 @@ def _client():
     return client()
 
 
+# A plan that came from somewhere else (a Producer package) may not carry every field a script-made shot has.
+SHOT_DEFAULTS = {"source_shots": [], "beats": [], "framing": "", "camera_moves": [], "performers": [], "lyrics": [], "sync_accents": [], "flags": []}
+
+
 def scene_brief(plan: dict, scene: dict, song_map: dict) -> str:
     lyric_idx = scene.get("sung_lines", [])
     return json.dumps({
@@ -126,8 +130,8 @@ def scene_brief(plan: dict, scene: dict, song_map: dict) -> str:
         "song_sections_in_scene": [s for s in song_map["sections"]
                                    if s["start"] < scene["end"] and s["end"] > scene["start"]],
         "lyrics_in_scene": [song_map["lyrics"][i] for i in lyric_idx],
-        "planned_shots": [{k: sh[k] for k in ("id", "source_shots", "beats", "framing", "camera_moves",
-                                              "performers", "start", "end", "lyrics", "sync_accents", "flags")}
+        "planned_shots": [{k: sh.get(k, SHOT_DEFAULTS.get(k)) for k in ("id", "source_shots", "beats", "framing", "camera_moves",
+                                                                       "performers", "start", "end", "lyrics", "sync_accents", "flags")}
                           for sh in scene["shots"]],
     }, ensure_ascii=False)
 

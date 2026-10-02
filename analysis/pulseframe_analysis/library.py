@@ -23,7 +23,7 @@ import uuid
 KINDS = ["character", "set", "prop", "wardrobe", "lighting", "style", "video", "audio"]
 # order references are sent in when a model takes fewer than we have
 PRIORITY = {"character": 0, "wardrobe": 1, "set": 2, "prop": 3, "lighting": 4, "style": 5, "video": 6, "audio": 7}
-IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
+IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif", ".jfif", ".ico", ".svg")
 VIDEO_EXT = (".mp4", ".mov", ".webm", ".mkv", ".m4v")
 AUDIO_EXT = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg")
 ACTIVE = ("queued", "submitting", "submitted")
@@ -58,8 +58,9 @@ def _write(path: str, data) -> None:
 
 
 def media_kind(path: str) -> str:
+    """image, video or audio; anything else (a written spec, a PDF, a JSON file) is a "document" and is never sent as a reference."""
     e = os.path.splitext(path)[1].lower()
-    return "video" if e in VIDEO_EXT else "audio" if e in AUDIO_EXT else "image"
+    return "video" if e in VIDEO_EXT else "audio" if e in AUDIO_EXT else "image" if e in IMAGE_EXT else "document"
 
 
 # ---------------------------------------------------------------- library
@@ -189,7 +190,7 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None)
     sync_legacy(project, lib)
     _mark_sheets(lib)
     shot = shot or {"id": "", "performers": []}
-    out = []
+    out, seen = [], {}
     for it in shot_items(lib, shot, scene_number if scene_number is not None else shot.get("scene")):
         label = LABELS.get(it["kind"], "{name}").format(name=it["name"])
         if it.get("sheet"):
@@ -199,8 +200,17 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None)
             label += f" — {it['notes'][:120]}"
         for f in it.get("files") or []:
             path = os.path.join(d, f)
-            if os.path.exists(path):
-                out.append({"label": label, "path": path, "kind": it["kind"], "media": media_kind(f), "sheet": bool(it.get("sheet"))})
+            if not (os.path.exists(path) and media_kind(f) != "document"):
+                continue
+            at = seen.get(os.path.normcase(path))
+            if at is not None:      # one picture shared by several people (a cast lineup): send it once, naming everyone it is for
+                first = out[at]
+                if first["kind"] == "character" and it["kind"] == "character" and not first.get("sheet") and it["name"] not in first["names"]:
+                    first["names"].append(it["name"])
+                    first["label"] = LABELS["character"].format(name=", ".join(first["names"])) + first["label"][len(LABELS["character"].format(name=", ".join(first["names"][:-1]))):]
+                continue
+            seen[os.path.normcase(path)] = len(out)
+            out.append({"label": label, "path": path, "kind": it["kind"], "media": media_kind(f), "sheet": bool(it.get("sheet")), "names": [it["name"]]})
     return out
 
 

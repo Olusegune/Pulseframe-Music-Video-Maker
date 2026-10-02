@@ -107,6 +107,49 @@ def resolve(root: str, manifest_path: str, rel: str | None) -> str | None:
     return None
 
 
+VISUAL_KINDS = ("character", "wardrobe", "prop", "environment")
+
+
+def without_images(m: dict) -> list[dict]:
+    """Characters, outfits, props and places that have no picture in the package (only written specs): they reach the prompts as
+    words, but a model has nothing to look at for them until an image is added."""
+    from .library import media_kind
+    allit = {it.get("id"): it for g in KIND for it in (m.get("assets") or {}).get(g) or []}
+    out = []
+    for group, kind in KIND.items():
+        for it in (m.get("assets") or {}).get(group) or []:
+            if (it.get("kind") or kind) not in VISUAL_KINDS or any(media_kind(f) == "image" for f in it.get("files") or []):
+                continue
+            owner = allit.get(it.get("owner_character_id"))
+            if kind == "wardrobe" and owner and any(media_kind(f) == "image" for f in owner.get("files") or []) \
+                    and set(it.get("files") or []) <= set(owner.get("files") or []):
+                continue          # the outfit is drawn on its owner's sheet (the same spec describes both)
+            out.append({"name": it.get("name") or it.get("id"), "kind": it.get("kind") or kind})
+    return out
+
+
+MAX_LYRICS = 100_000
+
+
+def package_lyrics(root: str, mpath: str, m: dict) -> str:
+    """The lyrics text a package carries (song.lyrics_file, else a "lyrics" reference), so the song can be aligned to them: a shot's
+    lyric cue is placed by finding that line in the analysed lyrics. Plain text only; a PDF is not read."""
+    song = m.get("song") or {}
+    refs = [song.get("lyrics_file")] + [f for it in (m.get("assets") or {}).get("references") or []
+                                        if it.get("kind") == "lyrics" for f in it.get("files") or []]
+    for rel in refs:
+        p = resolve(root, mpath, rel) if rel else None
+        if p and p.lower().endswith((".txt", ".md")) and os.path.getsize(p) <= MAX_LYRICS:
+            try:
+                text = open(p, encoding="utf-8-sig").read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            # markdown a plugin may add: a "**Style:** ..." line is not a lyric, and **bold** marks are not words
+            lines = [re.sub(r"\*\*|__", "", ln) for ln in text.splitlines() if not re.match(r"^\s*\*\*[^*]+:\*\*", ln)]
+            return "\n".join(lines).strip() + "\n"
+    return ""
+
+
 def inspect(path: str) -> dict:
     """What a package contains and what is missing, without changing anything."""
     root, mpath, m = open_package(path)
@@ -126,7 +169,9 @@ def inspect(path: str) -> dict:
     return {"title": (m.get("project") or {}).get("title") or "Imported production", "schema_version": m.get("schema_version"),
             "counts": {g: len(a.get(g) or []) for g in KIND} | {"choreography": len(m.get("choreography") or []),
                                                               "shots": len(m.get("shots") or [])},
-            "files": files, "missing": missing, "song_file": song_file, "song_known": bool(song_file),
+            "files": files, "missing": missing, "without_images": without_images(m), "song_file": song_file, "song_known": bool(song_file),
+            "lyrics_text": package_lyrics(root, mpath, m),
+            "shots_with_cues": sum(1 for x in m.get("shots") or [] if x.get("lyric_cue")),
             "readiness": (m.get("qa") or {}).get("readiness"), "qa_report": (m.get("qa") or {}).get("report"),
             "manifest": mpath}
 
@@ -159,7 +204,7 @@ def apply(d: str, path: str) -> dict:
     """Bring a package into project `d`. Safe to run again: items are updated by their plugin id, not duplicated."""
     from . import library
     root, mpath, m = open_package(path)
-    report = {"at": int(time.time()), "package": os.path.basename(path), "missing_files": [], "unknown_refs": [],
+    report = {"at": int(time.time()), "package": os.path.basename(path), "missing_files": [], "unknown_refs": [], "without_images": without_images(m),
               "untimed_shots": [], "readiness": (m.get("qa") or {}).get("readiness"), "qa_report": (m.get("qa") or {}).get("report"),
               "imported": {}}
     # keep the manifest with the project (the plan step and later re-imports read it)
@@ -187,6 +232,7 @@ def apply(d: str, path: str) -> dict:
             item = by_ext.get(it["id"]) or {"id": f"pf_{re.sub(r'[^a-z0-9]+', '_', it['id'].lower())}"[:40]}
             item.update({"kind": k, "name": it.get("name") or it["id"], "files": files or item.get("files") or [], "notes": notes,
                          "external_id": it["id"], "canonical": bool(it.get("canonical")), "locked_rules": locked,
+                         "owner": it.get("owner_character_id") or "",
                          "flexible_rules": flexible})
             if item not in lib["items"]:
                 lib["items"].append(item)
@@ -404,10 +450,13 @@ def plan(d: str) -> dict:
                 "description": sh.get("action") or "", "beats": [sh["action"]] if sh.get("action") else [],
                 "framing": sh.get("framing") or "", "camera_moves": [], "camera_movement": sh.get("camera") or "",
                 "performers": names, "performance": sh.get("performance") or "", "lighting": sh.get("lighting") or "",
-                "environment": ((env or {}).get("name", "") + (". " + env["notes"] if (env or {}).get("notes") else "")).strip(". "),
+                "environment": ((env or {}).get("name", "") + (". " + env["notes"] if (env or {}).get("notes") else "")).strip(". ")
+                               + (f" ({sh['scene']})" if sh.get("scene") and env else ""),
+                "expression": sh.get("expression") or "",
                 "wardrobe": "; ".join(w["name"] + (f" ({w['notes']})" if w.get("notes") else "") for w in wardrobe),
                 "movement": "; ".join(moves), "continuity_notes": sh.get("continuity_notes") or [],
                 "start": a, "end": b, "section": sh.get("song_section") or "", "lyrics": [sh["lyric_cue"]] if sh.get("lyric_cue") else [],
+                "sync_accents": [round(float(x), 3) for x in sm.get("accents") or [] if a <= x < b],
                 "timing": "from the package" if isinstance(sh.get("start_seconds"), (int, float)) else
                           "lyric cue" if sh.get("lyric_cue") else "song section" if sh.get("song_section") else "estimated",
                 "renderer": "auto", "state": "planned", "flags": [] if sh.get("action") else ["no action described"]}

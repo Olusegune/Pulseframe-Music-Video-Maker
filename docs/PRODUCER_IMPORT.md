@@ -1,5 +1,7 @@
 # Importing a PULSEFRAME Producer package
 
+**Writing a package?** The complete instructions for the plugin (what to include, what PULSEFRAME ignores, and a checklist) are in [PRODUCER_PLUGIN_INSTRUCTIONS.md](PRODUCER_PLUGIN_INSTRUCTIONS.md).
+
 **Where:** Home → **Import production package**. It accepts a ZIP, a folder, or a manifest JSON (schema 1.0).
 
 **The flow:** choose the package → review what's in it and what's missing → choose the song (if the package doesn't include one) → Import. The project is created, the song is analysed, and the shots are placed on it. From there it's the usual Studio workflow; nothing is rendered or billed.
@@ -13,7 +15,10 @@
 | choreography with any other classification (for example "acting only, restrained") | The character's acting profile, plus acting notes |
 | `project.aspect_ratio` / `visual_style` | The project's frame / look notes |
 | shots | The shot plan. Each shot is placed by its own times, else its lyric cue, else its song section, cut on the beat. Shots with none of these share the time between their neighbours and are listed. The plugin id is kept as `external_id`. |
+| `song.lyrics_file` (plain text) | The project's lyrics, so the song is aligned to them and shots can be placed by their `lyric_cue`. A `**Style:**` line and `**bold**` marks are removed. |
 | `qa`, missing files, unknown ids | Production Supervisor ("production package") |
+
+**Only pictures, video and audio are sent to a model as references.** Written specs (`.md`, `.txt`), PDFs and JSON listed in an asset's `files` are kept in the project but never sent. The same picture shared by several characters is sent once. Characters, outfits, props and places with no picture are listed in the import review ("written specs only").
 
 **File paths** are resolved relative to the manifest, then to each folder above it up to the package root, then by file name. The plugin's own Type 7 example writes its paths from the skill folder, and they resolve.
 

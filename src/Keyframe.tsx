@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type Job, type KeyStatus, type Shot } from "./api";
 import { useRouting } from "./Routing";
+import { ModelPicker } from "./ModelPicker";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, PROVIDER_NAME } from "./Render";
 import * as I from "./icons";
 
@@ -59,8 +60,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
                 {PROVIDER_NAME[p]}{!keys[p] && <span className="dim"> · no key</span>}</button>
             ))}
           </div>
-          <input className="text-input" list="image-models" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Image model" />
-          <datalist id="image-models">{catalog.map((c) => <option key={c.model} value={c.model}>{c.title}</option>)}</datalist>
+          <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" />
           <div className="hint-row">{catalog.length ? `${catalog.length} image models` : "Loading models…"}</div>
         </>
       )}

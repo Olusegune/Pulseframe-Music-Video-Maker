@@ -149,6 +149,8 @@ export const api = {
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
   comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
   overnight: <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) => invoke<T>("overnight", { dir, action, confirmed }),
+  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status", data: Record<string, unknown> = {}) =>
+    invoke<T>("refgen", { dir, action, data }),
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
   lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),
@@ -273,6 +275,10 @@ export type ShowItem = { id: string; kind: "number" | "scene" | "intermission"; 
   state: string; duration: number; shots: number; rendered: number; analysed: boolean; cost: { usd: number; kie_credits: number };
   lines: number; has_audio: boolean; problems: string[]; song_pending: boolean;
   seconds?: number; subtitle?: string; ambience?: { file: string; volume_db: number } };
+export type RefCandidate = { id: string; name: string; kind: string; reason: string; prompt: string; prompt_from: string; refs: { path: string; label: string }[] };
+export type RefJob = { id: string; asset_id: string; asset_name: string; asset_kind: string; state: string; output: string | null; error: string | null;
+  model: string; provider: string; cost: number | null; cost_unit: string | null; used?: boolean };
+export type RefGenStatus = { candidates: RefCandidate[]; jobs: RefJob[] };
 export type ScriptPlan = { title: string; format?: string; characters: string[]; warnings: string[];
   totals: { acts: number; numbers: number; scenes: number; lines: number; songs_matched: number; songs_missing: number };
   acts: { name: string; items: { kind: "number" | "scene"; title: string; lines?: unknown[]; song?: string | null }[] }[] };

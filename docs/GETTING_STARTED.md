@@ -251,6 +251,20 @@ Missing files, unknown references and the package's own readiness verdict appear
 
 ---
 
+### Pictures the package only described
+
+A package may list characters, outfits, props and places that have a written spec but no picture, or characters who appear only in a group lineup. The import review says so ("N of M … have no picture"). A model then has nothing to look at for them, and they come out different in every shot.
+
+Open the **Reference library** and click **Make missing pictures…**:
+
+1. PULSEFRAME lists what is missing: people with no picture of their own (or only a group picture), props, and places. Outfits already drawn on their owner's sheet are not listed. Untick any you don't want.
+2. Choose the provider and image model (GPT Image models are first in the list on Kie.ai). Each picture is made from the prompt the package wrote for it in its spec (the "VISUAL GENERATION PROMPT" or "PROMPT" section), or, if there is none, from the item's name, rules and notes, in the project's look. A character is shown the group picture only to match the face, hair and outfit.
+3. The **price** is shown before anything is sent (Kie.ai at what the model cost before, fal.ai from its price list). Press **Make N pictures…** and confirm. Up to 40 at a time. Local First mode and the project's budget are respected.
+4. Results appear as they finish. **Nothing replaces a reference until you press Use this** (or **Use all**). A used picture becomes the item's reference; its written specs stay, and a group picture it only shared is replaced for that item alone. **Discard** drops one. Pictures stay in the project's `generations` folder.
+5. A file that isn't a real picture is rejected and never offered. A failed request that wasn't sent costs nothing; one that may have been billed says so.
+
+Review each result before using it: the generated picture is a design to approve, not a guarantee.
+
 ## 16. The Supervisor
 
 The Supervisor collects everything that needs your attention: review findings, lip-sync checks, changed keyframes, render failures and package issues. Handle items one at a time or as a batch (accept, ignore, re-render). **Recheck** asks the provider again about a job that looked failed; often it had actually finished and nothing is re-charged.

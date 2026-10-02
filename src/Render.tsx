@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type Job, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { useRouting } from "./Routing";
+import { ModelPicker } from "./ModelPicker";
 import * as I from "./icons";
 import { needsAttention } from "./Review";
 import { MediaInput, mediaKind } from "./Media";
@@ -126,9 +127,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
             ))}
           </div>
           <label className="mini-label" htmlFor="model">Model</label>
-          <input id="model" className="text-input" list="model-list" value={model}
-                 onChange={(e) => setModel(e.target.value)} onBlur={(e) => { if (!e.target.value) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }} />
-          <datalist id="model-list">{catalog.map((c) => <option key={c.model} value={c.model}>{c.title}</option>)}</datalist>
+          <ModelPicker id="model" catalog={catalog} value={model} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
+                       onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }} />
           <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
             : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
           {keyframeRef && <div className="lip-note" style={{ color: "var(--signal-bright)", background: "var(--signal-wash)" }}>

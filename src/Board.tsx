@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { RefGenSheet } from "./RefGen";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errorText, fmtTime, type Board, type BoardShot, type Job, type Library, type RefItem, type RefKind, type ShotStatus, type Version } from "./api";
@@ -272,6 +273,7 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged }: {
   const [draft, setDraft] = useState<{ kind: RefKind; name: string; files: string[]; notes: string; id?: string } | null>(null);
   const [err, setErr] = useState("");
   const [over, setOver] = useState(false);
+  const [makeOpen, setMakeOpen] = useState(false);
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const load = useCallback(() => api.library<Library>(dir, "library").then(setLib).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); }, [load]);
@@ -329,11 +331,13 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged }: {
     <div className="overlay" onClick={onClose}>
       <div className={`sheet glass library-sheet ${over ? "drop" : ""}`} role="dialog" aria-label="Reference library" onClick={(e) => e.stopPropagation()}>
         <div className="vs-head"><h2>Reference library</h2><div style={{ flex: 1 }} />
+          <button className="btn ghost" onClick={() => setMakeOpen(true)} title="Make pictures for characters, outfits, props and places that have none, from their specs">Make missing pictures…</button>
           <button className="btn" onClick={pick}>Add files…</button>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         <p className="sub">Everything the models should match. Project-wide items reach every shot; turn them on or off per scene here,
           or per shot from the shot viewer. Drop images, clips or audio anywhere on this sheet. When a model takes fewer references than a
           shot has, characters go first, then wardrobe, sets, props, lighting and style.</p>
+        {makeOpen && <RefGenSheet dir={dir} onClose={() => { setMakeOpen(false); load(); }} onChanged={() => { load(); onChanged(); }} />}
         <BibleEditor dir={dir} />
         {draft && <div className="lib-draft">
           <div className="lib-draft-files">{draft.files.map((f) => <span key={f} className="chip num">{f.split("/").pop()}</span>)}</div>

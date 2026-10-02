@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Make missing pictures**: Reference library → *Make missing pictures…* makes the pictures a package only described (people who appear only in a group picture, props and places with none) with an image model such as the GPT Image models on Kie.ai, from the prompt the package wrote in each spec. The price is shown and confirmed first, Local First and the project budget are respected, and nothing replaces a reference until you press *Use this*.
+- **Producer packages import properly**: written specs, PDFs and JSON listed in an asset's files are no longer sent to image models as pictures (this made renders fail with "file type not supported"); a picture shared by several characters is sent once, naming everyone in it; each shot's `expression` and place variant reach the prompt; the package's lyrics file is used (without it, shots placed by lyric cue could not be timed); the import review lists characters, outfits, props and places that have no picture. New: `docs/PRODUCER_PLUGIN_INSTRUCTIONS.md`, complete instructions for the plugin.
+- **References PULSEFRAME can't send are converted or left out instead of failing the render**: simple text-sign SVGs are drawn as PNG; GIF, BMP and TIFF become PNG; anything else is skipped with a note.
+- **Model picker**: models are grouped by family with GPT Image first and quick buttons for the GPT Image models that take reference images (keyframe and Render panels).
+- Direction no longer stops with `KeyError: 'sync_accents'` on an imported Producer plan.
 - **Import script reads screenplays**: a script with `# VERSE / # CHORUS / # SCENE` headings and CHARACTER NAMES above their words is imported without markers. Music sections (consecutive ones merged) become numbers with `[Section]`-tagged lyrics; everything else becomes spoken scenes with their dialogue and setting. A "my music is one recorded song" option puts all the music in one number.
 - Anyone who speaks in a scene is now added to the show's cast when the dialogue is saved, so they can be given a voice and a costume (previously only the script importer did this).
 - Names such as PASTOR'S WIFE are cased correctly (Pastor's Wife).
