@@ -8,7 +8,7 @@ const KIND: Record<string, string> = { character: "Character", wardrobe: "Outfit
 const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: "Check provider" };
 const ACTIVE = ["queued", "submitting", "submitted"];
 
-type Est = { count: number; usd: number | null; kie_credits_est?: number; basis: string; title: string };
+type Est = { count: number; usd: number | null; kie_credits_est?: number; basis: string; title: string; uses?: { model: string; title: string; count: number }[] };
 
 /**
  * Make the pictures a package only described: characters who appear only in a group picture, and outfits, props and places with no
@@ -84,6 +84,8 @@ export function RefGenSheet({ dir, onClose, onChanged }: { dir: string; onClose:
                   {label}{keys && !keys[p as keyof KeyStatus] && <span className="dim"> · no key</span>}</button>))}
             </div>
             <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" />
+            {est?.uses && est.uses.length > 1 && <p className="dim">Props and places have no picture to edit, so they use the text-to-image version:
+              {" "}{est.uses.map((u) => `${u.count} on ${u.title}`).join(", ")}.</p>}
             <div className="lib-group">
               <h4>Missing ({st.candidates.length})</h4>
               {st.candidates.map((c) => (

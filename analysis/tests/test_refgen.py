@@ -196,3 +196,37 @@ def test_the_same_picture_is_not_queued_twice_and_a_discarded_one_is_hidden(wire
     jid = refgen.status(wired)["jobs"][0]["id"]
     refgen.discard(wired, jid)
     assert refgen.status(wired)["jobs"] == []
+
+
+def _model_manifests(provider, model, refresh=False):
+    """An editing model that refuses a request with no input picture, and its text-to-image sibling."""
+    base = {"name": "prompt", "type": "string", "required": True, "items": None, "enum": None, "default": None, "minimum": None, "maximum": None,
+            "max_items": None, "max_length": None, "description": ""}
+    edit_in = {**base, "name": "image_urls", "type": "array", "items": "string", "max_items": 4, "required": True}
+    if model.endswith("-edit") or model.endswith("image-to-image"):
+        return R._finish("kie", model, "Edit " + model, "image-to-image", [base, edit_in])
+    if model in ("g/nano-banana", "gpt/x-text-to-image"):
+        return R._finish("kie", model, "Text " + model, "text-to-image", [base])
+    raise SystemExit(f"Kie model not found: {model}")
+
+
+def test_a_picture_with_nothing_to_edit_uses_the_text_to_image_version(monkeypatch):
+    monkeypatch.setattr(R, "manifest", _model_manifests)
+    assert refgen.effective_model("kie", "g/nano-banana-edit", has_refs=False) == "g/nano-banana"          # a prop: no picture to edit
+    assert refgen.effective_model("kie", "g/nano-banana-edit", has_refs=True) == "g/nano-banana-edit"       # a character: the group picture to match
+    assert refgen.effective_model("kie", "gpt/x-image-to-image", has_refs=False) == "gpt/x-text-to-image"
+    assert refgen.effective_model("kie", "g/nano-banana", has_refs=False) == "g/nano-banana"                # already text-to-image
+    assert refgen.effective_model("kie", "other/model-edit", has_refs=False) == "other/model-edit"          # no sibling: kept, and its own check explains
+
+
+def test_each_picture_is_queued_on_the_model_that_can_make_it_and_priced_that_way(proj, monkeypatch):
+    monkeypatch.setattr(R, "manifest", _model_manifests)
+    monkeypatch.setattr(R, "estimate_payload", lambda *a: {"usd": 0.03, "basis": "test"})
+    monkeypatch.setattr(R, "kie_cost_memory", lambda: {"g/nano-banana-edit": 4})
+    cands = {c["name"]: c for c in refgen.candidates(proj)}
+    est = refgen.estimate(proj, [cands["Solomon"]["id"], cands["Bell"]["id"]], "kie", "g/nano-banana-edit")
+    assert {u["model"]: u["count"] for u in est["uses"]} == {"g/nano-banana-edit": 1, "g/nano-banana": 1}
+    assert est["kie_credits_est"] == 8                                       # the text version is priced like the edit one when it has no history
+    refgen.queue(proj, [cands["Solomon"]["id"], cands["Bell"]["id"]], "kie", "g/nano-banana-edit", confirmed=True)
+    jobs = {j["asset_name"]: j for j in R.Store(proj).jobs if j.get("kind") == "asset"}
+    assert jobs["Solomon"]["model"] == "g/nano-banana-edit" and jobs["Bell"]["model"] == "g/nano-banana"

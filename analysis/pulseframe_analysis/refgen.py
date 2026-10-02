@@ -144,6 +144,34 @@ def candidates(d: str) -> list[dict]:
     return sorted(out, key=lambda c: (order[c["kind"]], c["name"]))
 
 
+def _needs_input_image(man: dict) -> bool:
+    from .render import MEDIA_NAME
+    return any(f.get("required") and MEDIA_NAME.search(f["name"]) for f in man["inputs"])
+
+
+def effective_model(provider: str, model: str, has_refs: bool) -> str:
+    """The model that will really make a picture. An editing model (Nano Banana Edit, GPT Image "image-to-image") refuses a request
+    with no input picture, and a prop or a place has none to give, so those use the same model's text-to-image version when it exists.
+    If it doesn't, the chosen model is kept and its own check explains what is missing before anything is billed."""
+    from .render import manifest
+    man = manifest(provider, model)
+    if has_refs or not _needs_input_image(man):
+        return man["model"]
+    siblings = []
+    if "image-to-image" in model:
+        siblings.append(model.replace("image-to-image", "text-to-image"))
+    if model.endswith(("-edit", "/edit")):
+        siblings.append(model[:-5])
+    for sib in siblings:
+        try:
+            alt = manifest(provider, sib)
+        except (SystemExit, Exception):
+            continue
+        if not _needs_input_image(alt):
+            return alt["model"]
+    return man["model"]
+
+
 def _man_and_aspect(provider: str, model: str, kind: str) -> tuple[dict, str | None]:
     from .render import manifest
     man = manifest(provider, model)
@@ -158,23 +186,38 @@ def estimate(d: str, ids: list[str], provider: str, model: str) -> dict:
     chosen = [cands[i] for i in ids if i in cands]
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
-    man = R.manifest(provider, model)
-    first = chosen[0]
-    payload = {man["roles"].get("prompt", "prompt"): first["prompt"]}
-    try:
-        e = R.estimate_payload(provider, man["model"], man, payload)
-    except Exception:
-        e = {"usd": None, "basis": ""}
-    out = {"count": len(chosen), "provider": provider, "model": man["model"], "title": man["title"],
-           "usd": round(e["usd"] * len(chosen), 2) if e.get("usd") is not None else None, "basis": e.get("basis", "")}
-    if provider == "kie":
-        seen = [float(j["cost"]) for j in R.Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
-        per = sorted(seen)[len(seen) // 2] if seen else R.kie_cost_memory().get(man["model"])
-        if per:
-            out["kie_credits_est"] = round(per * len(chosen))
-            out["basis"] = f"about {round(per)} credits per picture (what {man['model'].split('/')[-1]} cost before)"
-            from .budget import KIE_USD_PER_CREDIT
-            out["usd"] = round(per * len(chosen) * KIE_USD_PER_CREDIT, 2)
+    asked = R.manifest(provider, model)
+    used: dict[str, int] = {}
+    for c in chosen:                                     # a picture with nothing to look at uses the text-to-image version of the model
+        m = effective_model(provider, asked["model"], bool(c["refs"]))
+        used[m] = used.get(m, 0) + 1
+    usd, known, credits, basis = 0.0, True, 0.0, ""
+    for m, n in used.items():
+        man = R.manifest(provider, m)
+        payload = {man["roles"].get("prompt", "prompt"): chosen[0]["prompt"]}
+        try:
+            e = R.estimate_payload(provider, man["model"], man, payload)
+        except Exception:
+            e = {"usd": None, "basis": ""}
+        basis = basis or e.get("basis", "")
+        if provider == "kie":                            # Kie publishes no price: what this model cost before, else what the edit version did
+            seen = [float(j["cost"]) for j in R.Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
+            per = sorted(seen)[len(seen) // 2] if seen else (R.kie_cost_memory().get(man["model"]) or R.kie_cost_memory().get(asked["model"]))
+            if per:
+                from .budget import KIE_USD_PER_CREDIT
+                credits += per * n
+                usd += per * n * KIE_USD_PER_CREDIT
+                basis = f"about {round(per)} credits per picture (what {man['model'].split('/')[-1]} cost before)"
+                continue
+        if e.get("usd") is None:
+            known = False
+        else:
+            usd += e["usd"] * n
+    out = {"count": len(chosen), "provider": provider, "model": asked["model"], "title": asked["title"],
+           "usd": round(usd, 2) if known else None, "basis": basis,
+           "uses": [{"model": m, "title": R.manifest(provider, m)["title"], "count": n} for m, n in used.items()]}
+    if credits:
+        out["kie_credits_est"] = round(credits)
     return out
 
 
@@ -213,9 +256,10 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
     for c in chosen:
         if any(j.get("kind") == "asset" and j.get("asset_id") == c["id"] and j["state"] in R.ACTIVE for j in store.jobs):
             continue                                                       # never double-queue the same picture
-        _, aspect = _man_and_aspect(provider, model, c["kind"])
+        job_model = effective_model(provider, est["model"], bool(c["refs"]))
+        _, aspect = _man_and_aspect(provider, job_model, c["kind"])
         job = {"id": uuid.uuid4().hex[:12], "shot_id": f"asset:{c['id']}", "plan": "asset", "source_shots": [], "shot_start": 0, "shot_end": 0,
-               "provider": provider, "model": est["model"], "kind": "asset", "asset_id": c["id"], "asset_kind": c["kind"], "asset_name": c["name"],
+               "provider": provider, "model": job_model, "kind": "asset", "asset_id": c["id"], "asset_kind": c["kind"], "asset_name": c["name"],
                "asset_prompt": c["prompt"], "asset_refs": c["refs"], "asset_aspect": aspect, "overrides": {}, "fix_notes": [], "look": None,
                "state": "queued", "provider_job_id": None, "attempts": 0, "created": int(time.time()), "updated": int(time.time()),
                "output": None, "error": None, "cost": None}
