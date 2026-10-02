@@ -4,6 +4,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, fmtTime, type ScriptPlan, type ShowItem, type ShowStatus } from "./api";
 import { LibrarySheet } from "./Board";
 import { DialogueEditor, VoicesSheet } from "./Dialogue";
+import { AmbienceSheet, BudgetSheet, CardSheet, useShowOvernight } from "./ShowExtras";
 import * as I from "./icons";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg"];
@@ -24,6 +25,10 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
   const [progress, setProgress] = useState("");
   const [script, setScript] = useState<null | { file: string; songs?: string; plan?: ScriptPlan; err?: string }>(null);
   const [costumeAct, setCostumeAct] = useState<number | null>(null);
+  const [card, setCard] = useState<null | { act: number; item?: ShowItem }>(null);
+  const [ambience, setAmbience] = useState<ShowItem | null>(null);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [subs, setSubs] = useState(true);
 
   const load = useCallback(async () => { setSt(await api.show("status", dir)); }, [dir]);
   useEffect(() => { load().catch((e) => setErr(errorText(e))); }, [load]);
@@ -75,10 +80,13 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
     if (typeof f === "string") await act("attach", () => api.show("attach_song", dir, { item: it.id, song: f }));
   };
   const exportShow = (actIndex?: number) => act("export", async () => {
-    const r = await api.show<{ path: string; items: number; duration: number }>("export", dir, actIndex === undefined ? {} : { act: actIndex });
-    setNote(`Exported ${r.items} items (${mins(r.duration)}).`);
+    const r = await api.show<{ path: string; items: number; duration: number; subtitles?: string | null; chapters?: string | null; cues?: number; embedded?: boolean; embed_error?: string }>(
+      "export", dir, { ...(actIndex === undefined ? {} : { act: actIndex }), subtitles: subs, chapters: subs });
+    setNote(`Exported ${r.items} items (${mins(r.duration)}).` + (r.subtitles || r.chapters
+      ? ` Also wrote ${[r.subtitles && `subtitles (${r.cues} lines)`, r.chapters && "chapters"].filter(Boolean).join(" and ")}${r.embedded ? ", built into the film" : r.embed_error ? ` (could not build them into the film: ${r.embed_error})` : ""}.` : ""));
     await revealItemInDir(r.path).catch(() => {});
   });
+  const overnight = useShowOvernight(dir, st ? st.acts.flatMap((a) => a.items) : [], load, () => exportShow(), setNote);
 
   if (!st) return <div className="show-page"><p className="dim">{err || "Opening the show…"}</p></div>;
   const all = st.acts.flatMap((a) => a.items);
@@ -97,7 +105,14 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
           <button className="btn ghost" disabled={!!busy} onClick={chooseScript} title="Build acts, numbers and scenes from a script">Import script…</button>
           <button className="btn ghost" onClick={() => setCastOpen(true)} title="Characters, places and props shared by every number and scene">Cast &amp; Bible</button>
           <button className="btn ghost" onClick={() => setVoicesOpen(true)}>Voices{noVoice.length ? ` (${noVoice.length} to cast)` : ""}</button>
-          <button className="btn primary" disabled={!!busy || !all.length} onClick={() => exportShow()}>{busy === "export" ? "Exporting…" : "Export the show"}</button>
+          <button className={`btn ghost${st.budget.over ? " over" : st.budget.near ? " near" : ""}`} onClick={() => setBudgetOpen(true)}
+                  title="Spending so far across the whole show, and the cap">{st.budget.cap_usd ? `$${st.budget.spent_usd.toFixed(0)} of $${st.budget.cap_usd.toFixed(0)}` : `$${st.budget.spent_usd.toFixed(2)} spent`}</button>
+          {overnight.night
+            ? <button className="btn ghost" onClick={overnight.halt} title={overnight.night.msg}>Stop overnight · {overnight.night.msg}</button>
+            : <button className="btn ghost" disabled={!!busy || !all.length} onClick={overnight.start} title="Render every directed number and scene on your ComfyUI, one after another, then export the show">Render overnight</button>}
+          <label className="dim" style={{ display: "flex", gap: 6, alignItems: "center" }} title="Write subtitles (spoken lines and lyrics) and chapters next to the film and build them into it">
+            <input type="checkbox" checked={subs} onChange={(e) => setSubs(e.target.checked)} /> Subtitles &amp; chapters</label>
+          <button className="btn primary" disabled={!!busy || !!overnight.night || !all.length} onClick={() => exportShow()}>{busy === "export" ? "Exporting…" : "Export the show"}</button>
         </div>
       </header>
       {(progress || note || err) && <p className={err ? "error-text" : "dim"} role={err ? "alert" : "status"}>{err || progress || note}</p>}
@@ -120,13 +135,14 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
               const needsDialogue = it.kind === "scene" && (!it.has_audio || it.lines === 0);
               return (
                 <li key={it.id} className={`show-item ${it.kind}`}>
-                  <div className="si-kind" aria-hidden>{it.kind === "number" ? "♪" : "”"}</div>
+                  <div className="si-kind" aria-hidden>{it.kind === "number" ? "♪" : it.kind === "scene" ? "”" : "▭"}</div>
                   <div className="si-main">
                     <b>{it.title}</b>
                     <span className="dim num">
-                      {it.kind === "number" ? "Number" : `Spoken scene · ${it.lines} line${it.lines === 1 ? "" : "s"}`}
-                      {it.duration ? ` · ${fmtTime(it.duration)}` : ""}
-                      {it.shots ? ` · ${it.rendered}/${it.shots} shots rendered` : it.analysed ? " · not directed yet" : needsDialogue ? "" : " · not analysed yet"}
+                      {it.kind === "number" ? "Number" : it.kind === "scene" ? `Spoken scene · ${it.lines} line${it.lines === 1 ? "" : "s"}` : `Intermission${it.subtitle ? ` · ${it.subtitle}` : ""}`}
+                      {it.ambience ? " · with sound under it" : ""}
+                      {it.duration ? ` · ${it.kind === "intermission" ? `${Math.round(it.duration)} s` : fmtTime(it.duration)}` : ""}
+                      {it.kind === "intermission" ? "" : it.shots ? ` · ${it.rendered}/${it.shots} shots rendered` : it.analysed ? " · not directed yet" : needsDialogue ? "" : " · not analysed yet"}
                       {it.cost.usd || it.cost.kie_credits ? ` · spent ${it.cost.usd ? `$${it.cost.usd.toFixed(2)}` : ""}${it.cost.usd && it.cost.kie_credits ? " + " : ""}${it.cost.kie_credits ? `${it.cost.kie_credits} credits` : ""}` : ""}
                     </span>
                     {it.problems.length > 0 && <ul className="si-problems">{it.problems.map((x) => <li key={x}>{x}</li>)}</ul>}
@@ -134,9 +150,11 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
                   </div>
                   <div className="si-actions">
                     {it.kind === "scene" && <button className="btn sm" onClick={() => setDialogue(it)}>Dialogue</button>}
+                    {it.kind === "intermission" && <button className="btn sm" onClick={() => setCard({ act: a.index, item: it })}>Card</button>}
+                    {it.kind !== "number" && <button className="btn sm" onClick={() => setAmbience(it)} title="Ambience or music that plays under this item">Sound</button>}
                     {it.song_pending && <button className="btn sm" disabled={!!busy} onClick={() => attachSong(it)}>Attach song…</button>}
-                    <button className="btn sm primary" disabled={needsDialogue || it.song_pending} title={needsDialogue ? "Write and voice the dialogue first" : it.song_pending ? "Attach its song first" : undefined}
-                            onClick={() => onOpenItem(it.path)}>Open</button>
+                    {it.kind !== "intermission" && <button className="btn sm primary" disabled={needsDialogue || it.song_pending} title={needsDialogue ? "Write and voice the dialogue first" : it.song_pending ? "Attach its song first" : undefined}
+                            onClick={() => onOpenItem(it.path)}>Open</button>}
                     <button className="icon-btn" disabled={!!busy || k === 0} aria-label={`Move ${it.title} earlier`} onClick={() => act("move", () => api.show("move", dir, { item: it.id, delta: -1 }))}>↑</button>
                     <button className="icon-btn" disabled={!!busy || k === all.length - 1} aria-label={`Move ${it.title} later`} onClick={() => act("move", () => api.show("move", dir, { item: it.id, delta: 1 }))}>↓</button>
                     {st.acts.length > 1 && <select value={a.index} aria-label={`Act for ${it.title}`} onChange={(e) => act("act", () => api.show("set_act", dir, { item: it.id, act: Number(e.target.value) }))}>
@@ -159,6 +177,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
             <button className="btn ghost sm" disabled={!!busy} onClick={() => chooseSong(a.index)}>+ Song</button>
             <button className="btn ghost sm" disabled={!!busy} onClick={() => setAdding({ kind: "scene", title: "", setting: "", act: a.index })}>+ Spoken scene</button>
             <button className="btn ghost sm" disabled={!!busy} onClick={() => addExisting(a.index)}>+ Existing project…</button>
+            <button className="btn ghost sm" disabled={!!busy} onClick={() => setCard({ act: a.index })}>+ Intermission</button>
           </div>
         </section>
       ))}
@@ -204,6 +223,9 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
       </div>}
       {costumeAct !== null && st.acts[costumeAct] && <CostumeSheet dir={dir} act={st.acts[costumeAct]} characters={Array.from(new Set(st.characters))}
                                                                  onClose={() => { setCostumeAct(null); load(); }} />}
+      {card && <CardSheet dir={dir} act={card.act} item={card.item} onClose={(changed) => { setCard(null); if (changed) load(); }} />}
+      {ambience && <AmbienceSheet dir={dir} item={ambience} onClose={() => { setAmbience(null); load(); }} />}
+      {budgetOpen && <BudgetSheet dir={dir} budget={st.budget} onClose={() => { setBudgetOpen(false); load(); }} />}
       {castOpen && <LibrarySheet dir={st.cast_dir} scenes={[]} onClose={() => { setCastOpen(false); act("sync", () => api.show("sync", dir, {})); }} onChanged={() => {}} />}
       {voicesOpen && <VoicesSheet show={dir} characters={st.characters} onClose={() => { setVoicesOpen(false); load(); }} />}
       {dialogue && <DialogueEditor item={dialogue} characters={st.characters} voices={st.voices}

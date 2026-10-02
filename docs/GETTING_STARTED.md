@@ -269,6 +269,7 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 - **A render looks stuck after closing the app**: reopen the project; PULSEFRAME rechecks jobs that were in progress, and the Supervisor offers **Recheck**.
 - **ComfyUI not found**: make sure it is running, then press **Find ComfyUI** again. ComfyUI Desktop usually uses port 8000 or 8188.
 - **The interface is too large or small**: **Settings → Interface size**.
+- **Subtitles or chapters are missing from the film**: the separate `.srt` and `chapters.txt` files are written next to it; a player may need you to turn the subtitle track on. Numbers only get subtitles if they have lyrics (add them when you add the song, or in the script).
 - **"The show can't be exported yet"**: the message lists every item that is missing its song or its voiced dialogue. Fix those and export again (section 23).
 - **"No SONG or SCENE found"** when importing a script: start each number with `SONG: Title` and each scene with `SCENE: Title` on its own line (section 23).
 - **A voice line failed**: connection problems are retried twice. A message about balance or an API key means the account needs attention; lines already voiced are kept and are not billed again.
@@ -360,6 +361,25 @@ A dropped connection while voicing is retried automatically. A refused key or an
 
 A character can wear something different in each act. In an act's header, click **Costumes**, choose a character, and give them an image and/or a note ("a blue ball gown, hair up"). Every number and scene in that act then uses the costume image in place of the cast image, and the note is added to the character's notes. Other acts and the cast itself are not changed. **Remove** puts the cast look back. Move an item to another act and it takes that act's costumes.
 
+### Intermissions and sound
+
+- **+ Intermission** (in an act's add row) adds a title card between numbers or acts: white text on black that fades in and out, with an optional line under the title ("Please return to your seats") and a length from 2 to 60 seconds. **Card** changes it. It is made when you export, so it costs nothing, and it is joined like any other item (a cut or through black).
+- **Sound** (on a spoken scene or an intermission) puts an audio file under the item: rain, a crowd, an underscore, intermission music. It loops for the item's whole length at the level you choose (-40 to 0 dB; -18 is a gentle bed under dialogue). The scene's own track is not changed. The mix is made when you export. Use an mp3, wav, m4a, flac, aac or ogg file of up to 300 MB. Your original file is copied, never moved.
+
+### Subtitles and chapters
+
+When you export the show, PULSEFRAME also writes, next to the film:
+
+- **Subtitles** (an `.srt` file, also built into the film as a subtitle track): every spoken line of a voiced scene (with the character's name) and every lyric line of a number that has lyrics, at the right time in the whole show.
+- **Chapters** (a `… chapters.txt` list you can paste into a YouTube description, also built into the film): one per number, scene and intermission. In a show with more than one act, the first item of each act is labelled with the act's name.
+
+Untick **Subtitles & chapters** next to **Export the show** to skip both. If building them into the film ever fails, the film is kept as it was and the separate files are still written; the note after the export says so.
+
+### Budget and overnight
+
+- The **budget** chip in the top bar shows what the whole show has cost so far (fal estimates plus Kie credits at their published rate). Click it to set a cap in dollars. The chip turns amber at 80% and red at the cap. After a few shots have been rendered it also gives a rough cost for the shots still to do, at the rate so far. That is a guide: free ComfyUI renders bring it down. The cap does not change how renders in an item ask for confirmation: each still shows its price first.
+- **Render overnight** runs the single-video overnight (section 13) on every directed number and scene in turn, on your ComfyUI, then exports the show. Items that aren't directed yet are skipped and named. If an item's keyframes would cost money (Hybrid mode) you are asked once per item, at the price. It stops when the budget cap is reached, or when you click **Stop overnight**. Leave PULSEFRAME and ComfyUI running; closing PULSEFRAME stops it, and nothing is lost: every finished take is kept and you can start it again.
+
 ### One cast, one world
 
 The cast, Production Bible, look, aspect ratio and routing mode are shared by every item. Changes reach every item when you close **Cast & Bible** (or change the show's settings). Cast images are copied into each item, so an item also works on its own if you open it from Home.
@@ -374,7 +394,7 @@ Shots you haven't rendered yet export as storyboard cards (the export is a draft
 
 ### Export
 
-**Export the show** exports each item with the same preset and joins them into one film in your show's **exports** folder; **Export this act** does one act. Every item is brought to the first item's picture size and frame rate and to the same audio format, so numbers made at different settings still join cleanly. Items made at a different shape are letter-boxed, not stretched.
+**Export the show** exports each item with the same preset and joins them into one film in your show's **exports** folder (with subtitles and chapters, see above); **Export this act** does one act. Every item is brought to the first item's picture size and frame rate and to the same audio format, so numbers made at different settings still join cleanly. Items made at a different shape are letter-boxed, not stretched.
 
 ### Cost
 
@@ -400,7 +420,7 @@ My Musical/
 
 ### Not in this version yet
 
-These are planned (see `docs/MUSICAL_MODE_PLAN.md`) and are not available today: your own recorded dialogue in place of generated voices, native dialogue on video models, underscore and ambience, subtitles and chapter markers, intermissions between acts, and a show-level budget with overnight rendering of the whole show. PULSEFRAME does not make music: you supply the recorded songs.
+These are planned (see `docs/MUSICAL_MODE_PLAN.md`) and are not available today: your own recorded dialogue in place of generated voices, and native dialogue on video models (Veo 3.1, Seedance 2, Kling 3 speaking the lines themselves). PULSEFRAME mutes model audio today, so native dialogue needs changes to rendering and export that must be proven with real renders first. PULSEFRAME does not make music: you supply the recorded songs.
 
 ---
 

@@ -214,7 +214,7 @@ export const api = {
   deleteKey: (provider: string) => invoke<void>("delete_key", { provider }),
   frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image",
                         data: Record<string, unknown> = {}) => invoke<T>("frames", { dir, action, data }),
-  show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" | "attach_song" | "set_costume" | "preview_script" | "import_script" |
+  show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" | "attach_song" | "set_costume" | "preview_script" | "import_script" | "add_intermission" | "set_card" | "set_ambience" | "set_budget" |
                          "rename" | "transition" | "remove" | "settings" | "sync" | "export", target: string | null, data: Record<string, unknown> = {}) =>
     invoke<T>("show", { action, target, data }),
   voices: <T = unknown>(action: "voices" | "set_voice" | "dialogue" | "set_dialogue" | "estimate" | "preview" | "generate", target: string,
@@ -269,12 +269,15 @@ export type Diagnosis = {
     last_fail: { project: string; shot: string; model: string; at: number; error_kind: string; error: string; recovery: string } | null };
 };
 
-export type ShowItem = { id: string; kind: "number" | "scene"; title: string; dir: string; path: string; transition: "cut" | "black" | "flow";
+export type ShowItem = { id: string; kind: "number" | "scene" | "intermission"; title: string; dir: string; path: string; transition: "cut" | "black" | "flow";
   state: string; duration: number; shots: number; rendered: number; analysed: boolean; cost: { usd: number; kie_credits: number };
-  lines: number; has_audio: boolean; problems: string[]; song_pending: boolean };
+  lines: number; has_audio: boolean; problems: string[]; song_pending: boolean;
+  seconds?: number; subtitle?: string; ambience?: { file: string; volume_db: number } };
 export type ScriptPlan = { title: string; characters: string[]; warnings: string[];
   totals: { acts: number; numbers: number; scenes: number; lines: number; songs_matched: number; songs_missing: number };
   acts: { name: string; items: { kind: "number" | "scene"; title: string; lines?: unknown[]; song?: string | null }[] }[] };
 export type ShowStatus = { dir: string; title: string; duration: number; acts: { index: number; name: string; items: ShowItem[]; costumes: Record<string, { file?: string; note?: string }> }[];
   voices: Record<string, { voice_id: string; speed: number; pitch: number; emotion: string | null }>; characters: string[];
-  look?: unknown; aspect_ratio?: string; routing?: unknown; cast_dir: string };
+  look?: unknown; aspect_ratio?: string; routing?: unknown; cast_dir: string;
+  budget: { cap_usd: number | null; spent_usd: number; rate_per_shot: number | null; remaining_shots: number; estimate_remaining_usd: number | null;
+            remaining_usd: number | null; over: boolean; near: boolean; estimate_over: boolean } };

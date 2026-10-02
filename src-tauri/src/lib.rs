@@ -1157,9 +1157,9 @@ fn show_dir(path: &str) -> Result<PathBuf, String> {
 /// projects folder; every other action works on an existing show folder.
 #[tauri::command]
 async fn show(app: AppHandle, action: String, target: Option<String>, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 19] = ["create", "status", "add_number", "add_existing", "add_scene", "move", "set_act", "add_act",
+    const ACTIONS: [&str; 23] = ["create", "status", "add_number", "add_existing", "add_scene", "move", "set_act", "add_act",
                                  "remove_act", "rename", "transition", "remove", "settings", "sync", "export",
-                                 "attach_song", "set_costume", "preview_script", "import_script"];
+                                 "attach_song", "set_costume", "preview_script", "import_script", "add_intermission", "set_card", "set_ambience", "set_budget"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown show action.".into());
     }

@@ -234,6 +234,84 @@ def add_scene(s: str, title: str, setting: str = "", act: int | None = None) -> 
     return {**status(s), "item": item_id, "dir": d}
 
 
+def add_intermission(s: str, title: str, seconds: float = 8.0, subtitle: str = "", act: int | None = None) -> dict:
+    """An intermission: a title card (white on black, fading in and out) between acts or numbers. Music can be put under it
+    with set_ambience. It is made when the show is exported, so it costs nothing."""
+    from .show_finish import MAX_CARD, MIN_CARD
+    data = _show(s)
+    title = " ".join(str(title).split())[:80] or "Intermission"
+    rel = _new_item_dir(s, data, title)
+    d = os.path.join(s, rel)
+    item_id = uuid.uuid4().hex[:8]
+    _write(os.path.join(d, "project.json"), {"schema_version": 1, "title": title, "created": int(time.time()), "state": "intermission",
+                                             "show_item": {"id": item_id, "kind": "intermission"}})
+    data["items"][item_id] = {"kind": "intermission", "title": title, "dir": rel.replace(os.sep, "/"), "transition": "cut",
+                              "seconds": min(MAX_CARD, max(MIN_CARD, float(seconds))), "subtitle": " ".join(str(subtitle).split())[:120]}
+    _place(data, item_id, act)
+    _tidy(data)
+    _save(s, data)
+    return {**status(s), "item": item_id, "dir": d}
+
+
+def set_card(s: str, item_id: str, title: str | None = None, seconds: float | None = None, subtitle: str | None = None) -> dict:
+    """Change an intermission's card: its title, its subtitle or how long it is shown."""
+    from .show_finish import MAX_CARD, MIN_CARD
+    data = _show(s)
+    meta = data["items"].get(item_id)
+    if not meta or meta["kind"] != "intermission":
+        raise SystemExit("That isn't an intermission.")
+    if title is not None:
+        meta["title"] = " ".join(str(title).split())[:80] or "Intermission"
+    if subtitle is not None:
+        meta["subtitle"] = " ".join(str(subtitle).split())[:120]
+    if seconds is not None:
+        meta["seconds"] = min(MAX_CARD, max(MIN_CARD, float(seconds)))
+    _save(s, data)
+    return status(s)
+
+
+def set_ambience(s: str, item_id: str, file: str | None = None, volume_db: float = -18.0, clear: bool = False) -> dict:
+    """Ambience or underscore under a spoken scene or an intermission: an audio file that loops under the item's own sound at a
+    set level. It is mixed in when the show is exported; the item's own track is never changed."""
+    from .show_finish import check_ambience
+    data = _show(s)
+    meta = data["items"].get(item_id)
+    if not meta or meta["kind"] not in ("scene", "intermission"):
+        raise SystemExit("Ambience goes under a spoken scene or an intermission.")
+    if clear:
+        meta.pop("ambience", None)
+    else:
+        cur = dict(meta.get("ambience") or {})
+        db = check_ambience(file, volume_db) if file else min(0.0, max(-40.0, float(volume_db)))
+        if file:
+            d = item_dir(s, data, item_id)
+            os.makedirs(os.path.join(d, "assets"), exist_ok=True)
+            rel = f"assets/ambience-{uuid.uuid4().hex[:6]}{os.path.splitext(file)[1].lower()}"
+            shutil.copy2(file, os.path.join(d, rel))
+            cur["file"] = rel
+        if not cur.get("file"):
+            raise SystemExit("Choose an audio file for the ambience.")
+        cur["volume_db"] = db
+        meta["ambience"] = cur
+    _save(s, data)
+    return status(s)
+
+
+def set_budget(s: str, usd: float | None) -> dict:
+    """A spending cap for the whole show, in US dollars (nothing or 0 removes it). It is a guide on the show screen and the limit
+    the show's overnight render stops at; each item's own renders still ask for confirmation at their price."""
+    data = _show(s)
+    if usd in (None, "", 0):
+        data.pop("budget_usd", None)
+    else:
+        v = float(usd)
+        if not 0 < v <= 1_000_000:
+            raise SystemExit("Enter a budget in dollars, above 0.")
+        data["budget_usd"] = round(v, 2)
+    _save(s, data)
+    return status(s)
+
+
 # ---------------------------------------------------------------- arrange
 
 def move(s: str, item_id: str, delta: int) -> dict:
@@ -442,7 +520,7 @@ def sync(s: str) -> dict:
     act_of = {i: a for a in data["acts"] for i in a["items"]}
     for item_id in _order(data):
         d = item_dir(s, data, item_id)
-        if not os.path.isfile(os.path.join(d, "project.json")):
+        if data["items"][item_id]["kind"] == "intermission" or not os.path.isfile(os.path.join(d, "project.json")):
             continue
         p, lib = library.load(d)
         keep = [i for i in lib["items"] if not str(i.get("id", "")).startswith("show-")]
@@ -533,6 +611,12 @@ def status(s: str) -> dict:
                               "song_pending": False})
                 continue
             p = _read(os.path.join(d, "project.json"), {}) or {}
+            if meta["kind"] == "intermission":
+                total += float(meta.get("seconds") or 0)
+                items.append({"id": item_id, **meta, "path": d, "state": "intermission", "duration": float(meta.get("seconds") or 0), "shots": 0,
+                              "rendered": 0, "analysed": False, "cost": {"usd": 0, "kie_credits": 0}, "lines": 0, "has_audio": True,
+                              "problems": [] if p else ["Its project file is missing. Restore the folder or remove the item."], "song_pending": False})
+                continue
             sm = _read(os.path.join(d, "songmap.json"), {}) or {}
             plan = _read(os.path.join(d, "directed.json")) or _read(os.path.join(d, "production.json")) or {}
             plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
@@ -550,16 +634,23 @@ def status(s: str) -> dict:
                           "lines": len(dlg.get("lines") or []), "has_audio": has_audio, "problems": problems,
                           "song_pending": bool(p.get("song_pending"))})
         acts.append({"index": ai, "name": a["name"], "items": items, "costumes": a.get("costumes") or {}})
+    from .budget import spent as _spent
+    from .show_finish import budget_summary
+    every = [i for a in acts for i in a["items"] if i["kind"] != "intermission" and i["path"]]
+    usd = sum(_spent(i["path"])["total_usd"] for i in every)
+    budget = budget_summary(data.get("budget_usd"), usd, sum(i["rendered"] for i in every), sum(max(0, i["shots"] - i["rendered"]) for i in every))
     cast = _read(os.path.join(s, "cast", "project.json"), {}) or {}
     chars = [i["name"] for i in ((cast.get("library") or {}).get("items") or []) if i.get("kind") == "character"]
     return {"dir": s, "title": data["title"], "acts": acts, "duration": round(total, 1), "voices": data["voices"],
             "characters": chars, "look": data.get("look"), "aspect_ratio": data.get("aspect_ratio"),
-            "routing": data.get("routing"), "cast_dir": os.path.join(s, "cast")}
+            "routing": data.get("routing"), "cast_dir": os.path.join(s, "cast"), "budget": budget}
 
 
-def export(s: str, preset: str = "youtube", act: int | None = None) -> dict:
-    """The whole show (or one act) as one film: each item is exported, then joined with its transitions."""
-    from .export import build, ffmpeg
+def export(s: str, preset: str = "youtube", act: int | None = None, subtitles: bool = True, chapters: bool = True) -> dict:
+    """The whole show (or one act) as one film: each item is exported, then joined with its transitions. Next to the film come
+    subtitles (the spoken lines and the lyrics, also embedded) and chapters (one per number, scene or intermission)."""
+    from . import show_finish as F
+    from .export import FPS, PRESETS, build, ffmpeg
     data = _show(s)
     ids = data["acts"][act]["items"] if act is not None else _order(data)
     ids = [i for i in ids if i in data["items"]]
@@ -576,19 +667,39 @@ def export(s: str, preset: str = "youtube", act: int | None = None) -> dict:
         kind, title = data["items"][item_id]["kind"], data["items"][item_id]["title"]
         if not p:
             blocked.append(f"{title}: its project file is missing.")
+        elif kind == "intermission":
+            continue
         elif not (p.get("song") and os.path.exists(os.path.join(d, p["song"]))):
             blocked.append(f"{title}: " + ("voice the dialogue first." if kind == "scene" else
                                            "attach its song first." if p.get("song_pending") else "the song file is missing."))
     if blocked:
         raise SystemExit("The show can't be exported yet. " + " ".join(blocked))
-    parts = []
+    parts, cues, entries, at = [], [], [], 0.0
+    work = os.path.join(s, "exports", ".work")
+    os.makedirs(work, exist_ok=True)
+    act_of = {i: a["name"] for a in data["acts"] for i in a["items"]}
+    first_in_act = {a["items"][0] for a in data["acts"] if a["items"]}
+    pre = PRESETS[preset]
     for k, item_id in enumerate(ids):
         d = item_dir(s, data, item_id)
-        emit(event="progress", stage=f"exporting {data['items'][item_id]['title']}", progress=round(k / (len(ids) + 1), 3))
+        meta = data["items"][item_id]
+        emit(event="progress", stage=f"exporting {meta['title']}", progress=round(k / (len(ids) + 1), 3))
         try:
-            parts.append((item_id, build(d, preset)["path"]))
+            if meta["kind"] == "intermission":
+                path = F.intermission_clip(os.path.join(work, f"{item_id}.mp4"), meta["title"], meta.get("subtitle", ""), meta.get("seconds", 8), pre["w"], pre["h"], FPS)
+            else:
+                path = build(d, preset)["path"]
         except SystemExit as e:
-            raise SystemExit(f"{data['items'][item_id]['title']}: {e}")
+            raise SystemExit(f"{meta['title']}: {e}")
+        amb = meta.get("ambience")
+        if amb and amb.get("file") and _inside(d, os.path.join(d, amb["file"])) and os.path.exists(os.path.join(d, amb["file"])):
+            path = F.mix_ambience(path, os.path.join(d, amb["file"]), float(amb.get("volume_db", -18)), os.path.join(work, f"{item_id}-amb.mp4"), _duration(path))
+        dur = _duration(path)
+        title = meta["title"] if item_id not in first_in_act or len(data["acts"]) < 2 else f"{act_of[item_id]} \u00b7 {meta['title']}"
+        entries.append((at, title))
+        cues += [(at + a, at + b, text) for a, b, text in F.item_cues(d, meta["kind"])]
+        at += dur
+        parts.append((item_id, path))
     emit(event="progress", stage="joining the show", progress=round(len(ids) / (len(ids) + 1), 3))
     fade = 0.6
     w, h, fps = _video_format(parts[0][1])      # every item is brought to the first item's size and frame rate
@@ -618,7 +729,10 @@ def export(s: str, preset: str = "youtube", act: int | None = None) -> dict:
     r = subprocess.run(cmd, capture_output=True, text=True, creationflags=0x08000000 if sys.platform == "win32" else 0)
     if r.returncode or not os.path.exists(out):
         raise SystemExit("Joining the show failed: " + (r.stderr or "")[-300:])
-    return {"path": out, "items": len(parts), "duration": round(_duration(out), 1)}
+    total = _duration(out)
+    extras = F.add_subtitles_and_chapters(out, entries, cues, total, subtitles, chapters) if (subtitles or chapters) else {}
+    shutil.rmtree(work, ignore_errors=True)
+    return {"path": out, "items": len(parts), "duration": round(total, 1), **extras}
 
 
 def _video_format(path: str) -> tuple[int, int, str]:
@@ -643,7 +757,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-show")
     ap.add_argument("action", choices=["create", "status", "add_number", "add_existing", "add_scene", "move", "set_act", "add_act",
                                        "rename", "transition", "remove", "remove_act", "settings", "sync", "export", "attach_song", "set_costume",
-                                       "preview_script", "import_script"])
+                                       "preview_script", "import_script", "add_intermission", "set_card", "set_ambience", "set_budget"])
     ap.add_argument("target")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -672,6 +786,14 @@ def main(argv: list[str]) -> int:
             res = set_transition(s, x["item"], x["kind"])
         elif a.action == "remove":
             res = remove(s, x["item"])
+        elif a.action == "add_intermission":
+            res = add_intermission(s, x.get("title", "Intermission"), float(x.get("seconds", 8)), x.get("subtitle", ""), x.get("act"))
+        elif a.action == "set_card":
+            res = set_card(s, x["item"], x.get("title"), x.get("seconds"), x.get("subtitle"))
+        elif a.action == "set_ambience":
+            res = set_ambience(s, x["item"], x.get("file"), float(x.get("volume_db", -18)), bool(x.get("clear")))
+        elif a.action == "set_budget":
+            res = set_budget(s, x.get("usd"))
         elif a.action == "attach_song":
             res = attach_song(s, x["item"], x["song"])
         elif a.action == "set_costume":
@@ -689,7 +811,7 @@ def main(argv: list[str]) -> int:
         elif a.action == "sync":
             res = {**sync(s), **status(s)}
         else:
-            res = export(s, x.get("preset", "youtube"), x.get("act"))
+            res = export(s, x.get("preset", "youtube"), x.get("act"), x.get("subtitles", True) is not False, x.get("chapters", True) is not False)
         emit(event="result", data=res)
         return 0
     except SystemExit as e:

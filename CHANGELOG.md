@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Subtitles and chapters (musical mode, phase 4)**: exporting a show also writes an `.srt` (spoken lines and lyrics) and a chapters list, and builds both into the film.
+- **Intermissions**: title cards between acts or numbers, made at export, free.
+- **Ambience and underscore**: an audio file loops under a spoken scene or an intermission at a set level, mixed at export.
+- **Show budget**: a cap for the whole show, spend and a rough estimate of what is left on the show screen.
+- **Render overnight for the whole show**: every directed number and scene in turn on ComfyUI, stopping at the budget, then exports the show. Not yet proven against a real ComfyUI run.
 - **Script to show (musical mode, phase 3)**: **Import script…** turns a text, Markdown or PDF script into acts, numbers and spoken scenes (previewed first, add-only), adds its characters to the cast, and can match recorded songs from a folder by name. Numbers without a song wait for **Attach song…** and can't be opened or exported until they have one.
 - **Costumes per act**: a character's image and note can change for one act, in every number and scene of it, without touching the cast.
 - **Shows are more robust**: the show screen lists what would stop an item from exporting; export checks every item first and names all problems before any work starts; items made at different sizes or frame rates join cleanly; a damaged show file recovers from its last good copy; a show file can no longer point at folders outside the show; empty acts can be removed; a transition on the last item resets to a cut; voicing retries a dropped connection (but never a refused key).
