@@ -1179,7 +1179,7 @@ async fn show(app: AppHandle, action: String, target: Option<String>, data: Valu
 /// the dialogue actions take the scene's folder.
 #[tauri::command]
 async fn voices(app: AppHandle, action: String, target: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 7] = ["voices", "set_voice", "dialogue", "set_dialogue", "estimate", "preview", "generate"];
+    const ACTIONS: [&str; 9] = ["voices", "set_voice", "dialogue", "set_dialogue", "estimate", "preview", "generate", "set_recording", "clear_recording"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown voices action.".into());
     }

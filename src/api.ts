@@ -219,7 +219,7 @@ export const api = {
   show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" | "attach_song" | "set_costume" | "preview_script" | "import_script" | "add_intermission" | "set_card" | "set_ambience" | "set_budget" |
                          "rename" | "transition" | "remove" | "settings" | "sync" | "export", target: string | null, data: Record<string, unknown> = {}) =>
     invoke<T>("show", { action, target, data }),
-  voices: <T = unknown>(action: "voices" | "set_voice" | "dialogue" | "set_dialogue" | "estimate" | "preview" | "generate", target: string,
+  voices: <T = unknown>(action: "voices" | "set_voice" | "dialogue" | "set_dialogue" | "estimate" | "preview" | "generate" | "set_recording" | "clear_recording", target: string,
                         data: Record<string, unknown> = {}) => invoke<T>("voices", { action, target, data }),
   isShow: (path: string) => invoke<boolean>("is_show", { path }),
   backups: <T = unknown>(dir: string, action: "backup" | "backups" | "restore", name: string | null = null) => invoke<T>("backups", { dir, action, name }),

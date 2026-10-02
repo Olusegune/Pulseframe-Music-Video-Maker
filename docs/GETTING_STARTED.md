@@ -380,6 +380,8 @@ PULSEFRAME shows what it found (acts, numbers, scenes, lines, characters and any
 4. The voiced dialogue becomes the scene's audio, loudness-matched from scene to scene. Each line's exact start, end and speaker are recorded, so the director cuts on the lines, puts the speaker on camera, and lip-syncs the right character.
 5. If you change the dialogue afterwards, the scene shows **"The dialogue changed since it was voiced"**. Voice it again so the track matches before you export.
 
+**Your own recordings.** Under any line, **Use my own recording…** replaces the generated voice for that line with an actor's take (wav, mp3, m4a, flac, aac or ogg, up to 100 MB and three minutes; one file per line). It is free, and the character needs no voice for that line. PULSEFRAME copies the file into the scene (your original is never touched), trims the silence at its start and end so the scene's own pauses stay in charge, and brings it to the same loudness as the voiced lines, so a quiet take and a generated line sit together. You can mix: record some lines and voice the rest. **Change…** swaps the take; **Use a generated voice** goes back (the take stays in the scene's `recordings` folder). When every line is recorded the button reads **Put the scene together** and nothing is priced or billed. After changing or removing a recording, put the scene together again before exporting; the scene says so.
+
 A dropped connection while voicing is retried automatically. A refused key or an empty fal balance is not retried; the message says which. Lines already voiced are kept, so you pick up where it stopped without paying twice.
 
 ### Costumes per act
@@ -445,7 +447,7 @@ My Musical/
 
 ### Not in this version yet
 
-These are planned (see `docs/MUSICAL_MODE_PLAN.md`) and are not available today: your own recorded dialogue in place of generated voices, and native dialogue on video models (Veo 3.1, Seedance 2, Kling 3 speaking the lines themselves). PULSEFRAME mutes model audio today, so native dialogue needs changes to rendering and export that must be proven with real renders first. PULSEFRAME does not make music: you supply the recorded songs.
+These are planned (see `docs/MUSICAL_MODE_PLAN.md`) and are not available today: native dialogue on video models (Veo 3.1, Seedance 2, Kling 3 speaking the lines themselves). PULSEFRAME mutes model audio today, so native dialogue needs changes to rendering and export that must be proven with real renders first. PULSEFRAME does not make music: you supply the recorded songs.
 
 ---
 

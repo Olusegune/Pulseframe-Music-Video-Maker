@@ -761,3 +761,4 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .rg-card img, .rg-wait { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: var(--slate); border-radius: 6px; display: grid; place-items: center; }
 .rg-meta { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .rg-actions { display: flex; gap: 6px; }
+.dlg-rec { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; font-size: 12.5px; margin: -2px 0 4px; }

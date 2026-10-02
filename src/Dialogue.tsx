@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type ShowItem, type ShowStatus } from "./api";
 import * as I from "./icons";
 
-type Line = { id?: string; character: string; text: string; emotion: string | null; pause: number };
-type Dlg = { setting: string; lines: Line[]; timings?: { character: string; text: string; start: number; end: number }[]; stale?: boolean };
+type Line = { id?: string; character: string; text: string; emotion: string | null; pause: number; recording?: string; recording_name?: string };
+type Dlg = { setting: string; lines: Line[]; timings?: { character: string; text: string; start: number; end: number; recording?: string | null }[]; stale?: boolean };
 type VoiceInfo = { voices: ShowStatus["voices"]; presets: { id: string; label: string }[]; emotions: string[]; model: string };
 type Est = { lines: number; characters: number; usd: number | null; basis: string };
 
@@ -28,7 +29,8 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
   }, []);
 
   const names = useMemo(() => Array.from(new Set([...characters, ...(d?.lines.map((l) => l.character).filter(Boolean) ?? [])])), [characters, d]);
-  const unvoiced = names.filter((n) => d?.lines.some((l) => l.character === n) && !voices[n]);
+  const unvoiced = names.filter((n) => d?.lines.some((l) => l.character === n && l.text.trim() && !l.recording) && !voices[n]);   // a recorded line needs no voice
+  const allRecorded = !!d && d.lines.length > 0 && d.lines.every((l) => l.recording);
   const edit = (i: number, patch: Partial<Line>) => { setDirty(true); setD((x) => x && { ...x, lines: x.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) }); };
   const moveLine = (i: number, delta: number) => setD((x) => {
     if (!x) return x;
@@ -50,6 +52,23 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
     setBusy(label); setErr("");
     try { await fn(); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); setProgress(""); }
   };
+  const recordLine = (i: number) => run("rec", async () => {
+    if (!d) return;
+    const f = await open({ filters: [{ name: "Your recording of this line", extensions: ["wav", "mp3", "m4a", "flac", "aac", "ogg"] }] });
+    if (typeof f !== "string") return;
+    const saved = await save();                                   // the line needs an id before a recording can be attached
+    const nth = d.lines.slice(0, i).filter((l) => l.text.trim() || l.character.trim()).length;
+    const id = saved?.lines[nth]?.id;
+    if (!id) throw new Error("Write the line's words and character first.");
+    const x = await api.voices<Dlg>("set_recording", item.path, { line: id, file: f });
+    setD({ ...x, lines: x.lines.length ? x.lines : [blank()] });
+  });
+  const clearRecording = (l: Line) => run("rec", async () => {
+    if (!l.id) return;
+    const x = await api.voices<Dlg>("clear_recording", item.path, { line: l.id });
+    setD({ ...x, lines: x.lines.length ? x.lines : [blank()] });
+  });
+  const hearRecording = (l: Line) => { if (l.recording) new Audio(api.mediaUrl(`${item.path}/${l.recording}`)).play().catch(() => {}); };
   const voiceScene = () => run("voice", async () => {
     await save();
     const e = await api.voices<Est>("estimate", item.path);
@@ -92,17 +111,26 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
                 <button className="icon-btn" aria-label="Move line down" disabled={i === d.lines.length - 1} onClick={() => moveLine(i, 1)}>↓</button>
                 <button className="icon-btn" aria-label="Remove line" onClick={() => { setDirty(true); setD({ ...d, lines: d.lines.filter((_, k) => k !== i) }); }}><I.Close size={13} /></button>
               </div>
+              <div className="dlg-rec">
+                {l.recording
+                  ? <><span className="chip">Your recording</span>
+                      <button className="link" onClick={() => hearRecording(l)} title="Play it">▶ {l.recording_name || "recording"}</button>
+                      <button className="link" disabled={!!busy} onClick={() => recordLine(i)}>Change…</button>
+                      <button className="link" disabled={!!busy} onClick={() => clearRecording(l)} title="Go back to a generated voice for this line">Use a generated voice</button></>
+                  : <button className="link" disabled={!!busy || !(l.text.trim() && l.character.trim())} onClick={() => recordLine(i)}
+                            title="Use your own recording of this line (an actor's take) instead of a generated voice. Free.">Use my own recording…</button>}
+              </div>
             </li>))}
         </ol>
         <button className="btn ghost sm" onClick={() => { setDirty(true); setD({ ...d, lines: [...d.lines, blank(d.lines[d.lines.length - 2]?.character ?? names[0] ?? "")] }); }}>+ Line</button>
 
         {unvoiced.length > 0 && <p className="fr-note warn">No voice yet for {unvoiced.join(", ")}. <button className="link" onClick={onVoices}>Cast voices</button></p>}
-        {voiced && <div className="dlg-audio"><audio controls src={audio} /><span className="dim">{d.timings!.length} lines voiced</span></div>}
+        {voiced && <div className="dlg-audio"><audio controls src={audio} /><span className="dim">{d.timings!.length} line{d.timings!.length === 1 ? "" : "s"}{d.timings!.some((t) => t.recording) ? `, ${d.timings!.filter((t) => t.recording).length} from your recordings` : " voiced"}</span></div>}
         {d.stale && d.timings?.length ? <p className="fr-note warn">The lines changed since the scene was voiced: voice it again (unchanged lines are reused for free).</p> : null}
         {(progress || err) && <p className={err ? "error-text" : "dim"} role={err ? "alert" : "status"}>{err || progress}</p>}
         <div className="sheet-actions">
           <button className="btn ghost" disabled={!!busy || !dirty} onClick={() => run("save", save)}>{busy === "save" ? "Saving…" : "Save"}</button>
-          <button className="btn" disabled={!!busy || unvoiced.length > 0} onClick={voiceScene}>{busy === "voice" ? "Voicing…" : voiced ? "Voice again" : "Voice the scene"}</button>
+          <button className="btn" disabled={!!busy || unvoiced.length > 0} onClick={voiceScene}>{busy === "voice" ? (allRecorded ? "Putting it together…" : "Voicing…") : allRecorded ? (voiced ? "Put it together again" : "Put the scene together") : voiced ? "Voice again" : "Voice the scene"}</button>
           <button className="btn primary" disabled={!!busy || !voiced} title={voiced ? "Analyse the scene, then direct and render it like a song" : "Voice the scene first"}
                   onClick={() => onOpen(item.path)}>Open in the Studio</button>
         </div>

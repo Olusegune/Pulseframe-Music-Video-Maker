@@ -5,7 +5,8 @@
 
 Generating a scene: every line is spoken with its character's voice (MiniMax Speech 02 HD on fal by default), the lines
 are joined with their pauses into the scene's song.wav, and the exact start and end of every line, with who speaks it,
-are written down. Song analysis then uses those exact timings (analyze._apply_dialogue) instead of guessing, so shots
+are written down. A line can instead use the user's own recording of it (an actor's take): it is copied into the scene, trimmed of
+silence at its ends, brought to the loudness of the voiced lines, and costs nothing; its character needs no voice. Song analysis then uses those exact timings (analyze._apply_dialogue) instead of guessing, so shots
 are cut on the lines and speaking close-ups get the usual lip-sync pass. Lines already spoken with the same voice and
 text are reused (cached), so editing one line only pays for that line. Nothing is spent without a confirmed price.
 
@@ -35,6 +36,12 @@ EMOTIONS = ("neutral", "happy", "sad", "angry", "fearful", "disgusted", "surpris
 RATE = 44100
 LEAD_IN, TAIL, DEFAULT_PAUSE = 0.6, 1.2, 0.45
 MAX_LINE = 1500
+AUDIO_EXT = (".wav", ".mp3", ".m4a", ".flac", ".aac", ".ogg")
+MAX_RECORDING_BYTES = 100_000_000
+MAX_RECORDING_SECONDS = 180
+EDGE_DB = -40          # silence at the ends of a recording: below this far under its own peak
+EDGE_PAD = 0.08
+DEFAULT_RMS = 0.08     # about -22 dBFS: the level recordings are brought to when no line is voiced
 
 
 def emit(**kw) -> None:
@@ -110,13 +117,95 @@ def set_dialogue(scene: str, x: dict) -> dict:
             raise SystemExit(f"Line {len(lines) + 1} ({who}) has no words.")
         emo = ln.get("emotion") if ln.get("emotion") in EMOTIONS else None
         pause = min(5.0, max(0.0, float(ln.get("pause", DEFAULT_PAUSE) or 0)))
-        lines.append({"id": ln.get("id") or uuid.uuid4().hex[:8], "character": who, "text": text, "emotion": emo, "pause": pause})
+        line = {"id": ln.get("id") or uuid.uuid4().hex[:8], "character": who, "text": text, "emotion": emo, "pause": pause}
+        if ln.get("recording") and _recording_path(scene, ln):          # a recording stays only if its file is in the scene
+            line["recording"] = ln["recording"]
+            line["recording_name"] = str(ln.get("recording_name") or "")[:80]
+        lines.append(line)
     cur["lines"] = lines
     if "setting" in x:
         cur["setting"] = str(x["setting"] or "")[:1500]
     _write(os.path.join(scene, "dialogue.json"), cur)
     _cast_speakers(scene, {ln["character"] for ln in lines})
     return {**cur, "stale": _stale(scene, cur)}
+
+
+def _within(base: str, path: str) -> bool:
+    b, p = os.path.normcase(os.path.realpath(base)), os.path.normcase(os.path.realpath(path))
+    try:
+        return os.path.commonpath([b, p]) == b and p != b
+    except ValueError:
+        return False
+
+
+def _recording_path(scene: str, ln: dict) -> str | None:
+    """The file of a line's own recording, only if it is inside the scene's recordings folder and still there."""
+    rel = ln.get("recording")
+    if not rel:
+        return None
+    path = os.path.join(scene, rel)
+    return path if os.path.isfile(path) and _within(os.path.join(scene, "recordings"), path) else None
+
+
+def set_recording(scene: str, line_id: str, src: str) -> dict:
+    """Use the user's own recording for one line. The file is copied into the scene (the original is never touched) and must be
+    audio that can be read, up to three minutes."""
+    import shutil
+    d = dialogue(scene)
+    ln = next((x for x in d["lines"] if x.get("id") == line_id), None)
+    if not ln:
+        raise SystemExit("Save the line first, then add its recording.")
+    ext = os.path.splitext(src)[1].lower()
+    if ext not in AUDIO_EXT or not os.path.isfile(src):
+        raise SystemExit("Use an audio file (wav, mp3, m4a, flac, aac or ogg).")
+    if os.path.getsize(src) > MAX_RECORDING_BYTES:
+        raise SystemExit("That recording is too large (100 MB at most).")
+    rel = f"recordings/{line_id}-{uuid.uuid4().hex[:6]}{ext}"
+    dest = os.path.join(scene, rel)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copy2(src, dest)
+    try:
+        a = _decode(dest)
+        if len(a) / RATE > MAX_RECORDING_SECONDS:
+            raise SystemExit(f"That recording is longer than {MAX_RECORDING_SECONDS // 60} minutes; use one file per line.")
+        if len(a) == 0 or float(abs(a).max()) < 1e-4:
+            raise SystemExit("That recording is silent.")
+    except BaseException:
+        if os.path.exists(dest):
+            os.remove(dest)
+        raise
+    ln["recording"] = rel
+    ln["recording_name"] = os.path.basename(src)[:80]
+    _write(os.path.join(scene, "dialogue.json"), d)
+    return {**d, "stale": _stale(scene, d)}
+
+
+def clear_recording(scene: str, line_id: str) -> dict:
+    """Go back to the generated voice for this line. The copied recording stays in the scene's recordings folder."""
+    d = dialogue(scene)
+    ln = next((x for x in d["lines"] if x.get("id") == line_id), None)
+    if not ln:
+        raise SystemExit("That line isn't in the scene.")
+    ln.pop("recording", None)
+    ln.pop("recording_name", None)
+    _write(os.path.join(scene, "dialogue.json"), d)
+    return {**d, "stale": _stale(scene, d)}
+
+
+def _trim_edges(a):
+    """A recording without the silence before and after the words (a little breath is kept), so pauses are the ones the scene sets."""
+    import numpy as np
+    peak = float(np.max(np.abs(a))) if len(a) else 0.0
+    if peak <= 0:
+        return a
+    loud = np.where(np.abs(a) > peak * 10 ** (EDGE_DB / 20))[0]
+    pad = int(EDGE_PAD * RATE)
+    return a[max(0, int(loud[0]) - pad): min(len(a), int(loud[-1]) + pad)]
+
+
+def _rms(a) -> float:
+    import numpy as np
+    return float(np.sqrt(np.mean(np.square(a)))) if len(a) else 0.0
 
 
 def _cast_speakers(scene: str, names: set[str]) -> None:
@@ -161,6 +250,10 @@ def _todo(scene: str) -> tuple[list[dict], list[dict]]:
         raise SystemExit("Write the scene's dialogue first.")
     plan, todo = [], []
     for ln in lines:
+        rec = _recording_path(scene, ln)
+        if rec:
+            plan.append({**ln, "recorded_file": rec})
+            continue
         v = _voice_for(show, ln["character"])
         k = _key(ln["text"], v, ln.get("emotion"))
         item = {**ln, "voice": v, "key": k}
@@ -173,13 +266,16 @@ def _todo(scene: str) -> tuple[list[dict], list[dict]]:
 def _stale(scene: str, d: dict) -> bool:
     """True when the lines changed since the scene's audio was made."""
     t = d.get("timings") or []
-    return [(x.get("character"), x.get("text")) for x in t] != [(x["character"], x["text"]) for x in d.get("lines") or []]
+    return [(x.get("character"), x.get("text"), x.get("recording")) for x in t] != \
+        [(x["character"], x["text"], x.get("recording")) for x in d.get("lines") or []]
 
 
 def estimate(scene: str) -> dict:
     """What generating this scene costs: only lines not already spoken with the same voice and words are billed."""
     from .render import _fal_price
     _, todo = _todo(scene)
+    if not todo:
+        return {"lines": 0, "characters": 0, "usd": 0.0, "basis": "Every line uses a recording or is already voiced: nothing to pay.", "model": MODEL}
     chars = sum(len(x["text"]) for x in todo)
     price = _fal_price(MODEL)
     usd = None
@@ -264,11 +360,20 @@ def generate(scene: str) -> dict:
         emit(event="progress", stage=f"voicing {ln['character']}: line {n} of {len(todo)}", progress=round(0.9 * n / max(1, len(todo)), 3))
         _speak(ln["text"], ln["voice"], ln.get("emotion"), _cache(scene, ln["key"]))
     emit(event="progress", stage="putting the scene together", progress=0.95)
+    clips = [_decode(ln["recorded_file"]) if ln.get("recorded_file") else _decode(_cache(scene, ln["key"])) for ln in plan]
+    voiced_rms = sorted(_rms(c) for c, ln in zip(clips, plan) if not ln.get("recorded_file") and _rms(c) > 0)
+    target = voiced_rms[len(voiced_rms) // 2] if voiced_rms else DEFAULT_RMS          # recordings are brought to the voiced lines' level
     parts, timings, t = [np.zeros(int(LEAD_IN * RATE), dtype=np.float32)], [], LEAD_IN
     for i, ln in enumerate(plan):
-        a = _decode(_cache(scene, ln["key"]))
+        a = clips[i]
+        if ln.get("recorded_file"):
+            a = _trim_edges(a)
+            r = _rms(a)
+            if r > 0:
+                a = np.clip(a * min(4.0, max(0.25, target / r)), -1.0, 1.0).astype(np.float32)
         dur = len(a) / RATE
-        timings.append({"id": ln["id"], "character": ln["character"], "text": ln["text"], "start": round(t, 3), "end": round(t + dur, 3)})
+        timings.append({"id": ln["id"], "character": ln["character"], "text": ln["text"], "start": round(t, 3), "end": round(t + dur, 3),
+                        "recording": ln.get("recording")})
         parts.append(a)
         t += dur
         gap = ln.get("pause", DEFAULT_PAUSE) if i < len(plan) - 1 else TAIL
@@ -287,12 +392,14 @@ def generate(scene: str) -> dict:
     p = _read(os.path.join(scene, "project.json"), {}) or {}
     p.update({"song": "song.wav", "state": "new" if p.get("state") in (None, "dialogue") else p["state"], "dialogue": True})
     _write(os.path.join(scene, "project.json"), p)
-    return {"duration": round(len(audio) / RATE, 2), "lines": len(timings), "voiced": len(todo), "reused": len(plan) - len(todo)}
+    recorded = sum(1 for ln in plan if ln.get("recorded_file"))
+    return {"duration": round(len(audio) / RATE, 2), "lines": len(timings), "voiced": len(todo), "recorded": recorded,
+            "reused": len(plan) - len(todo) - recorded}
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-voices")
-    ap.add_argument("action", choices=["voices", "set_voice", "dialogue", "set_dialogue", "estimate", "preview", "generate"])
+    ap.add_argument("action", choices=["voices", "set_voice", "dialogue", "set_dialogue", "estimate", "preview", "generate", "set_recording", "clear_recording"])
     ap.add_argument("target")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -305,6 +412,10 @@ def main(argv: list[str]) -> int:
         elif a.action == "dialogue":
             d = dialogue(a.target)
             res = {**d, "stale": _stale(a.target, d)}
+        elif a.action == "set_recording":
+            res = set_recording(a.target, x["line"], x["file"])
+        elif a.action == "clear_recording":
+            res = clear_recording(a.target, x["line"])
         elif a.action == "set_dialogue":
             res = set_dialogue(a.target, x)
         elif a.action == "estimate":
