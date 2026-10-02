@@ -51,7 +51,8 @@ MAX_RECORDING_BYTES = 100_000_000
 MAX_RECORDING_SECONDS = 180
 EDGE_DB = -40          # silence at the ends of a recording: below this far under its own peak
 EDGE_PAD = 0.08
-DEFAULT_RMS = 0.08     # about -22 dBFS: the level recordings are brought to when no line is voiced
+NATIVE_WPS, NATIVE_MIN = 2.5, 1.0   # estimated speaking pace for a scene the video model speaks
+DEFAULT_RMS = 0.08    # about -22 dBFS: the level recordings are brought to when no line is voiced
 
 
 def emit(**kw) -> None:
@@ -149,6 +150,13 @@ def set_dialogue(scene: str, x: dict) -> dict:
             line["recording_name"] = str(ln.get("recording_name") or "")[:80]
         lines.append(line)
     cur["lines"] = lines
+    if "native" in x:
+        if x["native"] and any(ln.get("recording") for ln in lines):
+            raise SystemExit("Your own recordings are used instead of a generated voice, so they can't be mixed with a scene the video model speaks. "
+                             "Remove the recordings, or keep native dialogue off.")
+        cur["native"] = bool(x["native"])
+    elif cur.get("native") and any(ln.get("recording") for ln in lines):
+        cur["native"] = False
     if "setting" in x:
         cur["setting"] = str(x["setting"] or "")[:1500]
     _write(os.path.join(scene, "dialogue.json"), cur)
@@ -295,6 +303,8 @@ def _todo(scene: str) -> tuple[list[dict], list[dict]]:
 def _stale(scene: str, d: dict) -> bool:
     """True when the lines changed since the scene's audio was made."""
     t = d.get("timings") or []
+    if t and bool(d.get("native")) != bool(d.get("timings_native")):
+        return True                       # the way the scene is spoken changed: its track must be made again
     return [(x.get("character"), x.get("text"), x.get("recording")) for x in t] != \
         [(x["character"], x["text"], x.get("recording")) for x in d.get("lines") or []]
 
@@ -302,6 +312,13 @@ def _stale(scene: str, d: dict) -> bool:
 def estimate(scene: str) -> dict:
     """What generating this scene costs: only lines not already spoken with the same voice and words are billed."""
     from .render import _fal_price
+    if dialogue(scene).get("native"):
+        n = len(dialogue(scene)["lines"])
+        if not n:
+            raise SystemExit("Write the scene's dialogue first.")
+        return {"lines": 0, "characters": 0, "usd": 0.0, "model": "native", "native": True,
+                "basis": f"The video model speaks the {n} line(s) itself, so no voice is generated or paid for here. Their timing is estimated "
+                         "from the words until the shots are rendered."}
     _, todo = _todo(scene)
     if not todo:
         return {"lines": 0, "characters": 0, "usd": 0.0, "basis": "Every line uses a recording or is already voiced: nothing to pay.", "model": MODEL}
@@ -456,10 +473,45 @@ def preview(show: str, character: str, text: str | None = None) -> dict:
     return {"path": out}
 
 
+def native_seconds(text: str) -> float:
+    """About how long a line takes to say (2.5 words a second, at least a second): used to cut a native-dialogue scene before it is rendered."""
+    return max(NATIVE_MIN, len(text.split()) / NATIVE_WPS)
+
+
+def generate_native(scene: str) -> dict:
+    """A scene the video model will speak itself: nothing is voiced or paid for. The lines get estimated timings and the scene a silent
+    track of that length, so the Director can cut on the lines; the real sound comes from the rendered shots at export."""
+    import numpy as np
+    import soundfile as sf
+    d = dialogue(scene)
+    lines = d["lines"]
+    if not lines:
+        raise SystemExit("Write the scene's dialogue first.")
+    timings, t = [], LEAD_IN
+    for i, ln in enumerate(lines):
+        dur = native_seconds(ln["text"])
+        timings.append({"id": ln["id"], "character": ln["character"], "text": ln["text"], "start": round(t, 3), "end": round(t + dur, 3),
+                        "recording": None, "estimated": True})
+        t += dur + (ln.get("pause", DEFAULT_PAUSE) if i < len(lines) - 1 else TAIL)
+    # not digital silence: song analysis divides by the signal's level and fails on a file with none
+    silent = (np.random.default_rng(7).standard_normal(int(round(t * RATE))) * 0.002).astype(np.float32)
+    tmp = os.path.join(scene, "song.tmp.wav")
+    sf.write(tmp, np.stack([silent, silent], axis=1), RATE, subtype="PCM_16")
+    os.replace(tmp, os.path.join(scene, "song.wav"))
+    d["timings"], d["timings_native"], d["generated"] = timings, True, int(time.time())
+    _write(os.path.join(scene, "dialogue.json"), d)
+    p = _read(os.path.join(scene, "project.json"), {}) or {}
+    p.update({"song": "song.wav", "state": "new" if p.get("state") in (None, "dialogue") else p["state"], "dialogue": True})
+    _write(os.path.join(scene, "project.json"), p)
+    return {"duration": round(len(silent) / RATE, 2), "lines": len(timings), "voiced": 0, "recorded": 0, "reused": 0, "native": True}
+
+
 def generate(scene: str) -> dict:
     """Speak every line (reusing cached ones), join them with their pauses into song.wav, record exact timings."""
     import numpy as np
     import soundfile as sf
+    if dialogue(scene).get("native"):
+        return generate_native(scene)
     plan, todo = _todo(scene)
     for n, ln in enumerate(todo, 1):
         emit(event="progress", stage=f"voicing {ln['character']}: line {n} of {len(todo)}", progress=round(0.9 * n / max(1, len(todo)), 3))
@@ -492,6 +544,7 @@ def generate(scene: str) -> dict:
     os.replace(tmp, os.path.join(scene, "song.wav"))
     d = dialogue(scene)
     d["timings"] = timings
+    d["timings_native"] = False
     d["generated"] = int(time.time())
     _write(os.path.join(scene, "dialogue.json"), d)
     p = _read(os.path.join(scene, "project.json"), {}) or {}

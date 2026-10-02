@@ -61,7 +61,8 @@ export type Job = {
 };
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; title: string };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
-  unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; lipsync_shots?: number };
+  unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; lipsync_shots?: number;
+  native_shots?: number; native_note?: string; native_blocked?: string[] };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };
 export type Review = {
   reviewed: boolean; status?: "good" | "minor" | "needs_attention" | "unchecked"; summary?: string; issues?: ReviewIssue[];

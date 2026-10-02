@@ -597,11 +597,12 @@ def validate_request(man: dict, payload: dict) -> list[str]:
 
 def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, man: dict,
                     refs: list[dict], overrides: dict | None = None, fix_notes: list[str] | None = None,
-                    sung: dict | None = None) -> dict:
+                    sung: dict | None = None, native: dict | None = None) -> dict:
     """Shot Contract -> this model's request.
 
     refs: reference images already uploaded [{'label', 'url'}]. sung: optional lip-sync audio
-    {'url', 'lyrics', 'performer'} for shots where a character sings.
+    {'url', 'lyrics', 'performer'} for shots where a character sings. native: the lines the model itself speaks in this
+    shot (native_for), for a scene whose dialogue is spoken by the video model instead of a recorded voice.
     """
     roles, fields = man["roles"], {f["name"]: f for f in man["inputs"]}
     payload: dict = {}
@@ -687,6 +688,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         lyric = " / ".join(sung.get("lyrics", []))
         blocks.append((9, f"{sung['performer']} sings along to {tag}: \"{lyric}\". Mouth shapes, breaths and phrasing "
                           f"follow the vocal exactly; the performance is felt, not mimed."))
+    if native and "audio" in roles:
+        said = " Then ".join(f"{x['who']} says: \"{x['text']}\"" for x in native["lines"])
+        blocks.append((10, f"Spoken dialogue, said aloud in a natural voice with the lips matching the words exactly: {said}. "
+                           "Only these words are spoken, nothing is sung, and there is no background music."))
     if look["avoid"] and "negative_prompt" not in roles:
         blocks.append((4, f"Avoid: {look['avoid']}."))
     if fix_notes:
@@ -696,7 +701,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
                            "no inset portraits and no reference-sheet layout. If the shot describes several moments, show only its "
                            "first moment. A clean, uncluttered cinematic frame with nothing written anywhere in the image."))
     else:
-        blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip else " Performers do not lip-sync.")))
+        blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip or (native and "audio" in roles) else " Performers do not lip-sync.")))
 
     limit = (fields.get(roles.get("prompt", "prompt")) or {}).get("max_length") or known_prompt_limit(man.get("model", ""))
     keep = set(range(len(blocks)))
@@ -766,8 +771,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         payload["bitrate_mode"] = "high"
     if look["avoid"] and "negative_prompt" in roles:
         payload[roles["negative_prompt"]] = f"{look['avoid']}, text, subtitles, watermark"
-    if "audio" in roles:
-        payload[roles["audio"]] = False  # the song is the master audio track (PRD §3)
+    if "audio" in roles:   # the song is the master audio track (PRD §3), unless the model speaks this scene's lines itself
+        payload[roles["audio"]] = bool(native)
     for k, v in (overrides or {}).items():  # Director Mode pins always win
         if k in fields:
             payload[k] = v
@@ -1361,6 +1366,34 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
     return {"performer": singer, "lyrics": [l["text"] for l in lines]}
 
 
+def native_mode(d: str) -> bool:
+    """A spoken scene whose lines the video model speaks itself (set in the scene's dialogue editor)."""
+    return bool((_read(os.path.join(d, "dialogue.json"), {}) or {}).get("native"))
+
+
+def native_lines(d: str, shot: dict) -> list[dict]:
+    """The spoken lines under this shot in a native-dialogue scene: [{"who", "text"}], in order. Empty for a shot with nobody speaking."""
+    if not native_mode(d):
+        return []
+    lyrics = (_read(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics", [])
+    return [{"who": str(l["performer"]), "text": " ".join(str(l["text"]).replace('"', "'").split())} for l in lyrics
+            if l.get("performer") and l.get("start") is not None and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]]
+
+
+def native_for(d: str, shot: dict, man: dict) -> dict | None:
+    """What the model is asked to say in this shot, or None (not a native scene, no one speaks here, or the model makes no sound)."""
+    lines = native_lines(d, shot)
+    return {"lines": lines} if lines and "audio" in man["roles"] else None
+
+
+def native_problem(d: str, shot: dict, man: dict) -> str | None:
+    """A shot where someone speaks, in a native scene, can only be made by a model that makes its own sound."""
+    if native_lines(d, shot) and "audio" not in man["roles"]:
+        return (f"{man['title']} makes no sound of its own, and this scene's dialogue is spoken by the video model. Choose a model that makes "
+                "sound (for example Veo 3.1 or Kling 2.6), or turn native dialogue off for this scene.")
+    return None
+
+
 def _vocal_stem(d: str) -> str | None:
     """Isolated vocals from song analysis (Demucs), if available."""
     stems = os.path.join(d, "cache", "stems", "htdemucs")
@@ -1381,7 +1414,7 @@ def is_closeup(shot: dict) -> bool:
 
 def wants_lipsync_pass(d: str, project: dict, plan: dict, shot: dict) -> bool:
     """Project rule 'closeups': singing close-ups get a dedicated lip-sync pass after rendering."""
-    return project.get("lip_sync") == "closeups" and is_closeup(shot) and bool(singing(d, shot, plan))
+    return project.get("lip_sync") == "closeups" and is_closeup(shot) and bool(singing(d, shot, plan)) and not native_mode(d)
 
 
 def _lipsync_provider() -> str | None:
@@ -1643,7 +1676,11 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
                 if not os.path.exists(local):
                     raise RequestProblem("Not sent (nothing was charged). The end frame chosen for this shot is missing; choose it again.")
                 refs = refs + [{"label": "end frame", "url": _upload_cached(d, p, local), "endframe": True}]
-        payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung)
+        blocked = native_problem(d, shot, man) if j.get("kind", "video") == "video" else None
+        if blocked:
+            raise RequestProblem("Not sent (nothing was charged). " + blocked)
+        native = native_for(d, shot, man) if j.get("kind", "video") == "video" else None
+        payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung, native)
         payload = fill_required(man, payload, refs)
         payload = exclusive_inputs(j["provider"], man["model"], payload)
     problems = validate_request(man, payload)
@@ -1746,8 +1783,8 @@ def _with_keyframe(refs: list[dict], kf: str | None) -> list[dict]:
 def _sung_for(d: str, shot: dict, plan: dict, man: dict, provider=None) -> dict | None:
     """Lip-sync audio for singing shots on models that accept reference audio. provider=None: preview only."""
     project = _read(os.path.join(d, "project.json"), {})
-    if "ref_audio" not in man["roles"] or project.get("lip_sync", "auto") == "off":
-        return None
+    if "ref_audio" not in man["roles"] or project.get("lip_sync", "auto") == "off" or native_for(d, shot, man):
+        return None   # a native-dialogue shot is spoken by the model: no recorded voice is sent to follow
     sing = singing(d, shot, plan)
     if not sing:
         return None
@@ -2003,7 +2040,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     lip_prov = _lipsync_provider() if kind == "video" else None
     lip_shots = 0
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
-    swapped, no_end = [], []
+    swapped, no_end, blocked_native, native_shots = [], [], [], 0
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
         sman, srefs = man, refs
@@ -2017,8 +2054,12 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
                 if not m["supports_end"]:
                     no_end.append(sid)
                 srefs = refs + [{"label": "end frame", "url": "x", "endframe": True}]
-        payload = compile_request(shot, scene, plan, project, sman, srefs)
+        payload = compile_request(shot, scene, plan, project, sman, srefs, native=native_for(d, shot, sman) if kind == "video" else None)
         e = estimate_payload(provider, sman["model"], sman, payload)
+        if kind == "video" and native_problem(d, shot, sman):
+            blocked_native.append(sid)
+        if "audio" in sman["roles"] and payload.get(sman["roles"]["audio"]) is True:
+            native_shots += 1
         if lip_prov and wants_lipsync_pass(d, project, plan, shot):
             lip_shots += 1
             lman = manifest(lip_prov, AUTO_LIPSYNC[lip_prov])
@@ -2033,7 +2074,10 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             total += e["usd"]
     out = {"provider": provider, "model": man["model"], "shots": len(shot_ids), "usd": round(total, 2) if not unknown else None,
            "usd_known": round(total, 2), "unknown": unknown, "basis": per[0]["basis"] if per else "",
-           "lipsync_shots": lip_shots, "end_frame_models": swapped, "end_frame_unsupported": no_end}
+           "lipsync_shots": lip_shots, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
+           "native_shots": native_shots,
+           **({"native_note": f"{native_shots} shot(s) are spoken by the model, so they are rendered with sound on. Some models charge more with "
+                              "sound on than the listed price: treat this estimate as a minimum."} if native_shots else {})}
     if provider == "kie":   # Kie publishes no per-model price: estimate from what this model actually cost before
         seen = [float(j["cost"]) for j in Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
         per = sorted(seen)[len(seen) // 2] if seen else kie_cost_memory().get(man["model"])
@@ -2101,9 +2145,12 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
         refs = refs + [{"label": "end frame", "url": f"(upload) {os.path.basename(end)}", "endframe": True,
                         "path": end[len(PROJECT_MEDIA):]}]
     sung = _sung_for(d, shot, plan, man) if kind == "video" else None
-    payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung), refs)
+    native = native_for(d, shot, man) if kind == "video" else None
+    payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native), refs)
     payload = exclusive_inputs(provider, man["model"], payload)
-    return {"manifest": man, "payload": payload, "problems": validate_request(man, payload),
+    blocked = native_problem(d, shot, man) if kind == "video" else None
+    return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
+            "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
             "lip_sync": bool(sung), "singing": singing(d, shot, plan)}
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Native dialogue**: in a spoken scene's Dialogue, *Let the video model speak this scene* skips generated voices. Each shot is rendered with sound on and told exactly what is said (and by whom), the Director cuts on timings estimated from the words, and the export uses each shot's own sound, cut to its shot, brought to one loudness and silent where a shot has none. Nothing is voiced or billed for the lines. A model that makes no sound is refused (before anything is sent) for any shot where someone speaks; the price shows a note that sound-on renders can cost more. Off by default; your own recordings can't be mixed with it. Not yet tried against a live render: try one shot first.
+
 ## 1.5.0 (2026-10-02)
 
 - **ElevenLabs voices**: in a show's *Voices*, each character can use an ElevenLabs voice instead of MiniMax. Search the whole ElevenLabs library by name or style, choose a model (Multilingual v2, v3, Flash…), and tune stability, similarity, style and speed. A scene can mix both. ElevenLabs lines are shown in credits on your own plan, not dollars; MiniMax lines are priced as before and nothing already voiced is paid for again.

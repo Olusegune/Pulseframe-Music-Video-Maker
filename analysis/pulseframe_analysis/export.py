@@ -142,6 +142,52 @@ def ken_burns(motion: str | None, frames: int, w: int, h: int, drift: dict | Non
             f"setsar=1,format=yuv420p")
 
 
+NATIVE_RATE = 44100
+NATIVE_FADE = 0.04          # seconds: a clip's edges fade so a cut never clicks
+NATIVE_TARGET_RMS = 0.08    # about -22 dBFS: every shot's speech is brought near the same loudness
+
+
+def _has_audio(path: str) -> bool:
+    err = subprocess.run([ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True, creationflags=NO_WINDOW).stderr
+    return "Audio:" in err
+
+
+def native_track(d: str, clips: list[tuple[float, float, str]], duration: float, out: str) -> dict:
+    """The soundtrack of a scene the video model spoke itself: each rendered shot's own sound, cut to its shot and laid at its start,
+    brought to a common loudness, with silence where a shot has no sound (a still, a model without sound, a gap).
+    clips: [(start_s, end_s, take_path)]. Returns {"path", "with_sound", "silent"}."""
+    import numpy as np
+    import soundfile as sf
+    from .voices import _decode, _rms
+    total = int(round(duration * NATIVE_RATE))
+    track = np.zeros(total, dtype=np.float32)
+    used = 0
+    for a, b, src in clips:
+        if not _has_audio(src):
+            continue
+        try:
+            x = _decode(src)
+        except SystemExit:
+            continue
+        i0, i1 = int(round(a * NATIVE_RATE)), min(total, int(round(b * NATIVE_RATE)))
+        x = x[: max(0, i1 - i0)].copy()
+        if len(x) < 2 or _rms(x) < 0.003:       # nothing audible: leave the shot silent
+            continue
+        x *= min(3.0, max(0.4, NATIVE_TARGET_RMS / _rms(x)))
+        n = min(len(x) // 2, int(NATIVE_FADE * NATIVE_RATE))
+        if n:
+            ramp = np.linspace(0, 1, n, dtype=np.float32)
+            x[:n] *= ramp
+            x[-n:] *= ramp[::-1]
+        track[i0:i0 + len(x)] += x
+        used += 1
+    peak = float(np.max(np.abs(track))) if total else 0.0
+    if peak > 0.95:
+        track *= 0.95 / peak
+    sf.write(out, np.stack([track, track], axis=1), NATIVE_RATE, subtype="PCM_16")
+    return {"path": out, "with_sound": used, "silent": len(clips) - used}
+
+
 def build(d: str, preset_key: str) -> dict:
     preset = PRESETS[preset_key]
     w, h = preset["w"], preset["h"]
@@ -184,6 +230,9 @@ def build(d: str, preset_key: str) -> dict:
     vf_fill = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps={FPS},format=yuv420p")
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-an"]
     parts, rendered = [], 0
+    native_clips: list[tuple[float, float, str]] = []     # a native-dialogue scene: each take's own sound, with where its shot sits
+    from .render import native_mode
+    native = native_mode(d)
     for i, (kind, sh, sc, frames) in enumerate(segments):
         emit(event="progress", stage="assembling", progress=round(i / max(1, len(segments)) * 0.9, 3),
              detail=sh["id"] if sh else "gap")
@@ -224,6 +273,9 @@ def build(d: str, preset_key: str) -> dict:
             _check_frames(out + ".tmp.mp4", frames)
             os.replace(out + ".tmp.mp4", out)
         rendered += 1 if src else 0
+        if native and src and take.get("media_kind") != "image" and take.get("provider") != "own":
+            start = sum(s[3] for s in segments[:i]) / FPS      # the shot's place on the film, in whole frames like its picture
+            native_clips.append((start, start + frames / FPS, src))
         parts.append(out)
 
     emit(event="progress", stage="adding the song", progress=0.93)
@@ -237,6 +289,11 @@ def build(d: str, preset_key: str) -> dict:
     out_path = os.path.join(d, "exports", f"{title} - {preset['label'].split(' ')[0]} - {stamp}{status}.mp4")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     song = os.path.join(d, project.get("song", "song.wav"))
+    sound = {}
+    if native:   # the scene's track is what the video model spoke, not the (silent) placeholder
+        emit(event="progress", stage="mixing the spoken sound from the shots", progress=0.92)
+        sound = native_track(d, native_clips, duration, os.path.join(work, "native.wav"))
+        song = sound["path"]
     _run(["-f", "concat", "-safe", "0", "-i", listfile, "-i", song,
           "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
           "-t", f"{duration:.3f}", "-movflags", "+faststart", out_path + ".part.mp4"])
@@ -251,6 +308,7 @@ def build(d: str, preset_key: str) -> dict:
     shot_count = sum(1 for s in segments if s[0] == "shot")
     return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
             "duration": duration, "shots": shot_count, "rendered": rendered, "draft": rendered < shot_count,
+            **({"native_sound": sound["with_sound"], "native_silent": sound["silent"]} if sound else {}),
             "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": srt,
             **({"overlay_error": ov["error"]} if ov.get("error") else {})}
 
