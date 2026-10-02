@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-10-02)
 
 - **Your own recorded dialogue**: any spoken line can use your own recording instead of a generated voice (*Use my own recording…* under the line). It is free, needs no voice for that character, is trimmed of silence at its ends and brought to the loudness of the voiced lines, and can be mixed with generated lines. Subtitles, lip-sync and timings work as for voiced lines.
 - **Make missing pictures**: Reference library → *Make missing pictures…* makes the pictures a package only described (people who appear only in a group picture, props and places with none) with an image model such as the GPT Image models on Kie.ai, from the prompt the package wrote in each spec. The price is shown and confirmed first, Local First and the project budget are respected, and nothing replaces a reference until you press *Use this*. Props and places have no picture to edit, so they automatically use the chosen model's text-to-image version (editing models such as Nano Banana Edit refuse a request with no input picture).

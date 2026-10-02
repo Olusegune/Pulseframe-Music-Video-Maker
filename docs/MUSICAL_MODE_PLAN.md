@@ -1,6 +1,6 @@
 # Musical mode: plan
 
-Status: phases 1 and 2 shipped in 1.2.0 (2026-10-01). Phase 3 (script to show, flow between items, costumes per act) is built and unreleased. Phase 4 is built and unreleased except native dialogue: subtitles and chapters, intermissions, ambience, show budget and show-wide overnight. Recorded dialogue (your own takes per line) is built and unreleased. Native dialogue is still to do. Native dialogue means letting Veo 3.1, Seedance 2 or Kling 3 speak the lines: PULSEFRAME mutes model audio today, so rendering and export must change and be proven with real, paid renders first. Voices: MiniMax. Dialogue: generated voices + lip-sync.
+Status: phases 1 and 2 shipped in 1.2.0 (2026-10-01). Phases 3 and 4 shipped in 1.3.0 (2026-10-02): script to show (marker and screenplay formats), flow between items, costumes per act, subtitles and chapters, intermissions, ambience, show budget and show-wide overnight, and recorded dialogue. Native dialogue is the one planned item not built. Native dialogue means letting Veo 3.1, Seedance 2 or Kling 3 speak the lines: PULSEFRAME mutes model audio today, so rendering and export must change and be proven with real, paid renders first. Voices: MiniMax. Dialogue: generated voices + lip-sync.
 
 ## Goal
 
