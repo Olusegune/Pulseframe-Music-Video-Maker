@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (2026-10-02)
 
 - **ElevenLabs voices**: in a show's *Voices*, each character can use an ElevenLabs voice instead of MiniMax. Search the whole ElevenLabs library by name or style, choose a model (Multilingual v2, v3, Flash…), and tune stability, similarity, style and speed. A scene can mix both. ElevenLabs lines are shown in credits on your own plan, not dollars; MiniMax lines are priced as before and nothing already voiced is paid for again.
 - **Make a song (ElevenLabs Music)**: *Make a song* on Home, or *+ Make a song…* in a show's act. Give it your tagged lyrics (each `[Verse]` / `[Chorus]` becomes a section that sings your words, with a plan shown first) or just describe it. You listen before anything is added. Optional: songs you bring still work exactly as before. The music API needs a paid ElevenLabs plan and its price can't be shown in advance, so you confirm first. Suno has no public API, so it isn't included; export a Suno song and use it like any other.
