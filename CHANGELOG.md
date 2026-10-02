@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.1 (2026-10-02)
 
 - **Native dialogue prompts, tuned to the models' published guidance**: a line's emotion now shapes how it is said ("Ada says angrily: …"), a shot with several speakers is told that each line is spoken only by the person named, in turn, with a restrained delivery and no subtitles or written words. The price sheet flags shots that hold more speech than fits (the model may rush or cut it off). Based on public prompting guides for Veo 3.1, Kling 2.6 and Seedance 2.0, not yet on real renders.
 
