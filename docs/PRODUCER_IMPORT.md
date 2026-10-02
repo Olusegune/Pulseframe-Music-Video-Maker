@@ -16,6 +16,7 @@
 | `project.aspect_ratio` / `visual_style` | The project's frame / look notes |
 | shots | The shot plan. Each shot is placed by its own times, else its lyric cue, else its song section, cut on the beat. Shots with none of these share the time between their neighbours and are listed. The plugin id is kept as `external_id`. |
 | `song.lyrics_file` (plain text) | The project's lyrics, so the song is aligned to them and shots can be placed by their `lyric_cue`. A `**Style:**` line and `**bold**` marks are removed. |
+| `overlay_map.json` (text signs: `id`, `text`, `section`, `file`) | On-screen text, drawn over the film at export and timed by the song section each names (Export → On-screen text). See [PRODUCER_PLUGIN_INSTRUCTIONS.md](PRODUCER_PLUGIN_INSTRUCTIONS.md) section 8. |
 | `qa`, missing files, unknown ids | Production Supervisor ("production package") |
 
 **Only pictures, video and audio are sent to a model as references.** Written specs (`.md`, `.txt`), PDFs and JSON listed in an asset's `files` are kept in the project but never sent. The same picture shared by several characters is sent once. Characters, outfits, props and places with no picture are listed in the import review ("written specs only").

@@ -58,8 +58,9 @@ def _font(size: int, bold: bool):
     return ImageFont.load_default(size)
 
 
-def to_png(src: str, out: str) -> str:
-    """Draw a text-sign SVG to a PNG at `out`. Raises Unsupported for anything this does not handle."""
+def to_png(src: str, out: str, transparent: bool = False) -> str:
+    """Draw a text-sign SVG to a PNG at `out` (on a near-black background, or transparent for compositing over video).
+    Raises Unsupported for anything this does not handle."""
     from PIL import Image, ImageDraw
     if os.path.getsize(src) > MAX_BYTES:
         raise Unsupported("file too large")
@@ -84,16 +85,29 @@ def to_png(src: str, out: str) -> str:
     if not (1 <= w <= MAX_SIDE and 1 <= h <= MAX_SIDE):
         raise Unsupported("canvas size")
     sx, sy = w / vw, h / vh
-    img = Image.new("RGB", (int(w), int(h)), BACKGROUND)
+    img = Image.new("RGBA", (int(w), int(h)), (0, 0, 0, 0)) if transparent else Image.new("RGB", (int(w), int(h)), BACKGROUND)
     d = ImageDraw.Draw(img)
     drawn = 0
+
+    def put(draw_mask, color) -> None:
+        """Transparent mode: paint `color` where draw_mask(ImageDraw) marks a layer, composited properly so edges stay clean."""
+        nonlocal img
+        mask = Image.new("L", img.size, 0)
+        draw_mask(ImageDraw.Draw(mask))
+        layer = Image.new("RGBA", img.size, tuple(color) + (0,))
+        layer.putalpha(mask)
+        img = Image.alpha_composite(img, layer)
+
     for el in root.iter():
         tag = _local(el.tag)
         if tag == "rect":
             fill = _color(el.get("fill"), (0, 0, 0))
             if fill:
                 x, y, rw, rh = (_num(el.get(k), 0) for k in ("x", "y", "width", "height"))
-                d.rectangle([x * sx, y * sy, (x + rw) * sx, (y + rh) * sy], fill=fill)
+                if transparent:
+                    put(lambda m, b=[x * sx, y * sy, (x + rw) * sx, (y + rh) * sy]: m.rectangle(b, fill=255), fill)
+                else:
+                    d.rectangle([x * sx, y * sy, (x + rw) * sx, (y + rh) * sy], fill=fill)
         elif tag == "text":
             text = " ".join("".join(el.itertext()).split())
             if not text:
@@ -104,7 +118,12 @@ def to_png(src: str, out: str) -> str:
             size = max(6, min(400, int(_num(el.get("font-size"), 16) * sy)))
             font = _font(size, "bold" in (el.get("font-weight") or "").lower() or (el.get("font-weight") or "").strip() in ("600", "700", "800", "900"))
             anchor = {"middle": "m", "end": "r"}.get((el.get("text-anchor") or "").strip(), "l") + "s"
-            d.text((_num(el.get("x"), 0) * sx, _num(el.get("y"), size) * sy), text, font=font, fill=_color(el.get("fill"), (0, 0, 0)) or (0, 0, 0), anchor=anchor)
+            at = (_num(el.get("x"), 0) * sx, _num(el.get("y"), size) * sy)
+            color = _color(el.get("fill"), (0, 0, 0)) or (0, 0, 0)
+            if transparent:
+                put(lambda m, at=at, text=text, font=font, anchor=anchor: m.text(at, text, font=font, fill=255, anchor=anchor), color)
+            else:
+                d.text(at, text, font=font, fill=color, anchor=anchor)
     if not drawn:
         raise Unsupported("nothing to draw")
     os.makedirs(os.path.dirname(out), exist_ok=True)

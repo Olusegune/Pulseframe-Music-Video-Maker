@@ -240,6 +240,11 @@ def apply(d: str, path: str) -> dict:
             n += 1
     library.save_library(d, p, lib)
     report["imported"]["assets"] = n
+    try:   # the package's text signs become on-screen text, timed by the song section each one names
+        from . import overlays
+        report["imported"]["overlays"] = len([o for o in overlays.sync_package(d) if o.get("source") == "package"])
+    except Exception:
+        pass
 
     # 2. project: frame, look notes, continuity -> Production Bible
     p = _read(os.path.join(d, "project.json"), {})

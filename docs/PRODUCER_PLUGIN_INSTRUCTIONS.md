@@ -6,7 +6,7 @@ Paste or attach this to the ChatGPT plugin (its skill / system instructions). It
 
 ## 0. The one-paragraph version
 
-Produce a folder (zipped, named `<project>.pfproducer`) with: the song, a plain-text lyrics file, **one picture for every character, outfit, prop and place**, a `pulseframe_manifest.json` that carries every rule PULSEFRAME should obey **as short text inside the manifest**, and a shot list in which every shot names its lyric line or song section. PULSEFRAME reads the manifest and the pictures. It does **not** read your `.md` spec files, PDFs, SVG overlays, per-shot prompt files, `song_map.json` or `shot_plan.csv`: anything that matters must be in the manifest or be a picture. Never invent timings, tempo or beats: PULSEFRAME analyses the song itself.
+Produce a folder (zipped, named `<project>.pfproducer`) with: the song, a plain-text lyrics file, **one picture for every character, outfit, prop and place**, a `pulseframe_manifest.json` that carries every rule PULSEFRAME should obey **as short text inside the manifest**, and a shot list in which every shot names its lyric line or song section. PULSEFRAME reads the manifest and the pictures. It does **not** read your `.md` spec files, PDFs, per-shot prompt files, `song_map.json` or `shot_plan.csv` (the text signs in `overlay_map.json` are read: section 8): anything that matters must be in the manifest or be a picture. Never invent timings, tempo or beats: PULSEFRAME analyses the song itself.
 
 ## 1. What goes wrong when these rules are not followed
 
@@ -16,7 +16,7 @@ Produce a folder (zipped, named `<project>.pfproducer`) with: the song, a plain-
 | A render fails with "file type not supported" | A non-picture (a `.md`, `.pdf`, `.json`) or an SVG was listed as an image in an asset's `files` (PULSEFRAME now skips these, but the model still gets nothing to look at) |
 | Shots are bunched or evenly spread, not on their lyric lines | `lyric_cue` text doesn't match a line of the lyrics file, no lyrics file, or no `song_section` |
 | A prop or rule is ignored | It was written only in a `.md` spec; the app reads only the manifest's `locked_rules`, `flexible_rules` and `description` |
-| On-screen text (signs, titles) is garbled or missing | Text was supplied as SVG overlays; PULSEFRAME cannot composite them and image models cannot spell. See section 8 |
+| On-screen text (signs, titles) is garbled or missing | The words were left for the model to paint, or `overlay_map.json` is missing, uses a section the song does not have, or a sign SVG uses shapes other than text. See section 8 |
 
 ## 2. Package layout
 
@@ -216,11 +216,25 @@ Now you tell me, "Mummy, no"?
 
 ## 8. On-screen text, titles and overlays
 
-PULSEFRAME cannot yet composite text overlays, and image or video models cannot reliably spell. So:
+Image and video models cannot reliably spell, so text that must read correctly (a title card, a sign, an org chart, a caption) is **not** drawn by the model. PULSEFRAME draws it over the finished film at export, from an `overlay_map.json` in the package. It is read, and it works, so use it.
 
-- **Do not** ship SVG, PDF or JSON "overlay" files expecting them to appear. They are kept in the project but never used.
-- If the story needs a sign or title, put it in the shot's `action` as an object ("a banner with gold lettering, text added in editing") and list the exact text in `docs/PRODUCTION_BIBLE.md` under "Text to add in editing", so a human adds it.
-- If you do make an image of a sign (for example a prop plate of a banner), generate it with the text **blank**.
+`overlay_map.json` is a list; each entry:
+
+```json
+{"id": "overlay_title", "text": "I AM YOUR MOTHER!", "section": "chorus1", "file": "assets/overlays/TEXT_TITLE.svg"}
+```
+
+- `id`: unique. `text`: what the sign says (shown in the app's list; for a multi-line chart separate lines with ` | `, which also tells PULSEFRAME to centre it instead of putting it in the lower third).
+- `section`: when to show it: `intro`, `verse1`, `verse2`, `pre1`, `pre2`, `chorus1`, `chorus2`, `bridge`, `final` (the last chorus), `outro`. Number the section by how many times it has occurred in the song. Several signs in one section are shown one after another through it (up to five seconds each), in the order they appear in the file, so list them in the order they should appear.
+- `file`: a **text-sign SVG** or a PNG/JPG/WebP, inside the package. List the file (and `overlay_map.json` itself) in an asset's `files` (a `kind: "style"` item is fine) so it is copied into the project.
+
+Text-sign SVG rules (anything else is refused, and the sign is listed in the app as unusable):
+
+- Only `<svg>` with `width`, `height` (and optionally `viewBox`), `<rect>` and `<text>` / `<tspan>` elements. No paths, circles, gradients, images, scripts, links, `<!DOCTYPE>` or entities. Under 200 KB.
+- `<text>` uses `x`, `y` (the baseline), `text-anchor` (`start`, `middle` or `end`), `font-size`, `font-weight` (`bold` or 600 to 900) and `fill` (`#rgb`, `#rrggbb` or a basic colour name). Draw on a transparent background: leave out any full-size `<rect>`.
+- One sign per file, with a canvas about as big as its text (a 1600 x 180 canvas for one line is right). PULSEFRAME crops it to the lettering.
+
+In the shot list, describe the object but never the words: `"a banner with gold lettering"`, and let the overlay carry the text. Do not repeat the sign's text in a shot's `action`, or the model will try to paint it and get it wrong. If you make a picture of a sign object (a prop plate of a banner), generate it with the text **blank**.
 
 ## 9. Final checklist: do not hand over a package until every line is true
 

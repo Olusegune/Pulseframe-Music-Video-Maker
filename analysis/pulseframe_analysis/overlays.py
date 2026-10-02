@@ -1,0 +1,422 @@
+"""On-screen text over the finished video: signs, titles, charts, captions, logos.
+
+Image and video models can't spell and PULSEFRAME can't ask them to, so text that must read correctly is added at export, as a
+second pass over the finished picture. An overlay is a line of text, a text-sign SVG (what a Producer package makes) or a picture,
+shown from a start to an end with a short fade, at a position you choose.
+
+  <project>/overlays.json   {"overlays": [{id, kind: text|svg|image, text, file, source: manual|package, section, start, end,
+                                           x, y, size|width, color, fade, enabled}]}
+
+Timing is a start and end in seconds, or a song section ("chorus1" = the first chorus, "verse2", "pre1", "bridge", "final" = the
+last chorus) found in the analysed song map. Several overlays in one section are staggered through it so they never pile up.
+
+The text, the files and the numbers here become pictures drawn by Pillow and plain numbers in an ffmpeg filter graph; nothing a
+user types is ever placed in a command line or a filter, only validated numbers and file names this module made itself.
+
+  python -m pulseframe_analysis.overlays <list|add|update|remove|preview|sync> <project> --data '{...}'
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+
+NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".svg")
+MAX_TEXT = 300
+MAX_OVERLAYS = 200
+MAX_FILE = 25_000_000
+SHOW_FOR = 5.0           # longest a section-timed overlay stays up
+MARGIN = 0.03            # safe margin, as a fraction of the frame
+SECTIONS = {"intro": "INTRO", "verse": "VERSE", "pre": "PRE-CHORUS", "prechorus": "PRE-CHORUS", "pre-chorus": "PRE-CHORUS",
+            "chorus": "CHORUS", "bridge": "BRIDGE", "outro": "OUTRO"}
+
+
+def _read(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write(path, data) -> None:
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def _inside(base: str, path: str) -> bool:
+    b, p = os.path.normcase(os.path.realpath(base)), os.path.normcase(os.path.realpath(path))
+    try:
+        return os.path.commonpath([b, p]) == b and p != b
+    except ValueError:
+        return False
+
+
+def load(d: str) -> list[dict]:
+    return (_read(os.path.join(d, "overlays.json"), {}) or {}).get("overlays") or []
+
+
+def _save(d: str, items: list[dict]) -> None:
+    _write(os.path.join(d, "overlays.json"), {"schema": 1, "overlays": items})
+
+
+# ---------------------------------------------------------------- when
+
+def section_span(songmap: dict, token: str) -> tuple[float, float] | None:
+    """(start, end) of the section a token names: 'chorus1', 'verse2', 'pre1', 'bridge', 'final' (the last chorus)."""
+    tok = (token or "").strip().lower().replace(" ", "")
+    m = re.fullmatch(r"([a-z\-]+?)(\d+)?", tok)
+    if not m:
+        return None
+    word, n = m.group(1), int(m.group(2) or 1)
+    secs = songmap.get("sections") or []
+    if word == "final":
+        pool = [s for s in secs if str(s.get("label", "")).upper() == "CHORUS"]
+        n = len(pool)
+    else:
+        label = SECTIONS.get(word, word.upper())
+        pool = [s for s in secs if str(s.get("label", "")).upper() == label]
+    if not 1 <= n <= len(pool):
+        return None
+    s = pool[n - 1]
+    return float(s["start"]), float(s["end"])
+
+
+def resolve(d: str) -> list[dict]:
+    """Every overlay with a concrete start and end (or why it has none yet). Overlays on the same section share it in turn."""
+    items = load(d)
+    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    duration = float(sm.get("duration") or 0)
+    by_section: dict[str, list[dict]] = {}
+    for o in items:
+        if o.get("start") is None and o.get("section"):
+            by_section.setdefault(str(o["section"]).strip().lower().replace(" ", ""), []).append(o)
+    out = []
+    for o in items:
+        r = {**o, "placed": False, "reason": "", "explicit": o.get("start") is not None, "explicit_end": o.get("end") is not None}
+        start, end = o.get("start"), o.get("end")
+        if start is not None:
+            end = end if end is not None else start + 4.0
+            r.update(start=float(start), end=float(end), placed=True)
+        elif o.get("section"):
+            key = str(o["section"]).strip().lower().replace(" ", "")
+            span = section_span(sm, key)
+            if not span:
+                r["reason"] = f"the song map has no section \"{o['section']}\" yet" if sm else "the song hasn't been analysed yet"
+            else:
+                mates = by_section[key]
+                slot = (span[1] - span[0]) / len(mates)
+                show = max(1.0, min(SHOW_FOR, slot - 0.3))
+                at = span[0] + mates.index(o) * slot + min(0.3, slot / 4)
+                r.update(start=round(at, 3), end=round(min(at + show, span[1]), 3), placed=True)
+        else:
+            r["reason"] = "no time or section set"
+        if r["placed"] and duration:
+            r["end"] = min(r["end"], duration)
+            if r["end"] <= r["start"]:
+                r.update(placed=False, reason="it starts after the song ends")
+        out.append(r)
+    return out
+
+
+# ---------------------------------------------------------------- what
+
+def _hex(c: str | None, default: str = "#ffffff") -> tuple[int, int, int]:
+    c = (c or default).strip().lstrip("#")
+    if re.fullmatch(r"[0-9a-fA-F]{3}", c):
+        c = "".join(x * 2 for x in c)
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", c):
+        c = default.lstrip("#")
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _tight(img):
+    box = img.split()[3].getbbox()
+    return img.crop(box) if box else img
+
+
+def _with_shadow(img):
+    """A soft dark shadow behind the lettering so it reads over bright or busy pictures."""
+    from PIL import Image, ImageFilter
+    pad = max(8, img.width // 60)
+    canvas = Image.new("RGBA", (img.width + 2 * pad, img.height + 2 * pad), (0, 0, 0, 0))
+    canvas.paste(img, (pad, pad))
+    blur = canvas.split()[3].filter(ImageFilter.GaussianBlur(max(2, pad // 3)))
+    shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    shadow.putalpha(blur.point(lambda v: int(v * 0.75)))
+    offset = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    offset.paste(shadow, (max(1, pad // 5), max(2, pad // 3)))
+    return Image.alpha_composite(offset, canvas)
+
+
+def render_image(d: str, o: dict, W: int, H: int):
+    """The overlay as a transparent picture sized for a W x H frame."""
+    from PIL import Image, ImageDraw
+    kind = o.get("kind", "text")
+    if kind == "text":
+        from .show_finish import _font, _wrap
+        size = max(10, int(H * min(0.3, max(0.02, float(o.get("size") or 0.06)))))
+        font = _font(size)
+        probe = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
+        lines = []
+        for para in str(o.get("text", "")).splitlines() or [""]:
+            lines += _wrap(probe, para, font, int(W * 0.84)) or [""]
+        lines = lines[:8]
+        lh = int(size * 1.25)
+        wide = max((probe.textlength(x, font=font) for x in lines), default=1)
+        im = Image.new("RGBA", (int(wide) + 8, lh * len(lines) + 8), (0, 0, 0, 0))
+        mask = Image.new("L", im.size, 0)
+        md = ImageDraw.Draw(mask)
+        for i, ln in enumerate(lines):
+            md.text(((im.width - probe.textlength(ln, font=font)) / 2, 4 + i * lh), ln, font=font, fill=255)
+        layer = Image.new("RGBA", im.size, _hex(o.get("color")) + (0,))
+        layer.putalpha(mask)
+        im = _tight(layer)
+    else:
+        path = os.path.join(d, o.get("file", ""))
+        if not (os.path.isfile(path) and _inside(d, path)):
+            raise SystemExit(f"The picture for \"{o.get('text') or o.get('id')}\" is missing.")
+        if path.lower().endswith(".svg"):
+            from .svg_text import Unsupported, to_png
+            tmp = os.path.join(d, "cache", "overlays", f"svg-{hashlib.sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.png")
+            os.makedirs(os.path.dirname(tmp), exist_ok=True)
+            try:
+                if not os.path.exists(tmp):
+                    to_png(path, tmp, transparent=True)
+            except Unsupported as e:
+                raise SystemExit(f"\"{os.path.basename(path)}\" can't be drawn ({e}). Use a PNG, or a sign made only of text.")
+            im = _tight(Image.open(tmp).convert("RGBA"))
+        else:
+            im = Image.open(path).convert("RGBA")
+        width = int(W * min(1.0, max(0.05, float(o.get("width") or 0.6))))
+        im = im.resize((width, max(1, round(im.height * width / im.width))), Image.LANCZOS)
+    return _with_shadow(im)
+
+
+def render_png(d: str, o: dict, W: int, H: int) -> tuple[str, tuple[int, int]]:
+    """The overlay's picture on disk (cached by what it is made from) and its size."""
+    key = hashlib.sha1(json.dumps([o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), W, H],
+                                  sort_keys=True).encode()).hexdigest()[:14]
+    out = os.path.join(d, "cache", "overlays", f"{key}.png")
+    if not os.path.exists(out):
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        im = render_image(d, o, W, H)
+        im.save(out + ".part.png")
+        os.replace(out + ".part.png", out)
+        return out, im.size
+    from PIL import Image
+    with Image.open(out) as im:
+        return out, im.size
+
+
+def _position(o: dict, size: tuple[int, int], W: int, H: int) -> tuple[int, int]:
+    """Top-left pixel of the overlay, centred on (x, y) and kept inside the safe margin."""
+    w, h = size
+    mx, my = int(W * MARGIN), int(H * MARGIN)
+    x = round(W * float(o.get("x", 0.5)) - w / 2)
+    y = round(H * float(o.get("y", 0.86)) - h / 2)
+    return max(mx, min(x, W - w - mx)), max(my, min(y, H - h - my))
+
+
+def burn(d: str, video: str, W: int, H: int, fps: int = 24) -> dict:
+    """Draw every enabled, placed overlay onto the finished video (re-encoded once; the sound is copied). The original file is only
+    replaced when the new one was made. Returns {count, error?}."""
+    from .export import ffmpeg
+    placed = [o for o in resolve(d) if o.get("enabled", True) and o["placed"]]
+    if not placed:
+        return {"count": 0}
+    cmd = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", video]
+    chains, prev = [], "0:v"
+    try:
+        for k, o in enumerate(placed, 1):
+            png, size = render_png(d, o, W, H)
+            x, y = _position(o, size, W, H)
+            s, e = float(o["start"]), float(o["end"])
+            f = max(0.05, min(float(o.get("fade", 0.4) or 0.4), (e - s) / 3))
+            cmd += ["-loop", "1", "-framerate", str(fps), "-i", png]
+            chains.append(f"[{k}:v]format=rgba,fade=t=in:st={s:.3f}:d={f:.3f}:alpha=1,fade=t=out:st={e - f:.3f}:d={f:.3f}:alpha=1[o{k}]")
+            chains.append(f"[{prev}][o{k}]overlay=x={x}:y={y}:shortest=1:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
+            prev = f"v{k}"
+    except SystemExit as e:
+        return {"count": 0, "error": str(e)}
+    tmp = video + ".overlay.mp4"
+    cmd += ["-filter_complex", ";".join(chains), "-map", f"[{prev}]", "-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "medium",
+            "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", tmp]
+    r = subprocess.run(cmd, capture_output=True, text=True, creationflags=NO_WINDOW)
+    if r.returncode or not os.path.exists(tmp):
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        return {"count": 0, "error": "Drawing the text failed: " + (r.stderr or "")[-200:]}
+    os.replace(tmp, video)
+    return {"count": len(placed)}
+
+
+# ---------------------------------------------------------------- editing
+
+def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
+    """A validated overlay from what the screen sent: every number clamped, every file inside the project."""
+    o = dict(cur or {})
+    kind = x.get("kind", o.get("kind", "text"))
+    if kind not in ("text", "svg", "image"):
+        raise SystemExit("Choose text, a sign or a picture.")
+    o["kind"] = kind
+    if "text" in x or kind == "text":
+        text = str(x.get("text", o.get("text", ""))).strip()[:MAX_TEXT]
+        if kind == "text" and not text:
+            raise SystemExit("Write the text to show.")
+        o["text"] = text
+    if "section" in x:
+        o["section"] = str(x["section"] or "").strip().lower().replace(" ", "")[:20]
+    for k, lo, hi in (("start", 0, 86400), ("end", 0, 86400)):
+        if k in x:
+            o[k] = None if x[k] in (None, "") else min(hi, max(lo, float(x[k])))
+    if o.get("start") is not None and o.get("end") is not None and o["end"] <= o["start"]:
+        raise SystemExit("The end must be after the start.")
+    for k, lo, hi, dflt in (("x", 0.0, 1.0, 0.5), ("y", 0.0, 1.0, 0.86), ("size", 0.02, 0.3, 0.06), ("width", 0.05, 1.0, 0.6), ("fade", 0.0, 2.0, 0.4)):
+        if k in x:
+            o[k] = min(hi, max(lo, float(x[k])))
+        else:
+            o.setdefault(k, dflt)
+    if "color" in x:
+        o["color"] = "#%02x%02x%02x" % _hex(str(x["color"]))
+    o.setdefault("color", "#ffffff")
+    if "enabled" in x:
+        o["enabled"] = bool(x["enabled"])
+    o.setdefault("enabled", True)
+    o.setdefault("source", "manual")
+    return o
+
+
+def add(d: str, x: dict) -> list[dict]:
+    items = load(d)
+    if len(items) >= MAX_OVERLAYS:
+        raise SystemExit(f"A project can have {MAX_OVERLAYS} overlays at most.")
+    if x.get("image") and not x.get("kind"):
+        x = {**x, "kind": "image"}                  # a chosen picture file is a picture overlay unless said otherwise
+    o = _clean(d, x)
+    o["id"] = "ov_" + uuid.uuid4().hex[:8]
+    if x.get("image"):                           # a picture or sign file chosen on disk: copied into the project
+        src = str(x["image"])
+        ext = os.path.splitext(src)[1].lower()
+        if ext not in IMAGE_EXT or not os.path.isfile(src):
+            raise SystemExit("Use a PNG, JPG, WebP or text-sign SVG file.")
+        if os.path.getsize(src) > MAX_FILE:
+            raise SystemExit("That file is too large (25 MB at most).")
+        os.makedirs(os.path.join(d, "assets", "overlays"), exist_ok=True)
+        rel = f"assets/overlays/{o['id']}{ext}"
+        shutil.copy2(src, os.path.join(d, rel))
+        o["file"] = rel
+        o["kind"] = "svg" if ext == ".svg" else "image"
+        o.setdefault("text", os.path.basename(src)[:80])
+    elif o["kind"] != "text":
+        raise SystemExit("Choose the picture for this overlay.")
+    items.append(o)
+    _save(d, items)
+    return resolve(d)
+
+
+def update(d: str, oid: str, x: dict) -> list[dict]:
+    items = load(d)
+    i = next((k for k, o in enumerate(items) if o.get("id") == oid), None)
+    if i is None:
+        raise SystemExit("That overlay isn't in the project.")
+    items[i] = {**_clean(d, x, items[i]), "id": oid}
+    _save(d, items)
+    return resolve(d)
+
+
+def remove(d: str, oid: str) -> list[dict]:
+    items = load(d)
+    _save(d, [o for o in items if o.get("id") != oid])
+    return resolve(d)
+
+
+def preview(d: str, oid: str, W: int = 960, H: int = 540) -> dict:
+    """The overlay where it will sit on a dark 16:9 stand-in frame (a still, nothing is rendered or billed)."""
+    from PIL import Image
+    o = next((x for x in load(d) if x.get("id") == oid), None)
+    if not o:
+        raise SystemExit("That overlay isn't in the project.")
+    png, size = render_png(d, o, W, H)
+    frame = Image.new("RGBA", (W, H), (38, 42, 52, 255))
+    with Image.open(png) as ov:
+        frame.alpha_composite(ov.convert("RGBA"), _position(o, size, W, H))
+    out = os.path.join(d, "cache", "overlays", f"preview-{oid}.png")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    frame.convert("RGB").save(out)
+    return {"path": os.path.relpath(out, d).replace(os.sep, "/")}
+
+
+def sync_package(d: str) -> list[dict]:
+    """Bring in the text signs a Producer package listed in overlay_map.json: {id, text, section, file}. Re-importing updates a sign's
+    text and picture but keeps what you changed (timing, position, size, whether it is on)."""
+    mp = _read(os.path.join(d, "assets", "producer", "overlay_map.json"), None)
+    if not isinstance(mp, list):
+        return load(d)
+    items = load(d)
+    have = {o.get("package_id"): o for o in items if o.get("package_id")}
+    for e in mp[:MAX_OVERLAYS]:
+        if not isinstance(e, dict) or not e.get("id") or not e.get("file"):
+            continue
+        name = re.sub(r"[^\w.\-]+", "_", os.path.basename(str(e["file"])))
+        rel = f"assets/producer/{name}"
+        if not os.path.isfile(os.path.join(d, rel)) or not name.lower().endswith(IMAGE_EXT):
+            continue
+        cur = have.get(e["id"])
+        base = {"kind": "svg" if name.lower().endswith(".svg") else "image", "text": str(e.get("text", ""))[:MAX_TEXT], "file": rel,
+                "section": str(e.get("section", "")).strip().lower().replace(" ", "")[:20], "source": "package", "package_id": e["id"]}
+        if cur:
+            cur.update(base)
+            continue
+        o = _clean(d, {"kind": base["kind"], "text": base["text"], "section": base["section"]})
+        o.update(base)
+        o["id"] = "ov_" + uuid.uuid4().hex[:8]
+        multi = len(str(e.get("text", "")).split("|")) > 1 or "\n" in str(e.get("text", ""))
+        o.update(width=0.5 if multi else 0.6, y=0.5 if multi else 0.86)       # a chart sits in the middle; a sign in the lower third
+        items.append(o)
+    _save(d, items)
+    return resolve(d)
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="pulseframe-overlays")
+    ap.add_argument("action", choices=["list", "add", "update", "remove", "preview", "sync"])
+    ap.add_argument("project")
+    ap.add_argument("--data", default="{}")
+    a = ap.parse_args(argv)
+    x = json.loads(a.data)
+    try:
+        if a.action == "list":
+            res = resolve(a.project)
+        elif a.action == "add":
+            res = add(a.project, x)
+        elif a.action == "update":
+            res = update(a.project, x["id"], x)
+        elif a.action == "remove":
+            res = remove(a.project, x["id"])
+        elif a.action == "sync":
+            res = sync_package(a.project)
+        else:
+            res = preview(a.project, x["id"])
+        print(json.dumps({"event": "result", "data": res}), flush=True)
+        return 0
+    except SystemExit as e:
+        print(json.dumps({"event": "error", "message": str(e)}), flush=True)
+        return 1
+    except Exception as e:
+        print(json.dumps({"event": "error", "message": f"{type(e).__name__}: {e}"}), flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

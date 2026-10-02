@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **On-screen text**: Export → *On-screen text* draws titles, signs, charts, captions and logos over the finished film, each between a start and an end or through a song section (`chorus1`, `verse2`, `final`…), with position, size, colour and fade, a soft shadow for legibility, and a preview. A Producer package's `overlay_map.json` signs are imported automatically and timed by the sections they name.
+
 ## 1.3.0 (2026-10-02)
 
 - **Your own recorded dialogue**: any spoken line can use your own recording instead of a generated voice (*Use my own recording…* under the line). It is free, needs no voice for that character, is trimmed of silence at its ends and brought to the loudness of the voiced lines, and can be mixed with generated lines. Subtitles, lip-sync and timings work as for voiced lines.

@@ -94,8 +94,7 @@ export type Look = { style: string; notes?: string; prompt?: string; avoid?: str
 
 export type ExportResult = {
   path: string; preset: string; width: number; height: number; fps: number; duration: number;
-  shots: number; rendered: number; draft: boolean;
-};
+  shots: number; rendered: number; draft: boolean; overlays?: number; overlay_error?: string };
 
 export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: boolean };
 export type EngineEvent = { task: string; event: string; job?: unknown; stage?: string; progress?: number; message?: string; [k: string]: unknown };
@@ -149,6 +148,8 @@ export const api = {
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
   comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
   overnight: <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) => invoke<T>("overnight", { dir, action, confirmed }),
+  overlays: <T = Overlay[]>(dir: string, action: "list" | "add" | "update" | "remove" | "preview" | "sync", data: Record<string, unknown> = {}) =>
+    invoke<T>("overlays", { dir, action, data }),
   refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
@@ -275,6 +276,8 @@ export type ShowItem = { id: string; kind: "number" | "scene" | "intermission"; 
   state: string; duration: number; shots: number; rendered: number; analysed: boolean; cost: { usd: number; kie_credits: number };
   lines: number; has_audio: boolean; problems: string[]; song_pending: boolean;
   seconds?: number; subtitle?: string; ambience?: { file: string; volume_db: number } };
+export type Overlay = { id: string; kind: "text" | "svg" | "image"; text: string; file?: string; source: string; section?: string; start: number | null; end: number | null;
+  x: number; y: number; size: number; width: number; color: string; fade: number; enabled: boolean; placed: boolean; reason: string; explicit: boolean; explicit_end: boolean };
 export type RefCandidate = { id: string; name: string; kind: string; reason: string; prompt: string; prompt_from: string; refs: { path: string; label: string }[] };
 export type RefJob = { id: string; asset_id: string; asset_name: string; asset_kind: string; state: string; output: string | null; error: string | null;
   model: string; provider: string; cost: number | null; cost_unit: string | null; used?: boolean };

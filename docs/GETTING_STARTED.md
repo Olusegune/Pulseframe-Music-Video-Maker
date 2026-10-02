@@ -178,6 +178,18 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 
 ---
 
+### On-screen text
+
+Image and video models can't spell, so a title, a sign or a chart that must read correctly is added at export. Open **On-screen text** on the Export sheet:
+
+- **+ Text** adds a line of text; **+ Picture or sign…** adds a PNG, JPG, WebP or a text-sign SVG (a sign made only of text, like the ones a Producer package makes; an SVG with other shapes is refused with a message).
+- Each one is shown **between a start and an end** (seconds), or **through a song section**: type `chorus1` (the first chorus), `verse2`, `pre1` (the first pre-chorus), `bridge`, `intro`, `outro`, or `final` (the last chorus). Overlays that share a section are shown one after another through it, up to five seconds each, so they never pile up. Times you type win over a section.
+- **Across / Down** place it (the centre of the lettering, kept inside a safe margin). **Size** (text) or **Width** (pictures and signs), **Colour** (text) and **Fade** (the fade in and out, in seconds) are adjustable. **Preview** shows it on a stand-in frame. The checkbox turns one off without removing it.
+- Lettering gets a soft dark shadow so it reads over bright or busy pictures.
+- A **Producer package's text signs** (its `overlay_map.json`) are brought in automatically when you import the package, each timed by the section it names: single-line signs sit in the lower third, multi-line charts in the middle. Importing again updates their text and picture but keeps your timing and position changes.
+- Exporting draws the text in one extra pass over the finished film (the picture is re-encoded once; the sound is copied untouched). If that pass fails, the film is kept without text and the export says why. A show export includes each number's and scene's text.
+- A section only exists once the song has been analysed. Until then the overlay is listed as "not placed" with the reason.
+
 ## 9. Files and saving
 
 - PULSEFRAME **saves as you work**. **File → Save** (`Ctrl+S`) confirms it.
