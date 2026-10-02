@@ -30,7 +30,7 @@ You can start without any keys: song analysis and planning from a script work of
 
 ## 2. Start a music video
 
-1. On the Home screen, **drop a song** onto the window or click **Choose Music** (MP3, WAV or M4A).
+1. On the Home screen, **drop a song** onto the window or click **Choose Music** (MP3, WAV or M4A). No song yet? **Make a song** composes one with ElevenLabs Music from your lyrics or a description (see *Making a song*, section 23).
 2. Give it a title.
 3. **Lyrics** (optional, but worth it): paste them with section tags like `[Verse 1]`, `[Chorus]`, `[Bridge]`. PULSEFRAME uses them to find the song's real structure and to time every line.
 4. **Script** (optional): if you've written scenes and shots (PDF or text), add it. PULSEFRAME will follow it exactly.
@@ -177,18 +177,6 @@ Click **Review** on the left rail to see *"N shots may need attention"*. For eac
 
 Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok / Reels 9:16**, **Square 1:1** or **Cinema 2.39:1**. Each take is trimmed to its shot and placed on its exact frame; your song is the soundtrack. Shots not rendered yet appear as storyboard cards, so you can export a draft any time (the file name says *(draft)*). **Show in folder** opens the result.
 
-### Send to Premiere Pro or DaVinci Resolve
-
-Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve** (on the Export sheet, under the result) writes an import file into `exports/<title> - editor/` and shows it in its folder.
-
-- **In Premiere Pro:** *File > Import*, choose the `.xml`. A bin named after your film appears in the Project panel.
-- **In DaVinci Resolve:** *File > Import > Timeline*, choose the `.xml`, leaving "Automatically import source clips into media pool" on.
-- You get **two timelines**: *finished film* (the exported film as one clip, with its sound) and *shots (to re-edit)* (each shot's chosen take at its place in the song, over the film's own soundtrack, so any shot can be re-cut, swapped or graded). The shots timeline has no captions or on-screen text, since those are drawn into the finished film; shots with no take yet are left out and listed.
-- The files are used where they are (nothing is copied), so keep the project's folders in place, or relink in the editor if you move them. A take shorter than its shot is placed at its own length, not stretched.
-- This is a standard Final Cut Pro XML file, so other editors that read it work the same way. PULSEFRAME can't push into a running editor: Resolve only allows that in its paid Studio edition, and Premiere has no stable way in. This covers whole projects and numbers; a whole-show export isn't packaged yet.
-
----
-
 ### Lyric captions
 
 **Export → Lyric captions** draws the words of the song on the film as they are sung, and writes a matching **subtitles file (.srt)** next to it.
@@ -215,6 +203,18 @@ Image and video models can't spell, so a title, a sign or a chart that must read
 - The **Studio player** shows your on-screen text where it will appear, as you play or scrub.
 - A section only exists once the song has been analysed. Until then the overlay is listed as "not placed" with the reason.
 
+### Send to Premiere Pro or DaVinci Resolve
+
+Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve** (on the Export sheet, under the result) writes an import file into `exports/<title> - editor/` and shows it in its folder.
+
+- **In Premiere Pro:** *File > Import*, choose the `.xml`. A bin named after your film appears in the Project panel.
+- **In DaVinci Resolve:** *File > Import > Timeline*, choose the `.xml`, leaving "Automatically import source clips into media pool" on.
+- You get **two timelines**: *finished film* (the exported film as one clip, with its sound) and *shots (to re-edit)* (each shot's chosen take at its place in the song, over the film's own soundtrack, so any shot can be re-cut, swapped or graded). The shots timeline has no captions or on-screen text, since those are drawn into the finished film; shots with no take yet are left out and listed.
+- The files are used where they are (nothing is copied), so keep the project's folders in place, or relink in the editor if you move them. A take shorter than its shot is placed at its own length, not stretched.
+- This is a standard Final Cut Pro XML file, so other editors that read it work the same way. PULSEFRAME can't push into a running editor: Resolve only allows that in its paid Studio edition, and Premiere has no stable way in. This covers whole projects and numbers; a whole-show export isn't packaged yet.
+
+---
+
 ## 9. Files and saving
 
 - PULSEFRAME **saves as you work**. **File → Save** (`Ctrl+S`) confirms it.
@@ -231,6 +231,9 @@ Image and video models can't spell, so a title, a sign or a chart that must read
 - Keyframes are the cheapest way to get the look right before paying for video.
 - Tighter shots (under ~2 seconds) and shots with several story beats are the hardest for models; the Director Engine and Review flag them.
 - Model lip-sync is good, not perfect; for hero close-ups, use **Lip-sync this take…**.
+- **ElevenLabs** (voices and songs) bills your own ElevenLabs plan in credits, not dollars, so PULSEFRAME shows characters and credits for voices and can't show a price for a song in advance; it asks you first.
+- **Native dialogue** (a video model speaking a scene itself) renders with sound on, which some models charge more for than the listed price: the price sheet calls its estimate a minimum. Try one shot first.
+- Fonts, captions, on-screen text, the Premiere/Resolve files and the Director changes card are all free and local: nothing is sent or billed.
 
 ---
 
@@ -326,6 +329,13 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 - **"The show can't be exported yet"**: the message lists every item that is missing its song or its voiced dialogue. Fix those and export again (section 23).
 - **"No SONG or SCENE found"** when importing a script: start each number with `SONG: Title` and each scene with `SCENE: Title` on its own line (section 23).
 - **A voice line failed**: connection problems are retried twice. A message about balance or an API key means the account needs attention; lines already voiced are kept and are not billed again.
+- **ElevenLabs says the key was refused or the music API isn't included**: check the key in Settings and your ElevenLabs plan. The music API needs a paid plan; voices work on any plan with credits. "Out of credits" is your ElevenLabs balance.
+- **"Makes no sound of its own" when rendering a spoken scene**: the scene uses native dialogue, so shots where someone speaks need a video model that makes sound (for example Veo 3.1 or Kling 2.6). Choose one, or untick *Let the video model speak this scene* in the scene's dialogue.
+- **A native-dialogue shot's speech is cut off or rushed**: it holds more speech than fits (the price sheet warns). Shorten the lines or split the shot, and keep to one or two sentences per shot.
+- **Caption letters show as boxes**: the chosen font has no glyphs for those letters (accents or non-Latin script). Choose another font (Export → Lyric captions → Font).
+- **A caption or text font looks different from what I chose**: a font that has been uninstalled falls back to the default. Use **Add a font file…** so the project keeps its own copy.
+- **Premiere Pro or DaVinci Resolve shows media offline**: the import file points at the project's own files. Keep them where they are, or relink the clips in the editor if the project moved. Re-send after moving a project.
+- **"Export the film first" when sending to an editor**: export the film (Export, on the left), then use the Send buttons under the result.
 
 ---
 
@@ -365,7 +375,7 @@ A **show** is a musical, a visual album or a stage show made of **numbers** (son
 
 1. **Start from a script** (**Import script…**, see below) or build by hand with **+ Song** and **+ Spoken scene**.
 2. **Cast & Bible**: add the characters, places and props once (see section 5, References). Every number and scene shares them. A script adds its characters for you; give them images.
-3. **Voices**: choose a voice for each speaking character.
+3. **Voices**: choose a voice for each speaking character (MiniMax, or any ElevenLabs voice), or let the video model speak a scene itself.
 4. **Open** each item and make it the way you make any video: analyse, direct, render (sections 3 to 8).
 5. **Export the show** when every item is ready.
 
@@ -502,9 +512,13 @@ My Musical/
   removed/         items you removed
 ```
 
-### Not in this version yet
+### Good to know
 
-These are planned (see `docs/MUSICAL_MODE_PLAN.md`) and are not available today: native dialogue on video models (Veo 3.1, Seedance 2, Kling 3 speaking the lines themselves). PULSEFRAME mutes model audio today, so native dialogue needs changes to rendering and export that must be proven with real renders first. PULSEFRAME does not make music: you supply the recorded songs.
+- **Native dialogue is new.** It has been tested with synthetic media, not yet on many real renders. Try one shot first (see *Let the video model speak the scene* above); voices can differ from shot to shot.
+- **Songs are optional to make.** You can always bring your own recorded songs; *Make a song* (ElevenLabs Music) is a convenience, and there is no Suno button because Suno has no public API (download a Suno song and add it like any other).
+- **Sending to Premiere Pro or DaVinci Resolve** (section 8) covers a single project or number. A whole-show film isn't packaged for editors yet: send each number from its own Export.
+- **Fonts, captions and on-screen text** are set per project, so in a show each number or scene has its own. There is no show-wide setting yet.
+- **The Studio player** shows captions in a standard font; the Preview and the export show your chosen one.
 
 ---
 

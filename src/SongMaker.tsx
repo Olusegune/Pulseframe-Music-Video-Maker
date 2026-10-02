@@ -21,7 +21,7 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
   const [instrumental, setInstrumental] = useState(false);
   const [model, setModel] = useState<string>(MODELS[0][0]);
   const [plan, setPlan] = useState<SongPlan | null>(null);
-  const [made, setMade] = useState<SongMade | null>(null);
+  const [made, setMade] = useState<(SongMade & { lyrics: string }) | null>(null);   // lyrics: what the song was made from, even if the box is edited later
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
 
@@ -35,7 +35,8 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
     if (!confirm(`Make a song (${asked}) with ElevenLabs Music?\n\nThis uses credits from your own ElevenLabs plan (the music API needs a paid plan). `
       + "PULSEFRAME can't see the price in advance, and it takes a minute or two. You'll hear the result before using it.")) return;
     setErr(""); setBusy("make"); setMade(null);
-    try { setMade(await api.songgen<SongMade>("make", data())); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+    const from = mode === "lyrics" ? lyrics : "";
+    try { setMade({ ...(await api.songgen<SongMade>("make", data())), lyrics: from }); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
 
   return (
@@ -80,7 +81,7 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
         <div className="sheet-actions">
           <button className="btn ghost" disabled={!!busy} onClick={onClose}>Close</button>
           <button className="btn" disabled={!!busy || (mode === "lyrics" ? !lyrics.trim() : !prompt.trim() && !style.trim())} onClick={make}>{made ? "Make another" : "Make the song…"}</button>
-          {made && <button className="btn primary" disabled={!!busy} onClick={() => onUse({ path: made.path, title: title.trim() || "My song", lyrics: mode === "lyrics" ? lyrics : "" })}>Use this song</button>}
+          {made && <button className="btn primary" disabled={!!busy} onClick={() => onUse({ path: made.path, title: title.trim() || "My song", lyrics: made.lyrics })}>Use this song</button>}
         </div>
       </div>
     </div>

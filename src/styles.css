@@ -796,8 +796,9 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .eleven-results li .dim:nth-child(3) { grid-column: 1; }
 
 /* font choice for captions and on-screen text */
-.font-pick { display: flex; flex-direction: column; gap: 4px; min-width: 190px; }
-.font-pick select { max-width: 260px; }
+.font-pick { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.font-pick select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.ov-grid .font-pick { grid-column: span 2; }
 
 /* send to an editor */
 .editor-send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }

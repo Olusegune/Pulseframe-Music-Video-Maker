@@ -10,7 +10,7 @@ Windows 10/11 (64-bit): run `PULSEFRAME_<version>_x64-setup.exe`. On first launc
 
 ## Documentation
 
-The user guide is built into the app: **Documentation** on the Home screen, in Settings, or press `F1`. The same guide is at [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Importing packages from PULSEFRAME Producer is described in [docs/PRODUCER_IMPORT.md](docs/PRODUCER_IMPORT.md).
+The user guide is built into the app: **Documentation** on the Home screen, in Settings, or press `F1`. The same guide is at [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Importing packages from PULSEFRAME Producer is described in [docs/PRODUCER_IMPORT.md](docs/PRODUCER_IMPORT.md), and the instructions for making one are in [docs/PRODUCER_PLUGIN_INSTRUCTIONS.md](docs/PRODUCER_PLUGIN_INSTRUCTIONS.md).
 
 ## What it does
 
@@ -19,9 +19,12 @@ The user guide is built into the app: **Documentation** on the Home screen, in S
 - **Renders** on fal.ai, Kie.ai, Google, or free on ComfyUI, in five modes: Cheapest, Hybrid, Local First, Balanced, Premium.
 - **Select & review**: pick shots, choose between keyframe options, and pay for video only where the still is right.
 - **Keeps your characters consistent** with a Reference library, a Production Bible and per-shot locked designs.
-- **Makes musicals**: a **Show** holds acts of songs and spoken scenes with one shared cast, look and Production Bible. Dialogue is voiced per character (MiniMax) and timed exactly so the director cuts on the lines. Import a whole script into acts, numbers and scenes, give characters a costume per act, add intermission cards and ambience, set a show budget, render the whole show overnight on ComfyUI, and export it as one film with subtitles and chapters.
+- **Makes musicals**: a **Show** holds acts of songs and spoken scenes with one shared cast, look and Production Bible. Dialogue is voiced per character (MiniMax or any ElevenLabs voice), recorded by your own actors, or spoken by the video model itself (native dialogue), and timed so the director cuts on the lines. Import a whole script into acts, numbers and scenes, give characters a costume per act, add intermission cards and ambience, set a show budget, render the whole show overnight on ComfyUI, and export it as one film with subtitles and chapters.
+- **Makes songs** (optional): compose one with ElevenLabs Music from your tagged lyrics or a description, or bring your own.
+- **Imports production packages** from PULSEFRAME Producer, generates pictures for assets the package only described, and shows what the Director merged, with a one-click split back.
 - **Supervises**: review findings, lip-sync checks and render problems in one place.
-- **Exports** for YouTube, cinema, vertical and square.
+- **Exports** for YouTube, cinema, vertical and square, with editable **lyric captions** and **on-screen text** (titles, signs, charts) in the fonts you choose, plus a matching subtitles file.
+- **Sends to Premiere Pro or DaVinci Resolve**: one import file with the finished film and every shot as timelines.
 - **Protects your work**: approved takes are never overwritten, and automatic backups can restore any earlier state.
 
 ## Security and privacy

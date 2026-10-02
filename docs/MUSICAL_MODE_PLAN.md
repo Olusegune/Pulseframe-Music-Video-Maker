@@ -1,6 +1,6 @@
 # Musical mode: plan
 
-Status: phases 1 and 2 shipped in 1.2.0 (2026-10-01). Phases 3 and 4 shipped in 1.3.0 (2026-10-02): script to show (marker and screenplay formats), flow between items, costumes per act, subtitles and chapters, intermissions, ambience, show budget and show-wide overnight, and recorded dialogue. Native dialogue is the one planned item not built. Native dialogue means letting Veo 3.1, Seedance 2 or Kling 3 speak the lines: PULSEFRAME mutes model audio today, so rendering and export must change and be proven with real, paid renders first. Voices: MiniMax. Dialogue: generated voices + lip-sync.
+Status: phases 1 and 2 shipped in 1.2.0 (2026-10-01). Phases 3 and 4 shipped in 1.3.0 (2026-10-02): script to show (marker and screenplay formats), flow between items, costumes per act, subtitles and chapters, intermissions, ambience, show budget and show-wide overnight, and recorded dialogue. Native dialogue shipped in 1.6.0 (tuned in 1.6.1): a per-scene switch lets the video model speak the lines (Veo 3.1, Kling 2.6, Seedance 2 and others with sound), with free estimated line timings, a sound-on render, and an export built from each take's own sound. It has been tested with synthetic media and still needs proving on real, paid renders. Voices: MiniMax and ElevenLabs (1.5.0), plus your own recordings. Songs: you may bring your own, or make one with ElevenLabs Music (1.5.0); there is no Suno because it has no public API. Dialogue: generated voices + lip-sync, or native.
 
 ## Goal
 
