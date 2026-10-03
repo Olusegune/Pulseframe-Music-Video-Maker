@@ -177,7 +177,7 @@ def restore(d: str, name: str) -> dict:
         files = [f for f in meta["files"] if f == os.path.basename(f) and f.endswith((".json", ".md"))]
         before = backup(d, "before restore")
         for f in files:
-            tmp = os.path.join(d, f + ".tmp")
+            tmp = os.path.join(d, f + f".{os.getpid()}.tmp")
             with open(tmp, "wb") as out:
                 out.write(z.read(f))
             os.replace(tmp, os.path.join(d, f))

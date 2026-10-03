@@ -8,6 +8,7 @@ Director-Engine enrichment (OpenAI) layers on top of these contracts later.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from dataclasses import asdict, dataclass, field
@@ -278,13 +279,13 @@ def adopt(d: str, script_path: str) -> dict:
             for n in old:
                 if n in kf:
                     kf[f"{n}.before-{stamp}"] = kf.pop(n)
-            tmp = kp + ".tmp"
+            tmp = kp + f".{os.getpid()}.tmp"
             json.dump(kf, open(tmp, "w", encoding="utf-8"), indent=2)
             os.replace(tmp, kp)
         sp = os.path.join(d, "shots.json")
         if os.path.exists(sp):
             os.replace(sp, os.path.join(d, f"shots.before-{stamp}.json"))
-    tmp = os.path.join(d, "production.json.tmp")
+    tmp = os.path.join(d, f"production.json.{os.getpid()}.tmp")
     json.dump(out, open(tmp, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     os.replace(tmp, os.path.join(d, "production.json"))
     return {"scenes": len(out["scenes"]), "shots": shots, "archived": [f"{n}.before-{stamp}" for n in old]}
@@ -303,10 +304,9 @@ def main(argv: list[str]) -> int:
                           "with scene headings (INT./EXT. …) and numbered shots (SHOT 1: …). You can use the text as the brief for "
                           "creative directions instead."}), flush=True)
         return 1
-    tmp = argv[2] + ".tmp"
+    tmp = argv[2] + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
-    import os
     os.replace(tmp, argv[2])
     print(json.dumps({"event": "result", "data": {"scenes": len(out["scenes"]), "shots": shots,
                                                    "title": out["meta"].get("TITLE", "")}}), flush=True)

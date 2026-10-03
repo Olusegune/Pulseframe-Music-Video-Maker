@@ -99,7 +99,7 @@ def installed() -> list[dict]:
     if fresh != idx:
         try:
             os.makedirs(os.path.dirname(INDEX_PATH), exist_ok=True)
-            tmp = INDEX_PATH + ".tmp"
+            tmp = INDEX_PATH + f".{os.getpid()}.tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(fresh, f)
             os.replace(tmp, INDEX_PATH)

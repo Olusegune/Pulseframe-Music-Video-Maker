@@ -141,7 +141,7 @@ def _load(d: str) -> dict:
 
 
 def _save(d: str, data: dict) -> None:
-    tmp = _path(d) + ".tmp"
+    tmp = _path(d) + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
     os.replace(tmp, _path(d))

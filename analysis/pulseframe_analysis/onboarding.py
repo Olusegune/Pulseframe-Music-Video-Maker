@@ -146,7 +146,7 @@ def choreo_set(d: str, data: dict) -> dict:
            "precise": bool(data.get("precise")) and data["mode"] == "upload", "updated": int(time.time())}
     if data["mode"] != "none" and choreo_get(d).get("plan"):
         out["plan"] = choreo_get(d)["plan"]   # a designed plan survives edits to the setup (redesign to refresh it)
-    tmp = os.path.join(d, "choreography.json.tmp")
+    tmp = os.path.join(d, f"choreography.json.{os.getpid()}.tmp")
     json.dump(out, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     os.replace(tmp, os.path.join(d, "choreography.json"))
     return out

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 (2026-10-03)
 
 - **Golden Path strip in the Studio.** A slim bar under the title shows Song, Plan, References, Keyframes, Video and Export with how far along each is (for example Keyframes 12/43), marks the steps that cost money with a $, highlights the next one, and shows what the project has spent. Click a step to jump to it (for example to the first shot without a keyframe).
 - **Create from song (Phase 4): review the shot list before building.** Approve the shots section by section (or all at once), edit any shot's action, framing, camera, light, place, people and props, and see each section's movement beside its shots. Building waits until every section is approved, and editing a shot takes its section's approval back.

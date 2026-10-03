@@ -30,7 +30,7 @@ def _set(d: str, **kw) -> dict:
     o = dict(p.get("overnight") or {})
     o.update(kw)
     p["overnight"] = o
-    tmp = path + ".tmp"
+    tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(p, f, indent=2, ensure_ascii=False)
     os.replace(tmp, path)

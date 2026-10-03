@@ -162,7 +162,16 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
         {step === 1 && (
           <section className="pr-sec">
             <PanelHead icon={<I.Wand size={18} />} title="Choose a direction" hint="PULSEFRAME listens to your song and proposes three different looks for the whole production. Pick one, or write your own below." />
-            {concepts.length === 0 ? (
+            {plan?.script && concepts.length === 0 && pick === null ? (
+              <div className="pr-script">
+                <span className="pr-callout-ic"><I.Doc size={20} /></span>
+                <div>
+                  <b>Your script is the brief{plan.script.name ? `: ${plan.script.name}` : ""}</b>
+                  <span>{plan.script.characters || plan.script.scenes ? `PULSEFRAME found ${plan.script.characters} character${plan.script.characters === 1 ? "" : "s"} and ${plan.script.scenes} scene${plan.script.scenes === 1 ? "" : "s"}. ` : ""}The cast, places and shots are designed from what you wrote, so there is nothing to choose. Add notes below if you want to steer it.</span>
+                  <button className="link" onClick={imagine} disabled={!!busy}>or see three other directions instead</button>
+                </div>
+              </div>
+            ) : concepts.length === 0 ? (
               <div className="pr-intro">
                 <textarea className="text-input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)}
                           placeholder="Anything you want it to be, e.g. “a Lagos family satire, warm and funny, theatrical mother, no dancing for the kids”" />
@@ -294,7 +303,7 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
         <button className="btn ghost" onClick={() => setStep(Math.max(1, step - 1))} disabled={step === 1 || !!busy}><I.ArrowLeft size={14} /> Back</button>
         <span className="pr-foot-note dim">{busy ? busy : plan?.model ? `Planned with ${plan.model}. ` : ""}{!busy && step <= 3 ? "Planning costs a few cents with OpenAI and nothing with a local model." : ""}</span>
         <div style={{ flex: 1 }} />
-        {step === 1 && <Cta icon={<I.Sparkle size={16} />} busy={!!busy} disabled={(pick === null || pick < 0) && !notes.trim()} onClick={design}>{pick !== null && pick >= 0 && concepts[pick] ? `Design “${concepts[pick].title}”` : "Design the cast and world"}</Cta>}
+        {step === 1 && <Cta icon={<I.Sparkle size={16} />} busy={!!busy} disabled={(pick === null || pick < 0) && !notes.trim() && !plan?.script} onClick={design}>{pick !== null && pick >= 0 && concepts[pick] ? `Design “${concepts[pick].title}”` : plan?.script && pick === null ? "Design it from my script" : "Design the cast and world"}</Cta>}
         {step === 2 && <>
           {a && plan?.shots.length && !stale ? <button className="btn ghost" onClick={() => setStep(3)} disabled={!!busy}>Keep the shots <I.ArrowRight size={14} /></button> : null}
           <Cta icon={<I.Film size={16} />} busy={!!busy} onClick={shots}>{plan?.shots.length ? "Plan the shots again" : "Plan the shots"}</Cta></>}

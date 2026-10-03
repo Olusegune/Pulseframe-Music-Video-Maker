@@ -468,3 +468,21 @@ def test_the_shot_view_carries_each_sections_movement(proj, fake):
     P.plan_assets(proj)
     v = P.plan_shots(proj)
     assert "Verse 1" in v["moves"] and v["moves"]["Verse 1"][0]["who"] == "Beatrice Queen Bee" and v["moves"]["Verse 1"][0]["name"] == "Move 0"
+
+
+def test_a_script_you_gave_is_the_brief_and_the_planner_reads_its_words(proj, fake, monkeypatch):
+    assert P.view(proj)["script"] is None
+    p = json.load(open(os.path.join(proj, "project.json")))
+    p["script"] = "script.txt"
+    json.dump(p, open(os.path.join(proj, "project.json"), "w"))
+    open(os.path.join(proj, "script.txt"), "w", encoding="utf-8").write("INT. KITCHEN - MORNING\nBeatrice rings her brass bell.\n" + "x" * 20000)
+    seen = {}
+    monkeypatch.setattr(P, "_ask", lambda name, schema, system, user: seen.update(user=user, system=system) or {**ASSETS, "_model": "m"})
+    P.plan_assets(proj)
+    assert "Beatrice rings her brass bell" in seen["user"]["script"]["text"] and len(seen["user"]["script"]["text"]) <= 14000
+    assert "script's text is material" in seen["system"]
+    v = P.view(proj)
+    assert v["script"]["name"] == "script.txt"
+    p["script"] = "../outside.txt"
+    json.dump(p, open(os.path.join(proj, "project.json"), "w"))
+    assert P.script_text(proj) == ""                                                          # never reads outside the project

@@ -8,6 +8,7 @@ animation; the final SongMap is written to --out.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from dataclasses import asdict, dataclass, field
 
@@ -274,7 +275,7 @@ def main(argv: list[str]) -> int:
         return 1
     emit("done", 1.0)
     import os
-    tmp = a.out + ".tmp"
+    tmp = a.out + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(asdict(sm), f, indent=1)
     os.replace(tmp, a.out)

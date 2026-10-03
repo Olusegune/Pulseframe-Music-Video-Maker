@@ -57,7 +57,7 @@ def _read(path, default=None):
 
 
 def _write(path, data):
-    tmp = path + ".tmp"
+    tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
     for i in range(40):  # Windows: the target may be open in another process for a moment

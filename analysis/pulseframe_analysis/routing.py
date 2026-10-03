@@ -291,7 +291,7 @@ def set_(d: str, data: dict) -> dict:
             r["budget_usd"] = b
     p = _read(path, {})
     p["routing"] = r
-    tmp = path + ".tmp"
+    tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(p, f, indent=2, ensure_ascii=False)
     os.replace(tmp, path)

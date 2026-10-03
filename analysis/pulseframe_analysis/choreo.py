@@ -154,7 +154,7 @@ def save_plan(d: str, out: dict, model: str, b: dict) -> dict:
     c["plan"] = plan
     if c.get("mode") in (None, "none"):
         c["mode"] = "ai"
-    tmp = os.path.join(d, "choreography.json.tmp")
+    tmp = os.path.join(d, f"choreography.json.{os.getpid()}.tmp")
     json.dump(c, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     os.replace(tmp, os.path.join(d, "choreography.json"))
     return plan
@@ -163,7 +163,7 @@ def save_plan(d: str, out: dict, model: str, b: dict) -> dict:
 def clear(d: str) -> dict:
     c = choreo_get(d)
     c.pop("plan", None)
-    tmp = os.path.join(d, "choreography.json.tmp")
+    tmp = os.path.join(d, f"choreography.json.{os.getpid()}.tmp")
     json.dump(c, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     os.replace(tmp, os.path.join(d, "choreography.json"))
     return c
