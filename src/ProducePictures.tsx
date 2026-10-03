@@ -6,7 +6,7 @@ import { ModelPicker } from "./ModelPicker";
 import { ask } from "./ask";
 import * as I from "./icons";
 
-const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"]] as const;
+const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"], ["comfyui", "ComfyUI · free"]] as const;
 const GROUPS: { kind: PictureCard["kind"][]; title: string; icon: ReactNode; hint: string }[] = [
   { kind: ["character"], title: "People", icon: <I.User size={15} />, hint: "One sheet per person: four views and six expressions. Made first, because the props and dance sheets are matched to them." },
   { kind: ["set"], title: "Places", icon: <I.Mountain size={15} />, hint: "The room or location, empty, lit as in the story." },
@@ -24,7 +24,7 @@ const loadSaved = (dir: string): Saved => {
   try { const v = JSON.parse(localStorage.getItem(key(dir)) || "null"); if (v && typeof v.provider === "string") return { draft: true, cap: "5", ...v }; } catch { /* optional */ }
   return { provider: "kie", model: AUTO_IMAGE_MODEL.kie, draft: true, cap: "5" };
 };
-const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : "a price this model does not publish";
+const price = (e: Est) => e.usd === 0 ? "free (it runs on your own ComfyUI)" : e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : "a price this model does not publish";
 
 /**
  * The Pictures step of Create from song: every picture of the production as a card you approve, change in plain words, or replace with your
@@ -56,7 +56,7 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
     });
   }, [dir]);
   useEffect(() => { load().catch((e) => onError(errorText(e))); api.keyStatus().then(setKeys).catch(() => {}); }, [load]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { api.renderCatalog(provider, "image").then(setCatalog).catch(() => setCatalog([])); }, [provider]);
+  useEffect(() => { api.renderCatalog(provider, "image").then((c) => { setCatalog(c); if (provider === "comfyui" && c.length && !c.some((x) => x.model === model)) set({ model: c[0].model }); }).catch(() => setCatalog([])); }, [provider]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!working) return;
     const t = setInterval(() => { load().catch(() => {}); }, 3000);
@@ -76,7 +76,9 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
 
   const capUsd = cap.trim() === "" || isNaN(Number(cap)) ? null : Math.max(0, Number(cap));
   const over = !!est && est.usd != null && capUsd != null && est.usd > capUsd;
-  const noKey = !!keys && !keys[provider as keyof KeyStatus];
+  const local = provider === "comfyui";
+  const noKey = !local && !!keys && !keys[provider as keyof KeyStatus];
+  const noFlow = local && catalog.length === 0;
 
   const queue = async (list: string[], extra: { redo?: string[]; notes?: Record<string, string> } = {}) => {
     const e = await api.refgen<Est>(dir, "estimate", { ids: list, provider, model, ...extra });
@@ -126,7 +128,7 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
           <span className="pr-label">Made with</span>
           <div className="seg" role="group" aria-label="Image provider">
             {PROVIDERS.map(([p, label]) => (
-              <button key={p} className={provider === p ? "on" : ""} onClick={() => set({ provider: p, model: AUTO_IMAGE_MODEL[p] })}>{label}{keys && !keys[p as keyof KeyStatus] && <span className="dim"> · no key</span>}</button>))}
+              <button key={p} className={provider === p ? "on" : ""} onClick={() => set({ provider: p, model: AUTO_IMAGE_MODEL[p] ?? "" })}>{label}{p !== "comfyui" && keys && !keys[p as keyof KeyStatus] && <span className="dim"> · no key</span>}</button>))}
           </div>
         </div>
         <div className="pic-bar-col grow"><span className="pr-label">Model</span><ModelPicker catalog={catalog} value={model} onChange={(m) => set({ model: m })} label="Image model" /></div>
@@ -142,6 +144,8 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
           <label className="pic-cap"><span>$</span><input className="text-input" inputMode="decimal" value={cap} onChange={(e) => set({ cap: e.target.value })} aria-label="Spend limit in dollars" placeholder="none" /></label>
         </div>
       </div>
+      {local && !noFlow && <div className="note"><I.Info size={14} /> <span>Pictures are made one after another on your own computer, for free. You can start them and leave PULSEFRAME and ComfyUI running overnight; they will be waiting for your approval in the morning.</span></div>}
+      {noFlow && <div className="note warn"><I.Alert size={14} /> <span>No ComfyUI image workflow was found. Add one in Settings → ComfyUI, or choose another provider above.</span></div>}
       {noKey && <div className="note warn"><I.Alert size={14} /> <span>Add your {PROVIDERS.find((p) => p[0] === provider)?.[1]} key in Settings to use it, or pick another provider above.</span></div>}
 
       {GROUPS.map((g) => {
@@ -208,7 +212,7 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
           {over && <span className="pic-over"><I.Alert size={12} /> Over your ${capUsd!.toFixed(2)} limit: raise it or untick some.</span>}
         </div>
         {waiting.length > 1 && <button className="btn" onClick={approveAll} disabled={!!busy}><I.Check size={14} /> Approve all {waiting.length}</button>}
-        {ids.length > 0 && <Cta icon={<I.ImageIcon size={16} />} busy={!!busy} disabled={!est || over || noKey} onClick={makeBatch}
+        {ids.length > 0 && <Cta icon={<I.ImageIcon size={16} />} busy={!!busy} disabled={!est || over || noKey || noFlow} onClick={makeBatch}
                                 price={est?.usd != null ? `$${est.usd.toFixed(2)}` : undefined}>Make {ids.length} picture{ids.length === 1 ? "" : "s"}</Cta>}
         <button className={`btn ${ids.length || waiting.length ? "ghost" : "primary"}`} onClick={onDone} disabled={!!busy}>Open in the Studio <I.ArrowRight size={14} /></button>
       </div>

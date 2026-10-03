@@ -15,6 +15,7 @@ import { PerformanceSheet, ShotPerformance } from "./Performance";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip } from "./GoldenStrip";
 import { Tour, tourSeen } from "./Tour";
+import { ShotRefs } from "./ShotRefs";
 import { SupervisorSheet } from "./Supervisor";
 import { UpgradePanel } from "./Upgrade";
 import { DirectionLibrarySheet } from "./DirectionLibrary";
@@ -451,6 +452,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                          media: boardShot.get(s.id)?.versions.some((v) => v.provider === "own") ? "ok" : "",
                        },
                        shot: <>
+                         {board && <ShotRefs dir={project.dir} shot={boardShot.get(s.id)} library={board.library} thumbs={thumbs} want={want} onChanged={reloadBoard} />}
                          <ShotCamera dir={project.dir} shotId={s.id} sceneShotIds={shots.filter((x) => x.scene === s.scene).map((x) => x.id)} onChanged={mediaChanged} />
                          <ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} />
                          <ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} />

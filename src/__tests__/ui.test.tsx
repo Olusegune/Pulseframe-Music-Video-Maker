@@ -69,3 +69,27 @@ describe("update messages", () => {
     expect(updateText({ ...base, status: "unavailable" }).text).toMatch(/releases page/);
   });
 });
+
+import { ShotRefs } from "../ShotRefs";
+describe("pictures used in a shot", () => {
+  (globalThis as any).window = (globalThis as any).window ?? {};                 // api.mediaUrl looks at window; the server renderer has none
+  const library = { items: [
+    { id: "c1", kind: "character", name: "Beatrice", files: ["a.png"] }, { id: "p1", kind: "prop", name: "Bell", files: ["b.png"] },
+    { id: "s1", kind: "set", name: "Home", files: [] }, { id: "ch", kind: "character", name: "Cast sheet", files: ["c.png"], sheet: true }],
+    assign: { project: ["c1"], scenes: {}, shots: { S1: { add: ["p1"] } } } } as any;
+  const shot = { id: "S1", references: [{ id: "c1", kind: "character", name: "Beatrice", from: "project" }, { id: "p1", kind: "prop", name: "Bell", from: "shot" }] } as any;
+  const html = renderToStaticMarkup(<ShotRefs dir="d" shot={shot} library={library} thumbs={{ "a.png": "t/a.png" }} want={() => {}} onChanged={() => {}} />);
+  it("lists people and props that have pictures, marks which are on and where from", () => {
+    expect(html).toContain("Pictures used in this shot");
+    expect(html).toContain("Beatrice"); expect(html).toContain("Bell");
+    expect(html).toContain("whole project"); expect(html).toContain("this shot only");
+    expect(html.match(/aria-pressed="true"/g)?.length).toBe(2);
+  });
+  it("leaves out places with no picture and the combined cast sheets, and offers a way back to automatic", () => {
+    expect(html).not.toContain("Home"); expect(html).not.toContain("Cast sheet");
+    expect(html).toContain("Back to automatic");                                         // this shot has its own add
+  });
+  it("shows nothing for a library with no pictures", () => {
+    expect(renderToStaticMarkup(<ShotRefs dir="d" shot={shot} library={{ items: [], assign: { project: [], scenes: {}, shots: {} } } as any} thumbs={{}} want={() => {}} onChanged={() => {}} />)).toBe("");
+  });
+});

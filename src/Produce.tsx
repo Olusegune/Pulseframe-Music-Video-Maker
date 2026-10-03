@@ -78,6 +78,15 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
     apply(await api.producerPlan(dir, "assets", { index: pick !== null && pick >= 0 ? pick : null, notes, cast, dance }));
     setStep(2);
   });
+  /** Autopilot for the planning: cast and world, then the shots, in one go. It stops where your decisions are: you still review the cast and approve each section of shots. */
+  const planAll = () => run("Planning everything…", async () => {
+    if (!(await ready())) return;
+    apply(await api.producerPlan(dir, "assets", { index: pick !== null && pick >= 0 ? pick : null, notes, cast, dance }));
+    setBusy("Planning the shots…");
+    apply(await api.producerPlan(dir, "shots"));
+    setStep(2);
+    setNote("Everything is planned. Look over the cast and world, then check the shots and approve each section. Nothing has cost more than the planning calls.");
+  });
   const revise = () => run("Revising the plan…", async () => {
     if (!(await ready())) return;
     apply(await api.producerPlan(dir, "revise", { instruction: asking }));
@@ -304,6 +313,8 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
         <button className="btn ghost" onClick={() => setStep(Math.max(1, step - 1))} disabled={step === 1 || !!busy}><I.ArrowLeft size={14} /> Back</button>
         <span className="pr-foot-note dim">{busy ? busy : plan?.model ? `Planned with ${plan.model}. ` : ""}{!busy && step <= 3 ? "Planning costs a few cents with OpenAI and nothing with a local model." : ""}</span>
         <div style={{ flex: 1 }} />
+        {step === 1 && <button className="btn" disabled={!!busy || ((pick === null || pick < 0) && !notes.trim() && !plan?.script)} onClick={planAll}
+                               title="Design the cast and world and plan every shot in one go. You still review the cast and approve each section of shots."><I.Rocket size={14} /> Plan it all for me</button>}
         {step === 1 && <Cta icon={<I.Sparkle size={16} />} busy={!!busy} disabled={(pick === null || pick < 0) && !notes.trim() && !plan?.script} onClick={design}>{pick !== null && pick >= 0 && concepts[pick] ? `Design “${concepts[pick].title}”` : plan?.script && pick === null ? "Design it from my script" : "Design the cast and world"}</Cta>}
         {step === 2 && <>
           {a && plan?.shots.length && !stale ? <button className="btn ghost" onClick={() => setStep(3)} disabled={!!busy}>Keep the shots <I.ArrowRight size={14} /></button> : null}

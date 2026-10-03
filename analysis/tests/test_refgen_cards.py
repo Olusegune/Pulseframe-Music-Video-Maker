@@ -180,3 +180,23 @@ def test_the_refgen_command_line_serves_cards_and_refuses_a_bad_picture(wired, c
     assert rc == 1 and "in this project" in ev["message"]
     rc, ev = run("estimate", wired, "--data", json.dumps({"ids": [], "provider": "kie", "model": "fake/model"}))
     assert rc == 1 and "at least one" in ev["message"]
+
+
+def test_pictures_can_be_made_free_on_comfyui_even_when_local_first_is_on(wired, monkeypatch):
+    class FakeComfy(FakeKie):
+        name = "comfyui"
+    monkeypatch.setitem(R.PROVIDERS, "comfyui", FakeComfy)
+    p = json.load(open(os.path.join(wired, "project.json")))
+    p["routing"] = {"mode": "local"}                                                    # Local First: nothing may go to paid cloud services
+    json.dump(p, open(os.path.join(wired, "project.json"), "w"))
+    cid = next(c["id"] for c in refgen.candidates(wired) if c["name"] == "Bell")
+    monkeypatch.setattr(R, "estimate_payload", lambda prov, *a: {"usd": 0.0 if prov == "comfyui" else 0.02, "basis": "test"})      # ComfyUI never bills
+    est = refgen.estimate(wired, [cid], "comfyui", "fake/model")
+    assert est["usd"] == 0.0
+    with pytest.raises(SystemExit, match="Local First"):
+        refgen.queue(wired, [cid], "kie", "fake/model", confirmed=True)             # a cloud provider is still refused
+    assert refgen.queue(wired, [cid], "comfyui", "fake/model", confirmed=True, cap_usd=0)["queued"] == 1   # free fits even a $0 limit
+
+
+def test_comfyui_is_never_priced():
+    assert R.estimate_payload("comfyui", "any", {}, {})["usd"] == 0.0

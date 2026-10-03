@@ -61,6 +61,8 @@ Good to know:
 - **Nothing is replaced until you approve it.** A new picture waits on its card. Changing a picture shows the current one to the model so the design holds, and the old one stays until you approve the new one. Pictures you supplied are never remade.
 - **Dance sheets** (eight numbered poses with motion arrows) are made for each dancer and, once approved, join the project's choreography as direction for the video model.
 - *Make missing pictures* in the Library still works and shows the same pictures.
+- **Plan it all for me.** On the first step this button designs the cast and world and plans every shot in one go. You still review the cast and approve each section of shots.
+- **Free pictures on ComfyUI.** In the Pictures step choose **ComfyUI · free** (it needs an image workflow, Settings → ComfyUI). Nothing is billed and the spend limit doesn't apply; the pictures are made one after another on your computer, so you can start them and leave PULSEFRAME and ComfyUI running overnight.
 - **Change one card.** In Cast & world, open **Edit** on a person, place or prop and use **Ask the Producer to change…**: only that card changes; every other card stays exactly as it was.
 - **Export.** **Export** (top right, once built) saves the production with all its pictures as a `.pfproducer` file. Open it later, or on another computer, with *Import production package* on Home.
 - **Come back any time.** Reopening the project returns you to the step you were on; pictures you approved stay approved.
@@ -387,6 +389,10 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 3. **Video**: renders only the shots with a chosen keyframe, after one price confirmation.
 
 To compare takes, open a shot and click **Compare side by side** under Versions, then **Use this one** on the take that should be in the video. Earlier takes are always kept.
+
+### Pictures used in a shot
+
+In a shot's **Shot** tab, **Pictures used in this shot** shows the people, outfits and props that have pictures. Lit ones are shown to the model for this shot, with where each comes from (whole project, this scene, or this shot only). Click one to turn it on or off for this shot alone; **Back to automatic** undoes your choices. Models take only so many pictures, so a few right ones usually beat many.
 
 ## 20. See the prompt
 
