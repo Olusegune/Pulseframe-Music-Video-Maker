@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.3 (2026-10-04)
 
 - **Intro title card designer.** The black-stretch finding (and **Export > On-screen text > Intro title card…**) opens a designer: title, subtitle, font, colour, size, a movement (fade, rise, drop in, slide, zoom and settle, slow push-in), a backdrop (black, a colour or gradient, or a picture of yours that pushes in slowly) and a live preview. Optionally describe a **motion backdrop**, with an optional reference picture: it adds an ordinary intro shot you render like any other. The card itself is drawn at export and is free. On-screen text can now move in (`anim`), fill the frame (colour or cover picture) and be grouped.
 - **Title cards for a black intro.** When a song starts before the first shot, the Supervisor's "Black stretch" finding now offers **Add a title card**: it adds your project's title, centred, fading in and out over the intro (change the words, font, size and colour under Export > On-screen text). A title, sign or logo that already covers the gap counts as filling it, so the warning goes away.

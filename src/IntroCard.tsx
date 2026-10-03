@@ -112,7 +112,7 @@ export function IntroCardSheet({ dir, onClose, onChanged }: { dir: string; onClo
               <div className="ic-row">
                 <label className="field"><span>Colour</span><input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
                 <label className="field ic-grow"><span>Size</span>
-                  <input type="range" min={0.04} max={0.2} step={0.005} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label>
+                  <input type="range" min={0.04} max={0.16} step={0.005} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label>
               </div>
               <FontPicker dir={dir} value={font} onChange={setFont} />
               <fieldset className="ic-back"><legend>Behind the title</legend>
