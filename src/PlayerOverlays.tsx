@@ -20,6 +20,10 @@ export function PlayerOverlays({ dir, time }: { dir: string; time: number }) {
         const f = Math.max(0.05, Math.min(o.fade || 0.4, (o.end! - o.start!) / 3));
         const opacity = Math.max(0, Math.min(1, (time - o.start!) / f, (o.end! - time) / f));
         const pos = { left: `${o.x * 100}%`, top: `${o.y * 100}%`, opacity };
+        if (o.kind === "fill")
+          return <div key={o.id} className="po-item po-fill" style={{ opacity, background: `linear-gradient(${o.color}, ${o.color2 || o.color})` }} />;
+        if (o.cover)
+          return <img key={o.id} className="po-item po-fill" alt="" style={{ opacity, objectFit: "cover" }} src={api.mediaUrl(`${dir}/${o.file}`)} />;
         return o.kind === "text"
           ? <span key={o.id} className="po-item po-text" style={{ ...pos, color: o.color, fontSize: `${o.size * 100}cqh` }}>{o.text}</span>
           : <img key={o.id} className="po-item po-img" alt="" style={{ ...pos, width: `${o.width * 100}%` }} src={api.mediaUrl(`${dir}/${o.file}`)} />;

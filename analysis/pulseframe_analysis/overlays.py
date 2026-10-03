@@ -35,6 +35,9 @@ MAX_OVERLAYS = 200
 MAX_FILE = 25_000_000
 SHOW_FOR = 5.0           # longest a section-timed overlay stays up
 MARGIN = 0.03            # safe margin, as a fraction of the frame
+ANIMS = ("fade", "rise", "drop", "slide_left", "slide_right", "zoom_in", "zoom_out", "pushin")
+ANIM_NAMES = {"fade": "Fade", "rise": "Rise", "drop": "Drop in", "slide_left": "Slide from the right", "slide_right": "Slide from the left",
+              "zoom_in": "Zoom in and settle", "zoom_out": "Settle down", "pushin": "Slow push-in"}
 SECTIONS = {"intro": "INTRO", "verse": "VERSE", "pre": "PRE-CHORUS", "prechorus": "PRE-CHORUS", "pre-chorus": "PRE-CHORUS",
             "chorus": "CHORUS", "bridge": "BRIDGE", "outro": "OUTRO"}
 
@@ -163,6 +166,11 @@ def render_image(d: str, o: dict, W: int, H: int):
     """The overlay as a transparent picture sized for a W x H frame."""
     from PIL import Image, ImageDraw
     kind = o.get("kind", "text")
+    if kind == "fill":
+        a, b = _hex(o.get("color"), "#000000"), _hex(o.get("color2") or o.get("color"), "#000000")
+        col = Image.new("RGB", (1, 2), a)
+        col.putpixel((0, 1), b)
+        return col.resize((W, H), Image.BILINEAR).convert("RGBA")             # top colour to bottom colour; one colour when both are the same
     if kind == "text":
         from . import fonts
         from .show_finish import _wrap
@@ -199,6 +207,11 @@ def render_image(d: str, o: dict, W: int, H: int):
             im = _tight(Image.open(tmp).convert("RGBA"))
         else:
             im = Image.open(path).convert("RGBA")
+        if o.get("cover"):                      # a backdrop: scaled to fill the whole frame, the overflow cropped
+            k = max(W / im.width, H / im.height)
+            im = im.resize((max(W, round(im.width * k)), max(H, round(im.height * k))), Image.LANCZOS)
+            left, top = (im.width - W) // 2, (im.height - H) // 2
+            return im.crop((left, top, left + W, top + H))
         width = int(W * min(1.0, max(0.05, float(o.get("width") or 0.6))))
         im = im.resize((width, max(1, round(im.height * width / im.width))), Image.LANCZOS)
     return _with_shadow(im)
@@ -207,7 +220,7 @@ def render_image(d: str, o: dict, W: int, H: int):
 def render_png(d: str, o: dict, W: int, H: int) -> tuple[str, tuple[int, int]]:
     """The overlay's picture on disk (cached by what it is made from) and its size."""
     from . import fonts
-    key = hashlib.sha1(json.dumps([o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), W, H,
+    key = hashlib.sha1(json.dumps([o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), o.get("color2"), bool(o.get("cover")), W, H,
                                    fonts.signature(d, o.get("font")) if o.get("kind", "text") == "text" else ""],
                                   sort_keys=True).encode()).hexdigest()[:14]
     out = os.path.join(d, "cache", "overlays", f"{key}.png")
@@ -225,10 +238,39 @@ def render_png(d: str, o: dict, W: int, H: int) -> tuple[str, tuple[int, int]]:
 def _position(o: dict, size: tuple[int, int], W: int, H: int) -> tuple[int, int]:
     """Top-left pixel of the overlay, centred on (x, y) and kept inside the safe margin."""
     w, h = size
+    if o.get("kind") == "fill" or o.get("cover"):
+        return 0, 0                          # a backdrop covers the frame; it is never moved inside the safe margin
     mx, my = int(W * MARGIN), int(H * MARGIN)
     x = round(W * float(o.get("x", 0.5)) - w / 2)
     y = round(H * float(o.get("y", 0.86)) - h / 2)
     return max(mx, min(x, W - w - mx)), max(my, min(y, H - h - my))
+
+
+def motion(anim, s: float, e: float, f: float, x: int, y: int, size: tuple[int, int], W: int, H: int) -> tuple[str, str]:
+    """How an overlay moves, as two ffmpeg pieces: an optional scale filter for the picture and the overlay's x/y. Only numbers made here go in
+    (never text a user typed). `t` is the film's time in seconds; the move eases out over `m` seconds from the start, then the overlay holds still."""
+    anim = anim if anim in ANIMS else "fade"
+    w, h = size
+    m = max(f, min(1.2, (e - s) / 2))
+    p = f"clip((t-{s:.3f})/{m:.3f},0,1)"                  # 0 at the start, 1 once settled
+    ease = f"pow(1-{p},3)"                                  # 1 -> 0, fast then slow
+    if anim == "rise":
+        return "", f"x={x}:y='{y}+{round(0.07 * H)}*{ease}'"
+    if anim == "drop":
+        return "", f"x={x}:y='{y}-{round(0.07 * H)}*{ease}'"
+    if anim == "slide_left":
+        return "", f"x='{x}+{round(0.14 * W)}*{ease}':y={y}"
+    if anim == "slide_right":
+        return "", f"x='{x}-{round(0.14 * W)}*{ease}':y={y}"
+    cx, cy = x + w / 2, y + h / 2
+    if anim in ("zoom_in", "zoom_out"):
+        start = 0.82 if anim == "zoom_in" else 1.18
+        k = f"({start}+({1 - start})*(1-{ease}))"
+    elif anim == "pushin":
+        k = f"(1+0.08*clip((t-{s:.3f})/{max(0.5, e - s):.3f},0,1))"
+    else:
+        return "", f"x={x}:y={y}"
+    return f",scale=w='iw*{k}':h='ih*{k}':eval=frame", f"x='{cx:.1f}-overlay_w/2':y='{cy:.1f}-overlay_h/2'"
 
 
 def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | None = None) -> dict:
@@ -260,8 +302,9 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
             s, e = float(o["start"]), float(o["end"])
             f = max(0.05, min(float(o.get("fade", 0.4) or 0.4), (e - s) / 3))
             cmd += ["-loop", "1", "-framerate", str(fps), "-i", png]
-            chains.append(f"[{k}:v]format=rgba,fade=t=in:st={s:.3f}:d={f:.3f}:alpha=1,fade=t=out:st={e - f:.3f}:d={f:.3f}:alpha=1[o{k}]")
-            chains.append(f"[{prev}][o{k}]overlay=x={x}:y={y}:shortest=1:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
+            pre, pos = motion(o.get("anim"), s, e, f, x, y, size, W, H)
+            chains.append(f"[{k}:v]format=rgba,fade=t=in:st={s:.3f}:d={f:.3f}:alpha=1,fade=t=out:st={e - f:.3f}:d={f:.3f}:alpha=1{pre}[o{k}]")
+            chains.append(f"[{prev}][o{k}]overlay={pos}:shortest=1:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
             prev = f"v{k}"
     except SystemExit as e:
         return {"count": 0, "captions": 0, "error": str(e)}
@@ -283,8 +326,8 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
     """A validated overlay from what the screen sent: every number clamped, every file inside the project."""
     o = dict(cur or {})
     kind = x.get("kind", o.get("kind", "text"))
-    if kind not in ("text", "svg", "image"):
-        raise SystemExit("Choose text, a sign or a picture.")
+    if kind not in ("text", "svg", "image", "fill"):
+        raise SystemExit("Choose text, a sign, a picture or a colour.")
     o["kind"] = kind
     if "text" in x or kind == "text":
         text = str(x.get("text", o.get("text", ""))).strip()[:MAX_TEXT]
@@ -306,6 +349,17 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
     if "color" in x:
         o["color"] = "#%02x%02x%02x" % _hex(str(x["color"]))
     o.setdefault("color", "#ffffff")
+    if x.get("color2"):
+        o["color2"] = "#%02x%02x%02x" % _hex(str(x["color2"]))
+    if "anim" in x:
+        if x["anim"] not in ANIMS:
+            raise SystemExit("Choose one of the movements in the list.")
+        o["anim"] = x["anim"]
+    o.setdefault("anim", "fade")
+    if "cover" in x:
+        o["cover"] = bool(x["cover"])
+    if "group" in x:
+        o["group"] = re.sub(r"[^a-z0-9_:-]", "", str(x["group"]).lower())[:40]
     if "font" in x:
         from . import fonts
         o["font"] = fonts.check(d, x["font"])
@@ -337,7 +391,7 @@ def add(d: str, x: dict) -> list[dict]:
         o["file"] = rel
         o["kind"] = "svg" if ext == ".svg" else "image"
         o.setdefault("text", os.path.basename(src)[:80])
-    elif o["kind"] != "text":
+    elif o["kind"] not in ("text", "fill"):
         raise SystemExit("Choose the picture for this overlay.")
     items.append(o)
     _save(d, items)

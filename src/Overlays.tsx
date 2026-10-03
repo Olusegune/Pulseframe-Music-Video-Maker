@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Overlay } from "./api";
 import { FontPicker } from "./FontPicker";
+import { IntroCardSheet } from "./IntroCard";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -15,6 +16,7 @@ export function OverlaysPanel({ dir, onCount }: { dir: string; onCount?: (n: num
   const [err, setErr] = useState("");
   const [preview, setPreview] = useState<{ id: string; path: string } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [card, setCard] = useState(false);
   useEffect(() => { if (items) window.dispatchEvent(new Event("pf-overlays-changed")); }, [items]);   // the Studio player follows
   const load = useCallback(async () => { const r = await api.overlays(dir, "list"); setItems(r); onCount?.(r.filter((o) => o.enabled && o.placed).length); }, [dir, onCount]);
   useEffect(() => { load().catch((e) => setErr(errorText(e))); }, [load]);
@@ -47,7 +49,7 @@ export function OverlaysPanel({ dir, onCount }: { dir: string; onCount?: (n: num
             <div className="ov-head">
               <label title="Draw this when exporting"><input type="checkbox" checked={o.enabled} onChange={(e) => call("update", { id: o.id, enabled: e.target.checked })} /></label>
               <button className="link ov-name" onClick={() => setOpenId(openId === o.id ? null : o.id)} aria-expanded={openId === o.id}>
-                {o.text || o.file?.split("/").pop() || "Picture"}</button>
+                {o.text || o.file?.split("/").pop() || (o.kind === "fill" ? "Colour backdrop" : "Picture")}</button>
               <span className={o.placed ? "dim num" : "si-problems"}>{o.placed ? `${clock(o.start!)} – ${clock(o.end!)}${o.section ? ` · ${o.section}` : ""}` : `not placed: ${o.reason}`}</span>
             </div>
             {openId === o.id && (
@@ -83,7 +85,9 @@ export function OverlaysPanel({ dir, onCount }: { dir: string; onCount?: (n: num
       <div className="ov-add">
         <button className="btn sm" onClick={() => call("add", { kind: "text", text: "Your text", y: 0.86, start: 0, end: 4 })}>+ Text</button>
         <button className="btn sm" onClick={addImage}>+ Picture or sign…</button>
+        <button className="btn sm" onClick={() => setCard(true)}>Intro title card…</button>
       </div>
+      {card && <IntroCardSheet dir={dir} onClose={() => setCard(false)} onChanged={() => load().catch(() => {})} />}
     </details>
   );
 }

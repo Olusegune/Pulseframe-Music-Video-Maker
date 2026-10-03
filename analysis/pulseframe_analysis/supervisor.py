@@ -125,11 +125,27 @@ def collect(d: str) -> list[dict]:
             cursor, prev_id = max(cursor, en), sid
         if float(sm["duration"]) - cursor >= 1.0:
             gaps.append((cursor, float(sm["duration"]), prev_id))
+        from . import overlays as OV
+        try:
+            covers = sorted((o["start"], o["end"]) for o in OV.resolve(d) if o.get("placed") and o.get("enabled", True))
+        except Exception:
+            covers = []
+
+        def covered(a, b):      # how much of a..b the on-screen text and pictures (titles, signs, logos) are up for
+            total, cur = 0.0, a
+            for s0, e0 in covers:
+                lo, hi = max(s0, cur), min(e0, b)
+                if hi > lo:
+                    total += hi - lo
+                    cur = hi
+            return total
         for g0, g1, near in gaps:
+            if covered(g0, g1) >= 0.8 * (g1 - g0):
+                continue                      # a title card or logo fills it on purpose
             add(near, "timeline", "minor", f"Black stretch in the film: {clock(g0)} to {clock(g1)}",
                 f"No shot covers {clock(g0)} to {clock(g1)} ({g1 - g0:.1f} s), so the export shows black there.",
-                "Add a shot for that part of the song, or let the neighbouring shot start earlier or end later (it then needs a new render to fill the time).",
-                "video", f"{g0:.2f}-{g1:.2f}", ["accept", "ignore"])
+                "Add a title card there (it fades in over the black), add a shot, or let the neighbouring shot start earlier or end later (it then needs a new render to fill the time).",
+                "video", f"{g0:.2f}-{g1:.2f}", ["card", "title", "accept", "ignore"] if g0 < 0.05 and g1 - g0 >= 1.5 else ["accept", "ignore"])
     # 4. continuity
     try:
         from . import continuity
@@ -217,6 +233,14 @@ def decide(d: str, item_id: str, action: str, provider: str | None = None, model
         from .render import resolve
         resolve(d, it["basis"], "recheck")
         rec["jobs"] = [it["basis"]]
+    if action == "title":     # a title card over the black intro: the project's title, centred, fading in and out; edit it under Export > On-screen text
+        from . import overlays as OV
+        g0, g1 = (float(x) for x in str(it["basis"]).split("-"))
+        proj = _read(os.path.join(d, "project.json"), {}) or {}
+        text = " ".join(str(proj.get("title") or "Untitled").split())[:80]
+        pad = min(0.4, (g1 - g0) / 6)
+        OV.add(d, {"kind": "text", "text": text, "start": round(g0 + pad, 2), "end": round(g1 - pad, 2), "x": 0.5, "y": 0.5, "size": 0.09, "fade": 0.8})
+        rec["title"] = text
     if action in ("fix", "regenerate"):
         if not provider:
             raise SystemExit("Choose which provider renders it.")

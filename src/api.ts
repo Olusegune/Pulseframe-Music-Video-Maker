@@ -186,6 +186,7 @@ export const api = {
   setChoreography: (dir: string, data: Partial<Choreography>) => invoke<Choreography>("onboarding", { action: "choreo_set", target: dir, data }),
   designChoreography: (dir: string, notes = "") => invoke<ChoreoPlan>("choreography", { dir, action: "design", notes }),
   clearChoreography: (dir: string) => invoke<Choreography>("choreography", { dir, action: "clear", notes: null }),
+  titleCard: <T = TitleCardState>(dir: string, action: "state" | "preview" | "make" | "remove" | "intro_shot", data: Record<string, unknown> = {}) => invoke<T>("title_card", { dir, action, data }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   docText: (path: string) => invoke<{ name: string; text: string; truncated: boolean }>("onboarding", { action: "doc_text", target: path }),
   choreographyStyles: () => invoke<{ styles: string[] }>("onboarding", { action: "styles" }),
@@ -289,8 +290,8 @@ export type ShowItem = { id: string; kind: "number" | "scene" | "intermission"; 
   state: string; duration: number; shots: number; rendered: number; analysed: boolean; cost: { usd: number; kie_credits: number };
   lines: number; has_audio: boolean; problems: string[]; song_pending: boolean;
   seconds?: number; subtitle?: string; ambience?: { file: string; volume_db: number } };
-export type Overlay = { id: string; kind: "text" | "svg" | "image"; text: string; file?: string; source: string; section?: string; start: number | null; end: number | null;
-  x: number; y: number; size: number; width: number; color: string; font?: string; fade: number; enabled: boolean; placed: boolean; reason: string; explicit: boolean; explicit_end: boolean };
+export type Overlay = { id: string; kind: "text" | "svg" | "image" | "fill"; text: string; file?: string; source: string; section?: string; start: number | null; end: number | null;
+  x: number; y: number; size: number; width: number; color: string; font?: string; fade: number; color2?: string; anim?: string; cover?: boolean; group?: string; enabled: boolean; placed: boolean; reason: string; explicit: boolean; explicit_end: boolean };
 export type DirectorAudit = { planned: number; directed: number; ok: boolean;
   merges: { shot: string; scene: number; start: number; end: number; duration: number; check: boolean; risks: string[]; note: string;
             sources: { id: string; cue: string[]; people: string[]; description: string }[] }[];
@@ -320,6 +321,9 @@ export type ProducerPlanView = { stage: "start" | "assets" | "shots" | "built"; 
   approved: string[]; moves: Record<string, PlanMoveView[]>;
   script: { name: string; characters: number; scenes: number; logline: string } | null };
 export type UpdateInfo = { status: "update" | "up_to_date" | "offline" | "unavailable"; current: string; latest: string | null; url: string; notes: string; published: string | null; prerelease: boolean };
+export type TitleCardSpec = { title: string; subtitle: string; anim: string; color: string; size: number; font?: string | null; start?: number | null; end?: number | null;
+  background: { type: "none" | "colour" | "picture"; color?: string; color2?: string; picture?: string; file?: string } };
+export type TitleCardState = { gap: [number, number] | null; span: [number, number] | null; card: (TitleCardSpec & { start: number; end: number }) | null; title: string; animations: { id: string; name: string }[] };
 export type CameraGroup = "size" | "angle" | "movement" | "lens" | "lighting" | "focus" | "energy";
 export type CameraVocab = Record<CameraGroup, { label: string; terms: { id: string; label: string; video_only: boolean }[] }>;
 export type ShotCamera = { shot: string; picked: Partial<Record<CameraGroup, string>>; detected: Record<CameraGroup, string | null>;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Intro title card designer.** The black-stretch finding (and **Export > On-screen text > Intro title card…**) opens a designer: title, subtitle, font, colour, size, a movement (fade, rise, drop in, slide, zoom and settle, slow push-in), a backdrop (black, a colour or gradient, or a picture of yours that pushes in slowly) and a live preview. Optionally describe a **motion backdrop**, with an optional reference picture: it adds an ordinary intro shot you render like any other. The card itself is drawn at export and is free. On-screen text can now move in (`anim`), fill the frame (colour or cover picture) and be grouped.
+- **Title cards for a black intro.** When a song starts before the first shot, the Supervisor's "Black stretch" finding now offers **Add a title card**: it adds your project's title, centred, fading in and out over the intro (change the words, font, size and colour under Export > On-screen text). A title, sign or logo that already covers the gap counts as filling it, so the warning goes away.
 - **QA audit** (see `docs/QA_AUDIT_2026-10-04.md`): static scans, a crash test of every engine command, a check of every video model's request, interface checks and an integrity check of a real project. Fixes: the Supervisor now warns about stretches of the song no shot covers (the export shows black there); the treatment refuses to write an empty plan for a song with no sections; any unexpected engine crash is reported as one readable line; two interface flaws on the Continuity sheet and the lyrics step. 32 new tests cover the take reviewer, the three directions, the Director Command box, the timeline check and the whole Create from song path in one run.
 
 ## 1.11.2 (2026-10-04)

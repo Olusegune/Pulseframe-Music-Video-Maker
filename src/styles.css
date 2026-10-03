@@ -1352,3 +1352,18 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .attempts { margin-top: 8px; }
 .attempts > summary { cursor: pointer; font-size: 12.5px; color: var(--mist); padding: 4px 0; }
 .attempts-bar { display: flex; justify-content: flex-end; margin: 4px 0; }
+
+/* intro title card */
+.po-fill { left: 0; top: 0; width: 100%; height: 100%; max-width: none; transform: none; }
+.intro-card { width: min(860px, 94vw); max-height: 90vh; overflow: auto; }
+.ic-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.ic-form { display: flex; flex-direction: column; gap: 10px; }
+.ic-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.ic-grow { flex: 1; }
+.ic-back { border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ic-opt { margin-right: 14px; }
+.ic-preview { aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden; display: grid; place-items: center; }
+.ic-preview img { width: 100%; height: 100%; object-fit: contain; }
+.ic-motion { margin: 14px 0; }
+.ic-actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+@media (max-width: 720px) { .ic-grid { grid-template-columns: 1fr; } }

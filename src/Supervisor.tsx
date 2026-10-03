@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type Estimate } from "./api";
 import { DirectorChanges } from "./DirectorChanges";
+import { IntroCardSheet } from "./IntroCard";
 import * as I from "./icons";
 import { useRouting } from "./Routing";
 
 type Item = { id: string; shot: string; source: string; severity: "major" | "minor" | "info"; title: string; detail: string; fix: string;
-  kind: "image" | "video" | "lipsync"; render?: { provider: string; model: string } | null; actions: ("accept" | "ignore" | "fix" | "regenerate" | "recheck")[]; status: string;
+  kind: "image" | "video" | "lipsync"; render?: { provider: string; model: string } | null; actions: ("accept" | "ignore" | "fix" | "regenerate" | "recheck" | "title" | "card")[]; status: string;
   decision?: { action: string; at: number; note?: string; provider?: string; model?: string } | null };
 type Group = { id: string; scene: string; title: string; kind: string; action: "fix" | "regenerate"; items: string[]; shots: string[];
   render?: { provider: string; model: string } | null };
@@ -14,7 +15,7 @@ type Pending = { item: Item; action: "fix" | "regenerate"; provider: string; mod
 type Batch = { key: string; label: string; ids: string[]; shots: string[]; kind: string; action: "fix" | "regenerate"; provider: string; model: string;
   est: Estimate | null; pricing: boolean };
 
-const ACTION_LABEL = { accept: "Accept", ignore: "Ignore", fix: "Fix", regenerate: "Regenerate", recheck: "Check again (no charge)" };
+const ACTION_LABEL = { accept: "Accept", ignore: "Ignore", fix: "Fix", regenerate: "Regenerate", recheck: "Check again (no charge)", title: "Add a title card", card: "Design the intro…" };
 const STATUS_LABEL: Record<string, string> = { recheck: "Checking with the provider…", accept: "Accepted", ignore: "Ignored", working: "Re-rendering…", done: "Re-rendered", failed: "Re-render failed" };
 
 /** Production Supervisor: every finding in one queue, with Review / Accept / Fix / Regenerate / Ignore. */
@@ -23,6 +24,7 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
   const [show, setShow] = useState<"open" | "all">("open");
   const [sev, setSev] = useState<"all" | "major" | "minor" | "info">("all");
   const [busy, setBusy] = useState("");
+  const [card, setCard] = useState(false);
   const [err, setErr] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const { route } = useRouting(dir);
@@ -154,11 +156,12 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
                   <button className="btn ghost small" onClick={() => { onReview(i.shot); onClose(); }}>Review</button>
                   {i.status !== "open" && <button className="btn ghost small" disabled={busy === i.id} onClick={() => decide(i, "reopen")}>Reopen</button>}
                   {i.actions.filter((a) => !(i.status === "working" && (a === "fix" || a === "regenerate"))).map((a) => (i.status === a ? null :
-                    <button key={a} className={`btn small ${a === "fix" ? "" : "ghost"}`} disabled={busy === i.id}
-                            onClick={() => a === "fix" || a === "regenerate" ? price(i, a) : decide(i, a)}>{ACTION_LABEL[a]}</button>))}
+                    <button key={a} className={`btn small ${a === "fix" ? "" : a === "card" ? "primary" : "ghost"}`} disabled={busy === i.id}
+                            onClick={() => a === "fix" || a === "regenerate" ? price(i, a) : a === "card" ? setCard(true) : decide(i, a)}>{ACTION_LABEL[a]}</button>))}
                 </div>)}
             </div>))}</div>}
       </div>
+      {card && <IntroCardSheet dir={dir} onClose={() => setCard(false)} onChanged={() => { onChanged(); load(); }} />}
     </div>
   );
 }

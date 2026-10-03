@@ -120,7 +120,7 @@ def test_a_black_intro_a_hole_in_the_middle_and_a_black_ending_are_all_reported(
     g = gaps(_timed(tmp_path, [(4.5, 10.0), (10.0, 15.0), (20.0, 30.0)], 40.0))
     assert [t for t, _, _ in g] == ["Black stretch in the film: 0:00.0 to 0:04.5", "Black stretch in the film: 0:15.0 to 0:20.0", "Black stretch in the film: 0:30.0 to 0:40.0"]
     assert g[0][1] == "S01-01" and g[1][1] == "S01-02" and g[2][1] == "S01-03"                        # each points at the nearest shot
-    assert all(a == ["accept", "ignore"] for _, _, a in g)
+    assert g[0][2] == ["card", "title", "accept", "ignore"] and g[1][2] == g[2][2] == ["accept", "ignore"]            # only the intro can take a title card
 
 
 def test_a_fully_covered_song_and_tiny_gaps_are_not_reported(tmp_path):
@@ -131,3 +131,35 @@ def test_a_fully_covered_song_and_tiny_gaps_are_not_reported(tmp_path):
 def test_overlapping_shots_do_not_hide_a_later_gap(tmp_path):
     g = gaps(_timed(tmp_path, [(0.0, 12.0), (8.0, 10.0), (20.0, 30.0)], 30.0))
     assert [t for t, _, _ in g] == ["Black stretch in the film: 0:12.0 to 0:20.0"]
+
+
+# ---------------------------------------------------------------- a title card over the black intro
+def test_a_title_over_the_intro_counts_as_filling_it(tmp_path):
+    d = _timed(tmp_path, [(4.5, 20.0), (20.0, 30.0)], 30.0)
+    assert [t for t, _, _ in gaps(d)] == ["Black stretch in the film: 0:00.0 to 0:04.5"]
+    json.dump({"overlays": [{"id": "t1", "kind": "text", "text": "Title", "start": 0.3, "end": 4.2, "x": 0.5, "y": 0.5, "size": 0.09, "fade": 0.5, "enabled": True}]}, open(os.path.join(d, "overlays.json"), "w"))
+    assert gaps(d) == []                                                                               # on purpose: no warning
+    json.dump({"overlays": [{"id": "t1", "kind": "text", "text": "Title", "start": 0.3, "end": 4.2, "enabled": False}]}, open(os.path.join(d, "overlays.json"), "w"))
+    assert len(gaps(d)) == 1                                                                           # a hidden title fills nothing
+    json.dump({"overlays": [{"id": "t1", "kind": "text", "text": "Brief", "start": 0.0, "end": 1.0, "enabled": True}]}, open(os.path.join(d, "overlays.json"), "w"))
+    assert len(gaps(d)) == 1                                                                           # a one-second flash does not fill 4.5 s
+
+
+def test_the_title_card_action_adds_the_projects_title_and_clears_the_warning(tmp_path):
+    d = _timed(tmp_path, [(4.5, 30.0)], 30.0)
+    item = next(i for i in SV.collect(d) if i["source"] == "timeline")
+    assert item["actions"][:2] == ["card", "title"]
+    SV.decide(d, item["id"], "title")
+    ov = json.load(open(os.path.join(d, "overlays.json")))["overlays"]
+    assert len(ov) == 1 and ov[0]["text"] == "T" and ov[0]["kind"] == "text" and 0 < ov[0]["start"] < 1 and 3.5 < ov[0]["end"] < 4.5 and ov[0]["x"] == 0.5 and ov[0]["y"] == 0.5
+    assert gaps(d) == []
+
+
+def test_only_a_gap_at_the_very_start_offers_a_title(tmp_path):
+    d = _timed(tmp_path, [(0.0, 10.0), (20.0, 30.0)], 30.0)
+    mid = next(i for i in SV.collect(d) if i["source"] == "timeline")
+    assert "title" not in mid["actions"]
+    with pytest.raises(SystemExit, match="isn't available"):
+        SV.decide(d, mid["id"], "title")
+    d2 = _timed(tmp_path, [(1.0, 30.0)], 30.0)
+    assert gaps(d2)[0][2] == ["accept", "ignore"]                                                      # a one-second lead-in is too short for a card

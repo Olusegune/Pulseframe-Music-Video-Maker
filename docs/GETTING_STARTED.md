@@ -231,7 +231,7 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 
 ### On-screen text
 
-Image and video models can't spell, so a title, a sign or a chart that must read correctly is added at export. Open **On-screen text** on the Export sheet:
+Image and video models can't spell, so a title, a sign or a chart that must read correctly is added at export. A title over a black intro is the simplest opening: if nothing covers the start of the song, the Supervisor's "Black stretch" finding has an **Add a title card** button that does it in one click, and **Design the intro…**, which opens the intro card designer (also under **On-screen text > Intro title card…**): title and subtitle, font, colour, size, how it moves in (fade, rise, drop, slide, zoom, slow push-in), and what is behind it (black, a colour or gradient, a picture of yours, or a motion backdrop you describe, with an optional reference picture, which becomes an ordinary intro shot you render in the Studio). The card is drawn at export and costs nothing; only a motion backdrop costs, like any shot. Open **On-screen text** on the Export sheet:
 
 - **+ Text** adds a line of text; **+ Picture or sign…** adds a PNG, JPG, WebP or a text-sign SVG (a sign made only of text, like the ones a Producer package makes; an SVG with other shapes is refused with a message).
 - Each one is shown **between a start and an end** (seconds), or **through a song section**: type `chorus1` (the first chorus), `verse2`, `pre1` (the first pre-chorus), `bridge`, `intro`, `outro`, or `final` (the last chorus). Overlays that share a section are shown one after another through it, up to five seconds each, so they never pile up. Times you type win over a section.
