@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The line a character says or sings is now in the video prompt, even on models that cannot take the recorded voice** (such as Seedance 1.5 Pro). Before, the prompt for a shot like "Children!" said nothing about it and ended with "Performers do not lip-sync"; now it says who voices which words and that the mouth shapes them in time, while the video itself stays silent and your song is laid over it. Words like "calls", "says", "shouts" and "speaks" in a shot's description now count as voicing, not only "sings".
+- **The Production Bible goes into prompts as plain visual rules.** Markdown headings, the document title and notes meant for the editor ("Text to add in editing", SVG resources, insert cards) are left out, which saves room and stops invitations to paint written words into the picture.
 - **Fixed an absurd fal.ai price** (a 4-second Seedance 1.5 Pro shot showed "$103,680"): a price quoted per million tokens was being applied per token. Token units are now read properly, an unknown unit is no longer guessed, and an estimate over $100 for one shot is never shown (it says the price could not be worked out).
 
 ## 1.11.1 (2026-10-04)

@@ -152,3 +152,67 @@ def test_a_per_million_token_price_is_cents_per_shot_not_thousands_of_dollars(mo
     monkeypatch.setattr(R, "_fal_price", lambda model: {"unit": "second", "unit_price": 500.0})
     e = R.estimate_payload("fal", m["model"], m, {"duration": 4})
     assert e["usd"] is None and "could not be worked out" in e["basis"]                           # an absurd total is never shown
+
+
+# ---------------------------------------------------------------- what a character says or sings
+import json
+import os
+
+
+def musical(tmp_path, beats, lyrics, project=None):
+    d = tmp_path / "p"
+    d.mkdir(exist_ok=True)
+    json.dump({"title": "T", "song": "song.wav", **(project or {})}, open(d / "project.json", "w"))
+    json.dump({"duration": 20, "lyrics": lyrics, "sections": []}, open(d / "songmap.json", "w"))
+    shot = {"id": "S01-01", "start": 4.5, "end": 5.7, "beats": beats, "performers": ["Beatrice"], "performance": "She holds the stair."}
+    return str(d), shot
+
+
+SILENT = lambda: kie("bytedance/seedance-1.5-pro", f("prompt", required=True, max_length=20000), f("input_urls", "array", items="string", max_items=2),
+                     f("aspect_ratio", enum=["16:9"], required=True), f("duration", "number", required=True, minimum=4, maximum=12), f("generate_audio", "boolean"))
+
+
+def test_a_line_the_character_calls_is_in_the_prompt_even_when_the_model_cannot_take_the_voice(tmp_path):
+    d, shot = musical(tmp_path, ["Queen Bee calls down from the staircase."], [{"text": "Children!", "start": 4.5, "end": 5.1}, {"text": "Come downstairs!", "start": 5.5, "end": 7.8}])
+    m = SILENT()
+    said = R._said_for(d, shot, {"meta": {}}, m)
+    assert said and said["performer"] == "Beatrice" and said["lyrics"] == ["Children!", "Come downstairs!"]
+    p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}}, m, SHEETY, said=said)["prompt"]
+    assert "Beatrice voices these words" in p and "Children!" in p and "lips and jaw shape each word" in p
+    assert "Other performers do not lip-sync" in p and "Performers do not lip-sync." not in p.replace("Other performers do not lip-sync.", "")
+    assert "has no sound" in p                                                                     # the voice is the song laid over it later
+    bare = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}}, m, SHEETY)["prompt"]
+    assert "Children!" not in bare and "Performers do not lip-sync." in bare                        # how it was before
+
+
+def test_no_line_is_added_when_nothing_is_voiced_or_the_model_takes_the_recorded_voice(tmp_path):
+    d, shot = musical(tmp_path, ["Queen Bee watches the room in silence."], [{"text": "Children!", "start": 4.5, "end": 5.1}])
+    assert R._said_for(d, shot, {"meta": {}}, SILENT()) is None                                    # nobody is shown voicing it
+    d, shot = musical(tmp_path, ["Queen Bee calls down."], [{"text": "Children!", "start": 4.5, "end": 5.1}])
+    with_audio = kie("bytedance/seedance-2", f("prompt", required=True), f("reference_audio_urls", "array", items="string", max_items=3), f("duration", "integer"))
+    assert "ref_audio" in with_audio["roles"] and R._said_for(d, shot, {"meta": {}}, with_audio) is None     # that model is sent the vocal instead
+    d, shot = musical(tmp_path, ["Queen Bee calls down."], [{"text": "Children!", "start": 4.5, "end": 5.1}], {"lip_sync": "off"})
+    assert R._said_for(d, shot, {"meta": {}}, SILENT()) is None                                    # the project turned lip sync off
+    d, shot = musical(tmp_path, ["Queen Bee calls down."], [{"text": "Later words", "start": 12.0, "end": 13.0}])
+    assert R._said_for(d, shot, {"meta": {}}, SILENT()) is None                                    # a lyric that is not under this shot
+
+
+def test_a_named_speaker_is_spoken_and_calls_and_shouts_count_as_voicing(tmp_path):
+    d, shot = musical(tmp_path, ["Queen Bee shouts for the children."], [{"text": "Children!", "start": 4.5, "end": 5.1, "performer": "Beatrice"}])
+    said = R._said_for(d, shot, {"meta": {}}, SILENT())
+    assert said["spoken"] is True
+    p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}}, SILENT(), SHEETY, said=said)["prompt"]
+    assert "Beatrice speaks these words" in p
+
+
+def test_the_bible_reaches_the_prompt_as_plain_visual_rules():
+    flat = ("# I Am Your Mother — Production Bible A warm stylized 3D Afrobeat family satire. Never bake readable text into generated shots. "
+            "## Text to add in editing FAMILY GOVERNMENT; FAMILY CONSTITUTION; DEBT. Phone messages are optional editing inserts. Existing SVGs are human editing resources. .")
+    out = R.bible_text(flat)
+    assert out.startswith("A warm stylized 3D Afrobeat family satire") and "FAMILY GOVERNMENT" not in out and "SVG" not in out and "#" not in out and "Production Bible" not in out
+    assert R.bible_text("Plain text with a SVG logo file. Keep the room the same.") == "Keep the room the same"
+    assert R.bible_text("") == "" and R.bible_text(None) == ""
+    m = SILENT()
+    shot = {"id": "S01-01", "start": 0, "end": 3, "beats": ["She rings the bell."], "performers": ["Beatrice"]}
+    p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}, "bible": {"world": flat}}, m, SHEETY)["prompt"]
+    assert "World: A warm stylized 3D Afrobeat family satire" in p and "FAMILY CONSTITUTION" not in p and "##" not in p

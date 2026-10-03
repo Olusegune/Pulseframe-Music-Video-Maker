@@ -689,9 +689,32 @@ def validate_request(man: dict, payload: dict) -> list[str]:
     return problems
 
 
+EDITOR_NOTE = re.compile(r"\b(svg|in editing|for editing|editing (?:insert|resource|note)|human editing|text to add|lower[- ]third|title card|end card)\b", re.I)
+
+
+def bible_text(text) -> str:
+    """A Production Bible field as plain visual rules for the model: markdown headings and symbols out, and any section or sentence that is only
+    a note for the editor (texts to add in editing, SVG resources, insert cards) out, so no written words are suggested for the picture.
+    The bible often arrives flattened onto one line ("... satire. ## Text to add in editing ..."), so headings are found inline too."""
+    t = str(text or "")
+    t = re.sub(r"\s+(#{2,6})\s+", r"\n\1 ", t)                                   # an inline "## Heading" starts a new section
+    t = re.sub(r"(?mi)^#\s*[^\n.]*?production bible\s*", "", t)                   # the document title
+    sections = []
+    for sec in re.split(r"\n(?=#{2,6}\s)", t):                                    # a section whose heading is about editing is only for the editor
+        head = sec.split("\n", 1)[0] if sec.lstrip().startswith("#") else ""
+        if head and EDITOR_NOTE.search(head[:80]):
+            continue
+        sections.append(re.sub(r"(?m)^\s*(?:#{1,6}|[-•])\s*", "", sec))
+    t = " ".join(sections)
+    t = re.sub(r"[*_`]{1,3}", "", t)
+    parts = re.split(r"(?<=[.;!?])\s+|\n+", t)
+    keep = [p.strip(" .") for p in parts if p.strip(" .") and not EDITOR_NOTE.search(p)]
+    return ". ".join(keep).strip()
+
+
 def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, man: dict,
                     refs: list[dict], overrides: dict | None = None, fix_notes: list[str] | None = None,
-                    sung: dict | None = None, native: dict | None = None) -> dict:
+                    sung: dict | None = None, native: dict | None = None, said: dict | None = None) -> dict:
     """Shot Contract -> this model's request.
 
     refs: reference images already uploaded [{'label', 'url'}]. sung: optional lip-sync audio
@@ -756,14 +779,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((6, f"Wardrobe: {shot['wardrobe'].rstrip('.')}."))
     blocks.append((9, f"Look: {look['prompt']}"))
     bib = project.get("bible") or {}   # Production Bible: the same world rules in every shot
-    if bib.get("world"):
-        blocks.append((6, f"World: {bib['world'].rstrip('.')}."))
-    if bib.get("rules"):
-        blocks.append((8, f"Always: {bib['rules'].rstrip('.')}."))
-    if bib.get("palette"):
-        blocks.append((5, f"Palette: {bib['palette'].rstrip('.')}."))
-    if bib.get("avoid"):
-        blocks.append((8, f"Never show: {bib['avoid'].rstrip('.')}."))
+    for key, weight, label in (("world", 6, "World"), ("rules", 8, "Always"), ("palette", 5, "Palette"), ("avoid", 8, "Never show")):
+        v = bible_text(bib.get(key))
+        if v:
+            blocks.append((weight, f"{label}: {v.rstrip('.')}."))
     if style:
         blocks.append((3, f"Mood and colour: {style}"))
 
@@ -785,6 +804,11 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         lyric = " / ".join(sung.get("lyrics", []))
         blocks.append((9, f"{sung['performer']} sings along to {tag}: \"{lyric}\". Mouth shapes, breaths and phrasing "
                           f"follow the vocal exactly; the performance is felt, not mimed."))
+    if said and not lip and not (native and "audio" in roles):
+        what = "speaks" if said.get("spoken") else "voices"
+        lines = " / ".join(said.get("lyrics", []))
+        blocks.append((9, f"{said['performer']} {what} these words in this shot: \"{lines}\". The lips and jaw shape each word clearly and in time, moving only while the words "
+                          "are voiced, with the face and body acting them. The voice is added afterwards, so this video has no sound and no written words."))
     if native and "audio" in roles:
         # "Name says: "line"" (the colon and the quotes are what the models key on), one speaker at a time, short lines, no printed words
         said = " Then ".join(f"{x['who']} says{' ' + x['how'] if x.get('how') else ''}: \"{x['text']}\"" for x in native["lines"])
@@ -802,7 +826,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
                            "no inset portraits and no reference-sheet layout. If the shot describes several moments, show only its "
                            "first moment. A clean, uncluttered cinematic frame with nothing written anywhere in the image."))
     else:
-        blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip or (native and "audio" in roles) else " Performers do not lip-sync.")))
+        blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip or (native and "audio" in roles) else " Other performers do not lip-sync." if said else " Performers do not lip-sync.")))
 
     limit = (fields.get(roles.get("prompt", "prompt")) or {}).get("max_length") or known_prompt_limit(man.get("model", ""))
     keep = set(range(len(blocks)))
@@ -1455,7 +1479,8 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- lip-sync audio
 
-SING_WORDS = re.compile(r"\b(sing|sings|singing|sung|vocal|lip|mouths?|chorus|verse|lyric)", re.I)
+SING_WORDS = re.compile(r"\b(sing|sings|singing|sung|vocal|lip|mouths?|chorus|verse|lyric|calls?|calling|says?|saying|shouts?|shouting|speaks?|speaking|announces?|"
+                       r"proclaims?|exclaims?|cries|cry|commands?|orders?|declares?|demands?|project(?:s|ing)? (?:her|his|their) voice|mouth open)", re.I)
 
 
 def singing(d: str, shot: dict, plan: dict) -> dict | None:
@@ -1790,6 +1815,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         payload = compile_lipsync(d, man, shot, src, j.get("overrides"))
     else:
         sung = _sung_for(d, shot, plan, man, p) if j.get("kind", "video") == "video" else None
+        said = _said_for(d, shot, plan, man) if j.get("kind", "video") == "video" and not sung else None
         if j.get("kind", "video") == "video":
             refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]))
             if j.get("end_frame") and man["caps"].get("last_frame"):
@@ -1801,7 +1827,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         if blocked:
             raise RequestProblem("Not sent (nothing was charged). " + blocked)
         native = native_for(d, shot, man) if j.get("kind", "video") == "video" else None
-        payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung, native)
+        payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung, native, said)
         payload = fill_required(man, payload, refs)
         payload = exclusive_inputs(j["provider"], man["model"], payload, man)
     problems = validate_request(man, payload)
@@ -1940,6 +1966,17 @@ def _with_keyframe(refs: list[dict], kf: str | None) -> list[dict]:
         return refs
     return [{"label": "approved keyframe for this exact shot: start from this frame and keep its composition, "
                       "characters, wardrobe and lighting", "url": kf, "keyframe": True}] + refs
+
+
+def _said_for(d: str, shot: dict, plan: dict, man: dict) -> dict | None:
+    """The line a performer voices in this shot when the model has no way to take the recorded voice (no audio input, no native speech): it is
+    still told what is being said or sung, so the mouth moves with the words. The recorded song is laid over the shot later."""
+    project = _read(os.path.join(d, "project.json"), {})
+    if project.get("lip_sync", "auto") == "off" or native_for(d, shot, man):
+        return None
+    if "ref_audio" in man["roles"] and singing(d, shot, plan):
+        return None                       # that model is given the vocal itself (_sung_for)
+    return singing(d, shot, plan)
 
 
 def _sung_for(d: str, shot: dict, plan: dict, man: dict, provider=None) -> dict | None:
@@ -2244,7 +2281,8 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
                 if not m["supports_end"]:
                     no_end.append(sid)
                 srefs = refs + [{"label": "end frame", "url": "x", "endframe": True}]
-        payload = compile_request(shot, scene, plan, project, sman, srefs, native=native_for(d, shot, sman) if kind == "video" else None)
+        payload = compile_request(shot, scene, plan, project, sman, srefs, native=native_for(d, shot, sman) if kind == "video" else None,
+                                  said=_said_for(d, shot, plan, sman) if kind == "video" else None)
         e = estimate_payload(provider, sman["model"], sman, payload)
         if kind == "video" and native_problem(d, shot, sman):
             blocked_native.append(sid)
@@ -2340,8 +2378,9 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
         refs = refs + [{"label": "end frame", "url": f"(upload) {os.path.basename(end)}", "endframe": True,
                         "path": end[len(PROJECT_MEDIA):]}]
     sung = _sung_for(d, shot, plan, man) if kind == "video" else None
+    said = _said_for(d, shot, plan, man) if kind == "video" and not sung else None
     native = native_for(d, shot, man) if kind == "video" else None
-    payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native), refs)
+    payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native, said), refs)
     payload = exclusive_inputs(provider, man["model"], payload, man)
     blocked = native_problem(d, shot, man) if kind == "video" else None
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
