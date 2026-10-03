@@ -2,14 +2,15 @@ import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type ProjectSummary } from "./api";
-import { Gear, Mark, Note } from "./icons";
+import { Gear, Mark, Note, Sparkle } from "./icons";
+import { Cta } from "./Dock";
 import { ProducerImport, isProducerPackage } from "./ProducerImport";
 import { SongMaker } from "./SongMaker";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 
-export function Home({ onSong, onNew, onOpen, onShow, onChooseProject, onSettings, onHelp }: {
-  onSong: (path: string) => void; onNew: () => void; onOpen: (dir: string) => void; onShow: (dir: string) => void;
+export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject, onSettings, onHelp }: {
+  onSong: (path: string) => void; onNew: () => void; onProduce: () => void; onOpen: (dir: string) => void; onShow: (dir: string) => void;
   onChooseProject: () => void; onSettings: () => void; onHelp: () => void;
 }) {
   const [newShow, setNewShow] = useState<string | null>(null);
@@ -62,7 +63,11 @@ export function Home({ onSong, onNew, onOpen, onShow, onChooseProject, onSetting
         <div className={`dropcard ${over ? "over" : ""}`}>
           <div className="note-icon"><Note size={34} /></div>
           <div className="big">Drop a song here</div>
-          <button className="btn primary" onClick={onNew}>New Project</button>
+          <div className="home-cta-row">
+            <Cta icon={<Sparkle size={18} />} onClick={onProduce} title="The Producer plans the cast, outfits, props, places, movement and every shot from your song">Create from song</Cta>
+            <button className="btn primary" onClick={onNew}>New Project</button>
+          </div>
+          <div className="home-cta-sub"><b>Create from song</b>: AI plans everything and you approve each step. <b>New Project</b>: you bring the pieces.</div>
           <button className="link" onClick={choose}>or choose a song file directly</button>
           <div className="hint">{hint || "MP3, WAV, M4A, FLAC · or a video's soundtrack"}</div>
         </div>

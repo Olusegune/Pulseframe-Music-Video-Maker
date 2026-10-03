@@ -266,14 +266,14 @@ const KINDS = Object.keys(KIND_LABEL) as RefKind[];
 const MEDIA_EXT = ["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"];
 
 /** Characters, sets, props, wardrobe, lighting, style, motion and audio references; project-wide or per scene. */
-export function LibrarySheet({ dir, scenes, onClose, onChanged }: {
-  dir: string; scenes: { number: number; heading: string }[]; onClose: () => void; onChanged: () => void;
+export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
+  dir: string; scenes: { number: number; heading: string }[]; onClose: () => void; onChanged: () => void; autoMake?: boolean;
 }) {
   const [lib, setLib] = useState<Library | null>(null);
   const [draft, setDraft] = useState<{ kind: RefKind; name: string; files: string[]; notes: string; id?: string } | null>(null);
   const [err, setErr] = useState("");
   const [over, setOver] = useState(false);
-  const [makeOpen, setMakeOpen] = useState(false);
+  const [makeOpen, setMakeOpen] = useState(!!autoMake);
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const load = useCallback(() => api.library<Library>(dir, "library").then(setLib).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); }, [load]);

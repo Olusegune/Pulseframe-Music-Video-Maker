@@ -24,13 +24,13 @@ import { SelectReview } from "./SelectReview";
 import { ScriptSheet } from "./ScriptSheet";
 import { ChoreoSheet, ShotChoreo } from "./ChoreoSheet";
 import { Autopilot } from "./Autopilot";
-import { DockCtx } from "./Dock";
+import { Cta, DockCtx } from "./Dock";
 import { ASPECTS, aspectCss, PROJECT_EVENT, QUALITY, saveFrame } from "./frame";
 
 type Selection = { kind: "shot"; id: string } | { kind: "section"; index: number } | null;
 
-export function Studio({ project, onHome, onSettings, onReload }: {
-  project: LoadedProject; onHome: () => void; onSettings: () => void; onReload: () => void;
+export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
+  project: LoadedProject; onHome: () => void; onSettings: () => void; onReload: () => void; onProduce?: () => void;
 }) {
   const map = project.song_map;
   const plan: Plan | null = project.directed ?? project.production;
@@ -71,7 +71,9 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const [keyframes, setKeyframes] = useState<Record<string, Record<string, string>>>(project.keyframes ?? {});
   const [look, setLook] = useState(normalizeLook(project.project.look));
   const [viewing, setViewing] = useState<string | null>(null);
-  const [libraryOpen, setLibraryOpen] = useState(false);
+  // right after a production is built, "Make the pictures" opens the Library on the picture maker (once)
+  const openMake = useMemo(() => { try { const k = `pf-open-refgen:${project.dir}`; const on = localStorage.getItem(k) === "1"; if (on) localStorage.removeItem(k); return on; } catch { return false; } }, [project.dir]);
+  const [libraryOpen, setLibraryOpen] = useState(openMake);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [inspW, setInspW] = useState(() => { try { return Math.min(720, Math.max(320, Number(localStorage.getItem("pf-insp-w")) || 400)); } catch { return 400; } });
   const inspRef = useRef(inspW); inspRef.current = inspW;
@@ -377,6 +379,11 @@ export function Studio({ project, onHome, onSettings, onReload }: {
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
 
+        {!plan && onProduce && <div className="pr-callout">
+          <span className="pr-callout-ic"><I.Sparkle size={20} /></span>
+          <div><b>Want the whole production planned for you?</b>
+            <span>The Producer designs the cast, outfits, props, places, movement and every shot from your song. You approve each step, and it makes no pictures or videos until you say so.</span></div>
+          <Cta icon={<I.Rocket size={16} />} onClick={onProduce}>Create the production</Cta></div>}
         {!plan && <CreativeDirections project={project} onPlanned={onReload} onSettings={onSettings} />}
         <div className="viewer-wrap" style={plan ? undefined : { display: "none" }}>
           <div className="stage">
@@ -464,7 +471,7 @@ export function Studio({ project, onHome, onSettings, onReload }: {
       {choreoOpen && <ChoreoSheet project={project} onClose={() => setChoreoOpen(false)} onChanged={() => window.dispatchEvent(new Event("pf-choreo-changed"))} />}
       {scriptOpen && <ScriptSheet project={project} onClose={() => setScriptOpen(false)} onDone={() => { setScriptOpen(false); onReload(); }} />}
       {libraryOpen && <LibrarySheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
-                                    onClose={() => setLibraryOpen(false)} onChanged={reloadBoard} />}
+                                    onClose={() => setLibraryOpen(false)} onChanged={reloadBoard} autoMake={openMake} />}
 
       {commanding && <DirectorCommand dir={project.dir} selected={sel?.kind === "shot" ? sel.id : null} playhead={time}
                                       onJobs={mergeJobs} onChanged={() => { reloadBoard(); refreshPendingKf(); onReload(); }}

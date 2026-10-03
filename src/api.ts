@@ -156,6 +156,8 @@ export const api = {
     invoke<T>("overlays", { dir, action, data }),
   refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
+  producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset", data: Record<string, unknown> = {}) =>
+    invoke<T>("producer_plan", { dir, action, data }),
   camera: <T = ShotCamera>(dir: string, action: "vocab" | "get" | "set" | "reset", data: Record<string, unknown> = {}) => invoke<T>("camera", { dir, action, data }),
   editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve", film?: string) =>
     invoke<T>("editor_export", { dir, action: "package", data: { target, film } }),
@@ -299,6 +301,18 @@ export type CaptionsState = { enabled: boolean; available: boolean; reason: stri
 export type RefCandidate = { id: string; name: string; kind: string; reason: string; prompt: string; prompt_from: string; refs: { path: string; label: string }[] };
 export type RefJob = { id: string; asset_id: string; asset_name: string; asset_kind: string; state: string; output: string | null; error: string | null;
   model: string; provider: string; cost: number | null; cost_unit: string | null; used?: boolean };
+export type PlanCharacter = { id: string; name: string; role: string; identity: string[]; outfit: string; performance: string; classification: string; library_id?: string };
+export type PlanProp = { id: string; name: string; description: string; owner: string; library_id?: string };
+export type PlanPlace = { id: string; name: string; layout: string; light: string; variant_of: string; library_id?: string };
+export type PlanMove = { id: string; name: string; song_section: string; lyric_cue: string; action: string; footwork: string; arms: string; torso: string; head_gaze: string; energy: number };
+export type PlanChoreo = { id: string; character_id: string; classification: string; moves: PlanMove[] };
+export type PlanAssets = { visual_style: string; world: string; always: string; palette: string; never_show: string; rules: string[];
+  characters: PlanCharacter[]; props: PlanProp[]; environments: PlanPlace[]; choreography: PlanChoreo[] };
+export type PlanShot = { id: string; section: string; start: number; end: number; cue: string; action: string; framing: string; camera: string; place: string; people: string[]; props: string[] };
+export type ProducerPlanView = { stage: "start" | "assets" | "shots" | "built"; assets: PlanAssets | null; shots: PlanShot[]; warnings: string[]; shots_stale: boolean; built: number | null;
+  report: { imported?: Record<string, unknown>; untimed_shots?: string[]; without_images?: { name: string; kind: string }[] } | null; model: string | null;
+  history: { at: number; what: string }[]; brief: { direction_index?: number | null; concept?: Concept | null; notes?: string; cast?: string; dance?: string };
+  counts: { people: number; props: number; places: number; dancers: number; shots: number }; has_renders: boolean; supplied: string[] };
 export type CameraGroup = "size" | "angle" | "movement" | "lens" | "lighting" | "focus" | "energy";
 export type CameraVocab = Record<CameraGroup, { label: string; terms: { id: string; label: string; video_only: boolean }[] }>;
 export type ShotCamera = { shot: string; picked: Partial<Record<CameraGroup, string>>; detected: Record<CameraGroup, string | null>;

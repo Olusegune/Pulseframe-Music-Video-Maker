@@ -16,6 +16,7 @@ The user guide is built into the app: **Documentation** on the Home screen, in S
 
 - **Understands the song**: tempo, beats, sections, energy, vocals and lyric timing.
 - **Directs**: creative directions, a treatment, and a shot list timed to the music; or follows your own script.
+- **Create from song**: the Producer plans the whole production inside the app: cast with locked looks and one outfit each, props, places, movement and a shot list laid on your song's lyric lines. You approve and reshape each step ("make the mother more theatrical"), and it imports exactly like a package from the Producer plugin.
 - **Camera and lighting by name**: shot size, angle, movement, lens, lighting and focus (including rack focus) for every shot, chosen by the Director or by you.
 - **Renders** on fal.ai, Kie.ai, Google, or free on ComfyUI, in five modes: Cheapest, Hybrid, Local First, Balanced, Premium.
 - **Select & review**: pick shots, choose between keyframe options, and pay for video only where the still is right.

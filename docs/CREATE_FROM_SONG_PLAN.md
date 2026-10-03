@@ -1,6 +1,8 @@
 # Create from song: the Producer, inside PULSEFRAME
 
-Status: proposal (3 Oct 2026). Nothing here is built yet.
+Status: Phase 1 built (3 Oct 2026): the plan engine (`producer_plan.py`), the four-step screen (`Produce.tsx`), and the hand-off to the importer. Phases 2 to 4 below are not built yet.
+
+What Phase 1 learned from a real plugin package (the "I Am Your Mother" bundle): a package carries 8 characters, one outfit each, 21 props, 2 place variants, 4 choreography entries and 45 shots; each picture is a 1536x1024 sheet (a character sheet is four views plus six expressions on white; a choreography sheet is eight numbered pose panels with motion arrows); the continuity block also carries `world`, `always`, `palette` and `never_show`, which the importer now reads. Phase 2 will make choreography sheets and use approved character sheets as references for the other pictures.
 
 ## The idea
 

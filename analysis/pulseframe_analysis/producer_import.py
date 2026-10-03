@@ -271,6 +271,17 @@ def apply(d: str, path: str) -> dict:
         _copy(d, src)
     elif cont.get("production_bible") and not resolve(root, mpath, cont["production_bible"]):
         report["missing_files"].append({"asset": "Production Bible", "file": cont["production_bible"]})
+    # the plugin's own bible fields (continuity.world / always / palette / never_show), when a package writes them: each lands in its own
+    # Production Bible field, kept short because they travel with every prompt
+    clip = lambda text, n: re.sub(r"\s+", " ", str(text)).strip()[:n]
+    if cont.get("world"):
+        bible["world"] = clip(cont["world"], 800)
+    if cont.get("always"):
+        bible["rules"] = clip(f"{cont['always']} {bible.get('rules', '')}", 800)
+    if cont.get("palette"):
+        bible["palette"] = clip(cont["palette"], 600)
+    if cont.get("never_show"):
+        bible["avoid"] = clip(cont["never_show"], 700)
     for k in ("world", "rules", "palette", "avoid"):
         bible.setdefault(k, "")
     p["bible"] = bible

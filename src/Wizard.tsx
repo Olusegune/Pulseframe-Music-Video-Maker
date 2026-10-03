@@ -25,9 +25,9 @@ const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").ma
 const baseName = (p: string) => p.split(/[\\/]/).pop()!;
 const media = (dir: string, rel: string) => api.mediaUrl(`${dir}/${rel}`);
 
-export function Wizard({ initialDir, initialFile, onExit, onFinish }: {
+export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onProduce }: {
   initialDir: string | null; initialFile?: string | null;
-  onExit: () => void; onFinish: (dir: string, director: boolean) => void;
+  onExit: () => void; onFinish: (dir: string, director: boolean) => void; produce?: boolean; onProduce?: (dir: string) => void;
 }) {
   const [dir, setDir] = useState<string | null>(initialDir);
   const [ob, setOb] = useState<Onboarding>({ stage: "music", done: [], skipped: [] });
@@ -129,7 +129,12 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish }: {
                                                      onConcept={(c, notes) => persist({ ...obRef.current, concept: c, concept_notes: notes })} />}
           {stage === "assets" && dir && <AssetsStage dir={dir} register={register} onError={setError} />}
           {stage === "choreography" && dir && <ChoreoStage dir={dir} register={register} onError={setError} />}
-          {stage === "review" && dir && <ReviewStage dir={dir} ob={ob} onEdit={(s) => go(s)} onError={setError}
+          {stage === "review" && dir && <ReviewStage dir={dir} ob={ob} onEdit={(s) => go(s)} onError={setError} produce={!!produce}
+                                                     onProduce={async () => {
+                                                       const o = obRef.current;
+                                                       await persist({ ...o, stage: "done", done: [...new Set([...o.done, "review" as WizardStage])] });
+                                                       onProduce?.(dir);
+                                                     }}
                                                      onStart={async (director) => {
                                                        const o = obRef.current;
                                                        await persist({ ...o, stage: "done", done: [...new Set([...o.done, "review" as WizardStage])] });
@@ -790,8 +795,8 @@ function ChoreoStage({ dir, register, onError }: { dir: string; register: Regist
 
 // ---------------------------------------------------------------- production review
 
-function ReviewStage({ dir, ob, onEdit, onStart, onError }: {
-  dir: string; ob: Onboarding; onEdit: (s: WizardStage) => void; onStart: (director: boolean) => Promise<void>; onError: (e: string) => void;
+function ReviewStage({ dir, ob, onEdit, onStart, onProduce, produce, onError }: {
+  dir: string; ob: Onboarding; onEdit: (s: WizardStage) => void; onStart: (director: boolean) => Promise<void>; onProduce: () => Promise<void>; produce: boolean; onError: (e: string) => void;
 }) {
   const [p, setP] = useState<Awaited<ReturnType<typeof api.loadProject>> | null>(null);
   const [lyrics, setLyrics] = useState("");
@@ -814,6 +819,7 @@ function ReviewStage({ dir, ob, onEdit, onStart, onError }: {
   const sections = [...lyrics.matchAll(/^\s*\[([^\]]+)\]\s*$/gm)].map((m) => m[1]);
   const group = (k: RefKind) => (lib?.items ?? []).filter((i) => i.kind === k);
   const start = async (director: boolean) => { setBusy(true); try { await onStart(director); } catch (e) { onError(errorText(e)); setBusy(false); } };
+  const makeProduction = async () => { setBusy(true); try { await onProduce(); } catch (e) { onError(errorText(e)); setBusy(false); } };
   const status = (s: WizardStage) => ob.skipped.includes(s) && !ob.done.includes(s) ? "Skipped" : "";
 
   return (
@@ -860,9 +866,14 @@ function ReviewStage({ dir, ob, onEdit, onStart, onError }: {
         </ReviewCard>
       </div>
       <div className="wiz-review-actions">
-        <button className="btn hero wiz-cta" disabled={busy} onClick={() => start(false)}>DIRECT MY VIDEO</button>
+        {produce
+          ? <button className="btn hero wiz-cta wiz-cta-warm" disabled={busy} onClick={makeProduction}><I.Sparkle size={18} /> CREATE THE PRODUCTION</button>
+          : <button className="btn hero wiz-cta" disabled={busy} onClick={() => start(false)}>DIRECT MY VIDEO</button>}
+        <button className="btn wiz-cta-2" disabled={busy} onClick={() => (produce ? start(false) : makeProduction())}>
+          {produce ? "Direct my video instead" : <><I.Sparkle size={15} /> Create the production with AI</>}</button>
         <button className="btn wiz-cta-2" disabled={busy} onClick={() => start(true)}>Open Director Mode</button>
-        <p className="dim">Both open this same project. Director Mode shows every model setting and reference.
+        <p className="dim">{produce ? "The Producer plans your cast, outfits, props, places, movement and every shot, and you approve each step. "
+          : "All three open this same project. Create the production plans the whole cast, props, places and shots for you, step by step. Director Mode shows every model setting and reference. "}
           PULSEFRAME first listens to the song (free, on this computer); nothing is rendered or billed until you confirm a price.</p>
       </div>
     </div>

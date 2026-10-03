@@ -40,6 +40,24 @@ You can start without any keys: song analysis and planning from a script work of
 
 PULSEFRAME analyses tempo, beats, bars, energy, sections, the vocal and lyric timing. When it says **"I understand the song."**, click **Enter the Studio**.
 
+### Create from song: the Producer plans it all
+
+The first card on Home, **Create from song**, does what the PULSEFRAME Producer plugin in ChatGPT does, inside the app. You give it the song (and, if you have them, lyrics, a script, and pictures of your characters, props and places), and it plans the whole production for you to approve. Your plugin workflow is untouched: both end in the same place, a normal project with its Reference library, Production Bible, choreography and shot plan filled in.
+
+1. **Start.** The usual setup steps (music, lyrics, script, pictures, choreography). On the last step choose **CREATE THE PRODUCTION**. (From **New Project** the same choice is the second button; and in the Studio, a project with no plan yet offers **Create the production** at the top.) PULSEFRAME listens to the song first, free and on this computer.
+2. **Direction.** Three different looks for the production, as cards. Pick one, or write your own notes. Choose the **cast size** (small 2 to 4 people, medium 4 to 7, large 7 to 12) and how much **dancing**.
+3. **Cast & world.** The Producer designs the people (what never changes about each, and one fixed outfit), the props, the places (with their fixed layout), the movement for dancers, and the world rules and palette. Anything you supplied a picture for is kept exactly as it is and marked **Your picture**. Edit any card by hand, remove what you don't want, or tell the Producer what to change in plain words: *make the mother more theatrical*, *use fewer locations*, *smaller cast*.
+4. **Shots.** A shot list laid on your song: each shot sits on the real lyric line it belongs to, using what PULSEFRAME heard (not a guess), with its action, framing, camera, light, people, props and place. It warns about shots that are too long or too short, and about any part of the song with no shots.
+5. **Build.** Writes the plan as a Producer package and imports it with the same importer as a package from the plugin. It is free and quick. Then **Make the pictures** opens *Make missing pictures*, which shows the price before anything is sent (each character, prop and place already has a written image prompt), or **Open in the Studio**.
+
+Good to know:
+- **Cost.** The planning steps use the AI brain: a few cents on OpenAI, nothing on a local model (Settings → AI brain). No picture or video is made, or billed, in these steps.
+- **What is sent.** Planning sends your song's title, section structure and lyric lines, any script characters, the pictures' names and notes, and what you type, to your AI brain: OpenAI, or the local model you chose (then nothing leaves your computer). Audio and pictures are never sent. What comes back is only ever used as text in the plan, and you see and approve it before anything is built.
+- **You can leave and come back.** Your plan is saved at every step; reopen the project and it returns to where you were. Changing the cast after the shots are planned asks you to plan the shots again, so they always match.
+- **Edits to words are free.** Rewording a card never needs the shots planned again, and costs nothing.
+- **Projects that already have renders.** Building replaces the shot plan (the old one is kept as a backup file), so you are asked to confirm.
+- **Pictures come next.** Phase 1 plans and imports; the pictures are made with the existing *Make missing pictures* (Library → Make missing pictures…). Character sheets, props and places are covered; outfits are drawn on their owner's sheet.
+
 ---
 
 ## 3. Decide what the video is
@@ -339,6 +357,8 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 - **Subtitles or chapters are missing from the film**: the separate `.srt` and `chapters.txt` files are written next to it; a player may need you to turn the subtitle track on. Numbers only get subtitles if they have lyrics (add them when you add the song, or in the script).
 - **"The show can't be exported yet"**: the message lists every item that is missing its song or its voiced dialogue. Fix those and export again (section 23).
 - **"No SONG or SCENE found"** when importing a script: start each number with `SONG: Title` and each scene with `SCENE: Title` on its own line (section 23).
+- **"Add your OpenAI key in Settings, or choose a local model" in Create from song**: the planning steps use the AI brain. Add an OpenAI key, or choose Ollama or LM Studio in Settings → AI brain.
+- **"The cast changed after the shots were planned"**: you revised the cast, so the old shot list may name people who are gone. Choose *Plan the shots again*. Editing a card's words doesn't cause this.
 - **A voice line failed**: connection problems are retried twice. A message about balance or an API key means the account needs attention; lines already voiced are kept and are not billed again.
 - **ElevenLabs says the key was refused or the music API isn't included**: check the key in Settings and your ElevenLabs plan. The music API needs a paid plan; voices work on any plan with credits. "Out of credits" is your ElevenLabs balance.
 - **"Makes no sound of its own" when rendering a spoken scene**: the scene uses native dialogue, so shots where someone speaks need a video model that makes sound (for example Veo 3.1 or Kling 2.6). Choose one, or untick *Let the video model speak this scene* in the scene's dialogue.

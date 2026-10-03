@@ -12,19 +12,25 @@ import { ShowView, showDirOf } from "./ShowView";
 import { BackupsSheet } from "./Backups";
 import { ProducerImport, isProducerPackage } from "./ProducerImport";
 import { EngineSetup } from "./EngineSetup";
+import { Produce } from "./Produce";
 import "./styles.css";
 import "./motion.css";
+
+const PRODUCE_KEY = (dir: string) => `pf-produce:${dir}`;
+const wantsProduce = (dir: string) => { try { return localStorage.getItem(PRODUCE_KEY(dir)) === "1"; } catch { return false; } };
+const setProduce = (dir: string, on: boolean) => { try { if (on) localStorage.setItem(PRODUCE_KEY(dir), "1"); else localStorage.removeItem(PRODUCE_KEY(dir)); } catch { /* a convenience only */ } };
 
 type View =
   | { name: "home" }
   | { name: "analysis"; dir: string; title: string }
-  | { name: "wizard"; dir: string | null; file?: string | null }
+  | { name: "wizard"; dir: string | null; file?: string | null; produce?: boolean }
+  | { name: "produce"; project: LoadedProject }
   | { name: "studio"; project: LoadedProject }
   | { name: "show"; dir: string };
 
 export default function App() {
   const [view, setView] = useState<View>({ name: "home" });
-  const newProject = useCallback((file?: string | null) => setView({ name: "wizard", dir: null, file: file ?? null }), []);
+  const newProject = useCallback((file?: string | null, produce?: boolean) => setView({ name: "wizard", dir: null, file: file ?? null, produce: !!produce }), []);
   const [settings, setSettings] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -53,6 +59,7 @@ export default function App() {
       if (p.project.onboarding && p.project.onboarding.stage !== "done") { setView({ name: "wizard", dir: p.dir }); return; }
       // A project that was never analysed (or was interrupted) resumes at the listening step.
       if (!p.song_map || p.project.state === "new" || p.project.state === "analyzing") setView({ name: "analysis", dir, title: p.project.title });
+      else if (wantsProduce(p.dir)) setView({ name: "produce", project: p });   // chosen in the wizard (or from the Studio): plan the production first
       else setView({ name: "studio", project: p });
     } catch (e) { setError(errorText(e)); }
   }, []);
@@ -120,16 +127,26 @@ export default function App() {
   return (
     <>
       {engine && !engine.ready && <EngineSetup gpu={engine.gpu} onReady={() => setEngine({ ...engine, ready: true })} />}
-      {(!engine || engine.ready) && view.name === "home" && <Home onSong={(f) => newProject(f)} onNew={() => newProject()} onOpen={openProject}
+      {(!engine || engine.ready) && view.name === "home" && <Home onSong={(f) => newProject(f)} onNew={() => newProject()} onProduce={() => newProject(null, true)} onOpen={openProject}
                                                                      onShow={(d) => setView({ name: "show", dir: d })} onChooseProject={chooseProject} onSettings={() => setSettings(true)} onHelp={() => setHelp(true)} />}
       {toast && <div className="toast glass mini" role="status">{toast}</div>}
       {view.name === "analysis" && <Analysis dir={view.dir} title={view.title}
                                              onDone={() => openProject(view.dir)} onBack={() => backFrom(view.dir)} />}
       {view.name === "show" && <ShowView key={view.dir} dir={view.dir} onOpenItem={openProject} onHome={() => setView({ name: "home" })} />}
       {view.name === "studio" && <Studio project={view.project} onHome={() => backFrom(view.project.dir)}
-                                         onSettings={() => setSettings(true)} onReload={() => openProject(view.project.dir)} />}
-      {view.name === "wizard" && <Wizard key={view.dir ?? "new"} initialDir={view.dir} initialFile={view.file}
+                                         onSettings={() => setSettings(true)} onReload={() => openProject(view.project.dir)}
+                                         onProduce={() => { setProduce(view.project.dir, true); setView({ name: "produce", project: view.project }); }} />}
+      {view.name === "produce" && <Produce key={view.project.dir} project={view.project} onHome={() => { setProduce(view.project.dir, false); backFrom(view.project.dir); }}
+                                           onSettings={() => setSettings(true)}
+                                           onStudio={(makePictures) => {
+                                             const dir = view.project.dir;
+                                             setProduce(dir, false);
+                                             try { if (makePictures) localStorage.setItem(`pf-open-refgen:${dir}`, "1"); } catch { /* optional */ }
+                                             openProject(dir);
+                                           }} />}
+      {view.name === "wizard" && <Wizard key={view.dir ?? "new"} initialDir={view.dir} initialFile={view.file} produce={view.produce}
                                          onExit={() => setView({ name: "home" })}
+                                         onProduce={(dir) => { setProduce(dir, true); openProject(dir); }}
                                          onFinish={(dir, director) => {
                                            try {
                                              localStorage.setItem(`pf-open-director:${dir}`, director ? "1" : "0");
