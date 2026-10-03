@@ -127,7 +127,7 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
           {stage === "lyrics" && dir && <LyricsStage dir={dir} register={register} onError={setError} />}
           {stage === "script" && dir && <ScriptStage dir={dir} ob={ob} register={register} onError={setError}
                                                      onConcept={(c, notes) => persist({ ...obRef.current, concept: c, concept_notes: notes })} />}
-          {stage === "assets" && dir && <AssetsStage dir={dir} register={register} onError={setError} />}
+          {stage === "assets" && dir && <AssetsStage dir={dir} register={register} onError={setError} producer={!!produce} onSkipToEnd={() => go("review", "skipped")} />}
           {stage === "choreography" && dir && <ChoreoStage dir={dir} register={register} onError={setError} />}
           {stage === "review" && dir && <ReviewStage dir={dir} ob={ob} onEdit={(s) => go(s)} onError={setError} produce={!!produce}
                                                      onProduce={async () => {
@@ -161,9 +161,9 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
           })}
         </nav>
         <div className="wiz-next-area">
-          {stage === "music" && dir && canNext && <button className="link wiz-skip" onClick={() => go("review", "done")}
-                                                        title="Skip the optional steps; you can add them later in the Studio">Quick start</button>}
-          {meta?.optional && <button className="link wiz-skip" onClick={() => go(ORDER[idx + 1], "skipped")}>Skip</button>}
+          {stage === "music" && dir && canNext && <button className="btn ghost wiz-skip" onClick={() => go("review", "done")}
+                                                        title="Skip the optional steps; you can add them later in the Studio"><I.Rocket size={15} /> Quick start</button>}
+          {meta?.optional && <button className="btn ghost wiz-skip" onClick={() => go(ORDER[idx + 1], "skipped")}>Skip this step</button>}
           {stage !== "review" && <button className="btn primary wiz-next" disabled={!canNext} onClick={() => go(ORDER[idx + 1], "done")}>
             {stage === "choreography" ? "Continue to review" : "Next"} <I.ArrowRight size={18} /></button>}
         </div>
@@ -529,7 +529,7 @@ export const niceName = (file: string) => {
   return n || baseName(file).replace(/\.[^.]+$/, "");
 };
 
-function AssetsStage({ dir, register, onError }: { dir: string; register: Register; onError: (e: string) => void }) {
+function AssetsStage({ dir, register, onError, producer, onSkipToEnd }: { dir: string; register: Register; onError: (e: string) => void; producer: boolean; onSkipToEnd: () => void }) {
   const [lib, setLib] = useState<Library | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const [draft, setDraft] = useState<{ kind: RefKind; files: string[]; name: string; together: boolean } | null>(null);
@@ -591,6 +591,13 @@ function AssetsStage({ dir, register, onError }: { dir: string; register: Regist
   const items = (k: RefKind) => (lib?.items ?? []).filter((i) => i.kind === k);
   return (
     <div className="wiz-assets">
+      {producer && (
+        <div className="wiz-tip" role="note">
+          <span className="wiz-tip-ic"><I.Sparkle size={18} /></span>
+          <div><b>No pictures yet? That is fine.</b>
+            <span>This step only uses pictures you bring. To have the cast, props and places <em>designed for you</em> from the song, skip ahead and choose <b>Create the production</b> on the last step.</span></div>
+          <button className="btn small" onClick={onSkipToEnd}>Skip to the end <I.ArrowRight size={13} /></button>
+        </div>)}
       <div className="wiz-cats">
         {CATS.map((c) => {
           const its = items(c.kind);
@@ -685,12 +692,12 @@ function AssetManager({ dir, kind, items, thumbs, onClose, onChanged, onAdd }: {
 
 // ---------------------------------------------------------------- 05 choreography
 
-const MODES: { id: NonNullable<Choreography["mode"]>; label: string; icon: React.ReactNode }[] = [
-  { id: "upload", label: "Upload choreography", icon: <I.Upload size={17} /> },
-  { id: "written", label: "Write movement notes", icon: <I.Doc size={17} /> },
-  { id: "style", label: "Pick a movement style", icon: <I.Dance size={17} /> },
-  { id: "ai", label: "Let PULSEFRAME design it", icon: <I.Wand size={17} /> },
-  { id: "none", label: "No choreography", icon: <I.Close size={17} /> },
+const MODES: { id: NonNullable<Choreography["mode"]>; label: string; hint: string; icon: React.ReactNode }[] = [
+  { id: "upload", label: "Upload choreography", hint: "Reference videos or formation images", icon: <I.Upload size={20} /> },
+  { id: "written", label: "Write movement notes", hint: "Describe the moves in words", icon: <I.Doc size={20} /> },
+  { id: "style", label: "Pick a movement style", hint: "Hip-hop, afrobeats, ballet and more", icon: <I.Dance size={20} /> },
+  { id: "ai", label: "Let PULSEFRAME design it", hint: "Designed from the song, section by section", icon: <I.Wand size={20} /> },
+  { id: "none", label: "No choreography", hint: "Acting and story only", icon: <I.Close size={20} /> },
 ];
 const CHOREO_EXT = ["pdf", "txt", "md", "doc", "docx", "png", "jpg", "jpeg", "webp", "mp4", "mov", "m4v", "webm"];
 
@@ -736,7 +743,7 @@ function ChoreoStage({ dir, register, onError }: { dir: string; register: Regist
       <div className="wiz-col">
         <div className="wiz-modes" role="radiogroup" aria-label="How should movement be decided?">
           {MODES.map((m) => <button key={m.id} role="radio" aria-checked={c.mode === m.id} className={c.mode === m.id ? "on" : ""}
-                                    onClick={() => set({ mode: m.id })}>{m.icon} {m.label}</button>)}
+                                    onClick={() => set({ mode: m.id })}><span className="wiz-mode-ic">{m.icon}</span><span className="wiz-mode-t"><b>{m.label}</b><small>{m.hint}</small></span></button>)}
         </div>
         {c.mode === "upload" && (
           <div className="wiz-card">

@@ -154,7 +154,7 @@ export const api = {
     invoke<T>("captions", { dir, action, data }),
   overlays: <T = Overlay[]>(dir: string, action: "list" | "add" | "update" | "remove" | "preview" | "sync", data: Record<string, unknown> = {}) =>
     invoke<T>("overlays", { dir, action, data }),
-  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status", data: Record<string, unknown> = {}) =>
+  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset", data: Record<string, unknown> = {}) =>
     invoke<T>("producer_plan", { dir, action, data }),
@@ -325,6 +325,9 @@ export type FontList = { installed: FontEntry[]; project: FontEntry[]; default: 
 export type SongPlan ={ sections: { name: string; lines: number; seconds: number }[]; seconds: number; warnings: string[] };
 export type SongMade = { path: string; seconds: number; asked_seconds: number; model: string; bytes: number };
 export type RefGenStatus ={ candidates: RefCandidate[]; jobs: RefJob[] };
+export type PictureCard = { id: string; name: string; kind: "character" | "set" | "prop" | "wardrobe" | "choreo"; picture: string | null; yours: boolean; owner: string; owner_ready: boolean;
+  state: "missing" | "making" | "waiting" | "approved" | "yours"; pending: { job: string; output: string; model: string } | null; error: string | null; prompt: string; prompt_from: string };
+export type PictureCards = { cards: PictureCard[]; working: boolean };
 export type ScriptPlan = { title: string; format?: string; characters: string[]; warnings: string[];
   totals: { acts: number; numbers: number; scenes: number; lines: number; songs_matched: number; songs_missing: number };
   acts: { name: string; items: { kind: "number" | "scene"; title: string; lines?: unknown[]; song?: string | null }[] }[] };

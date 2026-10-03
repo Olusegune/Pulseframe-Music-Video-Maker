@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText, fmtTime, type Concept, type EngineEvent, type LoadedProject, type PlanCharacter, type PlanPlace, type PlanProp, type ProducerPlanView } from "./api";
 import { Cta, PanelHead, Pill } from "./Dock";
 import { lookName, useStyles } from "./Looks";
+import { Pictures } from "./ProducePictures";
 import * as I from "./icons";
 
 const STEPS = [
@@ -9,6 +10,7 @@ const STEPS = [
   { id: 2, label: "Cast & world", icon: <I.User size={16} /> },
   { id: 3, label: "Shots", icon: <I.Film size={16} /> },
   { id: 4, label: "Build", icon: <I.Rocket size={16} /> },
+  { id: 5, label: "Pictures", icon: <I.ImageIcon size={16} /> },
 ];
 const CAST = [["small", "Small cast", "2 to 4 people"], ["medium", "Medium", "4 to 7 people"], ["large", "Large cast", "7 to 12 people"]] as const;
 const DANCE = [["none", "No dancing"], ["some", "Some"], ["lots", "A lot"]] as const;
@@ -103,7 +105,7 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
   const a = plan?.assets ?? null;
   const personName = useMemo(() => Object.fromEntries((a?.characters ?? []).map((c) => [c.id, c.name])), [a]);
   const stale = !!plan?.shots_stale;
-  const canGo = (n: number) => n === 1 || (n === 2 && !!a) || (n === 3 && !!plan?.shots.length) || (n === 4 && !!plan?.shots.length);
+  const canGo = (n: number) => n === 1 || (n === 2 && !!a) || (n === 3 && !!plan?.shots.length) || (n === 4 && !!plan?.shots.length) || (n === 5 && plan?.stage === "built" && !stale);
 
   return (
     <div className="produce">
@@ -229,11 +231,11 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
                   <span><b>{plan.counts.dancers}</b> {plan.counts.dancers === 1 ? "dancer" : "dancers"}</span><span><b>{plan.counts.shots}</b> {plan.counts.shots === 1 ? "shot" : "shots"}</span>
                 </div>
                 {(plan.report?.without_images?.length ?? 0) > 0
-                  ? <div className="note"><I.ImageIcon size={14} /> <span><b>{plan.report!.without_images!.length} pictures</b> still to make: the cast sheets, props and places. Each has a written image prompt, and you see the price before anything is sent.</span></div>
+                  ? <div className="note"><I.ImageIcon size={14} /> <span><b>{plan.report!.without_images!.length} pictures</b> still to make: the cast sheets, props, places and dance sheets. Each has a written image prompt, and you see the price before anything is sent.</span></div>
                   : <div className="note ok"><I.Check size={14} /> <span>Every character, prop and place already has a picture.</span></div>}
                 <div className="pr-row">
                   {(plan.report?.without_images?.length ?? 0) > 0
-                    ? <Cta icon={<I.ImageIcon size={16} />} onClick={() => onStudio(true)}>Make the pictures</Cta> : null}
+                    ? <Cta icon={<I.ImageIcon size={16} />} onClick={() => setStep(5)}>Make the pictures</Cta> : null}
                   <Cta tone={(plan.report?.without_images?.length ?? 0) > 0 ? "quiet" : "warm"} icon={<I.Studio size={16} />} onClick={() => onStudio(false)}>Open in the Studio</Cta>
                 </div>
               </div>
@@ -252,6 +254,7 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
             )}
           </section>
         )}
+        {step === 5 && plan?.stage === "built" && <Pictures dir={dir} onDone={() => onStudio(false)} onError={setError} />}
         {busy && <div className="progress indet" style={{ marginTop: 14 }}><i /></div>}
       </main>
 

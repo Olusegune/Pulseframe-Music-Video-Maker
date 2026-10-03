@@ -1324,7 +1324,7 @@ async fn fonts(app: AppHandle, dir: String, action: String, data: Value) -> Resu
 /// status. `queue` needs the price confirmed on screen first; the render runner then sends the jobs like any other image job.
 #[tauri::command]
 async fn refgen(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 6] = ["candidates", "estimate", "queue", "use", "discard", "status"];
+    const ACTIONS: [&str; 8] = ["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

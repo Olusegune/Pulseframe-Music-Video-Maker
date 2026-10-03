@@ -48,7 +48,8 @@ The first card on Home, **Create from song**, does what the PULSEFRAME Producer 
 2. **Direction.** Three different looks for the production, as cards. Pick one, or write your own notes. Choose the **cast size** (small 2 to 4 people, medium 4 to 7, large 7 to 12) and how much **dancing**.
 3. **Cast & world.** The Producer designs the people (what never changes about each, and one fixed outfit), the props, the places (with their fixed layout), the movement for dancers, and the world rules and palette. Anything you supplied a picture for is kept exactly as it is and marked **Your picture**. Edit any card by hand, remove what you don't want, or tell the Producer what to change in plain words: *make the mother more theatrical*, *use fewer locations*, *smaller cast*.
 4. **Shots.** A shot list laid on your song: each shot sits on the real lyric line it belongs to, using what PULSEFRAME heard (not a guess), with its action, framing, camera, light, people, props and place. It warns about shots that are too long or too short, and about any part of the song with no shots.
-5. **Build.** Writes the plan as a Producer package and imports it with the same importer as a package from the plugin. It is free and quick. Then **Make the pictures** opens *Make missing pictures*, which shows the price before anything is sent (each character, prop and place already has a written image prompt), or **Open in the Studio**.
+5. **Build.** Writes the plan as a Producer package and imports it with the same importer as a package from the plugin. It is free and quick.
+6. **Pictures.** Every character sheet, place, prop and dance sheet is a card. Tick what to make (people are made first, because props and dance sheets are then drawn next to the real person), see the price, and press **Make**. Each result waits for you: **Approve** it, **Change it…** in plain words (*older, warmer*), discard it, or **Use my own picture**. Then **Open in the Studio**.
 
 Good to know:
 - **Cost.** The planning steps use the AI brain: a few cents on OpenAI, nothing on a local model (Settings → AI brain). No picture or video is made, or billed, in these steps.
@@ -56,7 +57,10 @@ Good to know:
 - **You can leave and come back.** Your plan is saved at every step; reopen the project and it returns to where you were. Changing the cast after the shots are planned asks you to plan the shots again, so they always match.
 - **Edits to words are free.** Rewording a card never needs the shots planned again, and costs nothing.
 - **Projects that already have renders.** Building replaces the shot plan (the old one is kept as a backup file), so you are asked to confirm.
-- **Pictures come next.** Phase 1 plans and imports; the pictures are made with the existing *Make missing pictures* (Library → Make missing pictures…). Character sheets, props and places are covered; outfits are drawn on their owner's sheet.
+- **Pictures are never sent without a price.** The Pictures step shows the total before anything is sent, and you can set a **spend limit**: a batch that would cost more is refused. **Draft** quality is the default where the model offers it (it is cheaper and enough to judge a design); choose **Full** for the final pictures.
+- **Nothing is replaced until you approve it.** A new picture waits on its card. Changing a picture shows the current one to the model so the design holds, and the old one stays until you approve the new one. Pictures you supplied are never remade.
+- **Dance sheets** (eight numbered poses with motion arrows) are made for each dancer and, once approved, join the project's choreography as direction for the video model.
+- *Make missing pictures* in the Library still works and shows the same pictures.
 
 ---
 

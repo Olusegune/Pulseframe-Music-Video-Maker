@@ -93,7 +93,7 @@ def test_nothing_is_queued_without_the_price_being_confirmed(proj):
 
 def test_local_first_and_the_project_budget_are_respected(proj, monkeypatch):
     ids = [c["id"] for c in refgen.candidates(proj)][:2]
-    monkeypatch.setattr(refgen, "estimate", lambda d, i, p, m: {"count": 2, "usd": 5.0, "model": "m", "title": "M"})
+    monkeypatch.setattr(refgen, "estimate", lambda d, i, p, m, *a: {"count": 2, "usd": 5.0, "model": "m", "title": "M"})
     p = json.load(open(os.path.join(proj, "project.json")))
     p["routing"] = {"mode": "local"}
     json.dump(p, open(os.path.join(proj, "project.json"), "w"))

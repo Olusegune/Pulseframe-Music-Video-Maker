@@ -1069,3 +1069,47 @@ details.pr-card > summary::-webkit-details-marker { display: none; }
 .pr-counts b { color: var(--frost); font-size: 18px; margin-right: 3px; }
 .pr-done .note { text-align: left; }
 @media (max-width: 860px) { .pr-top { grid-template-columns: 1fr; } .pr-steps { flex-wrap: wrap; } }
+
+/* Create from song: the Pictures step */
+.pics { padding-bottom: 96px; }
+.pic-bar { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; margin: 10px 0 16px; padding: 14px 16px; border-radius: 14px; background: var(--graphite); border: 1px solid var(--line); }
+.pic-bar-col { display: flex; flex-direction: column; min-width: 0; }
+.pic-bar-col.grow { flex: 1; min-width: 260px; }
+.pic-cap { display: inline-flex; align-items: center; gap: 6px; color: var(--mist); }
+.pic-cap .text-input { width: 84px; }
+.pic-hint { margin: -4px 0 10px; font-size: 12.5px; max-width: 760px; }
+.pic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; align-items: start; }
+.pic { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--graphite); border: 1px solid var(--line); transition: border-color 140ms, transform 140ms; }
+.pic:hover { border-color: var(--line-strong); }
+.pic.waiting { border-color: var(--ignite-line); box-shadow: 0 0 0 1px var(--ignite-line), 0 10px 30px -14px var(--ignite); }
+.pic.approved, .pic.yours { border-color: rgba(102, 201, 149, 0.28); }
+.pic-art { position: relative; aspect-ratio: 3 / 2; background: #0a0d12; display: grid; place-items: center; }
+.pic-art img { width: 100%; height: 100%; object-fit: contain; display: block; background: #fff; }
+.pic.waiting .pic-art img, .pic.approved .pic-art img { background: #fff; }
+.pic-empty { display: grid; place-items: center; width: 100%; height: 100%; color: var(--smoke);
+  background: repeating-linear-gradient(135deg, rgba(244, 247, 250, 0.03) 0 10px, transparent 10px 20px); }
+.pic-empty svg { opacity: 0.6; }
+.pic-badge { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 650;
+  color: var(--frost); background: rgba(9, 11, 15, 0.78); backdrop-filter: blur(6px); border: 1px solid var(--line-strong); }
+.pic-badge.waiting { color: #1a0f02; background: var(--ignite); border-color: transparent; }
+.pic-badge.approved, .pic-badge.yours { color: var(--success); border-color: rgba(102, 201, 149, 0.35); }
+.pic-badge .spin { width: 10px; height: 10px; }
+.pic-body { display: flex; flex-direction: column; gap: 8px; padding: 11px 12px 12px; }
+.pic-name { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 14px; }
+.pic-name .dim { font-size: 12px; }
+.pic-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.pic-wait { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 12px; line-height: 1.45; }
+.pic-wait svg { flex: none; margin-top: 2px; }
+.pic-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pic-change { display: flex; flex-direction: column; gap: 8px; }
+.pic-own { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.pic-err { margin: 0; font-size: 12px; }
+.pic-prompt summary { cursor: pointer; font-size: 12px; color: var(--smoke); }
+.pic-prompt p { margin: 6px 0 0; font-size: 12px; line-height: 1.5; }
+.pic-dock { position: sticky; bottom: -12px; z-index: 4; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 26px; padding: 12px 16px; border-radius: 16px;
+  background: rgba(14, 18, 24, 0.92); backdrop-filter: blur(14px); border: 1px solid var(--ignite-line); box-shadow: 0 16px 44px -14px #000; }
+.pic-dock-info { display: flex; flex-direction: column; flex: 1; min-width: 220px; gap: 2px; font-size: 13px; }
+.pic-dock-info .dim { font-size: 12px; }
+.pic-over { display: inline-flex; gap: 5px; align-items: center; color: var(--warning); font-size: 12px; }
+.pic-bar .seg button { white-space: nowrap; }
+.pic-bar .model-picker { min-width: 0; }
