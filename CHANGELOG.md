@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.11.2 (2026-10-04)
 
+- **Kling 3 Turbo (and other models) that take one picture no longer get several.** A picture list whose documentation says "URL of the image" (singular) or "up to N images" is now limited accordingly, so the video gets the keyframe only, not the keyframe plus the cast sheet. If a provider still says a field "supports at most N files", PULSEFRAME remembers that for the model, reports that nothing was charged, and sends the right number on **Send again**.
 - **Fixed "IndexError: list index out of range" on models that take a recorded voice** (Seedance 2 Mini and its family). The song clip under a voiced shot was uploaded as if it were a picture, left out, and the empty result crashed. It is now sent as audio, a file a model cannot be given is reported as "nothing was charged", and an unexpected error keeps its technical trace in the job for diagnosis.
 - **A model that cannot combine a first frame with reference audio no longer has the prompt point at audio that is not sent.** For the Seedance 2 family with an approved keyframe, the prompt describes the words ("voices these words…") and the audio is not uploaded at all; lip sync is done afterwards with **Lip-sync this take…**.
 - **A lyric line now belongs to the shot it is mostly heard in.** A 1-second shot was being told to voice two lines because the next line started 0.16 seconds before it ended; a line now counts for a shot when at least 0.3 seconds, or half of it, is heard there (a long held line still counts in every shot it spans). Lists in the Production Bible keep their own punctuation, and the recorded-voice instruction says "speaks along to" for a call and "sings along to" for a song.

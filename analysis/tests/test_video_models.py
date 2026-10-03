@@ -273,3 +273,36 @@ def test_the_song_clip_under_a_shot_uploads_as_audio_and_a_refused_file_says_so(
     odd.write_bytes(b"x")
     with pytest.raises(R.RequestProblem, match="nothing was charged"):
         R._upload_cached(d, Prov(), str(odd))
+
+
+# ---------------------------------------------------------------- picture limits a model does not spell out
+def test_a_picture_list_described_in_the_singular_holds_one_picture():
+    m = kie("kling/v3-turbo-image-to-video", f("prompt", required=True), f("image_urls", "array", items="string", required=True,
+            description="URL of the image to be used for the video (File URL after upload; Accepted types: image/jpeg, image/png; Max size: 10.0MB)"), f("duration", "integer"))
+    field = next(i for i in m["inputs"] if i["name"] == "image_urls")
+    assert field["max_items"] == 1 and R.frames_only(m)
+    assert build(m, SHEETY)["image_urls"] == ["https://x/keyframe.png"]                               # not the keyframe plus the cast sheet
+
+
+def test_up_to_n_images_in_the_description_is_a_limit():
+    m = kie("some/two", f("prompt"), f("image_urls", "array", items="string", description="Image URLs, supports up to 2 images, single image size not exceeding 20 MB."), f("duration", "integer"))
+    assert next(i for i in m["inputs"] if i["name"] == "image_urls")["max_items"] == 2
+    many = kie("some/many", f("prompt"), f("image_urls", "array", items="string", description="Multiple reference images can be uploaded."), f("duration", "integer"))
+    assert not next(i for i in many["inputs"] if i["name"] == "image_urls").get("max_items")
+
+
+def test_a_limit_a_provider_states_is_remembered_and_nothing_is_billed(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "LEARNED_LIMITS", str(tmp_path / "learned.json"))
+    monkeypatch.setattr(R, "CACHE_DIR", str(tmp_path))
+
+    class Resp:
+        status_code = 200
+        def json(self): return {"code": 422, "msg": "image_urls supports at most 1 files"}
+    monkeypatch.setenv("KIE_KEY", "k")
+    monkeypatch.setattr(R.requests, "post", lambda *a, **k: Resp())
+    with pytest.raises(R.RequestProblem, match="takes at most 1 picture.*nothing was charged.*Send again"):
+        R.Kie().submit("new/model", {"prompt": "p"})
+    m = kie("new/model", f("prompt", required=True), f("image_urls", "array", items="string", description="Reference images."), f("duration", "integer"))
+    assert next(i for i in m["inputs"] if i["name"] == "image_urls")["max_items"] == 1                 # the next request is right
+    assert R.frames_only(m) and build(m, SHEETY)["image_urls"] == ["https://x/keyframe.png"]
+    assert R.learned_limit("kie", "other/model", "image_urls") is None

@@ -126,6 +126,22 @@ def _field(spec: dict, name: str, raw: dict, required: set) -> dict:
             "required": name in required}
 
 
+LEARNED_LIMITS = os.path.join(CACHE_DIR, "learned_limits.json")
+ONE_IMAGE = re.compile(r"^\s*(?:the\s+)?(?:url|link)s?\s+of\s+(?:the|an?|one)\s+image\b|^\s*(?:upload|provide)\s+an?\s+image\b", re.I)
+
+
+def learned_limit(provider: str, model: str, field: str) -> int | None:
+    return ((_read(LEARNED_LIMITS, {}) or {}).get(f"{provider}:{model}") or {}).get(field)
+
+
+def learn_limit(provider: str, model: str, field: str, n: int) -> None:
+    """A provider said how many items a field takes (\"image_urls supports at most 1 files\"): remember it so the next request is right."""
+    data = _read(LEARNED_LIMITS, {}) or {}
+    data.setdefault(f"{provider}:{model}", {})[field] = int(n)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    _write(LEARNED_LIMITS, data)
+
+
 def _tidy_field(f: dict) -> dict:
     """A model's own documentation is sometimes sloppy: a field named "image_urls " with a trailing space (the provider then never sees it),
     or a limit written only in the description ("Maximum length: 5000 characters", "Minimum: 6, Maximum: 30"). Read what is meant."""
@@ -136,6 +152,12 @@ def _tidy_field(f: dict) -> dict:
         m = re.search(r"(?:maximum length|max(?:imum)?)[:\s]+([\d,]{3,6})\s*(?:non[-\u2011 ]?chinese\s+)?(?:characters|chars)", d, re.I)
         if m:
             f["max_length"] = int(m.group(1).replace(",", ""))
+    if f.get("type") == "array" and not f.get("max_items") and f["name"] in ROLE_NAMES["ref_images"]:
+        up_to = re.search(r"(?:up to|at most|maximum(?: of)?|max\.?)\s+(\d+)\s+(?:images|files|pictures)", d, re.I)
+        if ONE_IMAGE.search(d):
+            f["max_items"] = 1            # "URL of the image to be used for the video": one picture, though the field is a list
+        elif up_to:
+            f["max_items"] = int(up_to.group(1))
     if f.get("minimum") is None and f.get("maximum") is None and f["name"] in ROLE_NAMES["duration"]:
         m = re.search(r"Minimum:\s*(\d+)\D{1,12}Maximum:\s*(\d+)", d)
         if m:
@@ -145,6 +167,10 @@ def _tidy_field(f: dict) -> dict:
 
 def _finish(provider: str, model: str, title: str, category: str, fields: list[dict]) -> dict:
     fields = [_tidy_field(f) for f in fields]
+    for f in fields:
+        n = learned_limit(provider, model, f["name"])
+        if n:
+            f["max_items"] = min(n, f["max_items"]) if f.get("max_items") else n
     roles = {}
     names = {f["name"].strip(): f["name"] for f in fields}
     for role, cands in ROLE_NAMES.items():
@@ -985,8 +1011,14 @@ class Kie:
         r = requests.post(f"{self.base}/createTask", json={"model": model, "input": payload}, headers=self.h, timeout=60)
         _raise(r)
         j = r.json()
-        if j.get("code") in (400, 422):      # Kie checked the request and refused it: no task was made, so nothing is billed
-            raise RequestProblem(f"Kie.ai refused this request, so nothing was charged. It said: {j.get('msg') or 'invalid input'}")
+        code, msg = j.get("code"), str(j.get("msg") or "")
+        if isinstance(code, int) and 400 <= code < 500 and code not in (401, 402, 403, 429):   # Kie checked the request and refused it: no task was made, nothing is billed
+            m = re.search(r"([A-Za-z_]+)\s+supports at most (\d+) files?", msg)
+            if m:
+                learn_limit("kie", model, m.group(1), int(m.group(2)))
+                raise RequestProblem(f"Kie.ai says {m.group(1)} takes at most {m.group(2)} picture{'s' if m.group(2) != '1' else ''} for this model, so nothing was charged. "
+                                     "PULSEFRAME has remembered that: press Send again.")
+            raise RequestProblem(f"Kie.ai refused this request, so nothing was charged. It said: {msg or 'invalid input'}")
         if j.get("code") not in (200, None) or not (j.get("data") or {}).get("taskId"):
             raise RuntimeError(j.get("msg") or str(j)[:200])
         return {"id": j["data"]["taskId"]}
