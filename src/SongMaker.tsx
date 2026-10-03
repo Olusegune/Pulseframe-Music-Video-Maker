@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, errorText, type SongMade, type SongPlan } from "./api";
 import * as I from "./icons";
+import { ask } from "./ask";
 
 const MODELS = [["music_v2_5", "Music v2.5 (newest)"], ["music_v2", "Music v2"], ["music_v1", "Music v1"]] as const;
 
@@ -32,7 +33,7 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
   };
   const make = async () => {
     const asked = mode === "lyrics" ? `about ${plan?.seconds ?? "?"} seconds` : `${seconds} seconds`;
-    if (!confirm(`Make a song (${asked}) with ElevenLabs Music?\n\nThis uses credits from your own ElevenLabs plan (the music API needs a paid plan). `
+    if (!await ask(`Make a song (${asked}) with ElevenLabs Music?\n\nThis uses credits from your own ElevenLabs plan (the music API needs a paid plan). `
       + "PULSEFRAME can't see the price in advance, and it takes a minute or two. You'll hear the result before using it.")) return;
     setErr(""); setBusy("make"); setMade(null);
     const from = mode === "lyrics" ? lyrics : "";

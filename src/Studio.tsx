@@ -14,6 +14,7 @@ import { ContinuitySheet, ShotContinuity } from "./Continuity";
 import { PerformanceSheet, ShotPerformance } from "./Performance";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip } from "./GoldenStrip";
+import { Tour, tourSeen } from "./Tour";
 import { SupervisorSheet } from "./Supervisor";
 import { UpgradePanel } from "./Upgrade";
 import { DirectionLibrarySheet } from "./DirectionLibrary";
@@ -27,6 +28,7 @@ import { ChoreoSheet, ShotChoreo } from "./ChoreoSheet";
 import { Autopilot } from "./Autopilot";
 import { Cta, DockCtx } from "./Dock";
 import { ASPECTS, aspectCss, PROJECT_EVENT, QUALITY, saveFrame } from "./frame";
+import { ask } from "./ask";
 
 type Selection = { kind: "shot"; id: string } | { kind: "section"; index: number } | null;
 
@@ -163,6 +165,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     try { await api.setLook(project.dir, l); setLook(l); } catch (e) { setError(errorText(e)); }
   };
   const planName = project.directed ? "directed" : "production";
+  const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const latest = useMemo(() => latestJobs(jobs, planName), [jobs, planName]);
   // Review judges the newest finished take of each shot (a newer failed attempt doesn't hide it).
   const takes = useMemo(() => latestJobs(jobs.filter((j) => j.state === "ready"), planName), [jobs, planName]);
@@ -352,7 +355,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                 try {
                   let r = await api.overnight<{ keyframes_queued?: number; needs_confirm?: boolean; keyframes?: number; label?: string; provider?: string; usd?: number }>(project.dir, "start");
                   if (r.needs_confirm) {
-                    if (!confirm(`Hybrid overnight: ${r.keyframes} keyframes on ${r.label} (${r.provider}) for about $${(r.usd ?? 0).toFixed(2)}, then every video free on your ComfyUI, then the export. Start?`)) return;
+                    if (!await ask(`Hybrid overnight: ${r.keyframes} keyframes on ${r.label} (${r.provider}) for about $${(r.usd ?? 0).toFixed(2)}, then every video free on your ComfyUI, then the export. Start?`)) return;
                     r = await api.overnight(project.dir, "start", true);
                   }
                   setNight(await api.overnight(project.dir, "status"));
@@ -379,7 +382,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
           input={{ hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
                    pending: Object.keys(pendingKf).length, exported: false,
                    people: (() => { const ppl = (board?.library.items ?? []).filter((i) => i.kind === "character" && !i.sheet); return { total: ppl.length, withPicture: ppl.filter((i) => i.files.length > 0).length }; })() }}
@@ -467,6 +470,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                    }} />
       </aside>
 
+      {tourOpen && plan && <Tour onClose={() => setTourOpen(false)} />}
       <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />

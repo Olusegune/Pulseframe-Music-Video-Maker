@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Estimate, type Job } from "./api";
 import * as I from "./icons";
+import { ask } from "./ask";
 
 /** Start and end frames for one shot. A model that takes both animates between them, so the filmmaker sets exactly
  *  where a shot starts and where it lands. Shown honestly: which model will use the end frame, or that it can't. */
@@ -65,7 +66,7 @@ export function FramesPanel({ dir, shot, compact, onChanged, onQueued }: {
       price = img.provider === "comfyui" ? "free" : img.provider === "kie" && e.kie_credits_est != null ? `≈ ${Math.round(e.kie_credits_est * n)} Kie credits`
         : e.usd != null ? `≈ $${(e.usd * n).toFixed(2)}` : "price not known in advance";
     } catch { price = "price not known in advance"; }
-    if (!confirm(`Make ${n} end-frame still${n === 1 ? "" : "s"} for ${shot} on ${img.label ?? img.model}.\n\nCost: ${price}. Start?`)) return;
+    if (!await ask(`Make ${n} end-frame still${n === 1 ? "" : "s"} for ${shot} on ${img.label ?? img.model}.\n\nCost: ${price}. Start?`)) return;
     await act("stills", async () => {
       const jobs = await api.queueRender(dir, [shot], img.provider!, img.model ?? null, { _variants: n, _frame: "end" }, [], "image");
       await api.ensureRenderer(dir);

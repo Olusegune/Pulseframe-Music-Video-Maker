@@ -7,6 +7,7 @@ import { DialogueEditor, VoicesSheet } from "./Dialogue";
 import { AmbienceSheet, BudgetSheet, CardSheet, useShowOvernight } from "./ShowExtras";
 import { SongMaker } from "./SongMaker";
 import * as I from "./icons";
+import { ask } from "./ask";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg"];
 const IMAGE = ["png", "jpg", "jpeg", "webp"];
@@ -162,7 +163,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
                     {st.acts.length > 1 && <select value={a.index} aria-label={`Act for ${it.title}`} onChange={(e) => act("act", () => api.show("set_act", dir, { item: it.id, act: Number(e.target.value) }))}>
                       {st.acts.map((x) => <option key={x.index} value={x.index}>{x.name}</option>)}</select>}
                     <button className="icon-btn" aria-label={`Remove ${it.title}`} title="Remove from the show (its folder is kept)"
-                            onClick={() => confirm(`Remove "${it.title}" from the show? Its folder is kept in the show's "removed" folder.`) && act("remove", () => api.show("remove", dir, { item: it.id }))}>
+                            onClick={async () => await ask(`Remove "${it.title}" from the show? Its folder is kept in the show's "removed" folder.`) && act("remove", () => api.show("remove", dir, { item: it.id }))}>
                       <I.Close size={14} /></button>
                   </div>
                   {k < all.length - 1 && <label className="si-transition">

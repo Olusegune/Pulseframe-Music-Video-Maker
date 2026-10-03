@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type LoadedProject } from "./api";
 import * as I from "./icons";
+import { ask } from "./ask";
 
 /** Opens the script sheet from anywhere in the Studio (Creative Directions, Materials). */
 export const openScriptSheet = () => window.dispatchEvent(new Event("pf-open-script"));
@@ -33,7 +34,7 @@ export function ScriptSheet({ project, onClose, onDone }: { project: LoadedProje
   const ready = tab === "paste" ? text.trim().length > 20 : !!file;
   const adopt = async () => {
     if (!project.song_map) { setError("PULSEFRAME needs to listen to the song first."); return; }
-    if (plan && !confirm(`Replace the current plan (${shots} shots${takes ? `, ${takes} rendered takes` : ""}) with this script?\n\n` +
+    if (plan && !await ask(`Replace the current plan (${shots} shots${takes ? `, ${takes} rendered takes` : ""}) with this script?\n\n` +
       "The current plan, its takes and keyframes are archived in the project folder, not deleted.")) return;
     setBusy(true); setError(""); setNoScenes(false);
     try {

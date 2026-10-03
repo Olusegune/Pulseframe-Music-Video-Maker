@@ -6,7 +6,7 @@ import * as I from "./icons";
  * A confirmation in the app's own style, as a promise: `if (!(await ask("Make 4 pictures?\n\nCost: about $0.42."))) return;`
  * The first line is the title; blank lines separate paragraphs. Used wherever money is spent or something is replaced.
  */
-function Dialog({ message, ok, danger, done }: { message: string; ok: string; danger: boolean; done: (v: boolean) => void }) {
+export function Dialog({ message, ok, danger, done }: { message: string; ok: string; danger: boolean; done: (v: boolean) => void }) {
   const [title, ...rest] = message.split("\n\n");
   const okRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -32,7 +32,17 @@ function Dialog({ message, ok, danger, done }: { message: string; ok: string; da
   );
 }
 
+/** The button words and tone follow the question when the caller does not say: "Remove …?" asks for Remove and is red; "Make …?" asks for Continue. */
+export function defaults(message: string): { ok: string; danger: boolean } {
+  const m = message.trim();
+  const verb = [[/^Remove\b/i, "Remove"], [/^Clear\b/i, "Clear"], [/^Replace\b/i, "Replace"], [/^Use this file as the script/i, "Use it"], [/^Go back\b/i, "Go back"], [/^Split\b/i, "Split"]] as const;
+  const hit = verb.find(([re]) => re.test(m));
+  return hit ? { ok: hit[1], danger: !/^(Go back|Use this)/i.test(m) } : { ok: "Continue", danger: false };
+}
+
 export function ask(message: string, opts: { ok?: string; danger?: boolean } = {}): Promise<boolean> {
+  const d = defaults(message);
+  opts = { ok: opts.ok ?? d.ok, danger: opts.danger ?? d.danger };
   return new Promise((resolve) => {
     const host = document.createElement("div");
     document.body.appendChild(host);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText, fmtTime, type BoardShot, type Estimate, type Job, type Section } from "./api";
 import * as I from "./icons";
 import { FramesPanel } from "./Frames";
+import { ask } from "./ask";
 
 /** Select → keyframes → review → video: pay for video only where the still is already right.
  *  Nothing is deleted: rejected stills are only hidden from automatic picks, and earlier takes stay in each shot's versions. */
@@ -200,7 +201,7 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued 
             <span className="dim">{r?.label ?? r?.model ?? "…"} · {money(est, r?.provider)}</span>
             <div style={{ flex: 1 }} />
             <button className="btn" disabled={!!busy || !needKf.length || !r?.provider}
-                    onClick={() => confirm(`Make ${needKf.length * variants} stills (${variants} per shot) on ${r?.label ?? r?.model}.
+                    onClick={async () => await ask(`Make ${needKf.length * variants} stills (${variants} per shot) on ${r?.label ?? r?.model}.
 
 Cost: ${money(est, r?.provider)}. Start?`) && queue(needKf, "image", variants)}>
               {busy === "image" ? "Queuing…" : `Make stills for ${needKf.length} shot${needKf.length === 1 ? "" : "s"}`}</button>
@@ -224,7 +225,7 @@ Cost: ${money(est, r?.provider)}. Start?`) && queue(needKf, "image", variants)}>
             <div style={{ flex: 1 }} />
             <button className="btn ghost" onClick={() => setStep("review")}>Back</button>
             <button className="btn primary" disabled={!!busy || !chosenN || !r?.provider}
-                    onClick={() => confirm(`Render ${chosenN} video${chosenN === 1 ? "" : "s"} on ${r?.label ?? r?.model}.${endNote(est)}
+                    onClick={async () => await ask(`Render ${chosenN} video${chosenN === 1 ? "" : "s"} on ${r?.label ?? r?.model}.${endNote(est)}
 
 Cost: ${money(est, r?.provider)}${r?.provider === "comfyui" ? " (runs on your computer)" : ""}. Start?`)
                       && queue(target, "video", 1).then((ok) => ok && onClose())}>

@@ -5,6 +5,7 @@ import { api, errorText, fmtTime, type Choreography, type EngineEvent, type Libr
   type RefItem, type RefKind, type WizardStage } from "./api";
 import * as I from "./icons";
 import "./wizard.css";
+import { ask } from "./ask";
 
 /**
  * New-project setup: Music → Lyrics → Script → Characters, props & environments → Choreography → Production review.
@@ -380,12 +381,12 @@ function LyricsStage({ dir, register, onError }: { dir: string; register: Regist
     try {
       let t = await api.readText(f);
       if (f.toLowerCase().endsWith(".lrc")) t = t.split(/\r?\n/).map((l) => l.replace(/^\s*(\[\d+:\d+(?:\.\d+)?\])+\s*/, "")).filter((l) => !/^\[(ar|ti|al|by|offset):/i.test(l)).join("\n");
-      if (text.trim() && !confirm("Replace the lyrics in the editor with this file?")) return;
+      if (text.trim() && !await ask("Replace the lyrics in the editor with this file?")) return;
       setText(t); setTab("paste");
     } catch (e) { onError(errorText(e)); }
   };
   const transcribe = async () => {
-    if (text.trim() && !confirm("Replace the lyrics in the editor with a transcription?")) return;
+    if (text.trim() && !await ask("Replace the lyrics in the editor with a transcription?")) return;
     setBusy("Starting…"); setProgress(0); onError("");
     try { const r = await api.transcribeLyrics(dir); setText(r.text); setTab("paste"); }
     catch (e) { onError(errorText(e)); }
@@ -452,7 +453,7 @@ function ScriptStage({ dir, ob, register, onError, onConcept }: {
   }, [dir]);
   const save = useCallback(async () => {
     if (tab === "paste" && text !== saved.current.text) {
-      if (file && text.trim() && !confirm(`Replace the uploaded script (${file}) with the pasted text? The file is kept in the project folder.`)) return false;
+      if (file && text.trim() && !await ask(`Replace the uploaded script (${file}) with the pasted text? The file is kept in the project folder.`)) return false;
       await api.writeProjectText(dir, "script", text); saved.current.text = text; if (text.trim()) setFile(null);
     }
     const concept = tab === "concept" ? "propose" : null;
@@ -466,7 +467,7 @@ function ScriptStage({ dir, ob, register, onError, onConcept }: {
   const upload = async () => {
     const f = await open({ filters: [{ name: "Script", extensions: ["pdf", "txt", "md", "fountain"] }] });
     if (typeof f !== "string") return;
-    if ((file || text.trim()) && !confirm("Use this file as the script? Your current script is kept in the project folder.")) return;
+    if ((file || text.trim()) && !await ask("Use this file as the script? Your current script is kept in the project folder.")) return;
     try { const r = await api.attachScript(dir, f); setFile(r.script); setText(""); saved.current.text = ""; } catch (e) { onError(errorText(e)); }
   };
 
@@ -679,7 +680,7 @@ function AssetManager({ dir, kind, items, thumbs, onClose, onChanged, onAdd }: {
               <div className="lib-actions">
                 {e ? <button className="btn small primary" onClick={() => save(it)}>Save</button>
                   : <button className="btn ghost small" onClick={() => setEdit({ ...edit, [it.id]: { name: it.name, notes: it.notes ?? "" } })}>Edit</button>}
-                <button className="btn ghost small" onClick={async () => { if (confirm(`Remove “${it.name}”? The image stays in the project folder.`)) { await api.library(dir, "delete", { id: it.id }); onChanged(); } }}>Remove</button>
+                <button className="btn ghost small" onClick={async () => { if (await ask(`Remove “${it.name}”? The image stays in the project folder.`)) { await api.library(dir, "delete", { id: it.id }); onChanged(); } }}>Remove</button>
               </div>
             </div>
           );

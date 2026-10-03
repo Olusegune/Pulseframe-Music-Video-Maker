@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type DirectorAudit } from "./api";
 import * as I from "./icons";
+import { ask } from "./ask";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -15,7 +16,7 @@ export function DirectorChanges({ dir, onChanged }: { dir: string; onChanged: ()
 
   if (!a) return null;
   const split = async (shot: string) => {
-    if (!confirm(`Split ${shot} back into its separate beats?\n\n${shot} keeps the keyframe or take already made for it (made for the merged action), and the new shot starts without one. `
+    if (!await ask(`Split ${shot} back into its separate beats?\n\n${shot} keeps the keyframe or take already made for it (made for the merged action), and the new shot starts without one. `
       + "No other shot is renumbered, and the old plan is kept as a backup.")) return;
     setBusy(shot); setErr(""); setNote("");
     try { const r = await api.directorAudit<{ split: string[]; note: string }>(dir, "split", { shot }); setNote(r.note); await load(); onChanged(); }

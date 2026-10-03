@@ -7,6 +7,7 @@ import * as I from "./icons";
 import { Cta } from "./Dock";
 import { ProducerImport, isProducerPackage } from "./ProducerImport";
 import { SongMaker } from "./SongMaker";
+import { ask } from "./ask";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 
@@ -100,7 +101,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
       {(projects.length > 0 || hiddenN > 0) && (
         <div className="recent">
           <div className="recent-head"><h2>Recent</h2>
-            {projects.length > 0 && <button className="link" onClick={() => { if (confirm("Clear the Recent list? Your projects stay on disk; open them any time with Open Project.")) recent("clear"); }}>Clear list</button>}
+            {projects.length > 0 && <button className="link" onClick={async () => { if (await ask("Clear the Recent list? Your projects stay on disk; open them any time with Open Project.")) recent("clear"); }}>Clear list</button>}
             {hiddenN > 0 && <button className="link" onClick={() => recent("restore")}>Show {hiddenN} hidden</button>}
           </div>
           <div className="recent-row">

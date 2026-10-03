@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Phase 6: polish and trust.** Every remaining browser pop-up (removing a reference, replacing lyrics or a script, going back to a backup, voice and still prices, overnight renders, and more) now uses the app's own confirmation, with button words that match the question ("Remove", "Replace", "Continue") and red for things that discard. A short welcome tour of the Golden Path shows once on your first Studio visit and from the **?** on the strip. New automated tests render the Golden Path strip, the confirmation and the tour.
 - **Warm amber primary buttons everywhere** (blue is kept for selection and links), and the three ways to continue at the end of setup are now cards that say what each one does: Direct my video (quickest), Create the production with AI (fullest) and Open Director Mode (hands-on).
 - **Choreography files that could not be added now say why, and PDF / Word / text files work.** Choosing a PDF, .docx, .txt or .md on the choreography step reads its words into the movement notes (the first 4000 characters are kept); images, videos and audio are still imported as references. A file that fails now shows its own reason instead of one general message. More picture types are accepted (JFIF, TIFF, GIF, BMP).
 - **Smaller, calmer setup wizard.** Tighter column, smaller title and type, and no scaling up on ordinary large windows.

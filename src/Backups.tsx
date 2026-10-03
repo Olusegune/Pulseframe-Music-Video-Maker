@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "./api";
 import * as I from "./icons";
+import { ask } from "./ask";
 
 type Backup = { name: string; at: number; reason: string; files: string[] };
 const REASON: Record<string, string> = { auto: "Automatic", saved: "Saved", "before restore": "Before a restore" };
@@ -13,7 +14,7 @@ export function BackupsSheet({ dir, onClose, onRestored }: { dir: string; onClos
   const [err, setErr] = useState("");
   useEffect(() => { api.backups<{ backups: Backup[] }>(dir, "backups").then((r) => setList(r.backups)).catch((e) => setErr(errorText(e))); }, [dir]);
   const restore = async (b: Backup) => {
-    if (!confirm(`Go back to ${new Date(b.at * 1000).toLocaleString()}? The project as it is now is backed up first, so you can undo this.`)) return;
+    if (!await ask(`Go back to ${new Date(b.at * 1000).toLocaleString()}? The project as it is now is backed up first, so you can undo this.`)) return;
     setBusy(b.name); setErr("");
     try { await api.backups(dir, "restore", b.name); onRestored(); } catch (e) { setErr(errorText(e)); setBusy(""); }
   };

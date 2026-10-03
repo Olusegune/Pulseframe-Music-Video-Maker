@@ -5,6 +5,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errorText, fmtTime, type Board, type BoardShot, type Job, type Library, type RefItem, type RefKind, type ShotStatus, type Version } from "./api";
 import * as I from "./icons";
 import { FramesPanel } from "./Frames";
+import { ask } from "./ask";
 
 /**
  * Storyboard data for the timeline: status, thumbnail source and versions per shot, plus the reference library.
@@ -382,7 +383,7 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
                   </div>
                   <div className="lib-actions">
                     <button className="btn ghost small" onClick={() => setDraft({ id: it.id, kind: it.kind, name: it.name, files: it.files, notes: it.notes ?? "" })}>Edit</button>
-                    <button className="btn ghost small" onClick={() => { if (confirm(`Remove “${it.name}” from the library? The file stays in the project folder.`)) call("delete", { id: it.id }); }}>Remove</button>
+                    <button className="btn ghost small" onClick={async () => { if (await ask(`Remove “${it.name}” from the library? The file stays in the project folder.`)) call("delete", { id: it.id }); }}>Remove</button>
                   </div>
                 </div>
               );

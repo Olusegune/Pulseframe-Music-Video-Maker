@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type EngineEvent } from "./api";
 import * as I from "./icons";
+import { ask } from "./ask";
 
 export type Pick = { provider: string | null; model?: string; label?: string; free: boolean; mode: string; reason?: string; verified?: boolean; price_usd?: number | null; pinned?: boolean };
 type ModelRow = { label: string; provider: string; model: string; price_usd: number | null; verified: boolean };
@@ -129,7 +130,7 @@ export function LocalModelsPanel() {
             {role(m.name) && <span className="chip">{role(m.name)}</span>}</span>
             <span className="lm-actions">
               <button className="btn ghost small" disabled={!!busy} onClick={() => act("use", { name: m.name, role: m.vision ? "both" : "planning" }, "Saving…")}>Use</button>
-              <button className="btn ghost small" disabled={!!busy} onClick={() => { if (confirm(`Remove ${m.name} from this computer (frees ${m.size_gb} GB)? You can download it again later.`)) act("delete", { name: m.name }, "Removing…"); }}>Remove</button>
+              <button className="btn ghost small" disabled={!!busy} onClick={async () => { if (await ask(`Remove ${m.name} from this computer (frees ${m.size_gb} GB)? You can download it again later.`)) act("delete", { name: m.name }, "Removing…"); }}>Remove</button>
             </span></div>)}
         </div>
         <div className={`diag ${s.lmstudio.running ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>LM Studio</b>

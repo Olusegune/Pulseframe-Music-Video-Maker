@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type ShowItem, type ShowStatus } from "./api";
+import { ask } from "./ask";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg"];
 const money = (n: number) => `$${n.toFixed(2)}`;
@@ -114,7 +115,7 @@ export function useShowOvernight(dir: string, items: ShowItem[], reload: () => P
     const todo = items.filter((i) => i.kind !== "intermission" && i.shots > 0 && i.rendered < i.shots);
     const skipped = items.filter((i) => i.kind !== "intermission" && i.shots === 0);
     if (!todo.length) { say("Nothing to render overnight: direct each number and scene first (Open it, then Direct)."); return; }
-    if (!confirm(`Render overnight: ${todo.length} number${todo.length === 1 ? "" : "s"} and scene${todo.length === 1 ? "" : "s"}, one after another, on your ComfyUI.\n\n`
+    if (!await ask(`Render overnight: ${todo.length} number${todo.length === 1 ? "" : "s"} and scene${todo.length === 1 ? "" : "s"}, one after another, on your ComfyUI.\n\n`
       + (skipped.length ? `Not directed yet, so skipped: ${skipped.map((i) => i.title).join(", ")}.\n\n` : "")
       + "Leave PULSEFRAME and ComfyUI running. It stops if the show's budget is reached, then exports the show. Start?")) return;
     stop.current = false;
@@ -129,7 +130,7 @@ export function useShowOvernight(dir: string, items: ShowItem[], reload: () => P
         let r = await api.overnight<{ needs_confirm?: boolean; keyframes?: number; provider?: string; usd?: number | null }>(it.path, "start");
         if (r.needs_confirm) {
           const price = r.usd != null ? ` ≈ ${money(r.usd)}` : "";
-          if (!confirm(`${it.title}: ${r.keyframes} keyframe${r.keyframes === 1 ? "" : "s"} on ${r.provider}${price}. Continue?`)) continue;
+          if (!await ask(`${it.title}: ${r.keyframes} keyframe${r.keyframes === 1 ? "" : "s"} on ${r.provider}${price}. Continue?`)) continue;
           r = await api.overnight(it.path, "start", true);
         }
         for (;;) {

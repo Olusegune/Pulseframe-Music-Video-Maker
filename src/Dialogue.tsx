@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type ShowItem, type ShowStatus, type VoiceEntry } from "./api";
 import * as I from "./icons";
+import { ask } from "./ask";
 
 type Line = { id?: string; character: string; text: string; emotion: string | null; pause: number; recording?: string; recording_name?: string };
 type Dlg = { setting: string; lines: Line[]; timings?: { character: string; text: string; start: number; end: number; recording?: string | null }[]; stale?: boolean; native?: boolean };
@@ -75,7 +76,7 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
     const e = await api.voices<Est>("estimate", item.path);
     if (e.lines > 0) {
       const cost = e.usd != null ? `≈ $${e.usd.toFixed(3)}` : "price not known in advance (MiniMax on fal)";
-      if (!confirm(`Voice ${e.lines} line${e.lines === 1 ? "" : "s"} (${e.characters.toLocaleString()} characters) with MiniMax Speech.\n\nCost: ${cost}.\nLines already voiced with the same words and voice are reused for free. Start?`)) return;
+      if (!await ask(`Voice ${e.lines} line${e.lines === 1 ? "" : "s"} (${e.characters.toLocaleString()} characters) with MiniMax Speech.\n\nCost: ${cost}.\nLines already voiced with the same words and voice are reused for free. Start?`)) return;
     }
     await api.voices("generate", item.path);
     const x = await api.voices<Dlg>("dialogue", item.path);
@@ -173,7 +174,7 @@ export function VoicesSheet({ show, characters, onClose }: { show: string; chara
   };
   const hear = async (who: string) => {
     const el = info?.voices[who]?.provider === "elevenlabs";
-    if (!confirm(`Play a short sample of ${who}'s voice? ${el ? "It uses a few credits from your ElevenLabs plan" : "It costs a fraction of a cent on fal (MiniMax)"}; the same sample is free afterwards.`)) return;
+    if (!await ask(`Play a short sample of ${who}'s voice? ${el ? "It uses a few credits from your ElevenLabs plan" : "It costs a fraction of a cent on fal (MiniMax)"}; the same sample is free afterwards.`)) return;
     setBusy(who); setErr("");
     try { const r = await api.voices<{ path: string }>("preview", show, { character: who }); setPlaying((p) => ({ ...p, [who]: api.mediaUrl(r.path) })); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(""); }

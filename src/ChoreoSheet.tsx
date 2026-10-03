@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Choreography, type EngineEvent, type LoadedProject } from "./api";
 import * as I from "./icons";
+import { ask } from "./ask";
 
 export const openChoreoSheet = () => window.dispatchEvent(new Event("pf-open-choreo"));
 
@@ -51,7 +52,7 @@ export function ChoreoSheet({ project, onClose, onChanged }: { project: LoadedPr
     catch (e) { setError(errorText(e)); } finally { setBusy(""); }
   };
   const clear = async () => {
-    if (!confirm("Remove the designed choreography? Shots go back to acting-led unless your notes or style apply.")) return;
+    if (!await ask("Remove the designed choreography? Shots go back to acting-led unless your notes or style apply.")) return;
     try { setC(await api.clearChoreography(project.dir)); onChanged(); } catch (e) { setError(errorText(e)); }
   };
   const p = c.plan;
