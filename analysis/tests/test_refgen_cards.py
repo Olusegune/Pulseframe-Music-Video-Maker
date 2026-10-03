@@ -167,3 +167,16 @@ def test_a_spend_limit_that_is_not_a_real_amount_never_lets_a_batch_through(wire
         with pytest.raises(SystemExit, match="not a valid amount"):
             refgen.queue(wired, [cid], "kie", "fake/model", confirmed=True, cap_usd=bad)
     assert refgen.status(wired)["jobs"] == []
+
+
+def test_the_refgen_command_line_serves_cards_and_refuses_a_bad_picture(wired, capsys):
+    def run(*a):
+        rc = refgen.main(list(a))
+        lines = [json.loads(l) for l in capsys.readouterr().out.splitlines() if l.startswith('{"event": "result"') or l.startswith('{"event": "error"')]
+        return rc, lines[-1]
+    rc, ev = run("cards", wired)
+    assert rc == 0 and {c["name"] for c in ev["data"]["cards"]} >= {"Solomon", "Bell", "Cara"}
+    rc, ev = run("own", wired, "--data", json.dumps({"id": "nope", "file": "missing.png"}))
+    assert rc == 1 and "in this project" in ev["message"]
+    rc, ev = run("estimate", wired, "--data", json.dumps({"ids": [], "provider": "kie", "model": "fake/model"}))
+    assert rc == 1 and "at least one" in ev["message"]

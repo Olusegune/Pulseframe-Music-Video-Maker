@@ -830,7 +830,7 @@ async fn providers(app: AppHandle, action: String, data: Option<Value>) -> Resul
 /// Engine helpers for the setup wizard: probe | extract | transcribe | choreo_get | choreo_set | styles.
 #[tauri::command]
 async fn onboarding(app: AppHandle, action: String, target: Option<String>, data: Option<Value>) -> Result<Value, String> {
-    if !["probe", "extract", "transcribe", "choreo_get", "choreo_set", "styles"].contains(&action.as_str()) {
+    if !["probe", "extract", "transcribe", "choreo_get", "choreo_set", "styles", "doc_text"].contains(&action.as_str()) {
         return Err("Unknown setup action.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
@@ -1507,7 +1507,7 @@ fn import_reference(dir: String, path: String) -> Result<Value, String> {
     }
     let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
     let kind = match ext.as_str() {
-        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" => "image",
+        "png" | "jpg" | "jpeg" | "jfif" | "webp" | "gif" | "bmp" | "tif" | "tiff" => "image",
         "mp4" | "mov" | "webm" | "mkv" | "m4v" => "video",
         "mp3" | "wav" | "m4a" | "aac" | "flac" | "ogg" => "audio",
         _ => return Err("Use an image, video or audio file.".into()),

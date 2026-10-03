@@ -486,3 +486,24 @@ def test_a_script_you_gave_is_the_brief_and_the_planner_reads_its_words(proj, fa
     p["script"] = "../outside.txt"
     json.dump(p, open(os.path.join(proj, "project.json"), "w"))
     assert P.script_text(proj) == ""                                                          # never reads outside the project
+
+
+def _cli(capsys, main, *argv):
+    rc = main(list(argv))
+    lines = [json.loads(l) for l in capsys.readouterr().out.splitlines() if l.startswith("{")]
+    return rc, next(e for e in reversed(lines) if e["event"] in ("result", "error"))
+
+
+def test_the_new_actions_speak_json_and_refuse_bad_input_plainly(proj, fake, capsys, tmp_path):
+    P.plan_assets(proj)
+    P.plan_shots(proj)
+    rc, ev = _cli(capsys, P.main, "approve", proj, "--data", json.dumps({"sections": ["Verse 1"]}))
+    assert rc == 0 and ev["data"]["approved"] == ["Verse 1"]
+    rc, ev = _cli(capsys, P.main, "approve", proj, "--data", json.dumps({"sections": ["Nope"]}))
+    assert rc == 1 and "Choose a section" in ev["message"]
+    rc, ev = _cli(capsys, P.main, "edit_shot", proj, "--data", json.dumps({"id": "ghost", "patch": {}}))
+    assert rc == 1 and "isn't in the plan" in ev["message"]
+    rc, ev = _cli(capsys, P.main, "export", proj, "--data", json.dumps({"dest": str(tmp_path / "x.pfproducer")}))
+    assert rc == 1 and "Build the project first" in ev["message"]
+    rc, ev = _cli(capsys, P.main, "revise", proj, "--data", json.dumps({"instruction": "x", "only": {"group": "characters", "id": "ghost"}}))
+    assert rc == 1 and "isn't in the plan" in ev["message"]

@@ -3,6 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type ProjectSummary } from "./api";
 import { Gear, Mark, Note, Sparkle } from "./icons";
+import * as I from "./icons";
 import { Cta } from "./Dock";
 import { ProducerImport, isProducerPackage } from "./ProducerImport";
 import { SongMaker } from "./SongMaker";
@@ -72,10 +73,10 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
           <div className="hint">{hint || "MP3, WAV, M4A, FLAC · or a video's soundtrack"}</div>
         </div>
         <div className="home-secondary">
-          <button className="btn ghost" onClick={onChooseProject}>Open Project</button>
-          <button className="btn ghost" onClick={() => setImporting(true)} title="A package from PULSEFRAME Producer (ZIP, folder or manifest)">Import production package</button>
-          <button className="btn ghost" onClick={() => setMaking(true)} title="Optional: compose a song with ElevenLabs Music, from your lyrics or a description">Make a song</button>
-          <button className="btn ghost" onClick={() => setNewShow("")} title="A musical or multi-song production: numbers and spoken scenes with one cast">New show</button>
+          <button className="btn ghost chip-btn" data-c="blue" onClick={onChooseProject}><I.Folder size={15} /> Open Project</button>
+          <button className="btn ghost chip-btn" data-c="violet" onClick={() => setImporting(true)} title="A package from PULSEFRAME Producer (ZIP, folder or manifest)"><I.Cube size={15} /> Import production package</button>
+          <button className="btn ghost chip-btn" data-c="pink" onClick={() => setMaking(true)} title="Optional: compose a song with ElevenLabs Music, from your lyrics or a description"><I.Wave size={15} /> Make a song</button>
+          <button className="btn ghost chip-btn" data-c="teal" onClick={() => setNewShow("")} title="A musical or multi-song production: numbers and spoken scenes with one cast"><I.Mask size={15} /> New show</button>
         </div>
         {newShow !== null && <div className="overlay" onClick={() => setNewShow(null)}>
           <form className="sheet glass" onClick={(e) => e.stopPropagation()} style={{ width: "min(520px, calc(100vw - 48px))" }}

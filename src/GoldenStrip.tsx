@@ -37,7 +37,7 @@ export function GoldenStrip({ input, spent, budget, onGo }: { input: GoldenInput
     <nav className="golden" aria-label="Where you are in the production">
       <ol>
         {steps.map((s, i) => (
-          <li key={s.id} className={s.state}>
+          <li key={s.id} data-s={s.id} className={s.state}>
             <button onClick={() => onGo(s.id)} title={s.note} aria-current={s.state === "current" ? "step" : undefined}>
               <span className="g-ic">{s.state === "done" ? <I.Check size={13} /> : s.icon}</span>
               <span className="g-t"><b>{s.label}</b>{s.of > 1 && <small className="num">{s.done}/{s.of}</small>}</span>

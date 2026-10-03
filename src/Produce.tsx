@@ -4,6 +4,7 @@ import { api, errorText, fmtTime, type Concept, type EngineEvent, type LoadedPro
 import { Cta, PanelHead, Pill } from "./Dock";
 import { lookName, useStyles } from "./Looks";
 import { Pictures } from "./ProducePictures";
+import { ask as confirmAsk } from "./ask";
 import * as I from "./icons";
 
 const STEPS = [
@@ -93,7 +94,7 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
     try { apply(await api.producerPlan(dir, "edit", { group, id, patch })); } catch (e) { setError(errorText(e)); }
   };
   const remove = async (group: string, id: string, name: string) => {
-    if (!confirm(`Remove ${name} from the plan?\n\nShots that use it keep going without it.`)) return;
+    if (!(await confirmAsk(`Remove ${name} from the plan?\n\nShots that use it keep going without it.`, { ok: "Remove", danger: true }))) return;
     setError("");
     try { apply(await api.producerPlan(dir, "remove", { group, id })); } catch (e) { setError(errorText(e)); }
   };
@@ -125,7 +126,7 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
   const build = () => run("Building the project…", async () => {
     let force = false;
     if (plan?.has_renders) {
-      if (!confirm("This project already has renders.\n\nBuilding replaces its shot plan (the old plan is kept as a backup file), so existing renders may no longer line up with the new shots.\n\nBuild anyway?")) return;
+      if (!(await confirmAsk("This project already has renders.\n\nBuilding replaces its shot plan (the old plan is kept as a backup file), so existing renders may no longer line up with the new shots.", { ok: "Build anyway", danger: true }))) return;
       force = true;
     }
     const r = await api.producerPlan<{ view: ProducerPlanView }>(dir, "build", { force });

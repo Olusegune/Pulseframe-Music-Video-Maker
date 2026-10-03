@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Warm amber primary buttons everywhere** (blue is kept for selection and links), and the three ways to continue at the end of setup are now cards that say what each one does: Direct my video (quickest), Create the production with AI (fullest) and Open Director Mode (hands-on).
+- **Choreography files that could not be added now say why, and PDF / Word / text files work.** Choosing a PDF, .docx, .txt or .md on the choreography step reads its words into the movement notes (the first 4000 characters are kept); images, videos and audio are still imported as references. A file that fails now shows its own reason instead of one general message. More picture types are accepted (JFIF, TIFF, GIF, BMP).
+- **Smaller, calmer setup wizard.** Tighter column, smaller title and type, and no scaling up on ordinary large windows.
+- **Colour in the icons.** Each area has its own hue (side rail, shot tabs, Golden Path steps, headings, Home actions), so the app can be read at a glance.
+- **Price and replace confirmations in the app's own style** (Create from song and Make missing pictures) instead of the browser's plain pop-up, with the price on the confirm button.
+- Home's quick actions (Open Project, Import production package, Make a song, New show) are now icon chips.
+
 ## 1.10.0 (2026-10-03)
 
 - **Golden Path strip in the Studio.** A slim bar under the title shows Song, Plan, References, Keyframes, Video and Export with how far along each is (for example Keyframes 12/43), marks the steps that cost money with a $, highlights the next one, and shows what the project has spent. Click a step to jump to it (for example to the first shot without a keyframe).

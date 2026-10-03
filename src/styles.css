@@ -1237,3 +1237,62 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .pr-script > div { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .pr-script > div span { color: var(--mist); line-height: 1.5; font-size: 12.5px; }
 .pr-script .link { align-self: flex-start; margin-top: 4px; }
+
+/* =====================================================================  colour for the icons: each area has its own hue, so the app can be read at a glance */
+:root { --c-blue: #64b7ff; --c-violet: #b794ff; --c-amber: #ffa42e; --c-teal: #3fd0b6; --c-green: #66c995; --c-pink: #ff7fae; --c-gold: #ffd166; --c-coral: #ff8a65; }
+.rail button svg { transition: color 140ms, filter 140ms; }
+.rail button[data-k="home"] svg { color: var(--c-blue); }
+.rail button[data-k="library"] svg { color: var(--c-violet); }
+.rail button[data-k="studio"] svg { color: var(--c-amber); }
+.rail button[data-k="directions"] svg { color: var(--c-teal); }
+.rail button[data-k="supervisor"] svg { color: var(--c-green); }
+.rail button[data-k="acting"] svg { color: var(--c-pink); }
+.rail button[data-k="continuity"] svg { color: var(--c-blue); }
+.rail button[data-k="review"] svg { color: var(--c-gold); }
+.rail button[data-k="export"] svg { color: var(--c-coral); }
+.rail button:not(.active):not(:hover) svg { opacity: 0.78; }
+.rail button.active svg { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+.rail button.active { box-shadow: inset 2px 0 0 var(--c-amber); }
+.insp-tab[data-tab="shot"] svg { color: var(--c-blue); }
+.insp-tab[data-tab="keyframe"] svg { color: var(--c-violet); }
+.insp-tab[data-tab="video"] svg { color: var(--c-amber); }
+.insp-tab[data-tab="media"] svg { color: var(--c-teal); }
+.insp-tab.on svg { filter: drop-shadow(0 0 5px currentColor); }
+/* Golden Path steps */
+.golden li[data-s="song"] .g-ic { color: var(--c-blue); } .golden li[data-s="plan"] .g-ic { color: var(--c-violet); } .golden li[data-s="refs"] .g-ic { color: var(--c-pink); }
+.golden li[data-s="keyframes"] .g-ic { color: var(--c-violet); } .golden li[data-s="video"] .g-ic { color: var(--c-amber); } .golden li[data-s="export"] .g-ic { color: var(--c-coral); }
+.golden li.done .g-ic { color: var(--success); } .golden li.current .g-ic { color: #1a0f02; }
+/* panel headings and Create from song */
+.ph-ic { color: var(--c-blue); background: rgba(100, 183, 255, 0.12); }
+.pr-h svg { color: var(--c-violet); }
+.pr-h:nth-of-type(2n) svg { color: var(--c-teal); }
+.pr-avatar { color: var(--c-violet); }
+.pr-avatar.sq { color: var(--c-teal); }
+.pr-line svg { color: var(--c-gold); }
+.pr-step:not(.on):not(.done) .pr-step-ic { color: var(--c-blue); }
+.wiz-cat-head { color: var(--c-blue); }
+.wiz-cat:nth-child(2) .wiz-cat-head { color: var(--c-amber); } .wiz-cat:nth-child(3) .wiz-cat-head { color: var(--c-teal); } .wiz-cat:nth-child(4) .wiz-cat-head { color: var(--c-pink); }
+.wiz-tabs button svg { color: var(--c-blue); } .wiz-tabs button.on svg { color: #fff; }
+.dock-bar .pill svg, .pill svg { color: var(--c-blue); }
+
+/* in-app confirmation */
+.ask-overlay { z-index: 200; }
+.ask { display: grid; grid-template-columns: auto 1fr; gap: 14px 16px; width: min(460px, calc(100vw - 32px)); padding: 22px; }
+.ask-ic { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 12px; color: var(--ignite); background: var(--ignite-wash); }
+.ask-ic.danger { color: var(--error); background: rgba(239, 107, 115, 0.14); }
+.ask-body h3 { margin: 2px 0 8px; font-size: 17px; }
+.ask-body p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--mist); }
+.ask-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.btn.danger { background: var(--error); border-color: transparent; color: #1a0508; }
+.chip-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(244, 247, 250, 0.03); color: var(--frost); transition: border-color 140ms, background 140ms, transform 140ms; }
+.chip-btn:hover { background: rgba(244, 247, 250, 0.07); transform: translateY(-1px); }
+.chip-btn[data-c="blue"] svg { color: var(--c-blue); } .chip-btn[data-c="violet"] svg { color: var(--c-violet); } .chip-btn[data-c="pink"] svg { color: var(--c-pink); } .chip-btn[data-c="teal"] svg { color: var(--c-teal); }
+.chip-btn[data-c="blue"]:hover { border-color: var(--c-blue); } .chip-btn[data-c="violet"]:hover { border-color: var(--c-violet); } .chip-btn[data-c="pink"]:hover { border-color: var(--c-pink); } .chip-btn[data-c="teal"]:hover { border-color: var(--c-teal); }
+.home-secondary { gap: 10px; }
+
+/* =====================================================================  primary buttons are warm amber everywhere (blue stays for selection and links) */
+.btn.primary, .btn.hero { background: linear-gradient(135deg, #ffc04d 0%, var(--ignite) 55%, var(--ignite-deep) 100%); color: #1a0f02; border-color: transparent; font-weight: 650;
+  box-shadow: 0 6px 20px -8px var(--ignite); }
+.btn.primary:hover:not(:disabled), .btn.hero:hover:not(:disabled) { background: linear-gradient(135deg, #ffd27a 0%, #ffb347 55%, var(--ignite) 100%); box-shadow: 0 8px 26px -6px var(--ignite); transform: translateY(-1px); }
+.btn.primary:disabled, .btn.hero:disabled { box-shadow: none; }
+.btn.primary:focus-visible, .btn.hero:focus-visible { outline: 2px solid #ffe2a8; outline-offset: 2px; }

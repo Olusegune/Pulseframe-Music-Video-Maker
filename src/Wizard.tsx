@@ -699,7 +699,7 @@ const MODES: { id: NonNullable<Choreography["mode"]>; label: string; hint: strin
   { id: "ai", label: "Let PULSEFRAME design it", hint: "Designed from the song, section by section", icon: <I.Wand size={20} /> },
   { id: "none", label: "No choreography", hint: "Acting and story only", icon: <I.Close size={20} /> },
 ];
-const CHOREO_EXT = ["pdf", "txt", "md", "doc", "docx", "png", "jpg", "jpeg", "webp", "mp4", "mov", "m4v", "webm"];
+const CHOREO_EXT = ["pdf", "txt", "md", "docx", "png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "mp4", "mov", "m4v", "webm"];
 
 function ChoreoStage({ dir, register, onError }: { dir: string; register: Register; onError: (e: string) => void }) {
   const [c, setC] = useState<Choreography | null>(null);
@@ -731,11 +731,23 @@ function ChoreoStage({ dir, register, onError }: { dir: string; register: Regist
     const f = await open({ multiple: true, filters: [{ name: "Choreography", extensions: CHOREO_EXT }] });
     if (!f) return;
     const rels = [...c.files];
+    let notes = c.notes;
+    const problems: string[] = [];
     for (const p of Array.isArray(f) ? f : [f]) {
-      try { rels.push((await api.importReference(dir, p)).ref.replace(/^project:/, "")); }
-      catch { onError("Some files could not be added: images, videos and audio are imported; for PDF or Word files, paste the key notes below."); }
+      const name = baseName(p);
+      if (/\.(pdf|docx|txt|md)$/i.test(p)) {     // a document: its words become movement notes
+        try {
+          const d = await api.docText(p);
+          notes = `${notes.trim() ? notes.trim() + "\n\n" : ""}From ${d.name}:\n${d.text}`.slice(0, 4000);
+          if (d.truncated) problems.push(`${name}: only the first part was added to the notes.`);
+        } catch (e) { problems.push(`${name}: ${errorText(e)}`); }
+      } else {
+        try { rels.push((await api.importReference(dir, p)).ref.replace(/^project:/, "")); }
+        catch (e) { problems.push(`${name}: ${errorText(e)}`); }
+      }
     }
-    set({ files: rels, mode: "upload" });
+    set({ files: rels, notes, mode: "upload" });
+    if (problems.length) onError(problems.join(" "));
   };
 
   return (
@@ -873,12 +885,19 @@ function ReviewStage({ dir, ob, onEdit, onStart, onProduce, produce, onError }: 
         </ReviewCard>
       </div>
       <div className="wiz-review-actions">
-        {produce
-          ? <button className="btn hero wiz-cta wiz-cta-warm" disabled={busy} onClick={makeProduction}><I.Sparkle size={18} /> CREATE THE PRODUCTION</button>
-          : <button className="btn hero wiz-cta" disabled={busy} onClick={() => start(false)}>DIRECT MY VIDEO</button>}
-        <button className="btn wiz-cta-2" disabled={busy} onClick={() => (produce ? start(false) : makeProduction())}>
-          {produce ? "Direct my video instead" : <><I.Sparkle size={15} /> Create the production with AI</>}</button>
-        <button className="btn wiz-cta-2" disabled={busy} onClick={() => start(true)}>Open Director Mode</button>
+        {(() => {
+          const options = [
+            { id: "direct", icon: <I.Clapper size={20} />, title: "Direct my video", text: "Quickest. The Director proposes looks from your song and writes the shot list; you work in Simple mode.", go: () => start(false) },
+            { id: "produce", icon: <I.Sparkle size={20} />, title: "Create the production with AI", text: "Fullest. The Producer designs the cast, outfits, props, places and dance, then you approve each step and make the pictures.", go: makeProduction },
+            { id: "manual", icon: <I.Sliders size={20} />, title: "Open Director Mode", text: "Hands-on. The same project with every model setting and reference visible. Nothing is planned for you.", go: () => start(true) },
+          ];
+          const order = produce ? ["produce", "direct", "manual"] : ["direct", "produce", "manual"];
+          return <div className="wiz-paths" role="group" aria-label="How do you want to continue?">
+            {order.map((id, k) => { const o = options.find((x) => x.id === id)!;
+              return <button key={id} className={`wiz-path ${k === 0 ? "main" : ""}`} disabled={busy} onClick={o.go}>
+                <span className="wiz-path-ic">{o.icon}</span><span className="wiz-path-t"><b>{o.title}</b><small>{o.text}</small></span><I.ArrowRight size={16} /></button>; })}
+          </div>;
+        })()}
         <p className="dim">{produce ? "The Producer plans your cast, outfits, props, places, movement and every shot, and you approve each step. "
           : "All three open this same project. Create the production plans the whole cast, props, places and shots for you, step by step. Director Mode shows every model setting and reference. "}
           PULSEFRAME first listens to the song (free, on this computer); nothing is rendered or billed until you confirm a price.</p>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type KeyStatus, type RefGenStatus } from "./api";
 import { ModelPicker } from "./ModelPicker";
+import { ask } from "./ask";
 import * as I from "./icons";
 
 const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"]] as const;
@@ -52,8 +53,8 @@ export function RefGenSheet({ dir, onClose, onChanged }: { dir: string; onClose:
   const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : "a price this model doesn't publish";
   const make = async () => {
     if (!est) return;
-    const ok = confirm(`Make ${ids.length} picture${ids.length === 1 ? "" : "s"} with ${est.title}?\n\nCost: ${price(est)}.${est.basis ? `\n${est.basis}.` : ""}\n\nNothing is sent until you press OK. `
-      + "You choose which results to use afterwards.");
+    const ok = await ask(`Make ${ids.length} picture${ids.length === 1 ? "" : "s"} with ${est.title}?\n\nCost: ${price(est)}.${est.basis ? `\n${est.basis}.` : ""}\n\nNothing is sent until you press Make. `
+      + "You choose which results to use afterwards.", { ok: "Make them" });
     if (!ok) return;
     setBusy(true); setErr("");
     try { await api.refgen(dir, "queue", { ids, provider, model, confirmed: true }); await load(); }

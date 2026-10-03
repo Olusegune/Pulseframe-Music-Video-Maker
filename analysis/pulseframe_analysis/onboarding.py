@@ -200,9 +200,47 @@ def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
     return ("Movement direction: " if kind == "image" else "Choreography: ") + "; ".join(p.rstrip(".") for p in parts) + "."
 
 
+DOC_EXT = (".pdf", ".docx", ".txt", ".md", ".fountain")
+MAX_DOC_BYTES = 25 * 1024 * 1024
+MAX_DOC_CHARS = 6000
+
+
+def doc_text(path: str) -> dict:
+    """The words in a document the user chose (PDF, Word, text), so choreography notes can be read from it. Nothing is copied into the project."""
+    import re
+    path = os.path.abspath(str(path or ""))
+    if not path.lower().endswith(DOC_EXT) or not os.path.isfile(path):
+        raise SystemExit("Choose a PDF, Word (.docx), text or Markdown file.")
+    if os.path.getsize(path) > MAX_DOC_BYTES:
+        raise SystemExit("That document is larger than 25 MB.")
+    low = path.lower()
+    try:
+        if low.endswith(".pdf"):
+            from pypdf import PdfReader
+            text = "\n".join(p.extract_text() or "" for p in PdfReader(path).pages)
+        elif low.endswith(".docx"):
+            import zipfile
+            with zipfile.ZipFile(path) as z:
+                xml = z.read("word/document.xml").decode("utf-8", "replace")
+            text = re.sub(r"<w:p[ >/]", "\n<w:p ", xml)
+            text = re.sub(r"<[^>]+>", "", text)
+            text = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&apos;", "'")
+        else:
+            text = open(path, encoding="utf-8-sig", errors="replace").read()
+    except SystemExit:
+        raise
+    except Exception:
+        raise SystemExit("That document couldn't be read. If it is a scan or protected, paste the key notes instead.")
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n\s*\n+", "\n\n", text).strip()
+    if not text:
+        raise SystemExit("No text was found in that document (a scan? paste the key notes instead).")
+    return {"name": os.path.basename(path), "text": text[:MAX_DOC_CHARS], "truncated": len(text) > MAX_DOC_CHARS}
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-onboarding")
-    ap.add_argument("action", choices=["probe", "extract", "transcribe", "choreo_get", "choreo_set", "styles"])
+    ap.add_argument("action", choices=["probe", "extract", "transcribe", "choreo_get", "choreo_set", "styles", "doc_text"])
     ap.add_argument("target", nargs="?")
     ap.add_argument("--out")
     ap.add_argument("--data", default="{}")
@@ -214,6 +252,8 @@ def main(argv: list[str]) -> int:
             res = extract(a.target, a.out)
         elif a.action == "transcribe":
             res = transcribe(a.target)
+        elif a.action == "doc_text":
+            res = doc_text(a.target)
         elif a.action == "choreo_get":
             res = choreo_get(a.target)
         elif a.action == "choreo_set":

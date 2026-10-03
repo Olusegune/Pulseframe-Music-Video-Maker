@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type KeyStatus, type PictureCard } from "./api";
 import { Cta, PanelHead } from "./Dock";
 import { ModelPicker } from "./ModelPicker";
+import { ask } from "./ask";
 import * as I from "./icons";
 
 const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"]] as const;
@@ -80,8 +81,8 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
   const queue = async (list: string[], extra: { redo?: string[]; notes?: Record<string, string> } = {}) => {
     const e = await api.refgen<Est>(dir, "estimate", { ids: list, provider, model, ...extra });
     if (capUsd != null && e.usd != null && e.usd > capUsd) { onError(`That would cost about $${e.usd.toFixed(2)}, over your limit of $${capUsd.toFixed(2)}. Raise the limit or choose fewer pictures. Nothing was sent.`); return false; }
-    const ok = confirm(`Make ${list.length} picture${list.length === 1 ? "" : "s"} with ${e.title}${draft ? " (draft quality where the model has it)" : ""}?\n\nCost: ${price(e)}.${e.basis ? `\n${e.basis}.` : ""}`
-      + `${capUsd != null ? `\nYour limit: $${capUsd.toFixed(2)}.` : ""}\n\nNothing is sent until you press OK. You approve each result afterwards.`);
+    const ok = await ask(`Make ${list.length} picture${list.length === 1 ? "" : "s"} with ${e.title}${draft ? " (draft quality where the model has it)" : ""}?\n\nCost: ${price(e)}.${e.basis ? `\n${e.basis}.` : ""}`
+      + `${capUsd != null ? `\nYour limit: $${capUsd.toFixed(2)}.` : ""}\n\nNothing is sent until you press Make. You approve each result afterwards.`, { ok: `Make ${list.length} for ${price(e)}` });
     if (!ok) return false;
     await api.refgen(dir, "queue", { ids: list, provider, model, confirmed: true, draft, cap_usd: capUsd, ...extra });
     return true;

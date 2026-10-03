@@ -558,7 +558,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function RailBtn({ icon, label, active, disabled, onClick, badge }: {
   icon: React.ReactNode; label: string; active?: boolean; disabled?: boolean; onClick?: () => void; badge?: number;
 }) {
-  return <button className={active ? "active" : ""} disabled={disabled} onClick={onClick}
+  return <button className={active ? "active" : ""} data-k={label.toLowerCase()} disabled={disabled} onClick={onClick}
                  title={disabled ? `${label} — coming soon` : label} aria-current={active ? "page" : undefined}>
     {icon}<span>{label}</span>{badge ? <i className="rail-badge" aria-label={`${badge} need attention`}>{badge}</i> : null}</button>;
 }
@@ -701,7 +701,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
         {TABS.map((t) => {
           const b = t.id === "shot" ? "" : tabs.badges[t.id as "keyframe" | "video" | "media"];
           return (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} className={`insp-tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>
+            <button key={t.id} role="tab" data-tab={t.id} aria-selected={tab === t.id} className={`insp-tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>
               {t.icon}<span>{t.label}</span>{b ? <i className={`tab-dot ${b}`} title={b === "ok" ? "Done" : b === "busy" ? "Working" : "Needs a look"} /> : null}
             </button>);
         })}

@@ -619,3 +619,61 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .wiz-head h1 { font-size: clamp(26px, 2.6vw, 38px); }
 .wiz-head p { font-size: clamp(14px, 1.05vw, 16px); }
 .wiz-num { font-size: clamp(26px, 2.4vw, 36px); }
+
+/* =====================================================================  compact wizard: smaller type, tighter column, no scaling up on big windows */
+.wiz { --wz-w: 960px; }
+@media (min-width: 1900px) { .wiz { --wz-w: 1000px; } }
+@media (min-width: 2500px) { .wiz { --wz-w: 1040px; } .wiz-top, .wiz-stage, .wiz-foot { zoom: 1; } }
+@media (min-width: 3200px) { .wiz { --wz-w: 1080px; } .wiz-top, .wiz-stage, .wiz-foot { zoom: 1.15; } }
+.wiz-top { padding-top: 16px; }
+.wiz-brand { font-size: 14px; letter-spacing: 0.3em; }
+.wiz-head { margin-bottom: clamp(14px, 2.4vh, 24px); }
+.wiz-num { font-size: 22px; letter-spacing: 0.3em; gap: 8px; }
+.wiz-num::after { width: 36px; }
+.wiz-head h1 { font-size: clamp(22px, 1.9vw, 28px); margin: 4px 0 6px; }
+.wiz-head p { font-size: 14px; max-width: 58ch; line-height: 1.5; }
+.wiz-drop { padding: 22px 24px; grid-template-columns: 96px 1fr; gap: 20px; }
+.wiz-drop-icon { width: 96px; height: 96px; }
+.wiz-drop-title { font-size: 17px; }
+.wiz-drop .dim { font-size: 13px; }
+.wiz-pill { height: 38px; font-size: 14px; }
+.wiz-col, .wiz-drop { max-width: min(760px, 100%); }
+.wiz-editor { font-size: 14px; line-height: 1.65; min-height: min(34vh, 320px); }
+.wiz-tabs button { height: 40px; font-size: 13.5px; }
+.wiz-cat > p { font-size: 12px; min-height: 32px; }
+.wiz-cat-head h3 { font-size: 16px; }
+.wiz-modes button { min-height: 104px; }
+.wiz-foot { padding: 10px clamp(20px, 4vw, 48px) 18px; }
+.wiz-back { font-size: 14px; gap: 10px; }
+.wiz-back .circle { width: 42px; height: 42px; }
+.wiz-next { height: 44px; min-width: 128px; font-size: 14px; padding: 0 22px; }
+.wiz-skip { height: 38px; font-size: 13px !important; }
+.wiz-dot { width: 9px; height: 9px; }
+.wiz-dots { gap: 13px; padding: 7px 13px; }
+.wiz-hero, .wiz.wiz-assets .wiz-hero { height: 38vh; opacity: 0.42; }
+.wiz-gallery img.example { max-height: 38vh; }
+.wiz-drop .btn.wiz-pill { height: 38px; padding: 0 22px; font-size: 14px; }
+.wiz-foot .btn, .wiz-top .btn { font-size: 13px; }
+
+/* the three ways to continue */
+.wiz-paths { display: flex; flex-direction: column; gap: 10px; width: min(560px, 100%); }
+.wiz-path { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; text-align: left; padding: 14px 16px; border-radius: 16px; cursor: pointer; color: var(--frost);
+  background: rgba(16, 19, 24, 0.86); border: 1px solid var(--line-strong); transition: transform 140ms, border-color 140ms, box-shadow 140ms; }
+.wiz-path:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--ignite-line); }
+.wiz-path:disabled { opacity: 0.5; cursor: default; }
+.wiz-path-ic { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 12px; color: var(--c-amber); background: var(--ignite-wash); }
+.wiz-path-t { display: flex; flex-direction: column; gap: 3px; }
+.wiz-path-t b { font: 650 15px var(--font); }
+.wiz-path-t small { font: 400 12.5px/1.45 var(--font); color: var(--mist); }
+.wiz-path > svg:last-child { color: var(--smoke); }
+.wiz-path.main { background: linear-gradient(135deg, #ffc04d 0%, var(--ignite) 50%, var(--ignite-deep) 100%); border-color: transparent; color: #1a0f02; box-shadow: 0 10px 34px -10px var(--ignite); }
+.wiz-path.main .wiz-path-ic { color: #1a0f02; background: rgba(26, 15, 2, 0.14); }
+.wiz-path.main .wiz-path-t small, .wiz-path.main > svg:last-child { color: rgba(26, 15, 2, 0.75); }
+.wiz-path.main:hover:not(:disabled) { box-shadow: 0 14px 40px -8px var(--ignite); }
+
+/* wizard: amber Next and action buttons */
+.wiz-next { background: linear-gradient(135deg, #ffc04d 0%, var(--ignite) 55%, var(--ignite-deep) 100%) !important; color: #1a0f02 !important; box-shadow: 0 8px 26px -8px var(--ignite) !important; }
+.wiz-next:not(:disabled):hover { box-shadow: 0 12px 32px -6px var(--ignite) !important; }
+.wiz-next:disabled { background: rgba(244, 247, 250, 0.08) !important; color: var(--smoke) !important; box-shadow: none !important; }
+.wiz-add { background: linear-gradient(180deg, rgba(255, 164, 46, 0.26), rgba(255, 164, 46, 0.12)); border-color: var(--ignite-line); color: var(--frost); }
+.wiz-add:hover { border-color: var(--ignite); }
