@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Take sound on now asks for the words, not a hum.** When you switch a take's sound on for a sung or spoken shot, the prompt asks the performer to clearly voice the words with the lips matching, instead of saying "this video has no sound" (which made the model hum). The recorded song still goes over the shot at export. Docs now explain why a prompt alone does not lip-sync and how to use **Lip-sync this take…**.
+
 ## 1.11.4 (2026-10-04)
 
 - **Mouths now move on sung lines.** A lyric nobody is named for, heard for at least a second under a medium or closer shot with a performer in it, is now voiced by that performer (the lead if present). Before, a shot whose own wording never said "sings" (a hand on a cheek during the chorus) told the model "performers do not lip-sync". Wide, establishing and insert shots are still left alone.

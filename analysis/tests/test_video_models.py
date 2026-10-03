@@ -319,3 +319,14 @@ def test_a_sung_line_under_a_medium_shot_is_voiced_even_when_the_shot_never_says
     other.mkdir()
     d, shot = musical(other, ["She waits."], short)
     assert R.singing(d, {**shot, "framing": "Medium"}, {"meta": {}}) is None                           # barely heard: not enough to ask for a mouth
+
+
+def test_switching_the_takes_sound_on_asks_for_the_words_not_a_hum(tmp_path):
+    d, shot = musical(tmp_path, ["Queen Bee places a hand on his cheek."], [{"text": "Don't you forget!", "start": 4.4, "end": 6.0}])
+    shot["framing"] = "Medium two-shot 50 mm"
+    m = seedance2("bytedance/seedance-2-fast")
+    said = R.singing(d, shot, {"meta": {}})
+    plain = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}}, m, [], None, None, None, None, said)["prompt"]
+    assert "no sound" in plain and "Performers do not lip-sync" not in plain.replace("Other performers", "")
+    loud = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}}, m, [], {"generate_audio": True}, None, None, None, said)["prompt"]
+    assert 'Beatrice sings: "Don\'t you forget!"' in loud and "No humming" in loud and "has no sound" not in loud and "do not lip-sync" not in loud

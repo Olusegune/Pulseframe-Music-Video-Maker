@@ -831,10 +831,16 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         verb = "speaks along to" if sung.get("spoken") or SPEAK_WORDS.search(" ".join(str(shot.get(k, "")) for k in ("beats", "performance", "movement"))) else "sings along to"
         blocks.append((9, f"{sung['performer']} {verb} {tag}: \"{lyric}\". Mouth shapes, breaths and phrasing "
                           f"follow the voice exactly; the performance is felt, not mimed."))
+    model_sound = bool(said and not lip and not native and roles.get("audio") and (overrides or {}).get(roles["audio"]) is True)   # the take's sound is switched on
     if said and not lip and not (native and "audio" in roles):
         what = "speaks" if said.get("spoken") else "voices"
         lines = " / ".join(said.get("lyrics", []))
-        blocks.append((9, f"{said['performer']} {what} these words in this shot: \"{lines}\". The lips and jaw shape each word clearly and in time, moving only while the words "
+        if model_sound:   # the model makes sound on this take: ask for the words themselves, not a hum (the recorded song still goes over it at export)
+            say = "says" if said.get("spoken") else "sings"
+            blocks.append((10, f"{said['performer']} {say}: \"{lines}\". The words are clearly voiced and the lips match each word exactly and in time; nobody else speaks. "
+                               "No humming, no background music, and no subtitles, captions or written words appear."))
+        else:
+            blocks.append((9, f"{said['performer']} {what} these words in this shot: \"{lines}\". The lips and jaw shape each word clearly and in time, moving only while the words "
                           "are voiced, with the face and body acting them. The voice is added afterwards, so this video has no sound and no written words."))
     if native and "audio" in roles:
         # "Name says: "line"" (the colon and the quotes are what the models key on), one speaker at a time, short lines, no printed words
@@ -853,7 +859,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
                            "no inset portraits and no reference-sheet layout. If the shot describes several moments, show only its "
                            "first moment. A clean, uncluttered cinematic frame with nothing written anywhere in the image."))
     else:
-        blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip or (native and "audio" in roles) else " Other performers do not lip-sync." if said else " Performers do not lip-sync.")))
+        blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip or model_sound or (native and "audio" in roles) else " Other performers do not lip-sync." if said else " Performers do not lip-sync.")))
 
     limit = (fields.get(roles.get("prompt", "prompt")) or {}).get("max_length") or known_prompt_limit(man.get("model", ""))
     keep = set(range(len(blocks)))
