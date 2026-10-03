@@ -1761,7 +1761,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
                             kind = "credits"   # fal refuses uploads on an account with no balance
                         store.update(j, state="failed", error=f"{ERROR_KINDS[kind]} Nothing was sent or charged. Provider said: {said}", error_kind=kind)
                     else:
-                        store.update(j, state="failed", error=f"Unexpected error: {type(e).__name__}: {e}", error_kind="service")
+                        store.update(j, state="failed", error=f"Unexpected error: {type(e).__name__}: {e}", error_kind="service", trace=__import__("traceback").format_exc()[-1500:])   # kept in jobs.json so a bug like this can be found
             if any(j["state"] == "submitted" for j in store.jobs):
                 time.sleep(poll_every)
     finally:
@@ -1827,8 +1827,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
             raise SystemExit("The take this lip-sync was based on is gone.")
         payload = compile_lipsync(d, man, shot, src, j.get("overrides"))
     else:
-        sung = _sung_for(d, shot, plan, man, p) if j.get("kind", "video") == "video" else None
-        said = _said_for(d, shot, plan, man) if j.get("kind", "video") == "video" and not sung else None
+        sung, said = _voice(d, shot, plan, man, p, bool(approved_keyframe(d, j["plan"], j["shot_id"]))) if j.get("kind", "video") == "video" else (None, None)
         if j.get("kind", "video") == "video":
             refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]))
             if j.get("end_frame") and man["caps"].get("last_frame"):
@@ -1987,9 +1986,17 @@ def _said_for(d: str, shot: dict, plan: dict, man: dict) -> dict | None:
     project = _read(os.path.join(d, "project.json"), {})
     if project.get("lip_sync", "auto") == "off" or native_for(d, shot, man):
         return None
-    if "ref_audio" in man["roles"] and singing(d, shot, plan):
-        return None                       # that model is given the vocal itself (_sung_for)
     return singing(d, shot, plan)
+
+
+def _voice(d: str, shot: dict, plan: dict, man: dict, provider=None, has_keyframe: bool = False) -> tuple[dict | None, dict | None]:
+    """(sung, said) for a video shot: the recorded voice sent as audio to follow, or, when the model can't be given it, the words in the prompt.
+    A model whose first frame cannot be combined with reference audio (the Seedance 2 family) never gets the recorded voice once a keyframe is its first frame:
+    the prompt then describes the words instead of pointing at audio that is not sent."""
+    sung = None
+    if not (has_keyframe and ((man.get("provider"), man.get("model")) in EXCLUSIVE_FIRST_FRAME or exclusive_by_docs(man))):
+        sung = _sung_for(d, shot, plan, man, provider)
+    return sung, (None if sung else _said_for(d, shot, plan, man))
 
 
 def _sung_for(d: str, shot: dict, plan: dict, man: dict, provider=None) -> dict | None:
@@ -2012,8 +2019,19 @@ def _sung_for(d: str, shot: dict, plan: dict, man: dict, provider=None) -> dict 
     return {**sing, "url": url}
 
 
+AUDIO_EXT = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac")
+VIDEO_EXT = (".mp4", ".mov", ".webm", ".m4v", ".mkv")
+
+
 def _upload_cached(d: str, provider, path: str) -> str:
-    return _uploaded(d, provider, [{"label": "", "path": path}])[0]["url"]
+    """Upload one file (a picture, the song clip under a shot, a video) once and reuse its link. The kind comes from the file: an audio clip
+    sent as if it were a picture used to be left out and then crashed on the empty result."""
+    ext = os.path.splitext(path)[1].lower()
+    media = "audio" if ext in AUDIO_EXT else "video" if ext in VIDEO_EXT else "image"
+    got = _uploaded(d, provider, [{"label": "", "path": path, "media": media}])
+    if not got:
+        raise RequestProblem(f"Not sent (nothing was charged). {os.path.basename(path)} is a kind of file this model cannot be given. Use PNG, JPEG or WebP pictures, MP3 or WAV audio.")
+    return got[0]["url"]
 
 
 PROJECT_MEDIA = "project:"
@@ -2390,8 +2408,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     if end and man["caps"].get("last_frame"):
         refs = refs + [{"label": "end frame", "url": f"(upload) {os.path.basename(end)}", "endframe": True,
                         "path": end[len(PROJECT_MEDIA):]}]
-    sung = _sung_for(d, shot, plan, man) if kind == "video" else None
-    said = _said_for(d, shot, plan, man) if kind == "video" and not sung else None
+    sung, said = _voice(d, shot, plan, man, None, bool(kf)) if kind == "video" else (None, None)
     native = native_for(d, shot, man) if kind == "video" else None
     payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native, said), refs)
     payload = exclusive_inputs(provider, man["model"], payload, man)

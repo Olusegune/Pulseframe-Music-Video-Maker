@@ -185,12 +185,15 @@ def test_a_line_the_character_calls_is_in_the_prompt_even_when_the_model_cannot_
     assert "Children!" not in bare and "Performers do not lip-sync." in bare                        # how it was before
 
 
-def test_no_line_is_added_when_nothing_is_voiced_or_the_model_takes_the_recorded_voice(tmp_path):
+def test_no_line_is_added_when_nothing_is_voiced_or_the_model_takes_the_recorded_voice(tmp_path, monkeypatch):
     d, shot = musical(tmp_path, ["Queen Bee watches the room in silence."], [{"text": "Children!", "start": 4.5, "end": 5.1}])
     assert R._said_for(d, shot, {"meta": {}}, SILENT()) is None                                    # nobody is shown voicing it
     d, shot = musical(tmp_path, ["Queen Bee calls down."], [{"text": "Children!", "start": 4.5, "end": 5.1}])
-    with_audio = kie("bytedance/seedance-2", f("prompt", required=True), f("reference_audio_urls", "array", items="string", max_items=3), f("duration", "integer"))
-    assert "ref_audio" in with_audio["roles"] and R._said_for(d, shot, {"meta": {}}, with_audio) is None     # that model is sent the vocal instead
+    with_audio = kie("some/audio-model", f("prompt", required=True), f("reference_audio_urls", "array", items="string", max_items=3), f("duration", "integer"))
+    sentinel = {"performer": "Beatrice", "lyrics": ["Children!"], "url": "https://x/a.mp3"}
+    monkeypatch.setattr(R, "_sung_for", lambda *a, **k: sentinel)                                     # the song clip itself needs a real song file; not under test
+    sung, said = R._voice(d, shot, {"meta": {}}, with_audio, None, True)
+    assert sung is sentinel and said is None                                                       # that model is sent the vocal instead of a description
     d, shot = musical(tmp_path, ["Queen Bee calls down."], [{"text": "Children!", "start": 4.5, "end": 5.1}], {"lip_sync": "off"})
     assert R._said_for(d, shot, {"meta": {}}, SILENT()) is None                                    # the project turned lip sync off
     d, shot = musical(tmp_path, ["Queen Bee calls down."], [{"text": "Later words", "start": 12.0, "end": 13.0}])
@@ -243,3 +246,30 @@ def test_the_recorded_voice_wording_says_speaks_for_a_call_and_sings_for_a_song(
 def test_bible_lists_keep_their_own_punctuation():
     out = R.bible_text("Queen leads gesture-driven dance; the Aunties support her. Palette: emerald for Queen; cream/brown Solomon; blue/navy Emmanuel.")
     assert ";." not in out and "; the Aunties" in out and "emerald for Queen; cream/brown Solomon; blue/navy Emmanuel" in out
+
+
+def test_a_model_that_cannot_take_voice_beside_a_first_frame_is_described_not_pointed_at_missing_audio(tmp_path, monkeypatch):
+    d, shot = musical(tmp_path, ["Queen Bee calls down."], [{"text": "Children!", "start": 4.5, "end": 5.1}])
+    sentinel = {"performer": "Beatrice", "lyrics": ["Children!"], "url": "https://x/a.mp3"}
+    monkeypatch.setattr(R, "_sung_for", lambda *a, **k: sentinel)
+    family = seedance2("bytedance/seedance-2-mini")
+    sung, said = R._voice(d, shot, {"meta": {}}, family, None, True)                               # keyframe = first frame: the recorded voice cannot go with it
+    assert sung is None and said and said["lyrics"] == ["Children!"]
+    sung, said = R._voice(d, shot, {"meta": {}}, family, None, False)                              # no keyframe: audio is allowed
+    assert sung is sentinel and said is None
+
+
+def test_the_song_clip_under_a_shot_uploads_as_audio_and_a_refused_file_says_so(tmp_path, monkeypatch):
+    d = str(tmp_path)
+    clip = tmp_path / "clip.mp3"
+    clip.write_bytes(b"ID3fake")
+
+    class Prov:
+        name = "kie"
+        def upload(self, path):
+            return "https://cdn/" + os.path.basename(path)
+    assert R._upload_cached(d, Prov(), str(clip)) == "https://cdn/clip.mp3"                          # before: left out as "not a picture", then IndexError
+    odd = tmp_path / "notes.xyz"
+    odd.write_bytes(b"x")
+    with pytest.raises(R.RequestProblem, match="nothing was charged"):
+        R._upload_cached(d, Prov(), str(odd))
