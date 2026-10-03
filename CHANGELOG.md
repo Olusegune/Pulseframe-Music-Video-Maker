@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.0 (2026-10-03)
 
 - **Create from song (Phase 1)**: the Producer, inside the app. A new first card on Home, and a choice at the end of New Project, plans the whole production from your song: three directions, then the cast (what never changes about each person, one fixed outfit), props, places with fixed layouts, movement for dancers, the world rules and palette, then a shot list laid on the song's real lyric lines. Edit any card, remove what you don't want, or ask for changes in plain words. It is saved at every step and resumable. Building writes the plan as a Producer package (a spec file with an image prompt for every character, prop and place, the bible, a QA report) and imports it with the same importer as the ChatGPT plugin, so both give identical projects; pictures you already supplied are kept and never remade. The planning calls cost cents (nothing on a local model); no pictures or videos are made. Pictures are made with the existing *Make missing pictures*, which prices them first.
 - **The importer now reads a package's own bible fields**: `continuity.world`, `always`, `palette` and `never_show` (which the plugin writes) go to the Production Bible's World, Always, Palette and Never-show fields, kept short because they travel with every prompt. Before, only the rules and the bible file were read.
