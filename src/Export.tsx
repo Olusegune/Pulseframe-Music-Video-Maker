@@ -16,7 +16,7 @@ const PRESETS = [
 export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
   dir: string; projectAspect?: string; shots: number; rendered: number; onClose: () => void;
 }) {
-  const natural = projectAspect === "2.39:1" ? "cinema" : "youtube";
+  const natural = projectAspect === "2.39:1" || projectAspect === "21:9" ? "cinema" : "youtube";
   const [preset, setPreset] = useState(natural);
   const [progress, setProgress] = useState<{ stage: string; p: number; detail?: string } | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);

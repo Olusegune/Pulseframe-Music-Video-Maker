@@ -47,3 +47,26 @@ export const Shirt = (p: P) => <S {...p}><path d="m8 3-5 3 2 5 3-1v11h8V10l3 1 2
 export const Dance = (p: P) => <S {...p}><circle cx="14" cy="4.5" r="1.8" /><path d="m7 21 4-6 3 2 1 4M11 15l1-5-4-1-3 3M12 10l4 2 4-3" /></S>;
 export const Trash = (p: P) => <S {...p}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></S>;
 export const Film = (p: P) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4" /></S>;
+
+// ---- camera, light and panel icons (the sidebar) ----
+export const Camera = (p: P) => <S {...p}><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></S>;
+export const Lens = (p: P) => <S {...p}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3.5" /><path d="M12 3v5.5M20.3 8.5l-5.1 3M18.6 18l-4.5-3.2M5.4 18l4.5-3.2M3.7 8.5l5.1 3" /></S>;
+export const Light = (p: P) => <S {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" /></S>;
+export const Focus = (p: P) => <S {...p}><circle cx="12" cy="12" r="3" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4" /></S>;
+export const Move = (p: P) => <S {...p}><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4" /></S>;
+export const Angle = (p: P) => <S {...p}><path d="M4 20h16M4 20 17 6" /><path d="M10 20a6 6 0 0 0-1.8-4.3" /></S>;
+export const FrameSize = (p: P) => <S {...p}><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><rect x="9" y="9" width="6" height="6" rx="1" /></S>;
+export const Bolt = (p: P) => <S {...p}><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></S>;
+export const ImageIcon = (p: P) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m4 18 5-5 4 4 3-3 4 4" /></S>;
+export const Clapper = (p: P) => <S {...p}><rect x="3" y="6" width="13" height="12" rx="2.2" /><path d="m16 10.4 5-3v9.2l-5-3z" /></S>;
+export const Layers = (p: P) => <S {...p}><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5M3 17.5 12 22l9-4.5" /></S>;
+export const Mask = (p: P) => <S {...p}><path d="M4 5c3 1.5 13 1.5 16 0v6c0 5-3.6 9-8 9s-8-4-8-9z" /><path d="M8.5 10.5H10M14 10.5h1.5M9 15c1.8 1.4 4.2 1.4 6 0" /></S>;
+export const Link = (p: P) => <S {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></S>;
+export const Sparkle = (p: P) => <S {...p}><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8zM19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z" /></S>;
+export const Coin = (p: P) => <S {...p}><circle cx="12" cy="12" r="9" /><path d="M14.5 9.2c-.5-.9-1.5-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2 0 3 5.4 1.4 5.4 4.2 0 1.2-1.1 2-2.7 2-1.2 0-2.3-.5-2.8-1.5M12 6.5v1.3M12 16.2v1.3" /></S>;
+export const Sliders = (p: P) => <S {...p}><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></S>;
+export const Chevron = (p: P) => <S {...p}><path d="m6 9 6 6 6-6" /></S>;
+export const Info = (p: P) => <S {...p}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></S>;
+export const Rocket = (p: P) => <S {...p}><path d="M5 19c0-3 1.5-4.5 3-5l-1-3c-1 .3-2 1-3 2.5L2 14c1-4 4-6 7-6 3-4.5 8-6 12-5-1 4-1.5 9-6 12 0 3-2 6-6 7l.5-2.5c1.5-1 2.5-2 2.5-3z" /></S>;
+export const Eye = (p: P) => <S {...p}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></S>;
+export const Refresh = (p: P) => <S {...p}><path d="M20 11a8 8 0 0 0-14.6-3.5M4 4v4h4M4 13a8 8 0 0 0 14.6 3.5M20 20v-4h-4" /></S>;

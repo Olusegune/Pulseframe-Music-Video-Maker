@@ -280,12 +280,76 @@ SIZE_PRESETS = {"landscape_16_9": 16 / 9, "landscape_4_3": 4 / 3, "square_hd": 1
 OPENAI_IMAGE_MODELS = ["gpt-image-2.5-flare", "gpt-image-2.5-sunburst", "gpt-image-2", "gpt-image-1.5"]
 
 
+def openai_flex_sizes(model: str) -> bool:
+    """GPT Image 2 and 2.5 take any width x height (multiples of 16, up to 3:1); GPT Image 1.5 only three fixed sizes."""
+    return model.startswith("gpt-image-2")
+
+
+def ratio_of(text: str | None, default: float = 16 / 9) -> float:
+    """'21:9', '2.39:1' or '16:9' as a number."""
+    m = re.match(r"^\s*([\d.]+)\s*:\s*([\d.]+)\s*$", str(text or ""))
+    try:
+        return float(m.group(1)) / float(m.group(2)) if m else default
+    except (ValueError, ZeroDivisionError):
+        return default
+
+
+FLEX_LONG_EDGE = {"draft": 1280, "standard": 1536, "high": 1920, "max": 2560}   # the longer side asked of a GPT Image 2/2.5 model
+
+
+def flex_size(aspect: str | None, quality: str | None = "standard") -> str:
+    """The exact 'WxH' to ask a flexible-size image model for, so a 21:9 project gets a 21:9 picture instead of the nearest fixed shape.
+    Both sides are multiples of 16, the shape is never wider than 3:1, and the picture stays inside the model's pixel budget."""
+    r = min(3.0, max(1 / 3.0, ratio_of(aspect)))
+    long_edge = FLEX_LONG_EDGE.get(quality or "standard", 1536)
+    w, h = (long_edge, long_edge / r) if r >= 1 else (long_edge * r, long_edge)
+    w, h = max(16, round(w / 16) * 16), max(16, round(h / 16) * 16)
+    while w * h > 8_294_400:
+        w, h = w - 16, h - 16
+    while w * h < 655_360:
+        w, h = round(w * 1.1 / 16) * 16, round(h * 1.1 / 16) * 16
+    return f"{w}x{h}"
+
+
+def fit_to_aspect(path: str, aspect: str | None, tolerance: float = 0.012) -> bool:
+    """Trim a returned picture to the project's shape (a centred crop) when the model made a different one. The original is kept next to it
+    as '<name>.uncropped.<ext>'. Returns True when it cropped. A picture that can't be opened is left exactly as it is."""
+    want = ratio_of(aspect, 0.0)
+    if want <= 0:
+        return False
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            w, h = im.size
+            if abs(w / h - want) / want <= tolerance:
+                return False
+            if w / h > want:                      # too wide: trim the sides
+                nw, nh = round(h * want), h
+            else:                                 # too tall: trim top and bottom
+                nw, nh = w, round(w / want)
+            left, top = (w - nw) // 2, (h - nh) // 2
+            fmt = im.format or "PNG"
+            cropped = im.crop((left, top, left + nw, top + nh)).copy()
+        base, ext = os.path.splitext(path)
+        os.replace(path, f"{base}.uncropped{ext}")
+        cropped.save(path, format=fmt)
+        return True
+    except Exception:
+        return False
+
+
 def openai_manifest(model: str) -> dict:
     """OpenAI Images API (direct, with your OpenAI key). References are sent as files (edits endpoint)."""
+    flex = openai_flex_sizes(model)
+    size = (_g("size", "string", "Output size: any width x height (multiples of 16, up to 3:1). PULSEFRAME asks for your project's shape.", default="1536x1024")
+            if flex else _g("size", "string", "Output size (this model has three fixed shapes; PULSEFRAME trims the picture to your project's shape).",
+                            enum=["1536x1024", "1024x1024", "1024x1536", "auto"], default="1536x1024"))
+    if flex:
+        size["flex"] = True
     fields = [
         _g("prompt", "string", "What the image shows.", required=True),
         _g("image_urls", "array", "Reference images (characters, set, the previous shot). Up to 16.", items="string", max_items=16),
-        _g("size", "string", "Output size.", enum=["1536x1024", "1024x1024", "1024x1536", "auto"], default="1536x1024"),
+        size,
         _g("quality", "string", "Detail (and price).", enum=["low", "medium", "high", "auto"], default="high"),
     ]
     title = {"gpt-image-2.5-flare": "GPT Image 2.5 Flare", "gpt-image-2.5-sunburst": "GPT Image 2.5 Sunburst",
@@ -764,7 +828,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         want = float(m.group(1)) / float(m.group(2)) if m else 16 / 9
         options = [(abs(r - want), name) for name, r in SIZE_PRESETS.items() if name in size["enum"]]
         payload["image_size"] = min(options)[1]
-    if "size" in fields and fields["size"].get("enum") and "image_size" not in payload and "aspect_ratio" not in roles:
+    if fields.get("size", {}).get("flex") and "aspect_ratio" not in roles:     # GPT Image 2/2.5: the exact shape, not the nearest of three
+        payload["size"] = flex_size(project.get("aspect_ratio", "16:9"), project.get("quality", "standard"))
+    elif "size" in fields and fields["size"].get("enum") and "image_size" not in payload and "aspect_ratio" not in roles:
         ar = project.get("aspect_ratio", "16:9")
         m = re.match(r"^([\d.]+):([\d.]+)$", ar)
         want = float(m.group(1)) / float(m.group(2)) if m else 16 / 9
@@ -1873,6 +1939,8 @@ def _check(d: str, store: Store, p, j: dict) -> None:
                 for chunk in r.iter_content(1 << 20):
                     f.write(chunk)
         os.replace(out + ".part", out)
+    if j.get("kind") == "image":   # a keyframe is trimmed to the project's shape if the model made another (21:9 from a 3:2 model, say)
+        fit_to_aspect(out, _read(os.path.join(d, "project.json"), {}).get("aspect_ratio"))
     if j.get("kind") == "asset":   # it must open as a real picture before anyone is offered it
         from .refgen import verify_picture
         try:

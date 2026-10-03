@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type BoardShot, type Estimate } from "./api";
+import { PanelHead } from "./Dock";
+import * as I from "./icons";
 
 type Row = { label: string; provider: string; model: string; price_usd: number | null; verified: boolean };
 
@@ -27,8 +29,8 @@ export function UpgradePanel({ dir, shot, open, onDone }: { dir: string; shot?: 
   };
   const price = (r: Row) => r.price_usd != null ? `$${r.price_usd.toFixed(r.price_usd < 0.1 ? 3 : 2)}` : "price after first render";
   return (
-    <section className={`panel upgrade ${open ? "hl" : ""}`}>
-      <h3>Quality ladder</h3>
+    <details className={`panel upgrade ${open ? "hl" : ""}`} open={open || undefined}>
+      <summary><PanelHead icon={<I.Layers size={18} />} title="Quality ladder" tag="Re-render on a better model" tone="free" right={<I.Chevron size={16} />} /></summary>
       <p className="dim">Now using {current}. Re-render from the same keyframe on any proven model; the new take becomes a version you can compare.</p>
       <div className="up-list">{rows.map((r) => (
         <button key={r.provider + r.model} className={`mp-row ${pick === r ? "on" : ""}`} onClick={() => choose(r)}>
@@ -39,6 +41,6 @@ export function UpgradePanel({ dir, shot, open, onDone }: { dir: string; shot?: 
         <button className="btn primary small" onClick={send} disabled={!!busy}>{busy || "Render"}</button>
         <button className="btn ghost small" onClick={() => setPick(null)}>Cancel</button></div>}
       {err && <div className="error-text">{err}</div>}
-    </section>
+    </details>
   );
 }

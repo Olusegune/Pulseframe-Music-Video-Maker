@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from "react";
-import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type Job, type KeyStatus, type Shot } from "./api";
+import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type Job, type KeyStatus, type Manifest, type Shot } from "./api";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, PROVIDER_NAME } from "./Render";
+import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
+import { FormatRow } from "./FormatRow";
+import { saveFrame, sentShape } from "./frame";
 import * as I from "./icons";
 
 /**
  * Keyframe first: a still of the shot (cheap, fast) that the user approves before paying for video.
  * The approved still becomes the video's first frame or lead reference, which keeps characters and
- * composition consistent.
+ * composition consistent. The main action lives in the inspector's pinned bar, next to the choices that shape it.
  */
-export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved, onJobs, onApproved, onSettings, aspect = "21 / 9" }: {
-  dir: string; shot: Shot; plan: string; jobs: Job[]; keys: KeyStatus; director: boolean; aspect?: string;
-  approved: string | null; onJobs: (j: Job[]) => void; onApproved: (ref: string | null) => void; onSettings: () => void;
+export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved, onJobs, onApproved, onSettings, aspect = "21 / 9", frame = "16:9", quality = "standard", onNext }: {
+  dir: string; shot: Shot; plan: string; jobs: Job[]; keys: KeyStatus; director: boolean; aspect?: string; frame?: string; quality?: string;
+  approved: string | null; onJobs: (j: Job[]) => void; onApproved: (ref: string | null) => void; onSettings: () => void; onNext?: () => void;
 }) {
   const [provider, setProvider] = useState(defaultProvider(keys));
   const [model, setModel] = useState(AUTO_IMAGE_MODEL[defaultProvider(keys)]);
@@ -25,68 +28,77 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
+  const [manifest, setManifest] = useState<Manifest | null>(null);
+  const [auto, setAuto] = useState<Record<string, unknown>>({});
+  const [pins, setPins] = useState<Record<string, unknown>>({});
   const stills = jobs.filter((j) => j.shot_id === shot.id && j.kind === "image" && j.state !== "dismissed")
     .sort((a, b) => b.created - a.created);
   const busy = stills.some((j) => ACTIVE_STATES.includes(j.state));
   const [picked, setPicked] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState(false);
-  useEffect(() => { setPicked(null); setLightbox(false); }, [shot.id]);
+  useEffect(() => { setPicked(null); setLightbox(false); setPins({}); }, [shot.id]);
   // show the chosen version; otherwise the approved one; otherwise the newest finished
   const shownJob = stills.find((j) => j.id === picked)
     ?? stills.find((j) => j.output && `project:${j.output}` === approved)
     ?? stills.find((j) => j.state === "ready") ?? stills[0];
   const shownRef = shownJob?.output ? `project:${shownJob.output}` : null;
+  const ready = !!shownJob?.output && shownJob.state === "ready";
+  const inUse = ready && shownRef === approved;
 
   useEffect(() => { if (director) api.renderCatalog(provider, "image").then(setCatalog).catch(() => setCatalog([])); }, [director, provider]);
+  // What would be asked of the model (free; nothing is uploaded), so the shape and the choices can be shown beside the button.
+  const [settled, setSettled] = useState(pins);
+  useEffect(() => { const t = setTimeout(() => setSettled(pins), 400); return () => clearTimeout(t); }, [pins]);
+  useEffect(() => {
+    let live = true;
+    api.renderPreview(dir, shot.id, provider, model, settled, "image")
+      .then((r) => { if (live) { setManifest(r.manifest); setAuto(r.payload); } })
+      .catch(() => { if (live) { setManifest(null); setAuto({}); } });
+    return () => { live = false; };
+  }, [dir, shot.id, provider, model, settled, frame, quality]);
+  const est = useEstimate(dir, [shot.id], provider, model, "image", [frame, quality]);
 
   const make = async () => {
     setConfirm(false); setError("");
-    try { onJobs(await api.queueRender(dir, [shot.id], provider, model, {}, [], "image")); } catch (e) { setError(errorText(e)); }
+    try { onJobs(await api.queueRender(dir, [shot.id], provider, model, pins, [], "image")); } catch (e) { setError(errorText(e)); }
   };
   const approve = async (ref: string | null) => {
     try { await api.setKeyframe(dir, plan, shot.id, ref); onApproved(ref); } catch (e) { setError(errorText(e)); }
   };
   const hasKey = keys[provider as keyof KeyStatus];
+  const shape = sentShape(manifest, { ...auto, ...pins });
+  const price = priceLabel(est);
+  const modelName = manifest?.title ?? model.split("/").slice(-1)[0];
 
   return (
-    <div className="insp-section render-panel">
-      <h4>Keyframe</h4>
-      <p className="dim" style={{ margin: "0 0 10px" }}>Recommended: make a still of this shot first, approve it, then render the video from it.</p>
-      {director && (
-        <>
-          <div className="seg" role="group" aria-label="Image provider">
-            {(["fal", "kie", "google", "openai"] as const).map((p) => (
-              <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_IMAGE_MODEL[p]); }}>
-                {PROVIDER_NAME[p]}{!keys[p] && <span className="dim"> · no key</span>}</button>
-            ))}
-          </div>
-          <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" />
-          <div className="hint-row">{catalog.length ? `${catalog.length} image models` : "Loading models…"}</div>
-        </>
-      )}
-      {shownJob && shownJob.output && shownJob.state === "ready" ? (
-        <div className={`kf-hero ${shownRef === approved ? "approved" : ""}`}>
+    <div className="kf-panel">
+      <PanelHead icon={<I.ImageIcon size={18} />} title="Keyframe" tag={inUse ? "In use" : undefined}
+                 hint="Step 1: make a still of this shot and approve it. The video then starts from it, so faces and wardrobe stay put." />
+      {ready ? (
+        <div className={`kf-hero ${inUse ? "approved" : ""}`}>
           <button className="kf-hero-img" onClick={() => setLightbox(true)} title="Open full size" style={{ aspectRatio: aspect }}>
-            <img src={api.mediaUrl(`${dir}/${shownJob.output}`)} alt={`Keyframe for ${shot.id}`}
+            <img src={api.mediaUrl(`${dir}/${shownJob!.output}`)} alt={`Keyframe for ${shot.id}`}
                  onError={(e) => { const el = e.currentTarget; el.replaceWith(Object.assign(document.createElement("span"),
                    { className: "img-missing", textContent: "Image file missing from the project folder" })); }} />
-            {shownRef === approved && <span className="kf-badge inuse"><I.Check size={12} /> In use</span>}
-            <CheckBadge job={shownJob} />
+            {inUse && <span className="kf-badge inuse"><I.Check size={12} /> In use</span>}
+            <CheckBadge job={shownJob!} />
           </button>
-          {shownJob.still_check?.ok === false && <div className="kf-check-detail"><I.Alert size={13} />
-            <span>{(shownJob.still_check.problems ?? []).map((p) => p.detail).join(" ")}</span></div>}
+          {shownJob!.still_check?.ok === false && <div className="kf-check-detail"><I.Alert size={13} />
+            <span>{(shownJob!.still_check.problems ?? []).map((p) => p.detail).join(" ")}</span></div>}
           <div className="kf-hero-actions">
-            {shownRef === approved
-              ? <><span className="kf-inuse-note">Videos of this shot start from this keyframe.</span>
-                  <button className="btn ghost small" onClick={() => approve(null)}>Clear</button></>
-              : <button className="btn primary" onClick={() => approve(shownRef)}>Use this keyframe</button>}
-            <span className="dim num kf-meta">{shownJob.model.split("/").slice(-2).join("/")}</span>
+            <span className="dim num kf-meta">{shownJob!.model.split("/").slice(-2).join("/")}</span>
+            {inUse && <button className="link" onClick={() => approve(null)}>Stop using this keyframe</button>}
           </div>
         </div>
       ) : stills.length ? (
         <div className="kf-hero-wait" style={{ aspectRatio: aspect }}>
           {busy ? <><span className="spin" /> Making still…</> : (stills[0].error ?? "No finished still yet")}</div>
-      ) : null}
+      ) : (
+        <div className="kf-empty" style={{ aspectRatio: aspect }}>
+          <I.ImageIcon size={30} /><b>No keyframe yet</b>
+          <span>Choose your settings below, then press <em>Make keyframe</em>.</span>
+        </div>
+      )}
       {stills.length > 1 && <div className="kf-strip" role="listbox" aria-label="Versions">
         {stills.map((j, i) => {
           const ref = j.output ? `project:${j.output}` : null;
@@ -101,6 +113,44 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
           );
         })}
       </div>}
+
+      <div className="set-card">
+        <div className="set-title"><I.Sliders size={14} /> Settings</div>
+        {director ? (
+          <>
+            <div className="seg" role="group" aria-label="Image provider">
+              {(["fal", "kie", "google", "openai"] as const).map((p) => (
+                <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_IMAGE_MODEL[p]); setPins({}); }}>
+                  <i className={`key-dot ${keys[p] ? "on" : ""}`} title={keys[p] ? "Key added" : "No key yet"} />{PROVIDER_NAME[p]}</button>
+              ))}
+            </div>
+            <ModelPicker catalog={catalog} value={model} onChange={(m) => { setModel(m); setPins({}); }} label="Image model" />
+            <div className="hint-row">{catalog.length ? `${catalog.length} image models` : "Loading models…"}</div>
+          </>
+        ) : (
+          <div className="set-line"><I.Sparkle size={14} /> {PROVIDER_NAME[provider]} · {modelName} <span className="dim">· change in Director Mode</span></div>
+        )}
+        <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="image"
+                   onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
+      </div>
+
+      {error && <div className="error-text">{error}</div>}
+      <DockSlot tab="keyframe">
+        <DockBar chips={<>
+          <Pill icon={<I.Sparkle size={12} />} title="The image model">{PROVIDER_NAME[provider]} · {modelName}</Pill>
+          {shape && <Pill icon={<I.FrameSize size={12} />} title="The shape that will be asked for">{shape.label}</Pill>}
+        </>}>
+          {!hasKey ? <Cta icon={<I.Lock size={16} />} onClick={onSettings}>Add {PROVIDER_NAME[provider]} key</Cta>
+            : busy ? <Cta busy onClick={() => {}} disabled>Making still…</Cta>
+            : ready && !inUse ? <>
+                <Cta icon={<I.Check size={16} />} onClick={() => approve(shownRef)}>Use this keyframe</Cta>
+                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>Another</Cta></>
+            : inUse && onNext ? <>
+                <Cta icon={<I.Clapper size={16} />} onClick={onNext}>Next: render the video</Cta>
+                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>Another</Cta></>
+            : <Cta icon={<I.Sparkle size={16} />} price={price} onClick={() => setConfirm(true)}>{stills.length ? "Make another keyframe" : "Make keyframe"}</Cta>}
+        </DockBar>
+      </DockSlot>
       {lightbox && shownJob?.output && (
         <div className="overlay" onClick={() => setLightbox(false)}>
           <div className="kf-lightbox" onClick={(e) => e.stopPropagation()}>
@@ -115,11 +165,6 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
           </div>
         </div>
       )}
-      {error && <div className="error-text">{error}</div>}
-      <div className="render-actions">
-        {!hasKey ? <button className="btn" onClick={onSettings}>Add {PROVIDER_NAME[provider]} key</button>
-          : <button className="btn" onClick={() => setConfirm(true)} disabled={busy}>{stills.length ? "Make another still" : "Make a keyframe"}</button>}
-      </div>
       {confirm && <ConfirmRender count={1} seconds={0} provider={provider} model={model} kind="image"
                                  onCancel={() => setConfirm(false)} onConfirm={make} dir={dir} shots={[shot.id]} modelId={model} />}
     </div>

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A 21:9 (or 2.39:1) project now gets 21:9 keyframes.** GPT Image 2 and 2.5 only offered three fixed sizes in PULSEFRAME, so the widest picture was 3:2 whatever shape you chose. They are now asked for your exact shape (sizes the models accept, scaled by your quality setting). Any keyframe that still comes back in another shape (GPT Image 1.5, or a model without your shape) is trimmed to the project's shape, with the original kept beside it. A 21:9 project also exports as Cinema by default instead of 16:9.
+- **A redesigned shot sidebar.** Four icon tabs (Shot, Keyframe, Video, Media), the last one remembered. The main action of each tab is a glowing amber button pinned to the bottom with its price, and the shape, quality, detail, length and resolution choices sit right above it, so nothing needs scrolling to or back from. After you approve a keyframe the button becomes *Next: render the video*. Every model input is still there, folded under *Advanced*. The camera & lighting, acting, continuity, media and quality-ladder panels share one look with icons, and each camera and lighting control has its own icon.
+
 ## 1.8.0 (2026-10-02)
 
 - **Camera & lighting picker**: a named choice for every shot's shot size, angle, movement, lens, lighting, focus (including rack focus and follow focus) and energy, in the Studio inspector. Each menu shows the term the Director already chose; picking another writes its wording into that shot's prompt in place of the Director's, without changing the plan. Movement and rack focus go to video models only. You can apply your choices to a whole scene, go back to the Director's, and see when a shot's camera changed after its last take. The Director and the Director Command now share the same vocabulary and are told to use a rack focus when attention moves between subjects and to vary sizes and angles across a scene. Not yet judged on real renders: models differ in how faithfully they follow camera words.

@@ -71,7 +71,7 @@ def preview(d: str, preset: str | None = None) -> dict:
     from . import export, media
     made = media.stills(d)["made"]
     p = _read(os.path.join(d, "project.json"), {})
-    preset = preset or {"2.39:1": "cinema", "9:16": "vertical", "1:1": "square"}.get(p.get("aspect_ratio"), "youtube")
+    preset = preset or export.preset_for(p.get("aspect_ratio"))
     out = export.build(d, preset)
     return {"stills_made": made, "export": out}
 

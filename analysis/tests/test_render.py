@@ -333,11 +333,12 @@ def test_an_unexpected_error_fails_one_job_not_the_run(project, fake, monkeypatc
 
 
 def test_openai_size_mapping_skips_auto():
-    m = R.openai_manifest("gpt-image-2.5-flare")
     shot = {"id": "S01-01", "start": 0, "end": 2, "beats": ["x"], "performers": []}
-    p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}, "aspect_ratio": "2.39:1"}, m, [])
-    assert p["size"] == "1536x1024"
-    f = R.manifest("fal", "x") if False else None
+    proj = {"look": {"style": "auto"}, "aspect_ratio": "2.39:1"}
+    new = R.compile_request(shot, None, {"meta": {}}, proj, R.openai_manifest("gpt-image-2.5-flare"), [])
+    assert new["size"] == "1536x640"                       # GPT Image 2.5 takes any size: a 2.39:1 project gets a 2.39:1 picture, never "auto"
+    old = R.compile_request(shot, None, {"meta": {}}, proj, R.openai_manifest("gpt-image-1.5"), [])
+    assert old["size"] == "1536x1024"                      # the older model has three fixed shapes (the keyframe is trimmed to 2.39:1 afterwards)
 
 
 def test_production_bible_reaches_every_prompt():

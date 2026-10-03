@@ -24,6 +24,8 @@ import { SelectReview } from "./SelectReview";
 import { ScriptSheet } from "./ScriptSheet";
 import { ChoreoSheet, ShotChoreo } from "./ChoreoSheet";
 import { Autopilot } from "./Autopilot";
+import { DockCtx } from "./Dock";
+import { ASPECTS, aspectCss, PROJECT_EVENT, QUALITY, saveFrame } from "./frame";
 
 type Selection = { kind: "shot"; id: string } | { kind: "section"; index: number } | null;
 
@@ -34,6 +36,14 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   const plan: Plan | null = project.directed ?? project.production;
   const scenes = plan?.scenes ?? [];
   const shots = useMemo(() => scenes.flatMap((s) => s.shots), [scenes]);
+  // The project's shape and quality, kept live so every panel (and the preview boxes) follow a change the moment it is made.
+  const [frame, setFrame] = useState({ aspect_ratio: project.project.aspect_ratio ?? "16:9", quality: project.project.quality ?? "standard" });
+  useEffect(() => { setFrame({ aspect_ratio: project.project.aspect_ratio ?? "16:9", quality: project.project.quality ?? "standard" }); }, [project.dir]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const h = (e: Event) => setFrame((f) => ({ ...f, ...(e as CustomEvent).detail }));
+    window.addEventListener(PROJECT_EVENT, h);
+    return () => window.removeEventListener(PROJECT_EVENT, h);
+  }, []);
 
   const audio = useRef<HTMLAudioElement | null>(null);
   const [time, setTime] = useState(0);
@@ -408,18 +418,34 @@ export function Studio({ project, onHome, onSettings, onReload }: {
         <Inspector sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
                    onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
-                   renderPanel={(s: Shot) => <>
-                     <OwnMediaPanel dir={project.dir} shot={boardShot.get(s.id)} onChanged={mediaChanged} />
-                     <UpgradePanel dir={project.dir} shot={boardShot.get(s.id)} open={rerender === s.id} onDone={() => { setRerender(null); mediaChanged(); }} />
-                     <ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} />
-                     <ShotCamera dir={project.dir} shotId={s.id} sceneShotIds={shots.filter((x) => x.scene === s.scene).map((x) => x.id)} onChanged={mediaChanged} />
-                     <ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} />
-                     <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(project.project.aspect_ratio)} jobs={jobs.filter((j) => j.plan === planName)} keys={keys}
-                                    director={director} approved={keyframes[planName]?.[s.id] ?? null} onJobs={mergeJobs} onSettings={onSettings}
-                                    onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />
-                     <RenderPanel dir={project.dir} shot={s} jobs={jobs.filter((j) => j.plan === planName)}
-                                  director={director} keys={keys} onQueued={mergeJobs} onSettings={onSettings}
-                                  lookId={look.style} keyframeKey={keyframes[planName]?.[s.id] ?? null} /></>} />
+                   renderPanel={(s: Shot): ShotTabs => {
+                     const pj = jobs.filter((j) => j.plan === planName && j.shot_id === s.id && j.state !== "dismissed");
+                     const vid = pj.filter((j) => j.kind !== "image");
+                     const kfRef = keyframes[planName]?.[s.id] ?? null;
+                     return {
+                       badges: {
+                         keyframe: pj.some((j) => j.kind === "image" && ACTIVE_STATES.includes(j.state)) ? "busy" : kfRef ? "ok" : "",
+                         video: vid.some((j) => ACTIVE_STATES.includes(j.state)) ? "busy" : vid.some((j) => j.state === "ready") ? "ok" : vid.some((j) => j.state === "failed") ? "bad" : "",
+                         media: boardShot.get(s.id)?.versions.some((v) => v.provider === "own") ? "ok" : "",
+                       },
+                       shot: <>
+                         <ShotCamera dir={project.dir} shotId={s.id} sceneShotIds={shots.filter((x) => x.scene === s.scene).map((x) => x.id)} onChanged={mediaChanged} />
+                         <ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} />
+                         <ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} />
+                       </>,
+                       keyframe: (go) => <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(frame.aspect_ratio)} frame={frame.aspect_ratio} quality={frame.quality}
+                                      jobs={jobs.filter((j) => j.plan === planName)} keys={keys} director={director} approved={kfRef} onJobs={mergeJobs} onSettings={onSettings}
+                                      onNext={() => go("video")}
+                                      onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />,
+                       video: (go) => <>
+                         <RenderPanel dir={project.dir} shot={s} jobs={jobs.filter((j) => j.plan === planName)}
+                                      director={director} keys={keys} onQueued={mergeJobs} onSettings={onSettings} frame={frame.aspect_ratio} quality={frame.quality}
+                                      onBack={() => go("keyframe")} lookId={look.style} keyframeKey={kfRef} />
+                         <UpgradePanel dir={project.dir} shot={boardShot.get(s.id)} open={rerender === s.id} onDone={() => { setRerender(null); mediaChanged(); }} />
+                       </>,
+                       media: <OwnMediaPanel dir={project.dir} shot={boardShot.get(s.id)} onChanged={mediaChanged} />,
+                     };
+                   }} />
       </aside>
 
       <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
@@ -504,7 +530,6 @@ export function Studio({ project, onHome, onSettings, onReload }: {
   );
 }
 
-const aspectCss = (r?: string) => { const m = r?.match(/^([\d.]+):([\d.]+)$/); return m ? `${m[1]} / ${m[2]}` : "16 / 9"; };
 const aspectNum = (r?: string) => {
   const m = r?.match(/^([\d.]+):([\d.]+)$/);
   return m ? String(Number(m[1]) / Number(m[2])) : String(16 / 9);
@@ -563,13 +588,13 @@ function Storyboard({ shot, scene, job, hidden }: { shot: Shot; scene?: Scene; j
 
 function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, renderPanel, lookLabel, onLook, onOpenLibrary, onLibraryChanged }: {
   sel: Selection; shots: Shot[]; scenes: Scene[]; map: SongMap | null; plan: Plan | null; director: boolean;
-  project: LoadedProject; onClose: () => void; renderPanel: (s: Shot) => React.ReactNode; lookLabel: string; onLook: () => void;
+  project: LoadedProject; onClose: () => void; renderPanel: (s: Shot) => ShotTabs; lookLabel: string; onLook: () => void;
   onOpenLibrary: () => void; onLibraryChanged: () => void;
 }) {
   if (sel?.kind === "shot") {
     const s = shots.find((x) => x.id === sel.id);
     if (s) return <ShotInspector shot={s} scene={scenes.find((c) => c.number === s.scene)} director={director} onClose={onClose} project={project}
-                                 renderPanel={renderPanel(s)} />;
+                                 tabs={renderPanel(s)} />;
   }
   if (sel?.kind === "section" && map) {
     const sec = map.sections[sel.index];
@@ -620,51 +645,82 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
   );
 }
 
-function ShotInspector({ shot: s, scene, director, onClose, renderPanel, project }: {
-  shot: Shot; scene?: Scene; director: boolean; onClose: () => void; renderPanel: React.ReactNode; project: LoadedProject;
+type Tab = "shot" | "keyframe" | "video" | "media";
+type Badge = "" | "ok" | "busy" | "bad";
+export type ShotTabs = {
+  badges: { keyframe: Badge; video: Badge; media: Badge };
+  shot: React.ReactNode; media: React.ReactNode;
+  keyframe: (go: (t: Tab) => void) => React.ReactNode; video: (go: (t: Tab) => void) => React.ReactNode;
+};
+const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
+  { id: "shot", label: "Shot", icon: <I.Camera size={16} /> },
+  { id: "keyframe", label: "Keyframe", icon: <I.ImageIcon size={16} /> },
+  { id: "video", label: "Video", icon: <I.Clapper size={16} /> },
+  { id: "media", label: "Media", icon: <I.Upload size={16} /> },
+];
+const TAB_KEY = "pf-inspector-tab";
+const storedTab = (): Tab => { try { const t = localStorage.getItem(TAB_KEY); return TABS.some((x) => x.id === t) ? (t as Tab) : "keyframe"; } catch { return "keyframe"; } };
+
+export function ShotInspector({ shot: s, scene, director, onClose, tabs, project }: {
+  shot: Shot; scene?: Scene; director: boolean; onClose: () => void; tabs: ShotTabs; project: LoadedProject;
 }) {
+  const [tab, setTabState] = useState<Tab>(storedTab);
+  const [dockEl, setDockEl] = useState<HTMLElement | null>(null);
+  const setTab = (t: Tab) => { setTabState(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* remembering the tab is a convenience only */ } };
   const row = (k: string, v?: string | number | null) => (v === undefined || v === null || v === "" ? null :
     <><span className="k">{k}</span><span className="v">{v}</span></>);
   return (
-    <>
+    <DockCtx.Provider value={{ el: dockEl, tab }}>
       <div className="inspector-head"><span className="t num">Shot {s.id}</span>
         <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-      <div className="inspector-body">
-        <div className="insp-section" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <StateChip shot={s} /><span className="chip">Renderer: Auto</span>
-        </div>
-        {s.flags?.map((f) => <div key={f} className="flag"><I.Alert size={14} /> {f}</div>)}
-        <div className="insp-section"><div className="kv">
-          {row("Time", `${fmtTime(s.start)} → ${fmtTime(s.end)}`)}
-          {row("Duration", `${(s.end - s.start).toFixed(2)} s`)}
-          {row("Section", s.section)}
-          {row("Performers", s.performers.join(", ") || "—")}
-          {row("Emotion", s.emotion)}
-          {s.performance_intensity != null && <><span className="k">Intensity</span><span className="v"><Meter v={s.performance_intensity} /></span></>}
-        </div></div>
-        {renderPanel}
-        <ShotChoreo dir={project.dir} shotId={s.id} />
-        {s.purpose && <div className="insp-section"><h4>Purpose</h4><p className="prose">{s.purpose}</p></div>}
-        <div className="insp-section"><h4>{s.beats.length > 1 ? `Story beats (${s.beats.length})` : "Action"}</h4>
-          {s.beats.length > 1 ? <ol className="beats">{s.beats.map((b, i) => <li key={i}>{b}</li>)}</ol> : <p className="prose">{s.beats[0]}</p>}</div>
-        {s.lyrics?.length ? <div className="insp-section"><h4>Lyrics under this shot</h4>{s.lyrics.map((l, i) => <p key={i} className="lyric-q">{l}</p>)}</div> : null}
-        <div className="insp-section"><h4>Camera</h4><div className="kv">
-          {row("Framing", s.framing)}{row("Lens", s.lens)}{row("Movement", s.camera_movement ?? s.camera_moves?.join(", "))}{row("Energy", s.camera_energy)}
-        </div></div>
-        {(s.performance || s.expression || s.movement) && <div className="insp-section"><h4>Performance</h4><div className="kv">
-          {row("Acting", s.performance)}{row("Expression", s.expression)}{row("Movement", s.movement)}</div></div>}
-        {director && <>
-          {(s.lighting || s.environment || s.wardrobe || s.continuity) && <div className="insp-section"><h4>Look & continuity</h4><div className="kv">
-            {row("Lighting", s.lighting)}{row("Set", s.environment)}{row("Wardrobe", s.wardrobe)}{row("Continuity", s.continuity)}{row("Sync", s.sync_event)}</div></div>}
-          {s.visual_prompt && <div className="insp-section"><h4>Visual description</h4><p className="prose">{s.visual_prompt}</p></div>}
-          {s.dropped_beats?.length ? <div className="insp-section"><h4>Dropped beats</h4><ul className="beats">{s.dropped_beats.map((b, i) => <li key={i}>{b}</li>)}</ul></div> : null}
-          <div className="insp-section"><h4>Script source</h4><p className="prose num">{s.source_shots.join(", ")}</p></div>
-          {scene && <div className="insp-section"><h4>Scene notes</h4><div className="kv">
-            {Object.entries(scene.notes).map(([k, v]) => <Fragment key={k}><span className="k">{k.split("/")[0].toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</span><span className="v">{v}</span></Fragment>)}</div></div>}
-        </>}
-        {!director && <p className="prose" style={{ fontSize: 12.5, color: "var(--smoke)" }}>Switch to Director Mode to see lighting, wardrobe, continuity and every scene note.</p>}
+      <div className="insp-tabs" role="tablist" aria-label="Shot sections">
+        {TABS.map((t) => {
+          const b = t.id === "shot" ? "" : tabs.badges[t.id as "keyframe" | "video" | "media"];
+          return (
+            <button key={t.id} role="tab" aria-selected={tab === t.id} className={`insp-tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>
+              {t.icon}<span>{t.label}</span>{b ? <i className={`tab-dot ${b}`} title={b === "ok" ? "Done" : b === "busy" ? "Working" : "Needs a look"} /> : null}
+            </button>);
+        })}
       </div>
-    </>
+      <div className="inspector-body">
+        <div hidden={tab !== "shot"}>
+          <div className="insp-section" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <StateChip shot={s} /><span className="chip">Renderer: Auto</span>
+          </div>
+          {s.flags?.map((f) => <div key={f} className="flag"><I.Alert size={14} /> {f}</div>)}
+          <div className="insp-section"><div className="kv">
+            {row("Time", `${fmtTime(s.start)} → ${fmtTime(s.end)}`)}
+            {row("Duration", `${(s.end - s.start).toFixed(2)} s`)}
+            {row("Section", s.section)}
+            {row("Performers", s.performers.join(", ") || "—")}
+            {row("Emotion", s.emotion)}
+            {s.performance_intensity != null && <><span className="k">Intensity</span><span className="v"><Meter v={s.performance_intensity} /></span></>}
+          </div></div>
+          {s.purpose && <div className="insp-section"><h4>Purpose</h4><p className="prose">{s.purpose}</p></div>}
+          <div className="insp-section"><h4>{s.beats.length > 1 ? `Story beats (${s.beats.length})` : "Action"}</h4>
+            {s.beats.length > 1 ? <ol className="beats">{s.beats.map((b, i) => <li key={i}>{b}</li>)}</ol> : <p className="prose">{s.beats[0]}</p>}</div>
+          {s.lyrics?.length ? <div className="insp-section"><h4>Lyrics under this shot</h4>{s.lyrics.map((l, i) => <p key={i} className="lyric-q">{l}</p>)}</div> : null}
+          {tabs.shot}
+          <ShotChoreo dir={project.dir} shotId={s.id} />
+          {(s.performance || s.expression || s.movement) && <div className="insp-section"><h4>Performance</h4><div className="kv">
+            {row("Acting", s.performance)}{row("Expression", s.expression)}{row("Movement", s.movement)}</div></div>}
+          {director && <>
+            {(s.environment || s.wardrobe || s.continuity) && <div className="insp-section"><h4>Set & continuity</h4><div className="kv">
+              {row("Set", s.environment)}{row("Wardrobe", s.wardrobe)}{row("Continuity", s.continuity)}{row("Sync", s.sync_event)}</div></div>}
+            {s.visual_prompt && <div className="insp-section"><h4>Visual description</h4><p className="prose">{s.visual_prompt}</p></div>}
+            {s.dropped_beats?.length ? <div className="insp-section"><h4>Dropped beats</h4><ul className="beats">{s.dropped_beats.map((b, i) => <li key={i}>{b}</li>)}</ul></div> : null}
+            <div className="insp-section"><h4>Script source</h4><p className="prose num">{s.source_shots.join(", ")}</p></div>
+            {scene && <div className="insp-section"><h4>Scene notes</h4><div className="kv">
+              {Object.entries(scene.notes).map(([k, v]) => <Fragment key={k}><span className="k">{k.split("/")[0].toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</span><span className="v">{v}</span></Fragment>)}</div></div>}
+          </>}
+          {!director && <p className="prose" style={{ fontSize: 12.5, color: "var(--smoke)" }}>Switch to Director Mode to see the set, wardrobe, continuity and every scene note.</p>}
+        </div>
+        <div hidden={tab !== "keyframe"}>{tabs.keyframe(setTab)}</div>
+        <div hidden={tab !== "video"}>{tabs.video(setTab)}</div>
+        <div hidden={tab !== "media"}>{tabs.media}</div>
+      </div>
+      <div className="insp-dock" ref={setDockEl} />
+    </DockCtx.Provider>
   );
 }
 
@@ -805,14 +861,6 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, onSeek, o
   );
 }
 
-const ASPECTS = [
-  ["2.39:1", "Cinema scope"], ["21:9", "Ultra-wide"], ["16:9", "Widescreen · YouTube"], ["4:3", "Classic"],
-  ["1:1", "Square"], ["4:5", "Portrait feed"], ["9:16", "Vertical · TikTok, Reels"],
-];
-const QUALITY = [
-  ["draft", "Draft · fastest, cheapest"], ["standard", "Standard · 720p"], ["high", "High · 1080p"], ["max", "Max · best the model offers"],
-];
-
 /** Aspect, quality and lip-sync for every render in the project. Changes apply to new takes. */
 function ProjectSettingsRow({ project }: { project: LoadedProject }) {
   const [s, setS] = useState({
@@ -823,7 +871,7 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
   const change = async (k: keyof typeof s, v: string) => {
     const next = { ...s, [k]: v };
     setS(next); setErr("");
-    try { await api.setProjectSettings(project.dir, { [k]: v }); } catch (e) { setErr(errorText(e)); }
+    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
   };
   return (
     <div className="insp-section">

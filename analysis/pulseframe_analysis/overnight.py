@@ -108,7 +108,8 @@ def advance(d: str) -> bool:
         return True
     from .export import build
     p = _read(os.path.join(d, "project.json"), {})
-    preset = {"2.39:1": "cinema", "9:16": "vertical", "1:1": "square"}.get(p.get("aspect_ratio"), "youtube")
+    from .export import preset_for
+    preset = preset_for(p.get("aspect_ratio"))
     try:
         out = build(d, preset)["path"]
     except Exception as e:   # the renders are safe; only the final cut failed

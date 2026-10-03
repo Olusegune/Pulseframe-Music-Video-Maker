@@ -5,6 +5,9 @@ import { ModelPicker } from "./ModelPicker";
 import * as I from "./icons";
 import { needsAttention } from "./Review";
 import { MediaInput, mediaKind } from "./Media";
+import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
+import { FormatRow } from "./FormatRow";
+import { saveFrame, sentShape } from "./frame";
 
 const ERROR_LABEL: Record<string, string> = {
   auth: "Key rejected", credits: "Out of credits", invalid: "Setting not accepted", unavailable: "Model unavailable",
@@ -44,9 +47,9 @@ export const defaultProvider = (keys: KeyStatus) => (keys.fal ? "fal" : keys.kie
 
 // ---------------------------------------------------------------- inspector panel
 
-export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSettings, lookId, keyframeKey }: {
+export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSettings, lookId, keyframeKey, frame = "16:9", quality = "standard", onBack }: {
   dir: string; shot: Shot; jobs: Job[]; director: boolean; keys: KeyStatus;
-  onQueued: (jobs: Job[]) => void; onSettings: () => void; lookId: string; keyframeKey?: string | null;
+  onQueued: (jobs: Job[]) => void; onSettings: () => void; lookId: string; keyframeKey?: string | null; frame?: string; quality?: string; onBack?: () => void;
 }) {
   const [provider, setProvider] = useState(defaultProvider(keys));
   const [model, setModel] = useState(AUTO_MODEL[defaultProvider(keys)]);
@@ -82,6 +85,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const history = jobs.filter((j) => j.shot_id === shot.id && j.state !== "dismissed" && j.kind !== "image").sort((a, b) => b.created - a.created);
   const active = history.find((j) => ACTIVE_STATES.includes(j.state));
   const hasKey = provider === "comfyui" || keys[provider as keyof KeyStatus];
+  const est = useEstimate(dir, [shot.id], provider, model, "video", [frame, quality]);
 
   useEffect(() => { setPins({}); }, [shot.id]);
   // Settle edits before asking the engine for a fresh preview.
@@ -99,7 +103,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
     return () => { live = false; };
-  }, [dir, shot.id, provider, model, settled, lookId, keyframeKey]);
+  }, [dir, shot.id, provider, model, settled, lookId, keyframeKey, frame, quality]);
 
   const send = async () => {
     setConfirm(false); setBusy("Queuing…"); setError("");
@@ -112,29 +116,47 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   };
 
   const modelTitle = manifest?.title ?? model;
+  const shape = sentShape(manifest, { ...auto, ...pins });
+  const renderedOnce = history.some((j) => j.state === "ready");
   return (
-    <div className="insp-section render-panel">
-      <h4>Render</h4>
-      {!director ? (
-        <div className="kv"><span className="k">Renderer</span><span className="v">Auto · {PROVIDER_NAME[provider]} {modelTitle}</span></div>
-      ) : (
-        <>
-          <div className="seg" role="group" aria-label="Provider">
-            {(["fal", "kie", "google", "comfyui"] as const).map((p) => (
-              <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_MODEL[p] ?? ""); setPins({}); }}>
-                {PROVIDER_NAME[p]}{p === "comfyui" ? <span className="dim"> · local</span> : !keys[p] && <span className="dim"> · no key</span>}
-              </button>
-            ))}
-          </div>
-          <label className="mini-label" htmlFor="model">Model</label>
-          <ModelPicker id="model" catalog={catalog} value={model} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
-                       onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }} />
-          <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
-            : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
-          {keyframeRef && <div className="lip-note" style={{ color: "var(--signal-bright)", background: "var(--signal-wash)" }}>
-            <I.Check size={14} /> Starts from your approved keyframe.</div>}
-          {singing && <div className="lip-note"><I.Note size={14} /> {lipSync ? `Lip-sync: ${singing.performer} sings “${singing.lyrics.join(" / ")}” to the song slice under this shot.`
-            : `${singing.performer} sings here, but this model can't take reference audio, so lip-sync is off.`}</div>}
+    <div className="vid-panel">
+      <PanelHead icon={<I.Clapper size={18} />} title="Video" tag={active ? "Rendering" : renderedOnce ? "Has a take" : undefined} tone="ok"
+                 hint="Step 2: render this shot as video. Every render is kept as a version you can compare." />
+      {keyframeRef
+        ? <div className="note ok"><I.Check size={14} /> Starts from your approved keyframe.</div>
+        : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
+            {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
+      {singing && <div className="note"><I.Note size={14} /> {lipSync ? `Lip-sync: ${singing.performer} sings “${singing.lyrics.join(" / ")}” to the song slice under this shot.`
+        : `${singing.performer} sings here, but this model can't take reference audio, so lip-sync is off.`}</div>}
+
+      <div className="set-card">
+        <div className="set-title"><I.Sliders size={14} /> Settings</div>
+        {!director ? (
+          <div className="set-line"><I.Sparkle size={14} /> Auto · {PROVIDER_NAME[provider]} {modelTitle} <span className="dim">· change in Director Mode</span></div>
+        ) : (
+          <>
+            <div className="seg" role="group" aria-label="Provider">
+              {(["fal", "kie", "google", "comfyui"] as const).map((p) => (
+                <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_MODEL[p] ?? ""); setPins({}); }}>
+                  <i className={`key-dot ${p === "comfyui" || keys[p] ? "on" : ""}`} title={p === "comfyui" ? "Runs on your computer" : keys[p] ? "Key added" : "No key yet"} />
+                  {PROVIDER_NAME[p]}
+                </button>
+              ))}
+            </div>
+            <label className="mini-label" htmlFor="model">Model</label>
+            <ModelPicker id="model" catalog={catalog} value={model} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
+                         onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }} />
+            <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
+              : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
+          </>
+        )}
+        <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="video"
+                   onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
+      </div>
+
+      {director && (
+        <details className="adv">
+          <summary><I.Sliders size={14} /> Advanced · every model input <span className="dim">· {sentRefs.length} reference{sentRefs.length === 1 ? "" : "s"} sent</span></summary>
           <div className="render-refs">
             <b>References sent:</b> {sentRefs.length ? sentRefs.map((r) => r.label.split(" — ")[0].split(":")[0]).join(" · ") : "none"}
             {droppedRefs.length > 0 && <div className="dropped">This model takes fewer references; not sent: {droppedRefs.join(" · ")}</div>}
@@ -142,22 +164,27 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
           {manifest && <ModelInputs dir={dir} manifest={manifest} auto={auto} pins={pins} setPins={setPins} />}
           <button className="btn ghost small" onClick={() => setShowRaw((v) => !v)}>{showRaw ? "Hide" : "Show"} exact request</button>
           {showRaw && <pre className="raw">{JSON.stringify(auto, null, 1)}</pre>}
-        </>
+        </details>
       )}
 
-      {history.some((j) => j.state === "ready") && <p className="dim" style={{ fontSize: 12 }}>
+      {renderedOnce && <p className="dim" style={{ fontSize: 12 }}>
         A new render is added as another version. The version in the video stays until you choose the new one (double-click the shot on the timeline).</p>}
       {problems.length > 0 && <div className="problems" role="alert">
         <b>This model can't render this shot yet</b>
         <ul>{problems.map((p) => <li key={p}>{p.split(":")[0]}</li>)}</ul>
         <span className="dim">Add the missing input in Director Mode, or pick another model.</span></div>}
       {error && <div className="error-text">{error}</div>}
-      <div className="render-actions">
-        {!hasKey ? <button className="btn" onClick={onSettings}>Add {PROVIDER_NAME[provider]} key</button> :
-          <button className="btn primary" disabled={!!busy || !!active || !manifest || problems.length > 0} onClick={() => setConfirm(true)}>
-            {active ? "Rendering…" : history.some((j) => j.state === "ready") ? "Render a new take" : "Render this shot"}</button>}
-        {busy && <span className="dim">{busy}</span>}
-      </div>
+      <DockSlot tab="video">
+        <DockBar chips={<>
+          <Pill icon={<I.Sparkle size={12} />} title="The video model">{PROVIDER_NAME[provider]} · {modelTitle}</Pill>
+          {shape && <Pill icon={<I.FrameSize size={12} />} title="The shape that will be asked for">{shape.label}</Pill>}
+          {busy && <Pill>{busy}</Pill>}
+        </>}>
+          {!hasKey ? <Cta icon={<I.Lock size={16} />} onClick={onSettings}>Add {PROVIDER_NAME[provider]} key</Cta>
+            : <Cta icon={<I.Clapper size={16} />} busy={!!active} price={active ? undefined : priceLabel(est)} disabled={!!busy || !manifest || problems.length > 0}
+                   onClick={() => setConfirm(true)}>{active ? "Rendering…" : renderedOnce ? "Render a new take" : "Render video"}</Cta>}
+        </DockBar>
+      </DockSlot>
 
       {history.length > 0 && (
         <div className="takes">

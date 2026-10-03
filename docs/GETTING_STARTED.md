@@ -61,12 +61,12 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 - **Viewer** (centre): the current shot at your project's frame, with the lyric as a subtitle. Rendered takes play in sync with the song.
 - **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
 - **Library** (left rail): your reference library. See *References* below.
-- **Inspector** (right): what you selected. Nothing selected shows the project: tempo, sections, story, cast, **Frame & quality** and **Look**.
+- **Inspector** (right): what you selected. Nothing selected shows the project: tempo, sections, story, cast, **Frame & quality** and **Look**. A selected shot has four tabs with icons: **Shot** (its details, camera & lighting, acting, continuity), **Keyframe**, **Video** and **Media**. The last tab you used is remembered. The tab's main action (**Make keyframe**, **Use this keyframe**, **Next: render the video**, **Render video**) is a glowing amber button pinned to the bottom of the inspector, with its price, so it is always in reach however far you have scrolled. The shape (aspect), quality, length and resolution choices sit in the same tab right above it.
 - **Simple / Director Mode** (top): Simple shows only what you need. Director Mode reveals every control.
 
 ### Frame & quality (project-wide)
 
-- **Aspect**: 2.39:1, 21:9, 16:9, 4:3, 1:1, 4:5 or 9:16. Each model uses its closest supported shape.
+- **Aspect**: 2.39:1, 21:9, 16:9, 4:3, 1:1, 4:5 or 9:16. You can also change it from the **Keyframe** and **Video** tabs (**Shape**), right beside the button. GPT Image 2 and 2.5 are asked for your exact shape (a 21:9 project gets a 21:9 picture). A model that can't make your shape is shown with a note ("Model makes 3:2: trimmed to 21:9") and its keyframe is trimmed to your shape afterwards, with the untrimmed original kept next to it. A 21:9 project exports as Cinema by default.
 - **Quality**: Draft (fastest, cheapest), Standard (720p), High (1080p) or Max (the best the model offers).
 - **Lip-sync**: on **Auto**, shots where a character sings are rendered with the matching slice of your song so the mouth follows the vocal. **Close-ups get a dedicated lip-sync pass** also re-syncs every singing close-up with a lip-sync model and your isolated vocal once it's rendered (the extra cost is included in the render price). **Off** turns lip-sync off.
 
@@ -91,8 +91,8 @@ Tips: one character per image (face and full body, plain background); **no text,
 
 The recommended loop for each shot:
 
-1. **Keyframe first.** Select a shot, then in the inspector click **Make a keyframe**. You get a still of the shot in a few seconds for a few cents. Make another if it's not right. When it is, click **Use for this shot**.
-2. **Render the video.** Click **Render this shot**. The confirmation shows the estimated price. The video starts from your approved keyframe, so characters and composition stay consistent.
+1. **Keyframe first.** Select a shot, open the **Keyframe** tab and click the amber **Make keyframe** button (the price is on it). You get a still of the shot in a few seconds for a few cents. Choose **Another** if it's not right. When it is, click **Use this keyframe**, then **Next: render the video**.
+2. **Render the video.** In the **Video** tab click **Render video**. The confirmation shows the estimated price. The video starts from your approved keyframe, so characters and composition stay consistent.
 3. **Lip-sync (for singing close-ups).** On a finished take, click **Lip-sync this take…** to re-sync the mouth to the isolated vocal.
 
 To render many shots at once, use **Render N shots** in the top bar (price shown before anything is sent).

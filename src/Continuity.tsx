@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "./api";
 import * as I from "./icons";
+import { PanelHead } from "./Dock";
 
 type Block = { side: "left" | "center" | "right"; facing: "left" | "right" | "camera" | "away" };
 type CShot = { id: string; performers: string[]; framing: string; continuous: boolean };
@@ -122,8 +123,8 @@ export function ShotContinuity({ dir, shotId, onChanged }: { dir: string; shotId
   };
   return (
     <section className="panel">
-      <h3>Continuity <span className="free-tag">Free</span></h3>
-      <button className="btn ghost" onClick={chain} disabled={busy}>Start from the end of the previous shot</button>
+      <PanelHead icon={<I.Link size={18} />} title="Continuity" tag="Free" tone="free" />
+      <button className="btn ghost" onClick={chain} disabled={busy}><I.Link size={14} /> Start from the end of the previous shot</button>
       {msg && <p className="dim" style={{ marginTop: 6 }}>{msg}</p>}
     </section>
   );

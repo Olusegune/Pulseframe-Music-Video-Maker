@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type BoardShot } from "./api";
+import { PanelHead } from "./Dock";
+import * as I from "./icons";
 
 export const IMAGE_EXT = ["png", "jpg", "jpeg", "webp"];
 export const CLIP_EXT = ["mp4", "mov", "webm", "m4v"];
@@ -35,12 +37,12 @@ export function OwnMediaPanel({ dir, shot, onChanged }: { dir: string; shot: Boa
   const still = () => run(() => api.media(dir, "stills", { shots: [shot.id] }));
   return (
     <section className="panel own-media">
-      <h3>Your own media <span className="free-tag">Free</span></h3>
-      <div className="own-row">
-        <button className="btn" onClick={addTake} disabled={busy || shot.locked}>Use my image or clip</button>
-        <button className="btn ghost" onClick={addKey} disabled={busy || shot.locked} title="An image AI video starts from">Use my image as keyframe</button>
-        {shot.keyframe && !isStill && <button className="btn ghost" onClick={still} disabled={busy || shot.locked}
-                                              title="Use the approved keyframe itself, with a slow camera move">Moving still from keyframe</button>}
+      <PanelHead icon={<I.Upload size={18} />} title="Your own media" tag="Free" tone="free" hint="Nothing here is sent to an AI service or checked by one." />
+      <div className="own-row tiles">
+        <button className="tile" onClick={addTake} disabled={busy || shot.locked}><I.Film size={20} /><b>Use my image or clip</b><span>Replaces this shot in the film</span></button>
+        <button className="tile" onClick={addKey} disabled={busy || shot.locked} title="An image AI video starts from"><I.ImageIcon size={20} /><b>Use my image as keyframe</b><span>AI video starts from it</span></button>
+        {shot.keyframe && !isStill && <button className="tile" onClick={still} disabled={busy || shot.locked}
+                                              title="Use the approved keyframe itself, with a slow camera move"><I.Move size={20} /><b>Moving still from keyframe</b><span>Free, with a slow camera move</span></button>}
       </div>
       <div className="own-grid">
         {isStill && chosen && <label>Camera move

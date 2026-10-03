@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "./api";
 import * as I from "./icons";
+import { PanelHead } from "./Dock";
 
 export type PerfData = { profiles: { id: string; label: string; blurb: string }[]; default: string;
   scenes: Record<string, string>; characters: Record<string, string>; shots: Record<string, string>; set: boolean };
@@ -68,7 +69,7 @@ export function ShotPerformance({ dir, shotId, onChanged }: { dir: string; shotI
   if (!perf) return null;
   return (
     <section className="panel">
-      <h3>Acting <span className="free-tag">Free</span></h3>
+      <PanelHead icon={<I.Mask size={18} />} title="Acting" tag="Free" tone="free" hint="How the performers play this shot." />
       <select className="perf-shot" value={perf.shots[shotId] ?? "inherit"}
               onChange={async (e) => { await setPerf({ shots: { [shotId]: e.target.value } }); onChanged(); }}>
         <option value="inherit">Inherit (scene, character or video)</option>

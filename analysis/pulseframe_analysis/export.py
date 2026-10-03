@@ -25,6 +25,12 @@ PRESETS = {
     "cinema": {"label": "Cinema 2.39:1", "w": 1920, "h": 804},
 }
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+PRESET_FOR_ASPECT = {"2.39:1": "cinema", "21:9": "cinema", "9:16": "vertical", "1:1": "square"}
+
+
+def preset_for(aspect: str | None) -> str:
+    """The export format that matches a project's shape (cinema for 2.39:1 and 21:9), YouTube otherwise."""
+    return PRESET_FOR_ASPECT.get(aspect or "", "youtube")
 
 
 def emit(**kw) -> None:
