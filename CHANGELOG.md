@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Video models that failed or showed the character sheet, fixed.** Found in a real project: (1) *Seedance 1.5 Pro* and other models whose picture field means first/last frame were sent the cast sheet as the second picture, so the video ended on the sheet; now only the approved keyframe (and a chosen end frame) go there, and single-picture models such as Kling 2.6, Wan 2.6 and Happy Horse get the keyframe, not the first reference. (2) *Happy Horse* refused every request because Kie's documentation spells its field with a trailing space; names are now cleaned. (3) *Grok Imagine* failed with "text length cannot exceed the maximum": limits written only in a model's description (5,000 characters; 6 to 30 seconds) are now read and respected. (4) The whole *Seedance 2* family (Fast, Mini, 2.5) now follows the rule that a first frame cannot be combined with reference pictures, videos or audio; any other model that says so in its documentation is handled too.
+- **A request Kie refuses is now reported as "nothing was charged"** instead of "Check needed".
+- **Kie's video list no longer includes tools that are not video generators** (upscale, extend, edit, motion control, avatar and identification tools): 61 generators instead of 83.
+- **New model audit** (`python -m pulseframe_analysis.model_audit kie|fal`): builds the request PULSEFRAME would send for every video model and checks it against that model's own rules, without rendering or spending anything. All 60 Kie generators with a published schema and the 50 fal models checked pass.
+
 ## 1.11.0 (2026-10-04)
 
 - **Phase 8: more power.** (1) **Plan it all for me** on the first Create-from-song step designs the cast and world and plans every shot in one go, then stops where your decisions are: you review the cast and approve each section of shots. (2) **Pictures on your own ComfyUI, free:** the Pictures step has a *ComfyUI · free* provider (needs an image workflow in Settings → ComfyUI); it costs nothing, ignores the spend limit, is allowed in Local First, and can run overnight. (3) **Pictures used in this shot:** the Shot tab lists the people, outfits and props that have pictures, shows which are on and where each comes from (whole project, this scene, this shot only), lets you turn any on or off for just that shot, and puts it back to automatic.

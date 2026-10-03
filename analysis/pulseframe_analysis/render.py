@@ -126,7 +126,25 @@ def _field(spec: dict, name: str, raw: dict, required: set) -> dict:
             "required": name in required}
 
 
+def _tidy_field(f: dict) -> dict:
+    """A model's own documentation is sometimes sloppy: a field named "image_urls " with a trailing space (the provider then never sees it),
+    or a limit written only in the description ("Maximum length: 5000 characters", "Minimum: 6, Maximum: 30"). Read what is meant."""
+    f = dict(f)
+    f["name"] = str(f["name"]).strip()
+    d = f.get("description") or ""
+    if not f.get("max_length") and f.get("type") == "string":
+        m = re.search(r"(?:maximum length|max(?:imum)?)[:\s]+([\d,]{3,6})\s*(?:non[-\u2011 ]?chinese\s+)?(?:characters|chars)", d, re.I)
+        if m:
+            f["max_length"] = int(m.group(1).replace(",", ""))
+    if f.get("minimum") is None and f.get("maximum") is None and f["name"] in ROLE_NAMES["duration"]:
+        m = re.search(r"Minimum:\s*(\d+)\D{1,12}Maximum:\s*(\d+)", d)
+        if m:
+            f["minimum"], f["maximum"] = int(m.group(1)), int(m.group(2))
+    return f
+
+
 def _finish(provider: str, model: str, title: str, category: str, fields: list[dict]) -> dict:
+    fields = [_tidy_field(f) for f in fields]
     roles = {}
     names = {f["name"].strip(): f["name"] for f in fields}
     for role, cands in ROLE_NAMES.items():
@@ -433,7 +451,8 @@ def catalog(provider: str, kind: str = "video") -> list[dict]:
     path = os.path.join(CACHE_DIR, f"catalog__{provider}__{kind}.json")
     if os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            cached = json.load(f)
+        return [m for m in cached if kie_makes_video(m["model"])] if (provider, kind) == ("kie", "video") else cached     # an older saved list may still hold tools
     out = _catalog(provider, kind)
     if out:
         with open(path, "w", encoding="utf-8") as f:
@@ -474,7 +493,18 @@ def _catalog(provider: str, kind: str = "video") -> list[dict]:
         return out
     return [{"provider": "kie", "model": _slug_from_doc(e["doc"]), "category": e["kind"], "title": f"{e['family']} · {e['title']}",
              "doc": e["doc"]} for e in _kie_index()
-            if (e["kind"] == kind) or (kind == "lipsync" and re.search(r"lip.?sync|avatar|infinitalk", e["doc"] + e["title"], re.I))]
+            if (e["kind"] == kind and (kind != "video" or kie_makes_video(_slug_from_doc(e["doc"]))))
+            or (kind == "lipsync" and re.search(r"lip.?sync|avatar|infinitalk", e["doc"] + e["title"], re.I))]
+
+
+# Kie lists tools under "video" that are not video generators: they need a video you already have, or do something else (upscale, extend, edit,
+# motion transfer, face detection, talking-avatar and lip-sync tools). They stay out of the video model picker, because choosing one can only fail.
+KIE_NOT_A_GENERATOR = re.compile(r"upscale|/extend|motion-control|identification|subject-detection|video-?edit|video-to-video|animate-(?:move|replace)|"
+                                 r"transformation|gemini-omni-(?:audio|character)|ai-avatar|infinitalk|transition", re.I)
+
+
+def kie_makes_video(slug: str) -> bool:
+    return not KIE_NOT_A_GENERATOR.search(slug or "")
 
 
 def _slug_from_doc(doc: str) -> str:
@@ -797,7 +827,14 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if keyframe and "first_frame" in roles:
         payload[roles["first_frame"]] = keyframe
         image_refs = [r for r in image_refs if not r.get("keyframe")]
-    if image_refs:
+    if image_refs and "ref_images" in roles and frames_only(man):
+        f = fields[roles["ref_images"]]
+        frames = ([keyframe] if keyframe else []) + ([endframe] if endframe and (f.get("max_items") or 1) > 1 else [])
+        if frames:
+            payload[f["name"]] = frames if f["type"] == "array" else frames[0]
+        elif f.get("required"):          # a model that must have a first frame and has none yet: the first picture, as before
+            payload[f["name"]] = [image_refs[0]["url"]] if f["type"] == "array" else image_refs[0]["url"]
+    elif image_refs:
         f = fields[roles["ref_images"]]
         urls = [r["url"] for r in image_refs]
         payload[f["name"]] = urls if f["type"] == "array" else urls[0]
@@ -923,6 +960,8 @@ class Kie:
         r = requests.post(f"{self.base}/createTask", json={"model": model, "input": payload}, headers=self.h, timeout=60)
         _raise(r)
         j = r.json()
+        if j.get("code") in (400, 422):      # Kie checked the request and refused it: no task was made, so nothing is billed
+            raise RequestProblem(f"Kie.ai refused this request, so nothing was charged. It said: {j.get('msg') or 'invalid input'}")
         if j.get("code") not in (200, None) or not (j.get("data") or {}).get("taskId"):
             raise RuntimeError(j.get("msg") or str(j)[:200])
         return {"id": j["data"]["taskId"]}
@@ -1764,7 +1803,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         native = native_for(d, shot, man) if j.get("kind", "video") == "video" else None
         payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung, native)
         payload = fill_required(man, payload, refs)
-        payload = exclusive_inputs(j["provider"], man["model"], payload)
+        payload = exclusive_inputs(j["provider"], man["model"], payload, man)
     problems = validate_request(man, payload)
     if problems:
         raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
@@ -1844,18 +1883,53 @@ def known_prompt_limit(model: str) -> int:
     return next((n for k, n in PROMPT_LIMITS.items() if k in model.lower()), 0)
 
 
+# Models whose picture field means FRAMES, not references: one picture is the first frame and a second is the last frame. Sending a
+# character sheet there makes the video start or end on the sheet, so only the approved keyframe (and a chosen end frame) go in.
+FRAMES_ONLY = {("kie", "bytedance/seedance-1.5-pro"), ("kie", "happyhorse/image-to-video")}
+FRAME_WORDS = re.compile(r"first[- ]?frame|start(?:ing)? (?:frame|image)", re.I)
+
+
+def frames_only(man: dict) -> bool:
+    if (man.get("provider"), man.get("model")) in FRAMES_ONLY:
+        return True
+    roles = man.get("roles") or {}
+    f = next((x for x in man.get("inputs") or [] if x["name"] == roles.get("ref_images")), None)
+    if not f or "first_frame" in roles:
+        return False
+    head = (f.get("description") or "")[:140]
+    if FRAME_WORDS.search(head) and not re.search(r"reference", head, re.I):
+        return True
+    return f.get("type") == "array" and f.get("max_items") == 1       # a list that holds one picture is that shot's start frame
+
+
 # Models that take only one image (the provider wants a template for more).
 SINGLE_IMAGE = {("kie", "pixverse/image-to-video")}
 
 # Models that accept a first frame OR reference images, never both (the provider refuses the request).
-EXCLUSIVE_FIRST_FRAME = {("kie", "bytedance/seedance-2")}
+EXCLUSIVE_FIRST_FRAME = {("kie", m) for m in ("bytedance/seedance-2", "bytedance/seedance-2-fast", "bytedance/seedance-2-mini", "bytedance/seedance-2-5")}
+EXCLUSIVE_WORDS = re.compile(r"cannot be used simultaneously|mutually exclusive|cannot be provided at the same time|cannot be used together", re.I)
 
 
-def exclusive_inputs(provider: str, model: str, payload: dict) -> dict:
-    """With a first frame (the approved keyframe, which already shows the characters), drop the reference images."""
-    if (provider, model) in EXCLUSIVE_FIRST_FRAME and payload.get("first_frame_url"):
-        for k in ("reference_image_urls", "last_frame_url"):   # see frames.NO_END_IN_PRACTICE
+def exclusive_by_docs(man: dict | None) -> bool:
+    """True when the model's own documentation says its first frame cannot be combined with reference pictures, videos or audio."""
+    if not man:
+        return False
+    roles = man.get("roles") or {}
+    names = {roles.get(r) for r in ("first_frame", "ref_images", "ref_videos", "ref_audio")} - {None}
+    return "first_frame" in roles and any(EXCLUSIVE_WORDS.search(f.get("description") or "") for f in man.get("inputs") or [] if f["name"] in names)
+
+
+def exclusive_inputs(provider: str, model: str, payload: dict, man: dict | None = None) -> dict:
+    """With a first frame (the approved keyframe, which already shows the characters), drop what the model refuses to take beside it:
+    reference pictures (and, for the Seedance 2 family, reference videos, reference audio and the last frame)."""
+    first = ((man or {}).get("roles") or {}).get("first_frame", "first_frame_url")
+    known = (provider, model) in EXCLUSIVE_FIRST_FRAME
+    if (known or exclusive_by_docs(man)) and payload.get(first):
+        roles = (man or {}).get("roles") or {}
+        for k in {roles.get("ref_images"), roles.get("ref_videos"), roles.get("ref_audio"), "reference_image_urls", "reference_video_urls", "reference_audio_urls"} - {None}:
             payload.pop(k, None)
+        if known:
+            payload.pop("last_frame_url", None)           # see frames.NO_END_IN_PRACTICE
     if (provider == "kie" and "pixverse" in model) and isinstance(payload.get("image_urls"), list):
         payload["image_urls"] = payload["image_urls"][:1]   # the keyframe comes first
     return payload
@@ -2242,7 +2316,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     sung = _sung_for(d, shot, plan, man) if kind == "video" else None
     native = native_for(d, shot, man) if kind == "video" else None
     payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native), refs)
-    payload = exclusive_inputs(provider, man["model"], payload)
+    payload = exclusive_inputs(provider, man["model"], payload, man)
     blocked = native_problem(d, shot, man) if kind == "video" else None
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
             "native_dialogue": bool(native),

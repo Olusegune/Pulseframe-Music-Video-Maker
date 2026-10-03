@@ -49,8 +49,10 @@ def test_validation_blocks_what_cannot_be_supplied():
 
 
 def test_stray_spaces_in_documented_field_names_still_map_roles():
+    """A trailing space in a model's documented field name is a typo in the docs: the role is found and the name is sent without it
+    (Kie's happyhorse/image-to-video refused "image_urls " as a missing required field)."""
     m = man(field("prompt"), field("image_urls ", "array", items="string"))
-    assert m["roles"]["ref_images"] == "image_urls "
+    assert m["roles"]["ref_images"] == "image_urls"
 
 
 def test_boolean_named_audio_is_not_treated_as_an_audio_file():
