@@ -1527,6 +1527,18 @@ def _belongs(line: dict, shot: dict) -> bool:
     return over >= 0.3 or over >= 0.5 * max(end - start, 0.01)
 
 
+NOT_FRAMED = re.compile(r"wide|establishing|aerial|insert|detail|silhouette|from behind|over the shoulder of|\bels?\b|\bws\b", re.I)
+FRAMED = re.compile(r"medium|close|two-shot|waist|chest|portrait|\bcu\b|\bmcu\b|\bms\b", re.I)
+
+
+def _mouth_visible(shot: dict, lines: list[dict]) -> bool:
+    """A lyric nobody is named for, heard under a medium or closer shot with a performer in it: the performer is taken to be voicing it even when the shot's
+    own wording never says "sings" (a mother's hand on her son's cheek during her chorus). A wide or insert shot is not assumed to show a mouth."""
+    heard = sum(max(0.0, min(float(l.get("end") or l["start"]), shot["end"]) - max(float(l["start"]), shot["start"])) for l in lines)
+    framing = f"{shot.get('framing', '')} {shot.get('lens', '')}"
+    return heard >= 1.0 and bool(FRAMED.search(framing)) and not NOT_FRAMED.search(framing)
+
+
 def singing(d: str, shot: dict, plan: dict) -> dict | None:
     """If a performer sings in this shot, the lyric lines under it and who sings them."""
     song_map = _read(os.path.join(d, "songmap.json"), {}) or {}
@@ -1541,7 +1553,7 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
     if any(l.get("performer") for l in lines):
         return None   # someone off-screen is talking
     text = " ".join(str(shot.get(k, "")) for k in ("visual_prompt", "performance", "movement", "description")) + " ".join(shot.get("beats", []))
-    if not SING_WORDS.search(text):
+    if not SING_WORDS.search(text) and not _mouth_visible(shot, lines):
         return None
     lead = (plan.get("characters") or [{}])[0].get("name")
     singer = lead if lead in shot["performers"] else shot["performers"][0]

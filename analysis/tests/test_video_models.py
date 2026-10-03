@@ -306,3 +306,16 @@ def test_a_limit_a_provider_states_is_remembered_and_nothing_is_billed(tmp_path,
     assert next(i for i in m["inputs"] if i["name"] == "image_urls")["max_items"] == 1                 # the next request is right
     assert R.frames_only(m) and build(m, SHEETY)["image_urls"] == ["https://x/keyframe.png"]
     assert R.learned_limit("kie", "other/model", "image_urls") is None
+
+
+def test_a_sung_line_under_a_medium_shot_is_voiced_even_when_the_shot_never_says_sings(tmp_path):
+    line = [{"text": "Don't you forget!", "start": 4.4, "end": 6.0}]
+    d, shot = musical(tmp_path, ["Queen Bee places a gentle hand on Emmanuel's cheek."], line)
+    assert R.singing(d, {**shot, "framing": "Medium two-shot 50 mm"}, {"meta": {}})["lyrics"] == ["Don't you forget!"]
+    assert R.singing(d, {**shot, "framing": "Wide establishing shot"}, {"meta": {}}) is None            # no mouth is assumed in a wide shot
+    assert R.singing(d, {**shot, "framing": "Medium"}, {"meta": {}}) is not None
+    short = [{"text": "Oh", "start": 5.4, "end": 5.8}]
+    other = tmp_path.parent / (tmp_path.name + "_x")
+    other.mkdir()
+    d, shot = musical(other, ["She waits."], short)
+    assert R.singing(d, {**shot, "framing": "Medium"}, {"meta": {}}) is None                           # barely heard: not enough to ask for a mouth
