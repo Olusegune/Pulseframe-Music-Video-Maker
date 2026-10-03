@@ -76,7 +76,9 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [problems, setProblems] = useState<string[]>([]);
   const [sentRefs, setSentRefs] = useState<{ label: string; media: string }[]>([]);
   const [droppedRefs, setDroppedRefs] = useState<string[]>([]);
-  const lipProvider = keys.fal ? "fal" : "kie";
+  // the provider you have selected, else the one that made the take, else whichever of fal / Kie has a key
+  const lipProvider = (["fal", "kie"] as const).find((p) => p === provider && keys[p]) ?? (["fal", "kie"] as const).find((p) => p === lipFor?.provider && keys[p])
+    ?? (keys.fal ? "fal" : "kie");
   const lipsync = async () => {
     const src = lipFor!;
     setLipFor(null); setError("");

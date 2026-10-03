@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Lip-sync follows the provider you picked.** The lip-sync pass used fal whenever a fal key existed, even with Kie selected. It now uses the selected provider, then the one that made the take, then whichever has a key.
 - **Lip-sync button where you look.** **Lip-sync this take** now sits in the Takes panel beside **Use this take in the video**, acting on the take you are playing, instead of only inside Details and attempts.
 - **Take sound on now asks for the words, not a hum.** When you switch a take's sound on for a sung or spoken shot, the prompt asks the performer to clearly voice the words with the lips matching, instead of saying "this video has no sound" (which made the model hum). The recorded song still goes over the shot at export. Docs now explain why a prompt alone does not lip-sync and how to use **Lip-sync this take…**.
 
