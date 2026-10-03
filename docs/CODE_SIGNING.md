@@ -55,6 +55,17 @@ The build log shows `PULSEFRAME: signed <file> with …` for each file. Check th
 
 Without any of the variables, builds still work and print `left unsigned`, so development is never blocked.
 
+## Signing the installers GitHub builds
+
+Tagged releases are built by GitHub Actions (`.github/workflows/build.yml`). To sign the Windows installer there, add two repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+|---|---|
+| `WINDOWS_CERTIFICATE` | your `.pfx` certificate file, base64-encoded (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx'))`) |
+| `WINDOWS_CERTIFICATE_PASSWORD` | its password |
+
+When `WINDOWS_CERTIFICATE` exists, the build imports it, signs the installer and fails rather than release an unsigned one. Without it, nothing changes. Certificates that live on a hardware token or in a cloud HSM (most EV and many OV certificates) cannot be exported as a `.pfx`; for those, sign on your own PC as described above, or use Azure Trusted Signing.
+
 ## macOS (later)
 
 Tauri signs and notarizes Mac builds from environment variables on the Mac that builds them: `APPLE_SIGNING_IDENTITY` (a "Developer ID Application" certificate from an Apple Developer account, $99/year), plus `APPLE_ID`, `APPLE_PASSWORD` (an app-specific password) and `APPLE_TEAM_ID` for notarization. No changes to the project are needed.

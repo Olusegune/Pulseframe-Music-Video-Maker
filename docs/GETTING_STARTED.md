@@ -561,6 +561,10 @@ My Musical/
 
 ---
 
+## Updates
+
+**Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
+
 ## Keyboard shortcuts
 
 | Action | Shortcut |

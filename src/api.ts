@@ -186,6 +186,7 @@ export const api = {
   setChoreography: (dir: string, data: Partial<Choreography>) => invoke<Choreography>("onboarding", { action: "choreo_set", target: dir, data }),
   designChoreography: (dir: string, notes = "") => invoke<ChoreoPlan>("choreography", { dir, action: "design", notes }),
   clearChoreography: (dir: string) => invoke<Choreography>("choreography", { dir, action: "clear", notes: null }),
+  checkUpdate: () => invoke<UpdateInfo>("check_update"),
   docText: (path: string) => invoke<{ name: string; text: string; truncated: boolean }>("onboarding", { action: "doc_text", target: path }),
   choreographyStyles: () => invoke<{ styles: string[] }>("onboarding", { action: "styles" }),
   replaceSong: (dir: string, path: string) => invoke<{ song: string }>("replace_song", { dir, path }),
@@ -318,6 +319,7 @@ export type ProducerPlanView = { stage: "start" | "assets" | "shots" | "built"; 
   counts: { people: number; props: number; places: number; dancers: number; shots: number }; has_renders: boolean; supplied: string[];
   approved: string[]; moves: Record<string, PlanMoveView[]>;
   script: { name: string; characters: number; scenes: number; logline: string } | null };
+export type UpdateInfo = { status: "update" | "up_to_date" | "offline" | "unavailable"; current: string; latest: string | null; url: string; notes: string; published: string | null; prerelease: boolean };
 export type CameraGroup = "size" | "angle" | "movement" | "lens" | "lighting" | "focus" | "energy";
 export type CameraVocab = Record<CameraGroup, { label: string; terms: { id: string; label: string; video_only: boolean }[] }>;
 export type ShotCamera = { shot: string; picked: Partial<Record<CameraGroup, string>>; detected: Record<CameraGroup, string | null>;

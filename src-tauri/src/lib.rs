@@ -1350,6 +1350,13 @@ async fn songgen(app: AppHandle, action: String, data: Value) -> Result<Value, S
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "songgen", &args, &provider_env())).await.map_err(err)?
 }
 
+/// Is there a newer PULSEFRAME? (pulseframe_analysis.updates) One read-only request to the project's public release list; sends nothing about the user.
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Value, String> {
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.updates".into(), "check".into(), "--current".into(), env!("CARGO_PKG_VERSION").into()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "updates", &args, &[])).await.map_err(err)?
+}
+
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
 #[tauri::command]
 async fn diagnostics(app: AppHandle) -> Result<Value, String> {
@@ -1826,7 +1833,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

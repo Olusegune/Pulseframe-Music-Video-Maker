@@ -58,3 +58,14 @@ describe("welcome tour", () => {
     expect(tourSeen()).toBe(true);
   });
 });
+
+import { updateText } from "../Updates";
+describe("update messages", () => {
+  const base = { current: "1.10.0", latest: null, url: "u", notes: "", published: null, prerelease: false };
+  it("says what happened in plain words", () => {
+    expect(updateText({ ...base, status: "update", latest: "1.11.0" })).toMatchObject({ tone: "new", text: expect.stringContaining("1.11.0 is available") });
+    expect(updateText({ ...base, status: "up_to_date" })).toMatchObject({ tone: "ok", text: expect.stringContaining("latest version (1.10.0)") });
+    expect(updateText({ ...base, status: "offline" }).text).toMatch(/internet connection/);
+    expect(updateText({ ...base, status: "unavailable" }).text).toMatch(/releases page/);
+  });
+});

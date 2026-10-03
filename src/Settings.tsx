@@ -1,3 +1,4 @@
+import { UpdateRow } from "./Updates";
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Diagnosis, errorText, type Brain, type KeyStatus, type ProviderStatus } from "./api";
@@ -68,6 +69,7 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
         <ProviderOverview keys={status} />
         <Diagnostics keys={status} />
         <LocalModelsPanel />
+        <UpdateRow />
       </div>
     </div>
   );

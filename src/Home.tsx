@@ -8,6 +8,7 @@ import { Cta } from "./Dock";
 import { ProducerImport, isProducerPackage } from "./ProducerImport";
 import { SongMaker } from "./SongMaker";
 import { ask } from "./ask";
+import { UpdatePill } from "./Updates";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 
@@ -55,6 +56,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
       <div className="home-top">
         <div className="wordmark"><Mark size={24} /> PULSEFRAME</div>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <UpdatePill />
           <button className="btn ghost" onClick={onHelp} title="The user guide (F1)">Documentation</button>
           <button className="icon-btn" onClick={onSettings} title="Settings" aria-label="Settings"><Gear /></button>
         </div>
