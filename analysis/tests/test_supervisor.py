@@ -98,3 +98,36 @@ def test_reopen_undoes_a_decision(tmp_path):
     SV.decide(d, it["id"], "ignore")
     r = SV.decide(d, it["id"], "reopen")
     assert next(i for i in r["items"] if i["id"] == it["id"])["status"] == "open"
+
+
+# ---------------------------------------------------------------- stretches of the song no shot covers
+def _timed(tmp_path, spans, duration):
+    d = tmp_path / f"T{len(os.listdir(tmp_path))}"
+    d.mkdir()
+    shots = [{"id": f"S01-{i:02d}", "scene": 1, "start": a, "end": b, "beats": ["x"], "performers": []} for i, (a, b) in enumerate(spans, 1)]
+    (d / "production.json").write_text(json.dumps({"scenes": [{"number": 1, "shots": shots}]}))
+    (d / "project.json").write_text(json.dumps({"title": "T"}))
+    (d / "songmap.json").write_text(json.dumps({"duration": duration, "sections": [], "lyrics": []}))
+    (d / "jobs.json").write_text(json.dumps({"jobs": []}))
+    return str(d)
+
+
+def gaps(d):
+    return [(i["title"], i["shot"], i["actions"]) for i in SV.collect(d) if i["source"] == "timeline"]
+
+
+def test_a_black_intro_a_hole_in_the_middle_and_a_black_ending_are_all_reported(tmp_path):
+    g = gaps(_timed(tmp_path, [(4.5, 10.0), (10.0, 15.0), (20.0, 30.0)], 40.0))
+    assert [t for t, _, _ in g] == ["Black stretch in the film: 0:00.0 to 0:04.5", "Black stretch in the film: 0:15.0 to 0:20.0", "Black stretch in the film: 0:30.0 to 0:40.0"]
+    assert g[0][1] == "S01-01" and g[1][1] == "S01-02" and g[2][1] == "S01-03"                        # each points at the nearest shot
+    assert all(a == ["accept", "ignore"] for _, _, a in g)
+
+
+def test_a_fully_covered_song_and_tiny_gaps_are_not_reported(tmp_path):
+    assert gaps(_timed(tmp_path, [(0.0, 10.0), (10.0, 20.0), (20.0, 30.0)], 30.0)) == []
+    assert gaps(_timed(tmp_path, [(0.4, 10.0), (10.5, 20.0), (20.0, 29.4)], 30.0)) == []              # under a second is a cut, not a hole
+
+
+def test_overlapping_shots_do_not_hide_a_later_gap(tmp_path):
+    g = gaps(_timed(tmp_path, [(0.0, 12.0), (8.0, 10.0), (20.0, 30.0)], 30.0))
+    assert [t for t, _, _ in g] == ["Black stretch in the film: 0:12.0 to 0:20.0"]

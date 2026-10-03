@@ -21,3 +21,21 @@ def _replace_with_retry(src, dst, *a, **kw):
 
 if _os.name == "nt":
     _os.replace = _replace_with_retry
+
+
+def _friendly_crash(exc_type, exc, tb):
+    """Any engine command that dies on something unexpected reports ONE readable line the app can show, and keeps the full trace on stderr."""
+    import json as _json
+    import sys as _sys
+    import traceback as _tb
+    _tb.print_exception(exc_type, exc, tb)
+    try:
+        print(_json.dumps({"event": "error", "message": f"The engine hit an unexpected problem ({exc_type.__name__}: {str(exc)[:240]}). Nothing was lost; try again, and if it keeps happening, send me this line."}), flush=True)
+    except Exception:
+        pass
+    _sys.exit(1)
+
+
+import sys as _sys0  # noqa: E402
+if _sys0.excepthook is _sys0.__excepthook__:
+    _sys0.excepthook = _friendly_crash

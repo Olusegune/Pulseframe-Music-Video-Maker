@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **QA audit** (see `docs/QA_AUDIT_2026-10-04.md`): static scans, a crash test of every engine command, a check of every video model's request, interface checks and an integrity check of a real project. Fixes: the Supervisor now warns about stretches of the song no shot covers (the export shows black there); the treatment refuses to write an empty plan for a song with no sections; any unexpected engine crash is reported as one readable line; two interface flaws on the Continuity sheet and the lyrics step. 32 new tests cover the take reviewer, the three directions, the Director Command box, the timeline check and the whole Create from song path in one run.
+
 ## 1.11.2 (2026-10-04)
 
 - **Kling 3 Turbo (and other models) that take one picture no longer get several.** A picture list whose documentation says "URL of the image" (singular) or "up to N images" is now limited accordingly, so the video gets the keyframe only, not the keyframe plus the cast sheet. If a provider still says a field "supports at most N files", PULSEFRAME remembers that for the model, reports that nothing was charged, and sends the right number on **Send again**.

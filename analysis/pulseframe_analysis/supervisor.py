@@ -111,6 +111,25 @@ def collect(d: str) -> list[dict]:
                 (["recheck"] if latest.get("provider_job_id") else []) + (["ignore", "regenerate"] if latest["state"] == "failed" else ["ignore"]))
         if not take and (sh.get("visual_prompt") or sh.get("beats") or sh.get("description")):
             no_take.append(sid)
+    # 3b. stretches of the song no shot covers: the export fills them with black
+    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    if shots and sm.get("duration"):
+        def clock(t):
+            return f"{int(t // 60)}:{t % 60:04.1f}"
+        timeline = sorted(((float(x["start"]), float(x["end"]), x["id"]) for x in shots), key=lambda t: t[0])
+        cursor, prev_id = 0.0, timeline[0][2]
+        gaps = []
+        for st, en, sid in timeline:
+            if st - cursor >= 1.0:
+                gaps.append((cursor, st, prev_id if cursor > 0 else sid))
+            cursor, prev_id = max(cursor, en), sid
+        if float(sm["duration"]) - cursor >= 1.0:
+            gaps.append((cursor, float(sm["duration"]), prev_id))
+        for g0, g1, near in gaps:
+            add(near, "timeline", "minor", f"Black stretch in the film: {clock(g0)} to {clock(g1)}",
+                f"No shot covers {clock(g0)} to {clock(g1)} ({g1 - g0:.1f} s), so the export shows black there.",
+                "Add a shot for that part of the song, or let the neighbouring shot start earlier or end later (it then needs a new render to fill the time).",
+                "video", f"{g0:.2f}-{g1:.2f}", ["accept", "ignore"])
     # 4. continuity
     try:
         from . import continuity

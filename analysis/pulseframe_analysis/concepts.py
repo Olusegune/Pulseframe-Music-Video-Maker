@@ -201,6 +201,8 @@ def treatment(d: str, index: int, notes: str = "") -> dict:
     t = json.loads(resp.output_text)
     emit(event="progress", stage="planning shots on the beat")
     plan = build_plan(d, concept, t)
+    if not plan["scenes"]:
+        raise SystemExit("The song has no sections yet, so there is nothing to place the scenes on. Let PULSEFRAME listen to the song first.")
     _write(os.path.join(d, "production.json"), plan)
     _write(os.path.join(d, "treatment.json"), {"concept": concept, "treatment": t, "model": model, "notes": notes})
     return {"scenes": len(plan["scenes"]), "shots": sum(len(s["shots"]) for s in plan["scenes"]), "title": t["title"]}

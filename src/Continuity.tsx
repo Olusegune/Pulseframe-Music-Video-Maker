@@ -91,7 +91,7 @@ export function ContinuitySheet({ dir, onClose, onSelectShot }: { dir: string; o
                 <button className="link num" onClick={() => { onSelectShot(s.id); onClose(); }}>{s.id}</button>
                 <span className="dim">{s.framing.slice(0, 60)}{s.performers.length ? ` · ${s.performers.join(", ")}` : ""}</span>
                 <label className="cont-cont" title="This shot continues the previous one without a cut in time">
-                  <input type="checkbox" checked={s.continuous} onChange={(e) => api.continuity(dir, "shot", { shot: s.id, continuous: e.target.checked }).then(load).then(rules)} />
+                  <input type="checkbox" checked={s.continuous} onChange={(e) => api.continuity(dir, "shot", { shot: s.id, continuous: e.target.checked }).then(load).then(rules).catch(() => load())} />
                   Continuous</label>
                 {byShot(s.id).map((i, k) => <div key={k} className={`cont-issue ${i.severity}`}>
                   <b>{i.kind}</b>{i.source === "ai" && <span className="chip">AI</span>} {i.detail} <span className="dim">{i.fix}</span></div>)}

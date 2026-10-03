@@ -359,8 +359,7 @@ function LyricsStage({ dir, register, onError }: { dir: string; register: Regist
   useEffect(() => {
     api.loadProject(dir).then(async (p) => {
       if (p.project.lyrics) { try { const t = await api.readText(`${dir}/${p.project.lyrics}`); setText(t); saved.current = t; } catch { /* none */ } }
-      setLoaded(true);
-    });
+    }).catch(() => { /* an unreadable project opens with empty lyrics rather than a blank step */ }).finally(() => setLoaded(true));
   }, [dir]);
   const save = useCallback(async () => {
     if (text !== saved.current) { await api.writeProjectText(dir, "lyrics", text); saved.current = text; }
