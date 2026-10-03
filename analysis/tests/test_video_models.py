@@ -176,7 +176,7 @@ def test_a_line_the_character_calls_is_in_the_prompt_even_when_the_model_cannot_
     d, shot = musical(tmp_path, ["Queen Bee calls down from the staircase."], [{"text": "Children!", "start": 4.5, "end": 5.1}, {"text": "Come downstairs!", "start": 5.5, "end": 7.8}])
     m = SILENT()
     said = R._said_for(d, shot, {"meta": {}}, m)
-    assert said and said["performer"] == "Beatrice" and said["lyrics"] == ["Children!", "Come downstairs!"]
+    assert said and said["performer"] == "Beatrice" and said["lyrics"] == ["Children!"]            # the next line only just starts as this shot ends
     p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}}, m, SHEETY, said=said)["prompt"]
     assert "Beatrice voices these words" in p and "Children!" in p and "lips and jaw shape each word" in p
     assert "Other performers do not lip-sync" in p and "Performers do not lip-sync." not in p.replace("Other performers do not lip-sync.", "")
@@ -216,3 +216,30 @@ def test_the_bible_reaches_the_prompt_as_plain_visual_rules():
     shot = {"id": "S01-01", "start": 0, "end": 3, "beats": ["She rings the bell."], "performers": ["Beatrice"]}
     p = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}, "bible": {"world": flat}}, m, SHEETY)["prompt"]
     assert "World: A warm stylized 3D Afrobeat family satire" in p and "FAMILY CONSTITUTION" not in p and "##" not in p
+
+
+def test_a_line_that_barely_touches_a_shot_belongs_to_the_next_one(tmp_path):
+    d, shot = musical(tmp_path, ["Queen Bee calls down."], [{"text": "Children!", "start": 4.5, "end": 5.1}, {"text": "Come downstairs!", "start": 5.5, "end": 7.8}])
+    assert R.singing(d, shot, {"meta": {}})["lyrics"] == ["Children!"]                               # 0.16 s of a 2.3 s line is not this shot's
+    long = {"text": "A very long held line", "start": 3.0, "end": 9.0}
+    d, shot = musical(tmp_path, ["Queen Bee sings."], [long])
+    assert R.singing(d, shot, {"meta": {}})["lyrics"] == ["A very long held line"]                   # a line held across several shots is in each of them
+    assert R._belongs({"start": 5.5, "end": 7.8}, {"start": 4.5, "end": 5.7}) is False
+    assert R._belongs({"start": 5.2, "end": 5.4}, {"start": 4.5, "end": 5.7}) is True               # a short line fully inside it
+    assert R._belongs({"start": 5.5, "end": 5.9}, {"start": 4.5, "end": 5.7}) is True               # half of a short line is heard: still this shot's
+
+
+def test_the_recorded_voice_wording_says_speaks_for_a_call_and_sings_for_a_song(tmp_path):
+    with_audio = kie("bytedance/seedance-2", f("prompt", required=True), f("reference_audio_urls", "array", items="string", max_items=3), f("duration", "integer"))
+    sung = {"performer": "Beatrice", "lyrics": ["Children!"], "url": "https://x/a.mp3"}
+    called = dict(SHOT, beats=["Queen Bee calls down."], performers=["Beatrice"])
+    sings = dict(SHOT, beats=["Queen Bee sings the chorus."], performers=["Beatrice"])
+    p1 = R.compile_request(called, None, {"meta": {}}, {"look": {"style": "auto"}}, with_audio, SHEETY, sung=sung)["prompt"]
+    p2 = R.compile_request(sings, None, {"meta": {}}, {"look": {"style": "auto"}}, with_audio, SHEETY, sung=sung)["prompt"]
+    assert "Beatrice speaks along to" in p1 and "sings along" not in p1
+    assert "Beatrice sings along to" in p2
+
+
+def test_bible_lists_keep_their_own_punctuation():
+    out = R.bible_text("Queen leads gesture-driven dance; the Aunties support her. Palette: emerald for Queen; cream/brown Solomon; blue/navy Emmanuel.")
+    assert ";." not in out and "; the Aunties" in out and "emerald for Queen; cream/brown Solomon; blue/navy Emmanuel" in out

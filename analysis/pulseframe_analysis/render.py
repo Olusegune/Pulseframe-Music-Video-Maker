@@ -707,9 +707,9 @@ def bible_text(text) -> str:
         sections.append(re.sub(r"(?m)^\s*(?:#{1,6}|[-•])\s*", "", sec))
     t = " ".join(sections)
     t = re.sub(r"[*_`]{1,3}", "", t)
-    parts = re.split(r"(?<=[.;!?])\s+|\n+", t)
-    keep = [p.strip(" .") for p in parts if p.strip(" .") and not EDITOR_NOTE.search(p)]
-    return ". ".join(keep).strip()
+    parts = re.split(r"(?<=[.!?])\s+|\n+", t)                                  # whole sentences only: a ";" inside a list stays where it is
+    keep = [p.strip().rstrip(".").strip() for p in parts if p.strip(" .") and not EDITOR_NOTE.search(p)]
+    return ". ".join(k for k in keep if k).strip()
 
 
 def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, man: dict,
@@ -802,8 +802,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if lip:
         tag = "@Audio1" if man.get("ref_syntax") == "@Image{n}" else "the reference audio"
         lyric = " / ".join(sung.get("lyrics", []))
-        blocks.append((9, f"{sung['performer']} sings along to {tag}: \"{lyric}\". Mouth shapes, breaths and phrasing "
-                          f"follow the vocal exactly; the performance is felt, not mimed."))
+        verb = "speaks along to" if sung.get("spoken") or SPEAK_WORDS.search(" ".join(str(shot.get(k, "")) for k in ("beats", "performance", "movement"))) else "sings along to"
+        blocks.append((9, f"{sung['performer']} {verb} {tag}: \"{lyric}\". Mouth shapes, breaths and phrasing "
+                          f"follow the voice exactly; the performance is felt, not mimed."))
     if said and not lip and not (native and "audio" in roles):
         what = "speaks" if said.get("spoken") else "voices"
         lines = " / ".join(said.get("lyrics", []))
@@ -1483,11 +1484,23 @@ SING_WORDS = re.compile(r"\b(sing|sings|singing|sung|vocal|lip|mouths?|chorus|ve
                        r"proclaims?|exclaims?|cries|cry|commands?|orders?|declares?|demands?|project(?:s|ing)? (?:her|his|their) voice|mouth open)", re.I)
 
 
+SPEAK_WORDS = re.compile(r"\b(calls?|calling|says?|saying|shouts?|speaks?|speaking|announces?|proclaims?|exclaims?|declares?|demands?|orders?|commands?)\b", re.I)
+
+
+def _belongs(line: dict, shot: dict) -> bool:
+    """A lyric line is this shot's when a real part of it is heard under the shot: at least 0.3 s, or half of the line. A line that only starts in the
+    last fraction of a second belongs to the next shot (asking a 1-second shot to voice it as well would squeeze two lines into nothing)."""
+    start, end = float(line["start"]), float(line.get("end") or line["start"])
+    over = min(end, shot["end"]) - max(start, shot["start"])
+    return over >= 0.3 or over >= 0.5 * max(end - start, 0.01)
+
+
 def singing(d: str, shot: dict, plan: dict) -> dict | None:
     """If a performer sings in this shot, the lyric lines under it and who sings them."""
     song_map = _read(os.path.join(d, "songmap.json"), {}) or {}
     lines = [l for l in song_map.get("lyrics", []) if l.get("start") is not None
              and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]]
+    lines = [l for l in lines if _belongs(l, shot)]
     if not lines or not shot.get("performers"):
         return None
     spoken = [l for l in lines if l.get("performer") in shot["performers"]]
