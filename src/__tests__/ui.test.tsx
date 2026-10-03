@@ -93,3 +93,24 @@ describe("pictures used in a shot", () => {
     expect(renderToStaticMarkup(<ShotRefs dir="d" shot={shot} library={{ items: [], assign: { project: [], scenes: {}, shots: {} } } as any} thumbs={{}} want={() => {}} onChanged={() => {}} />)).toBe("");
   });
 });
+
+import { Takes } from "../Takes";
+describe("video takes", () => {
+  (globalThis as any).window = (globalThis as any).window ?? {};
+  const job = (id: string, created: number, extra = {}) => ({ id, created, model: "bytedance/seedance-1.5-pro", output: `generations/${id}.mp4`, state: "ready", kind: "video", cost: 14, cost_unit: "credits", ...extra }) as any;
+  const takes = [job("a", 1), job("b", 2), job("c", 3)];
+  it("shows the take that is in the video, marks it, and lists every take to choose from", () => {
+    const html = renderToStaticMarkup(<Takes dir="d" shotId="S01-01" takes={takes} approved="b" onUse={() => {}} />);
+    expect(html).toContain("3 finished"); expect(html).toContain("In the video"); expect(html).toContain("generations/b.mp4");
+    expect(html).toContain("This take is in the video and on the timeline."); expect(html).not.toContain("Use this take in the video");
+    expect((html.match(/role="option"/g) ?? []).length).toBe(3);
+  });
+  it("offers to use the newest take when none has been chosen yet", () => {
+    const html = renderToStaticMarkup(<Takes dir="d" shotId="S01-01" takes={takes} approved={null} onUse={() => {}} />);
+    expect(html).toContain("generations/c.mp4"); expect(html).toContain("Use this take in the video");
+  });
+  it("shows nothing when there is no finished take, and no strip for a single take", () => {
+    expect(renderToStaticMarkup(<Takes dir="d" shotId="S" takes={[]} approved={null} onUse={() => {}} />)).toBe("");
+    expect(renderToStaticMarkup(<Takes dir="d" shotId="S" takes={[takes[0]]} approved={null} onUse={() => {}} />)).not.toContain('role="listbox"');
+  });
+});

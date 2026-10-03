@@ -120,7 +120,7 @@ Tips: one character per image (face and full body, plain background); **no text,
 The recommended loop for each shot:
 
 1. **Keyframe first.** Select a shot, open the **Keyframe** tab and click the amber **Make keyframe** button (the price is on it). You get a still of the shot in a few seconds for a few cents. Choose **Another** if it's not right. If something is wrong (a floating hand, an extra finger, the wrong outfit), type it into **See something wrong?** under the picture (or tap a quick fix, or open the picture and press **Fix something…**) and press **Fix and remake**: the next keyframe is told to correct it. **What the model is told** shows the exact prompt and the pictures it is shown, so you can see why something happened. When it is right, click **Use this keyframe**, then **Next: render the video**.
-2. **Render the video.** In the **Video** tab click **Render video**. The confirmation shows the estimated price. The video starts from your approved keyframe, so characters and composition stay consistent.
+2. **Render the video.** In the **Video** tab click **Render video**. The confirmation shows the estimated price. The video starts from your approved keyframe, so characters and composition stay consistent. Every finished take appears under **Takes** at the top of the tab: play any of them, and press **Use this take in the video** to choose the one that goes on the timeline. Failed attempts are folded into **Details and attempts**; **Dismiss all failed attempts** clears them.
 3. **Lip-sync (for singing close-ups).** On a finished take, click **Lip-sync this take…** to re-sync the mouth to the isolated vocal.
 
 To render many shots at once, use **Render N shots** in the top bar (price shown before anything is sent).

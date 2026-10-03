@@ -464,7 +464,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                        video: (go) => <>
                          <RenderPanel dir={project.dir} shot={s} jobs={jobs.filter((j) => j.plan === planName)}
                                       director={director} keys={keys} onQueued={mergeJobs} onSettings={onSettings} frame={frame.aspect_ratio} quality={frame.quality}
-                                      onBack={() => go("keyframe")} lookId={look.style} keyframeKey={kfRef} />
+                                      onBack={() => go("keyframe")} lookId={look.style} keyframeKey={kfRef}
+                                      approvedTake={boardShot.get(s.id)?.approved ?? null} onTakeChosen={mediaChanged} />
                          <UpgradePanel dir={project.dir} shot={boardShot.get(s.id)} open={rerender === s.id} onDone={() => { setRerender(null); mediaChanged(); }} />
                        </>,
                        media: <OwnMediaPanel dir={project.dir} shot={boardShot.get(s.id)} onChanged={mediaChanged} />,

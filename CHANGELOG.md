@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.11.1 (2026-10-04)
 
+- **Choose between video takes.** The Video tab now has a **Takes** picker like the one for keyframes: every finished take is a thumbnail you can play, the one in the video is marked, and **Use this take in the video** puts the one you choose on the timeline. Failed attempts are folded into "Details and attempts" with **Dismiss all failed attempts**, so old error messages no longer crowd the tab.
 - **Video models that failed or showed the character sheet, fixed.** Found in a real project: (1) *Seedance 1.5 Pro* and other models whose picture field means first/last frame were sent the cast sheet as the second picture, so the video ended on the sheet; now only the approved keyframe (and a chosen end frame) go there, and single-picture models such as Kling 2.6, Wan 2.6 and Happy Horse get the keyframe, not the first reference. (2) *Happy Horse* refused every request because Kie's documentation spells its field with a trailing space; names are now cleaned. (3) *Grok Imagine* failed with "text length cannot exceed the maximum": limits written only in a model's description (5,000 characters; 6 to 30 seconds) are now read and respected. (4) The whole *Seedance 2* family (Fast, Mini, 2.5) now follows the rule that a first frame cannot be combined with reference pictures, videos or audio; any other model that says so in its documentation is handled too.
 - **A request Kie refuses is now reported as "nothing was charged"** instead of "Check needed".
 - **Kie's video list no longer includes tools that are not video generators** (upscale, extend, edit, motion control, avatar and identification tools): 61 generators instead of 83.

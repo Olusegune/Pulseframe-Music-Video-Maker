@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Takes } from "./Takes";
 import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type Job, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
@@ -47,9 +48,10 @@ export const defaultProvider = (keys: KeyStatus) => (keys.fal ? "fal" : keys.kie
 
 // ---------------------------------------------------------------- inspector panel
 
-export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSettings, lookId, keyframeKey, frame = "16:9", quality = "standard", onBack }: {
+export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSettings, lookId, keyframeKey, frame = "16:9", quality = "standard", onBack, approvedTake = null, onTakeChosen }: {
   dir: string; shot: Shot; jobs: Job[]; director: boolean; keys: KeyStatus;
   onQueued: (jobs: Job[]) => void; onSettings: () => void; lookId: string; keyframeKey?: string | null; frame?: string; quality?: string; onBack?: () => void;
+  approvedTake?: string | null; onTakeChosen?: () => void;
 }) {
   const [provider, setProvider] = useState(defaultProvider(keys));
   const [model, setModel] = useState(AUTO_MODEL[defaultProvider(keys)]);
@@ -168,7 +170,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
       )}
 
       {renderedOnce && <p className="dim" style={{ fontSize: 12 }}>
-        A new render is added as another version. The version in the video stays until you choose the new one (double-click the shot on the timeline).</p>}
+        A new render is added as another version. The take in the video stays until you choose another in Takes above (press “Use this take in the video”).</p>}
       {problems.length > 0 && <div className="problems" role="alert">
         <b>This model can't render this shot yet</b>
         <ul>{problems.map((p) => <li key={p}>{p.split(":")[0]}</li>)}</ul>
@@ -186,7 +188,14 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         </DockBar>
       </DockSlot>
 
+      <Takes dir={dir} shotId={shot.id} takes={history.filter((j) => j.state === "ready" && j.output)} approved={approvedTake} onUse={() => onTakeChosen?.()} />
+
       {history.length > 0 && (
+        <details className="attempts" open={history.some((j) => j.state !== "ready")}>
+        <summary>{history.some((j) => j.state !== "ready") ? `Details and attempts (${history.length})` : `Details of each take (${history.length})`}</summary>
+        {history.filter((j) => j.state === "failed" || j.state === "uncertain").length > 1 && (
+          <div className="attempts-bar"><button className="btn ghost small" onClick={async () => { for (const j of history.filter((x) => x.state === "failed" || x.state === "uncertain")) await resolve(j, "dismiss"); }}>
+            Dismiss all {history.filter((j) => j.state === "failed" || j.state === "uncertain").length} failed attempts</button></div>)}
         <div className="takes">
           {history.map((j) => (
             <div key={j.id} className="take">
@@ -219,6 +228,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
             </div>
           ))}
         </div>
+        </details>
       )}
 
       {lipFor && <ConfirmRender count={1} seconds={0} provider={lipProvider} kind="lipsync"
