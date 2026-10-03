@@ -2130,8 +2130,32 @@ def _fal_price(model: str) -> dict | None:
     return price
 
 
+def token_unit(unit: str) -> int | None:
+    """How many tokens one unit of a token-priced model is: "1m tokens" / "1M_tokens" / "million tokens" -> 1,000,000; "1k tokens" / "1000 tokens" -> 1,000;
+    "token" -> 1. None when it can't be told (the price is then not guessed)."""
+    u = str(unit or "").lower()
+    m = re.search(r"(\d[\d,]*)\s*([km])?[\s_-]*(?:tokens?|toks?)\b", u)
+    if m:
+        return int(m.group(1).replace(",", "")) * {"k": 1_000, "m": 1_000_000, None: 1}[m.group(2)]
+    if "million" in u:
+        return 1_000_000
+    if "thousand" in u:
+        return 1_000
+    return 1 if re.search(r"\btokens?\b", u) else None
+
+
+MAX_SANE_REQUEST_USD = 100.0      # a single shot costing more than this is a mistake in the arithmetic, not a price
+
+
 def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dict:
     """Best-effort USD estimate for one request. Returns {'usd': float|None, 'basis': str}."""
+    e = _estimate_payload(provider, model, man, payload)
+    if e.get("usd") is not None and e["usd"] > MAX_SANE_REQUEST_USD:
+        return {"usd": None, "basis": "The price could not be worked out reliably for this model. Check fal.ai's price list before rendering."}
+    return e
+
+
+def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dict:
     if provider == "comfyui":
         return {"usd": 0.0, "basis": "Runs on your ComfyUI: no provider charge."}
     if provider == "openai":
@@ -2157,7 +2181,9 @@ def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dic
         ar = int(m.group(1)) / int(m.group(2)) if m else 16 / 9
         w_px, h_px = (h * ar, h) if ar >= 1 else (h, h / ar)
         tokens = w_px * h_px * 24 * secs / 1024
-        per = 1000 if "1000" in unit else 1_000_000 if "million" in unit.lower() else 1
+        per = token_unit(unit)
+        if not per:
+            return {"usd": None, "basis": f"Billed per {unit}."}
         return {"usd": round(tokens / per * unit_price, 3), "basis": f"≈{tokens / 1000:.0f}k tokens × ${unit_price}/{per:,} tokens"}
     if any(u in unit for u in ("video", "request", "generation", "image")):
         return {"usd": round(unit_price, 3), "basis": f"${unit_price} per {unit}"}

@@ -131,3 +131,24 @@ def test_a_model_not_on_the_list_is_still_caught_when_its_docs_say_the_first_fra
     out = R.exclusive_inputs("kie", "new/family-model", dict(p), m)
     assert out == {"prompt": "x", "first_frame_url": "k.png", "last_frame_url": "e.png"}       # references go; an end frame is left to the model
     assert R.exclusive_inputs("kie", "new/family-model", {"prompt": "x", "reference_image_urls": ["a.png"]}, m) == {"prompt": "x", "reference_image_urls": ["a.png"]}
+
+
+# ---------------------------------------------------------------- prices
+@pytest.mark.parametrize("unit,expected", [("1m tokens", 1_000_000), ("1M_tokens", 1_000_000), ("million tokens", 1_000_000), ("1k tokens", 1_000), ("1000 tokens", 1_000),
+                                           ("1,000 tokens", 1_000), ("token", 1), ("tokens", 1), ("seconds", None), ("", None)])
+def test_token_units_are_read_as_what_they_are(unit, expected):
+    assert R.token_unit(unit) == expected
+
+
+def test_a_per_million_token_price_is_cents_per_shot_not_thousands_of_dollars(monkeypatch):
+    """fal's Seedance 1.5 Pro showed $103,680 for a 4-second shot: 86,400 tokens priced as if each token cost the per-million price."""
+    m = R._finish("fal", "fal-ai/bytedance/seedance/v1.5/pro/image-to-video", "t", "image-to-video",
+                  [f("prompt", required=True), f("duration", "integer"), f("resolution", enum=["720p", "1080p"]), f("aspect_ratio", enum=["16:9"])])
+    monkeypatch.setattr(R, "_fal_price", lambda model: {"unit": "1m tokens", "unit_price": 1.2})
+    e = R.estimate_payload("fal", m["model"], m, {"duration": 4, "resolution": "720p", "aspect_ratio": "16:9"})
+    assert 0.05 < e["usd"] < 0.2, e
+    monkeypatch.setattr(R, "_fal_price", lambda model: {"unit": "weird unit", "unit_price": 9999.0})
+    assert R.estimate_payload("fal", m["model"], m, {"duration": 4})["usd"] is None             # an unknown unit is not guessed
+    monkeypatch.setattr(R, "_fal_price", lambda model: {"unit": "second", "unit_price": 500.0})
+    e = R.estimate_payload("fal", m["model"], m, {"duration": 4})
+    assert e["usd"] is None and "could not be worked out" in e["basis"]                           # an absurd total is never shown

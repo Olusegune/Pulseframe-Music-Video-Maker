@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed an absurd fal.ai price** (a 4-second Seedance 1.5 Pro shot showed "$103,680"): a price quoted per million tokens was being applied per token. Token units are now read properly, an unknown unit is no longer guessed, and an estimate over $100 for one shot is never shown (it says the price could not be worked out).
+
 ## 1.11.1 (2026-10-04)
 
 - **Choose between video takes.** The Video tab now has a **Takes** picker like the one for keyframes: every finished take is a thumbnail you can play, the one in the video is marked, and **Use this take in the video** puts the one you choose on the timeline. Failed attempts are folded into "Details and attempts" with **Dismiss all failed attempts**, so old error messages no longer crowd the tab.
