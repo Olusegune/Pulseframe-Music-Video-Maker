@@ -1,6 +1,6 @@
 # Create from song: the Producer, inside PULSEFRAME
 
-Status: Phases 1 and 2 built (3 Oct 2026). Phase 1: the plan engine (`producer_plan.py`), the four-step screen (`Produce.tsx`), and the hand-off to the importer. Phase 2: the Pictures step (`ProducePictures.tsx`, `refgen.cards/own`, redo with a note, owner sheets as references, dance sheets, spend limit, draft quality). Phases 3 and 4 below are not built yet.
+Status: Phases 1, 2, 3 and 4 built (3 Oct 2026; Phase 3: one-card revision, `.pfproducer` export, resume to the last step). Phase 1: the plan engine (`producer_plan.py`), the four-step screen (`Produce.tsx`), and the hand-off to the importer. Phase 2: the Pictures step (`ProducePictures.tsx`, `refgen.cards/own`, redo with a note, owner sheets as references, dance sheets, spend limit, draft quality). Phase 4: shot list review with per-section approval, shot editing and per-section movement.
 
 What Phase 1 learned from a real plugin package (the "I Am Your Mother" bundle): a package carries 8 characters, one outfit each, 21 props, 2 place variants, 4 choreography entries and 45 shots; each picture is a 1536x1024 sheet (a character sheet is four views plus six expressions on white; a choreography sheet is eight numbered pose panels with motion arrows); the continuity block also carries `world`, `always`, `palette` and `never_show`, which the importer now reads. Phase 2 (built) makes the choreography sheets and shows approved character sheets to the model for the other pictures.
 
@@ -63,8 +63,8 @@ ends where the Studio begins.
 |---|---|---|
 | 1 | Plan engine (song + lyrics + script → package manifest and written specs), direction and plan screens, hand-off to the importer | Proves the idea with little spend and no new image code |
 | 2 (built) | Picture stage as cards (approve, revise, regenerate, own picture), batch price and cap, choreography and environment sheets | Reuses the picture generator; adds the approval experience |
-| 3 | Save and resume, export as `.pfproducer`, per-card natural-language revision | Makes it comfortable for long productions |
-| 4 | Shot list review before generation, per-section choreography detail | Polish once the core is trusted |
+| 3 (built) | Save and resume, export as `.pfproducer`, per-card natural-language revision | Makes it comfortable for long productions |
+| 4 (built) | Shot list review before generation, per-section choreography detail | Polish once the core is trusted |
 
 ## Risks to be honest about
 

@@ -1271,7 +1271,7 @@ async fn overlays(app: AppHandle, dir: String, action: String, data: Value) -> R
 /// writes a Producer package and imports it with the same importer as a package from the plugin. Nothing here makes a picture or a video.
 #[tauri::command]
 async fn producer_plan(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 8] = ["get", "assets", "revise", "edit", "remove", "shots", "build", "reset"];
+    const ACTIONS: [&str; 11] = ["get", "assets", "revise", "edit", "remove", "shots", "build", "reset", "export", "edit_shot", "approve"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

@@ -13,6 +13,8 @@ import * as I from "./icons";
  * The approved still becomes the video's first frame or lead reference, which keeps characters and
  * composition consistent. The main action lives in the inspector's pinned bar, next to the choices that shape it.
  */
+const FIXES = ["No floating or disembodied hands", "Hands hold the prop naturally", "Correct number of fingers", "Keep the exact outfit", "No extra people", "No text or logos"];
+
 export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved, onJobs, onApproved, onSettings, aspect = "21 / 9", frame = "16:9", quality = "standard", onNext }: {
   dir: string; shot: Shot; plan: string; jobs: Job[]; keys: KeyStatus; director: boolean; aspect?: string; frame?: string; quality?: string;
   approved: string | null; onJobs: (j: Job[]) => void; onApproved: (ref: string | null) => void; onSettings: () => void; onNext?: () => void;
@@ -31,12 +33,16 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [auto, setAuto] = useState<Record<string, unknown>>({});
   const [pins, setPins] = useState<Record<string, unknown>>({});
+  const [fix, setFix] = useState("");
+  const [told, setTold] = useState("");
+  const [refs, setRefs] = useState<{ label: string; media: string }[]>([]);
+  const fixRef = useRef<HTMLDivElement>(null);
   const stills = jobs.filter((j) => j.shot_id === shot.id && j.kind === "image" && j.state !== "dismissed")
     .sort((a, b) => b.created - a.created);
   const busy = stills.some((j) => ACTIVE_STATES.includes(j.state));
   const [picked, setPicked] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState(false);
-  useEffect(() => { setPicked(null); setLightbox(false); setPins({}); }, [shot.id]);
+  useEffect(() => { setPicked(null); setLightbox(false); setPins({}); setFix(""); }, [shot.id]);
   // show the chosen version; otherwise the approved one; otherwise the newest finished
   const shownJob = stills.find((j) => j.id === picked)
     ?? stills.find((j) => j.output && `project:${j.output}` === approved)
@@ -52,15 +58,15 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   useEffect(() => {
     let live = true;
     api.renderPreview(dir, shot.id, provider, model, settled, "image")
-      .then((r) => { if (live) { setManifest(r.manifest); setAuto(r.payload); } })
-      .catch(() => { if (live) { setManifest(null); setAuto({}); } });
+      .then((r) => { if (live) { setManifest(r.manifest); setAuto(r.payload); setTold(String(r.payload[r.manifest.roles.prompt ?? "prompt"] ?? "")); setRefs(r.references ?? []); } })
+      .catch(() => { if (live) { setManifest(null); setAuto({}); setTold(""); setRefs([]); } });
     return () => { live = false; };
   }, [dir, shot.id, provider, model, settled, frame, quality]);
   const est = useEstimate(dir, [shot.id], provider, model, "image", [frame, quality]);
 
   const make = async () => {
     setConfirm(false); setError("");
-    try { onJobs(await api.queueRender(dir, [shot.id], provider, model, pins, [], "image")); } catch (e) { setError(errorText(e)); }
+    try { onJobs(await api.queueRender(dir, [shot.id], provider, model, pins, fix.trim() ? [fix.trim()] : [], "image")); setFix(""); } catch (e) { setError(errorText(e)); }
   };
   const approve = async (ref: string | null) => {
     try { await api.setKeyframe(dir, plan, shot.id, ref); onApproved(ref); } catch (e) { setError(errorText(e)); }
@@ -68,6 +74,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const hasKey = keys[provider as keyof KeyStatus];
   const shape = sentShape(manifest, { ...auto, ...pins });
   const price = priceLabel(est);
+  const again = fix.trim() ? "Fix and remake" : null;
   const modelName = manifest?.title ?? model.split("/").slice(-1)[0];
 
   return (
@@ -134,6 +141,23 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
       </div>
 
+      <div className="set-card kf-fix" ref={fixRef}>
+        <div className="set-title"><I.Wand size={14} /> See something wrong?</div>
+        <p className="dim kf-fix-hint">Say what to fix and the next keyframe is told to correct it. Writing is free; you see the price before anything is made.</p>
+        <textarea className="text-input" rows={2} maxLength={400} value={fix} onChange={(e) => setFix(e.target.value)} aria-label="What should be fixed in this keyframe"
+                  placeholder="e.g. the hand holds the staff properly, no floating hands" />
+        <div className="pr-ideas">{FIXES.map((t) => <button key={t} className="pr-idea" onClick={() => setFix((f) => (f.includes(t) ? f : (f.trim() ? `${f.trim().replace(/[.,]$/, "")}. ` : "") + t))}>{t}</button>)}</div>
+        {fix.trim() && <p className="dim kf-fix-hint">Added to the prompt as: “Corrections from review: {fix.trim().replace(/\.$/, "")}.”</p>}
+      </div>
+      {told && (
+        <details className="set-card kf-prompt">
+          <summary><I.Doc size={14} /> What the model is told</summary>
+          <pre className="kf-pre">{told}</pre>
+          {refs.length > 0 && <><p className="dim kf-fix-hint">Pictures it is shown for consistency:</p>
+            <ul className="kf-refs">{refs.map((r, i) => <li key={i}>{r.label}</li>)}</ul></>}
+          <p className="dim kf-fix-hint">This is built from the shot, the Production Bible, the library and the camera &amp; lighting choices. To change the shot's wording, edit the shot's details above; to steer this remake, use the box above.</p>
+        </details>
+      )}
       {error && <div className="error-text">{error}</div>}
       <DockSlot tab="keyframe">
         <DockBar chips={<>
@@ -144,11 +168,11 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
             : busy ? <Cta busy onClick={() => {}} disabled>Making still…</Cta>
             : ready && !inUse ? <>
                 <Cta icon={<I.Check size={16} />} onClick={() => approve(shownRef)}>Use this keyframe</Cta>
-                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>Another</Cta></>
+                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>{again ?? "Another"}</Cta></>
             : inUse && onNext ? <>
                 <Cta icon={<I.Clapper size={16} />} onClick={onNext}>Next: render the video</Cta>
-                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>Another</Cta></>
-            : <Cta icon={<I.Sparkle size={16} />} price={price} onClick={() => setConfirm(true)}>{stills.length ? "Make another keyframe" : "Make keyframe"}</Cta>}
+                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>{again ?? "Another"}</Cta></>
+            : <Cta icon={<I.Sparkle size={16} />} price={price} onClick={() => setConfirm(true)}>{again ?? (stills.length ? "Make another keyframe" : "Make keyframe")}</Cta>}
         </DockBar>
       </DockSlot>
       {lightbox && shownJob?.output && (
@@ -158,6 +182,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
             <div className="wiz-row" style={{ justifyContent: "space-between", marginTop: 10 }}>
               <span className="num">{shot.id} · version {stills.length - stills.findIndex((j) => j.id === shownJob.id)} of {stills.length}</span>
               <div className="wiz-row">
+                <button className="btn" onClick={() => { setLightbox(false); setTimeout(() => fixRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); }}><I.Wand size={14} /> Fix something…</button>
                 {shownRef !== approved && <button className="btn primary" onClick={() => { approve(shownRef); setLightbox(false); }}>Use this keyframe</button>}
                 <button className="btn ghost" onClick={() => setLightbox(false)}>Close</button>
               </div>

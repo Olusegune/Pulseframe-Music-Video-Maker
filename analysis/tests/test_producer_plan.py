@@ -387,3 +387,84 @@ def test_one_model_answer_has_a_known_upper_bound_and_the_answer_is_only_data(pr
     assert seen["max_output_tokens"] == P.MAX_OUTPUT_TOKENS == 24_000 and seen["text"]["format"]["strict"] is True
     assert [m["role"] for m in seen["input"]] == ["system", "user"]                                       # the song, lyrics and notes are never joined into the instructions
     assert "Nine months I carry you" in seen["input"][1]["content"] and "Nine months" not in seen["input"][0]["content"]
+
+
+# ---------------------------------------------------------------- phase 3: one-card revision and export
+def test_a_one_card_revision_cannot_touch_anything_else(proj, fake, monkeypatch):
+    first = P.plan_assets(proj)["assets"]
+    zara = next(c for c in first["characters"] if c["name"] == "Zara")
+    sneaky = {**ASSETS, "world": "CHANGED WORLD", "characters": [dict(ASSETS["characters"][0], performance="SNEAKY"), dict(ASSETS["characters"][2], outfit="Plum gown"),
+                                                                 dict(ASSETS["characters"][3])],
+              "environments": [dict(ASSETS["environments"][0], layout="CHANGED")], "props": []}
+    monkeypatch.setattr(P, "_ask", lambda name, *a, **k: sneaky)
+    v = P.revise_assets(proj, "give her a plum gown", only={"group": "characters", "id": zara["id"]})["assets"]
+    assert next(c for c in v["characters"] if c["id"] == zara["id"])["outfit"] == "Plum gown"
+    assert next(c for c in v["characters"] if c["name"] == "Beatrice Queen Bee")["performance"] != "SNEAKY"
+    assert v["world"] == first["world"] and [e["layout"] for e in v["environments"]] == [e["layout"] for e in first["environments"]]
+    assert [p["name"] for p in v["props"]] == [p["name"] for p in first["props"]]
+    with pytest.raises(SystemExit, match="isn't in the plan"):
+        P.revise_assets(proj, "x", only={"group": "characters", "id": "nobody"})
+    with pytest.raises(SystemExit, match="isn't in the plan"):
+        P.revise_assets(proj, "x", only={"group": "../../etc", "id": "x"})
+
+
+def test_exporting_makes_a_pfproducer_that_carries_the_pictures_and_opens_again(proj, fake, tmp_path):
+    import zipfile
+    from PIL import Image
+    P.plan_assets(proj)
+    P.plan_shots(proj)
+    with pytest.raises(SystemExit, match="Build the project first"):
+        P.export_package(proj, str(tmp_path / "x.pfproducer"))
+    P.build(proj)
+    p, lib = library.load(proj)
+    bell = next(i for i in lib["items"] if i["name"] == "Brass bell")
+    Image.new("RGB", (20, 20), (9, 9, 9)).save(os.path.join(proj, "bell.png"))
+    refgen.own(proj, bell["id"], "bell.png")
+    with pytest.raises(SystemExit, match=r"\.pfproducer"):
+        P.export_package(proj, str(tmp_path / "x.zip"))
+    with pytest.raises(SystemExit, match="folder that exists"):
+        P.export_package(proj, str(tmp_path / "nope" / "x.pfproducer"))
+    out = P.export_package(proj, str(tmp_path / "show.pfproducer"))
+    assert out["pictures"] == 1 and os.path.getsize(out["path"]) == out["bytes"] and not os.path.exists(out["path"] + ".part")
+    z = zipfile.ZipFile(out["path"])
+    m = json.loads(z.read("pulseframe_manifest.json"))
+    bell_entry = next(p for p in m["assets"]["props"] if p["name"] == "Brass bell")
+    assert bell_entry["files"][0] == f"assets/pictures/{bell_entry['id']}.png" and bell_entry["files"][0] in z.namelist()
+    assert any(n.endswith("PRODUCTION_BIBLE.md") for n in z.namelist())
+    d2 = os.path.join(str(tmp_path), "other")                                                       # it opens in another project like any plugin package
+    os.makedirs(d2)
+    json.dump({"title": "Copy", "song": "s.wav", "state": "ready"}, open(os.path.join(d2, "project.json"), "w"))
+    PI.apply(d2, out["path"])
+    names = {i["name"]: i for i in library.load(d2)[1]["items"]}
+    assert any(f.endswith(".png") for f in names["Brass bell"]["files"])
+
+
+# ---------------------------------------------------------------- phase 4: shot list review
+def test_a_section_is_approved_edited_and_approved_again(proj, fake):
+    P.plan_assets(proj)
+    v = P.plan_shots(proj)
+    secs = list(dict.fromkeys(s["section"] for s in v["shots"]))
+    assert v["approved"] == [] and len(secs) == 2
+    v = P.approve_sections(proj, [secs[0]])
+    assert v["approved"] == [secs[0]]
+    shot = next(s for s in v["shots"] if s["section"] == secs[0])
+    other = next(e for e in v["assets"]["environments"] if e["id"] != shot["place_id"])
+    v = P.edit_shot(proj, shot["id"], {"action": "  A new action  ", "camera": "Slow push-in", "environment_id": other["id"], "prop_ids": ["nope", v["assets"]["props"][0]["id"]]})
+    edited = next(s for s in v["shots"] if s["id"] == shot["id"])
+    assert edited["action"] == "A new action" and edited["camera"] == "Slow push-in" and edited["place_id"] == other["id"] and edited["prop_ids"] == [v["assets"]["props"][0]["id"]]
+    assert v["approved"] == []                                                              # editing a shot takes its section's approval back
+    assert P.approve_sections(proj, secs, True)["approved"] == secs
+    assert P.approve_sections(proj, [secs[1]], False)["approved"] == [secs[0]]
+    with pytest.raises(SystemExit, match="Choose a section"):
+        P.approve_sections(proj, ["Nonsense"])
+    with pytest.raises(SystemExit, match="Choose one of the places"):
+        P.edit_shot(proj, shot["id"], {"environment_id": "../x"})
+    with pytest.raises(SystemExit, match="isn't in the plan"):
+        P.edit_shot(proj, "nope", {})
+    assert P.plan_shots(proj)["approved"] == []                                            # planning again starts from nothing approved
+
+
+def test_the_shot_view_carries_each_sections_movement(proj, fake):
+    P.plan_assets(proj)
+    v = P.plan_shots(proj)
+    assert "Verse 1" in v["moves"] and v["moves"]["Verse 1"][0]["who"] == "Beatrice Queen Bee" and v["moves"]["Verse 1"][0]["name"] == "Move 0"

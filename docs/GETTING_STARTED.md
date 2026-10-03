@@ -47,7 +47,7 @@ The first card on Home, **Create from song**, does what the PULSEFRAME Producer 
 1. **Start.** The usual setup steps (music, lyrics, script, pictures, choreography). On the last step choose **CREATE THE PRODUCTION**. (From **New Project** the same choice is the second button; and in the Studio, a project with no plan yet offers **Create the production** at the top.) PULSEFRAME listens to the song first, free and on this computer.
 2. **Direction.** Three different looks for the production, as cards. Pick one, or write your own notes. Choose the **cast size** (small 2 to 4 people, medium 4 to 7, large 7 to 12) and how much **dancing**.
 3. **Cast & world.** The Producer designs the people (what never changes about each, and one fixed outfit), the props, the places (with their fixed layout), the movement for dancers, and the world rules and palette. Anything you supplied a picture for is kept exactly as it is and marked **Your picture**. Edit any card by hand, remove what you don't want, or tell the Producer what to change in plain words: *make the mother more theatrical*, *use fewer locations*, *smaller cast*.
-4. **Shots.** A shot list laid on your song: each shot sits on the real lyric line it belongs to, using what PULSEFRAME heard (not a guess), with its action, framing, camera, light, people, props and place. It warns about shots that are too long or too short, and about any part of the song with no shots.
+4. **Shots.** A shot list laid on your song: each shot sits on the real lyric line it belongs to, using what PULSEFRAME heard (not a guess), with its action, framing, camera, light, people, props and place. It warns about shots that are too long or too short, and about any part of the song with no shots. Read each section against your song, press **Edit shot** to change anything, and **Approve section** (or **Approve all**). The movement for that section is shown beside its shots. **Build** waits until every section is approved.
 5. **Build.** Writes the plan as a Producer package and imports it with the same importer as a package from the plugin. It is free and quick.
 6. **Pictures.** Every character sheet, place, prop and dance sheet is a card. Tick what to make (people are made first, because props and dance sheets are then drawn next to the real person), see the price, and press **Make**. Each result waits for you: **Approve** it, **Change it…** in plain words (*older, warmer*), discard it, or **Use my own picture**. Then **Open in the Studio**.
 
@@ -61,6 +61,9 @@ Good to know:
 - **Nothing is replaced until you approve it.** A new picture waits on its card. Changing a picture shows the current one to the model so the design holds, and the old one stays until you approve the new one. Pictures you supplied are never remade.
 - **Dance sheets** (eight numbered poses with motion arrows) are made for each dancer and, once approved, join the project's choreography as direction for the video model.
 - *Make missing pictures* in the Library still works and shows the same pictures.
+- **Change one card.** In Cast & world, open **Edit** on a person, place or prop and use **Ask the Producer to change…**: only that card changes; every other card stays exactly as it was.
+- **Export.** **Export** (top right, once built) saves the production with all its pictures as a `.pfproducer` file. Open it later, or on another computer, with *Import production package* on Home.
+- **Come back any time.** Reopening the project returns you to the step you were on; pictures you approved stay approved.
 
 ---
 
@@ -83,6 +86,7 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 - **Viewer** (centre): the current shot at your project's frame, with the lyric as a subtitle. Rendered takes play in sync with the song.
 - **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
 - **Library** (left rail): your reference library. See *References* below.
+- **Golden Path strip** (under the title): Song, Plan, References, Keyframes, Video, Export, with how far along each is and which comes next. A **$** marks the steps that cost money (you always see the price first). Click a step to jump to it. The spend so far is on the right.
 - **Inspector** (right): what you selected. Nothing selected shows the project: tempo, sections, story, cast, **Frame & quality** and **Look**. A selected shot has four tabs with icons: **Shot** (its details, camera & lighting, acting, continuity), **Keyframe**, **Video** and **Media**. The last tab you used is remembered. The tab's main action (**Make keyframe**, **Use this keyframe**, **Next: render the video**, **Render video**) is a glowing amber button pinned to the bottom of the inspector, with its price, so it is always in reach however far you have scrolled. The shape (aspect), quality, length and resolution choices sit in the same tab right above it.
 - **Simple / Director Mode** (top): Simple shows only what you need. Director Mode reveals every control.
 
@@ -113,7 +117,7 @@ Tips: one character per image (face and full body, plain background); **no text,
 
 The recommended loop for each shot:
 
-1. **Keyframe first.** Select a shot, open the **Keyframe** tab and click the amber **Make keyframe** button (the price is on it). You get a still of the shot in a few seconds for a few cents. Choose **Another** if it's not right. When it is, click **Use this keyframe**, then **Next: render the video**.
+1. **Keyframe first.** Select a shot, open the **Keyframe** tab and click the amber **Make keyframe** button (the price is on it). You get a still of the shot in a few seconds for a few cents. Choose **Another** if it's not right. If something is wrong (a floating hand, an extra finger, the wrong outfit), type it into **See something wrong?** under the picture (or tap a quick fix, or open the picture and press **Fix something…**) and press **Fix and remake**: the next keyframe is told to correct it. **What the model is told** shows the exact prompt and the pictures it is shown, so you can see why something happened. When it is right, click **Use this keyframe**, then **Next: render the video**.
 2. **Render the video.** In the **Video** tab click **Render video**. The confirmation shows the estimated price. The video starts from your approved keyframe, so characters and composition stay consistent.
 3. **Lip-sync (for singing close-ups).** On a finished take, click **Lip-sync this take…** to re-sync the mouth to the isolated vocal.
 

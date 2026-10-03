@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { save } from "@tauri-apps/plugin-dialog";
 import { api, errorText, fmtTime, type Concept, type EngineEvent, type LoadedProject, type PlanCharacter, type PlanPlace, type PlanProp, type ProducerPlanView } from "./api";
 import { Cta, PanelHead, Pill } from "./Dock";
 import { lookName, useStyles } from "./Looks";
@@ -49,7 +50,12 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
     if (v.brief?.notes) setNotes((n) => n || v.brief.notes!);
   }, []);
   useEffect(() => {
-    api.producerPlan(dir, "get").then((v) => { apply(v); setStep(v.stage === "built" ? 4 : v.stage === "shots" ? 3 : v.stage === "assets" ? 2 : 1); }).catch((e) => setError(errorText(e)));
+    api.producerPlan(dir, "get").then((v) => {
+      apply(v);
+      const home = v.stage === "built" ? 4 : v.stage === "shots" ? 3 : v.stage === "assets" ? 2 : 1;
+      let last = 0; try { last = Number(localStorage.getItem(`pf-produce-step:${dir}`)) || 0; } catch { /* optional */ }
+      setStep(last >= 1 && last <= (v.stage === "built" ? 5 : home) ? last : home);   // back to the step you were on, never past what is done
+    }).catch((e) => setError(errorText(e)));
   }, [dir, apply]);
   useEffect(() => {
     const un = api.onEngine((e: EngineEvent) => { if ((e.task === "producer_plan" || e.task === "concepts") && e.stage) setBusy(String(e.stage).replace(/^./, (c) => c.toUpperCase()) + "…"); });
@@ -91,6 +97,31 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
     setError("");
     try { apply(await api.producerPlan(dir, "remove", { group, id })); } catch (e) { setError(errorText(e)); }
   };
+  useEffect(() => { try { localStorage.setItem(`pf-produce-step:${dir}`, String(step)); } catch { /* optional */ } }, [dir, step]);
+  const ask = (group: string, id: string, instruction: string) => run("Revising the card…", async () => {
+    if (!(await ready())) return;
+    apply(await api.producerPlan(dir, "revise", { instruction, only: { group, id } }));
+    setNote("Revised that card only. Everything else is as it was.");
+  });
+  const exportIt = async () => {
+    setError(""); setNote("");
+    try {
+      const dest = await save({ defaultPath: `${project.project.title.replace(/[^\w .-]+/g, "").trim() || "production"}.pfproducer`, filters: [{ name: "PULSEFRAME Producer package", extensions: ["pfproducer"] }] });
+      if (!dest) return;
+      setBusy("Saving the package…");
+      const r = await api.producerPlan<{ path: string; pictures: number; bytes: number }>(dir, "export", { dest });
+      setNote(`Saved ${r.path} (${(r.bytes / 1048576).toFixed(1)} MB, ${r.pictures} picture${r.pictures === 1 ? "" : "s"}). Open it from Home with Import production package.`);
+    } catch (e) { setError(errorText(e)); } finally { setBusy(""); }
+  };
+  const editShot = async (id: string, patch: Record<string, unknown>) => {
+    setError("");
+    try { apply(await api.producerPlan(dir, "edit_shot", { id, patch })); } catch (e) { setError(errorText(e)); }
+  };
+  const approveSections = async (sections: string[], on: boolean) => {
+    setError("");
+    try { apply(await api.producerPlan(dir, "approve", { sections, on })); } catch (e) { setError(errorText(e)); }
+  };
+  const allApproved = !!plan && plan.shots.length > 0 && new Set(plan.shots.map((x) => x.section)).size === plan.approved.length;
   const build = () => run("Building the project…", async () => {
     let force = false;
     if (plan?.has_renders) {
@@ -119,6 +150,7 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
               <span className="pr-step-ic">{(s.id === 2 && a) || (s.id === 4 && plan?.stage === "built") ? <I.Check size={14} /> : s.icon}</span><span>{s.label}</span>
             </button>))}
         </nav>
+        {plan?.stage === "built" && <button className="btn small" onClick={exportIt} disabled={!!busy} title="Save this production, with its pictures, as a .pfproducer file"><I.Upload size={13} /> Export</button>}
         <button className="link pr-skip" onClick={() => onStudio(false)} disabled={!!busy} title="Leave this and work in the Studio the usual way">Skip to the Studio</button>
       </header>
 
@@ -183,16 +215,16 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
             </div>
 
             <h3 className="pr-h"><I.User size={15} /> People <span className="dim">{a.characters.length}</span></h3>
-            <div className="pr-grid">{a.characters.map((c) => <PersonCard key={c.id} c={c} onEdit={(p) => edit("characters", c.id, p)} onRemove={() => remove("characters", c.id, c.name)}
+            <div className="pr-grid">{a.characters.map((c) => <PersonCard key={c.id} c={c} onEdit={(p) => edit("characters", c.id, p)} onAsk={(t) => ask("characters", c.id, t)} busy={!!busy} onRemove={() => remove("characters", c.id, c.name)}
                                                                          dancer={a.choreography.find((e) => e.character_id === c.id)?.moves.length ?? 0} />)}</div>
 
             <h3 className="pr-h"><I.Mountain size={15} /> Places <span className="dim">{a.environments.length}</span></h3>
             <div className="pr-grid">{a.environments.map((e) => <PlaceCard key={e.id} e={e} base={a.environments.find((x) => x.id === e.variant_of)?.name}
-                                                                      onEdit={(p) => edit("environments", e.id, p)} onRemove={() => remove("environments", e.id, e.name)} />)}</div>
+                                                                      onEdit={(p) => edit("environments", e.id, p)} onAsk={(t) => ask("environments", e.id, t)} busy={!!busy} onRemove={() => remove("environments", e.id, e.name)} />)}</div>
 
             <h3 className="pr-h"><I.Cube size={15} /> Props <span className="dim">{a.props.length}</span></h3>
             <div className="pr-grid">{a.props.map((p) => <PropCard key={p.id} p={p} owner={personName[p.owner]} people={a.characters}
-                                                                   onEdit={(x) => edit("props", p.id, x)} onRemove={() => remove("props", p.id, p.name)} />)}</div>
+                                                                   onEdit={(x) => edit("props", p.id, x)} onAsk={(t) => ask("props", p.id, t)} busy={!!busy} onRemove={() => remove("props", p.id, p.name)} />)}</div>
 
             {a.choreography.some((c) => c.moves.length) && <>
               <h3 className="pr-h"><I.Dance size={15} /> Movement</h3>
@@ -215,7 +247,7 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
                        hint="Each shot sits on the real lyric line it belongs to, using what PULSEFRAME heard in your song. You can adjust any shot in the Studio." />
             {stale && <div className="note warn"><I.Alert size={14} /> <span>The cast changed after these shots were planned. Plan the shots again so they match.</span></div>}
             {plan.warnings.map((w) => <div key={w} className="note warn"><I.Alert size={14} /> <span>{w}</span></div>)}
-            <ShotList plan={plan} />
+            <ShotList plan={plan} busy={!!busy} onEdit={editShot} onApprove={approveSections} />
           </section>
         )}
 
@@ -268,8 +300,8 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
           <Cta icon={<I.Film size={16} />} busy={!!busy} onClick={shots}>{plan?.shots.length ? "Plan the shots again" : "Plan the shots"}</Cta></>}
         {step === 3 && <>
           <button className="btn ghost" onClick={shots} disabled={!!busy}><I.Refresh size={14} /> Plan again</button>
-          <Cta icon={<I.Rocket size={16} />} busy={!!busy} disabled={stale} onClick={() => setStep(4)}>Next: build</Cta></>}
-        {step === 4 && !(plan?.stage === "built" && !stale) && <Cta icon={<I.Rocket size={16} />} busy={!!busy} disabled={stale || !plan?.shots.length} onClick={build}>Build the project</Cta>}
+          <Cta icon={<I.Rocket size={16} />} busy={!!busy} disabled={stale || !allApproved} title={allApproved ? undefined : "Approve every section first"} onClick={() => setStep(4)}>{allApproved ? "Next: build" : "Approve every section to continue"}</Cta></>}
+        {step === 4 && !(plan?.stage === "built" && !stale) && <Cta icon={<I.Rocket size={16} />} busy={!!busy} disabled={stale || !plan?.shots.length || !allApproved} onClick={build}>Build the project</Cta>}
         {step === 4 && plan?.stage === "built" && !stale && <span className="dim">Built {plan.built ? new Date(plan.built * 1000).toLocaleTimeString() : ""}</span>}
       </footer>
     </div>
@@ -282,7 +314,18 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <label className="pr-field"><span>{label}</span>{children}</label>;
 }
 
-function PersonCard({ c, dancer, onEdit, onRemove }: { c: PlanCharacter; dancer: number; onEdit: (p: Partial<PlanCharacter>) => void; onRemove: () => void }) {
+function AskCard({ name, onAsk, busy }: { name: string; onAsk: (t: string) => void; busy: boolean }) {
+  const [t, setT] = useState("");
+  const go = () => { if (t.trim() && !busy) { onAsk(t.trim()); setT(""); } };
+  return (
+    <div className="pr-ask">
+      <input className="text-input" value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(); }} aria-label={`Ask the Producer to change ${name}`}
+             placeholder={`Ask the Producer to change ${name}…`} />
+      <button className="btn small" onClick={go} disabled={busy || !t.trim()}><I.Wand size={13} /> Ask</button>
+    </div>);
+}
+
+function PersonCard({ c, dancer, onEdit, onAsk, busy, onRemove }: { c: PlanCharacter; dancer: number; onEdit: (p: Partial<PlanCharacter>) => void; onAsk: (t: string) => void; busy: boolean; onRemove: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={`pr-card ${open ? "open" : ""}`}>
@@ -299,6 +342,7 @@ function PersonCard({ c, dancer, onEdit, onRemove }: { c: PlanCharacter; dancer:
         <p className="pr-line"><I.Shirt size={13} /> {c.outfit}</p>
         {c.performance && <p className="pr-line"><I.Mask size={13} /> {c.performance}</p>}
       </> :<div className="pr-edit">
+        <AskCard name={c.name} onAsk={onAsk} busy={busy} />
         <Field label="Name"><input className="text-input" defaultValue={c.name} onBlur={(e) => e.target.value !== c.name && onEdit({ name: e.target.value })} /></Field>
         <Field label="Role"><input className="text-input" defaultValue={c.role} onBlur={(e) => e.target.value !== c.role && onEdit({ role: e.target.value })} /></Field>
         <Field label="Never changes (one per line)"><textarea className="text-input" rows={4} defaultValue={c.identity.join("\n")} onBlur={(e) => onEdit({ identity: e.target.value.split("\n") as never })} /></Field>
@@ -311,7 +355,7 @@ function PersonCard({ c, dancer, onEdit, onRemove }: { c: PlanCharacter; dancer:
   );
 }
 
-function PlaceCard({ e, base, onEdit, onRemove }: { e: PlanPlace; base?: string; onEdit: (p: Partial<PlanPlace>) => void; onRemove: () => void }) {
+function PlaceCard({ e, base, onEdit, onAsk, busy, onRemove }: { e: PlanPlace; base?: string; onEdit: (p: Partial<PlanPlace>) => void; onAsk: (t: string) => void; busy: boolean; onRemove: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={`pr-card ${open ? "open" : ""}`}>
@@ -320,6 +364,7 @@ function PlaceCard({ e, base, onEdit, onRemove }: { e: PlanPlace; base?: string;
         <div style={{ flex: 1 }} />{e.library_id && <Pill tone="ok" icon={<I.Check size={11} />}>Your picture</Pill>}
         <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Done" : "Edit"}</button></div>
       {!open ? <><p className="pr-line">{e.layout}</p><p className="pr-line dim"><I.Light size={13} /> {e.light}</p></> : <div className="pr-edit">
+        <AskCard name={e.name} onAsk={onAsk} busy={busy} />
         <Field label="Name"><input className="text-input" defaultValue={e.name} onBlur={(x) => x.target.value !== e.name && onEdit({ name: x.target.value })} /></Field>
         <Field label="What is where (never changes)"><textarea className="text-input" rows={4} defaultValue={e.layout} onBlur={(x) => x.target.value !== e.layout && onEdit({ layout: x.target.value })} /></Field>
         <Field label="Light and colour"><textarea className="text-input" rows={2} defaultValue={e.light} onBlur={(x) => x.target.value !== e.light && onEdit({ light: x.target.value })} /></Field>
@@ -328,7 +373,7 @@ function PlaceCard({ e, base, onEdit, onRemove }: { e: PlanPlace; base?: string;
   );
 }
 
-function PropCard({ p, owner, people, onEdit, onRemove }: { p: PlanProp; owner?: string; people: PlanCharacter[]; onEdit: (x: Partial<PlanProp>) => void; onRemove: () => void }) {
+function PropCard({ p, owner, people, onEdit, onAsk, busy, onRemove }: { p: PlanProp; owner?: string; people: PlanCharacter[]; onEdit: (x: Partial<PlanProp>) => void; onAsk: (t: string) => void; busy: boolean; onRemove: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={`pr-card ${open ? "open" : ""}`}>
@@ -337,6 +382,7 @@ function PropCard({ p, owner, people, onEdit, onRemove }: { p: PlanProp; owner?:
         <div style={{ flex: 1 }} />{p.library_id && <Pill tone="ok" icon={<I.Check size={11} />}>Your picture</Pill>}
         <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Done" : "Edit"}</button></div>
       {!open ? <p className="pr-line">{p.description}</p> : <div className="pr-edit">
+        <AskCard name={p.name} onAsk={onAsk} busy={busy} />
         <Field label="Name"><input className="text-input" defaultValue={p.name} onBlur={(x) => x.target.value !== p.name && onEdit({ name: x.target.value })} /></Field>
         <Field label="Size, material, colour"><textarea className="text-input" rows={2} defaultValue={p.description} onBlur={(x) => x.target.value !== p.description && onEdit({ description: x.target.value })} /></Field>
         <Field label="Whose it is"><select value={p.owner} onChange={(x) => onEdit({ owner: x.target.value })}><option value="">Nobody in particular</option>{people.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
@@ -361,7 +407,7 @@ function WorldCard({ a, onEdit }: { a: NonNullable<ProducerPlanView["assets"]>; 
   );
 }
 
-function ShotList({ plan }: { plan: ProducerPlanView }) {
+function ShotList({ plan, busy, onEdit, onApprove }: { plan: ProducerPlanView; busy: boolean; onEdit: (id: string, patch: Record<string, unknown>) => void; onApprove: (sections: string[], on: boolean) => void }) {
   const groups = useMemo(() => {
     const out: { name: string; shots: typeof plan.shots }[] = [];
     for (const s of plan.shots) {
@@ -370,22 +416,64 @@ function ShotList({ plan }: { plan: ProducerPlanView }) {
     }
     return out;
   }, [plan]);
+  const done = groups.filter((g) => plan.approved.includes(g.name)).length;
+  const firstOpen = groups.findIndex((g) => !plan.approved.includes(g.name));
   return (
     <div className="pr-shots">
-      {groups.map((g, i) => (
-        <details key={`${g.name}${i}`} className="pr-sec-group" open={i < 2}>
-          <summary><b>{g.name}</b><span className="dim num">{fmtTime(g.shots[0].start).slice(0, -3)} to {fmtTime(g.shots[g.shots.length - 1].end).slice(0, -3)}</span><span className="dim">{g.shots.length} shot{g.shots.length === 1 ? "" : "s"}</span></summary>
-          <ul className="pr-shotlist">{g.shots.map((s) => (
-            <li key={s.id}>
-              <span className="pr-time num">{fmtTime(s.start).slice(0, -3)}</span>
-              <div className="pr-shot">
-                {s.cue && <span className="lyric-q">{s.cue}</span>}
-                <p>{s.action}</p>
-                <div className="pr-tags"><Pill icon={<I.Camera size={11} />}>{[s.framing, s.camera].filter(Boolean).join(" · ")}</Pill><Pill icon={<I.Mountain size={11} />}>{s.place}</Pill>
-                  {s.people.map((p) => <Pill key={p} icon={<I.User size={11} />}>{p}</Pill>)}{s.props.map((p) => <Pill key={p} icon={<I.Cube size={11} />}>{p}</Pill>)}</div>
-              </div>
-            </li>))}</ul>
-        </details>))}
+      <div className="pr-approve-bar">
+        <div><b>{done} of {groups.length} sections approved</b><span className="dim"> Read each section against your song, fix any shot, then approve it. Building needs every section approved.</span></div>
+        <div className="pr-approve-meter" aria-hidden><i style={{ width: `${groups.length ? (done / groups.length) * 100 : 0}%` }} /></div>
+        <button className="btn" disabled={busy || done === groups.length} onClick={() => onApprove(groups.map((g) => g.name), true)}><I.Check size={14} /> Approve all</button>
+      </div>
+      {groups.map((g, i) => {
+        const ok = plan.approved.includes(g.name);
+        const moves = plan.moves?.[g.name] ?? [];
+        return (
+          <details key={`${g.name}${i}`} className={`pr-sec-group ${ok ? "ok" : ""}`} open={i === firstOpen || (firstOpen < 0 && i === 0)}>
+            <summary>
+              <span className={`pr-sec-state ${ok ? "ok" : ""}`}>{ok ? <I.Check size={13} /> : <span>{i + 1}</span>}</span>
+              <b>{g.name}</b><span className="dim num">{fmtTime(g.shots[0].start).slice(0, -3)} to {fmtTime(g.shots[g.shots.length - 1].end).slice(0, -3)}</span>
+              <span className="dim">{g.shots.length} shot{g.shots.length === 1 ? "" : "s"}</span>
+              <span style={{ flex: 1 }} />
+              <button className={`btn small ${ok ? "" : "primary"}`} disabled={busy} onClick={(e) => { e.preventDefault(); onApprove([g.name], !ok); }}>{ok ? "Approved · undo" : "Approve section"}</button>
+            </summary>
+            {moves.length > 0 && (
+              <details className="pr-moves-box"><summary><I.Dance size={14} /> Movement in this section <span className="dim">{moves.length} move{moves.length === 1 ? "" : "s"}</span></summary>
+                <ul>{moves.map((m, k) => <li key={k}><b>{m.who}</b>: {m.name}. <span className="dim">{[m.action, m.footwork && `feet: ${m.footwork}`, m.arms && `arms: ${m.arms}`].filter(Boolean).join(" · ")}</span></li>)}</ul>
+                <p className="dim">To change the movement, tell the Producer on the Cast &amp; world step.</p></details>)}
+            <ul className="pr-shotlist">{g.shots.map((s) => <ShotRow key={s.id} s={s} plan={plan} busy={busy} onEdit={(p) => onEdit(s.id, p)} />)}</ul>
+          </details>);
+      })}
     </div>
+  );
+}
+
+function ShotRow({ s, plan, busy, onEdit }: { s: ProducerPlanView["shots"][number]; plan: ProducerPlanView; busy: boolean; onEdit: (p: Record<string, unknown>) => void }) {
+  const [open, setOpen] = useState(false);
+  const a = plan.assets!;
+  const toggle = (key: "people_ids" | "prop_ids", id: string) => { const cur = s[key]; onEdit({ [key === "people_ids" ? "character_ids" : "prop_ids"]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] }); };
+  const text = (k: "action" | "performance" | "framing" | "camera" | "lighting", label: string, rows = 0) => (
+    <Field label={label}>{rows ? <textarea className="text-input" rows={rows} defaultValue={s[k]} onBlur={(e) => e.target.value !== s[k] && onEdit({ [k]: e.target.value })} />
+      : <input className="text-input" defaultValue={s[k]} onBlur={(e) => e.target.value !== s[k] && onEdit({ [k]: e.target.value })} />}</Field>);
+  return (
+    <li>
+      <span className="pr-time num">{fmtTime(s.start).slice(0, -3)}</span>
+      <div className="pr-shot">
+        {s.cue && <span className="lyric-q">{s.cue}</span>}
+        <p>{s.action}</p>
+        <div className="pr-tags"><Pill icon={<I.Camera size={11} />}>{[s.framing, s.camera].filter(Boolean).join(" · ")}</Pill><Pill icon={<I.Mountain size={11} />}>{s.place}</Pill>
+          {s.people.map((p) => <Pill key={p} icon={<I.User size={11} />}>{p}</Pill>)}{s.props.map((p) => <Pill key={p} icon={<I.Cube size={11} />}>{p}</Pill>)}
+          <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Done" : "Edit shot"}</button></div>
+        {open && <div className="pr-edit pr-shot-edit">
+          {text("action", "What the camera sees", 2)}{text("performance", "How the people act", 2)}
+          <div className="pr-two">{text("framing", "Shot size and lens")}{text("camera", "Camera movement")}</div>
+          {text("lighting", "Light")}
+          <Field label="Where"><select value={s.place_id} onChange={(e) => onEdit({ environment_id: e.target.value })} disabled={busy}>{a.environments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+          <Field label="Who is in it"><div className="pr-chips">{a.characters.map((c) => <button key={c.id} className={`pr-idea ${s.people_ids.includes(c.id) ? "on" : ""}`} onClick={() => toggle("people_ids", c.id)}>{c.name}</button>)}</div></Field>
+          <Field label="Props"><div className="pr-chips">{a.props.map((c) => <button key={c.id} className={`pr-idea ${s.prop_ids.includes(c.id) ? "on" : ""}`} onClick={() => toggle("prop_ids", c.id)}>{c.name}</button>)}</div></Field>
+          <p className="dim">Camera and lighting can also be chosen by name for each shot in the Studio once the project is built.</p>
+        </div>}
+      </div>
+    </li>
   );
 }

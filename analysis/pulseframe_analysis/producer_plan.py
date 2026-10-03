@@ -74,7 +74,7 @@ def load(d: str) -> dict:
     p = _read(_plan_path(d), {}) or {}
     return {"stage": p.get("stage", "start"), "brief": p.get("brief") or {}, "assets": p.get("assets"), "shots": p.get("shots") or [],
             "warnings": p.get("warnings") or [], "shots_stale": bool(p.get("shots_stale")), "built": p.get("built"), "model": p.get("model"),
-            "history": p.get("history") or [], "report": p.get("report")}
+            "history": p.get("history") or [], "report": p.get("report"), "approved": [x for x in p.get("approved") or [] if isinstance(x, str)]}
 
 
 def save(d: str, plan: dict) -> None:
@@ -410,14 +410,40 @@ def plan_assets(d: str, index: int | None = None, notes: str = "", cast: str = "
     return view(d)
 
 
-def revise_assets(d: str, instruction: str) -> dict:
-    """Change the cast, props, places or movement with a plain-language note ("make Queen Bee more theatrical", "fewer locations")."""
+def _keep_others(cur: dict, new: dict, group: str, aid: str) -> dict:
+    """The revised design with every card except one put back exactly as it was: a one-card change cannot touch anything else, whatever the model returned."""
+    import copy
+    target = next((x for x in new[group] if x["id"] == aid), None)
+    if target is None:
+        raise SystemExit("That change would have removed the card, so nothing was changed. Use Remove if you want it gone.")
+    old = next(x for x in cur[group] if x["id"] == aid)
+    if old.get("library_id"):
+        target["library_id"] = old["library_id"]
+    out = copy.deepcopy(cur)
+    out[group] = [target if x["id"] == aid else x for x in cur[group]]
+    if group == "characters":
+        mine = [e for e in new["choreography"] if e["character_id"] == aid]
+        if mine:
+            out["choreography"] = [e for e in cur["choreography"] if e["character_id"] != aid] + mine
+    return out
+
+
+def revise_assets(d: str, instruction: str, only: dict | None = None) -> dict:
+    """Change the cast, props, places or movement with a plain-language note ("make Queen Bee more theatrical", "fewer locations").
+    With `only` ({group, id}) the note is about one card, and every other card is kept exactly as it was."""
     plan = load(d)
     if not plan["assets"]:
         raise SystemExit("Design the cast first.")
     note = _s(instruction, 1500)
     if not note:
         raise SystemExit("Say what you'd like to change.")
+    target = None
+    if only:
+        g, aid = only.get("group"), only.get("id")
+        target = next((x for x in plan["assets"].get(g, []) if g in GROUPS and x["id"] == aid), None)
+        if not target:
+            raise SystemExit("That card isn't in the plan any more.")
+        note = f"Change ONLY {target['name']} ({g.rstrip('s')}). Leave every other person, prop, place, the world and everyone else's movement exactly as they are. {note}"
     b = brief(d)
     emit(event="progress", stage="revising the plan")
     cur = plan["assets"]
@@ -428,6 +454,8 @@ def revise_assets(d: str, instruction: str) -> dict:
     new = normalize_assets(raw, b, previous=cur)
     if not new["characters"]:
         raise SystemExit("That change would have removed the whole cast, so nothing was changed.")
+    if only:
+        new = _keep_others(cur, new, only["group"], only["id"])
     plan["assets"] = new
     if plan["shots"]:
         plan["shots_stale"] = True
@@ -435,6 +463,119 @@ def revise_assets(d: str, instruction: str) -> dict:
     plan["history"] = (plan.get("history") or [])[-20:] + [{"at": int(time.time()), "what": f"revised: {note[:120]}"}]
     save(d, plan)
     return view(d)
+
+
+SHOT_TEXT = {"action": 500, "performance": 500, "framing": 100, "camera": 100, "lighting": 200}
+
+
+def edit_shot(d: str, shot_id: str, patch: dict) -> dict:
+    """Change one planned shot by hand (no model call): what happens, framing, camera, light, who is in it, where, which props. Its section
+    must be approved again afterwards."""
+    plan = load(d)
+    a = plan["assets"] or {}
+    shot = next((x for x in plan["shots"] if x["id"] == shot_id), None)
+    if not shot:
+        raise SystemExit("That shot isn't in the plan any more.")
+    for k, n in SHOT_TEXT.items():
+        if k in patch:
+            shot[k] = _s(patch[k], n)
+    if "environment_id" in patch:
+        if patch["environment_id"] not in {e["id"] for e in a.get("environments", [])}:
+            raise SystemExit("Choose one of the places in the plan.")
+        shot["environment_id"] = patch["environment_id"]
+    for key, group in (("character_ids", "characters"), ("prop_ids", "props")):
+        if key in patch:
+            ok = {x["id"] for x in a.get(group, [])}
+            ids = [i for i in dict.fromkeys(patch[key] if isinstance(patch[key], list) else []) if i in ok]
+            if key == "character_ids" and not ids and shot["character_ids"]:
+                raise SystemExit("A shot needs at least one person, or remove the shot's people only by choosing someone else.")
+            shot[key] = ids
+    plan["approved"] = [x for x in plan["approved"] if x != shot["song_section"]]
+    plan["built"] = None if plan["stage"] == "built" else plan["built"]
+    save(d, plan)
+    return view(d)
+
+
+def approve_sections(d: str, sections: list, on: bool = True) -> dict:
+    """Approve (or take back the approval of) whole sections of the shot list. Building needs every section approved."""
+    plan = load(d)
+    names = list(dict.fromkeys(x["song_section"] for x in plan["shots"]))
+    chosen = [x for x in sections if x in names]
+    if not chosen:
+        raise SystemExit("Choose a section from the shot list.")
+    cur = [x for x in plan["approved"] if x in names]
+    plan["approved"] = [x for x in names if (x in cur or x in chosen)] if on else [x for x in cur if x not in chosen]
+    save(d, plan)
+    return view(d)
+
+
+def export_package(d: str, dest: str) -> dict:
+    """Save the production as a .pfproducer file: the package this project was built from, plus every picture it has now (yours and the ones made here),
+    so it opens in PULSEFRAME like a package from the Producer plugin, on this computer or another."""
+    import zipfile
+    from . import library, refgen
+    from .render import Store
+    plan = load(d)
+    if plan.get("stage") != "built":
+        raise SystemExit("Build the project first.")
+    dest = os.path.abspath(str(dest or ""))
+    if not dest.lower().endswith(".pfproducer") or not os.path.isdir(os.path.dirname(dest)):
+        raise SystemExit("Choose a file name that ends in .pfproducer, in a folder that exists.")
+    root = os.path.join(d, PLAN_DIR, PKG_DIR)
+    mpath = os.path.join(root, "pulseframe_manifest.json")
+    m = _read(mpath, None)
+    if not m:
+        raise SystemExit("The package is missing. Build the project again.")
+    _, lib = library.load(d)
+    by_ext = {i.get("external_id"): i for i in lib["items"] if i.get("external_id")}
+    extra: dict[str, str] = {}
+
+    def picture(item):
+        for f in item.get("files") or []:
+            src = os.path.join(d, f)
+            if library.media_kind(f) == "image" and os.path.isfile(src) and refgen._inside(d, src):
+                return f, src
+        return None
+
+    chars = {}
+    for g in GROUPS:
+        for e in m["assets"].get({"environments": "environments"}.get(g, g)) or []:
+            it, pic = by_ext.get(e["id"]), None
+            pic = picture(it) if it else None
+            if pic:
+                arc = f"assets/pictures/{e['id']}{os.path.splitext(pic[0])[1].lower()}"
+                extra[arc] = pic[1]
+                e["files"] = [arc] + [f for f in e.get("files") or [] if f != arc]
+                if g == "characters":
+                    chars[e["id"]] = arc
+    for w in m["assets"].get("wardrobe") or []:
+        arc = chars.get(w.get("owner_character_id"))
+        if arc:
+            w["files"] = [arc] + [f for f in w.get("files") or [] if f != arc]
+    store = Store(d)
+    for c in m.get("choreography") or []:
+        pic = refgen._sheet_picture(d, store, refgen.CHOREO + str(c.get("id")))
+        if pic:
+            arc = f"assets/choreography/{c['id']}{os.path.splitext(pic)[1].lower()}"
+            extra[arc] = os.path.join(d, pic)
+            c["visual_sheet"] = arc
+    tmp = dest + ".part"
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            for dirpath, _, files in os.walk(root):
+                for f in files:
+                    full = os.path.join(dirpath, f)
+                    arc = os.path.relpath(full, root).replace(os.sep, "/")
+                    if arc != "pulseframe_manifest.json":
+                        z.write(full, arc)
+            for arc, src in extra.items():
+                z.write(src, arc)
+            z.writestr("pulseframe_manifest.json", json.dumps(m, indent=2, ensure_ascii=False))
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return {"path": dest, "pictures": len(extra), "bytes": os.path.getsize(dest)}
 
 
 def edit_asset(d: str, group: str, aid: str, patch: dict) -> dict:
@@ -632,7 +773,7 @@ def plan_shots(d: str) -> dict:
         warns.append(f"{len(empty)} shot(s) have no action written.")
     if gaps:
         warns.append("No shots were planned for: " + ", ".join(gaps[:5]) + ".")
-    plan.update({"shots": shots, "stage": "shots", "shots_stale": False, "warnings": warns, "built": None})
+    plan.update({"shots": shots, "stage": "shots", "shots_stale": False, "warnings": warns, "built": None, "approved": []})
     plan["history"] = (plan.get("history") or [])[-20:] + [{"at": int(time.time()), "what": f"planned {len(shots)} shots"}]
     save(d, plan)
     return view(d)
@@ -760,7 +901,7 @@ def build(d: str, force: bool = False) -> dict:
 
 def reset(d: str) -> dict:
     plan = load(d)
-    plan.update({"stage": "start", "assets": None, "shots": [], "shots_stale": False, "built": None, "warnings": []})
+    plan.update({"stage": "start", "assets": None, "shots": [], "shots_stale": False, "built": None, "warnings": [], "approved": []})
     save(d, plan)
     return view(d)
 
@@ -771,11 +912,18 @@ def view(d: str) -> dict:
     plan = load(d)
     a = plan["assets"]
     names = {x["id"]: x["name"] for g in GROUPS for x in (a or {}).get(g, [])}
+    moves: dict[str, list] = {}
+    for e in (a or {}).get("choreography", []):
+        for m in e["moves"]:
+            moves.setdefault(m.get("song_section", ""), []).append({"who": names.get(e["character_id"], ""), "name": m.get("name", ""), "action": m.get("action", ""),
+                                                                    "footwork": m.get("footwork", ""), "arms": m.get("arms", ""), "energy": m.get("energy", 5)})
     shots = [{"id": s["id"], "section": s["song_section"], "start": s["start_seconds"], "end": s["end_seconds"], "cue": s["lyric_cue"], "action": s["action"],
+              "performance": s.get("performance", ""), "lighting": s.get("lighting", ""), "place_id": s["environment_id"], "people_ids": s["character_ids"], "prop_ids": s["prop_ids"],
               "framing": s["framing"], "camera": s["camera"], "place": names.get(s["environment_id"], ""), "people": [names.get(c, c) for c in s["character_ids"]],
               "props": [names.get(c, c) for c in s["prop_ids"]]} for s in plan["shots"]]
     return {"stage": plan["stage"], "assets": a, "brief": plan["brief"], "shots": shots, "warnings": plan["warnings"], "shots_stale": plan["shots_stale"],
             "built": plan["built"], "report": plan["report"], "model": plan["model"], "history": plan["history"][-8:],
+            "approved": [x for x in plan["approved"] if x in {sh["song_section"] for sh in plan["shots"]}], "moves": moves,
             "counts": {"people": len((a or {}).get("characters", [])), "props": len((a or {}).get("props", [])), "places": len((a or {}).get("environments", [])),
                        "dancers": sum(1 for e in (a or {}).get("choreography", []) if e["moves"]), "shots": len(plan["shots"])},
             "has_renders": bool((_read(os.path.join(d, "jobs.json"), {}) or {}).get("jobs")),
@@ -784,7 +932,7 @@ def view(d: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-producer-plan")
-    ap.add_argument("action", choices=["get", "assets", "revise", "edit", "remove", "shots", "build", "reset"])
+    ap.add_argument("action", choices=["get", "assets", "revise", "edit", "remove", "shots", "build", "reset", "export", "edit_shot", "approve"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -795,7 +943,13 @@ def main(argv: list[str]) -> int:
         elif a.action == "assets":
             res = plan_assets(a.project, x.get("index"), x.get("notes", ""), x.get("cast", "medium"), x.get("dance", "some"))
         elif a.action == "revise":
-            res = revise_assets(a.project, x.get("instruction", ""))
+            res = revise_assets(a.project, x.get("instruction", ""), x.get("only"))
+        elif a.action == "edit_shot":
+            res = edit_shot(a.project, x.get("id", ""), x.get("patch") or {})
+        elif a.action == "approve":
+            res = approve_sections(a.project, x.get("sections") or [], bool(x.get("on", True)))
+        elif a.action == "export":
+            res = export_package(a.project, x.get("dest", ""))
         elif a.action == "edit":
             res = edit_asset(a.project, x.get("group", ""), x.get("id", ""), x.get("patch") or {})
         elif a.action == "remove":

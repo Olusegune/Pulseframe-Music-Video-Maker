@@ -13,6 +13,7 @@ import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
 import { ContinuitySheet, ShotContinuity } from "./Continuity";
 import { PerformanceSheet, ShotPerformance } from "./Performance";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
+import { GoldenStrip } from "./GoldenStrip";
 import { SupervisorSheet } from "./Supervisor";
 import { UpgradePanel } from "./Upgrade";
 import { DirectionLibrarySheet } from "./DirectionLibrary";
@@ -378,6 +379,17 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
+        {plan && <GoldenStrip spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
+          input={{ hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
+                   pending: Object.keys(pendingKf).length, exported: false,
+                   people: (() => { const ppl = (board?.library.items ?? []).filter((i) => i.kind === "character" && !i.sheet); return { total: ppl.length, withPicture: ppl.filter((i) => i.files.length > 0).length }; })() }}
+          onGo={(step) => {
+            const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
+            if (step === "refs") setLibraryOpen(true);
+            else if (step === "export") setExporting(true);
+            else if (step === "keyframes") open((shots.find((x) => !(keyframes[planName] ?? {})[x.id]) ?? shots[0])?.id, "keyframe");
+            else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
+          }} />}
 
         {!plan && onProduce && <div className="pr-callout">
           <span className="pr-callout-ic"><I.Sparkle size={20} /></span>
@@ -674,6 +686,11 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
   const [tab, setTabState] = useState<Tab>(storedTab);
   const [dockEl, setDockEl] = useState<HTMLElement | null>(null);
   const setTab = (t: Tab) => { setTabState(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* remembering the tab is a convenience only */ } };
+  useEffect(() => {   // the Golden Path strip can open a tab for you
+    const h = (e: Event) => { const t = (e as CustomEvent).detail as Tab; if (TABS.some((x) => x.id === t)) setTab(t); };
+    window.addEventListener("pf-open-tab", h);
+    return () => window.removeEventListener("pf-open-tab", h);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const row = (k: string, v?: string | number | null) => (v === undefined || v === null || v === "" ? null :
     <><span className="k">{k}</span><span className="v">{v}</span></>);
   return (
