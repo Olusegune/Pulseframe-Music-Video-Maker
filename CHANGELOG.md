@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.5 (2026-10-04)
 
 - **Lip-sync follows the provider you picked.** The lip-sync pass used fal whenever a fal key existed, even with Kie selected. It now uses the selected provider, then the one that made the take, then whichever has a key.
 - **Lip-sync button where you look.** **Lip-sync this take** now sits in the Takes panel beside **Use this take in the video**, acting on the take you are playing, instead of only inside Details and attempts.
