@@ -10,7 +10,7 @@ const when = (t: number) => new Date(t * 1000).toLocaleString([], { month: "shor
  * Every finished take of a shot, side by side: play any of them and choose the one that goes in the video (and so the timeline).
  * Like the versions strip on the Keyframe tab, but for video.
  */
-export function Takes({ dir, shotId, takes, approved, onUse }: { dir: string; shotId: string; takes: Job[]; approved: string | null; onUse: () => void }) {
+export function Takes({ dir, shotId, takes, approved, onUse, onLipSync }: { dir: string; shotId: string; takes: Job[]; approved: string | null; onUse: () => void; onLipSync?: (take: Job) => void }) {
   const [sel, setSel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -51,6 +51,8 @@ export function Takes({ dir, shotId, takes, approved, onUse }: { dir: string; sh
       <div className="tk-actions">
         {inVideo ? <span className="tk-using"><I.Check size={14} /> This take is in the video and on the timeline.</span>
           : <button className="btn primary" onClick={use} disabled={busy}><I.Check size={14} /> Use this take in the video</button>}
+        {onLipSync && shown.kind !== "lipsync" &&
+          <button className="btn" onClick={() => onLipSync(shown)} title="Re-sync the mouth to the isolated vocal under this shot (priced by the second; you confirm first)"><I.Wave size={14} /> Lip-sync this take</button>}
       </div>
       {err && <p className="error-text">{err}</p>}
     </section>

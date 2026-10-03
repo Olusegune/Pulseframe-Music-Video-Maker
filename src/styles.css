@@ -1367,3 +1367,5 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .ic-motion { margin: 14px 0; }
 .ic-actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
 @media (max-width: 720px) { .ic-grid { grid-template-columns: 1fr; } }
+
+.tk-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

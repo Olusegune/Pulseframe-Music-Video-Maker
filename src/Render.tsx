@@ -188,7 +188,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         </DockBar>
       </DockSlot>
 
-      <Takes dir={dir} shotId={shot.id} takes={history.filter((j) => j.state === "ready" && j.output)} approved={approvedTake} onUse={() => onTakeChosen?.()} />
+      <Takes dir={dir} shotId={shot.id} takes={history.filter((j) => j.state === "ready" && j.output)} approved={approvedTake} onUse={() => onTakeChosen?.()}
+             onLipSync={keys[provider as keyof KeyStatus] && (keys.fal || keys.kie) ? setLipFor : undefined} />
 
       {history.length > 0 && (
         <details className="attempts" open={history.some((j) => j.state !== "ready")}>
