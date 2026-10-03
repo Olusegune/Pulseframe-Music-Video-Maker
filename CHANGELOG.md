@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.0 (2026-10-04)
 
 - **Phase 8: more power.** (1) **Plan it all for me** on the first Create-from-song step designs the cast and world and plans every shot in one go, then stops where your decisions are: you review the cast and approve each section of shots. (2) **Pictures on your own ComfyUI, free:** the Pictures step has a *ComfyUI · free* provider (needs an image workflow in Settings → ComfyUI); it costs nothing, ignores the spend limit, is allowed in Local First, and can run overnight. (3) **Pictures used in this shot:** the Shot tab lists the people, outfits and props that have pictures, shows which are on and where each comes from (whole project, this scene, this shot only), lets you turn any on or off for just that shot, and puts it back to automatic.
 - **Phase 7: updates and signing.** **Settings → Updates → Check for updates** asks the project's public release list on GitHub whether a newer PULSEFRAME exists and shows the notes and a link to the download page. It runs only when you press the button, or once a day if you switch on "Check once a day" (off by default; the only thing GitHub learns is that this computer asked). If the list is private or you are offline it says so plainly. The release workflow can now sign the Windows installer from two repository secrets (see `docs/CODE_SIGNING.md`); the Mac build and its signing were already in the workflow.
