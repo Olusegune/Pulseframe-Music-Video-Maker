@@ -68,7 +68,7 @@ def to_png(src: str, out: str, transparent: bool = False) -> str:
     if re.search(rb"<!\s*(DOCTYPE|ENTITY)", raw, re.I):
         raise Unsupported("DOCTYPE or ENTITY")
     try:
-        root = ET.fromstring(raw)
+        root = ET.fromstring(raw)  # nosec B314
     except ET.ParseError as e:
         raise Unsupported(f"not valid SVG ({e})")
     if _local(root.tag) != "svg":

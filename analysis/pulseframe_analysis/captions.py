@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from .safe import sha1 as _sha1
 import json
 import os
 import re
@@ -88,7 +89,7 @@ def lines(d: str) -> list[dict]:
     seen: dict[str, int] = {}
     out = []
     for x in raw[:MAX_LINES]:
-        h = hashlib.sha1(_norm(x["text"]).encode()).hexdigest()[:8]
+        h = _sha1(_norm(x["text"]).encode()).hexdigest()[:8]
         seen[h] = seen.get(h, 0) + 1
         key = f"{h}-{seen[h]}"
         e = cfg["edits"].get(key) or {}
@@ -124,7 +125,7 @@ def _frame_png(d: str, o: dict, style: dict, W: int, H: int) -> str:
     text = caption_text(o, style)
     from . import fonts
     spec = {"kind": "text", "text": text, "size": style["size"], "color": style["color"], "font": style.get("font") or ""}
-    key = hashlib.sha1(json.dumps([text, style["size"], style["y"], style["color"], W, H, fonts.signature(d, spec["font"])]).encode()).hexdigest()[:14]
+    key = _sha1(json.dumps([text, style["size"], style["y"], style["color"], W, H, fonts.signature(d, spec["font"])]).encode()).hexdigest()[:14]
     out = os.path.join(d, "cache", "captions", f"{key}.png")
     if not os.path.exists(out):
         os.makedirs(os.path.dirname(out), exist_ok=True)

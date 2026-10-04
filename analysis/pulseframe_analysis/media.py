@@ -74,12 +74,15 @@ def _add_take(d: str, shot_id: str, rel: str, kind: str, motion: str | None, sou
 
 def import_media(d: str, shot_id: str, path: str, motion: str | None = None, role: str = "take") -> dict:
     """Copy a file into the project and use it for a shot: as its take (default) or as its keyframe."""
+    from .safe import check_id, file_part
     if not os.path.isfile(path):
         raise SystemExit("That file can't be found.")
     kind = media_kind(path)
+    from .render import _load_plan, _shot            # the shot must exist before anything is copied
+    _shot(_load_plan(d)[1], check_id(shot_id))
     os.makedirs(os.path.join(d, "media"), exist_ok=True)
     ext = path.rsplit(".", 1)[-1].lower()
-    rel = f"media/{shot_id}_{uuid.uuid4().hex[:6]}.{ext}"
+    rel = f"media/{file_part(shot_id)}_{uuid.uuid4().hex[:6]}.{ext}"
     shutil.copy2(path, os.path.join(d, rel))
     if role == "keyframe":
         if kind != "image":

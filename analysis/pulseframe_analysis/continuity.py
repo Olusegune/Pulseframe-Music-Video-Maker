@@ -195,7 +195,8 @@ def chain(d: str, shot_id: str) -> dict:
     if not take:
         raise SystemExit(f"{prev} has no finished take yet to continue from.")
     os.makedirs(os.path.join(d, "media"), exist_ok=True)
-    rel = f"media/{shot_id}_from_{prev}_{int(time.time())}.png"
+    from .safe import file_part
+    rel = f"media/{file_part(shot_id)}_from_{file_part(prev)}_{int(time.time())}.png"
     src = os.path.join(d, take["output"])
     if take.get("media_kind") == "image":
         from PIL import Image

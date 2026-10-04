@@ -18,6 +18,7 @@ import sys
 import time
 
 from . import titlecard as T
+from .safe import check_id, file_part
 
 MIN_LEN, MAX_LEN, KEEP = 0.5, 15.0, 1.0
 MODES = ("generate", "colour", "picture", "clip")
@@ -97,7 +98,7 @@ def _colour_card(d: str, sid: str, c1: str, c2: str | None) -> str:
     col = Image.new("RGB", (1, 2), a)
     col.putpixel((0, 1), b)
     os.makedirs(os.path.join(d, "assets", "refs"), exist_ok=True)
-    rel = f"assets/refs/card-{sid}.png"
+    rel = f"assets/refs/card-{file_part(sid)}.png"
     col.resize((1920, 1080), Image.BILINEAR).save(os.path.join(d, rel))
     return rel
 
@@ -129,6 +130,8 @@ def insert(d: str, spec: dict) -> dict:
             raise SystemExit("Choose a picture (PNG, JPG or WebP)." if mode == "picture" else "Choose a video clip (MP4, MOV, WebM).")
     name, plan = T._plan(d)
     order = _ordered(plan)
+    if spec.get("shot") is not None and any(s["id"] == spec.get("shot") for _, s in order):
+        check_id(spec.get("shot"))                          # an id that could be a path is refused before anything is changed
     pos = next((i for i, (_, s) in enumerate(order) if s["id"] == spec.get("shot")), None)
     if pos is None:
         raise SystemExit("Choose the shot to put the frame next to.")
@@ -181,7 +184,7 @@ def insert(d: str, spec: dict) -> dict:
     if mode == "generate" and file:
         rel = T._picture(d, file)
         from PIL import Image
-        png = f"assets/refs/frame-{sid}.png"
+        png = f"assets/refs/frame-{file_part(sid)}.png"
         os.makedirs(os.path.join(d, "assets", "refs"), exist_ok=True)
         with Image.open(os.path.join(d, rel)) as im:
             im.convert("RGB").save(os.path.join(d, png))

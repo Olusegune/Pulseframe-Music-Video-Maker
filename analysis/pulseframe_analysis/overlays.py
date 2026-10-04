@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from .safe import sha1 as _sha1
 import json
 import os
 import re
@@ -220,7 +221,7 @@ def render_image(d: str, o: dict, W: int, H: int):
             raise SystemExit(f"The picture for \"{o.get('text') or o.get('id')}\" is missing.")
         if path.lower().endswith(".svg"):
             from .svg_text import Unsupported, to_png
-            tmp = os.path.join(d, "cache", "overlays", f"svg-{hashlib.sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.png")
+            tmp = os.path.join(d, "cache", "overlays", f"svg-{_sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.png")
             os.makedirs(os.path.dirname(tmp), exist_ok=True)
             try:
                 if not os.path.exists(tmp):
@@ -247,7 +248,7 @@ def render_image(d: str, o: dict, W: int, H: int):
 def render_png(d: str, o: dict, W: int, H: int) -> tuple[str, tuple[int, int]]:
     """The overlay's picture on disk (cached by what it is made from) and its size."""
     from . import fonts
-    key = hashlib.sha1(json.dumps([o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), o.get("color2"), bool(o.get("cover")), W, H,
+    key = _sha1(json.dumps([o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), o.get("color2"), bool(o.get("cover")), W, H,
                                    [o.get(k) for k in ("shape", "icon", "height", "stroke", "stroke_w", "opacity", "rotation", "radius", "filled", "scale", "angle", "gradient", "shadow")],
                                    fonts.signature(d, o.get("font")) if o.get("kind", "text") == "text" else ""],
                                   sort_keys=True).encode()).hexdigest()[:14]
@@ -475,6 +476,17 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
 
 # ---------------------------------------------------------------- editing
 
+def _f(value, name: str) -> float:
+    """A number from what the screen sent: anything else (text, a list, nan) is refused plainly instead of reaching a filter or crashing."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise SystemExit(f"The {name} must be a number.")
+    if v != v:
+        raise SystemExit(f"The {name} must be a number.")
+    return v
+
+
 def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
     """A validated overlay from what the screen sent: every number clamped, every file inside the project."""
     o = dict(cur or {})
@@ -491,12 +503,12 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
         o["section"] = str(x["section"] or "").strip().lower().replace(" ", "")[:20]
     for k, lo, hi in (("start", 0, 86400), ("end", 0, 86400)):
         if k in x:
-            o[k] = None if x[k] in (None, "") else min(hi, max(lo, float(x[k])))
+            o[k] = None if x[k] in (None, "") else min(hi, max(lo, _f(x[k], k)))
     if o.get("start") is not None and o.get("end") is not None and o["end"] <= o["start"]:
         raise SystemExit("The end must be after the start.")
     for k, lo, hi, dflt in (("x", 0.0, 1.0, 0.5), ("y", 0.0, 1.0, 0.86), ("size", 0.02, 0.3, 0.06), ("width", 0.05, 1.0, 0.6), ("fade", 0.0, 2.0, 0.4)):
         if k in x:
-            o[k] = min(hi, max(lo, float(x[k])))
+            o[k] = min(hi, max(lo, _f(x[k], k)))
         else:
             o.setdefault(k, dflt)
     if "color" in x:
@@ -527,7 +539,7 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
         o["icon"] = x.get("icon", o.get("icon", "star"))
     for k, lo, hi in (("height", 0.002, 1.0), ("stroke_w", 0.0, 0.05), ("opacity", 0.05, 1.0), ("rotation", -180.0, 180.0), ("radius", 0.0, 0.5), ("scale", 0.1, 5.0), ("angle", 0.0, 360.0)):
         if k in x:
-            o[k] = min(hi, max(lo, float(x[k])))
+            o[k] = min(hi, max(lo, _f(x[k], k)))
     if x.get("stroke"):
         o["stroke"] = "#%02x%02x%02x" % _hex(str(x["stroke"]))
     if "filled" in x:

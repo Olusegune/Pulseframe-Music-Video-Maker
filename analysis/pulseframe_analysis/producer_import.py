@@ -54,6 +54,9 @@ def _is_manifest(data) -> bool:
     return isinstance(data, dict) and "schema_version" in data and isinstance(data.get("project"), dict) and "assets" in data
 
 
+MAX_PACKAGE_BYTES, MAX_PACKAGE_FILES = 6 * 1024 ** 3, 20_000
+
+
 def open_package(path: str) -> tuple[str, str, dict]:
     """-> (package root folder, manifest path, manifest). ZIPs are extracted to a temporary folder."""
     if not os.path.exists(path):
@@ -62,6 +65,9 @@ def open_package(path: str) -> tuple[str, str, dict]:
     if os.path.isfile(path) and path.lower().endswith((".zip", ".pfproducer")):   # .pfproducer: a Producer ZIP that opens in PULSEFRAME
         root = tempfile.mkdtemp(prefix="pf_producer_")
         with zipfile.ZipFile(path) as z:
+            infos = z.infolist()
+            if len(infos) > MAX_PACKAGE_FILES or sum(i.file_size for i in infos) > MAX_PACKAGE_BYTES:      # a "zip bomb": small to send, huge to open
+                raise SystemExit("That package is too large to open (more than 6 GB or 20,000 files).")
             base = os.path.realpath(root)
             for n in z.namelist():
                 if not os.path.realpath(os.path.join(root, n)).startswith(base + os.sep) and n.strip("/"):

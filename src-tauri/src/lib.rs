@@ -591,7 +591,7 @@ fn load_project(app: AppHandle, dir: String) -> Result<Value, String> {
 #[tauri::command]
 async fn analyze_project(app: AppHandle, dir: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let d = PathBuf::from(&dir);
+        let d = project_dir(&dir)?;
         let project = read_json(&d.join("project.json")).ok_or("Missing project file")?;
         let p = |k: &str| d.join(k).to_string_lossy().to_string();
         update_project(&d, json!({"state": "analyzing"}))?;
@@ -626,7 +626,7 @@ async fn analyze_project(app: AppHandle, dir: String) -> Result<(), String> {
 async fn direct_project(app: AppHandle, dir: String) -> Result<(), String> {
     let env = openai_env()?;
     tauri::async_runtime::spawn_blocking(move || {
-        let d = PathBuf::from(&dir);
+        let d = project_dir(&dir)?;
         if !d.join("production.json").exists() {
             return Err("This project has no script plan to direct yet.".into());
         }
@@ -666,6 +666,7 @@ static RUNNERS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new()
 /// including ones left running when the app was closed, then exits.
 #[tauri::command]
 fn ensure_renderer(app: AppHandle, dir: String) {
+    let Ok(dir) = project_dir(&dir).map(|d| d.to_string_lossy().to_string()) else { return };     // only ever a real project
     {
         let mut r = RUNNERS.lock().unwrap();
         if r.contains(&dir) {
@@ -725,6 +726,7 @@ fn shot_args(dir: String, shots: Vec<String>, provider: String, model: Option<St
 #[tauri::command]
 async fn render_preview(app: AppHandle, dir: String, shot: String, provider: String, model: Option<String>,
                         overrides: Value, kind: Option<String>) -> Result<Value, String> {
+    let dir = project_dir(&dir)?.to_string_lossy().to_string();
     tauri::async_runtime::spawn_blocking(move || {
         let mut a = shot_args(dir, vec![shot], provider, model, overrides);
         a.extend(["--kind".into(), kind.unwrap_or_else(|| "video".into())]);
@@ -743,6 +745,7 @@ async fn queue_render(app: AppHandle, dir: String, shots: Vec<String>, provider:
         let name = match provider.as_str() { "fal" => "fal.ai", "kie" => "Kie.ai", "google" => "Google Gemini", _ => "provider" };
         return Err(format!("Add your {name} key in Settings first."));
     }
+    let dir = project_dir(&dir)?.to_string_lossy().to_string();
     let app2 = app.clone();
     let d2 = dir.clone();
     let made = tauri::async_runtime::spawn_blocking(move || {
@@ -763,6 +766,7 @@ async fn queue_render(app: AppHandle, dir: String, shots: Vec<String>, provider:
 #[tauri::command]
 async fn render_estimate(app: AppHandle, dir: String, shots: Vec<String>, provider: String, model: Option<String>,
                          kind: Option<String>) -> Result<Value, String> {
+    let dir = project_dir(&dir)?.to_string_lossy().to_string();
     tauri::async_runtime::spawn_blocking(move || {
         let mut args = vec![dir, "--shots".into(), shots.join(","), "--provider".into(), provider,
                             "--kind".into(), kind.unwrap_or_else(|| "video".into())];
@@ -776,6 +780,7 @@ async fn render_estimate(app: AppHandle, dir: String, shots: Vec<String>, provid
 
 #[tauri::command]
 async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -> Result<Value, String> {
+    let dir = project_dir(&dir)?.to_string_lossy().to_string();
     let app2 = app.clone();
     let d2 = dir.clone();
     let res = tauri::async_runtime::spawn_blocking(move || {
@@ -1662,7 +1667,7 @@ fn set_look(dir: String, look: Value) -> Result<(), String> {
     if !look["style"].is_string() {
         return Err("Choose a look.".into());
     }
-    update_project(Path::new(&dir), json!({ "look": look }))
+    update_project(&project_dir(&dir)?, json!({ "look": look }))
 }
 
 // ---------- song-first creative development ----------
@@ -1919,6 +1924,20 @@ mod tests {
             .map(|s| s["shots"].as_array().unwrap().len()).sum();
         assert_eq!(shots, 70);
         assert!(Path::new(v["song_path"].as_str().unwrap()).exists());
+    }
+
+    #[test]
+    fn only_a_real_project_folder_is_accepted() {
+        let base = std::env::temp_dir().join(format!("pf-projdir-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        assert!(project_dir(base.to_str().unwrap()).is_err(), "a folder without project.json is not a project");
+        assert!(project_dir(base.join("nowhere").to_str().unwrap()).is_err(), "a folder that does not exist is not a project");
+        assert!(project_dir("C:/Windows").is_err() && project_dir("/etc").is_err(), "system folders are not projects");
+        fs::write(base.join("project.json"), "{}").unwrap();
+        assert_eq!(project_dir(base.to_str().unwrap()).unwrap(), base);
+        assert_eq!(project_dir(base.join("project.json").to_str().unwrap()).unwrap(), base, "a file inside a project names the project");
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

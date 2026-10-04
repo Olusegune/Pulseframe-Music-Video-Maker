@@ -116,8 +116,9 @@ def _state_files(d: str) -> list[str]:
 
 
 def _digest(d: str) -> str:
+    from .safe import sha1 as _sha1
     import hashlib
-    h = hashlib.sha1()
+    h = _sha1()
     for f in _state_files(d):
         h.update(f.encode())
         with open(os.path.join(d, f), "rb") as fh:

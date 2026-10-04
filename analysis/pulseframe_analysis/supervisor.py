@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from .safe import sha1 as _sha1
 import json
 import os
 import sys
@@ -37,7 +38,7 @@ def _write(path, data):
 
 
 def _id(*parts) -> str:
-    return hashlib.sha1("|".join(str(p) for p in parts).encode()).hexdigest()[:12]
+    return _sha1("|".join(str(p) for p in parts).encode()).hexdigest()[:12]
 
 
 def _plan(d):

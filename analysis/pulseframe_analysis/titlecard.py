@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from .safe import sha1 as _sha1
 import json
 import os
 import re
@@ -232,7 +233,7 @@ def preview(d: str, spec: dict, W: int = 960, H: int = 540) -> dict:
     put(c["title"], 0.46 if c["subtitle"] else 0.5, c["size"])
     if c["subtitle"]:
         put(c["subtitle"], 0.62, max(0.03, round(c["size"] * 0.45, 3)))
-    key = hashlib.sha1(json.dumps(c, sort_keys=True).encode()).hexdigest()[:12]
+    key = _sha1(json.dumps(c, sort_keys=True).encode()).hexdigest()[:12]
     rel = f"cache/overlays/card-preview-{key}.png"
     os.makedirs(os.path.join(d, "cache", "overlays"), exist_ok=True)
     out = os.path.join(d, rel)
@@ -268,7 +269,8 @@ def intro_shot(d: str, spec: dict) -> dict:
     if spec.get("picture"):
         rel = _picture(d, spec["picture"])
         from PIL import Image
-        png = f"assets/refs/intro-{sid}.png"
+        from .safe import file_part
+        png = f"assets/refs/intro-{file_part(sid)}.png"
         os.makedirs(os.path.join(d, "assets", "refs"), exist_ok=True)
         with Image.open(os.path.join(d, rel)) as im:
             im.convert("RGB").save(os.path.join(d, png))

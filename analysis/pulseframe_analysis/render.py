@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+from .safe import sha1 as _sha1
 import json
 import math
 import mimetypes
@@ -1439,7 +1440,7 @@ def _upload_size(d: str, path: str) -> str:
         with Image.open(path) as im:
             if max(im.size) <= MAX_UPLOAD_SIDE:
                 return path
-            out = os.path.join(d, "cache", "upload-sized", f"{hashlib.sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.jpg")
+            out = os.path.join(d, "cache", "upload-sized", f"{_sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.jpg")
             if not os.path.exists(out):
                 os.makedirs(os.path.dirname(out), exist_ok=True)
                 im = im.convert("RGB")
@@ -1465,7 +1466,7 @@ def _plain_reference(d: str, f: dict) -> dict | None:
     ext = os.path.splitext(path)[1].lower()
     if ext in ACCEPTED_IMAGES:
         return f
-    out = os.path.join(d, "cache", "refs", f"{hashlib.sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.png")
+    out = os.path.join(d, "cache", "refs", f"{_sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.png")
     try:
         if not os.path.exists(out):
             if ext == ".svg":
@@ -1639,7 +1640,8 @@ def song_slice(d: str, shot: dict, seconds: float, vocals_only: bool = False) ->
     out_dir = os.path.join(d, "cache", "lipsync")
     os.makedirs(out_dir, exist_ok=True)
     tag = "vox" if src != os.path.join(d, project.get("song", "song.wav")) else "mix"
-    out = os.path.join(out_dir, f"{shot['id']}_{shot['start']:.3f}_{seconds:.2f}_{tag}.mp3")
+    from .safe import file_part
+    out = os.path.join(out_dir, f"{file_part(shot['id'])}_{shot['start']:.3f}_{seconds:.2f}_{tag}.mp3")
     if not os.path.exists(out):
         subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{shot['start']:.3f}", "-t", f"{seconds:.3f}",
                         "-i", src, "-ac", "2", "-b:a", "192k", out], check=True, creationflags=NO_WINDOW)

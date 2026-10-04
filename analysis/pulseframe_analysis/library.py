@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from .safe import sha1 as _sha1
 import json
 import os
 import subprocess
@@ -72,7 +73,7 @@ def migrate(project: dict) -> dict:
     refs = project.get("references") or {}
     items = []
     for name, path in (refs.get("cast") or {}).items():
-        items.append({"id": "c_" + hashlib.sha1(name.encode()).hexdigest()[:8], "kind": "character", "name": name,
+        items.append({"id": "c_" + _sha1(name.encode()).hexdigest()[:8], "kind": "character", "name": name,
                       "files": [path], "notes": ""})
     if refs.get("characters"):
         items.append({"id": "sheet_characters", "kind": "character", "name": "Character sheet", "files": [refs["characters"]],
@@ -98,7 +99,7 @@ def sync_legacy(project: dict, lib: dict) -> bool:
         if hit:
             hit["files"] = [path]
         else:
-            lib["items"].append({"id": "c_" + hashlib.sha1(name.encode()).hexdigest()[:8], "kind": "character",
+            lib["items"].append({"id": "c_" + _sha1(name.encode()).hexdigest()[:8], "kind": "character",
                                  "name": name, "files": [path], "notes": ""})
         changed = True
     for slot, iid, kind, name in (("characters", "sheet_characters", "character", "Character sheet"),
@@ -451,7 +452,7 @@ def thumbnail(d: str, src_rel: str, at: float | None = None, width: int = 480) -
     if not os.path.exists(src):
         return None
     st = os.stat(src)
-    key = hashlib.sha1(f"{src_rel}|{st.st_size}|{int(st.st_mtime)}|{at}|{width}".encode()).hexdigest()[:16]
+    key = _sha1(f"{src_rel}|{st.st_size}|{int(st.st_mtime)}|{at}|{width}".encode()).hexdigest()[:16]
     rel = f"thumbnails/{key}.jpg"
     out = os.path.join(d, rel)
     if os.path.exists(out):

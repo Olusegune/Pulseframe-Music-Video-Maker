@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from .safe import sha1 as _sha1
 import json
 import os
 import re
@@ -271,9 +272,9 @@ def _voice_for(show: str, character: str) -> dict:
 def _key(text: str, v: dict, emotion: str | None) -> str:
     if v.get("provider") == "elevenlabs":
         raw = json.dumps(["elevenlabs", v.get("model"), text, v.get("voice_id"), v.get("stability"), v.get("similarity"), v.get("style"), v.get("speed")], sort_keys=True)
-        return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+        return _sha1(raw.encode("utf-8")).hexdigest()[:16]
     raw = json.dumps([MODEL, text, v.get("voice_id"), v.get("speed"), v.get("pitch"), emotion or v.get("emotion")], sort_keys=True)
-    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+    return _sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def _cache(scene: str, key: str) -> str:
