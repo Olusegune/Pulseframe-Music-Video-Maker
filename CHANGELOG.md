@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.6 (2026-10-04)
 
 - **Kie lip-sync no longer fails with "Needs a value for mode".** The Kie / Volcengine lip-sync pass requires a service mode that PULSEFRAME never sent. It now sends `lite` for one person in a close-up and `basic` (with speaker detection) for two-shots and other scenes, and fills any other required setting from the model's own defaults. You can still pin a mode.
 - **Clean up unused videos and pictures.** A new **Clean up** button in the Studio rail lists the videos and pictures nothing uses any more (older takes, keyframe versions you did not pick, leftovers), with a preview of each and the space they take. Removing moves them to a trash folder inside the project, where **Restore all** brings them back; only **Empty trash** deletes them for good, after a confirmation. Anything the film uses, an approved keyframe, a file named in your settings or made in the last ten minutes is never listed, nothing is removed while a render is running, and the engine re-checks every file at the moment of removal.
