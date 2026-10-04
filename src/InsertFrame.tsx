@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type CustomFrameMade, type CustomFrameState } from "./api";
+import { ask } from "./ask";
 import * as I from "./icons";
 
 type Mode = "generate" | "colour" | "picture" | "clip";
@@ -51,6 +52,12 @@ export function InsertFrameSheet({ dir, shot, onClose, onDone }: { dir: string; 
       onDone(r.shot);
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
+  const added = (st?.shots ?? []).filter((s) => s.custom || s.intro);
+  const remove = async (id: string) => {
+    if (!await ask(`Remove the frame ${id}? Time it took from a neighbouring shot goes back to it. Its picture or video files stay until you use Clean up.`, { ok: "Remove the frame", danger: true })) return;
+    setBusy(true); setErr("");
+    try { await api.customFrame(dir, "remove", { shot: id }); setSt(await api.customFrame(dir, "state")); onDone(""); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
   const a = st?.shots.find((s) => s.id === anchor);
 
   return (
@@ -89,6 +96,9 @@ export function InsertFrameSheet({ dir, shot, onClose, onDone }: { dir: string; 
           {file && <span className="dim">{file.split(/[\\/]/).pop()}</span>}
           {mode === "picture" && <label className="field"><span>Camera move</span>
             <select className="text-input" value={motion} onChange={(e) => setMotion(e.target.value)}>{MOVES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}</div>}
+        {added.length > 0 && <div className="if-added"><b>Frames you added</b>
+          {added.map((s) => <div key={s.id} className="if-added-row"><span className="num">{s.id}</span><span className="dim">{clock(s.start)} to {clock(s.end)}</span><div style={{ flex: 1 }} />
+            <button className="btn small ghost danger" disabled={busy} onClick={() => remove(s.id)}><I.Trash size={13} /> Remove</button></div>)}</div>}
         {err && <p className="error-text" role="alert">{err}</p>}
         <div className="if-actions"><div style={{ flex: 1 }} />
           <button className="btn ghost" onClick={onClose}>Cancel</button>

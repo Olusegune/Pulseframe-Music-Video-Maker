@@ -1294,11 +1294,11 @@ async fn title_card(app: AppHandle, dir: String, action: String, data: Value) ->
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "titlecard", &args, &[])).await.map_err(err)?
 }
 
-/// Insert a custom frame (pulseframe_analysis.customframe): state | insert. Adds an ordinary shot next to a shot you choose, using time the song already has;
+/// Insert or remove a custom frame (pulseframe_analysis.customframe): state | insert | remove (only a frame you added). Adds an ordinary shot next to a shot you choose, using time the song already has;
 /// a generated frame is priced and confirmed when you render it like any other shot, and a colour, picture or clip is free.
 #[tauri::command]
 async fn custom_frame(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 2] = ["state", "insert"];
+    const ACTIONS: [&str; 3] = ["state", "insert", "remove"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

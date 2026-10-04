@@ -7,7 +7,7 @@ picture (with a slow camera move) or your own clip. A picture, clip or colour is
 The song keeps its clock: the new shot uses time the song already has. It takes the empty stretch next to the shot first, and only what is
 still missing is cut from the neighbouring shot (which keeps at least a second). Nothing is moved later, so the film stays in sync.
 
-  python -m pulseframe_analysis.customframe <state|insert> <project> --data '{...}'
+  python -m pulseframe_analysis.customframe <state|insert|remove> <project> --data '{...}'
 """
 from __future__ import annotations
 
@@ -36,6 +36,49 @@ def state(d: str) -> dict:
     _, plan = T._plan(d)
     shots = [{"id": s["id"], "start": float(s["start"]), "end": float(s["end"]), "intro": bool(s.get("intro")), "custom": bool(s.get("custom"))} for _, s in _ordered(plan)]
     return {"shots": shots, "min": MIN_LEN, "max": MAX_LEN, "keep": KEEP}
+
+
+def remove(d: str, shot_id: str) -> dict:
+    """Take away a frame added here (or an intro shot): the shot goes, the time it cut from a neighbour is given back, and its take and keyframe are
+    let go (the files stay until you clean up). Only shots that were added by you can be removed."""
+    name, plan = T._plan(d)
+    hit = next(((sc, s) for sc in plan.get("scenes", []) for s in sc.get("shots", []) if s["id"] == shot_id), None)
+    if not hit or not (hit[1].get("custom") or hit[1].get("intro")):
+        raise SystemExit("Only a frame you added can be removed.")
+    scene, shot = hit
+    gave = shot.get("gave") or {}
+    back = None
+    nb = next((s for sc in plan["scenes"] for s in sc["shots"] if s["id"] == gave.get("shot")), None)
+    if nb and gave.get("by"):
+        by = float(gave["by"])
+        if gave.get("side") == "start" and abs(float(nb["start"]) - float(shot["end"])) < 0.01:      # it still touches the shot it was cut from
+            nb["start"] = round(float(nb["start"]) - by, 3)
+            back = nb
+        elif gave.get("side") == "end" and abs(float(nb["end"]) - float(shot["start"])) < 0.01:
+            nb["end"] = round(float(nb["end"]) + by, 3)
+            back = nb
+        if back:
+            back["duration_seconds"] = round(float(back["end"]) - float(back["start"]), 3)
+            back["revised"] = int(time.time())
+    scene["shots"] = [s for s in scene["shots"] if s["id"] != shot_id]
+    T._write(os.path.join(d, f"{name}.json"), plan)
+    for fname, key in (("keyframes.json", name), ("shots.json", None)):
+        p = os.path.join(d, fname)
+        data = T._read(p, {}) or {}
+        box = data.get(key) if key else data
+        if isinstance(box, dict) and shot_id in box:
+            del box[shot_id]
+            T._write(p, data)
+    jp = os.path.join(d, "jobs.json")
+    jobs = T._read(jp, {"jobs": []}) or {"jobs": []}
+    changed = False
+    for j in jobs.get("jobs", []):
+        if isinstance(j, dict) and j.get("shot_id") == shot_id and j.get("state") != "dismissed":
+            j["state"] = "dismissed"
+            changed = True
+    if changed:
+        T._write(jp, jobs)
+    return {"removed": shot_id, "gave_back": ({"shot": back["id"], "by": float(gave["by"])} if back else None)}
 
 
 def _new_id(existing: set[str], neighbour: str) -> str:
@@ -114,6 +157,7 @@ def insert(d: str, spec: dict) -> dict:
         if trim:
             anchor["end"] = round(float(anchor["end"]) - trim, 3)
     start, end = round(start, 3), round(end, 3)
+    gave = {"shot": anchor["id"], "side": "start" if where == "before" else "end", "by": trim} if trim else None
     if trim:
         anchor["duration_seconds"] = round(float(anchor["end"]) - float(anchor["start"]), 3)
         anchor["revised"] = int(time.time())          # its length changed: a take made for the old length is flagged
@@ -126,6 +170,8 @@ def insert(d: str, spec: dict) -> dict:
             "camera_energy": "gentle", "lighting": "", "environment": "", "wardrobe": "", "continuity": "", "sync_event": "",
             "visual_prompt": (prompt.rstrip(". ") + ". No text, no letters, no logos.") if mode == "generate" else "",
             "renderer": "auto", "state": "planned", "revised": int(time.time()), "custom": True}
+    if gave:
+        shot["gave"] = gave
     scene["shots"].append(shot)
     scene["shots"].sort(key=lambda s: float(s["start"]))
     scene["start"] = min(float(scene.get("start", start)), start)
@@ -159,13 +205,13 @@ def insert(d: str, spec: dict) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-customframe")
-    ap.add_argument("action", choices=["state", "insert"])
+    ap.add_argument("action", choices=["state", "insert", "remove"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
-        emit(event="result", data=state(a.project) if a.action == "state" else insert(a.project, x))
+        emit(event="result", data=state(a.project) if a.action == "state" else insert(a.project, x) if a.action == "insert" else remove(a.project, str(x.get("shot") or "")))
         return 0
     except SystemExit as e:
         emit(event="error", message=str(e))

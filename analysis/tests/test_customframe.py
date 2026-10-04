@@ -93,3 +93,32 @@ def test_the_command_line_speaks_json(proj, capsys):
     ev = json.loads(capsys.readouterr().out.splitlines()[-1])
     assert [s["id"] for s in ev["data"]["shots"]] == ["S01-01", "S01-02"]
     assert CF.main(["insert", proj, "--data", json.dumps({"shot": "S01-01", "length": 2, "mode": "generate", "prompt": ""})]) == 1
+
+
+def test_removing_a_frame_gives_back_the_time_it_took_and_lets_go_of_its_take(proj):
+    r = CF.insert(proj, {"where": "after", "shot": "S01-01", "length": 2, "mode": "colour"})
+    assert (plan(proj)["S01-01"]["end"]) == 6.0
+    out = CF.remove(proj, r["shot"])
+    p = plan(proj)
+    assert r["shot"] not in p and out["gave_back"] == {"shot": "S01-01", "by": 2.0} and (p["S01-01"]["start"], p["S01-01"]["end"]) == (3.0, 8.0)
+    assert p["S01-01"]["duration_seconds"] == 5.0
+    jobs = json.load(open(os.path.join(proj, "jobs.json")))["jobs"]
+    assert all(j["state"] == "dismissed" for j in jobs if j["shot_id"] == r["shot"])
+    assert r["shot"] not in json.load(open(os.path.join(proj, "shots.json")))
+
+
+def test_a_frame_that_used_empty_time_leaves_the_neighbour_alone_and_a_planned_shot_cannot_be_removed(proj):
+    r = CF.insert(proj, {"where": "before", "shot": "S01-01", "length": 2, "mode": "generate", "prompt": "Dust"})
+    out = CF.remove(proj, r["shot"])
+    assert out["gave_back"] is None and plan(proj)["S01-01"]["start"] == 3.0
+    with pytest.raises(SystemExit, match="Only a frame you added"):
+        CF.remove(proj, "S01-01")
+    assert "S01-01" in plan(proj)
+
+
+def test_no_time_is_given_back_to_a_neighbour_that_has_moved_since(proj):
+    r = CF.insert(proj, {"where": "after", "shot": "S01-01", "length": 2, "mode": "colour"})
+    p = json.load(open(os.path.join(proj, "production.json")))
+    p["scenes"][0]["shots"][0]["end"] = 5.0                                                        # the neighbour was re-timed by hand
+    json.dump(p, open(os.path.join(proj, "production.json"), "w"))
+    assert CF.remove(proj, r["shot"])["gave_back"] is None and plan(proj)["S01-01"]["end"] == 5.0

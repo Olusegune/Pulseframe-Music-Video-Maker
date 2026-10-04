@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Insert a frame.** **My media > Insert a frame…** adds a new shot of your own length before or after a shot you pick: a generated frame (describe it, optionally start from your picture, choose the model and see the price when you render it), a colour or gradient card, your own picture with a camera move, or your own clip. It takes time the song already has (the empty stretch beside the shot first, then only what is still missing from that shot, which keeps a second), so nothing after it moves. It is an ordinary shot afterwards, with the prompt, camera, model, takes and review of any other.
+- **Insert a frame.** **My media > Insert a frame…** adds a new shot of your own length before or after a shot you pick: a generated frame (describe it, optionally start from your picture, choose the model and see the price when you render it), a colour or gradient card, your own picture with a camera move, or your own clip. It takes time the song already has (the empty stretch beside the shot first, then only what is still missing from that shot, which keeps a second), so nothing after it moves. It is an ordinary shot afterwards, with the prompt, camera, model, takes and review of any other. The same screen lists the frames you added, each with **Remove**: the shot goes, the time it took from a neighbour goes back, and its files stay until you use Clean up.
 
 ## 1.11.7 (2026-10-04)
 
