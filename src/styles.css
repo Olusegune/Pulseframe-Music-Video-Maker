@@ -1394,3 +1394,21 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 @media (max-width: 560px) { .if-modes { grid-template-columns: repeat(2, 1fr); } }
 .if-added { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, rgba(255,255,255,.12)); display: flex; flex-direction: column; gap: 6px; }
 .if-added-row { display: flex; align-items: center; gap: 10px; }
+
+/* layers: pick and drag on the player */
+.po-pick { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; }
+.po-fill.po-pick { cursor: pointer; }
+.po-sel { outline: 2px dashed var(--c-amber, #f5a524); outline-offset: 4px; }
+
+/* layers panel */
+.layers { position: fixed; right: 16px; top: 72px; width: 320px; max-height: calc(100vh - 100px); overflow: auto; padding: 12px; border-radius: 14px; z-index: 40; display: flex; flex-direction: column; gap: 8px; }
+.ly-head, .ly-add, .ly-line { display: flex; align-items: center; gap: 6px; }
+.ly-add { flex-wrap: wrap; }
+.ly-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ly-row { border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 8px; padding: 4px 6px; }
+.ly-row.sel { border-color: var(--c-amber, #f5a524); background: rgba(245, 165, 36, .08); }
+.ly-row.off { opacity: .55; }
+.ly-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ly-arrow { font-size: 9px; }
+.ly-edit { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line, rgba(255,255,255,.12)); }
+.ly-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

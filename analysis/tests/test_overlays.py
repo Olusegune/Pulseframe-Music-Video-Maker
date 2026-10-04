@@ -249,3 +249,22 @@ def test_a_preview_shows_the_overlay_where_it_will_sit(tmp_path):
     assert img.size == (960, 540)
     top, bottom = _bright(img, (0, 0, 960, 270)), _bright(img, (0, 270, 960, 540))
     assert top > 100 and bottom == 0                                                                  # in the upper half, as asked
+
+
+def test_layers_can_be_named_reordered_and_duplicated(tmp_path):
+    d = str(tmp_path)
+    O.add(d, {"kind": "text", "text": "A", "start": 0, "end": 4, "name": "  Lower   third "})
+    O.add(d, {"kind": "text", "text": "B", "start": 0, "end": 4})
+    O.add(d, {"kind": "text", "text": "C", "start": 0, "end": 4})
+    ids = [o["id"] for o in O.load(d)]
+    assert O.load(d)[0]["name"] == "Lower third"
+    assert [o["text"] for o in O.reorder(d, ids[0], "top")] == ["B", "C", "A"]                         # the last is drawn on top
+    assert [o["text"] for o in O.reorder(d, ids[0], "down")] == ["B", "A", "C"]
+    assert [o["text"] for o in O.reorder(d, ids[2], "bottom")] == ["C", "B", "A"]
+    assert [o["text"] for o in O.reorder(d, ids[2], 1)] == ["B", "C", "A"]
+    with pytest.raises(SystemExit, match="Choose up, down"):
+        O.reorder(d, ids[0], "sideways")
+    with pytest.raises(SystemExit, match="isn't in the project"):
+        O.reorder(d, "nope", "up")
+    out = O.duplicate(d, ids[0])
+    assert [o["text"] for o in out] == ["B", "C", "A", "A"] and out[2]["id"] != out[3]["id"] and out[3]["name"] == "Lower third copy" and out[3]["y"] > out[2]["y"]

@@ -152,7 +152,7 @@ export const api = {
   directorAudit: <T = DirectorAudit>(dir: string, action: "audit" | "split", data: Record<string, unknown> = {}) => invoke<T>("director_audit", { dir, action, data }),
   captions: <T = CaptionsState>(dir: string, action: "get" | "set" | "edit" | "preview" | "section", data: Record<string, unknown> = {}) =>
     invoke<T>("captions", { dir, action, data }),
-  overlays: <T = Overlay[]>(dir: string, action: "list" | "add" | "update" | "remove" | "preview" | "sync", data: Record<string, unknown> = {}) =>
+  overlays: <T = Overlay[]>(dir: string, action: "list" | "add" | "update" | "remove" | "preview" | "sync" | "reorder" | "duplicate", data: Record<string, unknown> = {}) =>
     invoke<T>("overlays", { dir, action, data }),
   refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
@@ -293,7 +293,7 @@ export type ShowItem = { id: string; kind: "number" | "scene" | "intermission"; 
   lines: number; has_audio: boolean; problems: string[]; song_pending: boolean;
   seconds?: number; subtitle?: string; ambience?: { file: string; volume_db: number } };
 export type Overlay = { id: string; kind: "text" | "svg" | "image" | "fill"; text: string; file?: string; source: string; section?: string; start: number | null; end: number | null;
-  x: number; y: number; size: number; width: number; color: string; font?: string; fade: number; color2?: string; anim?: string; cover?: boolean; group?: string; enabled: boolean; placed: boolean; reason: string; explicit: boolean; explicit_end: boolean };
+  x: number; y: number; size: number; width: number; color: string; font?: string; fade: number; name?: string; color2?: string; anim?: string; cover?: boolean; group?: string; enabled: boolean; placed: boolean; reason: string; explicit: boolean; explicit_end: boolean };
 export type DirectorAudit = { planned: number; directed: number; ok: boolean;
   merges: { shot: string; scene: number; start: number; end: number; duration: number; check: boolean; risks: string[]; note: string;
             sources: { id: string; cue: string[]; people: string[]; description: string }[] }[];

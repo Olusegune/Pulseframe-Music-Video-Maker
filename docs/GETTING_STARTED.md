@@ -251,6 +251,10 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 
 ### On-screen text
 
+**Layers panel (Studio).** The **Layers** button in the Studio rail opens a panel over the player with everything drawn over the film, top layer first: text, pictures, signs, colour backdrops and the parts of a title card. Tick a layer to show or hide it; the arrows bring it forward or send it back (the layer at the top is drawn over the others); the copy button duplicates it and the bin removes it. Click a layer's name to select it: its settings open under the list (name, text, movement, start and end, size and colour, or width for a picture), and the layer appears on the player with a dashed outline, faintly if it is not on at that moment, so you can **drag it into place**. The player plays each layer's movement as you scrub or play, so what you see is close to the export (lettering edges differ slightly). Layers are drawn when you export, so they cost nothing.
+
+The same layers can also be edited under **Export > On-screen text**, described next.
+
 Image and video models can't spell, so a title, a sign or a chart that must read correctly is added at export. A title over a black intro is the simplest opening: if nothing covers the start of the song, the Supervisor's "Black stretch" finding has an **Add a title card** button that does it in one click, and **Design the intro…**, which opens the intro card designer (also under **On-screen text > Intro title card…**): title and subtitle, font, colour, size, how it moves in (fade, rise, drop, slide, zoom, slow push-in), and what is behind it (black, a colour or gradient, a picture of yours, or a motion backdrop you describe, with an optional reference picture, which becomes an ordinary intro shot you render in the Studio). The card is drawn at export and costs nothing; only a motion backdrop costs, like any shot. Open **On-screen text** on the Export sheet:
 
 - **+ Text** adds a line of text; **+ Picture or sign…** adds a PNG, JPG, WebP or a text-sign SVG (a sign made only of text, like the ones a Producer package makes; an SVG with other shapes is refused with a message).

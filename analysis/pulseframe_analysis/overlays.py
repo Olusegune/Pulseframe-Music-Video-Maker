@@ -363,6 +363,8 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
     if "font" in x:
         from . import fonts
         o["font"] = fonts.check(d, x["font"])
+    if "name" in x:
+        o["name"] = " ".join(str(x["name"] or "").split())[:60]
     if "enabled" in x:
         o["enabled"] = bool(x["enabled"])
     o.setdefault("enabled", True)
@@ -411,6 +413,48 @@ def update(d: str, oid: str, x: dict) -> list[dict]:
 def remove(d: str, oid: str) -> list[dict]:
     items = load(d)
     _save(d, [o for o in items if o.get("id") != oid])
+    return resolve(d)
+
+
+def reorder(d: str, oid: str, to) -> list[dict]:
+    """Move a layer in the drawing order (the list order: the last one is drawn on top). `to` is up | down | top | bottom, or a list position."""
+    items = load(d)
+    i = next((k for k, o in enumerate(items) if o.get("id") == oid), None)
+    if i is None:
+        raise SystemExit("That overlay isn't in the project.")
+    last = len(items) - 1
+    if to == "up":
+        j = min(last, i + 1)
+    elif to == "down":
+        j = max(0, i - 1)
+    elif to == "top":
+        j = last
+    elif to == "bottom":
+        j = 0
+    else:
+        try:
+            j = min(last, max(0, int(to)))
+        except (TypeError, ValueError):
+            raise SystemExit("Choose up, down, top or bottom.")
+    items.insert(j, items.pop(i))
+    _save(d, items)
+    return resolve(d)
+
+
+def duplicate(d: str, oid: str) -> list[dict]:
+    """A copy of a layer just above it, nudged down a little so it can be seen."""
+    items = load(d)
+    if len(items) >= MAX_OVERLAYS:
+        raise SystemExit(f"A project can have {MAX_OVERLAYS} overlays at most.")
+    i = next((k for k, o in enumerate(items) if o.get("id") == oid), None)
+    if i is None:
+        raise SystemExit("That overlay isn't in the project.")
+    copy = {**items[i], "id": "ov_" + uuid.uuid4().hex[:8], "y": min(1.0, round(float(items[i].get("y", 0.5)) + 0.05, 3)), "source": "manual"}
+    copy.pop("group", None)                              # a copy of a title-card part is its own layer, not part of the card
+    if items[i].get("name"):
+        copy["name"] = (str(items[i]["name"]) + " copy")[:60]
+    items.insert(i + 1, copy)
+    _save(d, items)
     return resolve(d)
 
 
@@ -463,7 +507,7 @@ def sync_package(d: str) -> list[dict]:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-overlays")
-    ap.add_argument("action", choices=["list", "add", "update", "remove", "preview", "sync"])
+    ap.add_argument("action", choices=["list", "add", "update", "remove", "preview", "sync", "reorder", "duplicate"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -479,6 +523,10 @@ def main(argv: list[str]) -> int:
             res = remove(a.project, x["id"])
         elif a.action == "sync":
             res = sync_package(a.project)
+        elif a.action == "reorder":
+            res = reorder(a.project, x["id"], x.get("to"))
+        elif a.action == "duplicate":
+            res = duplicate(a.project, x["id"])
         else:
             res = preview(a.project, x["id"])
         print(json.dumps({"event": "result", "data": res}), flush=True)

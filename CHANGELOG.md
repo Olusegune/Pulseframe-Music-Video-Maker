@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Layers panel and live preview (stage 1 of motion graphics).** A new **Layers** button in the Studio rail opens a panel listing everything drawn over the film (text, pictures, signs, colour backdrops, title-card parts), top layer first. Show or hide a layer, bring it forward or send it back, duplicate or remove it, name it, and change its text, movement, timing, size, colour or width. Pick a layer and **drag it on the player** to place it. The player now also plays each layer's movement (rise, drop in, slide, zoom, push-in) with the same numbers the export uses, instead of only showing it after an export. Free: layers are drawn when you export.
+
 ## 1.11.8 (2026-10-04)
 
 - **Insert a frame.** **My media > Insert a frame…** adds a new shot of your own length before or after a shot you pick: a generated frame (describe it, optionally start from your picture, choose the model and see the price when you render it), a colour or gradient card, your own picture with a camera move, or your own clip. It takes time the song already has (the empty stretch beside the shot first, then only what is still missing from that shot, which keeps a second), so nothing after it moves. It is an ordinary shot afterwards, with the prompt, camera, model, takes and review of any other. The same screen lists the frames you added, each with **Remove**: the shot goes, the time it took from a neighbour goes back, and its files stay until you use Clean up.
