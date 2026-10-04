@@ -1369,3 +1369,16 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 @media (max-width: 720px) { .ic-grid { grid-template-columns: 1fr; } }
 
 .tk-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* clean up */
+.cleanup { width: min(900px, 94vw); max-height: 90vh; overflow: auto; }
+.cl-group { margin: 12px 0; }
+.cl-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.cl-card { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.12)); cursor: pointer; }
+.cl-card.on { border-color: var(--c-amber, #f5a524); background: rgba(245, 165, 36, .08); }
+.cl-card input { position: absolute; top: 10px; left: 10px; z-index: 1; }
+.cl-card img, .cl-card video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #000; }
+.cl-meta { font-size: 11px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-actions, .cl-trash { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.cl-trash { padding-top: 12px; border-top: 1px solid var(--line, rgba(255,255,255,.12)); }

@@ -17,6 +17,7 @@ import { GoldenStrip } from "./GoldenStrip";
 import { Tour, tourSeen } from "./Tour";
 import { ShotRefs } from "./ShotRefs";
 import { SupervisorSheet } from "./Supervisor";
+import { CleanupSheet } from "./Cleanup";
 import { UpgradePanel } from "./Upgrade";
 import { DirectionLibrarySheet } from "./DirectionLibrary";
 import { CreativeDirections } from "./Directions";
@@ -93,6 +94,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [perfOpen, setPerfOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
   const [supOpen, setSupOpen] = useState(false);
+  const [cleanOpen, setCleanOpen] = useState(false);
   const [focus, setFocus] = useState(false);
   const [keysHelp, setKeysHelp] = useState(false);
   const [rerender, setRerender] = useState<string | null>(null);
@@ -324,6 +326,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
                  badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
         <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} />
+        <RailBtn icon={<I.Trash />} label="Clean up" onClick={() => setCleanOpen(true)} disabled={!plan} />
         <div className="spacer" />
         <RailBtn icon={<I.Gear />} label="Settings" onClick={onSettings} />
       </nav>
@@ -513,6 +516,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
                                     model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
                                     dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
+      {cleanOpen && <CleanupSheet dir={project.dir} onClose={() => setCleanOpen(false)} onChanged={mediaChanged} />}
       {dlOpen && <DirectionLibrarySheet dir={project.dir} onClose={() => setDlOpen(false)} onApplied={onReload} />}
       {supOpen && <SupervisorSheet dir={project.dir} onClose={() => setSupOpen(false)} onChanged={mediaChanged}
                                    onReview={(id) => { setSel({ kind: "shot", id }); setViewing(id); }} />}

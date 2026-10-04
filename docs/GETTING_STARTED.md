@@ -125,6 +125,8 @@ The recommended loop for each shot:
 
    **Why a prompt alone does not lip-sync.** Seedance 2 models cannot take your song's audio together with a keyframe, so they never hear the vocal. PULSEFRAME then puts the words into the prompt, so the mouth moves with them (for a lyric nobody is named for, heard for at least a second under a medium or closer shot, the performer in the shot is taken to be the singer), but timing and melody are only approximate. Leave the take's **sound off** for these: the song replaces it anyway. Switching it on asks the model to speak the words clearly instead of humming, and is still not a true sync. For exact sync, run **Lip-sync this take…** afterwards. The project setting **Lip-sync: Close-ups** does this automatically, but only for shots framed as close-ups.
 
+**Clean up unused files.** Every render is kept, so a project fills up with takes and keyframe versions you did not choose. The **Clean up** button in the Studio rail lists the videos and pictures nothing uses (never the take the film uses, an approved keyframe, a reference, or anything made in the last ten minutes), with previews and sizes. **Move to trash** puts the ones you tick in a `trash` folder inside the project; **Restore all** brings them back; **Empty trash** deletes them for good and cannot be undone. Nothing is removed while a render is running. Removed takes also disappear from the shot's attempts list until restored.
+
 To render many shots at once, use **Render N shots** in the top bar (price shown before anything is sent).
 
 ### Versions: nothing you like is ever replaced

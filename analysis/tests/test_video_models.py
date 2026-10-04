@@ -330,3 +330,23 @@ def test_switching_the_takes_sound_on_asks_for_the_words_not_a_hum(tmp_path):
     assert "no sound" in plain and "Performers do not lip-sync" not in plain.replace("Other performers", "")
     loud = R.compile_request(shot, None, {"meta": {}}, {"look": {"style": "auto"}}, m, [], {"generate_audio": True}, None, None, None, said)["prompt"]
     assert 'Beatrice sings: "Don\'t you forget!"' in loud and "No humming" in loud and "has no sound" not in loud and "do not lip-sync" not in loud
+
+
+def volcengine_lipsync():
+    return kie("volcengine/video-to-video-lip-sync", f("mode", enum=["lite", "basic"], required=True, description="Service mode for lip-sync generation."),
+               f("video_url", required=True), f("audio_url", required=True), f("separate_vocal", "boolean"), f("open_scenedet", "boolean"))
+
+
+def test_the_kie_lip_sync_pass_sends_the_service_mode_it_requires(tmp_path, monkeypatch):
+    (tmp_path / "gen").mkdir()
+    monkeypatch.setattr(R, "take_duration", lambda p: 4.5)
+    monkeypatch.setattr(R, "song_slice", lambda d, shot, secs, vocals_only=False: str(tmp_path / "vocal.wav"))
+    (tmp_path / "vocal.wav").write_bytes(b"x")
+    man = volcengine_lipsync()
+    take = {"output": "gen/take.mp4"}
+    two = {"id": "S03-03", "start": 49.6, "end": 54.1, "performers": ["Beatrice", "Emmanuel"], "framing": "Medium two-shot 50 mm"}
+    p = R.compile_lipsync(str(tmp_path), man, two, take, None)
+    assert p["mode"] == "basic" and p["open_scenedet"] is True and p["video_url"].endswith("gen/take.mp4")          # before: "Needs a value for mode"
+    solo = {**two, "performers": ["Beatrice"], "framing": "Close-up on her face"}
+    assert R.compile_lipsync(str(tmp_path), man, solo, take, None)["mode"] == "lite"
+    assert R.compile_lipsync(str(tmp_path), man, solo, take, {"mode": "basic"})["mode"] == "basic"                  # a pinned choice wins

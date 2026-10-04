@@ -1668,10 +1668,16 @@ def compile_lipsync(d: str, man: dict, shot: dict, source: dict, overrides: dict
         payload["sync_mode"] = "cut_off"
     if "separate_vocal" in fields and not _vocal_stem(d):
         payload["separate_vocal"] = True
+    mode = fields.get("mode")
+    if mode and "basic" in (mode.get("enum") or []):   # Kie / Volcengine: "lite" is for one person facing the camera; "basic" copes with other scenes and finds who is speaking
+        one_face = len(shot.get("performers") or []) <= 1 and is_closeup(shot)
+        payload["mode"] = "lite" if one_face else "basic"
+        if payload["mode"] == "basic" and "open_scenedet" in fields:
+            payload["open_scenedet"] = True
     for k, v in (overrides or {}).items():
         if k in fields:
             payload[k] = v
-    return payload
+    return fill_required(man, payload, [])   # any other required setting gets the model's own default
 
 
 def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overrides: dict | None,
