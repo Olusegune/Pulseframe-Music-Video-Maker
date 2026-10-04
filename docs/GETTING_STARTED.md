@@ -133,6 +133,20 @@ To render many shots at once, use **Render N shots** in the top bar (price shown
 
 Every render of a shot is kept as a numbered **version**. Double-click a shot to open the viewer: play any version, see its model, cost and any error, and click **Use this version** to put it in the video. Until you choose, the video uses the newest finished version. Once you've chosen, a new render is added as another version (the shot shows **Needs review**), but the one in the video stays until you choose again. **Lock** a shot when it's final: it won't be re-rendered and its version can't change until you unlock it. Export always uses the version in use.
 
+### Your own clips and pictures (free)
+
+You can use footage you made elsewhere (a render from another tool, a phone clip, a still) instead of, or beside, a rendered take. Nothing here costs money, and your files are never sent to an AI service or checked by one.
+
+- **One shot.** Select the shot in the Studio. In the **Your own media** panel, click **Use my image or clip** to make it a take of that shot and use it in the film right away. Click **Use my image as keyframe** instead if you want AI video to start from your picture (the keyframe must be an image).
+- **Many at once.** In the Studio top bar, click **My media**, then **Add images and clips…** and choose the files. They are placed one per empty shot, in the order you chose, starting from the selected shot (or the first shot with no take). Shots that already have a take or are locked are skipped, and anything left over is reported as not placed.
+- **What you can use.** Video: MP4, MOV, WebM, M4V, MKV. Pictures: PNG, JPG, WebP.
+- **A picture** gets a slow camera move (zoom or pan; change it under **Camera move**). **Moving still from keyframe** does the same with a shot's own approved keyframe.
+- **Length.** The shot's length on the timeline decides how much of your clip is used. A clip longer than the shot is cut at the shot's end (it starts from the beginning of the clip), and a shorter one repeats to fill the shot. Trim the clip first if you need a different part. Your clip's own sound is not used; the song is the soundtrack.
+- **Transitions.** **Into this shot** sets how the shot begins: cut, dissolve, dip to black or flash of white.
+- **Like any take.** Your clip is a numbered take of the shot, so you can compare it with rendered takes, choose which one the film uses, and it exports and cleans up the same way. A locked shot refuses a new take until you unlock it.
+
+This places clips into the shots you already have. It is not a free-form timeline: to change where a clip starts or ends in the film, change that shot's timing or cut the clip before adding it.
+
 ### References
 
 Open **Library** on the left rail. Add images, clips or audio (drop them on the sheet or click **Add files…**) and say what each is: character, set, prop, wardrobe, lighting, style, motion (video) or audio.
