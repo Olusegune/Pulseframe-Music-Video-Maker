@@ -3,7 +3,7 @@ import { PlayerOverlays } from "./PlayerOverlays";
 import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, RenderPanel } from "./Render";
-import { AUTO_MODEL, type Job, type KeyStatus } from "./api";
+import { AUTO_MODEL, type Job, type KeyStatus, type Overlay } from "./api";
 import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
@@ -20,6 +20,7 @@ import { SupervisorSheet } from "./Supervisor";
 import { CleanupSheet } from "./Cleanup";
 import { InsertFrameSheet } from "./InsertFrame";
 import { LayersPanel } from "./Layers";
+import { LayerStrip } from "./LayerStrip";
 import { beatGrid } from "./overlayMotion";
 import { UpgradePanel } from "./Upgrade";
 import { DirectionLibrarySheet } from "./DirectionLibrary";
@@ -101,6 +102,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [frameOpen, setFrameOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [layerSel, setLayerSel] = useState<string | null>(null);
+  const [focusLayer, setFocusLayer] = useState<Overlay | null>(null);
   const [focus, setFocus] = useState(false);
   const [keysHelp, setKeysHelp] = useState(false);
   const [rerender, setRerender] = useState<string | null>(null);
@@ -429,6 +431,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             <div className="subtitle" style={{ opacity: lyric ? 1 : 0 }}>{lyric?.text ?? ""}</div>
           </div>
           </div>
+          {layersOpen && focusLayer && <LayerStrip layer={focusLayer} duration={map?.duration ?? 0} time={time} onSeek={seek} />}
           <div className="transport glass">
             <button className="icon-btn" onClick={() => seek(0)} aria-label="Back to start"><I.SkipBack size={18} /></button>
             <button className="play-btn" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>{playing ? <I.Pause /> : <I.Play />}</button>
@@ -525,7 +528,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
                                     model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
                                     dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
-      {layersOpen && <LayersPanel dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onClose={() => { setLayersOpen(false); setLayerSel(null); }} />}
+      {layersOpen && <LayersPanel dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
       {frameOpen && <InsertFrameSheet dir={project.dir} shot={sel?.kind === "shot" ? sel.id : undefined} onClose={() => setFrameOpen(false)}
                                       onDone={(id) => { setFrameOpen(false); onReload(); if (id) setSel({ kind: "shot", id }); }} />}
       {cleanOpen && <CleanupSheet dir={project.dir} onClose={() => setCleanOpen(false)} onChanged={mediaChanged} />}

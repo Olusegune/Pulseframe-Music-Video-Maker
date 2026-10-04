@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type Overlay } from "./api";
+import { api, errorText, type LayerStyle, type Overlay } from "./api";
+import { LyricLayersSheet } from "./LyricLayers";
 import { ask } from "./ask";
 import { IntroCardSheet } from "./IntroCard";
 import * as I from "./icons";
@@ -42,7 +43,7 @@ function Colour({ value, onCommit }: { value: string; onCommit: (v: string) => v
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 const label = (o: Overlay) => o.name || o.text || o.file?.split("/").pop()
   || (o.kind === "fill" ? "Colour backdrop" : o.kind === "shape" ? SHAPES.find(([v]) => v === o.shape)?.[1] ?? "Shape" : o.kind === "icon" ? ICON_SET[o.icon ?? "star"]?.label ?? "Icon" : "Picture");
-const ANIMS: [string, string][] = [["fade", "Fade"], ["rise", "Rise"], ["drop", "Drop in"], ["slide_left", "Slide from the right"], ["slide_right", "Slide from the left"],
+export const ANIMS: [string, string][] = [["fade", "Fade"], ["rise", "Rise"], ["drop", "Drop in"], ["slide_left", "Slide from the right"], ["slide_right", "Slide from the left"],
   ["zoom_in", "Zoom in and settle"], ["zoom_out", "Settle down"], ["pushin", "Slow push-in"], ["wipe", "Wipe in from the left"], ["typewriter", "Typewriter"],
   ["bounce", "Bounce in"], ["pop", "Pop in"], ["pulse", "Pulse to the beat"]];
 
@@ -50,15 +51,31 @@ const ANIMS: [string, string][] = [["fade", "Fade"], ["rise", "Rise"], ["drop", 
  * Layers: everything drawn over the film (text, pictures, signs, colour backdrops) as a stack, top layer first. Show or hide a layer, change its order,
  * duplicate or remove it, and edit it here; the selected layer shows on the player where you can drag it into place. Drawn at export, so it is free.
  */
-export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: string; selected: string | null; onSelect: (id: string | null) => void; onClose: () => void; time: number }) {
+export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus }: { dir: string; selected: string | null; onSelect: (id: string | null) => void; onClose: () => void; time: number; onFocus?: (layer: Overlay | null) => void }) {
   const [items, setItems] = useState<Overlay[] | null>(null);
   const [err, setErr] = useState("");
   const [card, setCard] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [styles, setStyles] = useState<LayerStyle[]>([]);
+  const [naming, setNaming] = useState(false);
+  const [lyrics, setLyrics] = useState(false);
   const load = useCallback(() => api.overlays(dir, "list").then(setItems).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); window.addEventListener("pf-overlays-changed", load); return () => window.removeEventListener("pf-overlays-changed", load); }, [load]);
 
+  const loadStyles = useCallback(() => api.layerKit(dir, "styles").then((r) => setStyles(r.styles)).catch(() => setStyles([])), [dir]);
+  useEffect(() => { loadStyles(); }, [loadStyles]);
   const changed = () => window.dispatchEvent(new Event("pf-overlays-changed"));
+  const saveStyle = async (name: string) => {
+    if (!selected) return;
+    setErr("");
+    try { const r = await api.layerKit(dir, "save", { id: selected, name }); setStyles(r.styles); setNaming(false); } catch (e) { setErr(errorText(e)); }
+  };
+  const useStyle = async (name: string) => {
+    if (!selected || !name) return;
+    setErr("");
+    try { const r = await api.layerKit<{ layers: Overlay[]; font_missing: boolean }>(dir, "apply", { name, ids: [selected] }); setItems(r.layers); changed(); if (r.font_missing) setErr("That style's font is not available in this project, so the layer keeps its own font."); }
+    catch (e) { setErr(errorText(e)); }
+  };
   const call = async (action: "add" | "update" | "remove" | "reorder" | "duplicate", data: Record<string, unknown>) => {
     setErr("");
     try { setItems(await api.overlays(dir, action, data)); changed(); }
@@ -85,6 +102,7 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
 
   const list = [...(items ?? [])].reverse();                       // the last layer is drawn on top, so it is listed first
   const sel = items?.find((o) => o.id === selected) ?? null;
+  useEffect(() => { onFocus?.(sel); }, [sel, onFocus]);          // the Studio draws the selected layer's timeline under the player
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
   return (
     <aside className="layers glass" aria-label="Layers">
@@ -95,6 +113,7 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
         <button className="btn small" onClick={addText}>+ Text</button>
         <button className="btn small" onClick={addPicture}>+ Picture…</button>
         <button className="btn small" onClick={() => setMenu((v) => !v)} aria-expanded={menu}>+ Shape or icon ▾</button>
+        <button className="btn small ghost" onClick={() => setLyrics(true)}>Lyrics as layers…</button>
         <button className="btn small ghost" onClick={() => setCard(true)}>Intro card…</button></div>
       {menu && <div className="ly-menu" role="menu">
         <div className="ly-shapes">{SHAPES.map(([v, n]) => <button key={v} className="btn small ghost" role="menuitem" onClick={() => addShape(v)}>{n}</button>)}</div>
@@ -117,6 +136,15 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
       </ul>
       {sel && <div className="ly-edit" key={sel.id}>
         <b>{label(sel)}</b>
+        <div className="ly-style">
+          <select className="text-input" value="" aria-label="Apply a saved style" onChange={(e) => useStyle(e.target.value)} disabled={!styles.length}>
+            <option value="">{styles.length ? "Apply a saved style…" : "No saved styles yet"}</option>{styles.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}</select>
+          {naming
+            ? <form className="ly-name" onSubmit={(e) => { e.preventDefault(); const v = (e.currentTarget.elements.namedItem("style") as HTMLInputElement).value; saveStyle(v); }}>
+                <input name="style" className="text-input" placeholder="Name this style" maxLength={60} autoFocus /><button className="btn small" type="submit">Save</button>
+                <button className="btn small ghost" type="button" onClick={() => setNaming(false)}>Cancel</button></form>
+            : <button className="btn small ghost" onClick={() => setNaming(true)} title="Keep how this layer looks and moves, to use on any layer in any project">Save as a style…</button>}
+        </div>
         <label className="field"><span>Name</span><input className="text-input" defaultValue={sel.name ?? ""} placeholder={sel.text || "Layer name"} maxLength={60}
           onBlur={(e) => e.target.value !== (sel.name ?? "") && call("update", { id: sel.id, name: e.target.value })} /></label>
         {sel.kind === "text" && <label className="field"><span>Text</span><textarea className="text-input" rows={2} maxLength={300} defaultValue={sel.text}
@@ -170,6 +198,8 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
         {(sel.kind === "image" || sel.kind === "svg") && !sel.cover && <label className="field"><span>Width</span>
           <Range min={0.05} max={1} step={0.01} value={sel.width} onCommit={(v) => call("update", { id: sel.id, width: v })} /></label>}
       </div>}
+      {lyrics && <LyricLayersSheet dir={dir} moves={ANIMS} selected={sel} styles={styles} hasGroup={!!items?.some((o) => o.group === "lyrics:kinetic")} onClose={() => setLyrics(false)}
+                                   onChanged={() => { load(); }} />}
       {card && <IntroCardSheet dir={dir} onClose={() => setCard(false)} onChanged={() => { changed(); load(); }} />}
     </aside>
   );

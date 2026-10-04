@@ -286,7 +286,7 @@ def motion(anim, s: float, e: float, f: float, x: int, y: int, size: tuple[int, 
     anim = anim if anim in ANIMS else "fade"
     w, h = size
     m = max(f, min(1.2, (e - s) / 2))
-    p = f"clip((t-{s:.3f})/{m:.3f},0,1)"                  # 0 at the start, 1 once settled
+    p = f"clip((t-({s:.3f}))/{m:.3f},0,1)"                  # 0 at the start, 1 once settled
     ease = f"pow(1-{p},3)"                                  # 1 -> 0, fast then slow
     if anim == "rise":
         return "", f"x={x}:y='{y}+{round(0.07 * H)}*{ease}'"
@@ -307,12 +307,12 @@ def motion(anim, s: float, e: float, f: float, x: int, y: int, size: tuple[int, 
         k = f"max(0.05,1+2.70158*pow({p}-1,3)+1.70158*pow({p}-1,2))"
     elif anim == "pulse" and beat:               # swells on every beat and relaxes before the next
         period, first = beat
-        k = f"(1+0.06*pow(1-mod(mod(t-{first:.3f},{period:.4f})+{period:.4f},{period:.4f})/{period:.4f},3))"
+        k = f"(1+0.06*pow(1-mod(mod(t-({first:.3f}),{period:.4f})+{period:.4f},{period:.4f})/{period:.4f},3))"
     elif anim in ("zoom_in", "zoom_out"):
         start = 0.82 if anim == "zoom_in" else 1.18
         k = f"({start}+({1 - start})*(1-{ease}))"
     elif anim == "pushin":
-        k = f"(1+0.08*clip((t-{s:.3f})/{max(0.5, e - s):.3f},0,1))"
+        k = f"(1+0.08*clip((t-({s:.3f}))/{max(0.5, e - s):.3f},0,1))"
     else:
         return "", f"x={x}:y={y}"
     return f",scale=w='iw*{k}':h='ih*{k}':eval=frame", f"x='{cx:.1f}-overlay_w/2':y='{cy:.1f}-overlay_h/2'"
@@ -406,7 +406,7 @@ def key_expr(keys: list[dict], prop: str, rel: str) -> str | None:
 def motion_keys(o: dict, s: float, f: float, size: tuple[int, int], W: int, H: int) -> tuple[str, str]:
     """The filters and overlay position for a layer that moves by its keyframes (the preset is not used). Order: opacity, rotation, scale, then placed by its centre."""
     keys = o["keys"]
-    rel, relT = f"(t-{s:.3f})", f"(T-{s:.3f})"        # most filters call the time t, geq calls it T
+    rel, relT = f"(t-({s:.3f}))", f"(T-({s:.3f}))"        # most filters call the time t, geq calls it T
     pre = ""
     op = key_expr(keys, "opacity", relT)
     if op:
@@ -423,11 +423,108 @@ def motion_keys(o: dict, s: float, f: float, size: tuple[int, int], W: int, H: i
     return pre, f"x='({xe})*{W}-overlay_w/2':y='({ye})*{H}-overlay_h/2'"
 
 
+BATCH = 16          # layers drawn in one pass; a film with more is drawn in time slices, so a pass only holds the layers that are up during it
+SLICE = 12.0        # seconds of film in one slice
+MIN_SLICE = 2.0
+PASS_TIMEOUT = 3 * 3600       # seconds one ffmpeg run may take before it is given up on
+LEAD = 2.2          # a pass starts this far before its first frame (and drops the extra), so a fade that was under way at the join is drawn in full
+
+
+def _passes(placed: list[dict], total_frames: int | None, fps: int) -> list[tuple[int, int | None, list[dict]]]:
+    """[(first frame, frame after the last or None for the end of the film, the layers up during it)]. One pass when the layers are few."""
+    if len(placed) <= BATCH or not total_frames:
+        return [(0, None, placed)]
+
+    def up(a: int, b: int) -> list[dict]:
+        lo, hi = a / fps - 0.25, b / fps + 0.25
+        return [o for o in placed if float(o["end"]) > lo and float(o["start"]) < hi]
+
+    out: list[tuple[int, int | None, list[dict]]] = []
+
+    def cut(a: int, b: int) -> None:
+        here = up(a, b)
+        if len(here) > BATCH and (b - a) / fps > MIN_SLICE * 2:     # too many up at once: half the slice
+            mid = (a + b) // 2
+            cut(a, mid)
+            cut(mid, b)
+        else:
+            out.append((a, b, here))
+    step = max(1, round(SLICE * fps))
+    a = 0
+    while a < total_frames:
+        cut(a, min(total_frames, a + step))
+        a += step
+    last = out[-1]
+    out[-1] = (last[0], None, last[2])                                 # the last pass runs to the end of the film, whatever its exact length
+    return out
+
+
+def _pass(d: str, video: str, out: str, first_frame: int | None, frames: int | None, layers: list[dict], cap: str | None, W: int, H: int, fps: int, with_sound: bool,
+          beat: tuple[float, float] | None, tag: str, joined: bool = False) -> str | None:
+    """One ffmpeg run: the film from `first_frame` for `frames` frames with these layers (and the captions) drawn on it. None when it worked, else what went wrong."""
+    from .export import ffmpeg
+    begin = (first_frame or 0) / fps                    # where this slice of the film starts
+    shift = max(0.0, begin - LEAD)                      # the pass reads from here; the layers' times are the film's, so they are moved back by this much
+    cmd = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y"] + (["-ss", f"{shift:.4f}"] if shift else []) + ["-i", video]
+    chains, prev, first = [], "0:v", 1
+    if cap:     # every caption is a transparent full-frame still held for its time: one input, however many lines
+        cmd += (["-ss", f"{shift:.4f}"] if shift else []) + ["-f", "concat", "-safe", "0", "-i", os.path.abspath(cap)]
+        chains.append(f"[1:v]fps={fps},format=rgba[cap];[0:v][cap]overlay=eof_action=pass:shortest=0[vc]")
+        prev, first = "vc", 2
+    shifted_beat = (beat[0], beat[1] - shift) if beat else None
+    for k, o in enumerate(layers, first):
+        png, size = render_png(d, o, W, H)
+        x, y = _position(o, size, W, H)
+        s, e = float(o["start"]) - shift, float(o["end"]) - shift
+        f = max(0.05, min(float(o.get("fade", 0.4) or 0.4), (e - s) / 3))
+        # The picture is named without its folder: the command runs where it is, so a long list stays short enough for Windows.
+        # The picture exists only while the layer is up (not for the whole slice): a looped picture is read as fast as it can be, and for a full-frame layer at 1080p that
+        # filled gigabytes of memory in seconds.
+        on = max(0.0, s)
+        cmd += ["-loop", "1", "-framerate", str(fps), "-t", f"{e - on + 0.25:.3f}", "-itsoffset", f"{on:.3f}", "-i", os.path.basename(png)]
+        if o.get("keys") and o.get("kind") != "fill" and not o.get("cover"):
+            pre, pos = motion_keys(o, s, f, size, W, H)
+        else:
+            pre, pos = motion(o.get("anim"), s, e, f, x, y, size, W, H, shifted_beat, len(str(o.get("text") or "")) if o.get("kind", "text") == "text" else 0)
+        fade_in = f"fade=t=in:st={s:.3f}:d={f:.3f}:alpha=1," if s >= 0 else ""         # a layer up before this pass starts faded in during the lead-in that is cut off
+        chains.append(f"[{k}:v]format=rgba,{fade_in}fade=t=out:st={max(0.0, e - f):.3f}:d={f:.3f}:alpha=1{pre}[o{k}]")
+        chains.append(f"[{prev}][o{k}]overlay={pos}:eof_action=pass:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
+        prev = f"v{k}"
+    graph = f"{out}.{tag}.graph.txt"
+    if begin > shift:                                    # drop the lead-in: the slice starts exactly on its first frame
+        chains.append(f"[{prev}]trim=start={begin - shift:.4f},setpts=PTS-STARTPTS[cut]")
+        prev = "cut"
+    if chains:
+        with open(graph, "w", encoding="utf-8") as fh:       # the filter graph goes in a file: with dozens of layers it is far longer than a command line may be
+            fh.write(";\n".join(chains))
+        cmd += ["-filter_complex_script", graph, "-map", f"[{prev}]"]
+    else:                                                    # nothing is up during this slice: the film itself, encoded the same way so the slices join
+        cmd += ["-map", "0:v"]
+    cmd += ["-map", "0:a?", "-c:a", "copy"] if with_sound else ["-an"]
+    # a slice that will be joined to others is encoded without B-frames: they start a few frames late, and the joins would then drop or repeat frames
+    cmd += (["-frames:v", str(frames)] if frames else []) + ["-c:v", "libx264", "-crf", "18", "-preset", "medium"] + (["-bf", "0"] if joined else []) + ["-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-movflags", "+faststart", out]
+    work = os.path.join(d, "cache", "overlays")
+    os.makedirs(work, exist_ok=True)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, creationflags=NO_WINDOW, cwd=work, timeout=PASS_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return f"it stopped making progress after {PASS_TIMEOUT // 60} minutes"          # a stalled run must not hang the export for ever
+    finally:
+        if os.path.exists(graph):
+            os.remove(graph)
+    if r.returncode or not os.path.exists(out):
+        return (r.stderr or "")[-200:] or "ffmpeg stopped"
+    return None
+
+
 def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | None = None) -> dict:
     """Draw the lyric captions (one stream) and every enabled, placed overlay onto the finished video (re-encoded once; the sound is
-    copied). The original file is only replaced when the new one was made. Returns {count, captions, error?}."""
+    copied). With many layers the film is drawn in time slices, each holding only the layers that are up during it, and the slices are joined without
+    another re-encode (a stream for every layer over a whole film used about 17 GB of memory for 87 layers). The original file is only replaced when the
+    new one was made. Returns {count, captions, error?}."""
     from . import captions
     from .export import ffmpeg
+    video = os.path.abspath(video)                      # the commands below run in another folder
     placed = [o for o in resolve(d) if o.get("enabled", True) and o["placed"]]
     if duration is None:
         duration = float((_read(os.path.join(d, "songmap.json"), {}) or {}).get("duration") or 0)
@@ -439,39 +536,46 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
             return {"count": 0, "captions": 0, "error": str(e)}
     if not placed and not cap:
         return {"count": 0, "captions": 0}
-    cmd = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", video]
-    chains, prev, first = [], "0:v", 1
     beat = beat_grid(d)
-    if cap:     # every caption is a transparent full-frame still held for its time: one input, however many lines
-        cmd += ["-f", "concat", "-safe", "0", "-i", cap]
-        chains.append(f"[1:v]fps={fps},format=rgba[cap];[0:v][cap]overlay=eof_action=pass:shortest=0[vc]")
-        prev, first = "vc", 2
+    passes = _passes(placed, round(duration * fps) if duration else None, fps)
+    tmp = video + ".overlay.mp4"
+    pieces: list[str] = []
+    listing = f"{video}.{os.getpid()}.parts.txt"
+    tag = str(os.getpid())
+
+    def clean() -> None:
+        for f in pieces + [listing, tmp]:
+            if os.path.exists(f):
+                os.remove(f)
     try:
-        for k, o in enumerate(placed, first):
-            png, size = render_png(d, o, W, H)
-            x, y = _position(o, size, W, H)
-            s, e = float(o["start"]), float(o["end"])
-            f = max(0.05, min(float(o.get("fade", 0.4) or 0.4), (e - s) / 3))
-            cmd += ["-loop", "1", "-framerate", str(fps), "-i", png]
-            if o.get("keys") and o.get("kind") != "fill" and not o.get("cover"):
-                pre, pos = motion_keys(o, s, f, size, W, H)
-            else:
-                pre, pos = motion(o.get("anim"), s, e, f, x, y, size, W, H, beat, len(str(o.get("text") or "")) if o.get("kind", "text") == "text" else 0)
-            chains.append(f"[{k}:v]format=rgba,fade=t=in:st={s:.3f}:d={f:.3f}:alpha=1,fade=t=out:st={e - f:.3f}:d={f:.3f}:alpha=1{pre}[o{k}]")
-            chains.append(f"[{prev}][o{k}]overlay={pos}:shortest=1:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
-            prev = f"v{k}"
+        if len(passes) == 1:
+            err = _pass(d, video, tmp, None, None, passes[0][2], cap, W, H, fps, True, beat, tag)
+        else:
+            err = None
+            for n, (a, b, layers) in enumerate(passes):
+                piece = f"{video}.{tag}.part{n}.mp4"
+                pieces.append(piece)
+                err = _pass(d, video, piece, a, (b - a) if b else None, layers, cap, W, H, fps, False, beat, f"{tag}p{n}", joined=True)
+                if err:
+                    break
+            if not err:
+                with open(listing, "w", encoding="utf-8") as fh:
+                    for piece, (first_frame, after, _) in zip(pieces, passes):
+                        fh.write("file '" + piece.replace("'", "'\\''") + "'\n")
+                        if after:                       # say how long the slice is: a file reports its length without its last frame's time, which would shorten every join
+                            fh.write(f"duration {(after - first_frame) / fps:.6f}\n")
+                r = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing, "-i", video, "-map", "0:v", "-map", "1:a?",
+                                    "-c", "copy", "-movflags", "+faststart", tmp], capture_output=True, text=True, creationflags=NO_WINDOW)
+                if r.returncode or not os.path.exists(tmp):
+                    err = (r.stderr or "")[-200:] or "ffmpeg stopped"
+        if err:
+            return {"count": 0, "captions": 0, "error": "Drawing the text failed: " + err}
+        os.replace(tmp, video)
+        return {"count": len(placed), "captions": 1 if cap else 0}
     except SystemExit as e:
         return {"count": 0, "captions": 0, "error": str(e)}
-    tmp = video + ".overlay.mp4"
-    cmd += ["-filter_complex", ";".join(chains), "-map", f"[{prev}]", "-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "medium",
-            "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", tmp]
-    r = subprocess.run(cmd, capture_output=True, text=True, creationflags=NO_WINDOW)
-    if r.returncode or not os.path.exists(tmp):
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        return {"count": 0, "captions": 0, "error": "Drawing the text failed: " + (r.stderr or "")[-200:]}
-    os.replace(tmp, video)
-    return {"count": len(placed), "captions": 1 if cap else 0}
+    finally:
+        clean()
 
 
 # ---------------------------------------------------------------- editing

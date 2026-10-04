@@ -19,6 +19,7 @@ import time
 import textwrap
 
 FPS = 24
+ENCODING = 2        # raise when how the parts are encoded changes, so parts made earlier are made again (2: all parts carry the same colour labels)
 PRESETS = {
     "youtube": {"label": "YouTube 16:9", "w": 1920, "h": 1080},
     "vertical": {"label": "TikTok / Reels 9:16", "w": 1080, "h": 1920},
@@ -146,7 +147,7 @@ def ken_burns(motion: str | None, frames: int, w: int, h: int, drift: dict | Non
         z = f"({z})+{a}*(1+sin(2*PI*on/{per}))/2"          # breathing: never below the move's own zoom
         x = f"({x})+iw*{a / 3:.5f}*sin(2*PI*on/{per * 1.7:.1f})"   # a slow sway at a different rhythm
     return (f"{pre},zoompan=z='{z}':x='{x}':y='{y}':d=1:s={w}x{h}:fps={FPS},"
-            f"setsar=1,format=yuv420p")
+            f"setsar=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p")       # a picture is converted with the HD colour matrix the file is labelled with
 
 
 NATIVE_RATE = 44100
@@ -235,7 +236,8 @@ def build(d: str, preset_key: str) -> dict:
     shot_segs = [s for s in segments if s[0] == "shot"]
     next_of = {a[1]["id"]: b[1]["id"] for a, b in zip(shot_segs, shot_segs[1:])}
     vf_fill = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps={FPS},format=yuv420p")
-    enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-an"]
+    # every part is labelled the same way (HD colour, studio range): parts labelled differently made players and ffmpeg re-set themselves where one met the next
+    enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"]
     parts, rendered = [], 0
     native_clips: list[tuple[float, float, str]] = []     # a native-dialogue scene: each take's own sound, with where its shot sits
     from .render import native_mode
@@ -253,7 +255,7 @@ def build(d: str, preset_key: str) -> dict:
         from .performance import drift_for
         drift = drift_for(project, sh) if motion is not None else None
         own_clip = bool(take and take.get("provider") == "own" and take.get("media_kind") != "image")
-        key = _sha1(json.dumps([kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip, drift, parts[-1] if tin == "dissolve" and parts else None,
+        key = _sha1(json.dumps([ENCODING, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip, drift, parts[-1] if tin == "dissolve" and parts else None,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
@@ -272,7 +274,7 @@ def build(d: str, preset_key: str) -> dict:
                 else:
                     from PIL import Image
                     Image.new("RGB", (w, h), (0, 0, 0)).save(img)
-                _run(["-loop", "1", "-framerate", str(FPS), "-i", img, "-vf", f"setsar=1,format=yuv420p",
+                _run(["-loop", "1", "-framerate", str(FPS), "-i", img, "-vf", f"setsar=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
                       "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
                 os.remove(img)
             if tin == "dissolve" and parts:   # cross-dissolve from the end of the previous shot

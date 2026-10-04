@@ -169,3 +169,17 @@ def test_adopting_a_script_archives_the_old_plan_and_its_takes(tmp_path):
     assert job["plan"].startswith("directed.before-")               # old take no longer attaches to the new S01-01
     assert list(json.loads((d / "keyframes.json").read_text())) == [job["plan"]]
     assert len(json.loads((d / "production.json").read_text())["scenes"]) == 2
+
+
+def test_every_part_of_the_exported_film_carries_the_same_colour_labels(exp_proj):
+    """A real export had an untagged opening (a slate) followed by shots tagged HD (Rec. 709, studio range): the settings changed part-way through the file and ffmpeg
+    had to reset its filters there. The slate and the shot are now labelled alike."""
+    L.approve(exp_proj, "S01-01", "old")
+    r = E.build(exp_proj, "square")                                                   # S01-01 has a take, S01-02 is a slate
+    seen = []
+    for t in (0.2, 2.5):
+        p = subprocess.run([E.ffmpeg(), "-hide_banner", "-ss", str(t), "-i", r["path"], "-frames:v", "1", "-vf", "showinfo", "-f", "null", "-"],
+                           capture_output=True, text=True, creationflags=E.NO_WINDOW)
+        import re
+        seen.append(re.search(r"color_range:(\w+) color_space:(\w+)", p.stderr).groups())
+    assert seen[0] == seen[1] == ("tv", "bt709")

@@ -1432,3 +1432,14 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .ke-cell { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
 .ke-wide { grid-column: span 2; }
 .ke-num { width: 100%; padding: 4px 6px; }
+
+/* layer timeline under the player, styles, lyric layers */
+.layer-strip { display: flex; align-items: center; gap: 10px; padding: 4px 12px; font-size: 12px; }
+.ls-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-track { position: relative; flex: 1; height: 16px; border-radius: 8px; background: rgba(255,255,255,.08); cursor: pointer; }
+.ls-span { position: absolute; top: 4px; height: 8px; border-radius: 4px; background: rgba(245, 165, 36, .55); }
+.ls-key { position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; transform: rotate(45deg); background: #fff; border: 0; padding: 0; cursor: pointer; }
+.ls-now { position: absolute; top: -2px; width: 2px; height: 20px; background: var(--c-amber, #f5a524); }
+.ly-style { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ly-name { display: flex; gap: 6px; align-items: center; }
+.lyric-layers { width: min(560px, 94vw); max-height: 90vh; overflow: auto; }

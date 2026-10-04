@@ -99,3 +99,43 @@ def test_a_layer_with_keys_ignores_its_preset_and_survives_an_update(tmp_path):
     out = O.update(d, o["id"], {"text": "Hello"})[0]
     assert out["text"] == "Hello" and len(out["keys"]) == 2
     assert "keys" not in O.update(d, o["id"], {"keys": []})[0]
+
+
+def test_a_film_with_many_layers_is_drawn_in_slices_that_join_seamlessly(tmp_path, monkeypatch):
+    """A real 3 minute film with 87 layers needed about 17 GB of memory in one pass. With many layers each pass now draws only the layers that are up during
+    its slice; the slices are joined without re-encoding and the sound is kept. A travelling shape must not jump where two slices meet."""
+    monkeypatch.setattr(O, "BATCH", 2)
+    monkeypatch.setattr(O, "SLICE", 2.0)
+    monkeypatch.setattr(O, "MIN_SLICE", 0.5)
+    d = str(tmp_path / "p")
+    os.makedirs(d)
+    json.dump({"duration": 8.0, "sections": [], "lyrics": [], "bpm": 120.0, "downbeats": [0.0]}, open(os.path.join(d, "songmap.json"), "w"))
+    O.add(d, {"kind": "shape", "shape": "rect", "width": 0.1, "height": 0.2, "x": 0.5, "y": 0.75, "color": "#ffffff", "start": 0.5, "end": 7.5, "fade": 0.05,
+              "keys": [{"t": 0, "x": 0.2, "ease": "linear"}, {"t": 7, "x": 0.8}]})
+    for i in range(6):
+        O.add(d, {"kind": "text", "text": f"L{i}", "start": 0.4 + i * 1.2, "end": 1.4 + i * 1.2, "size": 0.15, "x": 0.5, "y": 0.2, "fade": 0.05, "shadow": False})
+    v = str(tmp_path / "film.mp4")
+    subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=0x202020:s=320x180:r=12:d=8", "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono",
+                    "-t", "8", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", v], check=True, creationflags=NO_WINDOW)
+    def frames(path):
+        p = subprocess.run([ffmpeg(), "-hide_banner", "-i", path, "-map", "0:v:0", "-c", "copy", "-f", "null", "-"], capture_output=True, text=True, creationflags=NO_WINDOW)
+        import re
+        return int(re.findall(r"frame=\s*(\d+)", p.stderr)[-1]), "Audio:" in p.stderr
+    before = frames(v)
+    assert before[0] == 96
+    assert len(O._passes([o for o in O.resolve(d)], 96, 12)) >= 3
+    r = O.burn(d, v, 320, 180, fps=12, duration=8.0)
+    assert not r.get("error") and r["count"] == 7, r
+    assert frames(v) == before and frames(v)[1]                                                       # the same number of frames, and the sound is still there
+    seq = tmp_path / "seq"
+    seq.mkdir()
+    subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", v, str(seq / "f%03d.png")], check=True, creationflags=NO_WINDOW)
+    assert len(list(seq.iterdir())) == 96                                                              # decoding gives every frame too: no join drops or repeats one
+    for i in range(1, 97):
+        t = (i - 1) / 12
+        low = Image.open(seq / f"f{i:03d}.png").convert("L").crop((0, 100, 320, 180)).point(lambda p: 255 if p > 200 else 0).getbbox()
+        if 0.6 <= t <= 7.4:                                                                            # the shape is up (it fades in and out over a twentieth of a second)
+            want = (0.2 + 0.6 * (t - 0.5) / 7) * 320
+            assert low and abs((low[0] + low[2]) / 2 - want) < 2.5, (i, t, low, want)                # on both sides of every join, one smooth line
+    top = _box(_frame(v, 1.0, str(tmp_path / "top.png")).crop((0, 0, 320, 70)), thresh=200)
+    assert top                                                                                         # the first line is up at 1.0 s

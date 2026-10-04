@@ -24,6 +24,14 @@ Every engine test carries one or more markers (`analysis/pytest.ini`, assigned i
 
 The screen has its own tests (`npx vitest run`: the Golden Path strip, dialogs, takes, the keyframe editor, the icon set, the movement and keyframe formulas) and the app shell has Rust tests (`cargo test` in `src-tauri`).
 
+### A dress rehearsal on a real project
+
+```
+python scripts/rehearse.py "C:\path\to\My Project"
+```
+
+Copies a real project (yours is never written to), adds an intro title card, a layer for every lyric line, a travelling shape and a pulsing icon, exports the whole film, and checks that it is as long as the song, has sound and shows every layer; it writes a few frames to look at. It costs nothing and calls no service. It is the closest thing to a real run that needs no account, and it found a real bug the generated tests had missed (an export with about eighty layers failed on Windows because the command line was too long).
+
 ### What cannot be tested from the command line
 
 - **The real window.** No automated test clicks through the app. Components are checked as markup and logic; layout, drag and drop on the player, and how it feels are checked by hand.

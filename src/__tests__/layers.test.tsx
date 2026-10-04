@@ -7,6 +7,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 import type { Overlay } from "../api";
 import { KeysEditor } from "../KeysEditor";
+import { LayerStrip } from "../LayerStrip";
 import icons from "../shapeIcons.json";
 
 const layer = (over: Partial<Overlay> = {}): Overlay => ({ id: "ov_1", kind: "text", text: "Hello", source: "manual", start: 2, end: 8, x: 0.5, y: 0.5, size: 0.08, width: 0.5, color: "#ffffff",
@@ -49,5 +50,21 @@ describe("icon set", () => {
         for (const [x, y] of p) { expect(x).toBeGreaterThanOrEqual(-0.001); expect(x).toBeLessThanOrEqual(1.001); expect(y).toBeGreaterThanOrEqual(-0.001); expect(y).toBeLessThanOrEqual(1.001); }
       }
     }
+  });
+});
+
+describe("layer timeline strip", () => {
+  it("shows the layer's time on the song, a diamond for each keyframe and the playhead", () => {
+    const html = renderToStaticMarkup(<LayerStrip layer={layer({ start: 10, end: 20, keys: [{ t: 0, x: 0.2 }, { t: 5, x: 0.8 }] })} duration={100} time={15} onSeek={() => {}} />);
+    expect(html).toContain("Timeline of Hello");
+    expect(html).toContain("left:10%");                                                   // the bar starts at 10 s of 100
+    expect((html.match(/class="ls-key"/g) ?? []).length).toBe(2);
+    expect(html).toContain("Keyframe 2 at 0:15.0");
+    expect(html).toContain("left:15%");                                                   // the playhead
+    expect(html).toContain("0:10.0 – 0:20.0");
+  });
+  it("shows nothing for a layer that is not placed in time or a song with no length", () => {
+    expect(renderToStaticMarkup(<LayerStrip layer={layer({ placed: false, start: null, end: null })} duration={100} time={0} onSeek={() => {}} />)).toBe("");
+    expect(renderToStaticMarkup(<LayerStrip layer={layer()} duration={0} time={0} onSeek={() => {}} />)).toBe("");
   });
 });
