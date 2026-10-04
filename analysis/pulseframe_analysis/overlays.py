@@ -166,15 +166,18 @@ def render_image(d: str, o: dict, W: int, H: int):
     """The overlay as a transparent picture sized for a W x H frame."""
     from PIL import Image, ImageDraw
     kind = o.get("kind", "text")
+    if kind in ("shape", "icon"):
+        from . import shapes
+        return (shapes.draw_shape if kind == "shape" else shapes.draw_icon)(o, W, H, _hex)          # flat, so no shadow
     if kind == "fill":
+        from . import shapes
         a, b = _hex(o.get("color"), "#000000"), _hex(o.get("color2") or o.get("color"), "#000000")
-        col = Image.new("RGB", (1, 2), a)
-        col.putpixel((0, 1), b)
-        return col.resize((W, H), Image.BILINEAR).convert("RGBA")             # top colour to bottom colour; one colour when both are the same
+        return shapes.gradient((W, H), a, b, float(o.get("angle") if o.get("angle") is not None else 180))      # top colour to bottom colour by default; one colour when both are the same
+    scale = min(5.0, max(0.1, float(o.get("scale") or 1)))
     if kind == "text":
-        from . import fonts
+        from . import fonts, shapes
         from .show_finish import _wrap
-        size = max(10, int(H * min(0.3, max(0.02, float(o.get("size") or 0.06)))))
+        size = max(10, min(int(H * 1.5), int(H * min(0.3, max(0.02, float(o.get("size") or 0.06))) * scale)))
         font = fonts.load(d, o.get("font"), size)
         probe = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
         lines = []
@@ -182,15 +185,31 @@ def render_image(d: str, o: dict, W: int, H: int):
             lines += _wrap(probe, para, font, int(W * 0.84)) or [""]
         lines = lines[:8]
         lh = int(size * 1.25)
+        sw = min(int(H * 0.03), round(H * float(o.get("stroke_w") or 0)))
+        pad = 4 + sw
         wide = max((probe.textlength(x, font=font) for x in lines), default=1)
-        im = Image.new("RGBA", (int(wide) + 8, lh * len(lines) + 8), (0, 0, 0, 0))
-        mask = Image.new("L", im.size, 0)
-        md = ImageDraw.Draw(mask)
+        box = (int(wide) + 2 * pad, lh * len(lines) + 2 * pad)
+        fill_mask, line_mask = Image.new("L", box, 0), Image.new("L", box, 0)
+        fd, ld = ImageDraw.Draw(fill_mask), ImageDraw.Draw(line_mask)
         for i, ln in enumerate(lines):
-            md.text(((im.width - probe.textlength(ln, font=font)) / 2, 4 + i * lh), ln, font=font, fill=255)
-        layer = Image.new("RGBA", im.size, _hex(o.get("color")) + (0,))
-        layer.putalpha(mask)
+            at = ((box[0] - probe.textlength(ln, font=font)) / 2, pad + i * lh)
+            fd.text(at, ln, font=font, fill=255)
+            if sw:
+                ld.text(at, ln, font=font, fill=255, stroke_width=sw)
+        opacity = float(o.get("opacity") if o.get("opacity") is not None else 1.0)
+        tight = (line_mask if sw else fill_mask).getbbox()                   # the gradient runs across the lettering itself, not the empty room around it
+        if tight:
+            fill_mask, line_mask, box = fill_mask.crop(tight), line_mask.crop(tight), (tight[2] - tight[0], tight[3] - tight[1])
+        layer = shapes.paint(box, o, opacity, _hex)
+        layer.putalpha(fill_mask.point(lambda v: round(v * opacity)))
+        if sw:
+            outline = Image.new("RGBA", box, _hex(o.get("stroke") or "#000000") + (0,))
+            outline.putalpha(line_mask.point(lambda v: round(v * opacity)))
+            layer = Image.alpha_composite(outline, layer)
         im = _tight(layer)
+        if o.get("rotation"):
+            im = _tight(im.rotate(-float(o["rotation"]), resample=Image.BICUBIC, expand=True))
+        return _with_shadow(im) if o.get("shadow", True) else im
     else:
         path = os.path.join(d, o.get("file", ""))
         if not (os.path.isfile(path) and _inside(d, path)):
@@ -212,15 +231,20 @@ def render_image(d: str, o: dict, W: int, H: int):
             im = im.resize((max(W, round(im.width * k)), max(H, round(im.height * k))), Image.LANCZOS)
             left, top = (im.width - W) // 2, (im.height - H) // 2
             return im.crop((left, top, left + W, top + H))
-        width = int(W * min(1.0, max(0.05, float(o.get("width") or 0.6))))
+        width = int(W * min(2.0, max(0.05, float(o.get("width") or 0.6) * scale)))
         im = im.resize((width, max(1, round(im.height * width / im.width))), Image.LANCZOS)
-    return _with_shadow(im)
+        if o.get("opacity") is not None and float(o["opacity"]) < 1:
+            im.putalpha(im.split()[3].point(lambda v: round(v * float(o["opacity"]))))
+        if o.get("rotation"):
+            im = im.rotate(-float(o["rotation"]), resample=Image.BICUBIC, expand=True)
+    return _with_shadow(im) if o.get("shadow", True) else im
 
 
 def render_png(d: str, o: dict, W: int, H: int) -> tuple[str, tuple[int, int]]:
     """The overlay's picture on disk (cached by what it is made from) and its size."""
     from . import fonts
     key = hashlib.sha1(json.dumps([o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), o.get("color2"), bool(o.get("cover")), W, H,
+                                   [o.get(k) for k in ("shape", "icon", "height", "stroke", "stroke_w", "opacity", "rotation", "radius", "filled", "scale", "angle", "gradient", "shadow")],
                                    fonts.signature(d, o.get("font")) if o.get("kind", "text") == "text" else ""],
                                   sort_keys=True).encode()).hexdigest()[:14]
     out = os.path.join(d, "cache", "overlays", f"{key}.png")
@@ -240,6 +264,10 @@ def _position(o: dict, size: tuple[int, int], W: int, H: int) -> tuple[int, int]
     w, h = size
     if o.get("kind") == "fill" or o.get("cover"):
         return 0, 0                          # a backdrop covers the frame; it is never moved inside the safe margin
+    if o.get("kind") in ("shape", "icon"):   # a shape goes exactly where it is put, anywhere in the frame
+        x = round(W * float(o.get("x", 0.5)) - w / 2)
+        y = round(H * float(o.get("y", 0.5)) - h / 2)
+        return max(0, min(x, W - w)), max(0, min(y, H - h))
     mx, my = int(W * MARGIN), int(H * MARGIN)
     x = round(W * float(o.get("x", 0.5)) - w / 2)
     y = round(H * float(o.get("y", 0.86)) - h / 2)
@@ -326,8 +354,8 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
     """A validated overlay from what the screen sent: every number clamped, every file inside the project."""
     o = dict(cur or {})
     kind = x.get("kind", o.get("kind", "text"))
-    if kind not in ("text", "svg", "image", "fill"):
-        raise SystemExit("Choose text, a sign, a picture or a colour.")
+    if kind not in ("text", "svg", "image", "fill", "shape", "icon"):
+        raise SystemExit("Choose text, a sign, a picture, a colour, a shape or an icon.")
     o["kind"] = kind
     if "text" in x or kind == "text":
         text = str(x.get("text", o.get("text", ""))).strip()[:MAX_TEXT]
@@ -363,6 +391,28 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
     if "font" in x:
         from . import fonts
         o["font"] = fonts.check(d, x["font"])
+    from . import shapes
+    if kind == "shape" or "shape" in x:
+        if x.get("shape", o.get("shape", "rect")) not in shapes.SHAPES:
+            raise SystemExit("Choose a rectangle, rounded box, circle or line.")
+        o["shape"] = x.get("shape", o.get("shape", "rect"))
+    if kind == "icon" or "icon" in x:
+        if x.get("icon", o.get("icon", "star")) not in shapes.ICONS:
+            raise SystemExit("Choose one of the icons in the list.")
+        o["icon"] = x.get("icon", o.get("icon", "star"))
+    for k, lo, hi in (("height", 0.002, 1.0), ("stroke_w", 0.0, 0.05), ("opacity", 0.05, 1.0), ("rotation", -180.0, 180.0), ("radius", 0.0, 0.5), ("scale", 0.1, 5.0), ("angle", 0.0, 360.0)):
+        if k in x:
+            o[k] = min(hi, max(lo, float(x[k])))
+    if x.get("stroke"):
+        o["stroke"] = "#%02x%02x%02x" % _hex(str(x["stroke"]))
+    if "filled" in x:
+        o["filled"] = bool(x["filled"])
+    for k in ("gradient", "shadow"):
+        if k in x:
+            o[k] = bool(x[k])
+    if kind == "shape":
+        o.setdefault("height", 0.006 if o.get("shape") == "line" else 0.2)
+        o.setdefault("stroke", "#ffffff")
     if "name" in x:
         o["name"] = " ".join(str(x["name"] or "").split())[:60]
     if "enabled" in x:
@@ -393,7 +443,7 @@ def add(d: str, x: dict) -> list[dict]:
         o["file"] = rel
         o["kind"] = "svg" if ext == ".svg" else "image"
         o.setdefault("text", os.path.basename(src)[:80])
-    elif o["kind"] not in ("text", "fill"):
+    elif o["kind"] not in ("text", "fill", "shape", "icon"):
         raise SystemExit("Choose the picture for this overlay.")
     items.append(o)
     _save(d, items)

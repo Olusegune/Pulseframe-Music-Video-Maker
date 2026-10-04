@@ -1,12 +1,46 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Overlay } from "./api";
 import { ask } from "./ask";
 import { IntroCardSheet } from "./IntroCard";
 import * as I from "./icons";
+import ICONS from "./shapeIcons.json";
+import { FontPicker } from "./FontPicker";
+
+type IconSet = Record<string, { label: string; polys: number[][][] }>;
+const ICON_SET = ICONS as IconSet;
+const SHAPES: [string, string][] = [["rect", "Rectangle"], ["rounded", "Rounded box"], ["circle", "Circle"], ["line", "Line"]];
+
+function IconGlyph({ name, size = 22 }: { name: string; size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 1 1" aria-hidden>{(ICON_SET[name]?.polys ?? []).map((p, i) => <polygon key={i} points={p.map((q) => q.join(",")).join(" ")} fill="currentColor" />)}</svg>;
+}
+
+
+/** A slider that saves when you let go (each save is one engine call), while the number follows your hand. */
+function Range({ min, max, step, value, onCommit }: { min: number; max: number; step: number; value: number; onCommit: (v: number) => void }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const done = () => v !== value && onCommit(v);
+  return <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => setV(Number(e.target.value))} onPointerUp={done} onKeyUp={done} onBlur={done} />;
+}
+
+/** A colour picker that saves when the picker is closed, not on every colour it passes through. */
+function Colour({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  useEffect(() => {
+    const el = ref.current;
+    const f = () => onCommit(el!.value);
+    el?.addEventListener("change", f);
+    return () => el?.removeEventListener("change", f);
+  });
+  return <input ref={ref} type="color" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value)} onChange={() => undefined} />;
+}
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
-const label = (o: Overlay) => o.name || o.text || o.file?.split("/").pop() || (o.kind === "fill" ? "Colour backdrop" : "Picture");
+const label = (o: Overlay) => o.name || o.text || o.file?.split("/").pop()
+  || (o.kind === "fill" ? "Colour backdrop" : o.kind === "shape" ? SHAPES.find(([v]) => v === o.shape)?.[1] ?? "Shape" : o.kind === "icon" ? ICON_SET[o.icon ?? "star"]?.label ?? "Icon" : "Picture");
 const ANIMS: [string, string][] = [["fade", "Fade"], ["rise", "Rise"], ["drop", "Drop in"], ["slide_left", "Slide from the right"], ["slide_right", "Slide from the left"],
   ["zoom_in", "Zoom in and settle"], ["zoom_out", "Settle down"], ["pushin", "Slow push-in"]];
 
@@ -18,6 +52,7 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
   const [items, setItems] = useState<Overlay[] | null>(null);
   const [err, setErr] = useState("");
   const [card, setCard] = useState(false);
+  const [menu, setMenu] = useState(false);
   const load = useCallback(() => api.overlays(dir, "list").then(setItems).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); window.addEventListener("pf-overlays-changed", load); return () => window.removeEventListener("pf-overlays-changed", load); }, [load]);
 
@@ -38,6 +73,8 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
     const f = await open({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
     if (typeof f === "string") await added({ image: f, y: 0.5, width: 0.3, start: from(), end: from() + 4, anim: "zoom_in" });
   };
+  const addShape = (shape: string) => { setMenu(false); return added({ kind: "shape", shape, x: 0.5, y: 0.5, width: shape === "line" ? 0.4 : 0.25, height: shape === "line" ? 0.006 : 0.25, color: "#ffd166", start: from(), end: from() + 4, anim: "fade" }); };
+  const addIcon = (icon: string) => { setMenu(false); return added({ kind: "icon", icon, x: 0.5, y: 0.5, width: 0.12, color: "#ffd166", start: from(), end: from() + 4, anim: "zoom_in" }); };
   const remove = async (o: Overlay) => {
     if (!await ask(`Remove the layer “${label(o)}”?`, { ok: "Remove", danger: true })) return;
     if (selected === o.id) onSelect(null);
@@ -55,7 +92,11 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
       <div className="ly-add">
         <button className="btn small" onClick={addText}>+ Text</button>
         <button className="btn small" onClick={addPicture}>+ Picture…</button>
+        <button className="btn small" onClick={() => setMenu((v) => !v)} aria-expanded={menu}>+ Shape or icon ▾</button>
         <button className="btn small ghost" onClick={() => setCard(true)}>Intro card…</button></div>
+      {menu && <div className="ly-menu" role="menu">
+        <div className="ly-shapes">{SHAPES.map(([v, n]) => <button key={v} className="btn small ghost" role="menuitem" onClick={() => addShape(v)}>{n}</button>)}</div>
+        <div className="ly-icons">{Object.entries(ICON_SET).map(([k, v]) => <button key={k} className="ly-icon" role="menuitem" title={v.label} onClick={() => addIcon(k)}><IconGlyph name={k} /></button>)}</div></div>}
       {err && <p className="error-text" role="alert">{err}</p>}
       {items && !items.length && <p className="dim">No layers yet.</p>}
       <ul className="ly-list">
@@ -78,6 +119,42 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
           onBlur={(e) => e.target.value !== (sel.name ?? "") && call("update", { id: sel.id, name: e.target.value })} /></label>
         {sel.kind === "text" && <label className="field"><span>Text</span><textarea className="text-input" rows={2} maxLength={300} defaultValue={sel.text}
           onBlur={(e) => e.target.value !== sel.text && call("update", { id: sel.id, text: e.target.value })} /></label>}
+        {sel.kind === "shape" && <>
+          <label className="field"><span>Shape</span><select className="text-input" value={sel.shape ?? "rect"} onChange={(e) => call("update", { id: sel.id, shape: e.target.value })}>
+            {SHAPES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+          <div className="ly-two">
+            <label className="field"><span>Fill</span><Colour value={sel.color} onCommit={(v) => call("update", { id: sel.id, color: v })} /></label>
+            <label className="field"><span>Filled</span><input type="checkbox" checked={sel.filled !== false} onChange={(e) => call("update", { id: sel.id, filled: e.target.checked })} /></label></div>
+          <div className="ly-two">
+            <label className="field"><span>Outline</span><Colour value={sel.stroke ?? "#ffffff"} onCommit={(v) => call("update", { id: sel.id, stroke: v })} /></label>
+            <label className="field"><span>Outline width</span><Range min={0} max={0.05} step={0.001} value={sel.stroke_w ?? 0} onCommit={(v) => call("update", { id: sel.id, stroke_w: v })} /></label></div>
+          <div className="ly-two">
+            <label className="field"><span>Width</span><Range min={0.02} max={1} step={0.01} value={sel.width} onCommit={(v) => call("update", { id: sel.id, width: v })} /></label>
+            <label className="field"><span>Height</span><Range min={0.002} max={1} step={0.002} value={sel.height ?? 0.2} onCommit={(v) => call("update", { id: sel.id, height: v })} /></label></div>
+          {sel.shape === "rounded" && <label className="field"><span>Corners</span><Range min={0} max={0.5} step={0.01} value={sel.radius ?? 0.2} onCommit={(v) => call("update", { id: sel.id, radius: v })} /></label>}</>}
+        {sel.kind === "icon" && <>
+          <label className="field"><span>Icon</span><select className="text-input" value={sel.icon ?? "star"} onChange={(e) => call("update", { id: sel.id, icon: e.target.value })}>
+            {Object.entries(ICON_SET).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
+          <div className="ly-two">
+            <label className="field"><span>Colour</span><Colour value={sel.color} onCommit={(v) => call("update", { id: sel.id, color: v })} /></label>
+            <label className="field"><span>Size</span><Range min={0.03} max={0.6} step={0.005} value={sel.width} onCommit={(v) => call("update", { id: sel.id, width: v })} /></label></div></>}
+        {sel.kind !== "fill" && !sel.cover && <>
+          <div className="ly-two">
+            <label className="field"><span>Scale</span><Range min={0.1} max={4} step={0.05} value={sel.scale ?? 1} onCommit={(v) => call("update", { id: sel.id, scale: v })} /></label>
+            <label className="field"><span>Rotate</span><Range min={-180} max={180} step={1} value={sel.rotation ?? 0} onCommit={(v) => call("update", { id: sel.id, rotation: v })} /></label></div>
+          <label className="field"><span>Opacity</span><Range min={0.05} max={1} step={0.05} value={sel.opacity ?? 1} onCommit={(v) => call("update", { id: sel.id, opacity: v })} /></label></>}
+        {(sel.kind === "text" || sel.kind === "shape" || sel.kind === "icon") && <div className="ly-paint">
+          <label className="ly-check"><input type="checkbox" checked={!!sel.gradient} onChange={(e) => call("update", { id: sel.id, gradient: e.target.checked, ...(e.target.checked && !sel.color2 ? { color2: "#ff6b6b" } : {}) })} /> Gradient fill</label>
+          {sel.gradient && <div className="ly-two">
+            <label className="field"><span>Second colour</span><Colour value={sel.color2 ?? "#ff6b6b"} onCommit={(v) => call("update", { id: sel.id, color2: v })} /></label>
+            <label className="field"><span>Angle</span><Range min={0} max={360} step={5} value={sel.angle ?? 180} onCommit={(v) => call("update", { id: sel.id, angle: v })} /></label></div>}</div>}
+        {sel.kind === "text" && <>
+          <FontPicker dir={dir} value={sel.font ?? ""} onChange={(id) => call("update", { id: sel.id, font: id })} />
+          <div className="ly-two">
+            <label className="field"><span>Outline</span><Colour value={sel.stroke ?? "#000000"} onCommit={(v) => call("update", { id: sel.id, stroke: v })} /></label>
+            <label className="field"><span>Outline width</span><Range min={0} max={0.03} step={0.001} value={sel.stroke_w ?? 0} onCommit={(v) => call("update", { id: sel.id, stroke_w: v })} /></label></div></>}
+        {(sel.kind === "text" || sel.kind === "image" || sel.kind === "svg") && !sel.cover &&
+          <label className="ly-check"><input type="checkbox" checked={sel.shadow !== false} onChange={(e) => call("update", { id: sel.id, shadow: e.target.checked })} /> Soft shadow</label>}
         {sel.kind !== "fill" && !sel.cover && <label className="field"><span>Movement</span>
           <select className="text-input" value={sel.anim ?? "fade"} onChange={(e) => call("update", { id: sel.id, anim: e.target.value })}>
             {ANIMS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}
@@ -85,10 +162,10 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
           <label className="field"><span>Start (s)</span><input className="text-input" inputMode="decimal" defaultValue={sel.start ?? ""} onBlur={(e) => call("update", { id: sel.id, start: num(e.target.value) })} /></label>
           <label className="field"><span>End (s)</span><input className="text-input" inputMode="decimal" defaultValue={sel.end ?? ""} onBlur={(e) => call("update", { id: sel.id, end: num(e.target.value) })} /></label></div>
         {sel.kind === "text" && <div className="ly-two">
-          <label className="field"><span>Size</span><input type="range" min={0.02} max={0.3} step={0.005} value={sel.size} onChange={(e) => call("update", { id: sel.id, size: Number(e.target.value) })} /></label>
-          <label className="field"><span>Colour</span><input type="color" value={sel.color} onChange={(e) => call("update", { id: sel.id, color: e.target.value })} /></label></div>}
+          <label className="field"><span>Size</span><Range min={0.02} max={0.3} step={0.005} value={sel.size} onCommit={(v) => call("update", { id: sel.id, size: v })} /></label>
+          <label className="field"><span>Colour</span><Colour value={sel.color} onCommit={(v) => call("update", { id: sel.id, color: v })} /></label></div>}
         {(sel.kind === "image" || sel.kind === "svg") && !sel.cover && <label className="field"><span>Width</span>
-          <input type="range" min={0.05} max={1} step={0.01} value={sel.width} onChange={(e) => call("update", { id: sel.id, width: Number(e.target.value) })} /></label>}
+          <Range min={0.05} max={1} step={0.01} value={sel.width} onCommit={(v) => call("update", { id: sel.id, width: v })} /></label>}
       </div>}
       {card && <IntroCardSheet dir={dir} onClose={() => setCard(false)} onChanged={() => { changed(); load(); }} />}
     </aside>

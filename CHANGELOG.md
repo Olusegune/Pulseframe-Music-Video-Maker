@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Shapes, icons and lettering styles (stage 2 of motion graphics).** In the Layers panel, **+ Shape or icon** adds a rectangle, rounded box, circle or line (fill, outline, corner roundness) or one of twelve icons (star, heart, arrow, play, check, plus, cross, music note, lightning, diamond, triangle, crown). Every layer now has **Scale**, **Rotate** and **Opacity**. Text, shapes and icons can use a **gradient fill** (two colours and an angle), text has an **outline** (colour and width) and a switchable soft shadow, and text can use **any font installed on your computer or a font file you add**. The player draws all of it live and the export draws it the same way. Free. Sliders and colour pickers save when you let go instead of on every movement.
+
 ## 1.11.9 (2026-10-04)
 
 - **Layers panel and live preview (stage 1 of motion graphics).** A new **Layers** button in the Studio rail opens a panel listing everything drawn over the film (text, pictures, signs, colour backdrops, title-card parts), top layer first. Show or hide a layer, bring it forward or send it back, duplicate or remove it, name it, and change its text, movement, timing, size, colour or width. Pick a layer and **drag it on the player** to place it. The player now also plays each layer's movement (rise, drop in, slide, zoom, push-in) with the same numbers the export uses, instead of only showing it after an export. Free: layers are drawn when you export.

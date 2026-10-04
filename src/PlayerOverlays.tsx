@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Overlay } from "./api";
+import { loadFonts } from "./FontPicker";
 import { moveAt } from "./overlayMotion";
+import ICONS from "./shapeIcons.json";
 
 /** On-screen text, pictures and cards over the Studio player, as they will be drawn on the exported film (an approximation: the export draws the lettering
  *  itself, so edges and shadow differ slightly). They move in the way you chose. Follows Export > On-screen text and the Layers panel as you change them.
@@ -9,6 +11,24 @@ export function PlayerOverlays({ dir, time, selected, onSelect }: { dir: string;
   const [items, setItems] = useState<Overlay[]>([]);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const [faces, setFaces] = useState<Record<string, string>>({});      // font id -> the family name to draw it in on the player
+  useEffect(() => {
+    const want = [...new Set(items.filter((o) => o.kind === "text" && o.font).map((o) => o.font as string))].filter((id) => !(id in faces));
+    if (!want.length) return;
+    loadFonts(dir).then((list) => {
+      const add: Record<string, string> = {};
+      for (const id of want) {
+        const f = [...list.project, ...list.installed].find((x) => x.id === id);
+        if (!f) { add[id] = ""; continue; }
+        if (id.startsWith("project:")) {        // a font file kept in the project: loaded into the player
+          const family = `pf-${id.replace(/[^a-z0-9]/gi, "_")}`;
+          try { const face = new FontFace(family, `url(${api.mediaUrl(`${dir}/fonts/${f.file}`)})`); face.load().then((l) => document.fonts.add(l)).catch(() => undefined); add[id] = family; }
+          catch { add[id] = ""; }
+        } else add[id] = f.name;                // an installed font: the window can draw it by its name
+      }
+      setFaces((c) => ({ ...c, ...add }));
+    }).catch(() => undefined);
+  }, [items, dir, faces]);
   useEffect(() => {
     const pull = () => api.overlays(dir, "list").then(setItems).catch(() => setItems([]));
     pull();
@@ -59,16 +79,40 @@ export function PlayerOverlays({ dir, time, selected, onSelect }: { dir: string;
         const sel = o.id === selected;
         const cls = `po-item ${sel ? "po-sel" : ""} ${onSelect ? "po-pick" : ""}`;
         const common = { onPointerDown: onSelect ? (ev: React.PointerEvent) => begin(ev, o) : undefined };
+        const grad = `linear-gradient(${o.angle ?? 180}deg, ${o.color}, ${o.color2 || o.color})`;       // 0 is to the top, 90 to the right, 180 to the bottom
         if (o.kind === "fill" || o.cover) {
-          const style = { opacity, transform: `scale(${m.k})`, ...(o.kind === "fill" ? { background: `linear-gradient(${o.color}, ${o.color2 || o.color})` } : { objectFit: "cover" as const }) };
+          const style = { opacity, transform: `scale(${m.k})`, ...(o.kind === "fill" ? { background: grad } : { objectFit: "cover" as const }) };
           return o.kind === "fill"
             ? <div key={o.id} className={`${cls} po-fill`} style={style} {...common} />
             : <img key={o.id} className={`${cls} po-fill`} alt="" style={style} src={api.mediaUrl(`${dir}/${o.file}`)} draggable={false} {...common} />;
         }
-        const pos = { left: `${at.x * 100}%`, top: `${at.y * 100}%`, opacity, transform: `translate(calc(-50% + ${m.dx}cqw), calc(-50% + ${m.dy}cqh)) scale(${m.k})` };
-        return o.kind === "text"
-          ? <span key={o.id} className={`${cls} po-text`} style={{ ...pos, color: o.color, fontSize: `${o.size * 100}cqh` }} {...common}>{o.text}</span>
-          : <img key={o.id} className={`${cls} po-img`} alt="" draggable={false} style={{ ...pos, width: `${o.width * 100}%` }} src={api.mediaUrl(`${dir}/${o.file}`)} {...common} />;
+        const k = o.scale ?? 1, fillOpacity = opacity * (o.opacity ?? 1), painted = !!(o.gradient && o.color2);
+        const turn = o.rotation ? ` rotate(${o.rotation}deg)` : "";
+        const pos = { left: `${at.x * 100}%`, top: `${at.y * 100}%`, opacity, transform: `translate(calc(-50% + ${m.dx}cqw), calc(-50% + ${m.dy}cqh)) scale(${m.k})${turn}` };
+        if (o.kind === "shape") {
+          const w = o.width * k, h = (o.height ?? (o.shape === "line" ? 0.006 : 0.2)) * k, sw = o.stroke_w ?? 0;
+          const round = o.shape === "circle" ? "50%" : o.shape === "rounded" ? `calc(min(${w * 100}cqw, ${h * 100}cqh) * ${o.radius ?? 0.2})` : 0;
+          return <div key={o.id} className={cls} {...common} style={{ ...pos, opacity: fillOpacity, width: `${w * 100}cqw`, height: `${h * 100}cqh`, minHeight: 1, boxSizing: "border-box",
+            background: o.filled === false ? "transparent" : painted ? grad : o.color, border: sw > 0 ? `${sw * 100}cqh solid ${o.stroke ?? "#ffffff"}` : undefined, borderRadius: round, maxWidth: "none" }} />;
+        }
+        if (o.kind === "icon") {
+          const polys = (ICONS as Record<string, { polys: number[][][] }>)[o.icon ?? "star"]?.polys ?? [];
+          const a = ((o.angle ?? 180) * Math.PI) / 180, dx = Math.sin(a), dy = -Math.cos(a), half = (Math.abs(dx) + Math.abs(dy)) / 2;       // the same gradient line CSS uses
+          return <svg key={o.id} className={cls} {...common} viewBox="0 0 1 1" style={{ ...pos, opacity: fillOpacity, width: `${o.width * k * 100}cqw`, height: `${o.width * k * 100}cqw`, maxWidth: "none" }}>
+            {painted && <defs><linearGradient id={`g-${o.id}`} gradientUnits="userSpaceOnUse" x1={0.5 - dx * half} y1={0.5 - dy * half} x2={0.5 + dx * half} y2={0.5 + dy * half}>
+              <stop offset="0" stopColor={o.color} /><stop offset="1" stopColor={o.color2} /></linearGradient></defs>}
+            {polys.map((p, i) => <polygon key={i} points={p.map((q) => q.join(",")).join(" ")} fill={painted ? `url(#g-${o.id})` : o.color} />)}</svg>;
+        }
+        if (o.kind === "text") {
+          const sw = o.stroke_w ?? 0;
+          const style: React.CSSProperties = { ...pos, opacity: fillOpacity, fontSize: `${o.size * k * 100}cqh`, color: o.color, fontFamily: o.font && faces[o.font] ? `"${faces[o.font]}", var(--font-display, sans-serif)` : undefined };
+          if (painted) Object.assign(style, { backgroundImage: grad, WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent" });
+          if (sw > 0) Object.assign(style, { WebkitTextStroke: `${sw * 200}cqh ${o.stroke ?? "#000000"}`, paintOrder: "stroke fill" });
+          if (o.shadow === false) style.textShadow = "none";
+          return <span key={o.id} className={`${cls} po-text`} style={style} {...common}>{o.text}</span>;
+        }
+        return <img key={o.id} className={`${cls} po-img`} alt="" draggable={false} {...common} src={api.mediaUrl(`${dir}/${o.file}`)}
+                    style={{ ...pos, opacity: fillOpacity, width: `${Math.min(2, o.width * k) * 100}%`, ...(o.shadow === false ? { filter: "none" } : {}) }} />;
       })}
     </div>
   );

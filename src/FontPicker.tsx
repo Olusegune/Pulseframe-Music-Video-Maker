@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type FontList } from "./api";
 
 const cache = new Map<string, Promise<FontList>>();    // one list per project, shared by every picker on screen
-const loadFonts = (dir: string) => {
+export const loadFonts = (dir: string) => {
   let p = cache.get(dir);
   if (!p) { p = api.fonts(dir, "list"); cache.set(dir, p); p.catch(() => cache.delete(dir)); }
   return p;

@@ -1412,3 +1412,12 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .ly-arrow { font-size: 9px; }
 .ly-edit { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line, rgba(255,255,255,.12)); }
 .ly-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* shapes and icons */
+.ly-menu { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 10px; }
+.ly-shapes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ly-icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.ly-icon { display: grid; place-items: center; height: 36px; border-radius: 8px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: transparent; color: var(--c-gold, #ffd166); cursor: pointer; }
+.ly-icon:hover { border-color: var(--c-amber, #f5a524); }
+.ly-paint { display: flex; flex-direction: column; gap: 8px; }
+.ly-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
