@@ -6,6 +6,7 @@ import { IntroCardSheet } from "./IntroCard";
 import * as I from "./icons";
 import ICONS from "./shapeIcons.json";
 import { FontPicker } from "./FontPicker";
+import { KeysEditor } from "./KeysEditor";
 
 type IconSet = Record<string, { label: string; polys: number[][][] }>;
 const ICON_SET = ICONS as IconSet;
@@ -156,7 +157,8 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time }: { dir: s
             <label className="field"><span>Outline width</span><Range min={0} max={0.03} step={0.001} value={sel.stroke_w ?? 0} onCommit={(v) => call("update", { id: sel.id, stroke_w: v })} /></label></div></>}
         {(sel.kind === "text" || sel.kind === "image" || sel.kind === "svg") && !sel.cover &&
           <label className="ly-check"><input type="checkbox" checked={sel.shadow !== false} onChange={(e) => call("update", { id: sel.id, shadow: e.target.checked })} /> Soft shadow</label>}
-        {sel.kind !== "fill" && !sel.cover && <label className="field"><span>Movement</span>
+        {sel.kind !== "fill" && !sel.cover && <KeysEditor sel={sel} time={time} save={(keys) => call("update", { id: sel.id, keys })} />}
+        {sel.kind !== "fill" && !sel.cover && !sel.keys?.length && <label className="field"><span>Movement</span>
           <select className="text-input" value={sel.anim ?? "fade"} onChange={(e) => call("update", { id: sel.id, anim: e.target.value })}>
             {ANIMS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}
         <div className="ly-two">

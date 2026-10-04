@@ -1421,3 +1421,14 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .ly-icon:hover { border-color: var(--c-amber, #f5a524); }
 .ly-paint { display: flex; flex-direction: column; gap: 8px; }
 .ly-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+
+/* keyframes */
+.ke { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line, rgba(255,255,255,.12)); }
+.ke-head { display: flex; align-items: center; gap: 8px; }
+.ke-track { position: relative; height: 14px; border-radius: 7px; background: rgba(255,255,255,.08); }
+.ke-dot { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; transform: rotate(45deg); background: var(--c-amber, #f5a524); }
+.ke-now { position: absolute; top: -2px; width: 2px; height: 18px; background: #fff; }
+.ke-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 8px; align-items: end; }
+.ke-cell { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+.ke-wide { grid-column: span 2; }
+.ke-num { width: 100%; padding: 4px 6px; }

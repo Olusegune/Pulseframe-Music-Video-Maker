@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Overlay } from "./api";
 import { loadFonts } from "./FontPicker";
 import { moveAt, type Beat } from "./overlayMotion";
+import { evalKeys, upsertKey } from "./overlayKeys";
 import ICONS from "./shapeIcons.json";
 
 /** On-screen text, pictures and cards over the Studio player, as they will be drawn on the exported film (an approximation: the export draws the lettering
@@ -40,13 +41,14 @@ export function PlayerOverlays({ dir, time, selected, onSelect, beat }: { dir: s
   const live = items.filter((o) => here(o) || (o.id === selected && o.enabled));
   if (!live.length) return null;
 
-  const begin = (e: React.PointerEvent, o: Overlay) => {
+  const begin = (e: React.PointerEvent, o: Overlay, cur: { x: number; y: number }) => {
     if (!onSelect) return;
     e.stopPropagation();
     onSelect(o.id);
     const r = box.current?.getBoundingClientRect();
     if (!r || o.kind === "fill" || o.cover) return;
-    const sx = e.clientX, sy = e.clientY, ox = o.x, oy = o.y;
+    const sx = e.clientX, sy = e.clientY, ox = cur.x, oy = cur.y;
+    const rel = Math.max(0, Math.min((o.end ?? 0) - (o.start ?? 0), time - (o.start ?? 0)));       // for a layer with keyframes: where on its own clock it was dropped
     let last = { id: o.id, x: ox, y: oy };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
@@ -59,8 +61,10 @@ export function PlayerOverlays({ dir, time, selected, onSelect, beat }: { dir: s
       setDrag(null);
       if (Math.abs(last.x - ox) + Math.abs(last.y - oy) > 0.002) {
         const rx = Math.round(last.x * 1000) / 1000, ry = Math.round(last.y * 1000) / 1000;
-        setItems((all) => all.map((v) => (v.id === o.id ? { ...v, x: rx, y: ry } : v)));        // stay where it was dropped while the engine saves
-        api.overlays(dir, "update", { id: o.id, x: rx, y: ry }).then(() => window.dispatchEvent(new Event("pf-overlays-changed"))).catch(() => window.dispatchEvent(new Event("pf-overlays-changed")));
+        const keyed = !!o.keys?.length;                    // with keyframes, dropping it sets a key at the playhead; without, it moves the layer
+        const patch = keyed ? { keys: upsertKey(o.keys, rel, { x: rx, y: ry }) } : { x: rx, y: ry };
+        setItems((all) => all.map((v) => (v.id === o.id ? { ...v, ...patch } : v)));        // stay where it was dropped while the engine saves
+        api.overlays(dir, "update", { id: o.id, ...patch }).then(() => window.dispatchEvent(new Event("pf-overlays-changed"))).catch(() => window.dispatchEvent(new Event("pf-overlays-changed")));
       }
     };
     window.addEventListener("pointermove", move);
@@ -73,12 +77,15 @@ export function PlayerOverlays({ dir, time, selected, onSelect, beat }: { dir: s
         const on = here(o);
         const s = o.start ?? 0, e = o.end ?? s + 4;
         const f = Math.max(0.05, Math.min(o.fade || 0.4, (e - s) / 3));
-        const opacity = on ? Math.max(0, Math.min(1, (time - s) / f, (e - time) / f)) : 0.45;
-        const m = moveAt(o.anim, Math.min(Math.max(time, s), e), s, e, f, beat, o.kind === "text" ? (o.text ?? "").length : 0);
-        const at = drag?.id === o.id ? drag : o;
+        const opacity = (on ? Math.max(0, Math.min(1, (time - s) / f, (e - time) / f)) : 0.45) * (o.keys?.length && o.kind !== "fill" && !o.cover ? evalKeys(o.keys, Math.min(Math.max(time - s, 0), e - s)).opacity ?? 1 : 1);
+        const keyed = !!o.keys?.length && o.kind !== "fill" && !o.cover;
+        const kv = keyed ? evalKeys(o.keys, Math.min(Math.max(time - s, 0), e - s)) : null;           // keyframes replace the movement preset
+        const m = kv ? { dx: 0, dy: 0, k: kv.scale ?? 1, reveal: 1 } : moveAt(o.anim, Math.min(Math.max(time, s), e), s, e, f, beat, o.kind === "text" ? (o.text ?? "").length : 0);
+        const cur = { x: kv?.x ?? o.x, y: kv?.y ?? o.y };
+        const at = drag?.id === o.id ? drag : cur;
         const sel = o.id === selected;
         const cls = `po-item ${sel ? "po-sel" : ""} ${onSelect ? "po-pick" : ""}`;
-        const common = { onPointerDown: onSelect ? (ev: React.PointerEvent) => begin(ev, o) : undefined };
+        const common = { onPointerDown: onSelect ? (ev: React.PointerEvent) => begin(ev, o, cur) : undefined };
         const grad = `linear-gradient(${o.angle ?? 180}deg, ${o.color}, ${o.color2 || o.color})`;       // 0 is to the top, 90 to the right, 180 to the bottom
         if (o.kind === "fill" || o.cover) {
           const style = { opacity, transform: `scale(${m.k})`, ...(o.kind === "fill" ? { background: grad } : { objectFit: "cover" as const }) };
@@ -87,7 +94,8 @@ export function PlayerOverlays({ dir, time, selected, onSelect, beat }: { dir: s
             : <img key={o.id} className={`${cls} po-fill`} alt="" style={style} src={api.mediaUrl(`${dir}/${o.file}`)} draggable={false} {...common} />;
         }
         const k = o.scale ?? 1, fillOpacity = opacity * (o.opacity ?? 1), painted = !!(o.gradient && o.color2);
-        const turn = o.rotation ? ` rotate(${o.rotation}deg)` : "";
+        const turnBy = (o.rotation ?? 0) + (kv?.rotation ?? 0);
+        const turn = turnBy ? ` rotate(${turnBy}deg)` : "";
         const pos = { left: `${at.x * 100}%`, top: `${at.y * 100}%`, opacity, clipPath: m.reveal < 1 ? `inset(0 ${(1 - m.reveal) * 100}% 0 0)` : undefined, transform: `translate(calc(-50% + ${m.dx}cqw), calc(-50% + ${m.dy}cqh)) scale(${m.k})${turn}` };
         if (o.kind === "shape") {
           const w = o.width * k, h = (o.height ?? (o.shape === "line" ? 0.006 : 0.2)) * k, sw = o.stroke_w ?? 0;

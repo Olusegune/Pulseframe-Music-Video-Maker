@@ -39,6 +39,9 @@ ANIMS = ("fade", "rise", "drop", "slide_left", "slide_right", "zoom_in", "zoom_o
 ANIM_NAMES = {"fade": "Fade", "rise": "Rise", "drop": "Drop in", "slide_left": "Slide from the right", "slide_right": "Slide from the left",
               "zoom_in": "Zoom in and settle", "zoom_out": "Settle down", "pushin": "Slow push-in", "wipe": "Wipe in from the left",
               "typewriter": "Typewriter", "bounce": "Bounce in", "pop": "Pop in", "pulse": "Pulse to the beat"}
+EASES = ("linear", "ease_in", "ease_out", "ease_in_out", "hold")
+KEY_PROPS = ("x", "y", "scale", "rotation", "opacity")      # x, y: where the centre is (fractions of the frame); scale, opacity: multiply the layer's own; rotation: degrees added to its own
+MAX_KEYS = 12
 SECTIONS = {"intro": "INTRO", "verse": "VERSE", "pre": "PRE-CHORUS", "prechorus": "PRE-CHORUS", "pre-chorus": "PRE-CHORUS",
             "chorus": "CHORUS", "bridge": "BRIDGE", "outro": "OUTRO"}
 
@@ -328,6 +331,97 @@ def beat_grid(d: str) -> tuple[float, float] | None:
     return 60.0 / bpm, max(0.0, first)
 
 
+# ---------------------------------------------------------------- keyframes
+# A layer with keyframes moves by them instead of by its Movement preset. Each key is a moment (seconds after the layer appears) and any of x, y, scale,
+# rotation and opacity; between two keys a property goes from one value to the next with the easing of the first key, before the first key it holds the
+# first value and after the last key the last. A key that leaves a property out does not touch it. The screen draws them with the same formulas (src/overlayKeys.ts).
+
+def clean_keys(raw) -> list[dict]:
+    if raw in (None, [], ""):
+        return []
+    if not isinstance(raw, list):
+        raise SystemExit("Keyframes must be a list.")
+    if len(raw) > MAX_KEYS:
+        raise SystemExit(f"A layer can have {MAX_KEYS} keyframes at most.")
+    by_time: dict[float, dict] = {}
+    for k in raw:
+        if not isinstance(k, dict):
+            raise SystemExit("Each keyframe needs a time.")
+        try:
+            t = round(min(86400.0, max(0.0, float(k.get("t")))), 3)
+        except (TypeError, ValueError):
+            raise SystemExit("Each keyframe needs a time in seconds.")
+        ease = k.get("ease", "ease_in_out")
+        if ease not in EASES:
+            raise SystemExit("Choose one of the easings in the list.")
+        key: dict = {"t": t, "ease": ease}
+        for prop, lo, hi in (("x", -0.5, 1.5), ("y", -0.5, 1.5), ("scale", 0.05, 5.0), ("rotation", -720.0, 720.0), ("opacity", 0.0, 1.0)):
+            if k.get(prop) is not None:
+                try:
+                    key[prop] = round(min(hi, max(lo, float(k[prop]))), 4)
+                except (TypeError, ValueError):
+                    raise SystemExit(f"The {prop} of a keyframe must be a number.")
+        by_time[t] = key                                  # two keys at the same moment: the later one wins
+    return [by_time[t] for t in sorted(by_time)]
+
+
+def _ease(name: str, u: float) -> float:
+    u = min(1.0, max(0.0, u))
+    return {"linear": u, "ease_in": u * u, "ease_out": 2 * u - u * u, "ease_in_out": u * u * (3 - 2 * u), "hold": 0.0}[name]
+
+
+def eval_keys(keys: list[dict], t: float) -> dict:
+    """The keyed values at `t` seconds after the layer appears: {prop: value} for each property some key sets."""
+    out = {}
+    for prop in KEY_PROPS:
+        pts = [(k["t"], k[prop], k.get("ease", "ease_in_out")) for k in keys if prop in k]
+        if not pts:
+            continue
+        if t <= pts[0][0]:
+            out[prop] = pts[0][1]
+            continue
+        value = pts[-1][1]
+        for (t0, v0, e0), (t1, v1, _) in zip(pts, pts[1:]):
+            if t < t1:
+                value = v0 + (v1 - v0) * _ease(e0, (t - t0) / max(t1 - t0, 1e-3))
+                break
+        out[prop] = value
+    return out
+
+
+def key_expr(keys: list[dict], prop: str, rel: str) -> str | None:
+    """The same curve as an ffmpeg expression of `rel` (the seconds since the layer appeared), or None when no key sets this property."""
+    pts = [(k["t"], k[prop], k.get("ease", "ease_in_out")) for k in keys if prop in k]
+    if not pts:
+        return None
+    expr = f"{pts[-1][1]:.4f}"
+    for (t0, v0, e0), (t1, v1, _) in reversed(list(zip(pts, pts[1:]))):
+        u = f"(({rel}-{t0:.3f})/{max(t1 - t0, 1e-3):.3f})"
+        curve = {"linear": u, "ease_in": f"({u}*{u})", "ease_out": f"(2*{u}-{u}*{u})", "ease_in_out": f"({u}*{u}*(3-2*{u}))", "hold": "0"}[e0]
+        expr = f"if(lt({rel},{t1:.3f}),({v0:.4f}+({v1 - v0:.4f})*{curve}),{expr})"
+    return f"if(lt({rel},{pts[0][0]:.3f}),{pts[0][1]:.4f},{expr})"
+
+
+def motion_keys(o: dict, s: float, f: float, size: tuple[int, int], W: int, H: int) -> tuple[str, str]:
+    """The filters and overlay position for a layer that moves by its keyframes (the preset is not used). Order: opacity, rotation, scale, then placed by its centre."""
+    keys = o["keys"]
+    rel, relT = f"(t-{s:.3f})", f"(T-{s:.3f})"        # most filters call the time t, geq calls it T
+    pre = ""
+    op = key_expr(keys, "opacity", relT)
+    if op:
+        pre += f",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*({op})'"
+    rot = key_expr(keys, "rotation", rel)
+    if rot:                                                # first on a transparent square big enough to hold it turned any way (so no edge is smeared into the corners)
+        pre += (",pad=w='ceil(hypot(iw,ih)/2)*2':h='ceil(hypot(iw,ih)/2)*2':x='(ow-iw)/2':y='(oh-ih)/2':color=0x00000000"
+                f",rotate=a='({rot})*PI/180':ow='iw':oh='ih':c=none")
+    sc = key_expr(keys, "scale", rel)
+    if sc:
+        pre += f",scale=w='iw*max(0.05,{sc})':h='ih*max(0.05,{sc})':eval=frame"
+    xe = key_expr(keys, "x", rel) or f"{float(o.get('x', 0.5)):.4f}"
+    ye = key_expr(keys, "y", rel) or f"{float(o.get('y', 0.5)):.4f}"
+    return pre, f"x='({xe})*{W}-overlay_w/2':y='({ye})*{H}-overlay_h/2'"
+
+
 def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | None = None) -> dict:
     """Draw the lyric captions (one stream) and every enabled, placed overlay onto the finished video (re-encoded once; the sound is
     copied). The original file is only replaced when the new one was made. Returns {count, captions, error?}."""
@@ -358,7 +452,10 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
             s, e = float(o["start"]), float(o["end"])
             f = max(0.05, min(float(o.get("fade", 0.4) or 0.4), (e - s) / 3))
             cmd += ["-loop", "1", "-framerate", str(fps), "-i", png]
-            pre, pos = motion(o.get("anim"), s, e, f, x, y, size, W, H, beat, len(str(o.get("text") or "")) if o.get("kind", "text") == "text" else 0)
+            if o.get("keys") and o.get("kind") != "fill" and not o.get("cover"):
+                pre, pos = motion_keys(o, s, f, size, W, H)
+            else:
+                pre, pos = motion(o.get("anim"), s, e, f, x, y, size, W, H, beat, len(str(o.get("text") or "")) if o.get("kind", "text") == "text" else 0)
             chains.append(f"[{k}:v]format=rgba,fade=t=in:st={s:.3f}:d={f:.3f}:alpha=1,fade=t=out:st={e - f:.3f}:d={f:.3f}:alpha=1{pre}[o{k}]")
             chains.append(f"[{prev}][o{k}]overlay={pos}:shortest=1:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
             prev = f"v{k}"
@@ -438,6 +535,12 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
     for k in ("gradient", "shadow"):
         if k in x:
             o[k] = bool(x[k])
+    if "keys" in x:
+        keys = clean_keys(x["keys"])
+        if keys:
+            o["keys"] = keys
+        else:
+            o.pop("keys", None)
     if kind == "shape":
         o.setdefault("height", 0.006 if o.get("shape") == "line" else 0.2)
         o.setdefault("stroke", "#ffffff")
