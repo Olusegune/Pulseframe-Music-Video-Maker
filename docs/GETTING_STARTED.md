@@ -145,7 +145,9 @@ You can use footage you made elsewhere (a render from another tool, a phone clip
 - **Transitions.** **Into this shot** sets how the shot begins: cut, dissolve, dip to black or flash of white.
 - **Like any take.** Your clip is a numbered take of the shot, so you can compare it with rendered takes, choose which one the film uses, and it exports and cleans up the same way. A locked shot refuses a new take until you unlock it.
 
-This places clips into the shots you already have. It is not a free-form timeline: to change where a clip starts or ends in the film, change that shot's timing or cut the clip before adding it.
+**Insert a frame.** To add something that is not one of the planned shots (a card, a held picture, a logo, an extra generated moment), use **My media > Insert a frame…**. Choose **before** or **after** a shot, a length (0.5 to 15 seconds), and what it shows: **Generate it** (describe it, optionally start from your picture; you choose the model and see the price when you render it, like any shot), **Colour card** (a colour or gradient), **My picture** (with a camera move) or **My clip**. The new shot takes time the song already has: the empty stretch beside that shot first, and only what is still missing is cut from that shot (it keeps at least a second; a locked shot is never shortened). Nothing after it moves, so the film stays in sync. Afterwards it is an ordinary shot: edit its prompt, camera and model, render takes, add title text over it, and review it.
+
+This places clips into shots. It is not a free-form timeline: to change where a clip starts or ends in the film, change that shot's timing or cut the clip before adding it.
 
 ### References
 

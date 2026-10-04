@@ -18,6 +18,7 @@ import { Tour, tourSeen } from "./Tour";
 import { ShotRefs } from "./ShotRefs";
 import { SupervisorSheet } from "./Supervisor";
 import { CleanupSheet } from "./Cleanup";
+import { InsertFrameSheet } from "./InsertFrame";
 import { UpgradePanel } from "./Upgrade";
 import { DirectionLibrarySheet } from "./DirectionLibrary";
 import { CreativeDirections } from "./Directions";
@@ -95,6 +96,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [routeOpen, setRouteOpen] = useState(false);
   const [supOpen, setSupOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
+  const [frameOpen, setFrameOpen] = useState(false);
   const [focus, setFocus] = useState(false);
   const [keysHelp, setKeysHelp] = useState(false);
   const [rerender, setRerender] = useState<string | null>(null);
@@ -355,6 +357,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                   setMediaNote(`Placed ${r.placed.length} file${r.placed.length === 1 ? "" : "s"}${r.skipped.length ? `; ${r.skipped.length} not placed (${r.skipped[0].reason})` : ""}.`); } }
                 catch (e) { setMediaNote(errorText(e)); } }}>
                 <b>Add images and clips…</b><span>One per empty shot, in order{sel?.kind === "shot" ? `, from ${sel.id}` : ""}. Free.</span></button>
+              <button role="menuitem" onClick={() => { setMediaMenu(false); setFrameOpen(true); }}>
+                <b>Insert a frame…</b><span>A card, picture, clip or generated shot of your own length{sel?.kind === "shot" ? `, next to ${sel.id}` : ""}.</span></button>
               <button role="menuitem" disabled={!night?.ready || !!night?.active} onClick={async () => { setMediaMenu(false);
                 try {
                   let r = await api.overnight<{ keyframes_queued?: number; needs_confirm?: boolean; keyframes?: number; label?: string; provider?: string; usd?: number }>(project.dir, "start");
@@ -516,6 +520,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
                                     model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
                                     dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
+      {frameOpen && <InsertFrameSheet dir={project.dir} shot={sel?.kind === "shot" ? sel.id : undefined} onClose={() => setFrameOpen(false)}
+                                      onDone={(id) => { setFrameOpen(false); onReload(); setSel({ kind: "shot", id }); }} />}
       {cleanOpen && <CleanupSheet dir={project.dir} onClose={() => setCleanOpen(false)} onChanged={mediaChanged} />}
       {dlOpen && <DirectionLibrarySheet dir={project.dir} onClose={() => setDlOpen(false)} onApplied={onReload} />}
       {supOpen && <SupervisorSheet dir={project.dir} onClose={() => setSupOpen(false)} onChanged={mediaChanged}

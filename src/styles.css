@@ -1382,3 +1382,13 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .cl-meta { font-size: 11px; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-actions, .cl-trash { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .cl-trash { padding-top: 12px; border-top: 1px solid var(--line, rgba(255,255,255,.12)); }
+
+/* insert a frame */
+.insert-frame { width: min(640px, 94vw); max-height: 90vh; overflow: auto; }
+.if-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 10px 0; }
+.if-grow { flex: 1; min-width: 180px; }
+.if-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.if-mode { display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.if-mode.on { border-color: var(--c-amber, #f5a524); background: rgba(245, 165, 36, .08); }
+.if-actions { display: flex; gap: 10px; margin-top: 14px; }
+@media (max-width: 560px) { .if-modes { grid-template-columns: repeat(2, 1fr); } }
