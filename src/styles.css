@@ -1443,3 +1443,14 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .ly-style { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .ly-name { display: flex; gap: 6px; align-items: center; }
 .lyric-layers { width: min(560px, 94vw); max-height: 90vh; overflow: auto; }
+
+.preview-sheet { width: min(760px, 94vw); }
+.pv-video { width: 100%; margin-top: 12px; border-radius: 10px; background: #000; }
+.ly-tpl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ly-pick { accent-color: var(--c-amber, #f5a524); }
+.colour-match { width: min(620px, 94vw); max-height: 90vh; overflow: auto; }
+.cm-strength { flex: 1; min-width: 180px; }
+.cm-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 38vh; overflow: auto; }
+.cm-list li { display: grid; grid-template-columns: 70px 90px 1fr; gap: 10px; align-items: center; font-size: 13px; }
+.cm-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+.cm-bar i { display: block; height: 100%; background: var(--c-amber, #f5a524); }

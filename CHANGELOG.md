@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Preview.** A **Preview** button beside the time under the player makes a small, quick version of the next 5, 10, 20 or 30 seconds, with its layers, captions and the song, and plays it in a window. Only that part of the film is put together, at 640x360, so it takes seconds. Free; the file is kept under `exports/previews` in the project.
+- **Layer templates.** Tick several layers in the Layers panel and **Save ticked as a template…** to keep them together with their looks, places and the timing between them. **Add a template at the playhead…** puts the whole set down at any moment of any project (the words stay editable); each use is its own group. Pictures cannot go in a template.
+- **Pulse on the strong hits.** A new layer movement that swells a layer on every strong hit the song map found and settles before the next, as **Pulse to the beat** does for the tempo. The player and the export use the same numbers.
+- **Colour match.** A **Colour match** button in the Studio rail looks at the take each shot uses, shows which shots stand out from the typical shot in brightness and colour, and, when turned on, has the export nudge them towards it (or towards a shot you choose, by an amount you choose). The takes are never changed, nothing is re-rendered, and it can be switched off or cleared at any time. Free and local.
+
 ## 1.12.0 (2026-10-04)
 
 - **Saved layer styles.** Select a layer and press **Save as a style…** to keep how it looks and moves (colours, gradient, outline, shadow, size, scale, turn, opacity, font, fade, movement and keyframes) under a name, kept on your computer for every project. **Apply a saved style…** gives it to any other layer; sizes carry over only between layers of the same kind, and a font the project does not have is left out.

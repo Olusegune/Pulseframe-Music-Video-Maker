@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type LayerStyle, type Overlay } from "./api";
+import { api, errorText, type LayerStyle, type LayerTemplate, type Overlay } from "./api";
 import { LyricLayersSheet } from "./LyricLayers";
 import { ask } from "./ask";
 import { IntroCardSheet } from "./IntroCard";
@@ -45,7 +45,7 @@ const label = (o: Overlay) => o.name || o.text || o.file?.split("/").pop()
   || (o.kind === "fill" ? "Colour backdrop" : o.kind === "shape" ? SHAPES.find(([v]) => v === o.shape)?.[1] ?? "Shape" : o.kind === "icon" ? ICON_SET[o.icon ?? "star"]?.label ?? "Icon" : "Picture");
 export const ANIMS: [string, string][] = [["fade", "Fade"], ["rise", "Rise"], ["drop", "Drop in"], ["slide_left", "Slide from the right"], ["slide_right", "Slide from the left"],
   ["zoom_in", "Zoom in and settle"], ["zoom_out", "Settle down"], ["pushin", "Slow push-in"], ["wipe", "Wipe in from the left"], ["typewriter", "Typewriter"],
-  ["bounce", "Bounce in"], ["pop", "Pop in"], ["pulse", "Pulse to the beat"]];
+  ["bounce", "Bounce in"], ["pop", "Pop in"], ["pulse", "Pulse to the beat"], ["accent", "Pulse on the strong hits"]];
 
 /**
  * Layers: everything drawn over the film (text, pictures, signs, colour backdrops) as a stack, top layer first. Show or hide a layer, change its order,
@@ -59,11 +59,30 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus }:
   const [styles, setStyles] = useState<LayerStyle[]>([]);
   const [naming, setNaming] = useState(false);
   const [lyrics, setLyrics] = useState(false);
+  const [templates, setTemplates] = useState<LayerTemplate[]>([]);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [tplNaming, setTplNaming] = useState(false);
   const load = useCallback(() => api.overlays(dir, "list").then(setItems).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); window.addEventListener("pf-overlays-changed", load); return () => window.removeEventListener("pf-overlays-changed", load); }, [load]);
 
   const loadStyles = useCallback(() => api.layerKit(dir, "styles").then((r) => setStyles(r.styles)).catch(() => setStyles([])), [dir]);
   useEffect(() => { loadStyles(); }, [loadStyles]);
+  const loadTemplates = useCallback(() => api.layerKit<{ templates: LayerTemplate[] }>(dir, "templates").then((r) => setTemplates(r.templates)).catch(() => setTemplates([])), [dir]);
+  useEffect(() => { loadTemplates(); }, [loadTemplates]);
+  const togglePick = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const saveTemplate = async (name: string) => {
+    setErr("");
+    try { const r = await api.layerKit<{ templates: LayerTemplate[] }>(dir, "template_save", { ids: [...picked], name }); setTemplates(r.templates); setTplNaming(false); setPicked(new Set()); }
+    catch (e) { setErr(errorText(e)); }
+  };
+  const useTemplate = async (name: string) => {
+    if (!name) return;
+    setErr("");
+    try {
+      const r = await api.layerKit<{ layers: Overlay[]; group: string }>(dir, "template_apply", { name, at: Math.max(0, Math.floor(time * 10) / 10) });
+      setItems(r.layers); changed(); onSelect(r.layers.find((o) => o.group === r.group)?.id ?? null);
+    } catch (e) { setErr(errorText(e)); }
+  };
   const changed = () => window.dispatchEvent(new Event("pf-overlays-changed"));
   const saveStyle = async (name: string) => {
     if (!selected) return;
@@ -118,6 +137,16 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus }:
       {menu && <div className="ly-menu" role="menu">
         <div className="ly-shapes">{SHAPES.map(([v, n]) => <button key={v} className="btn small ghost" role="menuitem" onClick={() => addShape(v)}>{n}</button>)}</div>
         <div className="ly-icons">{Object.entries(ICON_SET).map(([k, v]) => <button key={k} className="ly-icon" role="menuitem" title={v.label} onClick={() => addIcon(k)}><IconGlyph name={k} /></button>)}</div></div>}
+      <div className="ly-tpl">
+        <select className="text-input" value="" aria-label="Add a template at the playhead" onChange={(e) => useTemplate(e.target.value)} disabled={!templates.length}>
+          <option value="">{templates.length ? "Add a template at the playhead…" : "No templates yet (tick layers, then save them)"}</option>
+          {templates.map((t) => <option key={t.name} value={t.name}>{t.name} · {t.layers} layers · {t.seconds.toFixed(1)} s</option>)}</select>
+        {picked.size > 0 && (tplNaming
+          ? <form className="ly-name" onSubmit={(e) => { e.preventDefault(); saveTemplate((e.currentTarget.elements.namedItem("tpl") as HTMLInputElement).value); }}>
+              <input name="tpl" className="text-input" placeholder="Name this template" maxLength={60} autoFocus /><button className="btn small" type="submit">Save</button>
+              <button className="btn small ghost" type="button" onClick={() => setTplNaming(false)}>Cancel</button></form>
+          : <button className="btn small ghost" onClick={() => setTplNaming(true)} title="Keep the ticked layers together, with their timing relative to each other">Save {picked.size} ticked as a template…</button>)}
+      </div>
       {err && <p className="error-text" role="alert">{err}</p>}
       {items && !items.length && <p className="dim">No layers yet.</p>}
       <ul className="ly-list">
@@ -125,6 +154,7 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus }:
           <li key={o.id} className={`ly-row ${o.id === selected ? "sel" : ""} ${o.enabled ? "" : "off"}`}>
             <div className="ly-line">
               <label title={o.enabled ? "Shown in the film" : "Hidden"}><input type="checkbox" checked={o.enabled} onChange={(e) => call("update", { id: o.id, enabled: e.target.checked })} /></label>
+              <label title="Tick to keep with other layers as a template"><input type="checkbox" className="ly-pick" checked={picked.has(o.id)} onChange={() => togglePick(o.id)} /></label>
               <button className="link ly-name" onClick={() => onSelect(o.id === selected ? null : o.id)}>{label(o)}</button>
               <span className="dim num">{o.placed ? clock(o.start!) : "not placed"}</span>
               <button className="icon-btn" title="Bring forward" disabled={i === 0} onClick={() => call("reorder", { id: o.id, to: "up" })}><span className="ly-arrow">▲</span></button>

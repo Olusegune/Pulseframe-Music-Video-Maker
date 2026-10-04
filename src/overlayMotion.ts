@@ -14,7 +14,9 @@ export function beatGrid(map: { bpm?: number; beats?: number[]; downbeats?: numb
   return { period: 60 / bpm, first: Math.max(0, marks[0] ?? 0) };
 }
 
-export function moveAt(anim: string | undefined, t: number, start: number, end: number, fade: number, beat?: Beat | null, chars = 0): Move {
+export const ACCENT_FOR = 0.35, ACCENT_BY = 0.08;      // a strong hit swells a layer by 8% and it settles over a third of a second (the export uses the same numbers)
+
+export function moveAt(anim: string | undefined, t: number, start: number, end: number, fade: number, beat?: Beat | null, chars = 0, accents?: number[] | null): Move {
   const m = Math.max(fade, Math.min(1.2, (end - start) / 2));
   const p = clip((t - start) / m);
   const ease = Math.pow(1 - p, 3);                           // 1 at the start, 0 once settled
@@ -34,6 +36,10 @@ export function moveAt(anim: string | undefined, t: number, start: number, end: 
       if (!beat) return still;
       const ph = (((t - beat.first) % beat.period) + beat.period) % beat.period / beat.period;                    // 0 on the beat, towards 1 just before the next
       return { ...still, k: 1 + 0.06 * Math.pow(1 - ph, 3) };
+    }
+    case "accent": {
+      const hit = (accents ?? []).filter((a) => a >= start - 0.5 && a <= end + 0.5 && a <= t).pop();                 // the latest strong hit so far
+      return hit == null ? still : { ...still, k: 1 + ACCENT_BY * Math.pow(1 - clip((t - hit) / ACCENT_FOR), 3) };
     }
     default: return still;
   }

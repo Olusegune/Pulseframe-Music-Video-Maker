@@ -36,10 +36,10 @@ MAX_OVERLAYS = 200
 MAX_FILE = 25_000_000
 SHOW_FOR = 5.0           # longest a section-timed overlay stays up
 MARGIN = 0.03            # safe margin, as a fraction of the frame
-ANIMS = ("fade", "rise", "drop", "slide_left", "slide_right", "zoom_in", "zoom_out", "pushin", "wipe", "typewriter", "bounce", "pop", "pulse")
+ANIMS = ("fade", "rise", "drop", "slide_left", "slide_right", "zoom_in", "zoom_out", "pushin", "wipe", "typewriter", "bounce", "pop", "pulse", "accent")
 ANIM_NAMES = {"fade": "Fade", "rise": "Rise", "drop": "Drop in", "slide_left": "Slide from the right", "slide_right": "Slide from the left",
               "zoom_in": "Zoom in and settle", "zoom_out": "Settle down", "pushin": "Slow push-in", "wipe": "Wipe in from the left",
-              "typewriter": "Typewriter", "bounce": "Bounce in", "pop": "Pop in", "pulse": "Pulse to the beat"}
+              "typewriter": "Typewriter", "bounce": "Bounce in", "pop": "Pop in", "pulse": "Pulse to the beat", "accent": "Pulse on the strong hits"}
 EASES = ("linear", "ease_in", "ease_out", "ease_in_out", "hold")
 KEY_PROPS = ("x", "y", "scale", "rotation", "opacity")      # x, y: where the centre is (fractions of the frame); scale, opacity: multiply the layer's own; rotation: degrees added to its own
 MAX_KEYS = 12
@@ -280,7 +280,7 @@ def _position(o: dict, size: tuple[int, int], W: int, H: int) -> tuple[int, int]
 
 
 def motion(anim, s: float, e: float, f: float, x: int, y: int, size: tuple[int, int], W: int, H: int,
-           beat: tuple[float, float] | None = None, chars: int = 0) -> tuple[str, str]:
+           beat: tuple[float, float] | None = None, chars: int = 0, accents: list[float] | None = None) -> tuple[str, str]:
     """How an overlay moves, as two ffmpeg pieces: an optional scale filter for the picture and the overlay's x/y. Only numbers made here go in
     (never text a user typed). `t` is the film's time in seconds; the move eases out over `m` seconds from the start, then the overlay holds still."""
     anim = anim if anim in ANIMS else "fade"
@@ -308,6 +308,15 @@ def motion(anim, s: float, e: float, f: float, x: int, y: int, size: tuple[int, 
     elif anim == "pulse" and beat:               # swells on every beat and relaxes before the next
         period, first = beat
         k = f"(1+0.06*pow(1-mod(mod(t-({first:.3f}),{period:.4f})+{period:.4f},{period:.4f})/{period:.4f},3))"
+    elif anim == "accent" and accents:           # swells on each strong hit the song map found, and settles before the next
+        near = sorted(a for a in accents if s - 0.5 <= a <= e + 0.5)[:60]
+        if not near:
+            return "", f"x={x}:y={y}"
+        swell = lambda o: f"pow(1-clip((t-({o:.3f}))/{ACCENT_FOR},0,1),3)"
+        expr = f"(1+{ACCENT_BY}*{swell(near[-1])})"
+        for o, nxt in reversed(list(zip(near, near[1:]))):
+            expr = f"if(lt(t,{nxt:.3f}),(1+{ACCENT_BY}*{swell(o)}),{expr})"
+        k = f"if(lt(t,{near[0]:.3f}),1,{expr})"
     elif anim in ("zoom_in", "zoom_out"):
         start = 0.82 if anim == "zoom_in" else 1.18
         k = f"({start}+({1 - start})*(1-{ease}))"
@@ -426,6 +435,7 @@ def motion_keys(o: dict, s: float, f: float, size: tuple[int, int], W: int, H: i
 BATCH = 16          # layers drawn in one pass; a film with more is drawn in time slices, so a pass only holds the layers that are up during it
 SLICE = 12.0        # seconds of film in one slice
 MIN_SLICE = 2.0
+ACCENT_FOR, ACCENT_BY = 0.35, 0.08     # a strong hit swells a layer by 8% and it settles over a third of a second (the screen uses the same numbers)
 PASS_TIMEOUT = 3 * 3600       # seconds one ffmpeg run may take before it is given up on
 LEAD = 2.2          # a pass starts this far before its first frame (and drops the extra), so a fade that was under way at the join is drawn in full
 
@@ -460,7 +470,7 @@ def _passes(placed: list[dict], total_frames: int | None, fps: int) -> list[tupl
 
 
 def _pass(d: str, video: str, out: str, first_frame: int | None, frames: int | None, layers: list[dict], cap: str | None, W: int, H: int, fps: int, with_sound: bool,
-          beat: tuple[float, float] | None, tag: str, joined: bool = False) -> str | None:
+          beat: tuple[float, float] | None, tag: str, joined: bool = False, cap_origin: float = 0.0, accents: list[float] | None = None) -> str | None:
     """One ffmpeg run: the film from `first_frame` for `frames` frames with these layers (and the captions) drawn on it. None when it worked, else what went wrong."""
     from .export import ffmpeg
     begin = (first_frame or 0) / fps                    # where this slice of the film starts
@@ -468,10 +478,12 @@ def _pass(d: str, video: str, out: str, first_frame: int | None, frames: int | N
     cmd = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y"] + (["-ss", f"{shift:.4f}"] if shift else []) + ["-i", video]
     chains, prev, first = [], "0:v", 1
     if cap:     # every caption is a transparent full-frame still held for its time: one input, however many lines
-        cmd += (["-ss", f"{shift:.4f}"] if shift else []) + ["-f", "concat", "-safe", "0", "-i", os.path.abspath(cap)]
+        cap_from = shift + cap_origin                    # the caption track covers the whole song; a piece of the film starts part-way into it
+        cmd += (["-ss", f"{cap_from:.4f}"] if cap_from else []) + ["-f", "concat", "-safe", "0", "-i", os.path.abspath(cap)]
         chains.append(f"[1:v]fps={fps},format=rgba[cap];[0:v][cap]overlay=eof_action=pass:shortest=0[vc]")
         prev, first = "vc", 2
     shifted_beat = (beat[0], beat[1] - shift) if beat else None
+    shifted_hits = [a - shift for a in accents] if accents else None
     for k, o in enumerate(layers, first):
         png, size = render_png(d, o, W, H)
         x, y = _position(o, size, W, H)
@@ -485,7 +497,7 @@ def _pass(d: str, video: str, out: str, first_frame: int | None, frames: int | N
         if o.get("keys") and o.get("kind") != "fill" and not o.get("cover"):
             pre, pos = motion_keys(o, s, f, size, W, H)
         else:
-            pre, pos = motion(o.get("anim"), s, e, f, x, y, size, W, H, shifted_beat, len(str(o.get("text") or "")) if o.get("kind", "text") == "text" else 0)
+            pre, pos = motion(o.get("anim"), s, e, f, x, y, size, W, H, shifted_beat, len(str(o.get("text") or "")) if o.get("kind", "text") == "text" else 0, shifted_hits)
         fade_in = f"fade=t=in:st={s:.3f}:d={f:.3f}:alpha=1," if s >= 0 else ""         # a layer up before this pass starts faded in during the lead-in that is cut off
         chains.append(f"[{k}:v]format=rgba,{fade_in}fade=t=out:st={max(0.0, e - f):.3f}:d={f:.3f}:alpha=1{pre}[o{k}]")
         chains.append(f"[{prev}][o{k}]overlay={pos}:eof_action=pass:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
@@ -517,26 +529,32 @@ def _pass(d: str, video: str, out: str, first_frame: int | None, frames: int | N
     return None
 
 
-def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | None = None) -> dict:
+def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | None = None, origin: float = 0.0) -> dict:
     """Draw the lyric captions (one stream) and every enabled, placed overlay onto the finished video (re-encoded once; the sound is
     copied). With many layers the film is drawn in time slices, each holding only the layers that are up during it, and the slices are joined without
     another re-encode (a stream for every layer over a whole film used about 17 GB of memory for 87 layers). The original file is only replaced when the
-    new one was made. Returns {count, captions, error?}."""
+    new one was made. `origin`: when the video is only a piece of the film (a preview), where in the film it starts. Returns {count, captions, error?}."""
     from . import captions
     from .export import ffmpeg
     video = os.path.abspath(video)                      # the commands below run in another folder
     placed = [o for o in resolve(d) if o.get("enabled", True) and o["placed"]]
     if duration is None:
         duration = float((_read(os.path.join(d, "songmap.json"), {}) or {}).get("duration") or 0)
+    if origin:                                          # a piece of the film: the layers are moved back to its start and only those up during it are kept
+        end_at = origin + (duration or 0)
+        placed = [{**o, "start": float(o["start"]) - origin, "end": float(o["end"]) - origin} for o in placed if float(o["end"]) > origin and (not duration or float(o["start"]) < end_at)]
     cap = None
     if duration:
         try:
-            cap = captions.track(d, W, H, duration)
+            cap = captions.track(d, W, H, duration + origin)
         except SystemExit as e:
             return {"count": 0, "captions": 0, "error": str(e)}
     if not placed and not cap:
         return {"count": 0, "captions": 0}
     beat = beat_grid(d)
+    if beat and origin:
+        beat = (beat[0], beat[1] - origin)
+    hits = [float(a) - origin for a in ((_read(os.path.join(d, "songmap.json"), {}) or {}).get("accents") or [])[:2000]]
     passes = _passes(placed, round(duration * fps) if duration else None, fps)
     tmp = video + ".overlay.mp4"
     pieces: list[str] = []
@@ -549,13 +567,13 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
                 os.remove(f)
     try:
         if len(passes) == 1:
-            err = _pass(d, video, tmp, None, None, passes[0][2], cap, W, H, fps, True, beat, tag)
+            err = _pass(d, video, tmp, None, None, passes[0][2], cap, W, H, fps, True, beat, tag, cap_origin=origin, accents=hits)
         else:
             err = None
             for n, (a, b, layers) in enumerate(passes):
                 piece = f"{video}.{tag}.part{n}.mp4"
                 pieces.append(piece)
-                err = _pass(d, video, piece, a, (b - a) if b else None, layers, cap, W, H, fps, False, beat, f"{tag}p{n}", joined=True)
+                err = _pass(d, video, piece, a, (b - a) if b else None, layers, cap, W, H, fps, False, beat, f"{tag}p{n}", joined=True, cap_origin=origin, accents=hits)
                 if err:
                     break
             if not err:

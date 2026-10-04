@@ -25,6 +25,7 @@ PRESETS = {
     "vertical": {"label": "TikTok / Reels 9:16", "w": 1080, "h": 1920},
     "square": {"label": "Square 1:1", "w": 1080, "h": 1080},
     "cinema": {"label": "Cinema 2.39:1", "w": 1920, "h": 804},
+    "preview": {"label": "Preview 16:9", "w": 640, "h": 360},          # small and quick, for checking a piece of the film
 }
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 PRESET_FOR_ASPECT = {"2.39:1": "cinema", "21:9": "cinema", "9:16": "vertical", "1:1": "square"}
@@ -196,7 +197,8 @@ def native_track(d: str, clips: list[tuple[float, float, str]], duration: float,
     return {"path": out, "with_sound": used, "silent": len(clips) - used}
 
 
-def build(d: str, preset_key: str) -> dict:
+def build(d: str, preset_key: str, window: tuple[float, float] | None = None) -> dict:
+    """The film. `window` (seconds, start and end): only that part, drawn with its layers, captions and the song's sound for it (a preview; native dialogue sound is not mixed)."""
     preset = PRESETS[preset_key]
     w, h = preset["w"], preset["h"]
     project = _read(os.path.join(d, "project.json"), {})
@@ -232,6 +234,23 @@ def build(d: str, preset_key: str) -> dict:
     if cursor < total_frames:
         segments.append(("gap", None, None, total_frames - cursor))
 
+    base = 0                                   # in a preview: the frame the assembled pieces start at
+    win = None
+    if window:
+        lo, hi = max(0.0, float(window[0])), min(float(duration), float(window[1]))
+        if hi - lo < 0.5:
+            raise SystemExit("A preview needs at least half a second of the film.")
+        win = (lo, hi)
+        fa, fb = round(lo * FPS), round(hi * FPS)
+        kept, pos = [], 0
+        for seg in segments:
+            end = pos + seg[3]
+            if end > fa and pos < fb:
+                if not kept:
+                    base = pos
+                kept.append(seg)
+            pos = end
+        segments = kept
     transitions = {sh["id"]: state.get(sh["id"], {}).get("transition", "cut") for sh, _ in shots}
     shot_segs = [s for s in segments if s[0] == "shot"]
     next_of = {a[1]["id"]: b[1]["id"] for a, b in zip(shot_segs, shot_segs[1:])}
@@ -241,7 +260,7 @@ def build(d: str, preset_key: str) -> dict:
     parts, rendered = [], 0
     native_clips: list[tuple[float, float, str]] = []     # a native-dialogue scene: each take's own sound, with where its shot sits
     from .render import native_mode
-    native = native_mode(d)
+    native = native_mode(d) and not win
     for i, (kind, sh, sc, frames) in enumerate(segments):
         emit(event="progress", stage="assembling", progress=round(i / max(1, len(segments)) * 0.9, 3),
              detail=sh["id"] if sh else "gap")
@@ -255,18 +274,20 @@ def build(d: str, preset_key: str) -> dict:
         from .performance import drift_for
         drift = drift_for(project, sh) if motion is not None else None
         own_clip = bool(take and take.get("provider") == "own" and take.get("media_kind") != "image")
-        key = _sha1(json.dumps([ENCODING, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip, drift, parts[-1] if tin == "dissolve" and parts else None,
+        from . import colormatch
+        grade = colormatch.filter_for(d, sh["id"]) if sh else ""        # a colour correction for this shot (Colour match), applied here and never to the take itself
+        key = _sha1(json.dumps([ENCODING, grade, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip, drift, parts[-1] if tin == "dissolve" and parts else None,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
             fades = _fades(tin, tout, frames)
             if src and take.get("media_kind") == "image":
-                _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(motion, frames, w, h, drift) + fades,
+                _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(motion, frames, w, h, drift) + (f",{grade}" if grade else "") + fades,
                       "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
             elif src:
                 loop = ["-stream_loop", "-1"] if own_clip else []   # your own short clip repeats to fill the shot
                 hold = "" if own_clip else ",tpad=stop_mode=clone:stop=-1"   # a take shorter than its shot holds its last frame
-                _run([*loop, "-i", src, "-vf", vf_fill + hold + fades, "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
+                _run([*loop, "-i", src, "-vf", vf_fill + (f",{grade}" if grade else "") + hold + fades, "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
             else:
                 img = out + ".png"
                 if sh:
@@ -296,6 +317,8 @@ def build(d: str, preset_key: str) -> dict:
     stamp = time.strftime("%Y-%m-%d %H%M")
     status = "" if rendered == sum(1 for s in segments if s[0] == "shot") else " (draft)"
     out_path = os.path.join(d, "exports", f"{title} - {preset['label'].split(' ')[0]} - {stamp}{status}.mp4")
+    if win:
+        out_path = os.path.join(d, "exports", "previews", f"preview {win[0]:.1f}-{win[1]:.1f} s {stamp}.mp4")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     song = os.path.join(d, project.get("song", "song.wav"))
     sound = {}
@@ -303,15 +326,24 @@ def build(d: str, preset_key: str) -> dict:
         emit(event="progress", stage="mixing the spoken sound from the shots", progress=0.92)
         sound = native_track(d, native_clips, duration, os.path.join(work, "native.wav"))
         song = sound["path"]
-    _run(["-f", "concat", "-safe", "0", "-i", listfile, "-i", song,
+    length = sum(s[3] for s in segments) / FPS if win else duration
+    _run(["-f", "concat", "-safe", "0", "-i", listfile] + (["-ss", f"{base / FPS:.4f}"] if win else []) + ["-i", song,
           "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
-          "-t", f"{duration:.3f}", "-movflags", "+faststart", out_path + ".part.mp4"])
+          "-t", f"{length:.3f}", "-movflags", "+faststart", out_path + ".part.mp4"])
     os.replace(out_path + ".part.mp4", out_path)
     from . import overlays   # on-screen text, drawn over the finished picture (one more pass, only when there is any)
     from . import captions
     if any(o.get("enabled", True) for o in overlays.load(d)) or captions.load(d)["enabled"]:
         emit(event="progress", stage="adding on-screen text", progress=0.97)
-    ov = overlays.burn(d, out_path, w, h, FPS, duration)
+    ov = overlays.burn(d, out_path, w, h, FPS, length, origin=base / FPS)
+    if win:                                    # cut the assembled pieces down to exactly the part asked for
+        cut = out_path + ".cut.mp4"
+        _run(["-ss", f"{win[0] - base / FPS:.4f}", "-i", out_path, "-t", f"{win[1] - win[0]:.3f}", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+              "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", cut])
+        os.replace(cut, out_path)
+        emit(event="progress", stage="done", progress=1.0)
+        return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS, "duration": win[1] - win[0], "window": list(win), "shots": 0, "rendered": 0, "draft": True,
+                "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": None, "preview": True, **({"overlay_error": ov["error"]} if ov.get("error") else {})}
     srt = captions.write_srt(d, out_path)
     emit(event="progress", stage="done", progress=1.0)
     shot_count = sum(1 for s in segments if s[0] == "shot")
@@ -337,9 +369,13 @@ def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="pulseframe-export")
     p.add_argument("project")
     p.add_argument("--preset", choices=list(PRESETS), default="youtube")
+    p.add_argument("--window", help="start,end in seconds: export only that part (a preview)")
     a = p.parse_args(argv)
     try:
-        emit(event="result", data=build(a.project, a.preset))
+        win = tuple(float(x) for x in a.window.split(",")) if a.window else None
+        if win and len(win) != 2:
+            raise SystemExit("Give the preview as start,end in seconds.")
+        emit(event="result", data=build(a.project, "preview" if win and a.preset == "youtube" else a.preset, win))
     except SystemExit as e:
         emit(event="error", message=str(e))
         return 1

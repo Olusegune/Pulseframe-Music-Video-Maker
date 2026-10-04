@@ -1,18 +1,22 @@
 """Layer styles and lyric layers.
 
+A **template** is a few layers kept together (a title, a subtitle, an icon, lower-third text...) with their looks, places and timing *relative to each other*, so a whole title sequence
+can be put down at any moment of any project in one go. The words stay editable afterwards. Pictures are not kept (they belong to one project). Templates live in `~/.pulseframe/layer_templates.json`.
+
 A **style** is how a layer looks and moves (colours, gradient, outline, shadow, size, scale, rotation, opacity, font, fade, movement, keyframes), saved under
 a name for the whole computer (`~/.pulseframe/layer_styles.json`), so a title style made in one project can be applied in the next.
 
 **Lyric layers** make one text layer for every lyric line in the song map, timed to the line, all in one group: kinetic lyrics. Making them again replaces the
 group; removing it takes them all away. They are ordinary layers afterwards (edit, restyle, reorder, delete any of them).
 
-  python -m pulseframe_analysis.layerkit <styles|save|apply|delete_style|lyrics|lyrics_remove> <project> --data '{...}'
+  python -m pulseframe_analysis.layerkit <styles|save|apply|delete_style|lyrics|lyrics_remove|templates|template_save|template_apply|template_delete> <project> --data '{...}'
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import uuid
@@ -20,12 +24,14 @@ import uuid
 from . import overlays as O
 
 STYLES_PATH = os.path.join(os.path.expanduser("~"), ".pulseframe", "layer_styles.json")
+TEMPLATES_PATH = os.path.join(os.path.expanduser("~"), ".pulseframe", "layer_templates.json")
+MAX_TEMPLATES, MAX_TEMPLATE_LAYERS = 50, 60
 MAX_STYLES = 100
 GROUP = "lyrics:kinetic"
 # what a style keeps; the first block means the same on any kind of layer, the second only on the same kind (a text size is not a picture width)
 LOOK = ("color", "color2", "gradient", "angle", "stroke", "stroke_w", "shadow", "scale", "rotation", "opacity", "fade", "anim", "font", "keys")
 SAME_KIND = ("size", "width", "height", "radius", "filled", "shape", "icon")
-MOVES = ("fade", "rise", "drop", "slide_left", "slide_right", "zoom_in", "zoom_out", "pushin", "wipe", "typewriter", "bounce", "pop", "pulse")
+MOVES = ("fade", "rise", "drop", "slide_left", "slide_right", "zoom_in", "zoom_out", "pushin", "wipe", "typewriter", "bounce", "pop", "pulse", "accent")
 Y = {"top": 0.14, "middle": 0.5, "bottom": 0.86}
 
 
@@ -130,6 +136,96 @@ def apply_style(d: str, name, ids: list) -> dict:
     return {"layers": O.resolve(d), "font_missing": skipped_font}
 
 
+# ---------------------------------------------------------------- templates
+
+def _templates() -> list[dict]:
+    got = _read(TEMPLATES_PATH, {}).get("templates")
+    return [t for t in (got if isinstance(got, list) else []) if isinstance(t, dict) and t.get("name") and isinstance(t.get("layers"), list)]
+
+
+def list_templates() -> dict:
+    return {"templates": [{"name": t["name"], "layers": len(t["layers"]), "seconds": t.get("seconds", 0), "saved": t.get("saved", 0)} for t in _templates()]}
+
+
+def template_save(d: str, ids: list, name) -> dict:
+    """Keep these layers together under a name: what they say, how they look and move, where they sit, and when, relative to the first of them."""
+    n = _name(name)
+    if not isinstance(ids, list) or not ids:
+        raise SystemExit("Pick the layers to keep.")
+    if len(ids) > MAX_TEMPLATE_LAYERS:
+        raise SystemExit(f"A template can hold {MAX_TEMPLATE_LAYERS} layers at most.")
+    by_id = {o["id"]: o for o in O.resolve(d)}
+    picked = []
+    for oid in ids:
+        o = by_id.get(oid)
+        if not o:
+            raise SystemExit("That overlay isn't in the project.")
+        if o.get("kind") in ("image", "svg") or o.get("cover"):
+            raise SystemExit("A picture belongs to one project, so it cannot go in a template. Leave it out.")
+        if not o.get("placed"):
+            raise SystemExit("Every layer in a template needs a start and an end time.")
+        picked.append(o)
+    t0 = min(float(o["start"]) for o in picked)
+    layers = []
+    for o in picked:
+        look = {k: o[k] for k in LOOK + SAME_KIND + ("kind", "text", "name", "x", "y", "width") if o.get(k) is not None}
+        layers.append({"look": look, "offset": round(float(o["start"]) - t0, 3), "length": round(float(o["end"]) - float(o["start"]), 3)})
+    seconds = round(max(l["offset"] + l["length"] for l in layers), 3)
+    templates = [t for t in _templates() if t["name"].lower() != n.lower()]
+    if len(templates) >= MAX_TEMPLATES:
+        raise SystemExit(f"You can keep {MAX_TEMPLATES} templates at most. Delete one first.")
+    templates.append({"name": n, "layers": layers, "seconds": seconds, "saved": int(time.time())})
+    templates.sort(key=lambda t: t["name"].lower())
+    _write(TEMPLATES_PATH, {"schema": 1, "templates": templates})
+    return list_templates()
+
+
+def template_delete(name) -> dict:
+    n = _name(name).lower()
+    _write(TEMPLATES_PATH, {"schema": 1, "templates": [t for t in _templates() if t["name"].lower() != n]})
+    return list_templates()
+
+
+def template_apply(d: str, name, at) -> dict:
+    """Put the template's layers down starting at `at` seconds. They are ordinary layers, in a group of their own, so one use can be removed again."""
+    n = _name(name).lower()
+    tpl = next((t for t in _templates() if t["name"].lower() == n), None)
+    if not tpl:
+        raise SystemExit("That template isn't saved.")
+    try:
+        start = max(0.0, float(at))
+    except (TypeError, ValueError):
+        raise SystemExit("Choose the moment to put the template at.")
+    items = O.load(d)
+    if len(items) + len(tpl["layers"]) > O.MAX_OVERLAYS:
+        raise SystemExit(f"That would pass {O.MAX_OVERLAYS} layers. Remove some layers first.")
+    group = "tpl:" + re.sub(r"[^a-z0-9]+", "", tpl["name"].lower())[:16] + ":" + uuid.uuid4().hex[:4]
+    made = []
+    for l in tpl["layers"]:
+        look = {k: v for k, v in (l.get("look") or {}).items() if k in LOOK + SAME_KIND + ("kind", "text", "name", "x", "y", "width")}
+        if look.get("font"):
+            try:
+                from . import fonts
+                fonts.check(d, look["font"])
+            except SystemExit:
+                look.pop("font")                                       # a font this project does not have: the default stands in
+        o = O._clean(d, {**look, "start": round(start + float(l["offset"]), 3), "end": round(start + float(l["offset"]) + float(l["length"]), 3), "group": group})
+        o["id"] = "ov_" + uuid.uuid4().hex[:8]
+        made.append(o)
+    O._save(d, items + made)
+    return {"made": len(made), "group": group, "layers": O.resolve(d), "seconds": tpl.get("seconds", 0)}
+
+
+def template_remove_group(d: str, group) -> dict:
+    g = str(group or "")
+    if not g.startswith("tpl:"):
+        raise SystemExit("That is not a template group.")
+    items = O.load(d)
+    keep = [o for o in items if o.get("group") != g]
+    O._save(d, keep)
+    return {"removed": len(items) - len(keep), "layers": O.resolve(d)}
+
+
 # ---------------------------------------------------------------- lyric layers
 
 def _lines(d: str) -> list[dict]:
@@ -201,7 +297,7 @@ def lyrics_remove(d: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-layerkit")
-    ap.add_argument("action", choices=["styles", "save", "apply", "delete_style", "lyrics", "lyrics_remove"])
+    ap.add_argument("action", choices=["styles", "save", "apply", "delete_style", "lyrics", "lyrics_remove", "templates", "template_save", "template_apply", "template_delete", "template_remove"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -215,6 +311,16 @@ def main(argv: list[str]) -> int:
             res = apply_style(a.project, x.get("name"), x.get("ids"))
         elif a.action == "delete_style":
             res = delete_style(x.get("name"))
+        elif a.action == "templates":
+            res = list_templates()
+        elif a.action == "template_save":
+            res = template_save(a.project, x.get("ids"), x.get("name"))
+        elif a.action == "template_apply":
+            res = template_apply(a.project, x.get("name"), x.get("at"))
+        elif a.action == "template_delete":
+            res = template_delete(x.get("name"))
+        elif a.action == "template_remove":
+            res = template_remove_group(a.project, x.get("group"))
         elif a.action == "lyrics":
             res = lyrics_layers(a.project, x)
         else:

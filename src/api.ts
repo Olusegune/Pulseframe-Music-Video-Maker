@@ -189,7 +189,8 @@ export const api = {
   titleCard: <T = TitleCardState>(dir: string, action: "state" | "preview" | "make" | "remove" | "intro_shot", data: Record<string, unknown> = {}) => invoke<T>("title_card", { dir, action, data }),
   cleanup: <T = CleanupScan>(dir: string, action: "scan" | "discard" | "restore" | "empty", data: Record<string, unknown> = {}) => invoke<T>("cleanup", { dir, action, data }),
   customFrame: <T = CustomFrameState>(dir: string, action: "state" | "insert" | "remove", data: Record<string, unknown> = {}) => invoke<T>("custom_frame", { dir, action, data }),
-  layerKit: <T = { styles: LayerStyle[] }>(dir: string, action: "styles" | "save" | "apply" | "delete_style" | "lyrics" | "lyrics_remove", data: Record<string, unknown> = {}) => invoke<T>("layer_kit", { dir, action, data }),
+  layerKit: <T = { styles: LayerStyle[] }>(dir: string, action: "styles" | "save" | "apply" | "delete_style" | "lyrics" | "lyrics_remove" | "templates" | "template_save" | "template_apply" | "template_delete" | "template_remove", data: Record<string, unknown> = {}) => invoke<T>("layer_kit", { dir, action, data }),
+  colourMatch: (dir: string, action: "state" | "analyze" | "set" | "clear", data: Record<string, unknown> = {}) => invoke<ColourMatchState>("colour_match", { dir, action, data }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   docText: (path: string) => invoke<{ name: string; text: string; truncated: boolean }>("onboarding", { action: "doc_text", target: path }),
   choreographyStyles: () => invoke<{ styles: string[] }>("onboarding", { action: "styles" }),
@@ -268,7 +269,8 @@ export const api = {
   resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck") => invoke<Job>("resolve_job", { dir, job, action }),
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
-  exportProject: (dir: string, preset: string) => invoke<ExportResult>("export_project", { dir, preset }),
+  exportProject: (dir: string, preset: string) => invoke<ExportResult>("export_project", { dir, preset, window: null }),
+  exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end] }),
   onEngine: (fn: (e: EngineEvent) => void): Promise<UnlistenFn> => listen<EngineEvent>("engine-progress", (e) => fn(e.payload)),
   mediaUrl: (path: string) => ((window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__ ? path : convertFileSrc(path)),
 };
@@ -324,6 +326,9 @@ export type ProducerPlanView = { stage: "start" | "assets" | "shots" | "built"; 
   approved: string[]; moves: Record<string, PlanMoveView[]>;
   script: { name: string; characters: number; scenes: number; logline: string } | null };
 export type UpdateInfo = { status: "update" | "up_to_date" | "offline" | "unavailable"; current: string; latest: string | null; url: string; notes: string; published: string | null; prerelease: boolean };
+export type ColourMatchState = { enabled: boolean; strength: number; reference: string | null; analysed: number | null; adjusted: number;
+  rows: { shot: string; distance: number; bright: number; adjusted: boolean; is_reference: boolean }[] };
+export type LayerTemplate = { name: string; layers: number; seconds: number; saved: number };
 export type LayerStyle = { name: string; kind: string; saved: number; has_keys: boolean };
 export type CustomFrameState = { shots: { id: string; start: number; end: number; intro: boolean; custom: boolean }[]; min: number; max: number; keep: number };
 export type CustomFrameMade = { shot: string; plan: string; start: number; end: number; trimmed: { shot: string; by: number } | null; mode: string; keyframe: boolean };

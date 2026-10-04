@@ -183,3 +183,25 @@ def test_every_part_of_the_exported_film_carries_the_same_colour_labels(exp_proj
         import re
         seen.append(re.search(r"color_range:(\w+) color_space:(\w+)", p.stderr).groups())
     assert seen[0] == seen[1] == ("tv", "bt709")
+
+
+def test_a_preview_is_just_the_part_asked_for_with_its_layers_and_sound_and_leaves_the_full_export_alone(exp_proj):
+    """A preview of a few seconds: small, quick, the right length, the song's sound for that part, and layers drawn where they belong in it."""
+    from pulseframe_analysis import overlays as O
+    L.approve(exp_proj, "S01-01", "old")                                                       # 0-1.5 s a red clip; 1.5-3.0 s a slate
+    O.add(exp_proj, {"kind": "shape", "shape": "rect", "width": 0.5, "height": 0.5, "x": 0.5, "y": 0.5, "color": "#00ff00", "start": 1.6, "end": 2.9, "fade": 0.05, "shadow": False})
+    r = E.build(exp_proj, "preview", window=(1.0, 2.5))
+    assert r["preview"] and (r["width"], r["height"]) == (640, 360) and r["window"] == [1.0, 2.5] and r["overlays"] == 1
+    assert os.path.dirname(r["path"]).endswith("previews") and not [f for f in os.listdir(os.path.join(exp_proj, "exports")) if f.endswith(".mp4")]
+    assert _frames(r["path"]) == 36                                                              # 1.5 s at 24 fps, exactly
+    p = subprocess.run([E.ffmpeg(), "-hide_banner", "-i", r["path"]], capture_output=True, text=True, creationflags=E.NO_WINDOW)
+    assert "Audio:" in p.stderr
+    px = {}
+    for name, t in (("red", 0.2), ("slate_with_layer", 1.2)):                                   # preview time 0.2 s is film time 1.2 s (red clip); 1.2 s is film time 2.2 s (slate + green box)
+        out = os.path.join(os.path.dirname(r["path"]), f"{name}.png")
+        subprocess.run([E.ffmpeg(), "-y", "-loglevel", "error", "-ss", str(t), "-i", r["path"], "-frames:v", "1", out], check=True, creationflags=E.NO_WINDOW)
+        px[name] = Image.open(out).convert("RGB").getpixel((320, 180))
+    assert px["red"][0] > 150 and px["red"][1] < 90                                              # the red clip is still on at film time 1.2 s
+    assert px["slate_with_layer"][1] > 200 and px["slate_with_layer"][0] < 80                    # the layer, placed by film time, is up at film time 2.2 s
+    with pytest.raises(SystemExit, match="half a second"):
+        E.build(exp_proj, "preview", window=(5.0, 6.0))

@@ -14,5 +14,7 @@ Each requirement is a promise to the people who use the app, with the scenario t
 | **REQ-08** | A whole song becomes a finished film: listening, a shot plan, rendered takes, my own clips, layers, export; the exported file has the song's length, its sound and the right things on screen at the right moments. | `test_e2e_journey` |
 | **REQ-09** | The Golden Path holds: free steps come first, paid steps are marked, and the spend is shown against the budget. | `test_golden`, `src/__tests__/golden.test.ts` |
 | **REQ-10** | On-screen text, shapes and icons are drawn exactly as I set them (position, size, colour, rotation, movement) in the export, and the player shows the same. | `test_overlays`, `test_shapes`, `test_keyframes`, `test_title_motion`; `overlayMotion.test.ts`, `overlayKeys.test.ts` |
+| **REQ-11** | A preview of a few seconds is quick, small and honest: it is the part asked for, with its layers and the song's sound, and it never replaces or disturbs a full export. | `test_pipeline` (preview), `test_title_motion` |
+| **REQ-12** | Colour match never changes my takes: it is off until I turn it on, leaves shots that already match alone, and the export shows the difference only while it is on. | `test_colormatch` |
 
 Not yet covered by an automated scenario (checked by hand): the look and feel of the screens, dragging on the player, installer behaviour on a clean machine, and the quality of what real models return.

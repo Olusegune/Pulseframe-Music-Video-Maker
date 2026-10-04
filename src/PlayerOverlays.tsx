@@ -8,7 +8,7 @@ import ICONS from "./shapeIcons.json";
 /** On-screen text, pictures and cards over the Studio player, as they will be drawn on the exported film (an approximation: the export draws the lettering
  *  itself, so edges and shadow differ slightly). They move in the way you chose. Follows Export > On-screen text and the Layers panel as you change them.
  *  The layer selected in the Layers panel is always shown (faintly when it is not on at this moment) and can be dragged to where you want it. */
-export function PlayerOverlays({ dir, time, selected, onSelect, beat }: { dir: string; time: number; selected?: string | null; onSelect?: (id: string | null) => void; beat?: Beat | null }) {
+export function PlayerOverlays({ dir, time, selected, onSelect, beat, accents }: { dir: string; time: number; selected?: string | null; onSelect?: (id: string | null) => void; beat?: Beat | null; accents?: number[] | null }) {
   const [items, setItems] = useState<Overlay[]>([]);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -80,7 +80,7 @@ export function PlayerOverlays({ dir, time, selected, onSelect, beat }: { dir: s
         const opacity = (on ? Math.max(0, Math.min(1, (time - s) / f, (e - time) / f)) : 0.45) * (o.keys?.length && o.kind !== "fill" && !o.cover ? evalKeys(o.keys, Math.min(Math.max(time - s, 0), e - s)).opacity ?? 1 : 1);
         const keyed = !!o.keys?.length && o.kind !== "fill" && !o.cover;
         const kv = keyed ? evalKeys(o.keys, Math.min(Math.max(time - s, 0), e - s)) : null;           // keyframes replace the movement preset
-        const m = kv ? { dx: 0, dy: 0, k: kv.scale ?? 1, reveal: 1 } : moveAt(o.anim, Math.min(Math.max(time, s), e), s, e, f, beat, o.kind === "text" ? (o.text ?? "").length : 0);
+        const m = kv ? { dx: 0, dy: 0, k: kv.scale ?? 1, reveal: 1 } : moveAt(o.anim, Math.min(Math.max(time, s), e), s, e, f, beat, o.kind === "text" ? (o.text ?? "").length : 0, accents);
         const cur = { x: kv?.x ?? o.x, y: kv?.y ?? o.y };
         const at = drag?.id === o.id ? drag : cur;
         const sel = o.id === selected;

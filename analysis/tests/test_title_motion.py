@@ -201,3 +201,25 @@ def test_a_pop_grows_from_small_and_a_pulse_swells_on_the_beat(tmp_path):
 def test_the_new_movements_are_in_the_list_and_old_projects_keep_working():
     assert {"wipe", "typewriter", "bounce", "pop", "pulse"} <= set(O.ANIMS) and all(a in O.ANIM_NAMES for a in O.ANIMS)
     assert O.beat_grid("/nonexistent") is None
+
+
+def test_a_layer_swells_on_each_strong_hit_the_song_map_found(tmp_path):
+    """'accent': a layer swells 8% on every accent in the song map and settles over a third of a second."""
+    hits = [2.0, 3.5]
+    v = _burned(tmp_path, {"kind": "shape", "shape": "rect", "width": 0.3, "height": 0.3, "x": 0.5, "y": 0.5, "anim": "accent", "color": "#ffffff", "fade": 0.05},
+                {"accents": hits})
+
+    def width(t):
+        b = _bright(_frame(v, t, str(tmp_path / f"w{t}.png")))
+        return b[2] - b[0]
+    on, settled, before = width(2.0), width(2.6), width(1.5)
+    assert on > settled + 3 and abs(settled - before) <= 1                                            # larger just after a hit; back to its own size between hits
+    assert width(3.5) > width(3.0) + 3                                                                # and again on the second one
+
+
+def test_accent_needs_hits_and_leaves_the_layer_still_without_them(tmp_path):
+    assert "accent" in O.ANIMS and O.ANIM_NAMES["accent"]
+    pre, pos = O.motion("accent", 1.0, 5.0, 0.4, 10, 10, (100, 20), 320, 180, None, 0, None)
+    assert pre == "" and pos == "x=10:y=10"
+    pre, pos = O.motion("accent", 1.0, 5.0, 0.4, 10, 10, (100, 20), 320, 180, None, 0, [9.0])         # none of them near this layer
+    assert pre == "" and pos == "x=10:y=10"

@@ -265,6 +265,14 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 
 **Layer timeline.** While a layer is selected, a strip under the player shows when it is on screen (the bar), each keyframe (a diamond) and the playhead. Click the strip to move the playhead there, or a diamond to go to that keyframe.
 
+**Pulse on the strong hits.** The movement **Pulse on the strong hits** swells a layer on each strong hit the song map found (the ones marked as accents) by 8 per cent and settles over a third of a second. A layer that is up during no strong hit stays still.
+
+**Templates.** Tick the small box beside several layers in the Layers panel, then **Save ticked as a template…**. A template keeps what the layers say, how they look and move, where they sit, and when each starts relative to the first. **Add a template at the playhead…** puts the whole set down starting at the playhead, in any project; the words stay editable and each use is its own group. Pictures belong to one project and cannot go in a template.
+
+**Preview.** The **Preview** button beside the time under the player makes a small, quick version of the next 5, 10, 20 or 30 seconds (640x360) with its layers, captions and the song's sound, and plays it in a window. Only that part is put together, so it takes seconds; shots with no take show as slates. Free. The file is kept under `exports/previews`.
+
+**Colour match.** AI renders can differ in brightness and colour from shot to shot. **Colour match** in the Studio rail looks at the take each shot uses and lists how far each is from the typical shot (or from a shot you choose under **Match to**). Tick **Use it when exporting** and the export nudges the shots that stand out towards the reference by the amount you set; shots that are already close are left alone. Your takes are never changed, nothing is re-rendered, and you can switch it off or **Clear** it. Check the result with **Preview**.
+
 **Styling any layer.** A selected layer has **Scale**, **Rotate** (degrees, clockwise) and **Opacity**. Text, shapes and icons can have a **gradient fill**: a second colour and an angle (0 is towards the top, 90 towards the right, 180 towards the bottom). Text also has a **Font** (any font installed on your computer, or **Add a font file…** to keep one in the project), an **outline** with a colour and width, and a **Soft shadow** you can switch off for a flat look. Pictures and signs can be scaled, turned and made see-through too. The player draws each layer live; installed fonts show by name, so a font with an unusual style name may look different on the player than in the export. Everything is drawn when you export, so it costs nothing.
 
 The same layers can also be edited under **Export > On-screen text**, described next.

@@ -8,6 +8,8 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 import type { Overlay } from "../api";
 import { KeysEditor } from "../KeysEditor";
 import { LayerStrip } from "../LayerStrip";
+import { PreviewSheet } from "../PreviewSheet";
+import { ColourMatchSheet } from "../ColourMatch";
 import icons from "../shapeIcons.json";
 
 const layer = (over: Partial<Overlay> = {}): Overlay => ({ id: "ov_1", kind: "text", text: "Hello", source: "manual", start: 2, end: 8, x: 0.5, y: 0.5, size: 0.08, width: 0.5, color: "#ffffff",
@@ -66,5 +68,23 @@ describe("layer timeline strip", () => {
   it("shows nothing for a layer that is not placed in time or a song with no length", () => {
     expect(renderToStaticMarkup(<LayerStrip layer={layer({ placed: false, start: null, end: null })} duration={100} time={0} onSeek={() => {}} />)).toBe("");
     expect(renderToStaticMarkup(<LayerStrip layer={layer()} duration={0} time={0} onSeek={() => {}} />)).toBe("");
+  });
+});
+
+describe("preview and colour match windows", () => {
+  it("offers a preview from the playhead and says what it is", () => {
+    const html = renderToStaticMarkup(<PreviewSheet dir="/p" from={12.34} duration={100} onClose={() => {}} />);
+    expect(html).toContain("12.3 s to 22.3 s");                                       // ten seconds by default
+    expect(html).toContain("Make the preview");
+    expect(html).toContain("Free: nothing is sent anywhere");
+    for (const n of ["5 seconds", "10 seconds", "20 seconds", "30 seconds"]) expect(html).toContain(n);
+  });
+  it("keeps a preview inside the film", () => {
+    expect(renderToStaticMarkup(<PreviewSheet dir="/p" from={99.5} duration={100} onClose={() => {}} />)).toContain("99.0 s to 100.0 s");
+  });
+  it("starts by asking to look at the shots, and promises the takes are never changed", () => {
+    const html = renderToStaticMarkup(<ColourMatchSheet dir="/p" onClose={() => {}} />);
+    expect(html).toContain("Look at the shots");
+    expect(html).toContain("Your takes are never changed");
   });
 });

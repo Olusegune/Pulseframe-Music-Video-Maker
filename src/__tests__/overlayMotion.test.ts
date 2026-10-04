@@ -48,4 +48,12 @@ describe("overlay movement in the player", () => {
     expect(beatGrid({ bpm: 0 })).toBeNull();
     expect(beatGrid(null)).toBeNull();
   });
+  it("swells on each strong hit and settles, and stays still before the first or with none", () => {
+    const hits = [2.0, 3.5];
+    expect(moveAt("accent", 2.0, 1, 5, 0.4, null, 0, hits).k).toBeCloseTo(1.08);
+    expect(moveAt("accent", 2.35, 1, 5, 0.4, null, 0, hits).k).toBeCloseTo(1);
+    expect(moveAt("accent", 3.5, 1, 5, 0.4, null, 0, hits).k).toBeCloseTo(1.08);
+    expect(moveAt("accent", 1.5, 1, 5, 0.4, null, 0, hits).k).toBe(1);
+    expect(moveAt("accent", 2.0, 1, 5, 0.4, null, 0, []).k).toBe(1);
+  });
 });

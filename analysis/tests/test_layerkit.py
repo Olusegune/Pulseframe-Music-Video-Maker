@@ -141,3 +141,61 @@ def test_a_film_with_two_hundred_layers_is_drawn_without_hitting_the_command_lin
     r = O.burn(proj, v, 320, 180, fps=12, duration=4.0)
     assert not r.get("error") and r["count"] == 200
     assert not [f for f in __import__("os").listdir(tmp_path) if f.endswith(".graph.txt")]                  # the temporary graph file is cleaned up
+
+
+MISSING_TPL = "isn.t saved"
+
+
+def test_a_few_layers_are_kept_as_a_template_and_put_down_anywhere_with_their_timing_relative_to_each_other(proj, monkeypatch, tmp_path):
+    monkeypatch.setattr(K, "TEMPLATES_PATH", str(tmp_path / "home" / "layer_templates.json"))
+    O.add(proj, {"kind": "text", "text": "TITLE", "start": 10, "end": 14, "x": 0.5, "y": 0.4, "size": 0.12, "color": "#ffd166", "anim": "pop", "gradient": True, "color2": "#ff6b6b"})
+    O.add(proj, {"kind": "text", "text": "subtitle", "start": 11, "end": 14, "x": 0.5, "y": 0.55, "size": 0.05, "anim": "fade"})
+    O.add(proj, {"kind": "icon", "icon": "crown", "start": 10.5, "end": 14, "x": 0.5, "y": 0.2, "width": 0.1, "color": "#ffd166", "anim": "zoom_in"})
+    ids = [o["id"] for o in O.load(proj)]
+    assert K.template_save(proj, ids, "  Title   sequence ")["templates"] == [{"name": "Title sequence", "layers": 3, "seconds": 4.0, "saved": pytest.approx(K.list_templates()["templates"][0]["saved"])}]
+    out = K.template_apply(proj, "title sequence", 14)
+    assert out["made"] == 3
+    made = [o for o in out["layers"] if o.get("group", "").startswith("tpl:")]
+    assert [(o["start"], o["end"]) for o in made] == [(14.0, 18.0), (15.0, 18.0), (14.5, 18.0)]       # the same gaps between them, from the new moment
+    assert made[0]["text"] == "TITLE" and made[0]["anim"] == "pop" and made[0]["gradient"] is True and made[2]["icon"] == "crown"
+    assert len({o["group"] for o in made}) == 1
+    again = K.template_apply(proj, "Title sequence", 15)
+    assert len({o["group"] for o in again["layers"] if o.get("group", "").startswith("tpl:")}) == 2    # each use is its own group
+    gone = K.template_remove_group(proj, made[0]["group"])
+    assert gone["removed"] == 3 and len(gone["layers"]) == 6
+    assert K.template_delete("title sequence")["templates"] == []
+    with pytest.raises(SystemExit, match=MISSING_TPL):
+        K.template_apply(proj, "title sequence", 0)
+
+
+def test_templates_refuse_pictures_unplaced_layers_blank_names_and_bad_groups(proj, monkeypatch, tmp_path):
+    monkeypatch.setattr(K, "TEMPLATES_PATH", str(tmp_path / "home" / "layer_templates.json"))
+    pic = tmp_path / "a.png"
+    Image.new("RGB", (8, 8)).save(pic)
+    O.add(proj, {"image": str(pic), "start": 0, "end": 4})
+    O.add(proj, {"kind": "text", "text": "x", "section": "chorus1"})
+    O.add(proj, {"kind": "text", "text": "ok", "start": 1, "end": 3})
+    pic_id, sec_id, ok_id = [o["id"] for o in O.load(proj)]
+    with pytest.raises(SystemExit, match="picture belongs to one project"):
+        K.template_save(proj, [pic_id], "x")
+    with pytest.raises(SystemExit, match="start and an end"):
+        K.template_save(proj, [sec_id], "x")
+    with pytest.raises(SystemExit, match="Give the style a name"):
+        K.template_save(proj, [ok_id], " ")
+    with pytest.raises(SystemExit, match="Pick the layers"):
+        K.template_save(proj, [], "x")
+    with pytest.raises(SystemExit, match="not a template group"):
+        K.template_remove_group(proj, "lyrics:kinetic")
+    assert len(O.load(proj)) == 3
+
+
+def test_a_template_with_a_font_this_project_lacks_still_applies(proj, monkeypatch, tmp_path):
+    monkeypatch.setattr(K, "TEMPLATES_PATH", str(tmp_path / "home" / "layer_templates.json"))
+    O.add(proj, {"kind": "text", "text": "x", "start": 1, "end": 3})
+    oid = O.load(proj)[0]["id"]
+    K.template_save(proj, [oid], "t")
+    data = json.load(open(K.TEMPLATES_PATH))
+    data["templates"][0]["layers"][0]["look"]["font"] = "project:gone.ttf"
+    json.dump(data, open(K.TEMPLATES_PATH, "w"))
+    out = K.template_apply(proj, "t", 5)
+    assert out["made"] == 1 and not out["layers"][-1].get("font")
