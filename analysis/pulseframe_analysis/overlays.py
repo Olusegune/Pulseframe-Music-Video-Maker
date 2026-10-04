@@ -35,9 +35,10 @@ MAX_OVERLAYS = 200
 MAX_FILE = 25_000_000
 SHOW_FOR = 5.0           # longest a section-timed overlay stays up
 MARGIN = 0.03            # safe margin, as a fraction of the frame
-ANIMS = ("fade", "rise", "drop", "slide_left", "slide_right", "zoom_in", "zoom_out", "pushin")
+ANIMS = ("fade", "rise", "drop", "slide_left", "slide_right", "zoom_in", "zoom_out", "pushin", "wipe", "typewriter", "bounce", "pop", "pulse")
 ANIM_NAMES = {"fade": "Fade", "rise": "Rise", "drop": "Drop in", "slide_left": "Slide from the right", "slide_right": "Slide from the left",
-              "zoom_in": "Zoom in and settle", "zoom_out": "Settle down", "pushin": "Slow push-in"}
+              "zoom_in": "Zoom in and settle", "zoom_out": "Settle down", "pushin": "Slow push-in", "wipe": "Wipe in from the left",
+              "typewriter": "Typewriter", "bounce": "Bounce in", "pop": "Pop in", "pulse": "Pulse to the beat"}
 SECTIONS = {"intro": "INTRO", "verse": "VERSE", "pre": "PRE-CHORUS", "prechorus": "PRE-CHORUS", "pre-chorus": "PRE-CHORUS",
             "chorus": "CHORUS", "bridge": "BRIDGE", "outro": "OUTRO"}
 
@@ -274,7 +275,8 @@ def _position(o: dict, size: tuple[int, int], W: int, H: int) -> tuple[int, int]
     return max(mx, min(x, W - w - mx)), max(my, min(y, H - h - my))
 
 
-def motion(anim, s: float, e: float, f: float, x: int, y: int, size: tuple[int, int], W: int, H: int) -> tuple[str, str]:
+def motion(anim, s: float, e: float, f: float, x: int, y: int, size: tuple[int, int], W: int, H: int,
+           beat: tuple[float, float] | None = None, chars: int = 0) -> tuple[str, str]:
     """How an overlay moves, as two ffmpeg pieces: an optional scale filter for the picture and the overlay's x/y. Only numbers made here go in
     (never text a user typed). `t` is the film's time in seconds; the move eases out over `m` seconds from the start, then the overlay holds still."""
     anim = anim if anim in ANIMS else "fade"
@@ -290,8 +292,19 @@ def motion(anim, s: float, e: float, f: float, x: int, y: int, size: tuple[int, 
         return "", f"x='{x}+{round(0.14 * W)}*{ease}':y={y}"
     if anim == "slide_right":
         return "", f"x='{x}-{round(0.14 * W)}*{ease}':y={y}"
+    if anim in ("wipe", "typewriter"):          # revealed from the left: smoothly, or a letter at a time (a stepped wipe, so letters of unequal width are only approximate)
+        g = p.replace("(t-", "(T-")                          # geq calls the time T
+        r = g if anim == "wipe" or chars < 2 else f"(floor({chars}*{g}+0.0001)/{chars})"
+        return (f",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*lt(X,W*{r}+0.5)'", f"x={x}:y={y}")
+    if anim == "bounce":                         # drops in from above and settles with a few diminishing bounces
+        return "", f"x={x}:y='{y}-{round(0.09 * H)}*pow(1-{p},2)*cos(3*PI*{p})'"
     cx, cy = x + w / 2, y + h / 2
-    if anim in ("zoom_in", "zoom_out"):
+    if anim == "pop":                            # grows from nothing and overshoots a little before settling
+        k = f"max(0.05,1+2.70158*pow({p}-1,3)+1.70158*pow({p}-1,2))"
+    elif anim == "pulse" and beat:               # swells on every beat and relaxes before the next
+        period, first = beat
+        k = f"(1+0.06*pow(1-mod(mod(t-{first:.3f},{period:.4f})+{period:.4f},{period:.4f})/{period:.4f},3))"
+    elif anim in ("zoom_in", "zoom_out"):
         start = 0.82 if anim == "zoom_in" else 1.18
         k = f"({start}+({1 - start})*(1-{ease}))"
     elif anim == "pushin":
@@ -299,6 +312,20 @@ def motion(anim, s: float, e: float, f: float, x: int, y: int, size: tuple[int, 
     else:
         return "", f"x={x}:y={y}"
     return f",scale=w='iw*{k}':h='ih*{k}':eval=frame", f"x='{cx:.1f}-overlay_w/2':y='{cy:.1f}-overlay_h/2'"
+
+
+def beat_grid(d: str) -> tuple[float, float] | None:
+    """(seconds per beat, time of the first beat) from the song map, for the layers that pulse to the beat."""
+    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    try:
+        bpm = float(sm.get("bpm") or 0)
+    except (TypeError, ValueError):
+        return None
+    if not (40 <= bpm <= 240):
+        return None
+    marks = sm.get("downbeats") or sm.get("beats") or []
+    first = float(marks[0]) if marks else 0.0
+    return 60.0 / bpm, max(0.0, first)
 
 
 def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | None = None) -> dict:
@@ -319,6 +346,7 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
         return {"count": 0, "captions": 0}
     cmd = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-i", video]
     chains, prev, first = [], "0:v", 1
+    beat = beat_grid(d)
     if cap:     # every caption is a transparent full-frame still held for its time: one input, however many lines
         cmd += ["-f", "concat", "-safe", "0", "-i", cap]
         chains.append(f"[1:v]fps={fps},format=rgba[cap];[0:v][cap]overlay=eof_action=pass:shortest=0[vc]")
@@ -330,7 +358,7 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
             s, e = float(o["start"]), float(o["end"])
             f = max(0.05, min(float(o.get("fade", 0.4) or 0.4), (e - s) / 3))
             cmd += ["-loop", "1", "-framerate", str(fps), "-i", png]
-            pre, pos = motion(o.get("anim"), s, e, f, x, y, size, W, H)
+            pre, pos = motion(o.get("anim"), s, e, f, x, y, size, W, H, beat, len(str(o.get("text") or "")) if o.get("kind", "text") == "text" else 0)
             chains.append(f"[{k}:v]format=rgba,fade=t=in:st={s:.3f}:d={f:.3f}:alpha=1,fade=t=out:st={e - f:.3f}:d={f:.3f}:alpha=1{pre}[o{k}]")
             chains.append(f"[{prev}][o{k}]overlay={pos}:shortest=1:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
             prev = f"v{k}"

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Overlay } from "./api";
 import { loadFonts } from "./FontPicker";
-import { moveAt } from "./overlayMotion";
+import { moveAt, type Beat } from "./overlayMotion";
 import ICONS from "./shapeIcons.json";
 
 /** On-screen text, pictures and cards over the Studio player, as they will be drawn on the exported film (an approximation: the export draws the lettering
  *  itself, so edges and shadow differ slightly). They move in the way you chose. Follows Export > On-screen text and the Layers panel as you change them.
  *  The layer selected in the Layers panel is always shown (faintly when it is not on at this moment) and can be dragged to where you want it. */
-export function PlayerOverlays({ dir, time, selected, onSelect }: { dir: string; time: number; selected?: string | null; onSelect?: (id: string | null) => void }) {
+export function PlayerOverlays({ dir, time, selected, onSelect, beat }: { dir: string; time: number; selected?: string | null; onSelect?: (id: string | null) => void; beat?: Beat | null }) {
   const [items, setItems] = useState<Overlay[]>([]);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -74,7 +74,7 @@ export function PlayerOverlays({ dir, time, selected, onSelect }: { dir: string;
         const s = o.start ?? 0, e = o.end ?? s + 4;
         const f = Math.max(0.05, Math.min(o.fade || 0.4, (e - s) / 3));
         const opacity = on ? Math.max(0, Math.min(1, (time - s) / f, (e - time) / f)) : 0.45;
-        const m = moveAt(o.anim, Math.min(Math.max(time, s), e), s, e, f);
+        const m = moveAt(o.anim, Math.min(Math.max(time, s), e), s, e, f, beat, o.kind === "text" ? (o.text ?? "").length : 0);
         const at = drag?.id === o.id ? drag : o;
         const sel = o.id === selected;
         const cls = `po-item ${sel ? "po-sel" : ""} ${onSelect ? "po-pick" : ""}`;
@@ -88,7 +88,7 @@ export function PlayerOverlays({ dir, time, selected, onSelect }: { dir: string;
         }
         const k = o.scale ?? 1, fillOpacity = opacity * (o.opacity ?? 1), painted = !!(o.gradient && o.color2);
         const turn = o.rotation ? ` rotate(${o.rotation}deg)` : "";
-        const pos = { left: `${at.x * 100}%`, top: `${at.y * 100}%`, opacity, transform: `translate(calc(-50% + ${m.dx}cqw), calc(-50% + ${m.dy}cqh)) scale(${m.k})${turn}` };
+        const pos = { left: `${at.x * 100}%`, top: `${at.y * 100}%`, opacity, clipPath: m.reveal < 1 ? `inset(0 ${(1 - m.reveal) * 100}% 0 0)` : undefined, transform: `translate(calc(-50% + ${m.dx}cqw), calc(-50% + ${m.dy}cqh)) scale(${m.k})${turn}` };
         if (o.kind === "shape") {
           const w = o.width * k, h = (o.height ?? (o.shape === "line" ? 0.006 : 0.2)) * k, sw = o.stroke_w ?? 0;
           const round = o.shape === "circle" ? "50%" : o.shape === "rounded" ? `calc(min(${w * 100}cqw, ${h * 100}cqh) * ${o.radius ?? 0.2})` : 0;

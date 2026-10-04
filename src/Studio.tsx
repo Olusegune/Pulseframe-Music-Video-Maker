@@ -20,6 +20,7 @@ import { SupervisorSheet } from "./Supervisor";
 import { CleanupSheet } from "./Cleanup";
 import { InsertFrameSheet } from "./InsertFrame";
 import { LayersPanel } from "./Layers";
+import { beatGrid } from "./overlayMotion";
 import { UpgradePanel } from "./Upgrade";
 import { DirectionLibrarySheet } from "./DirectionLibrary";
 import { CreativeDirections } from "./Directions";
@@ -424,7 +425,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
                                  hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
               <div className="empty">{plan ? "Press play to preview the song map" : "Add a script or press Direct My Video to plan shots"}</div>}
-            <PlayerOverlays dir={project.dir} time={time} selected={layersOpen ? layerSel : null} onSelect={layersOpen ? setLayerSel : undefined} />
+            <PlayerOverlays dir={project.dir} time={time} beat={beatGrid(map)} selected={layersOpen ? layerSel : null} onSelect={layersOpen ? setLayerSel : undefined} />
             <div className="subtitle" style={{ opacity: lyric ? 1 : 0 }}>{lyric?.text ?? ""}</div>
           </div>
           </div>
