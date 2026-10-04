@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 (2026-10-04)
 
 - **Saved layer styles.** Select a layer and press **Save as a style…** to keep how it looks and moves (colours, gradient, outline, shadow, size, scale, turn, opacity, font, fade, movement and keyframes) under a name, kept on your computer for every project. **Apply a saved style…** gives it to any other layer; sizes carry over only between layers of the same kind, and a font the project does not have is left out.
 - **Lyrics as layers.** **Lyrics as layers…** in the Layers panel makes one text layer for every timed lyric line, each on screen for its line (typewriter, pop, wipe and so on), looking like the layer you have selected, a saved style, or the choices in the window. Making them again replaces the group; **Remove the lyric layers** takes them all away. They are ordinary layers afterwards.
