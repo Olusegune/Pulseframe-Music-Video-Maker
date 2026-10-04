@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.13.0 (2026-10-04)
 
 - **Preview.** A **Preview** button beside the time under the player makes a small, quick version of the next 5, 10, 20 or 30 seconds, with its layers, captions and the song, and plays it in a window. Only that part of the film is put together, at 640x360, so it takes seconds. Free; the file is kept under `exports/previews` in the project.
 - **Layer templates.** Tick several layers in the Layers panel and **Save ticked as a template…** to keep them together with their looks, places and the timing between them. **Add a template at the playhead…** puts the whole set down at any moment of any project (the words stay editable); each use is its own group. Pictures cannot go in a template.
