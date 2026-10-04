@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.7 (2026-10-04)
 
 - **Docs: your own clips and pictures.** A new section explains how to use your own footage and pictures as takes (one shot or many at once, supported files, how length is handled, transitions).
 - **Lip-sync again.** On a lip-synced take the Takes panel now offers **Lip-sync again from the original take** instead of hiding the button.
