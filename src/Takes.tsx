@@ -19,6 +19,7 @@ export function Takes({ dir, shotId, takes, approved, onUse, onLipSync }: { dir:
   const shown = ordered.find((j) => j.id === sel) ?? ordered.find((j) => j.id === approved) ?? ordered[0];
   if (!shown || !shown.output) return null;
   const inVideo = shown.id === approved;
+  const lipSource = shown.kind === "lipsync" ? takes.find((t) => t.id === shown.source_job && t.kind !== "lipsync") : undefined;   // a lip-synced take is run again from the take it was made from
   const use = async () => {
     setBusy(true); setErr("");
     try { await api.library(dir, "approve", { shot: shotId, job: shown.id }); onUse(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
@@ -51,8 +52,10 @@ export function Takes({ dir, shotId, takes, approved, onUse, onLipSync }: { dir:
       <div className="tk-actions">
         {inVideo ? <span className="tk-using"><I.Check size={14} /> This take is in the video and on the timeline.</span>
           : <button className="btn primary" onClick={use} disabled={busy}><I.Check size={14} /> Use this take in the video</button>}
-        {onLipSync && shown.kind !== "lipsync" &&
-          <button className="btn" onClick={() => onLipSync(shown)} title="Re-sync the mouth to the isolated vocal under this shot (priced by the second; you confirm first)"><I.Wave size={14} /> Lip-sync this take</button>}
+        {onLipSync && (shown.kind !== "lipsync" || lipSource) &&
+          <button className="btn" onClick={() => onLipSync(lipSource ?? shown)} title="Re-sync the mouth to the isolated vocal under this shot (priced by the second; you confirm first)">
+            <I.Wave size={14} /> {lipSource ? "Lip-sync again from the original take" : "Lip-sync this take"}</button>}
+        {onLipSync && shown.kind === "lipsync" && !lipSource && <span className="dim">This take is already lip-synced; its original take is gone.</span>}
       </div>
       {err && <p className="error-text">{err}</p>}
     </section>

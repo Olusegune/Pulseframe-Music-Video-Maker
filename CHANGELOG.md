@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Lip-sync again.** On a lip-synced take the Takes panel now offers **Lip-sync again from the original take** instead of hiding the button.
+
 ## 1.11.6 (2026-10-04)
 
 - **Kie lip-sync no longer fails with "Needs a value for mode".** The Kie / Volcengine lip-sync pass requires a service mode that PULSEFRAME never sent. It now sends `lite` for one person in a close-up and `basic` (with speaker detection) for two-shots and other scenes, and fills any other required setting from the model's own defaults. You can still pin a mode.
