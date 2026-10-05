@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Sound of each shot.** A video model's own sound (voices, effects, music) is no longer all-or-nothing. In the Takes panel, **Sound** keeps it as layers for that shot: the song, and the sound from the model, each with a tick box, a volume and delete/restore. **Split voices from effects** separates the take's sound on your computer (Demucs, free) so you can keep one part and drop the other. The song turns down automatically under a shot's own sound unless you set a level. `Shift+M` turns a shot's own sound on or off. Nothing is rendered again and no take is changed; the layers are mixed in at export and in Preview. A spoken (native dialogue) scene works as before, and its shots can now be silenced or split too. See section 24 of the guide.
+- **Keyboard shortcuts.** One list now drives the shortcut handler, the `?` sheet and the guide, with a test that the guide stays in step. New: `J`/`K`/`L`, `Home`/`End`, `Y` (Layers), `Ctrl+/`, `Shift+M`. Letter shortcuts no longer fire while `Ctrl`, `Cmd` or `Alt` is held (`Ctrl+R` used to open the re-render sheet), nor while a drop-down has focus, and `Space` on a focused button presses the button.
+- **Guide with screenshots.** The in-app guide shows pictures. `node scripts/docshots.mjs` regenerates them from the browser preview.
+- **Interface.** The scrub and volume bars have a 24 px grab area and a visible focus ring; the Studio no longer shows "Something went wrong" if the engine answers a keyframe or layer query with nothing. See `docs/UX_AUDIT_2026-10-05.md` for what is still open.
+
 ## 1.13.0 (2026-10-04)
 
 - **Preview.** A **Preview** button beside the time under the player makes a small, quick version of the next 5, 10, 20 or 30 seconds, with its layers, captions and the song, and plays it in a window. Only that part of the film is put together, at 640x360, so it takes seconds. Free; the file is kept under `exports/previews` in the project.
