@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorText } from "./api";
 import * as I from "./icons";
 import { PanelHead } from "./Dock";
+import { ArcSection, BeatsPanel, GesturesSection } from "./ActingDepth";
 
 export type PerfData = { profiles: { id: string; label: string; blurb: string }[]; default: string;
   scenes: Record<string, string>; characters: Record<string, string>; shots: Record<string, string>; set: boolean;
@@ -39,7 +40,7 @@ export function PerformanceSheet({ dir, scenes, characters, onClose, onChanged }
             <button key={p.id} role="radio" aria-checked={perf.set && perf.default === p.id}
                     className={`perf-card ${perf.set && perf.default === p.id ? "on" : ""}`} onClick={() => set({ default: p.id })}>
               <b>{p.label}</b><span>{p.blurb}</span></button>))}</div>
-          {!perf.set && <p className="dim">Not chosen yet: prompts use PULSEFRAME's usual natural direction until you pick one.</p>}
+          {!perf.set && <p className="dim">Not chosen yet: prompts carry each shot's own acting direction, but no blinks, breathing or weight shifts, until you pick one.</p>}
           <div className="perf-grid">
             <div>
               <h3 className="perf-h">By character</h3>
@@ -59,6 +60,10 @@ export function PerformanceSheet({ dir, scenes, characters, onClose, onChanged }
             </div>
           </div>
           <p className="dim">A shot's own choice (in its panel) wins, then the scene, then the character, then the whole video.</p>
+          <h3 className="perf-h">Emotional arc</h3>
+          <ArcSection dir={dir} onChanged={onChanged} />
+          <h3 className="perf-h">Signature gestures</h3>
+          <GesturesSection dir={dir} onChanged={onChanged} />
         </>}
       </div>
     </div>
@@ -69,10 +74,13 @@ export function PerformanceSheet({ dir, scenes, characters, onClose, onChanged }
 export function ShotPerformance({ dir, shotId, onChanged }: { dir: string; shotId: string; onChanged: () => void }) {
   const { perf, setPerf } = usePerformance(dir);
   if (!perf) return null;
-  return <ShotPerformanceView perf={perf} shotId={shotId}
-                              onProfile={async (v) => { await setPerf({ shots: { [shotId]: v } }); onChanged(); }}
-                              onDance={async (v) => { await setPerf({ dance: { [shotId]: v } }); onChanged(); }}
-                              onUseNatural={async () => { await setPerf({ default: "natural" }); onChanged(); }} />;
+  return <>
+    <ShotPerformanceView perf={perf} shotId={shotId}
+                         onProfile={async (v) => { await setPerf({ shots: { [shotId]: v } }); onChanged(); }}
+                         onDance={async (v) => { await setPerf({ dance: { [shotId]: v } }); onChanged(); }}
+                         onUseNatural={async () => { await setPerf({ default: "natural" }); onChanged(); }} />
+    <BeatsPanel dir={dir} shotId={shotId} onChanged={onChanged} />
+  </>;
 }
 
 /** What is drawn: the acting profile for this shot, and whether it gets the project's dance direction. */

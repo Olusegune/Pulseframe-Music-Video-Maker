@@ -77,6 +77,19 @@ export async function installMock() {
         { label: "Seedance 2", provider: "kie", model: "bytedance/seedance-2", price_usd: 0.82, verified: true }, { label: "MiniMax Hailuo 2.3", provider: "fal", model: "hailuo", price_usd: null, verified: true }] } : null;
       case "performance": return { profiles: [{ id: "natural", label: "Natural", blurb: "Truthful, everyday acting. Small motivated gestures; the default." },
         { id: "expressive", label: "Expressive", blurb: "Open and readable. Clear faces and gestures, still grounded." }], default: "natural", scenes: {}, characters: {}, shots: {}, set: false, dance: {} };
+      case "acting": {
+        const secs = ["Intro 1", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Outro 1"];
+        if (a.action === "beats_get") return { shot: (a.data as { shot?: string } | undefined)?.shot ?? "S01-04", seconds: 2.5, source: "director", beats: [
+          { t0: 0, t1: 1, what: "Sege glances at the door, then back to Amara", eyes: "door, then Amara", breath: "held" },
+          { t0: 1, t1: 2.5, what: "His shoulders drop as he decides to speak", face: "a small, unsure smile", hands: "the tablet slips against his hip" }] };
+        if (a.action === "beats_estimate") return { calls: 1, usd: 0.007, local: false, note: "A rough estimate from the size of the request; your provider's own price applies.", shots: ["S01-04"] };
+        if (a.action === "arc_estimate") return { calls: 1, usd: 0.012, local: false, note: "A rough estimate from the size of the request; your provider's own price applies.", characters: ["Sege", "Amara"] };
+        return { business: { Sege: [{ when: "nervous", do: "taps the tablet's edge with his thumb" }, { when: "proud", do: "lifts his chin and half-smiles" }], Amara: [] }, beats_shots: ["S01-04"],
+          arc: { sections: secs, characters: ["Sege", "Amara"], arcs: {
+            Sege: { source: "director", points: [{ section: "Intro 1", emotion: "guarded", intensity: 3, note: "" }, { section: "Verse 1", emotion: "uneasy", intensity: 5, note: "" },
+              { section: "Chorus 1", emotion: "cornered", intensity: 8, note: "" }, { section: "Chorus 2", emotion: "relieved", intensity: 6, note: "" }, { section: "Outro 1", emotion: "warm", intensity: 3, note: "" }] },
+            Amara: { source: null, points: [] } } } };
+      }
       case "layer_kit": return { styles: [], templates: [] };
       case "backups": return [];
       case "list_projects": return [{ dir: "mock", title: "Exit Plan", state: "analyzed", modified: Date.now() / 1000, song: "song.wav" }];
