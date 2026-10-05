@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText, type ShotSound as Sound, type SoundLayer } from "./api";
+import { api, errorText, type ShotLevels, type ShotSound as Sound, type SoundLayer } from "./api";
 import { ask } from "./ask";
 import * as I from "./icons";
 import "./sound.css";
@@ -27,9 +27,11 @@ export function ShotSound({ dir, shotId, onChanged }: { dir: string; shotId: str
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [level, setLevel] = useState<Record<string, number>>({});          // a slider being dragged, before it is saved
+  const [db, setDb] = useState<ShotLevels | null>(null);                    // how loud each layer is in the film under this shot
+  const loadDb = useCallback(() => api.shotLevels(dir, shotId).then(setDb).catch(() => setDb(null)), [dir, shotId]);
 
-  const load = useCallback(() => api.shotSound(dir, "get", { shot: shotId }).then((r) => { setSnd(r); setLevel({}); }).catch((e) => setErr(errorText(e))), [dir, shotId]);
-  useEffect(() => { setSnd(null); setErr(""); load(); }, [load]);
+  const load = useCallback(() => api.shotSound(dir, "get", { shot: shotId }).then((r) => { setSnd(r); setLevel({}); loadDb(); }).catch((e) => setErr(errorText(e))), [dir, shotId, loadDb]);
+  useEffect(() => { setSnd(null); setDb(null); setErr(""); load(); }, [load]);
   useEffect(() => {
     window.addEventListener("pf-media-changed", load);
     return () => window.removeEventListener("pf-media-changed", load);
@@ -37,7 +39,7 @@ export function ShotSound({ dir, shotId, onChanged }: { dir: string; shotId: str
 
   const act = async (what: string, fn: () => Promise<Sound>) => {
     setBusy(what); setErr("");
-    try { setSnd(await fn()); setLevel({}); onChanged?.(); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+    try { setSnd(await fn()); setLevel({}); loadDb(); onChanged?.(); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const set = (l: SoundLayer, data: Record<string, unknown>) => act(l.id, () => api.shotSound(dir, "set", { shot: shotId, layer: l.id, ...data }));
   const remove = async (l: SoundLayer) => {
@@ -47,16 +49,16 @@ export function ShotSound({ dir, shotId, onChanged }: { dir: string; shotId: str
   const split = () => act("split", () => api.shotSound(dir, "split", { shot: shotId }));
 
   if (!snd) return err ? <p className="error-text" role="alert">{err}</p> : null;
-  return <SoundPanel shotId={shotId} snd={snd} busy={busy} err={err} level={level} setLevel={setLevel}
+  return <SoundPanel shotId={shotId} snd={snd} busy={busy} err={err} level={level} setLevel={setLevel} db={db}
                      onSet={set} onRemove={remove} onRestore={(l) => act(l.id, () => api.shotSound(dir, "restore", { shot: shotId, layer: l.id }))}
                      onSplit={split} onReset={() => act("reset", () => api.shotSound(dir, "reset", { shot: shotId }))} />;
 }
 
-type PanelProps = { shotId: string; snd: Sound; busy: string; err: string; level: Record<string, number>; setLevel: (l: Record<string, number>) => void;
+type PanelProps = { shotId: string; snd: Sound; busy: string; err: string; level: Record<string, number>; setLevel: (l: Record<string, number>) => void; db?: ShotLevels | null;
   onSet: (l: SoundLayer, data: Record<string, unknown>) => void; onRemove: (l: SoundLayer) => void; onRestore: (l: SoundLayer) => void; onSplit: () => void; onReset: () => void };
 
 /** What is drawn: one row per layer, with its tick box, volume, and delete or restore. */
-export function SoundPanel({ shotId, snd, busy, err, level, setLevel, onSet, onRemove, onRestore, onSplit, onReset }: PanelProps) {
+export function SoundPanel({ shotId, snd, busy, err, level, setLevel, db, onSet, onRemove, onRestore, onSplit, onReset }: PanelProps) {
   const hasTake = !!snd.take;
   return (
     <section className="shot-sound" aria-label={`Sound of ${shotId}`}>
@@ -66,6 +68,8 @@ export function SoundPanel({ shotId, snd, busy, err, level, setLevel, onSet, onR
       {hasTake && !snd.note && <>
         {!snd.has_audio && <p className="dim">This take has no audible sound: the model made none, or its sound was switched off when it was rendered. To get the model's own sound,
           render this shot again with the model's sound option on. The song plays as usual.</p>}
+        {db && db.mix_db !== null && <p className="ss-mix num" title="The mix of the song and the layers that are on, over this shot">
+          In the film under this shot: {db.mix_db} dB{db.peak_db !== null ? ` (peak ${db.peak_db} dB)` : ""}{db.peak_db !== null && db.peak_db > -1 ? ". Close to the top: the export holds it just under so it does not distort." : ""}</p>}
         <ul className="ss-rows">
           {snd.layers.map((l) => {
             const song = l.id === "song";
@@ -78,6 +82,7 @@ export function SoundPanel({ shotId, snd, busy, err, level, setLevel, onSet, onR
                 <label className="ss-name">
                   <input type="checkbox" checked={l.on} disabled={disabled || l.removed} onChange={(e) => onSet(l, { on: e.target.checked })} aria-label={`${l.label} on`} />
                   <span>{l.label}</span>
+                  {db?.layers[l.id] != null && l.on && <span className="ss-db num" aria-label={`${db.layers[l.id]} decibels`}>{db.layers[l.id]} dB</span>}
                 </label>
                 {l.removed
                   ? <button className="btn small ghost" disabled={!!busy} onClick={() => onRestore(l)}>Restore</button>
@@ -92,6 +97,7 @@ export function SoundPanel({ shotId, snd, busy, err, level, setLevel, onSet, onR
                         : song ? <span className="ss-gap" />
                         : <button className="icon-btn" disabled={!!busy} onClick={() => onRemove(l)} aria-label={`Delete ${l.label}`} title="Delete this layer from the shot"><I.Close size={14} /></button>}
                     </>}
+                {db?.layers[l.id] != null && l.on && <div className="ss-meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.min(100, ((db.layers[l.id] as number) + 60) / 60 * 100))}%` }} /></div>}
               </li>);
           })}
         </ul>

@@ -1469,3 +1469,6 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .rail::-webkit-scrollbar { display: none; }
 .rail button { flex: none; padding: 6px 0 4px; line-height: 1.15; }
 .rail .logo { margin-bottom: 8px; }
+/* the welcome card sits at the right of the progress strip, beside the inspector, so it never covers the shot the player is showing */
+.tour.right { left: auto; }
+.tour.right::before { left: auto; right: 28px; }

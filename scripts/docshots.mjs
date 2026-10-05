@@ -34,6 +34,7 @@ export const SHOTS = {
   home: { steps: `${wait(2500)}`, alt: "The Home screen" },
   studio: { steps: `${openStudio} ${pickShot("01-04")}`, alt: "The Studio: player, shots on the song's timeline, and the inspector" },
   shortcuts: { steps: `${openStudio} window.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true })); ${wait(700)}`, alt: "The keyboard shortcuts list (press ?)" },
+  tour: { steps: `${wait(2500)} { const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent === "Exit Plan"); if (!el) throw new Error("sample project not found"); el.click(); } ${wait(3500)}`, alt: "The welcome card on the first visit to the Studio" },
   palette: { steps: `${openStudio} window.dispatchEvent(new KeyboardEvent("keydown", { key: "P", ctrlKey: true, shiftKey: true })); ${wait(500)} { const i = document.querySelector(".palette input"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, "lay"); i.dispatchEvent(new Event("input", { bubbles: true })); } ${wait(500)}`, alt: "The command palette (Ctrl+Shift+P), searching for an action" },
   layers: { steps: `${openStudio} ${click("button", "Layers")}`, alt: "The Layers panel with a text layer and a line" },
   sound: { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${scrollTo(".shot-sound")} ${click(".shot-sound input[type=checkbox]:not(:checked)")}`, clip: ".inspector, aside.inspector, .shot-sound", alt: "The Sound section of a take: the song and the model's own sound as layers" },

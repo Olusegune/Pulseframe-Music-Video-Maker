@@ -101,10 +101,19 @@ def take_key(d: str, take: dict) -> str:
     return hashlib.sha1(json.dumps([take["output"], stamp]).encode()).hexdigest()[:12]
 
 
-def decode(path: str, channels: int = 2):
-    """An audio or video file's sound as float32 samples at RATE, shaped (n, channels). Empty when it has none."""
+def _is_mono(path: str) -> bool:
+    import re
+    err = subprocess.run([_ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True, creationflags=NO_WINDOW).stderr
+    return bool(re.search(r"Audio:[^\n]*,\s*(mono|1 channels)\b", err))
+
+
+def decode(path: str, channels: int = 2, start: float | None = None, seconds: float | None = None):
+    """An audio or video file's sound as float32 samples at RATE, shaped (n, channels). Empty when it has none. `start` and `seconds` read only that part.
+    A mono source is copied into both channels at the same level (ffmpeg's own upmix would take 3 dB off it)."""
     import numpy as np
-    r = subprocess.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", "-i", path, "-vn", "-f", "f32le", "-ac", str(channels), "-ar", str(RATE), "-"],
+    cut = (["-ss", f"{start:.3f}"] if start else []) + (["-t", f"{seconds:.3f}"] if seconds else [])
+    pan = ["-af", "pan=stereo|c0=c0|c1=c0"] if channels == 2 and _is_mono(path) else []
+    r = subprocess.run([_ffmpeg(), "-hide_banner", "-loglevel", "error", *cut, "-i", path, "-vn", *pan, "-f", "f32le", "-ac", str(channels), "-ar", str(RATE), "-"],
                        capture_output=True, creationflags=NO_WINDOW)
     if r.returncode:
         return np.zeros((0, channels), dtype=np.float32)
@@ -227,6 +236,70 @@ def get(d: str, shot_id: str) -> dict:
             row["note"] = "This take has no audible sound."
         res["layers"].append(row)
     return res
+
+
+def _db(x) -> float | None:
+    import numpy as np
+    r = _rms(x)
+    return round(20 * float(np.log10(r)), 1) if r > 1e-5 else None
+
+
+def _span(d: str, shot_id: str) -> tuple[float, float] | None:
+    for name in ("directed", "production"):
+        plan = _read(os.path.join(d, f"{name}.json"))
+        if plan:
+            for sc in plan.get("scenes", []):
+                for sh in sc.get("shots", []):
+                    if sh.get("id") == shot_id:
+                        return float(sh["start"]), float(sh["end"])
+            return None
+    return None
+
+
+def levels(d: str, shot_id: str) -> dict:
+    """How loud each layer will be in the film under this shot, in dB below full scale (RMS over the shot), and the mix of them all with its peak.
+    Free and quick: it reads only this shot's part of the song and of the take. A layer that is off or silent is None."""
+    import numpy as np
+    take = take_for(d, shot_id)
+    span = _span(d, shot_id)
+    out: dict = {"shot": shot_id, "layers": {}, "mix_db": None, "peak_db": None, "seconds": None}
+    if not take or not span or span[1] <= span[0]:
+        return out
+    start, end = span
+    n = int(round((end - start) * RATE))
+    out["seconds"] = round(end - start, 2)
+    s = load(d)
+    native = _native(d)
+    eff = effective(d, shot_id, take, native, s)
+    mix = np.zeros((n, 2), dtype=np.float32)
+    project = _read(os.path.join(d, "project.json"), {}) or {}
+    song = os.path.join(d, project.get("song", "song.wav"))
+    if not native and os.path.exists(song):
+        x = decode(song, 2, start, end - start)[:n] * np.float32(eff["song_gain"])
+        mix[: len(x)] += x
+        out["layers"]["song"] = _db(x)
+    elif not native:
+        out["layers"]["song"] = None
+    else:
+        out["layers"]["song"] = None
+    if _is_video(take):
+        whole = decode(os.path.join(d, take["output"]), 1)[:n]
+        r = _rms(whole)
+        level = min(3.0, max(0.4, TARGET_RMS / r)) if r >= SILENT_RMS else 0.0
+        ids = ["voice", "other"] if eff["split"] else ["all"]
+        for lid in ids:
+            L = eff["layers"][lid]
+            live = any(src[0] == lid for src in eff["sources"])
+            if not live or not level:
+                out["layers"][lid] = None
+                continue
+            path = os.path.join(d, eff["split"][lid]) if eff["split"] else os.path.join(d, take["output"])
+            x = decode(path, 2)[:n] * np.float32(level * (1.0 if L["gain"] is None else float(L["gain"])))
+            mix[: len(x)] += x
+            out["layers"][lid] = _db(x)
+    out["mix_db"] = _db(mix)
+    out["peak_db"] = round(20 * float(np.log10(max(1e-5, float(np.max(np.abs(mix)))))), 1) if n else None
+    return out
 
 
 def overview(d: str) -> dict:
@@ -454,7 +527,7 @@ def mix_track(d: str, items: list[dict], duration: float, song_path: str | None,
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-shotsound")
-    ap.add_argument("action", choices=["get", "set", "delete", "restore", "reset", "split", "overview"])
+    ap.add_argument("action", choices=["get", "set", "delete", "restore", "reset", "split", "overview", "levels"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -476,6 +549,8 @@ def main(argv: list[str]) -> int:
                 res = restore_layer(a.project, sid, str(x.get("layer", "")))
             elif a.action == "reset":
                 res = reset(a.project, sid)
+            elif a.action == "levels":
+                res = levels(a.project, sid)
             else:
                 res = split(a.project, sid)
         emit(event="result", data=res)

@@ -39,6 +39,13 @@ export async function installMock() {
   const soundCall = (a: { action?: string; data?: Record<string, unknown> }) => {
     const d = (a.data ?? {}) as { shot?: string; layer?: string; on?: boolean; gain?: number | null };
     if (a.action === "overview") return soundTouched;
+    if (a.action === "levels") {
+      const v = soundOf((a.data as { shot?: string } | undefined)?.shot ?? "S01-04");
+      const takeOn = v.layers.some((l) => l.id !== "song" && l.on);
+      const layers: Record<string, number | null> = {};
+      for (const l of v.layers) layers[l.id] = l.on ? (l.id === "song" ? (takeOn ? -21.5 : -13.5) : -21.9 + 20 * Math.log10(l.gain ?? 1)) : null;
+      return { shot: v.shot, layers, mix_db: takeOn ? -18.4 : -13.5, peak_db: takeOn ? -7.9 : -10.4, seconds: 2.5 };
+    }
     const shot = d.shot ?? "S01-04";
     soundOf(shot);
     const e = sound[shot];
@@ -86,7 +93,7 @@ export async function installMock() {
       case "import_reference": return { ref: "project:assets/refs/sege-closeup.png", kind: "image", name: "sege-closeup.png", path: "" };
       case "save_project": return { saved: Date.now() / 1000 };
       case "render_estimate": return { provider: "fal", model: preview.manifest.model, shots: 68, usd: 108.12, usd_known: 108.12, unknown: 0, basis: "≈113k tokens × $0.014/1,000 tokens" };
-      case "export_project": return new Promise((r) => setTimeout(() => r({ path: "C:\Users\you\Documents\PULSEFRAME\Exit Plan.pulseframe\exports\Exit Plan - Cinema (draft).mp4", preset: "Cinema 2.39:1", width: 1920, height: 804, fps: 24, duration: 191.44, shots: 70, rendered: 2, draft: true }), 800));
+      case "export_project": return new Promise((r) => setTimeout(() => r({ loudness: { lufs: -14.6, range_lu: 6.2, true_peak_db: -1.3 }, path: "C:\Users\you\Documents\PULSEFRAME\Exit Plan.pulseframe\exports\Exit Plan - Cinema (draft).mp4", preset: "Cinema 2.39:1", width: 1920, height: 804, fps: 24, duration: 191.44, shots: 70, rendered: 2, draft: true }), 800));
       case "plugin:event|listen": return 1;
       default: return null;
     }

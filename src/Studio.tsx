@@ -519,7 +519,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         </div>
       </aside>
 
-      {tourOpen && plan && <Tour onClose={() => setTourOpen(false)} />}
+      {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />
