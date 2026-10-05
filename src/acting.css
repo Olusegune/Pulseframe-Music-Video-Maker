@@ -26,4 +26,9 @@
 .perf-sheet { max-height: 88vh; overflow-y: auto; }
 
 /* the lip-sync note of a sung shot */
-.ls-choice { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-top: 8px; font-size: 12.5px; }
+.note .ls-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.note .ls-body p { margin: 0; }
+.ls-choice { display: flex; flex-direction: column; gap: 10px; align-items: stretch; font-size: 12.5px; }
+.ls-choice .dim { line-height: 1.5; }
+.btn.ls-gold { background: var(--gold, #e8b45c); border-color: transparent; color: #1a1205; font-weight: 600; white-space: normal; height: auto; min-height: 34px; padding: 7px 14px; }
+.btn.ls-gold:not(:disabled):hover { background: #f2c677; box-shadow: 0 6px 18px -8px rgba(232, 180, 92, .55); }
