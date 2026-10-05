@@ -1,11 +1,8 @@
 name: Build
 
-# checks + engine test on every push; installers on version tags (v*) or on demand
+# Manual only: nothing runs by itself. Start it from the repository's Actions tab ("Run workflow"): it runs the checks and engine tests, and builds the installers when
+# "Build Windows and macOS installers" is ticked. To run it on every push again, put back the push and pull_request triggers (see the commit history of this file).
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
   workflow_dispatch:
     inputs:
       installers:
