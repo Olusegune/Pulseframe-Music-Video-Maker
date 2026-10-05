@@ -690,6 +690,26 @@ A choreography plan designed by the Choreography Engine is not affected: it alre
 
 If a shot needs a rule that was dropped, add `"bible_all_shots": true` to the project's `project.json` to send every rule to every shot again. A shot whose performers are not listed in the plan counts as having nobody in it, so check the **Shot** tab if a rule you expected is missing.
 
+## 26. Acting in depth, and mouths that follow the song
+
+Style (section 25) sets how big the acting is. These tools set *what happens, when, and how the feeling moves*. All are saved in `acting.json` in the project, all appear in the shot's prompt, and none costs anything unless you press a button that says it uses the Director (it shows a price first; free on a local model).
+
+![A shot's acting beats](img/beats.png)
+
+**Acting beats.** In a shot's Acting panel, **Acting beats** are up to six timed moments ("0 to 2 s: she lifts her hand to her glasses; 2 to 5 s: a tight smile"), each with optional eyes, hands and breath. Without beats the video model decides the timing. **Save beats** stores them; **Write with the Director…** drafts them from the shot.
+
+![The emotional arc of a character across the song](img/arcs.png)
+
+**Emotional arc.** In the Acting sheet, each character can have a feeling and strength (1 to 10) per song section. The Director then keeps a character's feeling continuous from shot to shot instead of resetting it, and the shot's prompt states it. **Signature gestures** ("when flustered, touches the front of her gele") give each character habits that recur.
+
+**Feeling-specific motion.** A shot with an emotion gets small motion that fits it (for example dread: held breath, stillness, a glance to the edge of the frame), and the amount of acting follows the shot's intensity: quiet shots stay truthful, strong ones are played fully.
+
+**Reviewer.** The Review step now judges the performance too: it looks at five time-labelled frames, knows the feeling and beats the shot asked for, and reports "performance" issues.
+
+**Prompt budget.** The bar under **What the model is told** shows how much of the prompt is acting, look, characters and so on, so you can see what is crowding the acting out. A character's locked design is stated once, not repeated.
+
+**Lip-sync that follows the music.** On the Seedance 2 family a model cannot take a first frame (your approved keyframe) and the song's audio together. By default PULSEFRAME keeps the keyframe and sends the sung words in the prompt, so a mouth is close but not in time. The Video tab says so on a sung shot and offers **Follow the song's audio instead**: the keyframe is sent as a reference picture, and the shot's isolated vocal (not the whole mix, if the song has been separated) is sent as the audio, so the mouth follows the singing. The cost is that the opening of the take may differ from the keyframe. It applies to every sung shot of the project; **Use the keyframe as the first frame instead** switches back. In `project.json`, `lip_sync_mode` is `audio_first` or `first_frame`, and `lip_sync_audio` is `vocals` (default) or `mix`. This mode is checked on requests only; whether a model keeps its promise is learned from one real render, so try it on one shot first.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.

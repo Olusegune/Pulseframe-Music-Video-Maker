@@ -12,7 +12,7 @@ INTEGRATION = {
 }
 E2E = {"test_e2e_journey", "test_create_from_song_flow"}
 # bugs that really happened (real renders, real crashes), kept from coming back
-REGRESSION = {"test_video_models", "test_render", "test_replace_retry", "test_tmp_names", "test_crash_report", "test_doc_text", "test_stills", "test_regressions_sound", "test_choreography_scope", "test_offscreen_names"}
+REGRESSION = {"test_video_models", "test_render", "test_replace_retry", "test_tmp_names", "test_crash_report", "test_doc_text", "test_stills", "test_regressions_sound", "test_choreography_scope", "test_offscreen_names", "test_prompt_dedupe", "test_acting_defaults", "test_lipsync_mode"}
 # promises the product makes to the user
 ACCEPTANCE = {"test_golden", "test_acceptance", "test_create_from_song_flow", "test_e2e_journey"}
 # hostile input, paths and secrets

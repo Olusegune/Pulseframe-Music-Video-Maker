@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Acting in depth.** Timed acting beats per shot, an emotional arc per character across the song, signature gestures, feeling-specific micro-motion that follows the shot's intensity, and a Review that judges the performance from five time-labelled frames. The Director follows arcs. New projects start with the Natural style. See guide section 26.
+- **Prompt budget view, and locks stated once.** A bar shows how the prompt is shared between acting, look, characters and the rest; a character's locked design and reference labels no longer repeat.
+- **Lip-sync that follows the song.** On the Seedance 2 family (first frame and audio cannot be sent together) a sung shot can now use **Follow the song's audio instead**: the keyframe goes as a reference picture and the isolated vocal is sent, so the mouth follows the music. Audio sent for lip-sync is the isolated vocal rather than the whole mix. Checked on requests only; try it on one real shot first.
+
 ## 1.14.1 (2026-10-05)
 
 - **Prices in the Quality ladder are labelled.** The list showed dollars for a typical 5-second shot, and the line under it showed the price of this shot at its own length, so the two numbers (for example $0.70 and $0.56) looked like one price that disagreed with itself. The list now says "/ 5 s", the picked line names the shot's length and how its price was worked out, and a Kie price shows its credits with a rough dollar figure. The Routing model picker uses the same wording.
