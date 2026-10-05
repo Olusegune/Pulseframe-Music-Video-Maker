@@ -12,6 +12,8 @@ The first time PULSEFRAME opens on a new computer it sets up its engine (the par
 
 ---
 
+![The Home screen: drop a song, or choose Create from song or New Project](img/home.png)
+
 ## 1. Connect your accounts (once)
 
 Open **Settings** (the gear icon, or **File → Settings…**, `Ctrl+,`) and paste the keys you have. Keys are stored by Windows' secure credential store, never inside your projects.
@@ -87,6 +89,8 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 
 - **Viewer** (centre): the current shot at your project's frame, with the lyric as a subtitle. Rendered takes play in sync with the song.
 - **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
+![The Studio: the shots on the song's timeline, the player, and the inspector for the selected shot](img/studio.png)
+
 - **Library** (left rail): your reference library. See *References* below.
 - **Golden Path strip** (under the title): Song, Plan, References, Keyframes, Video, Export, with how far along each is and which comes next. A **$** marks the steps that cost money (you always see the price first). Click a step to jump to it. The spend so far is on the right, with a **?** that replays the short welcome tour.
 - **Inspector** (right): what you selected. Nothing selected shows the project: tempo, sections, story, cast, **Frame & quality** and **Look**. A selected shot has four tabs with icons: **Shot** (its details, camera & lighting, acting, continuity), **Keyframe**, **Video** and **Media**. The last tab you used is remembered. The tab's main action (**Make keyframe**, **Use this keyframe**, **Next: render the video**, **Render video**) is a glowing amber button pinned to the bottom of the inspector, with its price, so it is always in reach however far you have scrolled. The shape (aspect), quality, length and resolution choices sit in the same tab right above it.
@@ -121,9 +125,9 @@ The recommended loop for each shot:
 
 1. **Keyframe first.** Select a shot, open the **Keyframe** tab and click the amber **Make keyframe** button (the price is on it). You get a still of the shot in a few seconds for a few cents. Choose **Another** if it's not right. If something is wrong (a floating hand, an extra finger, the wrong outfit), type it into **See something wrong?** under the picture (or tap a quick fix, or open the picture and press **Fix something…**) and press **Fix and remake**: the next keyframe is told to correct it. **What the model is told** shows the exact prompt and the pictures it is shown, so you can see why something happened. When it is right, click **Use this keyframe**, then **Next: render the video**.
 2. **Render the video.** In the **Video** tab click **Render video**. The confirmation shows the estimated price. The video starts from your approved keyframe, so characters and composition stay consistent. Every finished take appears under **Takes** at the top of the tab: play any of them, and press **Use this take in the video** to choose the one that goes on the timeline. Failed attempts are folded into **Details and attempts**; **Dismiss all failed attempts** clears them.
-3. **Lip-sync (for singing shots).** On a finished take, click **Lip-sync this take…** to re-sync the mouth to the isolated vocal. It needs a fal or Kie key, costs by the second of video (about $0.13 per second on fal, so roughly $0.60 for a 4.5 s shot), and adds a **Lip-synced version** take next to the original, which stays. It works best with one clearly visible face; in a two-shot, check that the right mouth moved.
+3. **Lip-sync (for singing shots).** On a finished take, click **Lip-sync this take…** to re-sync the mouth to the isolated vocal. It needs a fal or Kie key, costs by the second of video (about $0.13 per second on fal, so roughly $0.60 for a 4.5 s shot), and adds a **Lip-synced version** take next to the original, which stays. It works best with one clearly visible face; in a two-shot, check that the right mouth moved. If the mouth already matches and you only want to drop the model's own sound, do not run this: use **Sound** instead (section 24), which is free.
 
-   **Why a prompt alone does not lip-sync.** Seedance 2 models cannot take your song's audio together with a keyframe, so they never hear the vocal. PULSEFRAME then puts the words into the prompt, so the mouth moves with them (for a lyric nobody is named for, heard for at least a second under a medium or closer shot, the performer in the shot is taken to be the singer), but timing and melody are only approximate. Leave the take's **sound off** for these: the song replaces it anyway. Switching it on asks the model to speak the words clearly instead of humming, and is still not a true sync. For exact sync, run **Lip-sync this take…** afterwards. The project setting **Lip-sync: Close-ups** does this automatically, but only for shots framed as close-ups.
+   **Why a prompt alone does not lip-sync.** Seedance 2 models cannot take your song's audio together with a keyframe, so they never hear the vocal. PULSEFRAME then puts the words into the prompt, so the mouth moves with them (for a lyric nobody is named for, heard for at least a second under a medium or closer shot, the performer in the shot is taken to be the singer), but timing and melody are only approximate. By default the take's own sound is left out of the film: the song replaces it. If you do switch the model's sound on, it is asked to speak the words clearly instead of humming, and you choose what to keep, shot by shot, under **Sound** in the Takes panel (section 24) without rendering again. It is still not a true sync. For exact sync, run **Lip-sync this take…** afterwards. The project setting **Lip-sync: Close-ups** does this automatically, but only for shots framed as close-ups.
 
 **Clean up unused files.** Every render is kept, so a project fills up with takes and keyframe versions you did not choose. The **Clean up** button in the Studio rail lists the videos and pictures nothing uses (never the take the film uses, an approved keyframe, a reference, or anything made in the last ten minutes), with previews and sizes. **Move to trash** puts the ones you tick in a `trash` folder inside the project; **Restore all** brings them back; **Empty trash** deletes them for good and cannot be undone. Nothing is removed while a render is running. Removed takes also disappear from the shot's attempts list until restored.
 
@@ -250,6 +254,8 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 - A show export writes its own subtitles for the whole show (see section 23). Captions you turn on in a number or scene are drawn into that item's part of the film.
 
 ### On-screen text
+
+![The Layers panel, with a title and a line drawn over the film](img/layers.png)
 
 **Layers panel (Studio).** The **Layers** button in the Studio rail opens a panel over the player with everything drawn over the film, top layer first: text, pictures, signs, colour backdrops and the parts of a title card. Tick a layer to show or hide it; the arrows bring it forward or send it back (the layer at the top is drawn over the others); the copy button duplicates it and the bin removes it. Click a layer's name to select it: its settings open under the list (name, text, movement, start and end, size and colour, or width for a picture), and the layer appears on the player with a dashed outline, faintly if it is not on at that moment, so you can **drag it into place**. The player plays each layer's movement as you scrub or play, so what you see is close to the export (lettering edges differ slightly). Layers are drawn when you export, so they cost nothing.
 
@@ -613,26 +619,96 @@ My Musical/
 
 ---
 
+## 24. The sound of each shot
+
+A video model can make sound inside a take: voices, effects, music. PULSEFRAME normally leaves that sound out and uses your song as the soundtrack. The **Sound** section at the bottom of the **Takes** panel (Studio, select a shot, **Video** tab) keeps that sound as **layers for that shot**, so you can keep it, turn it down, drop part of it or delete it **without rendering the video again**. Nothing here costs anything, and no take is ever changed: the layers are only mixed in when the film is exported or previewed.
+
+![The Sound section of a take: the song, and the sound the video model made, each with a tick box and a volume](img/sound.png)
+
+**The layers.**
+
+| Layer | What it is |
+|---|---|
+| **Song** | Your recorded song under this shot. It is turned down to 40% **automatically** while the take's own sound plays (it shows *auto*). Move the slider to choose your own level; **Auto** puts it back. |
+| **Sound from the video model** | Everything the model made for the take, voices, effects and music together. Off until you tick it. |
+| **Voices** and **Sound effects and music** | What the whole sound becomes after **Split** (below). Each has its own tick box and volume. |
+
+Each layer has a **tick box** (in the film or not), a **volume** (0 to 150%), and an **×** that **deletes** it from this shot (after a confirmation). A deleted layer stays in the list, crossed out, with **Restore**. **Back to how it was** puts the whole shot's sound back to its start.
+
+**Split voices from effects.** Press it to separate the take's sound into **Voices** and **Sound effects and music**, so you can keep one and drop the other (for example, keep the line the character says and lose the room noise). It runs on your computer with the same separator that finds the vocal in your song (Demucs), is free, and takes a few seconds on a graphics card, longer without one. Both parts start ticked. Be aware that the separator is built for songs: a loud effect can leave a faint trace in the voices, and a voice can leave a trace in the effects. It is remembered for that take, so splitting again costs nothing; choosing a different take for the shot starts the shot's sound fresh.
+
+![After Split: Voices and Sound effects and music are separate layers](img/sound-split.png)
+
+**Keyboard.** `Shift+M` turns the selected shot's own sound on or off (both parts, once split) and says what it did.
+
+**What the export does.**
+- With nothing ticked, the film is exactly as before: your song.
+- Each ticked layer is cut to its shot, laid at its start, brought to a similar loudness as the other shots, and mixed over the song. Voices and effects keep their balance with each other. The result is checked for clipping.
+- A shot whose take has no audible sound adds nothing and leaves the song alone.
+- **Preview** (under the player) plays the same mix for its part of the film.
+- A spoken scene (native dialogue, section 5) works as before: the film's sound is each take's own sound and the song is not played. Here you can still delete or split a shot's layers, or turn a whole shot's sound off.
+
+**Limits.**
+- Only takes from a video model have sound to work with. A keyframe picture or one of your own clips (**My media**) has none here.
+- A take has sound only if the model made some. Many models make none unless their sound option is on when the shot is rendered: if **Sound** says the take has no audible sound, render the shot again with the model's own sound option switched on (in Director Mode, in the shot's model settings, if the model has one), and the layers appear.
+- Split quality depends on the take. Check the result by playing the preview before relying on it.
+
+**Where it is kept.** Your choices are in `sound.json` in the project; the separated sounds are under `cache/sound`, which **Clean up** does not touch and which can be deleted safely (a split is then made again when you press the button).
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
 
 ## Keyboard shortcuts
 
+![The keyboard shortcuts list that `?` opens](img/shortcuts.png)
+
+Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when you are not typing in a box; they do nothing while `Ctrl`, `Cmd` or `Alt` is held, so `Ctrl+R` and `Ctrl+A` keep their usual meaning. `Space` on a focused button presses that button.
+
+**Playback**
+
+| Action | Shortcut |
+|---|---|
+| Play / pause | `Space` or `K` |
+| Back 5 seconds | `J` or `Shift+←` |
+| Forward 5 seconds | `L` or `Shift+→` |
+| Go to the start / end | `Home` / `End` |
+| Mute the player | `M` |
+| Full screen: just the video (`Esc` leaves) | `F` |
+
+**Shots**
+
+| Action | Shortcut |
+|---|---|
+| Previous / next shot | `←` / `→` |
+| Approve this shot's new keyframe or take | `A` |
+| Re-render this shot (shows the price first) | `R` |
+
+**Panels**
+
+| Action | Shortcut |
+|---|---|
+| Open or close the Layers panel | `Y` |
+| Director Command | `Ctrl+K` |
+| Show or hide the inspector | `Ctrl+I` |
+| This list | `?` |
+
+**Sound**
+
+| Action | Shortcut |
+|---|---|
+| Turn this shot's own sound on or off | `Shift+M` |
+
+**Project**
+
 | Action | Shortcut |
 |---|---|
 | Documentation | `F1` |
 | New music video | `Ctrl+N` |
 | Open project | `Ctrl+O` |
-| Save / Save As | `Ctrl+S` / `Ctrl+Shift+S` |
+| Save | `Ctrl+S` |
+| Save as | `Ctrl+Shift+S` |
 | Export | `Ctrl+E` |
-| Simple / Director Mode | `Ctrl+1` / `Ctrl+2` |
-| Toggle inspector | `Ctrl+I` |
-| Director Command | `Ctrl+K` |
-| Play / pause | `Space` |
-| Previous / next shot | `←` / `→` |
-| Back / forward 5 seconds | `Shift+←` / `Shift+→` |
-| Approve the shot | `A` |
-| Re-render the shot | `R` |
-| Focus mode / leave | `F` / `Esc` |
-| Show shortcuts | `?` |
+| Simple mode | `Ctrl+1` |
+| Director Mode | `Ctrl+2` |
+| Settings | `Ctrl+,` |

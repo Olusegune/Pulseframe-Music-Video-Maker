@@ -62,12 +62,12 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus }:
   const [templates, setTemplates] = useState<LayerTemplate[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [tplNaming, setTplNaming] = useState(false);
-  const load = useCallback(() => api.overlays(dir, "list").then(setItems).catch((e) => setErr(errorText(e))), [dir]);
+  const load = useCallback(() => api.overlays(dir, "list").then((r) => setItems(r ?? [])).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); window.addEventListener("pf-overlays-changed", load); return () => window.removeEventListener("pf-overlays-changed", load); }, [load]);
 
-  const loadStyles = useCallback(() => api.layerKit(dir, "styles").then((r) => setStyles(r.styles)).catch(() => setStyles([])), [dir]);
+  const loadStyles = useCallback(() => api.layerKit(dir, "styles").then((r) => setStyles(r?.styles ?? [])).catch(() => setStyles([])), [dir]);
   useEffect(() => { loadStyles(); }, [loadStyles]);
-  const loadTemplates = useCallback(() => api.layerKit<{ templates: LayerTemplate[] }>(dir, "templates").then((r) => setTemplates(r.templates)).catch(() => setTemplates([])), [dir]);
+  const loadTemplates = useCallback(() => api.layerKit<{ templates: LayerTemplate[] }>(dir, "templates").then((r) => setTemplates(r?.templates ?? [])).catch(() => setTemplates([])), [dir]);
   useEffect(() => { loadTemplates(); }, [loadTemplates]);
   const togglePick = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const saveTemplate = async (name: string) => {

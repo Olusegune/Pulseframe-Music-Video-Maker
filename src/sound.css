@@ -1,0 +1,15 @@
+/* the Sound layers of a shot (in the Takes panel). The panel is narrow, so each layer takes two lines: its name and button, then its volume. */
+.shot-sound { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ss-head { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; font-size: 13px; flex-wrap: wrap; }
+.ss-head svg { color: var(--c-amber); }
+.ss-rows { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ss-row { display: grid; grid-template-columns: 1fr 48px auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; row-gap: 0; font-size: 12.5px; }
+.ss-name { grid-column: 1 / 3; grid-row: 1; display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 28px; }
+.ss-name input { width: 18px; height: 18px; flex: none; }
+.ss-row > input[type=range] { grid-column: 1; grid-row: 2; margin-left: 26px; width: calc(100% - 26px); }
+.ss-val { grid-column: 2; grid-row: 2; text-align: right; color: var(--text-dim, #9aa0aa); font-size: 12px; white-space: nowrap; }
+.ss-row > button, .ss-row > .ss-gap { grid-column: 3; grid-row: 1; justify-self: end; }
+.ss-row.gone .ss-name span { text-decoration: line-through; opacity: .6; }
+.ss-row.gone { grid-template-rows: auto; }
+.ss-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ss-note { font-size: 12px; margin: 6px 0 0; }

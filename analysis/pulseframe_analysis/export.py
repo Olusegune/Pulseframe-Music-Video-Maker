@@ -198,7 +198,7 @@ def native_track(d: str, clips: list[tuple[float, float, str]], duration: float,
 
 
 def build(d: str, preset_key: str, window: tuple[float, float] | None = None) -> dict:
-    """The film. `window` (seconds, start and end): only that part, drawn with its layers, captions and the song's sound for it (a preview; native dialogue sound is not mixed)."""
+    """The film. `window` (seconds, start and end): only that part, drawn with its layers, captions and the sound for it (a preview)."""
     preset = PRESETS[preset_key]
     w, h = preset["w"], preset["h"]
     project = _read(os.path.join(d, "project.json"), {})
@@ -258,9 +258,9 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
     # every part is labelled the same way (HD colour, studio range): parts labelled differently made players and ffmpeg re-set themselves where one met the next
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"]
     parts, rendered = [], 0
-    native_clips: list[tuple[float, float, str]] = []     # a native-dialogue scene: each take's own sound, with where its shot sits
+    mix_items: list[dict] = []                            # each shot's take and where its shot sits on the film: its own sound is mixed from this (Sound layers)
     from .render import native_mode
-    native = native_mode(d) and not win
+    native = native_mode(d)
     for i, (kind, sh, sc, frames) in enumerate(segments):
         emit(event="progress", stage="assembling", progress=round(i / max(1, len(segments)) * 0.9, 3),
              detail=sh["id"] if sh else "gap")
@@ -303,9 +303,9 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
             _check_frames(out + ".tmp.mp4", frames)
             os.replace(out + ".tmp.mp4", out)
         rendered += 1 if src else 0
-        if native and src and take.get("media_kind") != "image" and take.get("provider") != "own":
-            start = sum(s[3] for s in segments[:i]) / FPS      # the shot's place on the film, in whole frames like its picture
-            native_clips.append((start, start + frames / FPS, src))
+        if src and sh and take.get("media_kind") != "image" and take.get("provider") != "own":
+            start = (base + sum(s[3] for s in segments[:i])) / FPS      # the shot's place on the whole song, in whole frames like its picture
+            mix_items.append({"shot": sh["id"], "start": start, "end": start + frames / FPS, "take": take})
         parts.append(out)
 
     emit(event="progress", stage="adding the song", progress=0.93)
@@ -322,10 +322,11 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     song = os.path.join(d, project.get("song", "song.wav"))
     sound = {}
-    if native:   # the scene's track is what the video model spoke, not the (silent) placeholder
-        emit(event="progress", stage="mixing the spoken sound from the shots", progress=0.92)
-        sound = native_track(d, native_clips, duration, os.path.join(work, "native.wav"))
-        song = sound["path"]
+    from . import shotsound   # the song plus any of the shots' own sound the person has switched on (a native-dialogue scene: only the shots' own sound)
+    emit(event="progress", stage="mixing the sound", progress=0.92)
+    mixed = shotsound.mix_track(d, mix_items, duration, None if native else song, os.path.join(work, "mix.wav"))
+    if mixed:
+        sound, song = mixed, mixed["path"]
     length = sum(s[3] for s in segments) / FPS if win else duration
     _run(["-f", "concat", "-safe", "0", "-i", listfile] + (["-ss", f"{base / FPS:.4f}"] if win else []) + ["-i", song,
           "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
@@ -349,7 +350,8 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
     shot_count = sum(1 for s in segments if s[0] == "shot")
     return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
             "duration": duration, "shots": shot_count, "rendered": rendered, "draft": rendered < shot_count,
-            **({"native_sound": sound["with_sound"], "native_silent": sound["silent"]} if sound else {}),
+            **({"native_sound": sound["with_sound"], "native_silent": sound["silent"]} if sound and native else {}),
+            **({"shot_sound": sound["with_sound"], "sound_layers": sound["layers"]} if sound and not native else {}),
             "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": srt,
             **({"overlay_error": ov["error"]} if ov.get("error") else {})}
 

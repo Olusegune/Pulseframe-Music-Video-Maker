@@ -1,4 +1,6 @@
+import { SHORTCUTS, GROUPS, find as findShortcut, isTyping } from "./shortcuts";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toggleShotSound } from "./ShotSound";
 import { PlayerOverlays } from "./PlayerOverlays";
 import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
@@ -186,7 +188,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const takes = useMemo(() => latestJobs(jobs.filter((j) => j.state === "ready"), planName), [jobs, planName]);
   const { board, reload: reloadBoard, thumbs, want } = useBoard(project.dir, jobs);
   const refreshPendingKf = useCallback(() => {  // new keyframes waiting for approval
-    api.library<Record<string, string>>(project.dir, "pending_keyframes").then(setPendingKf).catch(() => {});
+    api.library<Record<string, string>>(project.dir, "pending_keyframes").then((r) => setPendingKf(r ?? {})).catch(() => {});
   }, [project.dir]);
   useEffect(() => { refreshPendingKf(); }, [refreshPendingKf, board]);
   const mediaChanged = useCallback(() => {
@@ -264,23 +266,37 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === "INPUT" || (e.target as HTMLElement).tagName === "TEXTAREA") return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (plan) setCommanding(true); return; }
-      if (e.code === "Space") { e.preventDefault(); toggle(); }
-      if (e.key === "m" || e.key === "M") setMuted((m) => !m);
-      if (e.key === "f" || e.key === "F") setFocusMode(!focus);
-      if (e.key === "Escape" && focus) setFocusMode(false);
+      const typing = isTyping(e.target);
+      const el = e.target as HTMLElement;
+      const hit = findShortcut(e, { typing });
+      if (e.key === "Escape" && focus) { setFocusMode(false); return; }
+      if (!hit) return;
+      // Space (and Enter) on a focused button or link belongs to that control, so keyboard users can press it
+      if (e.code === "Space" && /^(BUTTON|A|SUMMARY)$/.test(el.tagName)) return;
+      e.preventDefault();
       const starts = shots.map((s) => s.start).sort((a, b) => a - b);
-      if (e.code === "ArrowLeft") { e.preventDefault(); if (e.shiftKey) seek(time - 5); else { const prev = [...starts].reverse().find((t) => t < time - 0.25); seek(prev ?? 0); } }
-      if (e.code === "ArrowRight") { e.preventDefault(); if (e.shiftKey) seek(time + 5); else { const next = starts.find((t) => t > time + 0.05); if (next !== undefined) seek(next); } }
       const cur = shots.find((s) => time >= s.start && time < s.end);
-      if ((e.key === "a" || e.key === "A") && cur) { e.preventDefault(); quickApprove(cur.id); }
-      if ((e.key === "r" || e.key === "R") && cur) { e.preventDefault(); setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); }
-      if (e.key === "?") setKeysHelp((v) => !v);
+      switch (hit.id) {
+        case "command": if (plan) setCommanding(true); break;
+        case "play": case "play_k": toggle(); break;
+        case "mute": setMuted((m) => !m); break;
+        case "focus": setFocusMode(!focus); break;
+        case "back5": case "back5s": seek(time - 5); break;
+        case "fwd5": case "fwd5s": seek(time + 5); break;
+        case "start": seek(0); break;
+        case "end": seek(map?.duration ?? 0); break;
+        case "prev": { const prev = [...starts].reverse().find((t) => t < time - 0.25); seek(prev ?? 0); break; }
+        case "next": { const next = starts.find((t) => t > time + 0.05); if (next !== undefined) seek(next); break; }
+        case "approve": if (cur) quickApprove(cur.id); break;
+        case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
+        case "layers": if (plan) setLayersOpen((v) => !v); break;
+        case "keys": setKeysHelp((v) => !v); break;
+        case "shot_sound": if (cur) toggleShotSound(project.dir, cur.id).then((m) => { say(m); window.dispatchEvent(new Event("pf-media-changed")); }).catch((err) => say(errorText(err))); break;
+      }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [toggle, seek, time, focus, setFocusMode, shots]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [toggle, seek, time, focus, setFocusMode, shots, map, plan]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
   const shown = sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
@@ -545,9 +561,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                    onReview={(id) => { setSel({ kind: "shot", id }); setViewing(id); }} />}
       {keysHelp && <div className="overlay" onClick={() => setKeysHelp(false)}><div className="sheet glass keys-help" onClick={(e) => e.stopPropagation()}>
         <h2>Keyboard shortcuts</h2>
-        <dl>{[["Space", "Play / pause"], ["← →", "Previous / next shot"], ["Shift + ← →", "Back / forward 5 seconds"], ["A", "Approve this shot's new keyframe or take"],
-          ["R", "Re-render this shot (shows the price first)"], ["F", "Full screen: just the video (Esc leaves)"], ["M", "Mute"], ["Ctrl K", "Director Command"], ["?", "This list"]]
-          .map(([k, v]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}</dl>
+        <div className="kh-cols">{GROUPS.map((g) => <section key={g}><h3>{g}</h3>
+          <dl>{SHORTCUTS.filter((x) => x.group === g).map((x) => <div key={x.id}><dt><kbd>{x.keys}</kbd></dt><dd>{x.label}</dd></div>)}</dl></section>)}</div>
         <div className="sheet-actions"><button className="btn" onClick={() => setKeysHelp(false)}>Close</button></div></div></div>}
       {toastMsg && <div className="toast glass mini" role="status">{toastMsg}</div>}
       {night && !night.active && night.finished && night.export && (Date.now() / 1000 - night.finished < 86400) &&
