@@ -680,3 +680,6 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .keys-help { max-height: 80vh; overflow: auto; }
 .keys-help h3 { margin: 14px 0 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim, #9aa0aa); }
 .keys-help section dl { margin: 6px 0 0; }
+/* the scrub and volume bars stay thin to look at but are 24px tall to grab */
+.transport .scrub, .transport .volume input[type=range] { box-sizing: content-box; padding: 10px 0; background-clip: content-box; }
+.transport .scrub:focus-visible, .transport .volume input[type=range]:focus-visible { outline: 2px solid var(--focus, #64b7ff); outline-offset: 0; border-radius: 4px; }

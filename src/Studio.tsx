@@ -187,7 +187,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const takes = useMemo(() => latestJobs(jobs.filter((j) => j.state === "ready"), planName), [jobs, planName]);
   const { board, reload: reloadBoard, thumbs, want } = useBoard(project.dir, jobs);
   const refreshPendingKf = useCallback(() => {  // new keyframes waiting for approval
-    api.library<Record<string, string>>(project.dir, "pending_keyframes").then(setPendingKf).catch(() => {});
+    api.library<Record<string, string>>(project.dir, "pending_keyframes").then((r) => setPendingKf(r ?? {})).catch(() => {});
   }, [project.dir]);
   useEffect(() => { refreshPendingKf(); }, [refreshPendingKf, board]);
   const mediaChanged = useCallback(() => {
