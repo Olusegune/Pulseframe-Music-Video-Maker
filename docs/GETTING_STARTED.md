@@ -371,7 +371,7 @@ Local video clips are capped at 5 seconds; a longer shot holds its last frame in
 
 ## 14. Improve a shot: the quality ladder
 
-In a shot panel, the **Quality ladder** re-renders the shot from its keyframe on a better (or cheaper) model, with the price of each step. Earlier takes are always kept, so you can go back at any time. Approved clips are never overwritten.
+In a shot panel, the **Quality ladder** re-renders the shot from its keyframe on a better (or cheaper) model, with the price of each step. Earlier takes are always kept, so you can go back at any time. Approved clips are never overwritten. **Two different prices are shown, on purpose.** The price beside each model in the list is for a typical **5-second** shot (for example $0.70 / 5 s), so models can be compared with each other. When you pick one, the line below prices **this shot** at its own length, and says how it was worked out (for example that the model's shortest clip is 4 s, so a 2.5 s shot is billed as 4 s). For a Kie model the price is in Kie credits with a rough dollar figure beside it, because Kie publishes no price list: it is worked out from what that model cost before, and a model that has never been rendered says "price after first render".
 
 ---
 
