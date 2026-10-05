@@ -97,6 +97,11 @@ export type ExportResult = {
   path: string; preset: string; width: number; height: number; fps: number; duration: number;
   shots: number; rendered: number; draft: boolean; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string };
 
+/** The sound layers of one shot: the song under it and the take's own sound (whole, or split into voices and effects). Nothing here renders again. */
+export type SoundLayer = { id: "song" | "all" | "voice" | "other"; label: string; on: boolean; gain: number | null; removed: boolean; effective_gain?: number; auto?: boolean; note?: string };
+export type ShotSound = { shot: string; native: boolean; take: { id: string; model?: string; output: string } | null; has_audio: boolean; silent: boolean; split: boolean; changed: boolean;
+  layers: SoundLayer[]; note?: string };
+
 export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: boolean; elevenlabs: boolean };
 export type EngineEvent = { task: string; event: string; job?: unknown; stage?: string; progress?: number; message?: string; [k: string]: unknown };
 
@@ -190,6 +195,8 @@ export const api = {
   cleanup: <T = CleanupScan>(dir: string, action: "scan" | "discard" | "restore" | "empty", data: Record<string, unknown> = {}) => invoke<T>("cleanup", { dir, action, data }),
   customFrame: <T = CustomFrameState>(dir: string, action: "state" | "insert" | "remove", data: Record<string, unknown> = {}) => invoke<T>("custom_frame", { dir, action, data }),
   layerKit: <T = { styles: LayerStyle[] }>(dir: string, action: "styles" | "save" | "apply" | "delete_style" | "lyrics" | "lyrics_remove" | "templates" | "template_save" | "template_apply" | "template_delete" | "template_remove", data: Record<string, unknown> = {}) => invoke<T>("layer_kit", { dir, action, data }),
+  shotSound: (dir: string, action: "get" | "set" | "delete" | "restore" | "reset" | "split", data: Record<string, unknown>) => invoke<ShotSound>("shot_sound", { dir, action, data }),
+  shotSoundOverview: (dir: string) => invoke<Record<string, true>>("shot_sound", { dir, action: "overview", data: {} }),
   colourMatch: (dir: string, action: "state" | "analyze" | "set" | "clear", data: Record<string, unknown> = {}) => invoke<ColourMatchState>("colour_match", { dir, action, data }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   docText: (path: string) => invoke<{ name: string; text: string; truncated: boolean }>("onboarding", { action: "doc_text", target: path }),

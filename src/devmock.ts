@@ -24,6 +24,35 @@ export async function installMock() {
     .flatMap((sc) => sc.shots.map((sh) => ({ id: sh.id, scene: sc.number, start: sh.start, end: sh.end, framing: sh.framing, beat: sh.description ?? "", performers: sh.performers ?? [],
       status: "planned", locked: false, approved: null, thumb_src: null, thumb_source: "placeholder", preview: null, keyframe: null, versions: [], references: [] })));
   const board = { plan: "production", shots, library: { items: [], assign: { project: [], scenes: {}, shots: {} } } };
+  // Sound layers (Takes panel): kept in memory so ticking, volume, delete, restore and split can be tried in the preview
+  const sound: Record<string, { split: boolean; layers: Record<string, { on: boolean; gain: number | null; removed: boolean }> }> = {};
+  const soundOf = (shot: string) => {
+    const e = (sound[shot] ??= { split: false, layers: { song: { on: true, gain: null, removed: false }, all: { on: false, gain: 1, removed: false } } });
+    const ids = e.split ? ["song", "voice", "other"] : ["song", "all"];
+    const label: Record<string, string> = { song: "Song", all: "Sound from the video model", voice: "Voices", other: "Sound effects and music" };
+    const anyTake = ids.some((i) => i !== "song" && e.layers[i].on && !e.layers[i].removed);
+    return { shot, native: false, take: { id: "j4", model: "seedance-2", output: "x.mp4" }, has_audio: true, silent: false, split: e.split, changed: Object.keys(soundTouched).includes(shot),
+      layers: ids.map((i) => ({ id: i, label: label[i], on: e.layers[i].on && !e.layers[i].removed, gain: e.layers[i].gain, removed: e.layers[i].removed,
+        ...(i === "song" ? { effective_gain: e.layers[i].gain ?? (anyTake ? 0.4 : 1), auto: e.layers[i].gain === null } : {}) })) };
+  };
+  const soundTouched: Record<string, true> = {};
+  const soundCall = (a: { action?: string; data?: Record<string, unknown> }) => {
+    const d = (a.data ?? {}) as { shot?: string; layer?: string; on?: boolean; gain?: number | null };
+    if (a.action === "overview") return soundTouched;
+    const shot = d.shot ?? "S01-04";
+    soundOf(shot);
+    const e = sound[shot];
+    if (a.action === "reset") { delete sound[shot]; delete soundTouched[shot]; return soundOf(shot); }
+    if (a.action === "split") { e.split = true; e.layers.voice = { on: true, gain: 1, removed: false }; e.layers.other = { on: true, gain: 1, removed: false }; soundTouched[shot] = true; }
+    if (d.layer && e.layers[d.layer]) {
+      const L = e.layers[d.layer];
+      if (a.action === "set") { if (d.on !== undefined) { L.on = d.on; if (d.on) L.removed = false; } if ("gain" in d) L.gain = d.gain ?? null; }
+      if (a.action === "delete") { L.on = false; L.removed = true; }
+      if (a.action === "restore") { L.on = true; L.removed = false; }
+      soundTouched[shot] = true;
+    }
+    return soundOf(shot);
+  };
   mockWindows("main");
   mockIPC((cmd, args) => {
     const a = (args ?? {}) as { action?: string; data?: Record<string, unknown> };
@@ -33,6 +62,7 @@ export async function installMock() {
         { id: "o1", text: "EXIT PLAN", x: 0.5, y: 0.5, width: 0.5, start: 0, end: 6, anim: "zoom_in", color: "#ffffff" },
         { id: "o2", kind: "shape", shape: "line", x: 0.5, y: 0.6, width: 0.4, height: 0.006, color: "#ffd166", start: 1, end: 6, anim: "wipe" }] : null;
       case "supervisor": case "frames": case "media": return a.action === "list" ? [] : null;
+      case "shot_sound": return soundCall(a);
       case "layer_kit": return { styles: [], templates: [] };
       case "backups": return [];
       case "list_projects": return [{ dir: "mock", title: "Exit Plan", state: "analyzed", modified: Date.now() / 1000, song: "song.wav" }];

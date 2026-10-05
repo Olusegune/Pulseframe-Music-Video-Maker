@@ -201,7 +201,7 @@ def get(d: str, shot_id: str) -> dict:
     s = load(d)
     take = take_for(d, shot_id)
     native = _native(d)
-    res: dict = {"shot": shot_id, "native": native, "take": None, "has_audio": False, "silent": False, "split": False, "layers": []}
+    res: dict = {"shot": shot_id, "native": native, "take": None, "has_audio": False, "silent": False, "split": False, "changed": False, "layers": []}
     if not take:
         res["note"] = "This shot has no video take yet."
         return res
@@ -215,6 +215,7 @@ def get(d: str, shot_id: str) -> dict:
     res["silent"] = not p["has_audio"]
     eff = effective(d, shot_id, take, native, s)
     res["split"] = bool(eff["split"])
+    res["changed"] = bool(_entry(d, s, shot_id, take).get("layers"))          # something has been set for this take (so there is something to go back from)
     order = ["song"] + (["voice", "other"] if eff["split"] else ["all"])
     for i in order:
         L = eff["layers"][i]
@@ -348,12 +349,12 @@ def split(d: str, shot_id: str) -> dict:
             _demucs(mix, sep, "cpu")      # the graphics card could not do it (memory): the processor can, more slowly
         base = os.path.join(sep, "htdemucs", "mix")
         try:
-            shutil.copyfile(os.path.join(base, "vocals.wav"), voice + ".tmp")
-            shutil.copyfile(os.path.join(base, "no_vocals.wav"), other + ".tmp")
+            shutil.copyfile(os.path.join(base, "vocals.wav"), voice + f".{os.getpid()}.tmp")
+            shutil.copyfile(os.path.join(base, "no_vocals.wav"), other + f".{os.getpid()}.tmp")
         except OSError:
             raise SystemExit("The separator finished but did not produce its files.")
-        os.replace(voice + ".tmp", voice)
-        os.replace(other + ".tmp", other)
+        os.replace(voice + f".{os.getpid()}.tmp", voice)
+        os.replace(other + f".{os.getpid()}.tmp", other)
         shutil.rmtree(sep, ignore_errors=True)
         try:
             os.remove(mix)

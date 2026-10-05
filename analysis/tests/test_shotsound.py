@@ -210,3 +210,12 @@ def test_the_real_separator_runs_on_a_take(film):
     work = os.path.join(film, "cache", "sound", SS.take_key(film, SS.take_for(film, "S01-01")))
     for n in ("voice.wav", "other.wav"):
         assert os.path.getsize(os.path.join(work, n)) > 1000
+
+
+def test_a_shot_is_only_marked_changed_once_something_was_set(film):
+    assert SS.get(film, "S01-01")["changed"] is False
+    assert SS.overview(film) == {}
+    SS.set_layer(film, "S01-01", "all", on=True)
+    assert SS.get(film, "S01-01")["changed"] is True
+    assert SS.overview(film) == {"S01-01": True}
+    assert SS.reset(film, "S01-01")["changed"] is False

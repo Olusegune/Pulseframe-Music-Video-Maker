@@ -1,5 +1,6 @@
 import { SHORTCUTS, GROUPS, find as findShortcut, isTyping } from "./shortcuts";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toggleShotSound } from "./ShotSound";
 import { PlayerOverlays } from "./PlayerOverlays";
 import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
@@ -290,7 +291,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
         case "layers": if (plan) setLayersOpen((v) => !v); break;
         case "keys": setKeysHelp((v) => !v); break;
-        case "shot_sound": if (cur) window.dispatchEvent(new CustomEvent("pf-shot-sound", { detail: cur.id })); break;
+        case "shot_sound": if (cur) toggleShotSound(project.dir, cur.id).then((m) => { say(m); window.dispatchEvent(new Event("pf-media-changed")); }).catch((err) => say(errorText(err))); break;
       }
     };
     window.addEventListener("keydown", k);
