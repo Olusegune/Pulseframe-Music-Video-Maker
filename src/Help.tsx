@@ -3,6 +3,10 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import guide from "../docs/GETTING_STARTED.md?raw";
 import * as I from "./icons";
 
+// Screenshots live in docs/img and are written in the guide as ![what it shows](img/name.png), which GitHub shows too. The app bundles them (so they work offline).
+const IMAGES = import.meta.glob("../docs/img/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+export const docImage = (path: string): string | undefined => IMAGES[`../docs/${path}`];
+
 /** Inline markdown: **bold**, *italic*, `code`. */
 function inline(text: string): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g).filter(Boolean).map((t, i) =>
@@ -20,6 +24,13 @@ function render(md: string): ReactNode[] {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
     if (l.startsWith("---")) { out.push(<hr key={i} />); i++; continue; }
+    const img = l.match(/^!\[(.*)\]\((.+)\)\s*$/);
+    if (img) {
+      const src = docImage(img[2]);
+      out.push(src ? <figure key={i} className="guide-shot"><img src={src} alt={img[1]} loading="lazy" /><figcaption>{inline(img[1])}</figcaption></figure>
+                   : <p key={i}><em>{inline(img[1])}</em></p>);   // a picture that is missing never leaves a hole in the guide
+      i++; continue;
+    }
     const h = l.match(/^(#{1,3}) (.*)/);
     if (h) { const T = (["h1", "h2", "h3"] as const)[h[1].length - 1]; out.push(<T key={i} id={h[1].length === 2 ? slug(h[2]) : undefined}>{inline(h[2])}</T>); i++; continue; }
     if (l.startsWith("|")) {
@@ -41,7 +52,7 @@ function render(md: string): ReactNode[] {
       continue;
     }
     const para: string[] = [];
-    while (i < lines.length && lines[i].trim() && !/^(#|\||---|\d+\. |- )/.test(lines[i])) { para.push(lines[i]); i++; }
+    while (i < lines.length && lines[i].trim() && !/^(#|\||---|!\[|\d+\. |- )/.test(lines[i])) { para.push(lines[i]); i++; }
     out.push(<p key={i}>{inline(para.join(" "))}</p>);
   }
   return out;

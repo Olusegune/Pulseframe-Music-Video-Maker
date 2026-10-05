@@ -561,8 +561,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                    onReview={(id) => { setSel({ kind: "shot", id }); setViewing(id); }} />}
       {keysHelp && <div className="overlay" onClick={() => setKeysHelp(false)}><div className="sheet glass keys-help" onClick={(e) => e.stopPropagation()}>
         <h2>Keyboard shortcuts</h2>
-        {GROUPS.map((g) => <section key={g}><h3>{g}</h3>
-          <dl>{SHORTCUTS.filter((x) => x.group === g).map((x) => <div key={x.id}><dt><kbd>{x.keys}</kbd></dt><dd>{x.label}</dd></div>)}</dl></section>)}
+        <div className="kh-cols">{GROUPS.map((g) => <section key={g}><h3>{g}</h3>
+          <dl>{SHORTCUTS.filter((x) => x.group === g).map((x) => <div key={x.id}><dt><kbd>{x.keys}</kbd></dt><dd>{x.label}</dd></div>)}</dl></section>)}</div>
         <div className="sheet-actions"><button className="btn" onClick={() => setKeysHelp(false)}>Close</button></div></div></div>}
       {toastMsg && <div className="toast glass mini" role="status">{toastMsg}</div>}
       {night && !night.active && night.finished && night.export && (Date.now() / 1000 - night.finished < 86400) &&

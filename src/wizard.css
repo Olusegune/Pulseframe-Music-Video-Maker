@@ -683,3 +683,10 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 /* the scrub and volume bars stay thin to look at but are 24px tall to grab */
 .transport .scrub, .transport .volume input[type=range] { box-sizing: content-box; padding: 10px 0; background-clip: content-box; }
 .transport .scrub:focus-visible, .transport .volume input[type=range]:focus-visible { outline: 2px solid var(--focus, #64b7ff); outline-offset: 0; border-radius: 4px; }
+/* the shortcut list is long now: two columns so it fits a laptop screen without scrolling */
+.sheet.keys-help { width: min(860px, 94vw); max-width: none; }
+.keys-help .kh-cols { column-count: 2; column-gap: 40px; }
+.keys-help .kh-cols section { break-inside: avoid; }
+.keys-help dl > div { grid-template-columns: 112px 1fr; }
+.keys-help dl { gap: 4px; }
+@media (max-width: 700px) { .keys-help .kh-cols { column-count: 1; } }
