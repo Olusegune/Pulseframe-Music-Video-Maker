@@ -91,6 +91,10 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 - **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
 ![The Studio: the shots on the song's timeline, the player, and the inspector for the selected shot](img/studio.png)
 
+**Find anything with `Ctrl+Shift+P`.** The command palette is one search box for every action in the Studio and every shot: type *layers*, *export*, *colour*, or a shot number such as *01-04*; `↑` and `↓` choose, `Enter` does it, `Esc` closes. The key for each action is shown beside it, so it is also a way to learn the shortcuts.
+
+![The command palette, searching for an action](img/palette.png)
+
 - **Library** (left rail): your reference library. See *References* below.
 - **Golden Path strip** (under the title): Song, Plan, References, Keyframes, Video, Export, with how far along each is and which comes next. A **$** marks the steps that cost money (you always see the price first). Click a step to jump to it. The spend so far is on the right, with a **?** that replays the short welcome tour.
 - **Inspector** (right): what you selected. Nothing selected shows the project: tempo, sections, story, cast, **Frame & quality** and **Look**. A selected shot has four tabs with icons: **Shot** (its details, camera & lighting, acting, continuity), **Keyframe**, **Video** and **Media**. The last tab you used is remembered. The tab's main action (**Make keyframe**, **Use this keyframe**, **Next: render the video**, **Render video**) is a glowing amber button pinned to the bottom of the inspector, with its price, so it is always in reach however far you have scrolled. The shape (aspect), quality, length and resolution choices sit in the same tab right above it.
@@ -691,6 +695,7 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 | Action | Shortcut |
 |---|---|
 | Open or close the Layers panel | `Y` |
+| Command palette: find any action or shot | `Ctrl+Shift+P` |
 | Director Command | `Ctrl+K` |
 | Show or hide the inspector | `Ctrl+I` |
 | This list | `?` |

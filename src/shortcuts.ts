@@ -37,10 +37,11 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "layers", spec: "y", keys: "Y", label: "Open or close the Layers panel", group: "Panels" },
   { id: "command", spec: "Mod+k", keys: "Ctrl+K", label: "Director Command", group: "Panels", typingOk: true },
   { id: "inspector", spec: "Mod+i", keys: "Ctrl+I", label: "Show or hide the inspector", group: "Panels", menu: true },
+  { id: "palette", spec: "Mod+Shift+p", keys: "Ctrl+Shift+P", label: "Command palette: find any action or shot", group: "Panels" },
   { id: "keys", spec: "?", keys: "?", label: "This list (also Ctrl+/)", group: "Panels" },
   { id: "undo", spec: "Mod+z", keys: "Ctrl+Z", label: "Undo the last change to the layers (while the Layers panel is open)", group: "Panels" },
-  { id: "redo", spec: "Mod+Shift+z", keys: "Ctrl+Shift+Z", label: "Redo it (also Ctrl+Y)", group: "Panels" },
-  { id: "redo_y", spec: "Mod+y", keys: "Ctrl+Y", label: "Redo it", group: "Panels" },
+  { id: "redo", spec: "Mod+Shift+z", keys: "Ctrl+Shift+Z", label: "Redo it", group: "Panels" },
+  { id: "redo_y", spec: "Mod+y", keys: "Ctrl+Y", label: "Redo it (same as Ctrl+Shift+Z)", group: "Panels" },
 
   { id: "shot_sound", spec: "Shift+m", keys: "Shift+M", label: "Turn this shot's own sound on or off", group: "Sound" },
 

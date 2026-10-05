@@ -1,6 +1,7 @@
 import { SHORTCUTS, GROUPS, find as findShortcut, isTyping } from "./shortcuts";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toggleShotSound } from "./ShotSound";
+import { Palette, type Command } from "./Palette";
 import { PlayerOverlays } from "./PlayerOverlays";
 import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
@@ -80,6 +81,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [lookOpen, setLookOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [commanding, setCommanding] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [cmdResult, setCmdResult] = useState<CommandResult | null>(null);
   const [keyframes, setKeyframes] = useState<Record<string, Record<string, string>>>(project.keyframes ?? {});
   const [look, setLook] = useState(normalizeLook(project.project.look));
@@ -292,6 +294,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
         case "layers": if (plan) setLayersOpen((v) => !v); break;
         case "keys": setKeysHelp((v) => !v); break;
+        case "palette": setPaletteOpen((v) => !v); break;
         case "undo": case "redo": case "redo_y": if (layersOpen) window.dispatchEvent(new CustomEvent("pf-layers-history", { detail: hit.id === "undo" ? "undo" : "redo" })); else e.preventDefault(); break;
         case "shot_sound": if (cur) toggleShotSound(project.dir, cur.id).then((m) => { say(m); window.dispatchEvent(new Event("pf-media-changed")); }).catch((err) => say(errorText(err))); break;
       }
@@ -564,6 +567,37 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {dlOpen && <DirectionLibrarySheet dir={project.dir} onClose={() => setDlOpen(false)} onApplied={onReload} />}
       {supOpen && <SupervisorSheet dir={project.dir} onClose={() => setSupOpen(false)} onChanged={mediaChanged}
                                    onReview={(id) => { setSel({ kind: "shot", id }); setViewing(id); }} />}
+      {paletteOpen && <Palette onClose={() => setPaletteOpen(false)}
+        shots={shots.map((s) => ({ id: s.id, start: s.start }))}
+        onShot={(id) => { const sh = shots.find((x) => x.id === id); setSel({ kind: "shot", id }); setInspector(true); if (sh) seek(sh.start); }}
+        commands={([
+          plan && { id: "director", label: "Ask the Director", hint: "Change the video in plain words", keys: "Ctrl+K", run: () => setCommanding(true) },
+          plan && { id: "direct", label: project.directed ? "Direct again" : "Direct my video", hint: "Plan every shot on the beat (free)", run: directVideo },
+          plan && (keys.fal || keys.kie) && toRender.length > 0 && { id: "render", label: `Render ${toRender.length === shots.length ? "all" : toRender.length} shots`, hint: "Shows the price first", run: () => setConfirmAll(true) },
+          plan && board && { id: "select", label: "Select & review", hint: "Choose shots, approve keyframes, pay for video where it is right", run: () => setSelecting(true) },
+          plan && { id: "preview", label: "Preview the next seconds", hint: "A small quick version with layers and sound", run: () => { if (playing) toggle(); setPreviewOpen(true); } },
+          plan && { id: "export", label: "Export the film", keys: "Ctrl+E", run: () => setExporting(true) },
+          plan && { id: "layers", label: layersOpen ? "Close the Layers panel" : "Open the Layers panel", hint: "Text, pictures, shapes drawn over the film", keys: "Y", run: () => setLayersOpen((v) => !v) },
+          plan && { id: "colour", label: "Colour match", hint: "Even out brightness and colour between shots", run: () => setColourOpen(true) },
+          plan && { id: "clean", label: "Clean up unused videos and pictures", run: () => setCleanOpen(true) },
+          plan && { id: "frame", label: "Insert a frame", hint: "A card, picture, clip or generated shot", run: () => setFrameOpen(true) },
+          plan && { id: "supervisor", label: "Supervisor", hint: "Checks of the whole film", run: () => setSupOpen(true) },
+          plan && { id: "acting", label: "Acting", run: () => setPerfOpen(true) },
+          plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },
+          plan && { id: "review", label: "Review", run: () => setReviewing(true) },
+          { id: "library", label: "Reference library", hint: "Characters, places, props", run: () => setLibraryOpen(true) },
+          { id: "directions", label: "Directions", run: () => setDlOpen(true) },
+          { id: "project", label: "Project page", hint: "Title, tempo, cast, look", run: () => { setSel(null); setInspector(true); } },
+          { id: "play", label: playing ? "Pause" : "Play", keys: "Space", run: toggle },
+          { id: "mute", label: muted ? "Unmute the player" : "Mute the player", keys: "M", run: () => setMuted((m) => !m) },
+          { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
+          { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
+          { id: "simple", label: "Simple mode", keys: "Ctrl+1", run: () => setDirector(false) },
+          { id: "director-mode", label: "Director Mode", keys: "Ctrl+2", run: () => setDirector(true) },
+          { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", run: () => setKeysHelp(true) },
+          { id: "settings", label: "Settings", keys: "Ctrl+,", run: onSettings },
+          { id: "home", label: "Back to Home", run: onHome },
+        ].filter(Boolean)) as Command[]} />}
       {keysHelp && <div className="overlay" onClick={() => setKeysHelp(false)}><div className="sheet glass keys-help" onClick={(e) => e.stopPropagation()}>
         <h2>Keyboard shortcuts</h2>
         <div className="kh-cols">{GROUPS.map((g) => <section key={g}><h3>{g}</h3>
