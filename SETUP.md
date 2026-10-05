@@ -56,7 +56,7 @@ To keep the build files off a synced or slow folder, set `CARGO_TARGET_DIR` firs
 
 ## 5. Bring your own things (they are not in the repository)
 
-- **Your projects.** A project is a folder (it has `project.json`). Copy the whole folder across, including `generations`, `assets` and the song; or use **Pack project** in the app to make one file. Open it from Home.
+- **Your projects.** A project is a folder (it has `project.json`). Copy the whole folder across, including `generations`, `assets` and the song; or use **Save as One File (.pulse)…** in the File menu to pack it into a single file. Open the folder or the file from Home (or double-click it).
 - **API keys.** They live in the computer's own keychain, so enter them again under **Settings** (fal.ai, Kie.ai, OpenAI, Google, ElevenLabs, whichever you use). They are never stored in a project or in this repository.
 - **Your settings and saved items** in `C:\Users\<you>\.pulseframe`: the directions library (`directions.json`), the language-model settings (`llm.json`), the ComfyUI setup (`comfyui`), and, once you have made them, your saved layer styles (`layer_styles.json`) and templates (`layer_templates.json`). Copy that folder if you want them; the model catalogue cache in it (`manifests`) rebuilds itself.
 
