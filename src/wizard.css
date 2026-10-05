@@ -677,3 +677,6 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .wiz-next:disabled { background: rgba(244, 247, 250, 0.08) !important; color: var(--smoke) !important; box-shadow: none !important; }
 .wiz-add { background: linear-gradient(180deg, rgba(255, 164, 46, 0.26), rgba(255, 164, 46, 0.12)); border-color: var(--ignite-line); color: var(--frost); }
 .wiz-add:hover { border-color: var(--ignite); }
+.keys-help { max-height: 80vh; overflow: auto; }
+.keys-help h3 { margin: 14px 0 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim, #9aa0aa); }
+.keys-help section dl { margin: 6px 0 0; }

@@ -619,20 +619,52 @@ My Musical/
 
 ## Keyboard shortcuts
 
+Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when you are not typing in a box; they do nothing while `Ctrl`, `Cmd` or `Alt` is held, so `Ctrl+R` and `Ctrl+A` keep their usual meaning. `Space` on a focused button presses that button.
+
+**Playback**
+
+| Action | Shortcut |
+|---|---|
+| Play / pause | `Space` or `K` |
+| Back 5 seconds | `J` or `Shift+←` |
+| Forward 5 seconds | `L` or `Shift+→` |
+| Go to the start / end | `Home` / `End` |
+| Mute the player | `M` |
+| Full screen: just the video (`Esc` leaves) | `F` |
+
+**Shots**
+
+| Action | Shortcut |
+|---|---|
+| Previous / next shot | `←` / `→` |
+| Approve this shot's new keyframe or take | `A` |
+| Re-render this shot (shows the price first) | `R` |
+
+**Panels**
+
+| Action | Shortcut |
+|---|---|
+| Open or close the Layers panel | `Y` |
+| Director Command | `Ctrl+K` |
+| Show or hide the inspector | `Ctrl+I` |
+| This list | `?` |
+
+**Sound**
+
+| Action | Shortcut |
+|---|---|
+| Turn this shot's own sound on or off | `Shift+M` |
+
+**Project**
+
 | Action | Shortcut |
 |---|---|
 | Documentation | `F1` |
 | New music video | `Ctrl+N` |
 | Open project | `Ctrl+O` |
-| Save / Save As | `Ctrl+S` / `Ctrl+Shift+S` |
+| Save | `Ctrl+S` |
+| Save as | `Ctrl+Shift+S` |
 | Export | `Ctrl+E` |
-| Simple / Director Mode | `Ctrl+1` / `Ctrl+2` |
-| Toggle inspector | `Ctrl+I` |
-| Director Command | `Ctrl+K` |
-| Play / pause | `Space` |
-| Previous / next shot | `←` / `→` |
-| Back / forward 5 seconds | `Shift+←` / `Shift+→` |
-| Approve the shot | `A` |
-| Re-render the shot | `R` |
-| Focus mode / leave | `F` / `Esc` |
-| Show shortcuts | `?` |
+| Simple mode | `Ctrl+1` |
+| Director Mode | `Ctrl+2` |
+| Settings | `Ctrl+,` |

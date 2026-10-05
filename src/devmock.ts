@@ -20,9 +20,21 @@ export async function installMock() {
   ];
   const project = { title: "Exit Plan", state: "analyzed", song: "song.wav", aspect_ratio: "2.39:1", artist: "Uncle Sege", look: { style: "feature-3d", notes: "Match the character sheet exactly." }, lyrics: "lyrics.txt", script: "script.pdf",
     references: { cast: { Sege: "assets/refs/character_sege.png", Amara: "assets/refs/character_amara.png" } } };
+  const shots = (production.scenes as { number: number; shots: { id: string; start: number; end: number; framing?: string; description?: string; performers?: string[] }[] }[])
+    .flatMap((sc) => sc.shots.map((sh) => ({ id: sh.id, scene: sc.number, start: sh.start, end: sh.end, framing: sh.framing, beat: sh.description ?? "", performers: sh.performers ?? [],
+      status: "planned", locked: false, approved: null, thumb_src: null, thumb_source: "placeholder", preview: null, keyframe: null, versions: [], references: [] })));
+  const board = { plan: "production", shots, library: { items: [], assign: { project: [], scenes: {}, shots: {} } } };
   mockWindows("main");
-  mockIPC((cmd) => {
+  mockIPC((cmd, args) => {
+    const a = (args ?? {}) as { action?: string; data?: Record<string, unknown> };
     switch (cmd) {
+      case "library": return a.action === "storyboard" ? board : a.action === "pending_keyframes" ? {} : a.action === "thumbs" ? {} : null;
+      case "overlays": return a.action === "list" ? [
+        { id: "o1", text: "EXIT PLAN", x: 0.5, y: 0.5, width: 0.5, start: 0, end: 6, anim: "zoom_in", color: "#ffffff" },
+        { id: "o2", kind: "shape", shape: "line", x: 0.5, y: 0.6, width: 0.4, height: 0.006, color: "#ffd166", start: 1, end: 6, anim: "wipe" }] : null;
+      case "supervisor": case "frames": case "media": return a.action === "list" ? [] : null;
+      case "layer_kit": return { styles: [], templates: [] };
+      case "backups": return [];
       case "list_projects": return [{ dir: "mock", title: "Exit Plan", state: "analyzed", modified: Date.now() / 1000, song: "song.wav" }];
       case "load_project": return noScript
         ? { dir: "mock", project: { ...project, look: { style: "auto" } }, song_path: url("song.wav"), song_map, production: null, directed: null, jobs: [], concepts }
