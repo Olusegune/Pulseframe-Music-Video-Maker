@@ -53,6 +53,7 @@ export const SHOTS = {
   show: { steps: home("New show"), alt: "New show" },
   makesong: { steps: home("Make a song"), alt: "Make a song" },
   docs: { steps: home("Documentation"), alt: "The in-app documentation" },
+  shotacting: { steps: `${openStudio} ${pickShot("01-04")} ${tab("Shot")} ${scrollTo(".perf-dance-label")}`, clip: "section.panel:has(.perf-dance-label)", alt: "A shot's Acting panel: acting style, and dance direction for this shot" },
   tour: { steps: `${wait(2500)} { const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent === "Exit Plan"); if (!el) throw new Error("sample project not found"); el.click(); } ${wait(3500)}`, alt: "The welcome card on the first visit to the Studio" },
   palette: { steps: `${openStudio} window.dispatchEvent(new KeyboardEvent("keydown", { key: "P", ctrlKey: true, shiftKey: true })); ${wait(500)} { const i = document.querySelector(".palette input"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, "lay"); i.dispatchEvent(new Event("input", { bubbles: true })); } ${wait(500)}`, alt: "The command palette (Ctrl+Shift+P), searching for an action" },
   layers: { steps: `${openStudio} ${click("button", "Layers")}`, alt: "The Layers panel with a text layer and a line" },

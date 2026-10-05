@@ -70,6 +70,8 @@ export async function installMock() {
         { id: "o2", kind: "shape", shape: "line", x: 0.5, y: 0.6, width: 0.4, height: 0.006, color: "#ffd166", start: 1, end: 6, anim: "wipe" }] : null;
       case "supervisor": case "frames": case "media": return a.action === "list" ? [] : null;
       case "shot_sound": return soundCall(a);
+      case "performance": return { profiles: [{ id: "natural", label: "Natural", blurb: "Truthful, everyday acting. Small motivated gestures; the default." },
+        { id: "expressive", label: "Expressive", blurb: "Open and readable. Clear faces and gestures, still grounded." }], default: "natural", scenes: {}, characters: {}, shots: {}, set: false, dance: {} };
       case "layer_kit": return { styles: [], templates: [] };
       case "backups": return [];
       case "list_projects": return [{ dir: "mock", title: "Exit Plan", state: "analyzed", modified: Date.now() / 1000, song: "song.wav" }];
