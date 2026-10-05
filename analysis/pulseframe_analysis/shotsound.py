@@ -67,9 +67,22 @@ def _ffmpeg() -> str:
     return ffmpeg()
 
 
+def _num(v, default, lo: float, hi: float):
+    """A number from a file that anyone could have edited (or a package could carry): finite and inside lo..hi, else the default."""
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return default
+    return default if x != x or x in (float("inf"), float("-inf")) else min(hi, max(lo, x))
+
+
 def load(d: str) -> dict:
-    s = _read(os.path.join(d, SOUND), {}) or {}
-    return {"shots": s.get("shots") or {}, "probe": s.get("probe") or {}}
+    """The saved settings, with anything of the wrong shape dropped: this file travels with a project, so it is not trusted."""
+    s = _read(os.path.join(d, SOUND), {})
+    s = s if isinstance(s, dict) else {}
+    shots = {str(k): v for k, v in (s.get("shots") if isinstance(s.get("shots"), dict) else {}).items() if isinstance(v, dict)}
+    probe = {str(k): v for k, v in (s.get("probe") if isinstance(s.get("probe"), dict) else {}).items() if isinstance(v, dict)}
+    return {"shots": shots, "probe": probe}
 
 
 def save(d: str, s: dict) -> None:
@@ -131,8 +144,8 @@ def probe(d: str, take: dict, s: dict | None = None) -> dict:
     s = s if s is not None else load(d)
     key = take_key(d, take)
     hit = s["probe"].get(key)
-    if hit:
-        return hit
+    if hit and isinstance(hit.get("has_audio"), bool):
+        return {"has_audio": hit["has_audio"], "rms": _num(hit.get("rms"), 0.0, 0.0, 10.0), "seconds": _num(hit.get("seconds"), 0.0, 0.0, 1e6)}
     x = decode(os.path.join(d, take["output"]), 1)
     rms = _rms(x)
     res = {"has_audio": bool(len(x)) and rms >= SILENT_RMS, "rms": round(rms, 5), "seconds": round(len(x) / RATE, 2)}
@@ -158,15 +171,34 @@ def _entry(d: str, s: dict, shot_id: str, take: dict | None) -> dict:
 
 def _layer(e: dict, layer: str, native: bool) -> dict:
     out = _default(layer, native)
-    out.update({k: v for k, v in (e.get("layers", {}).get(layer) or {}).items() if k in out})
+    saved = (e.get("layers") if isinstance(e.get("layers"), dict) else {}).get(layer)
+    if isinstance(saved, dict):
+        if "on" in saved:
+            out["on"] = saved["on"] is True
+        if "removed" in saved:
+            out["removed"] = saved["removed"] is True
+        if "gain" in saved:
+            out["gain"] = None if saved["gain"] is None and layer == "song" else _num(saved["gain"], out["gain"], 0.0, 2.0)
     return out
 
 
 def _split_files(d: str, e: dict) -> dict | None:
+    """The separated sounds of this shot's take, only if both are files inside this project's own sound cache (a project from elsewhere cannot point at other files)."""
     sp = e.get("split")
-    if sp and all(os.path.exists(os.path.join(d, sp.get(k, ""))) for k in ("voice", "other")):
-        return sp
-    return None
+    if not isinstance(sp, dict):
+        return None
+    base = os.path.realpath(os.path.join(d, "cache", "sound"))
+    for k in ("voice", "other"):
+        rel = sp.get(k)
+        if not isinstance(rel, str) or not rel:
+            return None
+        p = os.path.realpath(os.path.join(d, rel))
+        try:
+            if os.path.commonpath([base, p]) != base or p == base or not os.path.isfile(p):
+                return None
+        except ValueError:                      # another drive
+            return None
+    return {"voice": sp["voice"], "other": sp["other"]}
 
 
 def _native(d: str) -> bool:

@@ -37,8 +37,8 @@ def level(x, t0, t1, freq):
     return float(spec[max(0, k - 2): k + 3].max())
 
 
-@pytest.fixture
-def film(tmp_path):
+def make_film(tmp_path):
+    """Two 2 s shots on a 4 s, 220 Hz song: shot 1's take has a 1000 Hz sound, shot 2's has none. Shared by the other sound test files."""
     d = tmp_path / "film"
     (d / "generations").mkdir(parents=True)
     shots = [{"id": "S01-01", "scene": 1, "number": 1, "start": 0.0, "end": 2.0, "beats": ["a"], "performers": []},
@@ -53,6 +53,11 @@ def film(tmp_path):
              "provider": "fal", "model": "test/talker"} for i in (1, 2)]
     json.dump({"jobs": jobs}, open(d / "jobs.json", "w"))
     return str(d)
+
+
+@pytest.fixture
+def film(tmp_path):
+    return make_film(tmp_path)
 
 
 def exported(d, window=None):

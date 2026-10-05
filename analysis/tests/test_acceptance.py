@@ -165,3 +165,82 @@ def test_ACC07_when_something_cannot_be_done_I_am_told_in_plain_words_not_given_
     assert mod.main([a.replace("{d}", d) for a in args]) == 1
     msg = json.loads(capsys.readouterr().out.splitlines()[-1])["message"]
     assert msg and "Traceback" not in msg and "Error:" not in msg and "KeyError" not in msg and msg[0].isupper()
+
+
+# ---------------------------------------------------------------- the sound of a shot, layers, and loudness (REQ-13 to REQ-16)
+
+def test_ACC13_I_can_keep_trim_or_drop_the_sound_a_video_model_made_without_paying_to_render_again(tmp_path, monkeypatch):
+    """As a director I hear a take whose sound I like in one shot and not in another. I keep it for one, split it and keep only the voices, then drop it, and change my mind:
+    the film follows every time, no new render is queued, and the take file is exactly what the model returned."""
+    import hashlib
+    from pulseframe_analysis import shotsound as SS
+    from tests.test_shotsound import fake_demucs, level, make_film
+    fake_demucs(monkeypatch)
+    d = make_film(tmp_path)
+    jobs_file, take_file = os.path.join(d, "jobs.json"), os.path.join(d, "generations", "t1.mp4")
+    before = (open(jobs_file, "rb").read(), hashlib.sha1(open(take_file, "rb").read()).hexdigest())
+    film = lambda: SS.decode(E.build(d, "square")["path"], 1)[:, 0]
+    assert level(film(), 0.3, 1.7, 1000) < 0.02                                          # by default the film is the song
+    SS.set_layer(d, "S01-01", "all", on=True)
+    assert level(film(), 0.3, 1.7, 1000) > 0.1                                           # kept for shot 1
+    SS.split(d, "S01-01")
+    SS.delete_layer(d, "S01-01", "other")
+    x = film()
+    assert level(x, 0.3, 1.7, 500) > 0.05 and level(x, 0.3, 1.7, 2000) < 0.02            # only the voices
+    SS.delete_layer(d, "S01-01", "voice")
+    assert level(film(), 0.3, 1.7, 500) < 0.02                                           # all of it gone
+    SS.restore_layer(d, "S01-01", "voice")
+    assert level(film(), 0.3, 1.7, 500) > 0.05                                           # and back
+    assert (open(jobs_file, "rb").read(), hashlib.sha1(open(take_file, "rb").read()).hexdigest()) == before     # nothing was rendered, nothing was changed
+
+
+def test_ACC14_my_song_is_never_changed_unless_i_choose_to_change_it(tmp_path):
+    """As a musician I do not want PULSEFRAME to touch my song's level behind my back: untouched, the film plays my song as it is; after I change a shot and go back, it is the same again."""
+    from pulseframe_analysis import shotsound as SS
+    from tests.test_shotsound import make_film
+    d = make_film(tmp_path)
+    ch = lambda: SS.decode(E.build(d, "square")["path"], 2)
+    untouched = ch()
+    assert SS.mix_track(d, [{"shot": "S01-01", "start": 0.0, "end": 2.0, "take": SS.take_for(d, "S01-01")}], 4.0, os.path.join(d, "song.wav"), os.path.join(d, "m.wav")) is None
+    SS.set_layer(d, "S01-01", "all", on=True)
+    SS.set_layer(d, "S01-01", "song", on=False)
+    changed = ch()
+    SS.reset(d, "S01-01")
+    back = ch()
+    rms = lambda x, a, b: float((x[int(a * 44100):int(b * 44100)] ** 2).mean() ** 0.5)
+    assert abs(20 * __import__("math").log10(rms(back, 2.3, 3.7) / rms(untouched, 2.3, 3.7))) < 0.3          # the song under shot 2 is as it was
+    assert abs(20 * __import__("math").log10(rms(back, 0.3, 1.7) / rms(untouched, 0.3, 1.7))) < 0.3          # and under shot 1, once I went back
+    assert rms(changed, 0.3, 1.7) != pytest.approx(rms(untouched, 0.3, 1.7), rel=0.2)                          # while it was changed, it really was different
+
+
+def test_ACC15_i_can_take_back_a_change_to_my_layers(tmp_path):
+    """As an editor I add a title, rewrite it, then delete it by mistake. Undo brings back each step in turn, and redo goes forward again."""
+    d = tmp_path / "p"
+    d.mkdir()
+    (d / "project.json").write_text(json.dumps({"title": "T"}))
+    (d / "songmap.json").write_text(json.dumps({"duration": 30.0, "sections": []}))
+    d = str(d)
+    o = O.add(d, {"text": "FIRST", "start": 1, "end": 5})[-1]
+    O.update(d, o["id"], {"text": "SECOND"})
+    O.remove(d, o["id"])
+    texts = lambda: [x.get("text") for x in O.load(d)]
+    assert texts() == []
+    O.undo(d)
+    assert texts() == ["SECOND"]
+    O.undo(d)
+    assert texts() == ["FIRST"]
+    O.redo(d)
+    assert texts() == ["SECOND"]
+
+
+def test_ACC16_i_am_told_how_loud_my_film_is_and_never_given_a_made_up_number(tmp_path):
+    """As someone about to publish I want the film's loudness. A film with sound gets a real reading; one with none gets no number at all, not a zero."""
+    from pulseframe_analysis import shotsound as SS
+    from tests.test_shotsound import make_film, tone
+    d = make_film(tmp_path)
+    r = E.build(d, "square")["loudness"]
+    assert r and -22 < r["lufs"] < -10 and r["true_peak_db"] is not None                  # a 0.3 sine: about -13.5 dB RMS
+    import numpy as np
+    import soundfile as sf
+    sf.write(os.path.join(d, "song.wav"), np.zeros(44100 * 4, dtype=np.float32), 44100)
+    assert E.build(d, "square")["loudness"] is None

@@ -83,7 +83,10 @@ def _history_path(d: str) -> str:
 
 def _history(d: str) -> dict:
     h = _read(_history_path(d), {}) or {}
-    return {"undo": [x for x in h.get("undo", []) if isinstance(x, list)], "redo": [x for x in h.get("redo", []) if isinstance(x, list)]}
+    ok = lambda x: isinstance(x, list) and all(isinstance(o, dict) for o in x)      # a snapshot is a list of layers; anything else in the file is ignored
+    h = h if isinstance(h, dict) else {}
+    return {"undo": [x for x in h.get("undo", []) if ok(x)] if isinstance(h.get("undo"), list) else [],
+            "redo": [x for x in h.get("redo", []) if ok(x)] if isinstance(h.get("redo"), list) else []}
 
 
 def _save(d: str, items: list[dict], track: bool = True) -> None:
