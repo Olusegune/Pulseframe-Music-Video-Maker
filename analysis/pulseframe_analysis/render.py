@@ -611,6 +611,20 @@ def _intensity_words(n) -> str:
     return next(w for lim, w in INTENSITY if n < lim)
 
 
+def _locked_names(locked_design: str | None) -> set[str]:
+    """The names in a 'Locked design, keep exactly: Name: rules | Other: rules.' block, lower case. Those are described in full there."""
+    return {m.strip().lower() for m in re.findall(r"(?:keep exactly:\s*|\|\s*)([^:|]+?):", locked_design or "")}
+
+
+def _ref_label(label: str, locked_design: str | None) -> str:
+    """A reference's label without its notes when those notes are the same locks the Locked design block already states in full (the notes were cut at 120 characters,
+    which is why a lock could end mid-word in the References line)."""
+    head, sep, _notes = label.partition(" — ")
+    if sep and any(n and n in head.lower() for n in _locked_names(locked_design)):
+        return head
+    return label
+
+
 def default_play(n) -> str:
     """The closing note on how to play a shot when no acting style was chosen. It follows the shot's intensity, so it never contradicts it:
     a shot directed at 'heightened' must not be told 'no exaggerated poses'."""
@@ -790,8 +804,8 @@ def bible_text(text) -> str:
 
 def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, man: dict,
                     refs: list[dict], overrides: dict | None = None, fix_notes: list[str] | None = None,
-                    sung: dict | None = None, native: dict | None = None, said: dict | None = None) -> dict:
-    """Shot Contract -> this model's request.
+                    sung: dict | None = None, native: dict | None = None, said: dict | None = None, trace: list | None = None) -> dict:
+    """Shot Contract -> this model's request. `trace`, if given, is filled with every block of the prompt ({priority, text, kept}) for the prompt budget view.
 
     refs: reference images already uploaded [{'label', 'url'}]. sung: optional lip-sync audio
     {'url', 'lyrics', 'performer'} for shots where a character sings. native: the lines the model itself speaks in this
@@ -818,9 +832,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if shot.get("performers"):
         # Name AND describe them: with partial faces (hands, profiles, fragments) the name alone lets models drift.
         who = []
+        locked_names = _locked_names(shot.get("locked_design"))
         for n in shot["performers"]:
             look_ = (_character(plan, n).get("appearance") or "").split(". ")
-            who.append(f"{n} ({'. '.join(look_[:2]).rstrip('.')})" if look_[0] else n)
+            who.append(f"{n} ({'. '.join(look_[:2]).rstrip('.')})" if look_[0] and n.lower() not in locked_names else n)
         blocks.append((9, "Characters: " + "; ".join(who) + "."))
     from .performance import direction as perf_direction
     perf = perf_direction(project, shot, video="duration" in roles)
@@ -870,8 +885,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((7, "Motion references: " + "; ".join(r["label"] for r in motion_refs) + "."))
     if image_refs:
         ordinal = ["first", "second", "third", "fourth", "fifth", "sixth"]
-        tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {r['label']}" if man.get("ref_syntax")
-                else f"the {ordinal[min(i, 5)]} reference image is the {r['label']}" for i, r in enumerate(image_refs)]
+        tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {_ref_label(r['label'], shot.get('locked_design'))}" if man.get("ref_syntax")
+                else f"the {ordinal[min(i, 5)]} reference image is the {_ref_label(r['label'], shot.get('locked_design'))}" for i, r in enumerate(image_refs)]
         blocks.append((9, "References: " + "; ".join(tags) + ". Match the characters' faces, hair and wardrobe exactly."))
 
     lip = bool(sung and "ref_audio" in roles and project.get("lip_sync", "auto") != "off")
@@ -922,6 +937,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     while limit and len(text().encode("utf-8")) > limit and drop_order:
         keep.discard(drop_order.pop(0))
     final = text()
+    if trace is not None:
+        trace[:] = [{"priority": blocks[i][0], "text": blocks[i][1], "kept": i in keep} for i in range(len(blocks))]
     while limit and len(final.encode("utf-8")) > limit:
         final = final[:-50]
     payload[roles.get("prompt", "prompt")] = final
@@ -2519,13 +2536,14 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
                         "path": end[len(PROJECT_MEDIA):]}]
     sung, said = _voice(d, shot, plan, man, None, bool(kf)) if kind == "video" else (None, None)
     native = native_for(d, shot, man) if kind == "video" else None
-    payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native, said), refs)
+    prompt_blocks: list = []
+    payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native, said, trace=prompt_blocks), refs)
     payload = exclusive_inputs(provider, man["model"], payload, man)
     blocked = native_problem(d, shot, man) if kind == "video" else None
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
-            "lip_sync": bool(sung), "singing": singing(d, shot, plan)}
+            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "prompt_blocks": prompt_blocks}
 
 
 def main(argv: list[str]) -> int:

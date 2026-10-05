@@ -8,6 +8,7 @@ import { needsAttention } from "./Review";
 import { MediaInput, mediaKind } from "./Media";
 import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
 import { FormatRow } from "./FormatRow";
+import { PromptBudget } from "./PromptBudget";
 import { saveFrame, sentShape } from "./frame";
 
 const ERROR_LABEL: Record<string, string> = {
@@ -76,6 +77,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [problems, setProblems] = useState<string[]>([]);
   const [sentRefs, setSentRefs] = useState<{ label: string; media: string }[]>([]);
   const [droppedRefs, setDroppedRefs] = useState<string[]>([]);
+  const [blocks, setBlocks] = useState<{ priority: number; text: string; kept: boolean }[] | null>(null);   // the prompt, block by block (for the budget bar)
   // the provider you have selected, else the one that made the take, else whichever of fal / Kie has a key
   const lipProvider = (["fal", "kie"] as const).find((p) => p === provider && keys[p]) ?? (["fal", "kie"] as const).find((p) => p === lipFor?.provider && keys[p])
     ?? (keys.fal ? "fal" : "kie");
@@ -103,7 +105,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
       .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
-        setSentRefs(r.references ?? []); setDroppedRefs(r.dropped_references ?? []); })
+        setSentRefs(r.references ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
     return () => { live = false; };
@@ -132,6 +134,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
       {singing && <div className="note"><I.Note size={14} /> {lipSync ? `Lip-sync: ${singing.performer} sings “${singing.lyrics.join(" / ")}” to the song slice under this shot.`
         : `${singing.performer} sings here, but this model can't take reference audio, so lip-sync is off.`}</div>}
+
+      <PromptBudget blocks={blocks} />
 
       <div className="set-card">
         <div className="set-title"><I.Sliders size={14} /> Settings</div>
