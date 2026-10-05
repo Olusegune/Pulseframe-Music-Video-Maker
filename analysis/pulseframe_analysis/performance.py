@@ -65,6 +65,31 @@ PROFILES = {
 }
 DEFAULT = "natural"
 
+# What a face and body do when they feel something, so the small motion between actions belongs to the moment and is not the same for every shot of a style.
+EMOTION_MICRO = [
+    (r"embarrass|sheepish|shy|bashful|awkward|flustered", "eyes drop and flick away, a small swallow, lips press into a tight smile, a hand drifts to the face or collar"),
+    (r"anger|angry|furious|rage|irritat|annoy|indignan", "jaw tightens, nostrils flare, breath short and held, a stillness before the move"),
+    (r"sad|grief|sorrow|heartbr|mourn|loss|tearful", "eyes glisten, a slow heavy blink, the lower lip trembles, shoulders sink on the breath"),
+    (r"joy|happy|delight|glee|elat|cheer|laugh", "cheeks lift and eyes crinkle, quick light breaths, small bounces of weight, the head tips back a little"),
+    (r"fear|afraid|anxious|nervous|worr|dread|panic", "eyes widen and dart, breath shallow and quick, fingers fidget, a swallow"),
+    (r"proud|dignity|dignified|stern|authorit|command|regal", "chin lifts, a slow measured blink, a steady gaze, shoulders squared, stillness that holds the room"),
+    (r"surpris|shock|realiz|realis|startl|astonish|stunned", "eyes widen and brows jump, a sharp small inhale, a beat of stillness before the reaction"),
+    (r"love|tender|warm|affection|fond|gentle|maternal", "soft eyes, a slow easy breath, the head tilts, a small smile that arrives late"),
+    (r"contempt|disdain|scorn|smug|sceptic|skeptic|doubt|suspic", "one brow lifts, a lip corner tightens, a slow look away and back"),
+    (r"tired|weary|exhaust|bored|resign", "heavy blinks, slow breath, weight sinks into one hip, movements a little late"),
+    (r"determin|resolve|focus|intent|purpose", "eyes fixed on the task, a steady breath, small precise movements, the jaw set"),
+]
+
+
+def micro_for(emotion: str) -> str:
+    """The behaviours that belong to a feeling ("embarrassed realization" -> eyes dropping, a swallow, a tight smile), or '' when the feeling is not one this knows."""
+    import re
+    found = []
+    for pat, text in EMOTION_MICRO:
+        if re.search(pat, str(emotion or ""), re.I) and text not in found:
+            found.append(text)
+    return "; ".join(found[:2])
+
 
 def _read(path, default=None):
     try:
@@ -113,7 +138,8 @@ def direction(project: dict, shot: dict, video: bool) -> dict | None:
         if isinstance(lvl, (int, float)) and prof["scale"] != 1.0:
             adj = max(1, min(10, round(lvl * prof["scale"])))
             out["play"] += f" Intensity: about {adj}/10 ({prof['label'].lower()} performance)."
-        out["extra"] = prof["micro"] if video else prof["still"]
+        feel = micro_for(" ".join(str(shot.get(k) or "") for k in ("emotion", "expression")))
+        out["extra"] = (prof["micro"] + (f" For this feeling: {feel}." if feel else "")) if video else prof["still"]
     return out
 
 

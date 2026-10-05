@@ -78,6 +78,8 @@ You direct one scene at a time from a writer's script. The writer is the creativ
   and the character bible (appearance, acting notes). Performance means acting, not dancing.
 - visual_prompt describes what the frame shows (characters by name and look, wardrobe, setting,
   light, action), so a video model can render it. Keep the stated visual style.
+- If emotional_arcs are given, each shot's emotion and performance_intensity follow where its people are in their arc for the song section the shot sits in; do not
+  reset a character's feeling from shot to shot.
 - {CAMERA}"""
 from .camera import director_vocabulary_text  # noqa: E402  (the same named choices the shot's camera picker offers)
 SYSTEM = SYSTEM.replace("{CAMERA}", director_vocabulary_text())
@@ -122,9 +124,21 @@ def _client():
 SHOT_DEFAULTS = {"source_shots": [], "beats": [], "framing": "", "camera_moves": [], "performers": [], "lyrics": [], "sync_accents": [], "flags": []}
 
 
-def scene_brief(plan: dict, scene: dict, song_map: dict) -> str:
+def arcs_of(project_dir: str) -> dict:
+    """The characters' emotional arcs ({name: [{section, emotion, intensity, note}]}) as the Director should see them, or {} (never an error: an arc only helps)."""
+    try:
+        from . import acting
+        return {n: acting.clean_arc(v.get("points"), [s["name"] for s in acting.sections(project_dir)]) for n, v in acting.load(project_dir)["arc"].items()}
+    except Exception:
+        return {}
+
+
+def scene_brief(plan: dict, scene: dict, song_map: dict, arcs: dict | None = None) -> str:
     lyric_idx = scene.get("sung_lines", [])
+    here = {p for sh in scene["shots"] for p in sh.get("performers") or []} | set(scene.get("characters") or [])
+    arcs = {n: pts for n, pts in (arcs or {}).items() if pts and n in here}
     return json.dumps({
+        **({"emotional_arcs": arcs} if arcs else {}),
         "project": plan["meta"],
         "characters": plan["characters"],
         "scene": {k: scene[k] for k in ("number", "heading", "fields", "notes", "characters", "start", "end")},
@@ -139,11 +153,11 @@ def scene_brief(plan: dict, scene: dict, song_map: dict) -> str:
     }, ensure_ascii=False)
 
 
-def direct_scene(client, model: str, plan: dict, scene: dict, song_map: dict) -> dict:
+def direct_scene(client, model: str, plan: dict, scene: dict, song_map: dict, arcs: dict | None = None) -> dict:
     resp = client.responses.create(
         model=model,
         input=[{"role": "system", "content": SYSTEM},
-               {"role": "user", "content": scene_brief(plan, scene, song_map)}],
+               {"role": "user", "content": scene_brief(plan, scene, song_map, arcs)}],
         text={"format": {"type": "json_schema", "name": "directed_scene", "schema": SCENE_SCHEMA, "strict": True}},
     )
     return json.loads(resp.output_text)
@@ -241,6 +255,7 @@ def main(argv: list[str]) -> int:
     want = {int(x) for x in a.scenes.split(",")} if a.scenes else None
     client = _client()
     a.model = resolve_model(client, a.model)
+    arcs = arcs_of(os.path.dirname(os.path.abspath(a.plan)))
     out = {"schema_version": 1, "model": a.model, "meta": plan["meta"], "characters": plan["characters"],
            "scenes": []}
     for scene in plan["scenes"]:
@@ -249,7 +264,7 @@ def main(argv: list[str]) -> int:
         print(json.dumps({"event": "progress", "stage": f"directing scene {scene['number']} of {len(plan['scenes'])}"}),
               flush=True)
         try:
-            directed = direct_scene(client, a.model, plan, scene, song_map)
+            directed = direct_scene(client, a.model, plan, scene, song_map, arcs)
         except Exception as e:  # surface a readable reason to the app instead of a traceback
             print(json.dumps({"event": "error", "message": f"Scene {scene['number']}: {openai_error(e)}"}), flush=True)
             return 1

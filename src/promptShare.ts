@@ -10,7 +10,7 @@ export const GROUPS: { id: BudgetGroup; label: string; what: string }[] = [
   { id: "rules", label: "Standing rules", what: "no text on screen, no lip-sync for others" },
 ];
 
-const ACTING = /^(Emotion:|Performance|Face:|Body and blocking:|Choreography|Dance direction|Movement style|Movement direction|Keep people alive|Near-stillness|Lively micro-motion|Charged stillness|Constant rhythmic life|Play it|Underplay|Commit fully|Let the feeling|Heighten|Spoken dialogue|Emotional arc|Gestures|Relaxed)/;
+const ACTING = /^(Emotion:|Performance|Face:|Body and blocking:|Choreography|Dance direction|Movement style|Movement direction|Keep people alive|Near-stillness|Lively micro-motion|Charged stillness|Constant rhythmic life|Play it|Underplay|Commit fully|Let the feeling|Heighten|Spoken dialogue|Emotional arc|Signature gestures|Opening moment|Relaxed)/;
 const SPEECH = /\b(says|voices these words|sings|speaks|calls)\b[^"]*"/;
 const LOCKS = /^(Characters:|Locked design|Continuity for this shot|References:|Blocking \(|Always:|Never show:|Motion references:)/;
 const CAMERA = /^(Camera:|Focus:|Setting:|Lighting:|Wardrobe:)/;

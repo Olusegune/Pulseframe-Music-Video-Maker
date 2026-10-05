@@ -844,6 +844,14 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((8, acting))
     if perf and perf.get("extra"):   # micro-animation for video; the matching expression for a still
         blocks.append((7, perf["extra"]))
+    if "duration" in roles and shot.get("acting_beats"):        # the performance as timed moments: the most specific acting direction there is
+        blocks.append((9, shot["acting_beats"]))
+    elif "duration" not in roles and shot.get("acting_beats_pose"):
+        blocks.append((8, shot["acting_beats_pose"]))
+    if shot.get("arc_text"):
+        blocks.append((7, shot["arc_text"]))
+    if "duration" in roles and shot.get("business_text"):
+        blocks.append((6, shot["business_text"]))
     # choreography: the starting pose for stills (keyframes), the motion for video
     move = shot.get("choreo_pose") if "duration" not in roles else shot.get("choreography")
     if move:
@@ -2025,6 +2033,14 @@ def _with_movement(d: str, shot: dict) -> dict:
         c = direction(d, shot)
         if c:
             extra["continuity"] = c
+    except Exception:
+        pass
+    try:   # timed performance beats, where this person is in their arc, their signature gestures (acting.py)
+        from . import acting
+        for key, text in (("acting_beats", acting.beats_text(d, shot, "video")), ("acting_beats_pose", acting.beats_text(d, shot, "image")),
+                          ("arc_text", acting.arc_text(d, shot)), ("business_text", acting.business_text(d, shot))):
+            if text:
+                extra[key] = text
     except Exception:
         pass
     return {**shot, **extra} if extra else shot
