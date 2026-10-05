@@ -10,7 +10,7 @@ export const needsAttention = (j?: Job) =>
 
 const KIND: Record<string, string> = {
   character: "Character", wardrobe: "Wardrobe", environment: "Setting", look: "Look", action: "Action",
-  artifact: "Artifact", text: "On-screen text", framing: "Framing", technical: "Technical",
+  artifact: "Artifact", text: "On-screen text", framing: "Framing", performance: "Acting", technical: "Technical",
 };
 
 /** Where a fix is rendered. "same" = the flagged take's own model. */
