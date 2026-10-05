@@ -1,3 +1,4 @@
+import { listPrice } from "./price";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type EngineEvent } from "./api";
 import * as I from "./icons";
@@ -184,7 +185,7 @@ function ModelPicker({ dir, route, onChanged }: { dir: string; route: RouteStatu
           return (
             <button key={r.provider + r.model} className={`mp-row ${on ? "on" : ""}`} onClick={() => pin(kind, r)} title={r.model}>
               <span className="mp-name">{r.label} <span className="dim">· {r.provider}</span></span>
-              <span className="mp-price">{r.price_usd != null ? `$${r.price_usd.toFixed(r.price_usd < 0.1 ? 3 : 2)}` : "price after first render"}</span>
+              <span className="mp-price">{kind === "video" ? listPrice(r.price_usd) : r.price_usd != null ? `$${r.price_usd.toFixed(r.price_usd < 0.1 ? 3 : 2)}` : "price after first render"}</span>
               <span className={`mp-tag ${r.verified ? "ok" : ""}`}>{r.verified ? "proven" : "untested"}</span>
             </button>);
         })}</div>

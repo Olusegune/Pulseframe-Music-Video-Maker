@@ -23,7 +23,9 @@ export async function installMock() {
   const shots = (production.scenes as { number: number; shots: { id: string; start: number; end: number; framing?: string; description?: string; performers?: string[] }[] }[])
     .flatMap((sc) => sc.shots.map((sh) => ({ id: sh.id, scene: sc.number, start: sh.start, end: sh.end, framing: sh.framing, beat: sh.description ?? "", performers: sh.performers ?? [],
       status: "planned", locked: false, approved: null, thumb_src: null, thumb_source: "placeholder", preview: null, keyframe: null, versions: [], references: [] })));
-  const board = { plan: "production", shots, library: { items: [], assign: { project: [], scenes: {}, shots: {} } } };
+  const withKf = shots.map((sh) => sh.id === "S01-04" ? { ...sh, keyframe: "assets/kf.png", status: "ready", approved: "j4",
+    versions: [{ id: "j4", n: 1, state: "ready", provider: "fal", model: preview.manifest.model, output: "x.mp4", kind: "video", created: now, approved: true, media_kind: "video" }] } : sh);
+  const board = { plan: "production", shots: withKf, library: { items: [], assign: { project: [], scenes: {}, shots: {} } } };
   // Sound layers (Takes panel): kept in memory so ticking, volume, delete, restore and split can be tried in the preview
   const sound: Record<string, { split: boolean; layers: Record<string, { on: boolean; gain: number | null; removed: boolean }> }> = {};
   const soundOf = (shot: string) => {
@@ -70,6 +72,9 @@ export async function installMock() {
         { id: "o2", kind: "shape", shape: "line", x: 0.5, y: 0.6, width: 0.4, height: 0.006, color: "#ffd166", start: 1, end: 6, anim: "wipe" }] : null;
       case "supervisor": case "frames": case "media": return a.action === "list" ? [] : null;
       case "shot_sound": return soundCall(a);
+      case "routing": return a.action === "models" ? { video: [
+        { label: "Kling", provider: "fal", model: "kling", price_usd: 0.7, verified: true }, { label: "Veo 3.1", provider: "fal", model: "veo", price_usd: 0.75, verified: true },
+        { label: "Seedance 2", provider: "kie", model: "bytedance/seedance-2", price_usd: 0.82, verified: true }, { label: "MiniMax Hailuo 2.3", provider: "fal", model: "hailuo", price_usd: null, verified: true }] } : null;
       case "layer_kit": return { styles: [], templates: [] };
       case "backups": return [];
       case "list_projects": return [{ dir: "mock", title: "Exit Plan", state: "analyzed", modified: Date.now() / 1000, song: "song.wav" }];
@@ -92,7 +97,13 @@ export async function installMock() {
       case "set_project_settings": return null;
       case "import_reference": return { ref: "project:assets/refs/sege-closeup.png", kind: "image", name: "sege-closeup.png", path: "" };
       case "save_project": return { saved: Date.now() / 1000 };
-      case "render_estimate": return { provider: "fal", model: preview.manifest.model, shots: 68, usd: 108.12, usd_known: 108.12, unknown: 0, basis: "≈113k tokens × $0.014/1,000 tokens" };
+      case "render_estimate": {
+        const m = (args as { model?: string } | undefined)?.model ?? "";
+        if (m === "kling") return { provider: "fal", model: m, shots: 1, usd: 0.56, usd_known: 0.56, unknown: 0, basis: "4 s (the shortest this model makes) × $0.14/s" };
+        if (m.includes("seedance")) return { provider: "kie", model: m, shots: 1, usd: null, usd_known: 0, unknown: 1, kie_credits_est: 99, kie_usd_est: 0.49, basis: "≈99 credits per shot (what seedance-2 cost before)" };
+      }
+      // falls through to the project-wide estimate
+      return { provider: "fal", model: preview.manifest.model, shots: 68, usd: 108.12, usd_known: 108.12, unknown: 0, basis: "≈113k tokens × $0.014/1,000 tokens" };
       case "export_project": return new Promise((r) => setTimeout(() => r({ loudness: { lufs: -14.6, range_lu: 6.2, true_peak_db: -1.3 }, path: "C:\Users\you\Documents\PULSEFRAME\Exit Plan.pulseframe\exports\Exit Plan - Cinema (draft).mp4", preset: "Cinema 2.39:1", width: 1920, height: 804, fps: 24, duration: 191.44, shots: 70, rendered: 2, draft: true }), 800));
       case "plugin:event|listen": return 1;
       default: return null;

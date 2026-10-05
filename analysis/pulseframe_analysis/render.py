@@ -2404,7 +2404,9 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
         seen = [float(j["cost"]) for j in Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
         per = sorted(seen)[len(seen) // 2] if seen else kie_cost_memory().get(man["model"])
         if per:
+            from .budget import KIE_USD_PER_CREDIT
             out["kie_credits_est"] = round(per * len(shot_ids))
+            out["kie_usd_est"] = round(per * len(shot_ids) * KIE_USD_PER_CREDIT, 2)       # a rough dollar figure, so Kie and fal can be compared
             out["basis"] = f"≈{round(per)} credits per shot (what {man['model'].split('/')[-1]} cost before)"
     if provider == "kie" and os.environ.get("KIE_KEY"):
         try:
