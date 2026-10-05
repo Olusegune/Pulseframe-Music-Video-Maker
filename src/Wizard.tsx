@@ -165,7 +165,9 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
           {stage === "music" && dir && canNext && <button className="btn ghost wiz-skip" onClick={() => go("review", "done")}
                                                         title="Skip the optional steps; you can add them later in the Studio"><I.Rocket size={15} /> Quick start</button>}
           {meta?.optional && <button className="btn ghost wiz-skip" onClick={() => go(ORDER[idx + 1], "skipped")}>Skip this step</button>}
-          {stage !== "review" && <button className="btn primary wiz-next" disabled={!canNext} onClick={() => go(ORDER[idx + 1], "done")}>
+          {stage !== "review" && !canNext && <span className="wiz-why dim" role="status">{stage === "music" ? "Choose your song to continue." : meta?.optional ? "Finish this step, or skip it." : "Finish this step to continue."}</span>}
+          {stage !== "review" && <button className="btn primary wiz-next" disabled={!canNext} onClick={() => go(ORDER[idx + 1], "done")}
+                                         title={!canNext ? (stage === "music" ? "Choose your song first" : "Finish this step first") : undefined}>
             {stage === "choreography" ? "Continue to review" : "Next"} <I.ArrowRight size={18} /></button>}
         </div>
       </footer>

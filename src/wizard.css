@@ -690,3 +690,5 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .keys-help dl > div { grid-template-columns: 112px 1fr; }
 .keys-help dl { gap: 4px; }
 @media (max-width: 700px) { .keys-help .kh-cols { column-count: 1; } }
+/* why Next is not available yet */
+.wiz-why { align-self: center; margin-right: 12px; font-size: 13px; }
