@@ -546,6 +546,8 @@ fn create_project(app: AppHandle, song_path: String, title: String, lyrics: Opti
         "created": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
         "state": "new",
         "look": look.unwrap_or_else(|| json!({"style": "auto"})),
+        // the Natural acting style from the start: blinks, breathing and weight shifts are asked for in every prompt (change it under Acting)
+        "performance": {"default": "natural", "scenes": {}, "characters": {}, "shots": {}},
     });
     if let Some(l) = lyrics.filter(|l| !l.trim().is_empty()) {
         fs::write(dir.join("lyrics.txt"), l).map_err(err)?;

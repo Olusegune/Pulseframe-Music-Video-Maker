@@ -611,6 +611,20 @@ def _intensity_words(n) -> str:
     return next(w for lim, w in INTENSITY if n < lim)
 
 
+def default_play(n) -> str:
+    """The closing note on how to play a shot when no acting style was chosen. It follows the shot's intensity, so it never contradicts it:
+    a shot directed at 'heightened' must not be told 'no exaggerated poses'."""
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        n = 4
+    if n >= 8:
+        return ("Commit fully: the feeling takes over the face, breath and hands; keep it human and specific, with real eye-lines and weight, never mugging or cartoon poses.")
+    if n >= 6:
+        return ("Let the feeling read: motivated gestures, a face that shows the change, eyes that think before they move, breathing that matches the emotion; committed but never mugging.")
+    return ("Play it truthfully: motivated small gestures, eyes that think before they move, breathing that matches the emotion; no mugging or exaggerated poses.")
+
+
 def _character(plan: dict, name: str) -> dict:
     return next((c for c in plan.get("characters", []) if c.get("name", "").lower() == name.lower()), {})
 
@@ -637,8 +651,7 @@ def acting_direction(shot: dict, plan: dict, play: str | None = None) -> str:
             lines.append(f"{name}'s acting style: {notes.strip().rstrip('.')}.")
     if lines or (play and shot.get("performers")):
         # a chosen performance profile replaces the default truthful-and-small note
-        lines.append(play or "Play it truthfully: motivated small gestures, eyes that think before they move, "
-                             "breathing that matches the emotion; no mugging or exaggerated poses.")
+        lines.append(play or default_play(shot.get("performance_intensity")))
     return " ".join(lines)
 
 
