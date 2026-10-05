@@ -47,8 +47,15 @@ def test_the_song_section_a_shot_sits_in_says_nothing_about_that_shot():
 
 def test_a_shot_that_is_not_dancing_is_told_the_action_wins(d):
     v = OB.movement_for(d, RUNNER, "video")
-    assert v.startswith("Movement style, only if this shot's action is dancing") and "always wins" in v
-    assert not v.startswith("Choreography:") and len(v) < 420                          # short: it is a hint, not a second script
+    assert v.startswith("Dance direction for this song section applies only if this shot's action is dancing") and "always wins" in v
+    assert not v.startswith("Choreography:") and len(v) < 160                          # one sentence: a hint, not a second script
+    assert "Assembly" not in v and "color order" not in v and "Carry no object" not in v   # and none of the steps, which in a shot about something else only confuse
+
+
+def test_a_shot_with_no_text_at_all_keeps_the_full_direction(d):
+    """Nothing says it is not about dancing, so it is treated as before (shots made by hand, or planned before anyone described them)."""
+    bare = {"id": "S01-09", "scene": 1, "start": 0.0, "end": 2.0, "section": "Verse 1", "performers": ["Auntie Mercy"]}
+    assert OB.movement_for(d, bare, "video").startswith("Choreography: ") and OB.movement_for(d, bare, "image").startswith("Movement direction: ")
 
 
 def test_a_keyframe_of_a_shot_that_is_not_dancing_gets_no_dance_pose(d):
@@ -70,7 +77,7 @@ def test_always_gives_a_shot_the_full_direction_and_never_removes_it(d):
 def test_automatic_puts_a_shot_back_to_deciding_for_itself(d):
     set_dance(d, {"S01-03": "on"})
     set_dance(d, {"S01-03": "auto"})
-    assert OB.movement_for(d, RUNNER, "video").startswith("Movement style")
+    assert OB.movement_for(d, RUNNER, "video").startswith("Dance direction for this song section applies only")
     assert OB.dance_override(d, "S01-03") == "auto"
 
 
@@ -123,6 +130,6 @@ def test_the_runner_shots_prompt_no_longer_contradicts_its_action(d, monkeypatch
     shot = R._with_movement(d, dict(RUNNER))
     req = R.compile_request(shot, None, {"meta": {}, "characters": [], "scenes": []}, {"look": {"style": "auto"}}, _talking(), [])
     prompt = req["prompt"]
-    assert "Movement style, only if this shot's action is dancing" in prompt
-    assert "Choreography: " not in prompt and "Carry no object" not in prompt.split("Movement style")[0]
+    assert "Dance direction for this song section applies only if this shot's action is dancing" in prompt
+    assert "Choreography: " not in prompt and "Carry no object" not in prompt and "color order" not in prompt
     assert "unrolls a red runner" in prompt                                                # the action is still there, first

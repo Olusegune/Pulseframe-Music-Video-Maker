@@ -168,10 +168,13 @@ def _shot_section(d: str, shot: dict) -> str:
 _DANCE_WORDS = re.compile(r"\b(danc\w*|choreograph\w*|groov\w*|sway\w*|twirl\w*|shimmy\w*|strut\w*|footwork|formation|routine|(?:to|on|with) the (?:beat|rhythm|music))\b", re.I)
 
 
+def _shot_text(shot: dict) -> str:
+    return (" ".join(str(shot.get(k) or "") for k in ("description", "performance", "movement", "visual_prompt", "purpose")) + " " + " ".join(str(b) for b in shot.get("beats") or [])).strip()
+
+
 def is_dance_shot(shot: dict) -> bool:
     """Does this shot's own text describe dancing? (Its action, performance, movement and prompt: not the song section it sits in, which says nothing about this shot.)"""
-    text = " ".join(str(shot.get(k) or "") for k in ("description", "performance", "movement", "visual_prompt", "purpose")) + " " + " ".join(str(b) for b in shot.get("beats") or [])
-    return bool(_DANCE_WORDS.search(text))
+    return bool(_DANCE_WORDS.search(_shot_text(shot)))
 
 
 def dance_override(d: str, shot_id: str | None) -> str:
@@ -219,12 +222,12 @@ def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
         parts.append("choreographed to the beat, movement that fits the song's energy")
     if not parts:
         return None
-    if mode != "on" and not is_dance_shot(shot):
+    if mode != "on" and _shot_text(shot) and not is_dance_shot(shot):      # a shot with no text at all is not known to be anything else: it keeps the full direction
         # Notes written for a song section reach every shot of it where these people appear, including shots that are about something else (a person unrolling a runner is not
         # doing the entrance step). A keyframe must not start in a dance pose, and a video is told the action it was given always wins.
         if kind == "image":
             return None
-        return "Movement style, only if this shot's action is dancing (the action described above always wins; otherwise ignore this): " + "; ".join(p.rstrip(".") for p in parts)[:260].rstrip(" ;,") + "."
+        return "Dance direction for this song section applies only if this shot's action is dancing; the action described above always wins."
     return ("Movement direction: " if kind == "image" else "Choreography: ") + "; ".join(p.rstrip(".") for p in parts) + "."
 
 
