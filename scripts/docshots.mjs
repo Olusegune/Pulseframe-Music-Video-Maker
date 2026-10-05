@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "docs", "img");
@@ -30,7 +30,7 @@ const pickShot = (n) => `{ const c = [...document.querySelectorAll(".shot-card")
 const tab = (t) => `${click("[role=tab]", t)}`;
 const scrollTo = (sel) => `document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: "center" }); ${wait(500)}`;
 
-const SHOTS = {
+export const SHOTS = {
   home: { steps: `${wait(2500)}`, alt: "The Home screen" },
   studio: { steps: `${openStudio} ${pickShot("01-04")}`, alt: "The Studio: player, shots on the song's timeline, and the inspector" },
   shortcuts: { steps: `${openStudio} window.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true })); ${wait(700)}`, alt: "The keyboard shortcuts list (press ?)" },
@@ -40,7 +40,7 @@ const SHOTS = {
 };
 
 // ---- a very small DevTools client ---------------------------------------------------------------------------------------------------------------
-async function connect(port) {
+export async function connect(port) {
   for (let i = 0; i < 60; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
@@ -96,4 +96,5 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(e.message); process.exit(1); });
+// run directly, not when another script imports the helpers above
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(e.message); process.exit(1); });
