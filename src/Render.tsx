@@ -9,6 +9,7 @@ import { MediaInput, mediaKind } from "./Media";
 import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
 import { FormatRow } from "./FormatRow";
 import { PromptBudget } from "./PromptBudget";
+import { LipSyncNote } from "./LipSyncNote";
 import { saveFrame, sentShape } from "./frame";
 
 const ERROR_LABEL: Record<string, string> = {
@@ -71,6 +72,9 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [error, setError] = useState("");
   const [showRaw, setShowRaw] = useState(false);
   const [lipSync, setLipSync] = useState(false);
+  const [audioFirst, setAudioFirst] = useState(false);
+  const [kfBlocksAudio, setKfBlocksAudio] = useState(false);
+  const [modeKey, setModeKey] = useState(0);        // changes when the lip-sync mode does, so the preview is read again
   const [singing, setSinging] = useState<{ performer: string; lyrics: string[] } | null>(null);
   const [keyframeRef, setKeyframeRef] = useState<string | null>(null);
   const [lipFor, setLipFor] = useState<Job | null>(null);
@@ -104,12 +108,12 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     let live = true;
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
-      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
+      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setAudioFirst(!!r.audio_first); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
         setSentRefs(r.references ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
     return () => { live = false; };
-  }, [dir, shot.id, provider, model, settled, lookId, keyframeKey, frame, quality]);
+  }, [dir, shot.id, provider, model, settled, lookId, keyframeKey, frame, quality, modeKey]);
 
   const send = async () => {
     setConfirm(false); setBusy("Queuing…"); setError("");
@@ -132,8 +136,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         ? <div className="note ok"><I.Check size={14} /> Starts from your approved keyframe.</div>
         : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
-      {singing && <div className="note"><I.Note size={14} /> {lipSync ? `Lip-sync: ${singing.performer} sings “${singing.lyrics.join(" / ")}” to the song slice under this shot.`
-        : `${singing.performer} sings here, but this model can't take reference audio, so lip-sync is off.`}</div>}
+      {singing && <LipSyncNote performer={singing.performer} lyrics={singing.lyrics} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model}
+                               onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 
       <PromptBudget blocks={blocks} />
 

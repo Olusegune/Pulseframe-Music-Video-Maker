@@ -25,7 +25,10 @@ SHOT = {"id": "S01-02", "scene": 1, "start": 0, "end": 2, "beats": ["She waits."
 
 def test_no_profile_leaves_prompts_unchanged():
     p = R.compile_request(SHOT, None, {"meta": {}}, {"look": {"style": "auto"}}, _man(), [])["prompt"]
-    assert "Play it truthfully" in p and "Intensity: about" not in p
+    assert "Let the feeling read" in p and "Intensity: about" not in p                  # intensity 6: the middle tier
+    quiet = dict(SHOT, performance_intensity=3)
+    q = R.compile_request(quiet, None, {"meta": {}}, {"look": {"style": "auto"}}, _man(), [])["prompt"]
+    assert "Play it truthfully" in q and "Let the feeling read" not in q                # a quiet shot stays truthful
 
 
 def test_resolution_order_shot_scene_character_project():

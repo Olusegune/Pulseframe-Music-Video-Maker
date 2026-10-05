@@ -1961,7 +1961,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     else:
         sung, said = _voice(d, shot, plan, man, p, bool(approved_keyframe(d, j["plan"], j["shot_id"]))) if j.get("kind", "video") == "video" else (None, None)
         if j.get("kind", "video") == "video":
-            refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]))
+            refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]), first=not audio_first(d, project, shot, plan, man))
             if j.get("end_frame") and man["caps"].get("last_frame"):
                 local = os.path.join(d, j["end_frame"][len(PROJECT_MEDIA):])
                 if not os.path.exists(local):
@@ -2097,6 +2097,19 @@ def exclusive_by_docs(man: dict | None) -> bool:
     return "first_frame" in roles and any(EXCLUSIVE_WORDS.search(f.get("description") or "") for f in man.get("inputs") or [] if f["name"] in names)
 
 
+def _exclusive_model(man: dict) -> bool:
+    """A model that refuses a first frame and reference audio in the same request (the Seedance 2 family)."""
+    return (man.get("provider"), man.get("model")) in EXCLUSIVE_FIRST_FRAME or exclusive_by_docs(man)
+
+
+def audio_first(d: str, project: dict, shot: dict, plan: dict, man: dict) -> bool:
+    """The project's 'follow the song's audio' mode (lip_sync_mode: audio_first) applies to this shot: it is sung or spoken, the model can follow reference audio but not together with a
+    first frame, and the project has not turned lip-sync off. The keyframe is then sent as a reference picture instead of the first frame, so the song's vocal can be sent and the mouth
+    follows the music instead of only the words in the prompt. The opening of the take may differ from the keyframe."""
+    return bool(project.get("lip_sync_mode") == "audio_first" and project.get("lip_sync", "auto") != "off" and "ref_audio" in (man.get("roles") or {})
+                and _exclusive_model(man) and not native_for(d, shot, man) and singing(d, shot, plan))
+
+
 def exclusive_inputs(provider: str, model: str, payload: dict, man: dict | None = None) -> dict:
     """With a first frame (the approved keyframe, which already shows the characters), drop what the model refuses to take beside it:
     reference pictures (and, for the Seedance 2 family, reference videos, reference audio and the last frame)."""
@@ -2113,9 +2126,12 @@ def exclusive_inputs(provider: str, model: str, payload: dict, man: dict | None 
     return payload
 
 
-def _with_keyframe(refs: list[dict], kf: str | None) -> list[dict]:
+def _with_keyframe(refs: list[dict], kf: str | None, first: bool = True) -> list[dict]:
+    """The approved keyframe, first in line: the model's first frame, or (first=False, the 'follow the song's audio' mode) an ordinary reference picture."""
     if not kf:
         return refs
+    if not first:
+        return [{"label": "approved keyframe for this shot: open the shot like this frame and keep its composition, characters, wardrobe and lighting", "url": kf, "media": "image"}] + refs
     return [{"label": "approved keyframe for this exact shot: start from this frame and keep its composition, "
                       "characters, wardrobe and lighting", "url": kf, "keyframe": True}] + refs
 
@@ -2134,7 +2150,8 @@ def _voice(d: str, shot: dict, plan: dict, man: dict, provider=None, has_keyfram
     A model whose first frame cannot be combined with reference audio (the Seedance 2 family) never gets the recorded voice once a keyframe is its first frame:
     the prompt then describes the words instead of pointing at audio that is not sent."""
     sung = None
-    if not (has_keyframe and ((man.get("provider"), man.get("model")) in EXCLUSIVE_FIRST_FRAME or exclusive_by_docs(man))):
+    project = _read(os.path.join(d, "project.json"), {})
+    if not (has_keyframe and _exclusive_model(man) and not audio_first(d, project, shot, plan, man)):
         sung = _sung_for(d, shot, plan, man, provider)
     return sung, (None if sung else _said_for(d, shot, plan, man))
 
@@ -2154,7 +2171,7 @@ def _sung_for(d: str, shot: dict, plan: dict, man: dict, provider=None) -> dict 
             dur = float(str(_duration_value(fields[man["roles"]["duration"]], dur)).rstrip("s"))
         except ValueError:
             pass
-    local = song_slice(d, shot, dur)
+    local = song_slice(d, shot, dur, vocals_only=project.get("lip_sync_audio", "vocals") != "mix")   # the clean vocal when the song has been separated: instruments confuse a mouth
     url = f"(upload) {os.path.basename(local)}" if provider is None else _upload_cached(d, provider, local)
     return {**sing, "url": url}
 
@@ -2546,7 +2563,8 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf)))
     refs = [{"label": r["label"], "url": f"(upload) {os.path.basename(r['path'])}", "media": r.get("media", "image"),
              "path": os.path.relpath(r["path"], d).replace(os.sep, "/")} for r in files]
-    refs = _with_keyframe(refs, kf)
+    af = kind == "video" and audio_first(d, project, shot, plan, man)
+    refs = _with_keyframe(refs, kf, first=not af)
     if end and man["caps"].get("last_frame"):
         refs = refs + [{"label": "end frame", "url": f"(upload) {os.path.basename(end)}", "endframe": True,
                         "path": end[len(PROJECT_MEDIA):]}]
@@ -2559,7 +2577,10 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
-            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "prompt_blocks": prompt_blocks}
+            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "prompt_blocks": prompt_blocks, "audio_first": af,
+            # the song's audio would be followed, but the keyframe is the first frame and this model refuses both: the screen says so and offers the other mode
+            "keyframe_blocks_audio": bool(kind == "video" and kf and not sung and not native and "ref_audio" in man["roles"] and _exclusive_model(man) and singing(d, shot, plan)
+                                          and project.get("lip_sync", "auto") != "off")}
 
 
 def main(argv: list[str]) -> int:

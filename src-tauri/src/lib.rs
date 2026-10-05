@@ -1597,6 +1597,10 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
     if let Some(l) = settings["lip_sync"].as_str() {
         patch.insert("lip_sync".into(), json!(match l { "off" => "off", "closeups" => "closeups", _ => "auto" }));
     }
+    // how a sung or spoken shot is made on a model that cannot take a first frame and the song's audio together: from the keyframe (the words only, the default) or from the audio
+    if let Some(m) = settings["lip_sync_mode"].as_str() {
+        patch.insert("lip_sync_mode".into(), json!(match m { "audio_first" => "audio_first", _ => "first_frame" }));
+    }
     update_project(&d, Value::Object(patch))
 }
 
