@@ -4,7 +4,9 @@ import * as I from "./icons";
 import { PanelHead } from "./Dock";
 
 export type PerfData = { profiles: { id: string; label: string; blurb: string }[]; default: string;
-  scenes: Record<string, string>; characters: Record<string, string>; shots: Record<string, string>; set: boolean };
+  scenes: Record<string, string>; characters: Record<string, string>; shots: Record<string, string>; set: boolean;
+  /** shots whose dance direction was chosen: always ("on") or never ("off"); any other shot decides from its own text */
+  dance?: Record<string, "on" | "off"> };
 
 export function usePerformance(dir: string) {
   const [p, setP] = useState<PerfData | null>(null);
@@ -67,13 +69,26 @@ export function PerformanceSheet({ dir, scenes, characters, onClose, onChanged }
 export function ShotPerformance({ dir, shotId, onChanged }: { dir: string; shotId: string; onChanged: () => void }) {
   const { perf, setPerf } = usePerformance(dir);
   if (!perf) return null;
+  return <ShotPerformanceView perf={perf} shotId={shotId}
+                              onProfile={async (v) => { await setPerf({ shots: { [shotId]: v } }); onChanged(); }}
+                              onDance={async (v) => { await setPerf({ dance: { [shotId]: v } }); onChanged(); }} />;
+}
+
+/** What is drawn: the acting profile for this shot, and whether it gets the project's dance direction. */
+export function ShotPerformanceView({ perf, shotId, onProfile, onDance }: { perf: PerfData; shotId: string; onProfile: (v: string) => void; onDance: (v: string) => void }) {
   return (
     <section className="panel">
       <PanelHead icon={<I.Mask size={18} />} title="Acting" tag="Free" tone="free" hint="How the performers play this shot." />
-      <select className="perf-shot" value={perf.shots[shotId] ?? "inherit"}
-              onChange={async (e) => { await setPerf({ shots: { [shotId]: e.target.value } }); onChanged(); }}>
+      {!perf.set && <p className="dim perf-none" role="note">No acting style is chosen for this project yet, so prompts carry no blinks, breathing or weight shifts. Choose one under Acting on the left.</p>}
+      <select className="perf-shot" value={perf.shots[shotId] ?? "inherit"} aria-label="Acting style for this shot" onChange={(e) => onProfile(e.target.value)}>
         <option value="inherit">Inherit (scene, character or video)</option>
         {perf.profiles.map((p) => <option key={p.id} value={p.id}>{p.label}: {p.blurb.split(".")[0]}</option>)}
+      </select>
+      <label className="dim perf-dance-label" htmlFor={`dance-${shotId}`}>Dance direction in this shot</label>
+      <select id={`dance-${shotId}`} className="perf-shot" value={perf.dance?.[shotId] ?? "auto"} onChange={(e) => onDance(e.target.value)}>
+        <option value="auto">Automatic: only if this shot's action is dancing</option>
+        <option value="on">Always: use the dance direction</option>
+        <option value="off">Never: leave the dance direction out</option>
       </select>
     </section>
   );

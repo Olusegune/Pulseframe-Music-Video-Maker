@@ -667,6 +667,29 @@ Each layer has a **tick box** (in the film or not), a **volume** (0 to 150%), an
 
 **Where it is kept.** Your choices are in `sound.json` in the project; the separated sounds are under `cache/sound`, which **Clean up** does not touch and which can be deleted safely (a split is then made again when you press the button).
 
+## 25. Acting and dance direction
+
+What the performers do in a shot reaches the video model as words in its prompt. Two things you control, both free, both shown in **What the model is told** (open it on a shot to read the exact prompt).
+
+![A shot's Acting panel: the acting style, and the dance direction for this shot](img/shotacting.png)
+
+**Acting style.** Choose **Acting** on the left rail (or a shot's own **Acting** panel in the **Shot** tab). The styles are *Natural*, *Restrained*, *Expressive*, *Dramatic* and *Energetic*. A style adds two things to every video prompt: how big the acting is, and the small living motion between actions (blinks, breathing, weight shifts, hair and fabric). It can be set for the whole project, and overridden for a scene, a character or a single shot; the most specific one wins (shot, then scene, then character, then project). **If no style has been chosen, neither line is in the prompt**, and the shot only gets the generic note "play it truthfully". The shot's own panel says so when that is the case.
+
+**Where the acting words of a shot come from.** The Director (or the Producer package you imported) writes an emotion, a performance, a face and blocking for each shot. They describe what the shot is about; if they read as thin, rewrite them in the shot's **Shot** tab, or ask the Director for something specific with `Ctrl+K`, for example *give Mercy a beat: she glances up at Beatrice, tugs the runner straight, then breathes out before the next unroll*. Lines of dialogue only appear when a spoken or sung line is assigned to the shot.
+
+**Dance direction.** Choreography notes you wrote or imported are attached to a song section, so they used to reach every shot of that section where those people appear, even a shot where one of them is unrolling a runner. Now each shot decides, and you can overrule it in its **Acting** panel:
+- **Automatic** (the default): if the shot's own text (its action, performance, movement or prompt) is about dancing, it gets the full direction. If not, the video prompt carries only a short line saying the action above always wins and the dance notes apply only if the shot is dancing, and its **keyframe** gets no dance pose. A shot with no description at all keeps the full direction, since nothing says it is not about dancing.
+- **Always**: the shot gets the full direction whatever its text says.
+- **Never**: the shot gets none.
+
+A choreography plan designed by the Choreography Engine is not affected: it already says, shot by shot, which ones dance.
+
+**People who are not in the shot.** The Production Bible's world, *always*, palette and *never* rules are added to every shot. Naming a person in a prompt is a good way to get them drawn, so for each shot PULSEFRAME leaves out any sentence or clause that names a character who is **not** in that shot (for example "Emmanuel is clean shaven; Mercy has no glasses" is dropped from a close-up of Beatrice, and "Mercy left, Patience center, Blessing right" too). Rules that name nobody (the set, the light, the style) always stay, and so does anything about a person who is in the shot. A name is recognised when it is a capitalised word that belongs to one character only, so a family name that everyone shares, or a word like "Auntie", names nobody in particular. Two things are left as they are on purpose:
+- the **continuity note** still names who a person is looking at off screen ("looks screen-right toward Dr Emmanuel Adeyemi (off-screen)"), because that eyeline is what keeps a scene consistent from shot to shot;
+- a shot with several people keeps everything that names any of them.
+
+If a shot needs a rule that was dropped, add `"bible_all_shots": true` to the project's `project.json` to send every rule to every shot again. A shot whose performers are not listed in the plan counts as having nobody in it, so check the **Shot** tab if a rule you expected is missing.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.

@@ -165,6 +165,28 @@ def _shot_section(d: str, shot: dict) -> str:
         return ""
 
 
+_DANCE_WORDS = re.compile(r"\b(danc\w*|choreograph\w*|groov\w*|sway\w*|twirl\w*|shimmy\w*|strut\w*|footwork|formation|routine|(?:to|on|with) the (?:beat|rhythm|music))\b", re.I)
+
+
+def _shot_text(shot: dict) -> str:
+    return (" ".join(str(shot.get(k) or "") for k in ("description", "performance", "movement", "visual_prompt", "purpose")) + " " + " ".join(str(b) for b in shot.get("beats") or [])).strip()
+
+
+def is_dance_shot(shot: dict) -> bool:
+    """Does this shot's own text describe dancing? (Its action, performance, movement and prompt: not the song section it sits in, which says nothing about this shot.)"""
+    return bool(_DANCE_WORDS.search(_shot_text(shot)))
+
+
+def dance_override(d: str, shot_id: str | None) -> str:
+    """'on' (always give this shot the dance direction), 'off' (never), or 'auto' (the default). Chosen per shot in the Acting panel; kept in project.json as dance_shots."""
+    try:
+        with open(os.path.join(d, "project.json"), encoding="utf-8") as f:
+            v = (json.load(f).get("dance_shots") or {}).get(shot_id or "")
+    except (OSError, ValueError, AttributeError):
+        return "auto"
+    return v if v in ("on", "off") else "auto"
+
+
 def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
     """Choreography for one shot's prompt. kind="image": the starting pose (keyframes); "video": the motion.
     A designed plan (Choreography Engine) wins; otherwise style + cues matching the shot's section."""
@@ -172,6 +194,9 @@ def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
     if c.get("mode") in (None, "none") or not shot.get("performers"):
         return None
     if c.get("style") == "Minimal performance (no dance)":
+        return None
+    mode = dance_override(d, shot.get("id"))
+    if mode == "off":
         return None
     planned = ((c.get("plan") or {}).get("shots") or {}).get(shot.get("id", ""))
     if planned:
@@ -197,6 +222,12 @@ def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
         parts.append("choreographed to the beat, movement that fits the song's energy")
     if not parts:
         return None
+    if mode != "on" and _shot_text(shot) and not is_dance_shot(shot):      # a shot with no text at all is not known to be anything else: it keeps the full direction
+        # Notes written for a song section reach every shot of it where these people appear, including shots that are about something else (a person unrolling a runner is not
+        # doing the entrance step). A keyframe must not start in a dance pose, and a video is told the action it was given always wins.
+        if kind == "image":
+            return None
+        return "Dance direction for this song section applies only if this shot's action is dancing; the action described above always wins."
     return ("Movement direction: " if kind == "image" else "Choreography: ") + "; ".join(p.rstrip(".") for p in parts) + "."
 
 

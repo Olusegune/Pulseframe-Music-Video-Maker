@@ -75,6 +75,8 @@ export async function installMock() {
       case "routing": return a.action === "models" ? { video: [
         { label: "Kling", provider: "fal", model: "kling", price_usd: 0.7, verified: true }, { label: "Veo 3.1", provider: "fal", model: "veo", price_usd: 0.75, verified: true },
         { label: "Seedance 2", provider: "kie", model: "bytedance/seedance-2", price_usd: 0.82, verified: true }, { label: "MiniMax Hailuo 2.3", provider: "fal", model: "hailuo", price_usd: null, verified: true }] } : null;
+      case "performance": return { profiles: [{ id: "natural", label: "Natural", blurb: "Truthful, everyday acting. Small motivated gestures; the default." },
+        { id: "expressive", label: "Expressive", blurb: "Open and readable. Clear faces and gestures, still grounded." }], default: "natural", scenes: {}, characters: {}, shots: {}, set: false, dance: {} };
       case "layer_kit": return { styles: [], templates: [] };
       case "backups": return [];
       case "list_projects": return [{ dir: "mock", title: "Exit Plan", state: "analyzed", modified: Date.now() / 1000, song: "song.wav" }];

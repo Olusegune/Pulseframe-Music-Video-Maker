@@ -719,6 +719,42 @@ def validate_request(man: dict, payload: dict) -> list[str]:
 EDITOR_NOTE = re.compile(r"\b(svg|in editing|for editing|editing (?:insert|resource|note)|human editing|text to add|lower[- ]third|title card|end card)\b", re.I)
 
 
+_TITLES = {"dr", "mr", "mrs", "ms", "miss", "auntie", "aunt", "uncle", "chief", "sir", "madam", "mama", "papa", "the"}      # words in a name that name nobody in particular
+
+
+def _cast_tokens(plan: dict) -> dict[str, str]:
+    """Each capitalised word that names exactly one character ("Mercy", "Emmanuel", "Queen"), mapped to that character. A word several characters share (a family name,
+    "Auntie") names nobody in particular, so it is left out."""
+    owners: dict[str, set[str]] = {}
+    for c in plan.get("characters", []):
+        name = c.get("name") or ""
+        for tok in re.findall(r"[A-Z][\w'’-]{2,}", name):
+            if tok.lower() not in _TITLES:
+                owners.setdefault(tok, set()).add(name)
+    return {t: next(iter(n)) for t, n in owners.items() if len(n) == 1}
+
+
+def for_this_shot(text: str, shot: dict, plan: dict, project: dict | None = None) -> str:
+    """The project-wide rules (world, always, palette, never) as they apply to one shot: any sentence or clause that names a character who is NOT in this shot is left out.
+    A line like "Emmanuel is clean shaven; Mercy has no glasses" in the prompt of a close-up of someone else invites exactly those people into the picture.
+    Rules that name nobody (the set, the light, the style) always stay. `bible_all_shots: true` in project.json switches this off."""
+    if not text or (project or {}).get("bible_all_shots"):
+        return text
+    tokens = _cast_tokens(plan)
+    if not tokens:
+        return text
+    here = {n.lower() for n in shot.get("performers") or []}
+    keep = []
+    for unit in re.split(r"(?<=[.!?])\s+|;\s+", text):
+        unit = unit.strip()
+        if not unit:
+            continue
+        named = {owner for tok, owner in tokens.items() if re.search(r"(?<![\w])" + re.escape(tok) + r"(?![\w])", unit)}
+        if all(o.lower() in here for o in named):
+            keep.append(unit if unit[-1] in ".!?" else unit + ".")
+    return " ".join(keep)
+
+
 def bible_text(text) -> str:
     """A Production Bible field as plain visual rules for the model: markdown headings and symbols out, and any section or sentence that is only
     a note for the editor (texts to add in editing, SVG resources, insert cards) out, so no written words are suggested for the picture.
@@ -807,7 +843,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     blocks.append((9, f"Look: {look['prompt']}"))
     bib = project.get("bible") or {}   # Production Bible: the same world rules in every shot
     for key, weight, label in (("world", 6, "World"), ("rules", 8, "Always"), ("palette", 5, "Palette"), ("avoid", 8, "Never show")):
-        v = bible_text(bib.get(key))
+        v = for_this_shot(bible_text(bib.get(key)), shot, plan, project)
         if v:
             blocks.append((weight, f"{label}: {v.rstrip('.')}."))
     if style:
