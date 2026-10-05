@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Overlay } from "./api";
 import { loadFonts } from "./FontPicker";
-import { moveAt, type Beat } from "./overlayMotion";
+import { moveAt, reducedMotion, type Beat } from "./overlayMotion";
 import { evalKeys, upsertKey } from "./overlayKeys";
 import ICONS from "./shapeIcons.json";
 
@@ -80,7 +80,7 @@ export function PlayerOverlays({ dir, time, selected, onSelect, beat, accents }:
         const opacity = (on ? Math.max(0, Math.min(1, (time - s) / f, (e - time) / f)) : 0.45) * (o.keys?.length && o.kind !== "fill" && !o.cover ? evalKeys(o.keys, Math.min(Math.max(time - s, 0), e - s)).opacity ?? 1 : 1);
         const keyed = !!o.keys?.length && o.kind !== "fill" && !o.cover;
         const kv = keyed ? evalKeys(o.keys, Math.min(Math.max(time - s, 0), e - s)) : null;           // keyframes replace the movement preset
-        const m = kv ? { dx: 0, dy: 0, k: kv.scale ?? 1, reveal: 1 } : moveAt(o.anim, Math.min(Math.max(time, s), e), s, e, f, beat, o.kind === "text" ? (o.text ?? "").length : 0, accents);
+        const m = kv ? { dx: 0, dy: 0, k: kv.scale ?? 1, reveal: 1 } : reducedMotion() ? { dx: 0, dy: 0, k: 1, reveal: 1 } : moveAt(o.anim, Math.min(Math.max(time, s), e), s, e, f, beat, o.kind === "text" ? (o.text ?? "").length : 0, accents);
         const cur = { x: kv?.x ?? o.x, y: kv?.y ?? o.y };
         const at = drag?.id === o.id ? drag : cur;
         const sel = o.id === selected;

@@ -292,12 +292,13 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
         case "layers": if (plan) setLayersOpen((v) => !v); break;
         case "keys": setKeysHelp((v) => !v); break;
+        case "undo": case "redo": case "redo_y": if (layersOpen) window.dispatchEvent(new CustomEvent("pf-layers-history", { detail: hit.id === "undo" ? "undo" : "redo" })); else e.preventDefault(); break;
         case "shot_sound": if (cur) toggleShotSound(project.dir, cur.id).then((m) => { say(m); window.dispatchEvent(new Event("pf-media-changed")); }).catch((err) => say(errorText(err))); break;
       }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [toggle, seek, time, focus, setFocusMode, shots, map, plan]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [toggle, seek, time, focus, setFocusMode, shots, map, plan, layersOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
   const shown = sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;

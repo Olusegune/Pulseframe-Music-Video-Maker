@@ -259,6 +259,8 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 
 **Layers panel (Studio).** The **Layers** button in the Studio rail opens a panel over the player with everything drawn over the film, top layer first: text, pictures, signs, colour backdrops and the parts of a title card. Tick a layer to show or hide it; the arrows bring it forward or send it back (the layer at the top is drawn over the others); the copy button duplicates it and the bin removes it. Click a layer's name to select it: its settings open under the list (name, text, movement, start and end, size and colour, or width for a picture), and the layer appears on the player with a dashed outline, faintly if it is not on at that moment, so you can **drag it into place**. The player plays each layer's movement as you scrub or play, so what you see is close to the export (lettering edges differ slightly). Layers are drawn when you export, so they cost nothing.
 
+**Undo.** **Undo** and **Redo** at the top of the Layers panel (or `Ctrl+Z`, `Ctrl+Shift+Z` and `Ctrl+Y` while the panel is open) take back and bring back the last 40 changes to your layers: adding, editing, moving, removing, lyric layers, templates and styles applied. Making the lyrics as layers is one step. While you are typing in a box, `Ctrl+Z` undoes your typing as usual. The history is kept in the project (`cache/undo-layers.json`) and starts again if you delete that file.
+
 **Shapes and icons.** **+ Shape or icon** in the Layers panel adds a rectangle, rounded box, circle or line, or one of twelve icons (star, heart, arrow, play, check, plus, cross, music note, lightning, diamond, triangle, crown). A shape has a fill (or none, for an outline only), an outline colour and width, width and height, and corner roundness for the rounded box. An icon has a colour and a size.
 
 **Movements.** Each layer's **Movement** can be: fade, rise, drop in, slide in from either side, zoom in and settle, settle down, slow push-in, **wipe in from the left**, **typewriter** (a letter at a time; letters of unequal width are only approximate), **bounce in** (drops from above and settles in a few bounces), **pop in** (grows from nothing with a little overshoot) or **pulse to the beat** (swells on every beat of the song, using the tempo from the song map; a song with no usable tempo leaves it still). The player and the export draw them the same way.
@@ -692,6 +694,8 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 | Director Command | `Ctrl+K` |
 | Show or hide the inspector | `Ctrl+I` |
 | This list | `?` |
+| Undo the last change to the layers (while the Layers panel is open) | `Ctrl+Z` |
+| Redo it | `Ctrl+Shift+Z` or `Ctrl+Y` |
 
 **Sound**
 

@@ -74,8 +74,57 @@ def load(d: str) -> list[dict]:
     return (_read(os.path.join(d, "overlays.json"), {}) or {}).get("overlays") or []
 
 
-def _save(d: str, items: list[dict]) -> None:
+UNDO_KEEP = 40            # how many changes to the layers can be taken back
+
+
+def _history_path(d: str) -> str:
+    return os.path.join(d, "cache", "undo-layers.json")
+
+
+def _history(d: str) -> dict:
+    h = _read(_history_path(d), {}) or {}
+    return {"undo": [x for x in h.get("undo", []) if isinstance(x, list)], "redo": [x for x in h.get("redo", []) if isinstance(x, list)]}
+
+
+def _save(d: str, items: list[dict], track: bool = True) -> None:
+    """Write the layers. Every change first keeps the layers as they were, so it can be undone (the engine's own copies: nothing from the screen is replayed)."""
+    if track:
+        prev = load(d)
+        if prev != items:
+            h = _history(d)
+            h["undo"] = (h["undo"] + [prev])[-UNDO_KEEP:]
+            h["redo"] = []                                  # a new change ends the redo trail
+            os.makedirs(os.path.dirname(_history_path(d)), exist_ok=True)
+            _write(_history_path(d), h)
     _write(os.path.join(d, "overlays.json"), {"schema": 1, "overlays": items})
+
+
+def history(d: str) -> dict:
+    h = _history(d)
+    return {"can_undo": bool(h["undo"]), "can_redo": bool(h["redo"]), "undo": len(h["undo"]), "redo": len(h["redo"])}
+
+
+def undo(d: str) -> list[dict]:
+    """Put the layers back as they were before the last change."""
+    h = _history(d)
+    if not h["undo"]:
+        raise SystemExit("There is nothing to undo.")
+    prev = h["undo"].pop()
+    h["redo"] = (h["redo"] + [load(d)])[-UNDO_KEEP:]
+    _write(_history_path(d), h)
+    _save(d, prev, track=False)
+    return resolve(d)
+
+
+def redo(d: str) -> list[dict]:
+    h = _history(d)
+    if not h["redo"]:
+        raise SystemExit("There is nothing to redo.")
+    nxt = h["redo"].pop()
+    h["undo"] = (h["undo"] + [load(d)])[-UNDO_KEEP:]
+    _write(_history_path(d), h)
+    _save(d, nxt, track=False)
+    return resolve(d)
 
 
 # ---------------------------------------------------------------- when
@@ -822,7 +871,7 @@ def sync_package(d: str) -> list[dict]:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-overlays")
-    ap.add_argument("action", choices=["list", "add", "update", "remove", "preview", "sync", "reorder", "duplicate"])
+    ap.add_argument("action", choices=["list", "add", "update", "remove", "preview", "sync", "reorder", "duplicate", "history", "undo", "redo"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -842,6 +891,12 @@ def main(argv: list[str]) -> int:
             res = reorder(a.project, x["id"], x.get("to"))
         elif a.action == "duplicate":
             res = duplicate(a.project, x["id"])
+        elif a.action == "history":
+            res = history(a.project)
+        elif a.action == "undo":
+            res = undo(a.project)
+        elif a.action == "redo":
+            res = redo(a.project)
         else:
             res = preview(a.project, x["id"])
         print(json.dumps({"event": "result", "data": res}), flush=True)

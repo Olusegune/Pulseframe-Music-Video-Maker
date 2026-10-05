@@ -14,6 +14,9 @@ export function beatGrid(map: { bpm?: number; beats?: number[]; downbeats?: numb
   return { period: 60 / bpm, first: Math.max(0, marks[0] ?? 0) };
 }
 
+/** True when the person has asked their computer for less motion: the player then shows layers still, at rest. (The export is never changed by this.) */
+export const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export const ACCENT_FOR = 0.35, ACCENT_BY = 0.08;      // a strong hit swells a layer by 8% and it settles over a third of a second (the export uses the same numbers)
 
 export function moveAt(anim: string | undefined, t: number, start: number, end: number, fade: number, beat?: Beat | null, chars = 0, accents?: number[] | null): Move {

@@ -88,3 +88,14 @@ describe("preview and colour match windows", () => {
     expect(html).toContain("Your takes are never changed");
   });
 });
+
+describe("reduced motion", () => {
+  it("is on only when the computer asks for less motion", async () => {
+    const { reducedMotion } = await import("../overlayMotion");
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
+    expect(reducedMotion()).toBe(true);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    expect(reducedMotion()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});

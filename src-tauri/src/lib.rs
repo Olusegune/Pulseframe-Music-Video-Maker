@@ -1259,10 +1259,10 @@ async fn captions(app: AppHandle, dir: String, action: String, data: Value) -> R
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "captions", &args, &[])).await.map_err(err)?
 }
 
-/// On-screen text over the exported film (pulseframe_analysis.overlays): list | add | update | remove | preview | sync | reorder | duplicate. Free and local.
+/// On-screen text over the exported film (pulseframe_analysis.overlays): list | add | update | remove | preview | sync | reorder | duplicate | history | undo | redo. Free and local.
 #[tauri::command]
 async fn overlays(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 8] = ["list", "add", "update", "remove", "preview", "sync", "reorder", "duplicate"];
+    const ACTIONS: [&str; 11] = ["list", "add", "update", "remove", "preview", "sync", "reorder", "duplicate", "history", "undo", "redo"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
