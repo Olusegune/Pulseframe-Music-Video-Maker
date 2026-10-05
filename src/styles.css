@@ -147,7 +147,7 @@ textarea.text-input { min-height: 150px; resize: vertical; line-height: 1.55; }
 .rail .logo { margin-bottom: 14px; color: var(--frost); }
 .rail button { width: 52px; padding: 8px 0 6px; border: none; background: transparent; color: var(--smoke);
   border-radius: var(--r-control); display: flex; flex-direction: column; align-items: center; gap: 3px;
-  font-size: 10.5px; cursor: pointer; transition: all var(--t-micro) var(--ease); }
+  font-size: 11.5px; cursor: pointer; transition: all var(--t-micro) var(--ease); }
 .rail button:hover { color: var(--frost); background: var(--graphite); }
 .rail button.active { color: var(--frost); background: var(--graphite); }
 .rail button.active svg { color: var(--signal); }
@@ -223,12 +223,12 @@ textarea.text-input { min-height: 150px; resize: vertical; line-height: 1.55; }
 .tl-inner { position: relative; height: 100%; min-width: 100%; }
 .lane-label { position: sticky; left: 0; z-index: 3; }
 .tl-sections { position: absolute; left: 0; right: 0; top: 6px; height: 22px; }
-.tl-section { position: absolute; top: 0; height: 22px; border-left: 2px solid var(--gold); padding: 2px 8px; font-size: 11px; font-weight: 600;
+.tl-section { position: absolute; top: 0; height: 22px; border-left: 2px solid var(--gold); padding: 2px 8px; font-size: 12px; font-weight: 600;
   letter-spacing: 0.08em; color: var(--gold); background: var(--gold-wash); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   cursor: pointer; }
 .tl-wave { position: absolute; left: 0; top: 32px; height: 54px; }
 .tl-lyrics { position: absolute; left: 0; right: 0; top: 90px; height: 20px; }
-.tl-lyric { position: absolute; height: 18px; font-size: 10.5px; color: var(--mist); padding: 1px 5px; border-radius: 4px;
+.tl-lyric { position: absolute; height: 18px; font-size: 11.5px; color: var(--mist); padding: 1px 5px; border-radius: 4px;
   background: rgba(244,247,250,0.04); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-shots { position: absolute; left: 0; right: 0; top: 116px; height: 70px; }
 .shot-card { position: absolute; top: 0; height: 66px; border-radius: 8px; background: var(--graphite); border: 1px solid var(--line-strong);
@@ -902,7 +902,7 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .inspector details.panel[open] > summary .ph-row > svg:last-child { transform: rotate(180deg); }
 .inspector .panel:hover { border-color: var(--line-strong); }
 .kf-panel, .vid-panel { display: block; }
-.set-title { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--smoke); }
+.set-title { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--smoke); }
 .set-line { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--mist); margin-bottom: 10px; flex-wrap: wrap; }
 .set-line svg { color: var(--ignite); }
 
@@ -1458,3 +1458,17 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .guide .guide-shot { margin: 14px 0 18px; padding: 0; }
 .guide .guide-shot img { display: block; max-width: 100%; max-height: 520px; width: auto; margin: 0 auto; border-radius: 10px; border: 1px solid var(--line); background: var(--graphite); }
 .guide .guide-shot figcaption { margin-top: 6px; text-align: center; font-size: 12.5px; color: var(--text-dim, #9aa0aa); }
+/* the Layers panel docked in the inspector column (it used to float over it) */
+.layers.docked { position: static; width: auto; max-height: none; flex: 1; overflow: auto; border-radius: 0; border: 0; background: transparent; padding: 14px 20px 28px; z-index: auto; }
+.layers.docked .ly-row { padding: 6px 8px; min-height: 36px; }
+/* the top bar's inspector button sits over the left end of the inspector's header: leave it room so it never covers the title */
+.inspector-head { padding-left: 52px; }
+.layers.docked .ly-head { padding-left: 32px; }
+/* the rail has fourteen buttons: keep them compact, and let it scroll on a short window instead of cutting Settings off */
+.rail { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; gap: 3px; padding: 10px 0; }
+.rail::-webkit-scrollbar { display: none; }
+.rail button { flex: none; padding: 6px 0 4px; line-height: 1.15; }
+.rail .logo { margin-bottom: 8px; }
+/* the welcome card sits at the right of the progress strip, beside the inspector, so it never covers the shot the player is showing */
+.tour.right { left: auto; }
+.tour.right::before { left: auto; right: 28px; }

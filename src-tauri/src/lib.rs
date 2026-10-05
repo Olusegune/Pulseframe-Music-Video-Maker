@@ -1259,10 +1259,10 @@ async fn captions(app: AppHandle, dir: String, action: String, data: Value) -> R
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "captions", &args, &[])).await.map_err(err)?
 }
 
-/// On-screen text over the exported film (pulseframe_analysis.overlays): list | add | update | remove | preview | sync | reorder | duplicate. Free and local.
+/// On-screen text over the exported film (pulseframe_analysis.overlays): list | add | update | remove | preview | sync | reorder | duplicate | history | undo | redo. Free and local.
 #[tauri::command]
 async fn overlays(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 8] = ["list", "add", "update", "remove", "preview", "sync", "reorder", "duplicate"];
+    const ACTIONS: [&str; 11] = ["list", "add", "update", "remove", "preview", "sync", "reorder", "duplicate", "history", "undo", "redo"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1312,11 +1312,11 @@ async fn colour_match(app: AppHandle, dir: String, action: String, data: Value) 
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "colormatch", &args, &[])).await.map_err(err)?
 }
 
-/// Sound layers for each shot (pulseframe_analysis.shotsound): get | set | delete | restore | reset | split | overview. Free and local: a take's own sound is kept
+/// Sound layers for each shot (pulseframe_analysis.shotsound): get | set | delete | restore | reset | split | overview | levels. Free and local: a take's own sound is kept
 /// apart from its picture and mixed at export; `split` separates voices from effects and music on this computer. The takes themselves are never changed.
 #[tauri::command]
 async fn shot_sound(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 7] = ["get", "set", "delete", "restore", "reset", "split", "overview"];
+    const ACTIONS: [&str; 8] = ["get", "set", "delete", "restore", "reset", "split", "overview", "levels"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

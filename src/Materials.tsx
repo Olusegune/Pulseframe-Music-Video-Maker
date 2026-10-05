@@ -108,7 +108,7 @@ export function MaterialsPanel({ project, hasPlan, onChanged, onOpenLibrary }: {
       </div>}
       {shown.length > 9 && <div className="dim" style={{ fontSize: 12 }}>+{shown.length - 9} more</div>}
       <div className="key-row" style={{ marginTop: 8 }}>
-        <input className="text-input" placeholder="Character name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="text-input" placeholder="Character name" aria-label="Character name" value={name} onChange={(e) => setName(e.target.value)} />
         <button className="btn small" onClick={addCharacter} disabled={!name.trim()}>Add image…</button>
       </div>
       <div className="wiz-row" style={{ marginTop: 6, gap: 6 }}>

@@ -13,6 +13,8 @@ export type Shortcut = {
   group: ShortcutGroup;
   /** Handled by the desktop menu bar, not the Studio's key handler (listed so the sheet is complete). */
   menu?: boolean;
+  /** Still works while a text box has focus (Ctrl+K). Everything else leaves the box alone, so Ctrl+Z there undoes typing, not a layer. */
+  typingOk?: boolean;
 };
 
 export const SHORTCUTS: Shortcut[] = [
@@ -33,9 +35,13 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "rerender", spec: "r", keys: "R", label: "Re-render this shot (shows the price first)", group: "Shots" },
 
   { id: "layers", spec: "y", keys: "Y", label: "Open or close the Layers panel", group: "Panels" },
-  { id: "command", spec: "Mod+k", keys: "Ctrl+K", label: "Director Command", group: "Panels" },
+  { id: "command", spec: "Mod+k", keys: "Ctrl+K", label: "Director Command", group: "Panels", typingOk: true },
   { id: "inspector", spec: "Mod+i", keys: "Ctrl+I", label: "Show or hide the inspector", group: "Panels", menu: true },
+  { id: "palette", spec: "Mod+Shift+p", keys: "Ctrl+Shift+P", label: "Command palette: find any action or shot", group: "Panels" },
   { id: "keys", spec: "?", keys: "?", label: "This list (also Ctrl+/)", group: "Panels" },
+  { id: "undo", spec: "Mod+z", keys: "Ctrl+Z", label: "Undo the last change to the layers (while the Layers panel is open)", group: "Panels" },
+  { id: "redo", spec: "Mod+Shift+z", keys: "Ctrl+Shift+Z", label: "Redo it", group: "Panels" },
+  { id: "redo_y", spec: "Mod+y", keys: "Ctrl+Y", label: "Redo it (same as Ctrl+Shift+Z)", group: "Panels" },
 
   { id: "shot_sound", spec: "Shift+m", keys: "Shift+M", label: "Turn this shot's own sound on or off", group: "Sound" },
 
@@ -91,7 +97,7 @@ export function find(e: Parameters<typeof matches>[0], opts: { typing?: boolean 
   const plainOnly = opts.typing;
   for (const s of SHORTCUTS) {
     if (s.menu) continue;
-    if (plainOnly && !parse(s.spec).mod) continue;   // typing: only Ctrl/Cmd combinations still work
+    if (plainOnly && !s.typingOk) continue;          // typing: only Ctrl+K still works; the rest is left to the box
     if (matches(e, s.spec)) return s;
   }
   return null;

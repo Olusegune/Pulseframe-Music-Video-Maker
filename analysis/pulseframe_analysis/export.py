@@ -344,16 +344,32 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
         os.replace(cut, out_path)
         emit(event="progress", stage="done", progress=1.0)
         return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS, "duration": win[1] - win[0], "window": list(win), "shots": 0, "rendered": 0, "draft": True,
+                "loudness": measure_loudness(out_path),
                 "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": None, "preview": True, **({"overlay_error": ov["error"]} if ov.get("error") else {})}
     srt = captions.write_srt(d, out_path)
+    loud = measure_loudness(out_path)
     emit(event="progress", stage="done", progress=1.0)
     shot_count = sum(1 for s in segments if s[0] == "shot")
     return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
-            "duration": duration, "shots": shot_count, "rendered": rendered, "draft": rendered < shot_count,
+            "duration": duration, "shots": shot_count, "rendered": rendered, "draft": rendered < shot_count, "loudness": loud,
             **({"native_sound": sound["with_sound"], "native_silent": sound["silent"]} if sound and native else {}),
             **({"shot_sound": sound["with_sound"], "sound_layers": sound["layers"]} if sound and not native else {}),
             "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": srt,
             **({"overlay_error": ov["error"]} if ov.get("error") else {})}
+
+
+def measure_loudness(path: str) -> dict | None:
+    """How loud the finished film sounds: integrated loudness (LUFS, the unit streaming sites level to), loudness range (LU) and true peak (dBFS).
+    None when the film has no sound or it is silent."""
+    import re
+    p = subprocess.run([ffmpeg(), "-hide_banner", "-nostats", "-i", path, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True, creationflags=NO_WINDOW)
+    tail = p.stderr.split("Summary:")[-1] if "Summary:" in p.stderr else ""
+    num = lambda label, unit: (lambda m: float(m.group(1)) if m else None)(re.search(label + r":\s+(-?[\d.]+|-inf)\s+" + unit, tail))
+    i, lra, peak = num("I", "LUFS"), num("LRA", "LU"), num("Peak", "dBFS")
+    if i is None or i < -69:                                  # -70 is what the meter reads for silence
+        return None
+    return {"lufs": round(i, 1), "range_lu": round(lra, 1) if lra is not None else None, "true_peak_db": round(peak, 1) if peak is not None else None}
 
 
 def _check_frames(path: str, want: int) -> None:

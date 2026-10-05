@@ -13,7 +13,7 @@ export const TOUR: { icon: ReactNode; title: string; text: string }[] = [
 ];
 
 /** A four-card welcome to the Golden Path, shown once on the first Studio visit and from the "?" on the strip. */
-export function Tour({ onClose }: { onClose: () => void }) {
+export function Tour({ onClose, right }: { onClose: () => void; right?: number }) {
   const [i, setI] = useState(0);
   const last = i === TOUR.length - 1;
   const done = () => { markSeen(); onClose(); };
@@ -24,7 +24,7 @@ export function Tour({ onClose }: { onClose: () => void }) {
   });   // eslint-disable-line react-hooks/exhaustive-deps
   const t = TOUR[i];
   return (
-    <div className="tour" role="dialog" aria-label="Welcome tour">
+    <div className={`tour ${right !== undefined ? "right" : ""}`} style={right !== undefined ? { right } : undefined} role="dialog" aria-label="Welcome tour">
       <div className="tour-ic">{t.icon}</div>
       <div className="tour-body"><b>{t.title}</b><p>{t.text}</p></div>
       <div className="tour-foot">

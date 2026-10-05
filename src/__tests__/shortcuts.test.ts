@@ -37,8 +37,12 @@ describe("shortcuts", () => {
     expect(find(key(" "))?.id).toBe("play");
   });
 
-  it("leaves plain keys to a text box but keeps Ctrl+K", () => {
+  it("leaves plain keys and Ctrl+Z to a text box but keeps Ctrl+K", () => {
     expect(find(key("a"), { typing: true })).toBeNull();
+    expect(find(key("z", { ctrlKey: true }), { typing: true })).toBeNull();
+    expect(find(key("z", { ctrlKey: true }))?.id).toBe("undo");
+    expect(find(key("Z", { ctrlKey: true, shiftKey: true }))?.id).toBe("redo");
+    expect(find(key("y", { ctrlKey: true }))?.id).toBe("redo_y");
     expect(find(key("k", { ctrlKey: true }), { typing: true })?.id).toBe("command");
     expect(isTyping({ tagName: "INPUT" } as unknown as EventTarget)).toBe(true);
     expect(isTyping({ tagName: "SELECT" } as unknown as EventTarget)).toBe(true);

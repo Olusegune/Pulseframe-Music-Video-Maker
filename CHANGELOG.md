@@ -1,10 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.14.0 (2026-10-05)
 
 - **Sound of each shot.** A video model's own sound (voices, effects, music) is no longer all-or-nothing. In the Takes panel, **Sound** keeps it as layers for that shot: the song, and the sound from the model, each with a tick box, a volume and delete/restore. **Split voices from effects** separates the take's sound on your computer (Demucs, free) so you can keep one part and drop the other. The song turns down automatically under a shot's own sound unless you set a level. `Shift+M` turns a shot's own sound on or off. Nothing is rendered again and no take is changed; the layers are mixed in at export and in Preview. A spoken (native dialogue) scene works as before, and its shots can now be silenced or split too. See section 24 of the guide.
 - **Keyboard shortcuts.** One list now drives the shortcut handler, the `?` sheet and the guide, with a test that the guide stays in step. New: `J`/`K`/`L`, `Home`/`End`, `Y` (Layers), `Ctrl+/`, `Shift+M`. Letter shortcuts no longer fire while `Ctrl`, `Cmd` or `Alt` is held (`Ctrl+R` used to open the re-render sheet), nor while a drop-down has focus, and `Space` on a focused button presses the button.
 - **Guide with screenshots.** The in-app guide shows pictures. `node scripts/docshots.mjs` regenerates them from the browser preview.
+- **Command palette.** `Ctrl+Shift+P` is one search box for every Studio action and every shot ("layers", "export", "01-04"), with the shortcut shown beside each.
+- **Undo for layers.** Undo and Redo in the Layers panel, and `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y` while it is open, for the last 40 changes to your layers (including lyric layers, templates and styles). Typing in a box still undoes typing.
+- **Layers panel docked.** It now lives in the inspector column instead of floating over it. The orange button in the top bar is the next step (Direct, then Render), **Direct…** is **Ask the Director**, **Project** opens the project page, disabled buttons say what enables them, and the inspector button no longer covers the header title. Small text is larger (11.5 to 12 px) and the rail is compact and scrolls on a short window. With "reduce motion" on, the player shows layers still.
+- **Loudness.** The Sound panel shows how loud each layer is under a shot (dB, with a thin meter) and the mix with its peak. After an export or a Preview, the result shows the film's loudness in LUFS and its peak. A mono song or take now keeps its level in the mix (it used to lose 3 dB when the sound mix was used).
+- **Sound split, measured.** On a take made of synthesized speech with effects and music, 90 to 99% of the speech stayed in Voices and 1 to 2% leaked into Sound effects and music. `python -m tests.speech_check` repeats the check; the guide gives the numbers and their limits.
+- **Smaller fixes.** The wizard's disabled Next says why; faults in the program are worded for people; the Documentation no longer reuses block keys (a repeated key could drop or double a block); the welcome card sits beside the inspector instead of over the player.
 - **Interface.** The scrub and volume bars have a 24 px grab area and a visible focus ring; the Studio no longer shows "Something went wrong" if the engine answers a keyframe or layer query with nothing. See `docs/UX_AUDIT_2026-10-05.md` for what is still open.
 
 ## 1.13.0 (2026-10-04)

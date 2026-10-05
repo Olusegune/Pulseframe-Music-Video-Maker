@@ -16,5 +16,9 @@ Each requirement is a promise to the people who use the app, with the scenario t
 | **REQ-10** | On-screen text, shapes and icons are drawn exactly as I set them (position, size, colour, rotation, movement) in the export, and the player shows the same. | `test_overlays`, `test_shapes`, `test_keyframes`, `test_title_motion`; `overlayMotion.test.ts`, `overlayKeys.test.ts` |
 | **REQ-11** | A preview of a few seconds is quick, small and honest: it is the part asked for, with its layers and the song's sound, and it never replaces or disturbs a full export. | `test_pipeline` (preview), `test_title_motion` |
 | **REQ-12** | Colour match never changes my takes: it is off until I turn it on, leaves shots that already match alone, and the export shows the difference only while it is on. | `test_colormatch` |
+| **REQ-13** | The sound a video model made is mine to keep, trim or drop, shot by shot, without paying to render again: kept for one shot, split into voices and effects, deleted, restored; no render is queued and the take file is unchanged. | `test_ACC13_…`, `test_shotsound`, `test_e2e_sound` |
+| **REQ-14** | My song is never changed behind my back: untouched, the film plays the song as it is; after I change a shot and go back, it is the same again. | `test_ACC14_…`, `test_regressions_sound` |
+| **REQ-15** | A change to my layers can be taken back and brought forward again (adding, editing, removing, lyric layers, templates and styles). | `test_ACC15_…`, `test_layer_undo` |
+| **REQ-16** | I am told how loud my film is, and never given a made-up number: a film with sound gets a reading, one without gets none. | `test_ACC16_…`, `test_shotsound_unit` (the reading) |
 
 Not yet covered by an automated scenario (checked by hand): the look and feel of the screens, dragging on the player, installer behaviour on a clean machine, and the quality of what real models return.

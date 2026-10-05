@@ -1,6 +1,7 @@
 import { SHORTCUTS, GROUPS, find as findShortcut, isTyping } from "./shortcuts";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toggleShotSound } from "./ShotSound";
+import { Palette, type Command } from "./Palette";
 import { PlayerOverlays } from "./PlayerOverlays";
 import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
@@ -80,6 +81,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [lookOpen, setLookOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [commanding, setCommanding] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [cmdResult, setCmdResult] = useState<CommandResult | null>(null);
   const [keyframes, setKeyframes] = useState<Record<string, Record<string, string>>>(project.keyframes ?? {});
   const [look, setLook] = useState(normalizeLook(project.project.look));
@@ -105,6 +107,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [cleanOpen, setCleanOpen] = useState(false);
   const [frameOpen, setFrameOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
+  useEffect(() => { if (layersOpen) setInspector(true); }, [layersOpen]);   // the panel lives in the inspector column, so open it
   const [previewOpen, setPreviewOpen] = useState(false);
   const [colourOpen, setColourOpen] = useState(false);
   const [layerSel, setLayerSel] = useState<string | null>(null);
@@ -291,12 +294,14 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
         case "layers": if (plan) setLayersOpen((v) => !v); break;
         case "keys": setKeysHelp((v) => !v); break;
+        case "palette": setPaletteOpen((v) => !v); break;
+        case "undo": case "redo": case "redo_y": if (layersOpen) window.dispatchEvent(new CustomEvent("pf-layers-history", { detail: hit.id === "undo" ? "undo" : "redo" })); else e.preventDefault(); break;
         case "shot_sound": if (cur) toggleShotSound(project.dir, cur.id).then((m) => { say(m); window.dispatchEvent(new Event("pf-media-changed")); }).catch((err) => say(errorText(err))); break;
       }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [toggle, seek, time, focus, setFocusMode, shots, map, plan]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [toggle, seek, time, focus, setFocusMode, shots, map, plan, layersOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
   const shown = sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
@@ -344,19 +349,19 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       <nav className="rail" aria-label="Main">
         <div className="logo"><I.Mark size={26} /></div>
         <RailBtn icon={<I.Home />} label="Home" onClick={onHome} />
-        <RailBtn icon={<I.Folder />} label="Project" disabled />
+        <RailBtn icon={<I.Folder />} label="Project" onClick={() => { setSel(null); setInspector(true); }} />
         <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
         <RailBtn icon={<I.Mountain />} label="Directions" onClick={() => setDlOpen(true)} />
-        <RailBtn icon={<I.Wand />} label="Supervisor" onClick={() => setSupOpen(true)} disabled={!plan} />
-        <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} />
-        <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} />
+        <RailBtn icon={<I.Wand />} label="Supervisor" onClick={() => setSupOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
                  badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
-        <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} />
-        <RailBtn icon={<I.Layers />} label="Layers" onClick={() => setLayersOpen((v) => !v)} active={layersOpen} disabled={!plan} />
-        <RailBtn icon={<I.Light />} label="Colour match" onClick={() => setColourOpen(true)} disabled={!plan} />
-        <RailBtn icon={<I.Trash />} label="Clean up" onClick={() => setCleanOpen(true)} disabled={!plan} />
+        <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Layers />} label="Layers" onClick={() => setLayersOpen((v) => !v)} active={layersOpen} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Light />} label="Colour match" onClick={() => setColourOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Trash />} label="Clean up" onClick={() => setCleanOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <div className="spacer" />
         <RailBtn icon={<I.Gear />} label="Settings" onClick={onSettings} />
       </nav>
@@ -406,14 +411,15 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                 <b>Moving stills from keyframes ({stillable})</b><span>Shots with a keyframe but no video get a slow camera move. Free.</span></button>
             </div>}
           </div>}
-          {plan && <button className="btn ghost cmd-btn" onClick={() => setCommanding(true)} title="Director Command (Ctrl+K)">Direct… <kbd>Ctrl K</kbd></button>}
+          {plan && <button className="btn ghost cmd-btn" onClick={() => setCommanding(true)} title="Tell the Director what to change, in plain words (Ctrl+K)">Ask the Director <kbd>Ctrl K</kbd></button>}
           {Object.keys(pendingKf).length > 0 && <button className="btn" onClick={() => setApprovingKf(true)}
                       title="Approve the newest keyframe for every shot without one">Approve {Object.keys(pendingKf).length} keyframes</button>}
           {plan && board && <button className="btn" onClick={() => setSelecting(true)}
                   title="Choose shots, approve their keyframes, then pay for video only where the still is right">Select &amp; review</button>}
-          {plan && (keys.fal || keys.kie) && toRender.length > 0 && <button className="btn" onClick={() => setConfirmAll(true)}
+          {plan && (keys.fal || keys.kie) && toRender.length > 0 && <button className={`btn ${project.directed ? "hero" : ""}`} onClick={() => setConfirmAll(true)}
                                    disabled={toRender.length === 0}>Render {toRender.length === shots.length ? "all" : toRender.length} shots</button>}
-          {plan && <button className="btn hero" onClick={directVideo} disabled={!!job}>
+          {plan && <button className={`btn ${project.directed && (keys.fal || keys.kie) && toRender.length > 0 ? "ghost" : "hero"}`} onClick={directVideo} disabled={!!job}
+                           title={project.directed ? "Plan the shots again from the song (your edits to the plan are asked about first)" : "Plan every shot on the beat of the song (free)"}>
             {project.directed ? "Direct Again" : "Direct My Video"}</button>}
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
@@ -475,6 +481,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
       <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector" style={inspector ? { width: inspW } : undefined}>
         {inspector && <div className="insp-resize" onPointerDown={dragInspector} title="Drag to resize" role="separator" aria-orientation="vertical" />}
+        {layersOpen && <LayersPanel docked dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
+        <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
         <Inspector sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
                    onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
@@ -508,9 +516,10 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                        media: <OwnMediaPanel dir={project.dir} shot={boardShot.get(s.id)} onChanged={mediaChanged} />,
                      };
                    }} />
+        </div>
       </aside>
 
-      {tourOpen && plan && <Tour onClose={() => setTourOpen(false)} />}
+      {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />
@@ -552,13 +561,43 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                     dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
       {colourOpen && <ColourMatchSheet dir={project.dir} onClose={() => setColourOpen(false)} />}
       {previewOpen && <PreviewSheet dir={project.dir} from={time} duration={map?.duration ?? 0} onClose={() => setPreviewOpen(false)} />}
-      {layersOpen && <LayersPanel dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
       {frameOpen && <InsertFrameSheet dir={project.dir} shot={sel?.kind === "shot" ? sel.id : undefined} onClose={() => setFrameOpen(false)}
                                       onDone={(id) => { setFrameOpen(false); onReload(); if (id) setSel({ kind: "shot", id }); }} />}
       {cleanOpen && <CleanupSheet dir={project.dir} onClose={() => setCleanOpen(false)} onChanged={mediaChanged} />}
       {dlOpen && <DirectionLibrarySheet dir={project.dir} onClose={() => setDlOpen(false)} onApplied={onReload} />}
       {supOpen && <SupervisorSheet dir={project.dir} onClose={() => setSupOpen(false)} onChanged={mediaChanged}
                                    onReview={(id) => { setSel({ kind: "shot", id }); setViewing(id); }} />}
+      {paletteOpen && <Palette onClose={() => setPaletteOpen(false)}
+        shots={shots.map((s) => ({ id: s.id, start: s.start }))}
+        onShot={(id) => { const sh = shots.find((x) => x.id === id); setSel({ kind: "shot", id }); setInspector(true); if (sh) seek(sh.start); }}
+        commands={([
+          plan && { id: "director", label: "Ask the Director", hint: "Change the video in plain words", keys: "Ctrl+K", run: () => setCommanding(true) },
+          plan && { id: "direct", label: project.directed ? "Direct again" : "Direct my video", hint: "Plan every shot on the beat (free)", run: directVideo },
+          plan && (keys.fal || keys.kie) && toRender.length > 0 && { id: "render", label: `Render ${toRender.length === shots.length ? "all" : toRender.length} shots`, hint: "Shows the price first", run: () => setConfirmAll(true) },
+          plan && board && { id: "select", label: "Select & review", hint: "Choose shots, approve keyframes, pay for video where it is right", run: () => setSelecting(true) },
+          plan && { id: "preview", label: "Preview the next seconds", hint: "A small quick version with layers and sound", run: () => { if (playing) toggle(); setPreviewOpen(true); } },
+          plan && { id: "export", label: "Export the film", keys: "Ctrl+E", run: () => setExporting(true) },
+          plan && { id: "layers", label: layersOpen ? "Close the Layers panel" : "Open the Layers panel", hint: "Text, pictures, shapes drawn over the film", keys: "Y", run: () => setLayersOpen((v) => !v) },
+          plan && { id: "colour", label: "Colour match", hint: "Even out brightness and colour between shots", run: () => setColourOpen(true) },
+          plan && { id: "clean", label: "Clean up unused videos and pictures", run: () => setCleanOpen(true) },
+          plan && { id: "frame", label: "Insert a frame", hint: "A card, picture, clip or generated shot", run: () => setFrameOpen(true) },
+          plan && { id: "supervisor", label: "Supervisor", hint: "Checks of the whole film", run: () => setSupOpen(true) },
+          plan && { id: "acting", label: "Acting", run: () => setPerfOpen(true) },
+          plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },
+          plan && { id: "review", label: "Review", run: () => setReviewing(true) },
+          { id: "library", label: "Reference library", hint: "Characters, places, props", run: () => setLibraryOpen(true) },
+          { id: "directions", label: "Directions", run: () => setDlOpen(true) },
+          { id: "project", label: "Project page", hint: "Title, tempo, cast, look", run: () => { setSel(null); setInspector(true); } },
+          { id: "play", label: playing ? "Pause" : "Play", keys: "Space", run: toggle },
+          { id: "mute", label: muted ? "Unmute the player" : "Mute the player", keys: "M", run: () => setMuted((m) => !m) },
+          { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
+          { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
+          { id: "simple", label: "Simple mode", keys: "Ctrl+1", run: () => setDirector(false) },
+          { id: "director-mode", label: "Director Mode", keys: "Ctrl+2", run: () => setDirector(true) },
+          { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", run: () => setKeysHelp(true) },
+          { id: "settings", label: "Settings", keys: "Ctrl+,", run: onSettings },
+          { id: "home", label: "Back to Home", run: onHome },
+        ].filter(Boolean)) as Command[]} />}
       {keysHelp && <div className="overlay" onClick={() => setKeysHelp(false)}><div className="sheet glass keys-help" onClick={(e) => e.stopPropagation()}>
         <h2>Keyboard shortcuts</h2>
         <div className="kh-cols">{GROUPS.map((g) => <section key={g}><h3>{g}</h3>
@@ -604,11 +643,11 @@ const aspectNum = (r?: string) => {
 };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function RailBtn({ icon, label, active, disabled, onClick, badge }: {
-  icon: React.ReactNode; label: string; active?: boolean; disabled?: boolean; onClick?: () => void; badge?: number;
+function RailBtn({ icon, label, active, disabled, onClick, badge, why }: {
+  icon: React.ReactNode; label: string; active?: boolean; disabled?: boolean; onClick?: () => void; badge?: number; why?: string;
 }) {
   return <button className={active ? "active" : ""} data-k={label.toLowerCase()} disabled={disabled} onClick={onClick}
-                 title={disabled ? `${label} — coming soon` : label} aria-current={active ? "page" : undefined}>
+                 title={disabled && why ? `${label}: ${why}` : label} aria-current={active ? "page" : undefined}>
     {icon}<span>{label}</span>{badge ? <i className="rail-badge" aria-label={`${badge} need attention`}>{badge}</i> : null}</button>;
 }
 

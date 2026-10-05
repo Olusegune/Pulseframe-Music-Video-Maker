@@ -37,8 +37,8 @@ def level(x, t0, t1, freq):
     return float(spec[max(0, k - 2): k + 3].max())
 
 
-@pytest.fixture
-def film(tmp_path):
+def make_film(tmp_path):
+    """Two 2 s shots on a 4 s, 220 Hz song: shot 1's take has a 1000 Hz sound, shot 2's has none. Shared by the other sound test files."""
     d = tmp_path / "film"
     (d / "generations").mkdir(parents=True)
     shots = [{"id": "S01-01", "scene": 1, "number": 1, "start": 0.0, "end": 2.0, "beats": ["a"], "performers": []},
@@ -53,6 +53,11 @@ def film(tmp_path):
              "provider": "fal", "model": "test/talker"} for i in (1, 2)]
     json.dump({"jobs": jobs}, open(d / "jobs.json", "w"))
     return str(d)
+
+
+@pytest.fixture
+def film(tmp_path):
+    return make_film(tmp_path)
 
 
 def exported(d, window=None):
@@ -219,3 +224,59 @@ def test_a_shot_is_only_marked_changed_once_something_was_set(film):
     assert SS.get(film, "S01-01")["changed"] is True
     assert SS.overview(film) == {"S01-01": True}
     assert SS.reset(film, "S01-01")["changed"] is False
+
+
+# ---------------------------------------------------------------- how loud things are
+
+def test_levels_tell_how_loud_each_layer_is_under_the_shot(film):
+    g = SS.levels(film, "S01-01")
+    assert g["seconds"] == 2.0 and g["layers"]["song"] is not None and g["layers"]["all"] is None       # the take's own sound is off: only the song
+    assert -14 < g["layers"]["song"] < -10                                                              # a 0.3 sine is about -13.5 dB RMS
+    SS.set_layer(film, "S01-01", "all", on=True)
+    g = SS.levels(film, "S01-01")
+    assert g["layers"]["all"] is not None and g["layers"]["song"] < -13.5 - 6                           # the song is turned down under it (40% is -8 dB)
+    assert -26 < g["layers"]["all"] < -20                                                               # the take is brought to about -22 dB
+    assert g["mix_db"] is not None and g["peak_db"] is not None and g["peak_db"] > g["mix_db"]
+
+
+def test_a_layer_set_to_double_is_about_six_decibels_louder(film):
+    SS.set_layer(film, "S01-01", "all", on=True, gain=1.0)
+    a = SS.levels(film, "S01-01")["layers"]["all"]
+    SS.set_layer(film, "S01-01", "all", gain=2.0)
+    b = SS.levels(film, "S01-01")["layers"]["all"]
+    assert 5.5 < b - a < 6.5
+
+
+def test_levels_of_a_take_with_no_sound_or_no_take_are_empty(film):
+    SS.set_layer(film, "S01-02", "all", on=True)
+    assert SS.levels(film, "S01-02")["layers"]["all"] is None
+    assert SS.levels(film, "S99-99")["layers"] == {} and SS.levels(film, "S99-99")["mix_db"] is None
+
+
+def test_the_levels_of_a_split_take_are_per_part(film, monkeypatch):
+    fake_demucs(monkeypatch)
+    SS.split(film, "S01-01")
+    g = SS.levels(film, "S01-01")
+    assert set(g["layers"]) == {"song", "voice", "other"} and g["layers"]["voice"] is not None and g["layers"]["other"] is not None
+    SS.delete_layer(film, "S01-01", "other")
+    assert SS.levels(film, "S01-01")["layers"]["other"] is None
+
+
+def test_the_exported_film_reports_its_loudness(film):
+    _, r = exported(film)
+    L = r["loudness"]
+    assert L is not None and -20 < L["lufs"] < -10 and L["true_peak_db"] is not None            # a 0.3 sine song
+    quiet = film + "_q"
+    import shutil
+    shutil.copytree(film, quiet)
+    tone(os.path.join(quiet, "song.wav"), 220, 4.0, amp=0.03)
+    shutil.rmtree(os.path.join(quiet, "cache"), ignore_errors=True)
+    _, rq = exported(quiet)
+    assert 17 < L["lufs"] - rq["loudness"]["lufs"] < 23                                         # a tenth of the amplitude is 20 dB quieter
+
+
+def test_a_silent_film_has_no_loudness(tmp_path):
+    from pulseframe_analysis.export import measure_loudness
+    p = str(tmp_path / "s.wav")
+    sf.write(p, np.zeros(RATE * 2, dtype=np.float32), RATE)
+    assert measure_loudness(p) is None

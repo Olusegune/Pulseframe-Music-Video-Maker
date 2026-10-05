@@ -51,7 +51,7 @@ export const ANIMS: [string, string][] = [["fade", "Fade"], ["rise", "Rise"], ["
  * Layers: everything drawn over the film (text, pictures, signs, colour backdrops) as a stack, top layer first. Show or hide a layer, change its order,
  * duplicate or remove it, and edit it here; the selected layer shows on the player where you can drag it into place. Drawn at export, so it is free.
  */
-export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus }: { dir: string; selected: string | null; onSelect: (id: string | null) => void; onClose: () => void; time: number; onFocus?: (layer: Overlay | null) => void }) {
+export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, docked }: { dir: string; selected: string | null; onSelect: (id: string | null) => void; onClose: () => void; time: number; onFocus?: (layer: Overlay | null) => void; docked?: boolean }) {
   const [items, setItems] = useState<Overlay[] | null>(null);
   const [err, setErr] = useState("");
   const [card, setCard] = useState(false);
@@ -62,7 +62,19 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus }:
   const [templates, setTemplates] = useState<LayerTemplate[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [tplNaming, setTplNaming] = useState(false);
-  const load = useCallback(() => api.overlays(dir, "list").then((r) => setItems(r ?? [])).catch((e) => setErr(errorText(e))), [dir]);
+  const [hist, setHist] = useState({ can_undo: false, can_redo: false });
+  const loadHist = useCallback(() => api.overlays<{ can_undo: boolean; can_redo: boolean }>(dir, "history").then((h) => setHist(h ?? { can_undo: false, can_redo: false })).catch(() => {}), [dir]);
+  const load = useCallback(() => api.overlays(dir, "list").then((r) => { setItems(r ?? []); loadHist(); }).catch((e) => setErr(errorText(e))), [dir, loadHist]);
+  // Undo and redo of the last change to the layers (buttons here, Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y from the Studio while this panel is open)
+  const step = useCallback(async (which: "undo" | "redo") => {
+    setErr("");
+    try { setItems((await api.overlays(dir, which)) ?? []); window.dispatchEvent(new Event("pf-overlays-changed")); loadHist(); } catch (e) { setErr(errorText(e)); }
+  }, [dir, loadHist]);
+  useEffect(() => {
+    const on = (e: Event) => step((e as CustomEvent<"undo" | "redo">).detail);
+    window.addEventListener("pf-layers-history", on);
+    return () => window.removeEventListener("pf-layers-history", on);
+  }, [step]);
   useEffect(() => { load(); window.addEventListener("pf-overlays-changed", load); return () => window.removeEventListener("pf-overlays-changed", load); }, [load]);
 
   const loadStyles = useCallback(() => api.layerKit(dir, "styles").then((r) => setStyles(r?.styles ?? [])).catch(() => setStyles([])), [dir]);
@@ -124,8 +136,10 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus }:
   useEffect(() => { onFocus?.(sel); }, [sel, onFocus]);          // the Studio draws the selected layer's timeline under the player
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
   return (
-    <aside className="layers glass" aria-label="Layers">
+    <aside className={`layers ${docked ? "docked" : "glass"}`} aria-label="Layers">
       <div className="ly-head"><I.Layers size={16} /> <b>Layers</b><div style={{ flex: 1 }} />
+        <button className="btn small ghost" onClick={() => step("undo")} disabled={!hist.can_undo} title="Undo the last change to the layers (Ctrl+Z)" aria-label="Undo">Undo</button>
+        <button className="btn small ghost" onClick={() => step("redo")} disabled={!hist.can_redo} title="Redo it (Ctrl+Shift+Z)" aria-label="Redo">Redo</button>
         <button className="icon-btn" onClick={onClose} aria-label="Close layers"><I.Close size={16} /></button></div>
       <p className="dim">Text, pictures and backdrops over the film. Pick a layer, then drag it on the player. Free: drawn when you export.</p>
       <div className="ly-add">

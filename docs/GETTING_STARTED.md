@@ -91,6 +91,10 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 - **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
 ![The Studio: the shots on the song's timeline, the player, and the inspector for the selected shot](img/studio.png)
 
+**Find anything with `Ctrl+Shift+P`.** The command palette is one search box for every action in the Studio and every shot: type *layers*, *export*, *colour*, or a shot number such as *01-04*; `↑` and `↓` choose, `Enter` does it, `Esc` closes. The key for each action is shown beside it, so it is also a way to learn the shortcuts.
+
+![The command palette, searching for an action](img/palette.png)
+
 - **Library** (left rail): your reference library. See *References* below.
 - **Golden Path strip** (under the title): Song, Plan, References, Keyframes, Video, Export, with how far along each is and which comes next. A **$** marks the steps that cost money (you always see the price first). Click a step to jump to it. The spend so far is on the right, with a **?** that replays the short welcome tour.
 - **Inspector** (right): what you selected. Nothing selected shows the project: tempo, sections, story, cast, **Frame & quality** and **Look**. A selected shot has four tabs with icons: **Shot** (its details, camera & lighting, acting, continuity), **Keyframe**, **Video** and **Media**. The last tab you used is remembered. The tab's main action (**Make keyframe**, **Use this keyframe**, **Next: render the video**, **Render video**) is a glowing amber button pinned to the bottom of the inspector, with its price, so it is always in reach however far you have scrolled. The shape (aspect), quality, length and resolution choices sit in the same tab right above it.
@@ -258,6 +262,8 @@ Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok 
 ![The Layers panel, with a title and a line drawn over the film](img/layers.png)
 
 **Layers panel (Studio).** The **Layers** button in the Studio rail opens a panel over the player with everything drawn over the film, top layer first: text, pictures, signs, colour backdrops and the parts of a title card. Tick a layer to show or hide it; the arrows bring it forward or send it back (the layer at the top is drawn over the others); the copy button duplicates it and the bin removes it. Click a layer's name to select it: its settings open under the list (name, text, movement, start and end, size and colour, or width for a picture), and the layer appears on the player with a dashed outline, faintly if it is not on at that moment, so you can **drag it into place**. The player plays each layer's movement as you scrub or play, so what you see is close to the export (lettering edges differ slightly). Layers are drawn when you export, so they cost nothing.
+
+**Undo.** **Undo** and **Redo** at the top of the Layers panel (or `Ctrl+Z`, `Ctrl+Shift+Z` and `Ctrl+Y` while the panel is open) take back and bring back the last 40 changes to your layers: adding, editing, moving, removing, lyric layers, templates and styles applied. Making the lyrics as layers is one step. While you are typing in a box, `Ctrl+Z` undoes your typing as usual. The history is kept in the project (`cache/undo-layers.json`) and starts again if you delete that file.
 
 **Shapes and icons.** **+ Shape or icon** in the Layers panel adds a rectangle, rounded box, circle or line, or one of twelve icons (star, heart, arrow, play, check, plus, cross, music note, lightning, diamond, triangle, crown). A shape has a fill (or none, for an outline only), an outline colour and width, width and height, and corner roundness for the rounded box. An icon has a colour and a size.
 
@@ -635,9 +641,13 @@ A video model can make sound inside a take: voices, effects, music. PULSEFRAME n
 
 Each layer has a **tick box** (in the film or not), a **volume** (0 to 150%), and an **×** that **deletes** it from this shot (after a confirmation). A deleted layer stays in the list, crossed out, with **Restore**. **Back to how it was** puts the whole shot's sound back to its start.
 
-**Split voices from effects.** Press it to separate the take's sound into **Voices** and **Sound effects and music**, so you can keep one and drop the other (for example, keep the line the character says and lose the room noise). It runs on your computer with the same separator that finds the vocal in your song (Demucs), is free, and takes a few seconds on a graphics card, longer without one. Both parts start ticked. Be aware that the separator is built for songs: a loud effect can leave a faint trace in the voices, and a voice can leave a trace in the effects. It is remembered for that take, so splitting again costs nothing; choosing a different take for the shot starts the shot's sound fresh.
+**Split voices from effects.** Press it to separate the take's sound into **Voices** and **Sound effects and music**, so you can keep one and drop the other (for example, keep the line the character says and lose the room noise). It runs on your computer with the same separator that finds the vocal in your song (Demucs), is free, and takes a few seconds on a graphics card, longer without one. Both parts start ticked. The separator is built for songs, so it is not perfect on a take (see *How well does the split work?* below). It is remembered for that take, so splitting again costs nothing; choosing a different take for the shot starts the shot's sound fresh.
 
 ![After Split: Voices and Sound effects and music are separate layers](img/sound-split.png)
+
+**How loud it is.** Beside each layer that is on, a number and a thin bar show how loud that layer will be in the film under this shot, in decibels below full scale (0 is the loudest possible; speech and music in a film usually sit between about -30 and -15). The line above the layers gives the mix of everything that is on, and its peak; if the peak is within 1 dB of the top it says so (the export holds the mix just under the top so it never distorts). Use it to balance the song against the model's voice, for example by bringing the song's slider down until the voice is about 10 dB above it. The numbers describe this shot only and update when you change a layer.
+
+**How well does the split work?** It was measured on a take of known make-up: a synthesized voice (Windows' own speech voices, two of them) with synthetic bangs, clinks and a chord mixed under it. 90 to 99% of the speech stayed in **Voices** and only 1 to 2% of it leaked into **Sound effects and music**. Effects and music ended up in **Voices** 1% or less of the time while someone was speaking, and about 6% when nobody was. Going the other way, 80% of effects and music as loud as the voice stayed where they belong, but only about half when they were 6 dB under the voice: the quiet part is partly lost from the effects layer instead of moving to the voices. A synthesized voice is not a recorded person and not a video model's voice, so read this as proof that the split works on speech at all, not as a promise for every take: play the **Preview** before relying on a split. `python -m tests.speech_check` (from the `analysis` folder, on Windows) repeats the measurement.
 
 **Keyboard.** `Shift+M` turns the selected shot's own sound on or off (both parts, once split) and says what it did.
 
@@ -652,6 +662,8 @@ Each layer has a **tick box** (in the film or not), a **volume** (0 to 150%), an
 - Only takes from a video model have sound to work with. A keyframe picture or one of your own clips (**My media**) has none here.
 - A take has sound only if the model made some. Many models make none unless their sound option is on when the shot is rendered: if **Sound** says the take has no audible sound, render the shot again with the model's own sound option switched on (in Director Mode, in the shot's model settings, if the model has one), and the layers appear.
 - Split quality depends on the take. Check the result by playing the preview before relying on it.
+
+**Loudness of the whole film.** After an export (and a Preview) the result shows the film's integrated loudness in LUFS and its highest peak. Most streaming sites play films at about -14 LUFS and turn louder ones down, so a film much louder than that gains nothing, and one much quieter will sound quiet next to others. PULSEFRAME only measures and tells you; it does not change the level of your song.
 
 **Where it is kept.** Your choices are in `sound.json` in the project; the separated sounds are under `cache/sound`, which **Clean up** does not touch and which can be deleted safely (a split is then made again when you press the button).
 
@@ -689,9 +701,12 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 | Action | Shortcut |
 |---|---|
 | Open or close the Layers panel | `Y` |
+| Command palette: find any action or shot | `Ctrl+Shift+P` |
 | Director Command | `Ctrl+K` |
 | Show or hide the inspector | `Ctrl+I` |
 | This list | `?` |
+| Undo the last change to the layers (while the Layers panel is open) | `Ctrl+Z` |
+| Redo it | `Ctrl+Shift+Z` or `Ctrl+Y` |
 
 **Sound**
 

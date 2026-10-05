@@ -16,30 +16,31 @@ function inline(text: string): ReactNode[] {
 }
 
 /** Small renderer for the guide's markdown (headings, paragraphs, lists, tables, rules). */
-function render(md: string): ReactNode[] {
+export function renderGuide(md: string): ReactNode[] {
   const out: ReactNode[] = [];
+  let n = 0;                       // a running number for React's keys: line numbers could repeat (a table's end and the next block's start)
   const lines = md.split(/\r?\n/);
   let i = 0;
   while (i < lines.length) {
     const l = lines[i];
     if (!l.trim()) { i++; continue; }
-    if (l.startsWith("---")) { out.push(<hr key={i} />); i++; continue; }
+    if (l.startsWith("---")) { out.push(<hr key={n++} />); i++; continue; }
     const img = l.match(/^!\[(.*)\]\((.+)\)\s*$/);
     if (img) {
       const src = docImage(img[2]);
-      out.push(src ? <figure key={i} className="guide-shot"><img src={src} alt={img[1]} loading="lazy" /><figcaption>{inline(img[1])}</figcaption></figure>
-                   : <p key={i}><em>{inline(img[1])}</em></p>);   // a picture that is missing never leaves a hole in the guide
+      out.push(src ? <figure key={n++} className="guide-shot"><img src={src} alt={img[1]} loading="lazy" /><figcaption>{inline(img[1])}</figcaption></figure>
+                   : <p key={n++}><em>{inline(img[1])}</em></p>);   // a picture that is missing never leaves a hole in the guide
       i++; continue;
     }
     const h = l.match(/^(#{1,3}) (.*)/);
-    if (h) { const T = (["h1", "h2", "h3"] as const)[h[1].length - 1]; out.push(<T key={i} id={h[1].length === 2 ? slug(h[2]) : undefined}>{inline(h[2])}</T>); i++; continue; }
+    if (h) { const T = (["h1", "h2", "h3"] as const)[h[1].length - 1]; out.push(<T key={n++} id={h[1].length === 2 ? slug(h[2]) : undefined}>{inline(h[2])}</T>); i++; continue; }
     if (l.startsWith("|")) {
       const rows: string[][] = [];
       while (i < lines.length && lines[i].startsWith("|")) {
         if (!/^\|[\s|:-]+\|$/.test(lines[i])) rows.push(lines[i].slice(1, -1).split("|").map((c) => c.trim()));
         i++;
       }
-      out.push(<table key={i}><thead><tr>{rows[0].map((c, k) => <th key={k}>{inline(c)}</th>)}</tr></thead>
+      out.push(<table key={n++}><thead><tr>{rows[0].map((c, k) => <th key={k}>{inline(c)}</th>)}</tr></thead>
         <tbody>{rows.slice(1).map((r, k) => <tr key={k}>{r.map((c, n) => <td key={n}>{inline(c)}</td>)}</tr>)}</tbody></table>);
       continue;
     }
@@ -48,12 +49,12 @@ function render(md: string): ReactNode[] {
       const items: string[] = [];
       while (i < lines.length && /^(\d+\.|-) /.test(lines[i])) { items.push(lines[i].replace(/^(\d+\.|-) /, "")); i++; }
       const L = ordered ? "ol" : "ul";
-      out.push(<L key={i}>{items.map((t, k) => <li key={k}>{inline(t)}</li>)}</L>);
+      out.push(<L key={n++}>{items.map((t, k) => <li key={k}>{inline(t)}</li>)}</L>);
       continue;
     }
     const para: string[] = [];
     while (i < lines.length && lines[i].trim() && !/^(#|\||---|!\[|\d+\. |- )/.test(lines[i])) { para.push(lines[i]); i++; }
-    out.push(<p key={i}>{inline(para.join(" "))}</p>);
+    out.push(<p key={n++}>{inline(para.join(" "))}</p>);
   }
   return out;
 }
@@ -86,8 +87,8 @@ export function HelpSheet({ onClose }: { onClose: () => void }) {
             {shown.map((s) => <button key={s.title} className="link" onClick={() => go(s.title)}>{s.title.replace(/^\d+\.\s*/, "")}</button>)}
           </nav>
           <article className="guide" ref={body}>
-            {!q && render(intro)}
-            {shown.length ? shown.map((s) => <Fragment key={s.title}>{render(s.md)}</Fragment>) : <p>Nothing in the guide matches "{q}".</p>}
+            {!q && renderGuide(intro)}
+            {shown.length ? shown.map((s) => <Fragment key={s.title}>{renderGuide(s.md)}</Fragment>) : <p>Nothing in the guide matches "{q}".</p>}
           </article>
         </div>
       </div>

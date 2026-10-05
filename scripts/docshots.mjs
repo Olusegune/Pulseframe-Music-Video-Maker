@@ -9,10 +9,10 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT = join(ROOT, "docs", "img");
+const OUT = process.env.PF_OUT || join(ROOT, "docs", "img");          // PF_OUT=<folder> keeps a run (an audit, say) out of the guide's pictures
 const URL = process.env.PF_URL || "http://localhost:1420/?mock";
 const PORT = 9333;
 const BROWSERS = [
@@ -27,20 +27,41 @@ const click = (sel, text) => `{ const el = [...document.querySelectorAll(${JSON.
 const openStudio = `${wait(2500)} { const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent === "Exit Plan"); if (!el) throw new Error("sample project not found"); el.click(); } ${wait(3500)}
   [...document.querySelectorAll("button")].find((b) => b.textContent === "Skip")?.click(); ${wait(500)}`;
 const pickShot = (n) => `{ const c = [...document.querySelectorAll(".shot-card")].find((e) => e.textContent.includes(${JSON.stringify(n)})); if (!c) throw new Error("shot not found"); c.click(); } ${wait(1200)}`;
+const rail = (label) => `{ const b = [...document.querySelectorAll(".rail button")].find((x) => x.textContent.trim().startsWith(${JSON.stringify(label)})); if (!b) throw new Error("rail button not found: ${label}"); b.click(); } ${wait(1500)}`;
+const home = (text) => `${wait(2500)} { const b = [...document.querySelectorAll("button, a")].find((x) => x.textContent.trim().includes(${JSON.stringify(text)})); if (!b) throw new Error("not found: ${text}"); b.click(); } ${wait(2500)}`;
 const tab = (t) => `${click("[role=tab]", t)}`;
 const scrollTo = (sel) => `document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: "center" }); ${wait(500)}`;
 
-const SHOTS = {
+export const SHOTS = {
   home: { steps: `${wait(2500)}`, alt: "The Home screen" },
   studio: { steps: `${openStudio} ${pickShot("01-04")}`, alt: "The Studio: player, shots on the song's timeline, and the inspector" },
   shortcuts: { steps: `${openStudio} window.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true })); ${wait(700)}`, alt: "The keyboard shortcuts list (press ?)" },
+  // screens that are not in the guide yet; used by the audit (PF_OUT=... node scripts/docshots.mjs export review ...)
+  export: { steps: `${openStudio} ${rail("Export")}`, alt: "The Export sheet" },
+  review: { steps: `${openStudio} ${rail("Review")}`, alt: "Production review" },
+  settings: { steps: `${openStudio} ${rail("Settings")}`, alt: "Settings" },
+  library: { steps: `${openStudio} ${rail("Library")}`, alt: "The reference library" },
+  supervisor: { steps: `${openStudio} ${rail("Supervisor")}`, alt: "The Supervisor" },
+  acting: { steps: `${openStudio} ${rail("Acting")}`, alt: "Acting" },
+  continuity: { steps: `${openStudio} ${rail("Continuity")}`, alt: "Continuity" },
+  colour: { steps: `${openStudio} ${rail("Colour")}`, alt: "Colour match" },
+  clean: { steps: `${openStudio} ${rail("Clean")}`, alt: "Clean up" },
+  directions: { steps: `${openStudio} ${rail("Directions")}`, alt: "Directions" },
+  select: { steps: `${openStudio} ${click("button", "Select & review")}`, alt: "Select and review" },
+  wizard: { steps: home("New Project"), alt: "The new-project wizard" },
+  produce: { steps: home("Create from song"), alt: "Create from song" },
+  show: { steps: home("New show"), alt: "New show" },
+  makesong: { steps: home("Make a song"), alt: "Make a song" },
+  docs: { steps: home("Documentation"), alt: "The in-app documentation" },
+  tour: { steps: `${wait(2500)} { const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent === "Exit Plan"); if (!el) throw new Error("sample project not found"); el.click(); } ${wait(3500)}`, alt: "The welcome card on the first visit to the Studio" },
+  palette: { steps: `${openStudio} window.dispatchEvent(new KeyboardEvent("keydown", { key: "P", ctrlKey: true, shiftKey: true })); ${wait(500)} { const i = document.querySelector(".palette input"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, "lay"); i.dispatchEvent(new Event("input", { bubbles: true })); } ${wait(500)}`, alt: "The command palette (Ctrl+Shift+P), searching for an action" },
   layers: { steps: `${openStudio} ${click("button", "Layers")}`, alt: "The Layers panel with a text layer and a line" },
   sound: { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${scrollTo(".shot-sound")} ${click(".shot-sound input[type=checkbox]:not(:checked)")}`, clip: ".inspector, aside.inspector, .shot-sound", alt: "The Sound section of a take: the song and the model's own sound as layers" },
   "sound-split": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${scrollTo(".shot-sound")} ${click(".shot-sound button", "Split voices from effects")}`, clip: ".shot-sound", alt: "After Split: voices and sound effects as separate layers" },
 };
 
 // ---- a very small DevTools client ---------------------------------------------------------------------------------------------------------------
-async function connect(port) {
+export async function connect(port) {
   for (let i = 0; i < 60; i++) {
     try {
       const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
@@ -77,7 +98,8 @@ async function main() {
       await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
       await cdp.send("Page.navigate", { url: URL });
       await new Promise((r) => setTimeout(r, 1500));
-      const r = await cdp.send("Runtime.evaluate", { expression: `(async () => { ${s.steps} return true; })()`, awaitPromise: true, returnByValue: true });
+      const hook = "window.__errs = []; { const oe = console.error; console.error = (...a) => { window.__errs.push(a.map(String).join(' ').slice(0, 300)); oe(...a); }; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); }";
+      const r = await cdp.send("Runtime.evaluate", { expression: `(async () => { ${hook} ${s.steps} return true; })()`, awaitPromise: true, returnByValue: true });
       if (r.exceptionDetails) throw new Error(`${name}: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
       let clip;
       if (s.clip) {
@@ -87,6 +109,8 @@ async function main() {
       }
       const shot = await cdp.send("Page.captureScreenshot", { format: "png", ...(clip ? { clip } : {}) });
       writeFileSync(join(OUT, `${name}.png`), Buffer.from(shot.data, "base64"));
+      const errs = (await cdp.send("Runtime.evaluate", { expression: "window.__errs", returnByValue: true })).result.value || [];
+      for (const e of errs.slice(0, 3)) console.log(`  ! ${name}: the page logged an error: ${e.split(/\r?\n/)[0]}`);
       console.log(`wrote docs/img/${name}.png  (${s.alt})`);
     }
     cdp.close();
@@ -96,4 +120,5 @@ async function main() {
   }
 }
 
-main().catch((e) => { console.error(e.message); process.exit(1); });
+// run directly, not when another script imports the helpers above
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(e.message); process.exit(1); });

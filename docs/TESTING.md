@@ -22,7 +22,25 @@ Every engine test carries one or more markers (`analysis/pytest.ini`, assigned i
 | **Acceptance** | the promises made to the user, written as scenarios and traced to requirements in [ACCEPTANCE.md](ACCEPTANCE.md) | `test_acceptance.py`, `test_golden.py`, the two end-to-end files | `pytest -m acceptance` |
 | **Security** | hostile input, unsafe paths, leaked secrets, unsafe commands, oversized files, and the shell's gatekeeping of the engine | `test_security.py`, `test_fonts.py`, `test_updates.py`; plus the scans below | `pytest -m security` |
 
-The screen has its own tests (`npx vitest run`: the Golden Path strip, dialogs, takes, the keyframe editor, the icon set, the movement and keyframe formulas) and the app shell has Rust tests (`cargo test` in `src-tauri`).
+The screen has its own tests (`npx vitest run`: the Golden Path strip, dialogs, takes, the keyframe editor, the icon set, the movement and keyframe formulas, the shortcut list, the command palette, the sound panel, the documentation viewer, error wording) and the app shell has Rust tests (`cargo test` in `src-tauri`).
+
+### Where the newest tests sit, by kind
+
+| Kind | Engine (`analysis/tests`) | Screen (`src/__tests__`) |
+|---|---|---|
+| **Unit** | `test_shotsound_unit` (clamping, damaged files, layer rules, the loudness reading, the history file's shape; no ffmpeg) | `shortcuts.test.ts` (keys and modifiers), `palette.test.tsx` (matching and ranking), `errors.test.ts` (wording), `layers.test.tsx` (reduced motion) |
+| **Integration** | `test_shotsound` (layers, levels, mix, preview, native scenes), `test_layer_undo`, `test_split_speech` (the real separator on synthesized speech; Windows only) | `shotsound.test.tsx` (the panel and Shift+M), `help.test.tsx` (pictures and keys in the guide) |
+| **End to end** | `test_e2e_sound` (song, shots, a take with sound, keep, split, trim, preview, layers and undo, loudness; no render repeated) | none: no test drives the real window |
+| **Regression** | `test_regressions_sound` (the mono 3 dB loss, a pristine shot marked changed, temp names) | `shortcuts.test.ts` (Ctrl+R, Ctrl+A, Ctrl+Z are not letter shortcuts), `help.test.tsx` (a repeated block key), `shotsound.test.tsx` ("Back to how it was" only after a change) |
+| **Acceptance** | `test_acceptance` `ACC13` to `ACC16` (REQ-13 to REQ-16) | the shortcut table in the guide matches the list (`shortcuts.test.ts`) |
+| **Security** | `test_security_sound` (hostile ids and layer names, a settings file or history from another project, nothing written outside the project); the shell/engine checks in `test_security` cover the new `shot_sound` command | none |
+
+The screen tests have no markers, so the table above is how they are classed.
+
+### Checks outside the test suites
+
+- `python -m tests.speech_check` (in `analysis/`, Windows): measures how well the voice/effects split works on synthesized speech with effects and music at known levels, and prints the numbers quoted in the guide. `test_split_speech` guards them.
+- `node scripts/docshots.mjs` regenerates the guide's screenshots from the browser preview; `PF_OUT=<folder> node scripts/docshots.mjs export review settings ...` captures other screens for an audit, and prints any error the page logs. `node scripts/probe.mjs <scene> "<expression>"` measures something in the page (sizes, text) after a scene's clicks. The preview is `npm run dev`, then `http://localhost:1420/?mock`.
 
 ### A dress rehearsal on a real project
 
@@ -35,6 +53,7 @@ Copies a real project (yours is never written to), adds an intro title card, a l
 ### What cannot be tested from the command line
 
 - **The real window.** No automated test clicks through the app. Components are checked as markup and logic; layout, drag and drop on the player, and how it feels are checked by hand.
+- **Sound from a real model.** The separator was measured on synthesized speech, not on what a video model makes, and no test spends money. Whether a real take's voice survives the split is learned by splitting a real take once and playing the Preview.
 - **Real paid services.** Every provider is a stand-in in tests (a fake that returns a real short clip). That a model accepts a request, and how its output looks, is only learned from real renders; each such failure becomes a regression test (see `test_video_models`).
 - **Installers on a clean machine** and the update check on a private repository.
 
