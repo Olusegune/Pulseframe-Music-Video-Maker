@@ -77,6 +77,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [lipSync, setLipSync] = useState(false);
   const [audioFirst, setAudioFirst] = useState(false);
   const [kfBlocksAudio, setKfBlocksAudio] = useState(false);
+  const [singSetting, setSingSetting] = useState<"auto" | "on" | "off">("auto");
+  const [vocalHeard, setVocalHeard] = useState(0);
   const [lipMode, setLipMode] = useState<"first_frame" | "audio_first" | "auto">("first_frame");
   const [inputs, setInputs] = useState<ModelInput[]>([]);
   const [since, setSince] = useState<ChangesInfo | null>(null);
@@ -118,7 +120,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     let live = true;
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
-      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setAudioFirst(!!r.audio_first); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
+      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setAudioFirst(!!r.audio_first); setSingSetting(r.sing_setting ?? "auto"); setVocalHeard(r.vocal_heard ?? 0); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
         setSentRefs(r.references ?? []); setInputs(r.inputs ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
@@ -158,7 +160,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         ? <div className="note ok"><I.Check size={14} /> Starts from your approved keyframe.</div>
         : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
-      {singing && <LipSyncNote performer={singing.performer} lyrics={singing.lyrics} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode} timing={timing} timingBusy={timingBusy}
+      {(singing || vocalHeard >= 0.5) && <LipSyncNote performer={singing?.performer ?? null} lyrics={singing?.lyrics ?? []} sing={singSetting} vocalHeard={vocalHeard}
+                               onSing={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode} timing={timing} timingBusy={timingBusy}
                                onTiming={async () => { setTimingBusy(true); try { const r = await api.lipsyncCheck<{ rows: { shot: string; verdict: string; detail: string; lag_ms?: number; correlation?: number }[] }>(dir, "timing", { shots: [shot.id] }); setTiming(r.rows[0] ?? "none"); } catch (e) { setError(errorText(e)); } finally { setTimingBusy(false); } }}
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 

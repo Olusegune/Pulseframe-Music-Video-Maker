@@ -29,6 +29,13 @@ describe("layout regressions", () => {
     expect(studio).toContain("Math.min(400, room)");
   });
 
+  it("the top bar folds when its buttons really overflow (measured, on resize and on window resize), not at one fixed width", () => {
+    expect(studio).toContain("function useBarFold(");
+    expect(studio).toContain("el.scrollWidth > el.clientWidth + 1");
+    expect(studio).toContain('window.addEventListener("resize", check)');
+    expect(studio).toContain("const narrowBar = narrowWindow || folded;");
+  });
+
   it("the full-screen view hides the test-shot note along with the rest of the chrome", () => {
     expect(wizardCss).toContain(".studio.focus .g-test { display: none; }");
   });

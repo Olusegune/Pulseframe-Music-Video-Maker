@@ -111,7 +111,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [supOpen, setSupOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
   const [frameOpen, setFrameOpen] = useState(false);
-  const narrowBar = useNarrow(1320);
+  const barRef = useRef<HTMLElement | null>(null);
+  const narrowWindow = useNarrow(1320);
   const [moreOpen, setMoreOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   useEffect(() => { if (layersOpen) setInspector(true); }, [layersOpen]);   // the panel lives in the inspector column, so open it
@@ -344,6 +345,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   // shots cut from the song alone have nothing described to render yet
   const described = (s: Shot) => !!((s as { visual_prompt?: string }).visual_prompt || s.beats?.length || (s as { description?: string }).description);
   const toRender = shots.filter((s) => { const j = latest.get(s.id); return (!j || j.state === "failed") && described(s); });
+  const folded = useBarFold(barRef, [director, !!night?.active, Object.keys(pendingKf).length, shots.length, !!plan, project.directed, keys.fal, keys.kie, inspector, toRender.length]);
+  const narrowBar = narrowWindow || folded;
   const renderAll = async () => {
     setConfirmAll(false);
     // the project's mode decides Auto (Local First: ComfyUI; Balanced: cheapest; Premium: best)
@@ -378,7 +381,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       </nav>
 
       <main className="center">
-        <header className="topbar">
+        <header className="topbar" ref={barRef}>
           <div>
             <div className="title">{project.project.title}</div>
             {map && <div className="meta num">{Math.round(map.bpm)} BPM · {fmtTime(map.duration)} · {shots.length} shots
@@ -867,6 +870,30 @@ const Meter = ({ v }: { v: number }) => <span className="meter" aria-label={`${v
 
 // ---------------- timeline ----------------
 
+/**
+ * Whether the top bar has run out of room, measured rather than guessed: the bar's buttons change with the project (an Overnight chip, "Approve 1 keyframes", Director Mode's extras), so a fixed
+ * window width cannot say. When the buttons overflow, fold the secondary ones into a menu; unfold again once the bar is wide enough for what it needed. `deps` are what can change the buttons.
+ */
+function useBarFold(ref: React.RefObject<HTMLElement | null>, deps: unknown[]): boolean {
+  const [fold, setFold] = useState(false);
+  const need = useRef(0);                                              // how wide the bar needed to be when it was last unfolded and full
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      if (el.clientWidth < 100) return;                                  // hidden or not laid out yet: nothing to measure
+      if (!fold && el.scrollWidth > el.clientWidth + 1) { need.current = el.scrollWidth; setFold(true); }
+      else if (fold && el.clientWidth >= need.current + 8) setFold(false);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    window.addEventListener("resize", check);                          // also on the window's own resize: a hidden or throttled view may not report the bar's size
+    return () => { ro.disconnect(); window.removeEventListener("resize", check); };
+  }, [ref, fold, ...deps]);                                            // eslint-disable-line react-hooks/exhaustive-deps
+  return fold;
+}
+
 /** True while the window is narrower than `px`: the Studio folds its secondary buttons into a menu then, instead of letting the top bar run under the inspector. */
 function useNarrow(px: number): boolean {
   const q = `(max-width: ${px}px)`;
@@ -1057,12 +1084,13 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
   const [s, setS] = useState({
     aspect_ratio: project.project.aspect_ratio ?? "16:9", quality: project.project.quality ?? "standard",
     lip_sync: project.project.lip_sync ?? "auto",
+    vocalist: (project.project as { vocalist?: string }).vocalist ?? "onscreen",
   });
   const [err, setErr] = useState("");
   const change = async (k: keyof typeof s, v: string) => {
     const next = { ...s, [k]: v };
     setS(next); setErr("");
-    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
+    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else if (k === "vocalist") await api.setProjectSettings(project.dir, { vocalist: v as "onscreen" | "offscreen" }); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
   };
   return (
     <div className="insp-section">
@@ -1081,6 +1109,11 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
           <option value="auto">Auto · singing shots follow the vocal</option>
           <option value="closeups">Close-ups get a dedicated lip-sync pass</option>
           <option value="off">Off</option>
+        </select>
+        <span className="k">Who sings</span>
+        <select className="text-input" value={s.vocalist} onChange={(e) => change("vocalist", e.target.value)} aria-label="Who sings the vocal">
+          <option value="onscreen">The people on screen (the lead, in medium shots and closer)</option>
+          <option value="offscreen">A narrator or voice-over: nobody on screen sings</option>
         </select>
       </div>
       <p className="dim" style={{ marginTop: 6 }}>Applies to new takes. Each model uses its closest supported option.</p>

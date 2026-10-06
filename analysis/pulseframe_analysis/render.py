@@ -1620,23 +1620,52 @@ def _mouth_visible(shot: dict, lines: list[dict]) -> bool:
     return heard >= 1.0 and bool(FRAMED.search(framing)) and not NOT_FRAMED.search(framing)
 
 
+def _vocal_heard(d: str, shot: dict) -> float:
+    """Seconds of sung or spoken words under the shot, whoever sings them."""
+    lines = ((_read(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics") or [])
+    return sum(max(0.0, min(float(l.get("end") or l["start"]), shot["end"]) - max(float(l["start"]), shot["start"])) for l in lines if l.get("start") is not None)
+
+
+def sing_setting(d: str, shot_id: str | None) -> str:
+    """What the person said about this shot: "on" (someone on screen sings this vocal), "off" (nobody on screen does: it is a narrator, a voice-over, a memory) or "auto" (the default).
+    Chosen per shot on the Video tab; kept in project.json as sing_shots."""
+    try:
+        v = ((_read(os.path.join(d, "project.json"), {}) or {}).get("sing_shots") or {}).get(shot_id or "")
+    except AttributeError:
+        return "auto"
+    return v if v in ("on", "off") else "auto"
+
+
 def singing(d: str, shot: dict, plan: dict) -> dict | None:
-    """If a performer sings in this shot, the lyric lines under it and who sings them."""
+    """If a performer sings in this shot, the lyric lines under it and who sings them.
+
+    Lyrics nobody is named for are assumed to be sung by the lead, when the lead is on screen in a medium or closer shot (or the shot's own words say someone sings, calls or speaks). A
+    shot that shows someone else (the lead as a child, a crowd) is not assumed to sing: that is usually a narrator over a memory, and a mouth synced to a voice that is not theirs looks wrong.
+    The person has the last word: a shot marked "on" always sings, "off" never does, and a project whose vocalist is off screen (`vocalist: "offscreen"`) sings nowhere unless a shot is marked "on"."""
     song_map = _read(os.path.join(d, "songmap.json"), {}) or {}
     lines = [l for l in song_map.get("lyrics", []) if l.get("start") is not None
              and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]]
     lines = [l for l in lines if _belongs(l, shot)]
     if not lines or not shot.get("performers"):
         return None
+    chosen = sing_setting(d, shot.get("id"))
+    if chosen == "off":
+        return None
     spoken = [l for l in lines if l.get("performer") in shot["performers"]]
     if spoken:   # a spoken scene: who says each line is known exactly, so the speaker is lip-synced
         return {"performer": spoken[0]["performer"], "lyrics": [l["text"] for l in spoken], "spoken": True}
     if any(l.get("performer") for l in lines):
         return None   # someone off-screen is talking
-    text = " ".join(str(shot.get(k, "")) for k in ("visual_prompt", "performance", "movement", "description")) + " ".join(shot.get("beats", []))
-    if not SING_WORDS.search(text) and not _mouth_visible(shot, lines):
-        return None
     lead = (plan.get("characters") or [{}])[0].get("name")
+    if chosen != "on":
+        if ((_read(os.path.join(d, "project.json"), {}) or {}).get("vocalist") == "offscreen"):
+            return None
+        text = " ".join(str(shot.get(k, "")) for k in ("visual_prompt", "performance", "movement", "description")) + " ".join(shot.get("beats", []))
+        if lead and lead not in shot["performers"]:
+            if not SING_WORDS.search(text):
+                return None                                   # the lead is not in this shot and nothing says anyone here sings
+        elif not SING_WORDS.search(text) and not _mouth_visible(shot, lines):
+            return None
     singer = lead if lead in shot["performers"] else shot["performers"][0]
     return {"performer": singer, "lyrics": [l["text"] for l in lines]}
 
@@ -2615,7 +2644,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
-            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "inputs": model_inputs(refs, payload, man, sung), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
+            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "sing_setting": sing_setting(d, shot_id), "vocal_heard": round(_vocal_heard(d, shot), 1), "inputs": model_inputs(refs, payload, man, sung), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
             # the song's audio would be followed, but the keyframe is the first frame and this model refuses both: the screen says so and offers the other mode
             "keyframe_blocks_audio": bool(kind == "video" and kf and not sung and not native and "ref_audio" in man["roles"] and _exclusive_model(man) and singing(d, shot, plan)
                                           and project.get("lip_sync", "auto") != "off")}

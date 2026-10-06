@@ -75,3 +75,8 @@
 .tr-rec { margin: 6px 0; font-size: 12px; color: var(--smoke); }
 .tr-rec summary { cursor: pointer; }
 .tr-rec ul { margin: 6px 0 0 16px; padding: 0; }
+
+/* does someone on screen sing this */
+.ls-sing { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
+.ls-sing .dim { flex-basis: 100%; }
+.btn.ls-opt[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: var(--gold-wash, rgba(232, 180, 92, .14)); }

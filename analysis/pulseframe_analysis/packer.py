@@ -35,9 +35,36 @@ def emit(**kw) -> None:
         pass
 
 
-def _files(d: str):
+PROJECT_MARKS = ("project.json", "directed.json", "production.json", "jobs.json", "songmap.json", "commands.json", "shots.json")
+
+
+def looks_like_project(path: str) -> bool:
+    """A folder that is (or was being made into) a project: it has project.json, a .pulseframe file, or at least two of a project's own files. A copy that stopped part way (the
+    path got too long, or the disk filled) still counts, which is why project.json alone is not the test."""
+    try:
+        names = os.listdir(path)
+    except OSError:
+        return False
+    if "project.json" in names or any(n.lower().endswith(".pulseframe") for n in names):
+        return True
+    return sum(1 for n in PROJECT_MARKS if n in names) >= 2
+
+
+def _files(d: str, nested: list | None = None):
+    """Every file of the project, except rebuildable caches and any other project that sits inside this one (a copy saved into the project folder by mistake): packing those would
+    pack the project many times over, and when the copies contain each other the paths grow past what Windows allows. `nested` collects the folders left out."""
     for root, dirs, files in os.walk(d):
-        dirs[:] = [x for x in dirs if x not in SKIP_DIRS]
+        keep = []
+        for x in dirs:
+            if x in SKIP_DIRS:
+                continue
+            sub = os.path.join(root, x)
+            if looks_like_project(sub):
+                if nested is not None:
+                    nested.append(os.path.relpath(sub, d).replace(os.sep, "/"))
+                continue
+            keep.append(x)
+        dirs[:] = keep
         for f in files:
             if not SKIP_FILES.search(f):
                 yield os.path.join(root, f)
@@ -48,8 +75,15 @@ def pack(d: str, dest: str) -> dict:
         raise SystemExit("That isn't a PULSEFRAME project.")
     if not dest.lower().endswith(".pulse"):
         dest += ".pulse"
-    files = list(_files(d))
-    total = sum(os.path.getsize(f) for f in files) or 1
+    left_out: list[str] = []
+    files, sizes = [], {}
+    for f in _files(d, left_out):
+        try:
+            sizes[f] = os.path.getsize(f)
+        except OSError:
+            continue                                 # a file that cannot be read (gone, or a path too long for Windows) is left out, not fatal
+        files.append(f)
+    total = sum(sizes.values()) or 1
     title = (json.load(open(os.path.join(d, "project.json"), encoding="utf-8")).get("title") or "Project")
     tmp, done = dest + ".part", 0
     with zipfile.ZipFile(tmp, "w", allowZip64=True) as z:
@@ -58,10 +92,10 @@ def pack(d: str, dest: str) -> dict:
             rel = os.path.relpath(f, d).replace(os.sep, "/")
             comp = zipfile.ZIP_STORED if os.path.splitext(f)[1].lower() in STORED else zipfile.ZIP_DEFLATED
             z.write(f, "project/" + rel, compress_type=comp)
-            done += os.path.getsize(f)
+            done += sizes[f]
             emit(event="progress", stage="packing", progress=round(done / total, 3))
     os.replace(tmp, dest)
-    return {"path": dest, "files": len(files), "bytes": os.path.getsize(dest), "title": title}
+    return {"path": dest, "files": len(files), "bytes": os.path.getsize(dest), "title": title, "left_out": left_out}
 
 
 def _unique(root: str, name: str) -> str:

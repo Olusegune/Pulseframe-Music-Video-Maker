@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { LipSyncNote, TimingLine } from "../LipSyncNote";
+import { LipSyncNote, SingChoice, TimingLine } from "../LipSyncNote";
 
 const note = (over: Partial<Parameters<typeof LipSyncNote>[0]> = {}) =>
   renderToStaticMarkup(<LipSyncNote performer="Queen Bee" lyrics={["Children!", "Come downstairs!"]} lipSync={false} audioFirst={false} keyframeBlocksAudio={false} model="Seedance 2 Fast" onMode={() => {}} {...over} />);
@@ -79,6 +79,42 @@ describe("choosing shot by shot, and the free sound check", () => {
   });
   it("disables the check while it runs", () => {
     expect(note({ lipSync: true, onTiming: () => {}, timingBusy: true })).toMatch(/<button[^>]*disabled[^>]*>Checking…/);
+  });
+});
+
+describe("does someone on screen sing this", () => {
+  const choice = (value: "auto" | "on" | "off", performer: string | null = "Young Sege") => renderToStaticMarkup(<SingChoice performer={performer} value={value} onChange={() => {}} />);
+
+  it("offers the three answers, marks the one in force, and names who is asked about", () => {
+    const html = choice("off");
+    expect(html).toContain("Does Young Sege sing this on screen?");
+    expect(html).toContain("Let PULSEFRAME decide");
+    expect(html).toContain("Yes, sync the mouth");
+    expect(html).toContain("No: a narrator or voice-over");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>No: a narrator/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Yes, sync/);
+    expect(choice("auto", null)).toContain("Does Someone on screen sing this on screen?");
+  });
+
+  it("shows up under the lip-sync note of a shot that is being synced, so a wrong guess can be corrected", () => {
+    expect(note({ lipSync: true, onSing: () => {} })).toContain("No: a narrator or voice-over");
+    expect(note({ keyframeBlocksAudio: true, onSing: () => {} })).toContain("Yes, sync the mouth");
+    expect(note({ onSing: () => {} })).toContain("Let PULSEFRAME decide");
+    expect(note({ lipSync: true })).not.toContain("narrator or voice-over");                      // no handler, no control
+  });
+
+  it("says when a vocal is heard but nobody on screen is treated as singing it, with the way to change that", () => {
+    const html = note({ performer: null, vocalHeard: 2.5, onSing: () => {} });
+    expect(html).toContain("A vocal is heard under this shot (2.5 s), but nobody on screen is treated as singing it, so no mouth is synced.");
+    expect(html).toContain("If it is a narrator, a voice-over or a memory, that is right.");
+    expect(html).toContain("Yes, sync the mouth");
+    expect(html).not.toContain("Follow the song");                                                // none of the lip-sync mode talk when there is no mouth
+  });
+
+  it("remembers that the person said no, in words", () => {
+    const html = note({ performer: null, vocalHeard: 2.5, sing: "off", onSing: () => {} });
+    expect(html).toContain("You marked this shot as not sung on screen, so no mouth is synced.");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>No: a narrator/);
   });
 });
 

@@ -1504,7 +1504,15 @@ fn save_project(dir: String) -> Result<Value, String> {
     Ok(json!({"saved": now}))
 }
 
-fn copy_tree(from: &Path, to: &Path, skip: &[&str]) -> std::io::Result<()> {
+/// True when `inner` is `outer` or a folder somewhere inside it (both are made absolute first, so `..`, short names and links cannot hide it).
+fn is_inside(inner: &Path, outer: &Path) -> bool {
+    let a = fs::canonicalize(inner).unwrap_or_else(|_| inner.to_path_buf());
+    let b = fs::canonicalize(outer).unwrap_or_else(|_| outer.to_path_buf());
+    a.starts_with(&b)
+}
+
+/// Copy a folder. `avoid` is the folder being written to: it is never copied into itself, so saving a project to a folder inside the project cannot go round and round.
+fn copy_tree(from: &Path, to: &Path, skip: &[&str], avoid: &Path) -> std::io::Result<()> {
     fs::create_dir_all(to)?;
     for e in fs::read_dir(from)?.flatten() {
         let name = e.file_name();
@@ -1513,7 +1521,12 @@ fn copy_tree(from: &Path, to: &Path, skip: &[&str]) -> std::io::Result<()> {
             continue;
         }
         let (src, dst) = (e.path(), to.join(&name));
-        if src.is_dir() { copy_tree(&src, &dst, &[])? } else { fs::copy(&src, &dst).map(|_| ())? }
+        if src.is_dir() {
+            if is_inside(&src, avoid) { continue; }
+            copy_tree(&src, &dst, &[], avoid)?
+        } else {
+            fs::copy(&src, &dst).map(|_| ())?
+        }
     }
     Ok(())
 }
@@ -1527,11 +1540,17 @@ async fn save_project_as(app: AppHandle, dir: String, dest: String) -> Result<St
     let title = dest.file_stem().and_then(|s| s.to_str()).map(String::from).ok_or("Choose a file name.")?;
     let parent = dest.parent().ok_or("Choose a folder.")?.to_path_buf();
     let new_dir = parent.join(slug(&title));
+    if is_inside(&parent, &src) {
+        return Err(format!("Choose a folder outside this project. \"{}\" is inside it, so a copy saved there would contain itself.", parent.display()));
+    }
+    if is_inside(&src, &new_dir) {
+        return Err("Choose a different name: that folder is the project itself or holds it.".into());
+    }
     if new_dir.exists() && fs::read_dir(&new_dir).map(|mut r| r.next().is_some()).unwrap_or(false) {
         return Err(format!("A folder named \"{}\" already exists there.", slug(&title)));
     }
     tauri::async_runtime::spawn_blocking(move || {
-        copy_tree(&src, &new_dir, &["cache", "exports"]).map_err(|e| format!("Couldn't copy the project: {e}"))?;
+        copy_tree(&src, &new_dir, &["cache", "exports"], &new_dir).map_err(|e| format!("Couldn't copy the project: {e}"))?;
         fs::create_dir_all(new_dir.join("cache")).map_err(err)?;
         fs::create_dir_all(new_dir.join("exports")).map_err(err)?;
         for e in fs::read_dir(&new_dir).map_err(err)?.flatten() {
@@ -1625,6 +1644,20 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
     // how a sung or spoken shot is made on a model that cannot take a first frame and the song's audio together: from the keyframe (the words only, the default) or from the audio
     if let Some(m) = settings["lip_sync_mode"].as_str() {
         patch.insert("lip_sync_mode".into(), json!(match m { "audio_first" => "audio_first", "auto" => "auto", _ => "first_frame" }));
+    }
+    // who is singing: a project whose vocal is a narrator or voice-over (nobody on screen sings it), and per-shot "this shot sings / does not sing" choices
+    if let Some(v) = settings["vocalist"].as_str() {
+        patch.insert("vocalist".into(), json!(if v == "offscreen" { "offscreen" } else { "onscreen" }));
+    }
+    if let Some(o) = settings["sing_shot"].as_object() {
+        let id = o.get("id").and_then(|x| x.as_str()).unwrap_or("");
+        let v = o.get("value").and_then(|x| x.as_str()).unwrap_or("auto");
+        if id.is_empty() || id.len() > 40 || !["auto", "on", "off"].contains(&v) {
+            return Err("Choose a shot and whether it sings.".into());
+        }
+        let mut map = read_json(&d.join("project.json")).and_then(|p| p.get("sing_shots").cloned()).and_then(|m| m.as_object().cloned()).unwrap_or_default();
+        if v == "auto" { map.remove(id); } else { map.insert(id.to_string(), json!(v)); }
+        patch.insert("sing_shots".into(), Value::Object(map));
     }
     update_project(&d, Value::Object(patch))
 }
@@ -1994,6 +2027,39 @@ mod tests {
         assert_eq!(e.get_password().unwrap(), "s3cret-value");
         e.delete_credential().unwrap();
         assert!(matches!(e.get_password(), Err(keyring::Error::NoEntry)));
+    }
+
+    #[test]
+    fn a_folder_is_inside_itself_and_what_it_holds_and_nothing_else() {
+        let base = std::env::temp_dir().join(format!("pf-inside-{}", std::process::id()));
+        let (a, b) = (base.join("proj"), base.join("proj copy"));
+        fs::create_dir_all(a.join("assets")).unwrap();
+        fs::create_dir_all(&b).unwrap();
+        assert!(is_inside(&a, &a) && is_inside(&a.join("assets"), &a));
+        assert!(!is_inside(&b, &a), "a sibling whose name starts the same is not inside");
+        assert!(!is_inside(&a, &a.join("assets")));
+        assert!(is_inside(&a.join("assets").join("..").join("assets"), &a), "dots do not hide it");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn copying_a_project_into_a_folder_inside_it_does_not_copy_it_into_itself_again_and_again() {
+        let base = std::env::temp_dir().join(format!("pf-selfcopy-{}", std::process::id()));
+        let src = base.join("proj");
+        fs::create_dir_all(src.join("assets")).unwrap();
+        fs::write(src.join("project.json"), "{}").unwrap();
+        fs::write(src.join("assets").join("a.png"), "x").unwrap();
+        let dst = src.join("copy");
+        copy_tree(&src, &dst, &[], &dst).unwrap();
+        assert!(dst.join("project.json").exists() && dst.join("assets").join("a.png").exists());
+        assert!(!dst.join("copy").exists(), "the copy must not contain a copy of itself");
+        let deepest = walk_depth(&base);
+        assert!(deepest <= 4, "no runaway nesting, got {deepest}");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    fn walk_depth(p: &Path) -> usize {
+        fs::read_dir(p).map(|r| r.flatten().filter(|e| e.path().is_dir()).map(|e| 1 + walk_depth(&e.path())).max().unwrap_or(0)).unwrap_or(0)
     }
 
     #[test]

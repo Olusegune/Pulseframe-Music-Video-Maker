@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.2 (2026-10-08)
+
+- **Saving a project as a .pulse file no longer fails with "The system cannot find the path specified".** The cause: **Save As** into a folder *inside* the project copied the project into itself again and again, leaving folders like `...8 copy\...8 copy\...8 copy`, and the path grew past what Windows allows. Now **Save As** refuses a folder inside the project (and says why), a copy never copies into itself, and packing a project leaves out any copy of a project found inside it, even one that stopped part way, and any file Windows cannot read. Tested on the real failing folder (338 files, 1.2 GB, packed in 6 s). The copies already on your disk are untouched; they can be deleted.
+- **The top bar no longer overlaps the inspector** ("Direct Again" over the shot number). It now folds its secondary buttons into **More** exactly when they run out of room (measured, so it also copes with extra buttons such as Approve keyframes or the Overnight chip), and unfolds when there is room again.
+- **Lip-sync no longer syncs a mouth that is not singing.** A song told by someone who is not on screen (the grown man narrating shots of his childhood) was getting the child's mouth synced to his voice, and a paid lip-sync pass ran on it. Now someone other than the lead is not assumed to sing; you can say per shot *Yes, sync the mouth* / *No: a narrator or voice-over*, and set **Who sings** for the whole project. Guide section 28.
+
 ## 1.16.1 (2026-10-07)
 
 QA pass: every screen was audited at the app's smallest window (1100 x 700) and a large one, with `scripts/ui-audit.js` (page scrolling, controls with no name, controls covered by another control, tiny controls).
