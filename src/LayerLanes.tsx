@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText, type Overlay } from "./api";
-import { barBox, drag, packLanes, SNAP_PX, type Drag } from "./laneMath";
+import { barBox, drag, packLanes, seekInto, SNAP_PX, type Drag } from "./laneMath";
 import "./lanes.css";
 
 export const LANE_H = 22;
@@ -46,8 +46,9 @@ export function LayerBar({ o, lane, pps, selected, live, onSelect, onToggle, onP
 }
 
 /** The layers as lanes under the shots, Premiere style. Reads and writes through the same engine calls as the Layers panel and tells it (and the player) when something changed. */
-export function LayerLanes({ dir, pps, duration, selected, onSelect, snap, top, onCount }: {
+export function LayerLanes({ dir, pps, duration, selected, onSelect, snap, top, onCount, time, onSeek }: {
   dir: string; pps: number; duration: number; selected: string | null; onSelect: (id: string | null) => void; snap: number[]; top: number; onCount?: (lanes: number) => void;
+  time?: number; onSeek?: (t: number) => void;
 }) {
   const [items, setItems] = useState<Overlay[]>([]);
   const [err, setErr] = useState("");
@@ -65,11 +66,15 @@ export function LayerLanes({ dir, pps, duration, selected, onSelect, snap, top, 
     try { setItems((await api.overlays(dir, "update", { id, ...patch })) ?? []); window.dispatchEvent(new Event("pf-overlays-changed")); }
     catch (e) { setErr(errorText(e)); }
   };
-  const itemsRef = useRef(items); itemsRef.current = items;
+  const pick = (o: Overlay) => {
+    onSelect(o.id);
+    const t = onSeek && time != null && o.start != null && o.end != null ? seekInto(time, o.start, o.end) : null;      // outside it: go into it, so it is on the player at full strength
+    if (t != null) onSeek!(t);
+  };
   const begin = (o: Overlay, kind: Drag, e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.stopPropagation(); e.preventDefault();
-    onSelect(o.id);
+    pick(o);
     const x0 = e.clientX, from = { start: o.start!, end: o.end! }, reach = SNAP_PX / pps;
     let last = from;
     const move = (ev: PointerEvent) => {
@@ -90,7 +95,7 @@ export function LayerLanes({ dir, pps, duration, selected, onSelect, snap, top, 
     <div className="tl-lanes" style={{ top, height: Math.max(1, count) * LANE_H + 4 }} aria-label="Layers on the timeline">
       {placed.map((o) => (
         <LayerBar key={o.id} o={o} lane={lanes[o.id]} pps={pps} selected={o.id === selected} live={live?.id === o.id ? live : undefined}
-                  onSelect={() => onSelect(o.id)} onToggle={() => save(o.id, { enabled: !o.enabled })} onPointer={(k, e) => begin(o, k, e)} onNudge={(dt) => nudge(o, dt)} />
+                  onSelect={() => pick(o)} onToggle={() => save(o.id, { enabled: !o.enabled })} onPointer={(k, e) => begin(o, k, e)} onNudge={(dt) => nudge(o, dt)} />
       ))}
       {!items.length && <span className="lane-empty">No layers yet. Use <b>+ Layer</b> above to add text, a picture or an icon at the playhead.</span>}
       {unplaced.length > 0 && <span className="lane-unplaced" title={unplaced.map((o) => `${labelOf(o)}: ${o.reason}`).join("\n")}>{unplaced.length} layer{unplaced.length > 1 ? "s" : ""} without a time</span>}

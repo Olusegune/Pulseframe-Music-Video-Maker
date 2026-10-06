@@ -62,3 +62,9 @@ export function snapPoints(parts: { downbeats?: number[]; lyrics?: { start?: num
   if (parts.playhead != null) s.add(Math.round(parts.playhead * 100) / 100);
   return [...s].sort((a, b) => a - b);
 }
+
+/** Where to put the playhead when a layer is chosen: nowhere if it is already inside the layer, else just inside its start, so the layer is on the player at full strength and can be dragged into place. */
+export function seekInto(time: number, start: number, end: number): number | null {
+  if (!(end > start) || (time >= start && time <= end)) return null;
+  return Math.round(Math.min(end - 0.05, start + Math.min(0.5, (end - start) / 2)) * 100) / 100;
+}

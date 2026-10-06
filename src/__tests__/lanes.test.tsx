@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), convertFileSrc: (p: string) => p }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
-import { barBox, drag, MIN_LEN, packLanes, snapPoints, snapTo } from "../laneMath";
+import { barBox, drag, MIN_LEN, packLanes, seekInto, snapPoints, snapTo } from "../laneMath";
 import { LayerBar, laneCount } from "../LayerLanes";
 import { TransitionPicker } from "../TransitionHandles";
 import { TRANSITION_LIST, transitionGlyph, transitionSeconds } from "../transitions";
@@ -61,6 +61,25 @@ describe("dragging a layer", () => {
   it("puts the bar and its keyframe diamonds in pixels for the zoom", () => {
     expect(barBox({ start: 5, end: 9, keys: [{ t: 0 }, { t: 2 }] }, 24)).toEqual({ left: 120, width: 96, keys: [0, 48] });
     expect(barBox({ start: 5, end: 5.001 }, 24).width).toBe(6);
+  });
+});
+
+describe("choosing a layer on the timeline", () => {
+  it("leaves the playhead alone when it is already inside the layer", () => {
+    expect(seekInto(6, 5, 9)).toBeNull();
+    expect(seekInto(5, 5, 9)).toBeNull();
+    expect(seekInto(9, 5, 9)).toBeNull();
+  });
+  it("moves the playhead just inside the layer when it is before or after it, so the layer shows on the player and can be dragged", () => {
+    expect(seekInto(0, 8, 12)).toBe(8.5);
+    expect(seekInto(60, 8, 12)).toBe(8.5);
+    expect(seekInto(0, 8, 8.4)).toBe(8.2);                                       // a very short layer: the middle of it
+  });
+  it("never lands outside the layer, and ignores a layer with no length", () => {
+    const t = seekInto(0, 8, 8.06)!;
+    expect(t).toBeGreaterThanOrEqual(8);
+    expect(t).toBeLessThanOrEqual(8.06);
+    expect(seekInto(0, 8, 8)).toBeNull();
   });
 });
 

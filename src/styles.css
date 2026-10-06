@@ -1399,6 +1399,7 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .po-pick { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; }
 .po-fill.po-pick { cursor: pointer; }
 .po-sel { outline: 2px dashed var(--c-amber, #f5a524); outline-offset: 4px; }
+.po-sel.po-pick:hover { outline-style: solid; }
 
 /* layers panel */
 .layers { position: fixed; right: 16px; top: 72px; width: 320px; max-height: calc(100vh - 100px); overflow: auto; padding: 12px; border-radius: 14px; z-index: 40; display: flex; flex-direction: column; gap: 8px; }
