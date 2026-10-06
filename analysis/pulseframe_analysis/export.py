@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 from .safe import sha1 as _sha1
+from . import transitions
 import json
 import os
 import subprocess
@@ -96,15 +97,9 @@ def slate(path: str, w: int, h: int, shot: dict, scene: dict | None) -> None:
 FADE_S = 0.3
 
 
-def _fades(tin: str, tout: str, frames: int) -> str:
-    """How a shot enters (and the next one leaves it): a dip to black or a flash of white, 0.3 s each side."""
-    n = min(round(FADE_S * FPS), max(1, frames // 3))
-    f = ""
-    if tin in ("black", "white"):
-        f += f",fade=t=in:s=0:n={n}:color={tin}"
-    if tout in ("black", "white"):
-        f += f",fade=t=out:s={max(0, frames - n)}:n={n}:color={tout}"
-    return f
+def _fades(tin: str, tout: str, frames: int, tin_s=None, tout_s=None) -> str:
+    """How a shot enters (and the next one leaves it): a dip to black or a flash of white (0.3 s unless a length was chosen)."""
+    return transitions.fades(tin, tout, frames, FPS, tin_s, tout_s)
 
 
 DISSOLVE_S = 0.5
@@ -122,6 +117,11 @@ def _dissolve(prev: str, cur: str, frames: int, enc: list[str]) -> None:
           "-frames:v", str(frames), *enc, tmp])
     os.replace(tmp, cur)
     os.remove(last)
+
+
+def _enter(prev: str, cur: str, frames: int, enc: list[str], kind: str, chosen, w: int, h: int) -> None:
+    """Every transition except the cut and the two dips: the previous shot's last frame is taken away over the start of this one."""
+    transitions.enter(_run, prev, cur, frames, enc, kind, chosen, w, h, FPS)
 
 
 def ken_burns(motion: str | None, frames: int, w: int, h: int, drift: dict | None = None) -> str:
@@ -251,7 +251,8 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
                 kept.append(seg)
             pos = end
         segments = kept
-    transitions = {sh["id"]: state.get(sh["id"], {}).get("transition", "cut") for sh, _ in shots}
+    transition_of = {sh["id"]: state.get(sh["id"], {}).get("transition", "cut") for sh, _ in shots}
+    transition_len = {sh["id"]: state.get(sh["id"], {}).get("transition_s") for sh, _ in shots}
     shot_segs = [s for s in segments if s[0] == "shot"]
     next_of = {a[1]["id"]: b[1]["id"] for a, b in zip(shot_segs, shot_segs[1:])}
     vf_fill = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps={FPS},format=yuv420p")
@@ -268,19 +269,21 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
         src = os.path.join(d, take["output"]) if take else None
         if src and not os.path.exists(src):
             src = None
-        tin = transitions.get(sh["id"], "cut") if sh else "cut"
-        tout = transitions.get(next_of.get(sh["id"]), "cut") if sh else "cut"
+        tin = transition_of.get(sh["id"], "cut") if sh else "cut"
+        tout = transition_of.get(next_of.get(sh["id"]), "cut") if sh else "cut"
+        tin_s = transition_len.get(sh["id"]) if sh else None
+        tout_s = transition_len.get(next_of.get(sh["id"])) if sh else None
         motion = take.get("motion") if take and take.get("media_kind") == "image" else None
         from .performance import drift_for
         drift = drift_for(project, sh) if motion is not None else None
         own_clip = bool(take and take.get("provider") == "own" and take.get("media_kind") != "image")
         from . import colormatch
         grade = colormatch.filter_for(d, sh["id"]) if sh else ""        # a colour correction for this shot (Colour match), applied here and never to the take itself
-        key = _sha1(json.dumps([ENCODING, grade, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, motion, own_clip, drift, parts[-1] if tin == "dissolve" and parts else None,
+        key = _sha1(json.dumps([ENCODING, grade, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
-            fades = _fades(tin, tout, frames)
+            fades = _fades(tin, tout, frames, tin_s, tout_s)
             if src and take.get("media_kind") == "image":
                 _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(motion, frames, w, h, drift) + (f",{grade}" if grade else "") + fades,
                       "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
@@ -298,8 +301,8 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
                 _run(["-loop", "1", "-framerate", str(FPS), "-i", img, "-vf", f"setsar=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
                       "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
                 os.remove(img)
-            if tin == "dissolve" and parts:   # cross-dissolve from the end of the previous shot
-                _dissolve(parts[-1], out + ".tmp.mp4", frames, enc)
+            if tin not in ("cut", "black", "white") and parts:   # dissolve, wipe, slide, whip or zoom from the end of the previous shot
+                _enter(parts[-1], out + ".tmp.mp4", frames, enc, tin, tin_s, w, h)
             _check_frames(out + ".tmp.mp4", frames)
             os.replace(out + ".tmp.mp4", out)
         rendered += 1 if src else 0

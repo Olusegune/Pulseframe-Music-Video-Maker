@@ -9,7 +9,7 @@ import { MediaInput, mediaKind } from "./Media";
 import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
 import { FormatRow } from "./FormatRow";
 import { PromptBudget } from "./PromptBudget";
-import { LipSyncNote } from "./LipSyncNote";
+import { LipSyncNote, type Timing } from "./LipSyncNote";
 import { saveFrame, sentShape } from "./frame";
 
 const ERROR_LABEL: Record<string, string> = {
@@ -74,6 +74,9 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [lipSync, setLipSync] = useState(false);
   const [audioFirst, setAudioFirst] = useState(false);
   const [kfBlocksAudio, setKfBlocksAudio] = useState(false);
+  const [lipMode, setLipMode] = useState<"first_frame" | "audio_first" | "auto">("first_frame");
+  const [timing, setTiming] = useState<Timing | null>(null);
+  const [timingBusy, setTimingBusy] = useState(false);
   const [modeKey, setModeKey] = useState(0);        // changes when the lip-sync mode does, so the preview is read again
   const [singing, setSinging] = useState<{ performer: string; lyrics: string[] } | null>(null);
   const [keyframeRef, setKeyframeRef] = useState<string | null>(null);
@@ -97,7 +100,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const hasKey = provider === "comfyui" || keys[provider as keyof KeyStatus];
   const est = useEstimate(dir, [shot.id], provider, model, "video", [frame, quality]);
 
-  useEffect(() => { setPins({}); }, [shot.id]);
+  useEffect(() => { setPins({}); setTiming(null); }, [shot.id]);
   // Settle edits before asking the engine for a fresh preview.
   const [settled, setSettled] = useState(pins);
   useEffect(() => { const t = setTimeout(() => setSettled(pins), 500); return () => clearTimeout(t); }, [pins]);
@@ -108,7 +111,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     let live = true;
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
-      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setAudioFirst(!!r.audio_first); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
+      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setAudioFirst(!!r.audio_first); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
         setSentRefs(r.references ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
@@ -136,7 +139,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         ? <div className="note ok"><I.Check size={14} /> Starts from your approved keyframe.</div>
         : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
-      {singing && <LipSyncNote performer={singing.performer} lyrics={singing.lyrics} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model}
+      {singing && <LipSyncNote performer={singing.performer} lyrics={singing.lyrics} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode} timing={timing} timingBusy={timingBusy}
+                               onTiming={async () => { setTimingBusy(true); try { const r = await api.lipsyncCheck<{ rows: { shot: string; verdict: string; detail: string; lag_ms?: number; correlation?: number }[] }>(dir, "timing", { shots: [shot.id] }); setTiming(r.rows[0] ?? "none"); } catch (e) { setError(errorText(e)); } finally { setTimingBusy(false); } }}
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 
       <PromptBudget blocks={blocks} />

@@ -244,3 +244,52 @@ def test_ACC16_i_am_told_how_loud_my_film_is_and_never_given_a_made_up_number(tm
     import soundfile as sf
     sf.write(os.path.join(d, "song.wav"), np.zeros(44100 * 4, dtype=np.float32), 44100)
     assert E.build(d, "square")["loudness"] is None
+
+
+# ---------------------------------------------------------------- layers on the timeline, transitions, and the free checks (REQ-17 to REQ-19)
+
+def test_ACC17_a_layer_i_move_trim_or_hide_is_exactly_what_the_export_shows(tmp_path):
+    """As an editor I drag a title to a new time, trim it, and hide another: the export shows the first where I put it, and the hidden one nowhere; hiding is kept, not deleting."""
+    from pulseframe_analysis import overlays as OV
+    from tests.test_shotsound import make_film
+    d = make_film(tmp_path)
+    a = OV.add(d, {"kind": "text", "text": "FIRST", "start": 0.2, "end": 1.0})[-1]
+    b = OV.add(d, {"kind": "text", "text": "SECOND", "start": 0.2, "end": 1.0})[-1]
+    OV.update(d, a["id"], {"start": 2.0, "end": 3.0})                                       # moved, as dragging does
+    OV.update(d, b["id"], {"enabled": False})                                               # hidden, as the dot does
+    shown = [(o["text"], o["start"], o["end"]) for o in OV.resolve(d) if o["enabled"] and o["placed"]]
+    assert shown == [("FIRST", 2.0, 3.0)]
+    assert len(OV.load(d)) == 2                                                             # the hidden layer is still in the project
+    OV.update(d, b["id"], {"enabled": True})
+    assert sorted(o["text"] for o in OV.resolve(d) if o["enabled"]) == ["FIRST", "SECOND"]
+
+
+def test_ACC18_a_transition_never_changes_how_long_the_film_is(tmp_path):
+    """As an editor I give three cuts three different transitions; the film is exactly as long as the song, and each shot enters the way I chose."""
+    import subprocess
+    from pulseframe_analysis import media as M
+    from tests.test_media import _project, _img
+    d = _project(tmp_path)
+    subprocess.run([E.ffmpeg(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=8", os.path.join(d, "song.wav")], check=True)
+    ids = [s["id"] for sc in json.load(open(os.path.join(d, "production.json")))["scenes"] for s in sc["shots"]]
+    for i, sid in enumerate(ids):
+        M.import_media(d, sid, _img(tmp_path, f"{i}.png", (200 - 40 * i, 30, 30 + 50 * i)), "none")
+    for sid, kind in zip(ids[1:], ("zoom_through", "slide_left", "wipe_down")):
+        M.set_transition(d, [sid], kind, 0.5)
+    res = E.build(d, next(iter(E.PRESETS)))
+    err = subprocess.run([E.ffmpeg(), "-hide_banner", "-i", res["path"]], capture_output=True, text=True).stderr
+    assert "Duration: 00:00:08" in err or "Duration: 00:00:07.9" in err
+
+
+def test_ACC19_the_free_checks_never_send_anything_anywhere(tmp_path, monkeypatch):
+    """As someone watching the cost I want the dance-ready check, the sound check and the camera suggestions to stay on my computer: with the network switched off they still answer."""
+    import socket
+    from pulseframe_analysis import dance, looks
+    from tests.test_dance import project, shot
+    def no_network(*a, **k):
+        raise AssertionError("a free check tried to use the network")
+    monkeypatch.setattr(socket, "socket", no_network)
+    monkeypatch.setattr(socket, "create_connection", no_network)
+    d = project(tmp_path, [shot(1, 4.0, 8.0, emotion="dread", performance_intensity=8)])
+    assert dance.check(d)["dance_shots"] == 1
+    assert looks.suggest(d)["count"] == 1

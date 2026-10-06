@@ -59,7 +59,7 @@ export type Job = {
   fix_notes?: string[]; review?: Review; error_kind?: string;
   still_check?: { ok: boolean | null; problems?: { kind: string; detail: string }[]; fix?: string; error?: string; model?: string };
 };
-export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first"; title: string };
+export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; title: string };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
   unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number;
   native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[] };
@@ -109,6 +109,9 @@ export type EngineEvent = { task: string; event: string; job?: unknown; stage?: 
 
 export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
 export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean };
+export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
+export type DanceIssue = { kind: "close" | "nobody" | "short" | "long" | "off_beat"; text: string; fix: string };
+export type DanceCheck = { dance_shots: number; clean: number; note: string; shots: { shot: string; start: number; end: number; framing: string; issues: DanceIssue[] }[] };
 export type Library = { items: RefItem[]; assign: { project: string[]; scenes: Record<string, { add?: string[]; remove?: string[] }>;
   shots: Record<string, { add?: string[]; remove?: string[] }> } };
 export type ShotStatus = "planned" | "queued" | "generating" | "ready" | "failed" | "needs_review" | "locked";
@@ -118,7 +121,7 @@ export type Version = { id: string; n: number; state: string; provider: string; 
 export type BoardShot = { id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
   performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; thumb_src: string | null;
   thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
-  transition?: string; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null;
+  transition?: string; transition_s?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null;
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
 export type Board = { plan: string; shots: BoardShot[]; library: Library };
 
@@ -165,14 +168,15 @@ export const api = {
     invoke<T>("refgen", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset" | "export" | "edit_shot" | "approve", data: Record<string, unknown> = {}) =>
     invoke<T>("producer_plan", { dir, action, data }),
-  camera: <T = ShotCamera>(dir: string, action: "vocab" | "get" | "set" | "reset", data: Record<string, unknown> = {}) => invoke<T>("camera", { dir, action, data }),
+  camera: <T = ShotCamera>(dir: string, action: "vocab" | "get" | "set" | "reset" | "suggest" | "suggest_apply", data: Record<string, unknown> = {}) => invoke<T>("camera", { dir, action, data }),
   editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve", film?: string) =>
     invoke<T>("editor_export", { dir, action: "package", data: { target, film } }),
   fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
   songgen: <T = SongMade>(action: "plan" | "make", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
-  lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),
+  dance: (dir: string) => invoke<DanceCheck>("dance", { dir, action: "check" }),
+  lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run" | "timing", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),
   supervisor: <T = unknown>(dir: string, action: "list" | "decide" | "decide_many", data: Record<string, unknown> = {}) => invoke<T>("supervisor", { dir, action, data }),
   directionLibrary: <T = unknown>(action: "list" | "match" | "apply" | "save" | "delete", dir: string | null, data: Record<string, unknown> = {}) =>
     invoke<T>("direction_library", { action, dir, data }),
@@ -272,7 +276,7 @@ export const api = {
   modelManifest: (provider: string, model: string) => invoke<Manifest>("model_manifest", { provider, model }),
   renderPreview: (dir: string, shot: string, provider: string, model: string | null, overrides: Record<string, unknown>,
                   kind: "video" | "image" = "video") =>
-    invoke<{ manifest: Manifest; payload: Record<string, unknown>; problems?: string[]; references?: { label: string; media: string; path?: string }[]; dropped_references?: string[]; audio_first?: boolean; keyframe_blocks_audio?: boolean; prompt_blocks?: { priority: number; text: string; kept: boolean }[]; lip_sync?: boolean; singing?: { performer: string; lyrics: string[] } | null }>("render_preview", { dir, shot, provider, model, overrides, kind }),
+    invoke<{ manifest: Manifest; payload: Record<string, unknown>; problems?: string[]; references?: { label: string; media: string; path?: string }[]; dropped_references?: string[]; audio_first?: boolean; lip_sync_mode?: string; keyframe_blocks_audio?: boolean; prompt_blocks?: { priority: number; text: string; kept: boolean }[]; lip_sync?: boolean; singing?: { performer: string; lyrics: string[] } | null }>("render_preview", { dir, shot, provider, model, overrides, kind }),
   queueRender: (dir: string, shots: string[], provider: string, model: string | null, overrides: Record<string, unknown>,
                 fixNotes: string[] = [], kind: "video" | "image" | "lipsync" = "video", sourceJob: string | null = null) =>
     invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob }),

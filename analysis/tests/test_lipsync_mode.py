@@ -155,3 +155,47 @@ def test_the_preview_in_audio_first_mode_sends_the_song_and_no_first_frame(tmp_p
 def test_the_preview_of_a_project_with_lip_sync_off_does_not_nag(tmp_path, monkeypatch):
     out = preview(tmp_path, monkeypatch, lip_sync="off")
     assert out["keyframe_blocks_audio"] is False and out["lip_sync"] is False
+
+
+# ---------------------------------------------------------------- auto: only where a mouth is watched
+
+def auto(tmp_path, framing, lines=None, mode="auto", **extra):
+    lines = lines or [{"text": "Children, come downstairs", "start": 4.4, "end": 5.8}]
+    d, shot = musical(tmp_path, ["Queen Bee calls down from the staircase."], lines, {"lip_sync_mode": mode, **extra})
+    shot["framing"] = framing
+    return d, shot, json.load(open(os.path.join(d, "project.json")))
+
+
+@pytest.mark.parametrize("framing,expected", [("close-up", True), ("medium close-up", True), ("medium shot", True), ("wide shot", False), ("establishing wide", False), ("over the shoulder of Emmanuel", False), ("", False)])
+def test_auto_follows_the_audio_only_where_a_mouth_is_shown(tmp_path, framing, expected):
+    d, shot, project_ = auto(tmp_path, framing)
+    assert R.audio_first(d, project_, shot, PLAN, seedance()) is expected
+
+
+def test_auto_needs_a_second_of_vocal_under_the_shot(tmp_path):
+    d, shot, project_ = auto(tmp_path, "close-up", [{"text": "Hey", "start": 4.5, "end": 5.0}])
+    shot["performance"] = "She sings."
+    assert R.audio_first(d, project_, shot, PLAN, seedance()) is False
+
+
+def test_auto_is_off_when_lip_sync_is_off_or_the_model_takes_both(tmp_path):
+    d, shot, project_ = auto(tmp_path, "close-up", lip_sync="off")
+    assert R.audio_first(d, project_, shot, PLAN, seedance()) is False
+    (tmp_path / "x").mkdir()
+    d, shot, project_ = auto(tmp_path / "x", "close-up")
+    both = kie("some/other-model", f("prompt", required=True), f("first_frame_url"), f("reference_audio_urls", "array", items="string"), f("duration", "integer"))
+    assert R.audio_first(d, project_, shot, PLAN, both) is False
+
+
+def test_the_explicit_modes_are_unchanged_by_auto(tmp_path):
+    d, shot, project_ = auto(tmp_path, "wide shot", mode="audio_first")
+    assert R.audio_first(d, project_, shot, PLAN, seedance()) is True                       # "always" still means every sung shot
+    (tmp_path / "y").mkdir()
+    d, shot, project_ = auto(tmp_path / "y", "close-up", mode="first_frame")
+    assert R.audio_first(d, project_, shot, PLAN, seedance()) is False
+
+
+def test_new_projects_start_in_auto_and_the_setting_accepts_it():
+    lib = open(os.path.join(os.path.dirname(__file__), "..", "..", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
+    assert '"lip_sync_mode": "auto"' in lib                                                    # a new project's default
+    assert '"auto" => "auto"' in lib                                                           # and the settings command keeps it

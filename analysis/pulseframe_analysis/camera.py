@@ -262,7 +262,7 @@ def reset(d: str, shot_ids: list[str]) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-camera")
-    ap.add_argument("action", choices=["vocab", "get", "set", "reset"])
+    ap.add_argument("action", choices=["vocab", "get", "set", "reset", "suggest", "suggest_apply"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -274,6 +274,12 @@ def main(argv: list[str]) -> int:
             res = get(a.project, x["shot"])
         elif a.action == "set":
             res = set_picks(a.project, x.get("shots") or [x.get("shot")], x.get("picks") or {})
+        elif a.action == "suggest":
+            from .looks import suggest
+            res = suggest(a.project)
+        elif a.action == "suggest_apply":
+            from .looks import suggest_apply
+            res = suggest_apply(a.project, x.get("shots") or [])
         else:
             res = reset(a.project, x.get("shots") or [x.get("shot")])
         print(json.dumps({"event": "result", "data": res}), flush=True)

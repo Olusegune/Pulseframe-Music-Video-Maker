@@ -528,7 +528,7 @@ def storyboard(d: str) -> dict:
                 "framing": sh.get("framing"), "beat": " ".join(sh.get("beats") or [])[:220], "performers": sh.get("performers") or [],
                 "status": _status(st, takes, images), "locked": bool(st.get("locked")), "approved": st.get("approved"),
                 "thumb_src": thumb, "thumb_source": source, "preview": chosen["output"] if chosen else None,
-                "keyframe": kf_rel, "versions": versions, "transition": st.get("transition", "cut"),
+                "keyframe": kf_rel, "versions": versions, "transition": st.get("transition", "cut"), "transition_s": st.get("transition_s"),
                 "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,
                 "preview_motion": chosen.get("motion") if chosen else None,
                 "preview_drift": _drift(p, {**sh, "scene": sh.get("scene", sc.get("number"))}) if chosen and chosen.get("media_kind") == "image" else None,

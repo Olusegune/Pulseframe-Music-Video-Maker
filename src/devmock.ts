@@ -25,7 +25,8 @@ export async function installMock() {
       status: "planned", locked: false, approved: null, thumb_src: null, thumb_source: "placeholder", preview: null, keyframe: null, versions: [], references: [] })));
   const withKf = shots.map((sh) => sh.id === "S01-04" ? { ...sh, keyframe: "assets/kf.png", status: "ready", approved: "j4",
     versions: [{ id: "j4", n: 1, state: "ready", provider: "fal", model: preview.manifest.model, output: "x.mp4", kind: "video", created: now, approved: true, media_kind: "video" }] } : sh);
-  const board = { plan: "production", shots: withKf, library: { items: [], assign: { project: [], scenes: {}, shots: {} } } };
+  const TRANS: Record<string, [string, number | null]> = { "01-02": ["dissolve", null], "01-04": ["wipe_right", 0.8], "02-01": ["whip_left", null] };   // a few cuts that are not plain cuts, so the timeline shows handles in use
+  const board = { plan: "production", shots: withKf.map((s) => { const t = Object.entries(TRANS).find(([k]) => s.id.endsWith(k)); return t ? { ...s, transition: t[1][0], transition_s: t[1][1] } : s; }), library: { items: [], assign: { project: [], scenes: {}, shots: {} } } };
   // Sound layers (Takes panel): kept in memory so ticking, volume, delete, restore and split can be tried in the preview
   const sound: Record<string, { split: boolean; layers: Record<string, { on: boolean; gain: number | null; removed: boolean }> }> = {};
   const soundOf = (shot: string) => {
@@ -63,13 +64,22 @@ export async function installMock() {
     return soundOf(shot);
   };
   mockWindows("main");
+  let overlays: Record<string, unknown>[] = [
+        { id: "o1", kind: "text", text: "EXIT PLAN", x: 0.5, y: 0.5, width: 0.5, start: 0, end: 6, anim: "zoom_in", color: "#ffffff", enabled: true, placed: true, keys: [{ t: 1 }, { t: 4 }] },
+        { id: "o2", kind: "shape", shape: "line", x: 0.5, y: 0.6, width: 0.4, height: 0.006, color: "#ffd166", start: 1, end: 6, anim: "wipe", enabled: true, placed: true },
+        { id: "o3", kind: "icon", icon: "star", x: 0.8, y: 0.2, width: 0.1, color: "#ffd166", start: 8, end: 12, anim: "pop", name: "Star burst", enabled: true, placed: true },
+        { id: "o4", kind: "text", text: "Come downstairs!", x: 0.5, y: 0.8, width: 0.6, start: 14, end: 19, anim: "typewriter", color: "#ffffff", enabled: false, placed: true }];   // layers live in memory so adding, moving, trimming and hiding can be tried in the preview
   mockIPC((cmd, args) => {
     const a = (args ?? {}) as { action?: string; data?: Record<string, unknown> };
     switch (cmd) {
       case "library": return a.action === "storyboard" ? board : a.action === "pending_keyframes" ? {} : a.action === "thumbs" ? {} : null;
-      case "overlays": return a.action === "list" ? [
-        { id: "o1", text: "EXIT PLAN", x: 0.5, y: 0.5, width: 0.5, start: 0, end: 6, anim: "zoom_in", color: "#ffffff" },
-        { id: "o2", kind: "shape", shape: "line", x: 0.5, y: 0.6, width: 0.4, height: 0.006, color: "#ffd166", start: 1, end: 6, anim: "wipe" }] : null;
+      case "overlays": {
+        const x = (a.data ?? {}) as Record<string, unknown> & { id?: string };
+        if (a.action === "update") overlays = overlays.map((o) => (o.id === x.id ? { ...o, ...x } : o));
+        else if (a.action === "add") overlays = [...overlays, { id: `o${overlays.length + 5}`, kind: "text", text: "Your text", enabled: true, placed: true, anim: "fade", ...x }];
+        else if (a.action === "remove") overlays = overlays.filter((o) => o.id !== x.id);
+        return a.action === "history" ? { can_undo: false, can_redo: false } : overlays;
+      }
       case "supervisor": case "frames": case "media": return a.action === "list" ? [] : null;
       case "shot_sound": return soundCall(a);
       case "routing": return a.action === "models" ? { video: [
@@ -77,6 +87,16 @@ export async function installMock() {
         { label: "Seedance 2", provider: "kie", model: "bytedance/seedance-2", price_usd: 0.82, verified: true }, { label: "MiniMax Hailuo 2.3", provider: "fal", model: "hailuo", price_usd: null, verified: true }] } : null;
       case "performance": return { profiles: [{ id: "natural", label: "Natural", blurb: "Truthful, everyday acting. Small motivated gestures; the default." },
         { id: "expressive", label: "Expressive", blurb: "Open and readable. Clear faces and gestures, still grounded." }], default: "natural", scenes: {}, characters: {}, shots: {}, set: false, dance: {} };
+      case "camera": if (a.action === "vocab") return Object.fromEntries(["size", "angle", "movement", "lens", "lighting", "focus", "energy"].map((g) => [g, { label: g[0].toUpperCase() + g.slice(1), terms: [{ id: "a", label: "Option A", video_only: false }, { id: "b", label: "Option B", video_only: false }] }]));
+        if (a.action === "get") return { picked: {}, detected: {}, director: { energy: "gentle" }, effective: { framing: "extreme close-up", lens: "", movement: "" }, changed_since_take: false };
+        if (a.action === "suggest") return { count: 2, note: "", shots: [
+        { shot: "S01-04", emotion: "dread", intensity: 8, why: "Fear and unease read in deep shadow and a camera that creeps closer.", proposals: [{ group: "lighting", term: "lowkey", label: "Low key / chiaroscuro", wording: "" }, { group: "movement", term: "push", label: "Slow push in", wording: "" }, { group: "angle", term: "dutch", label: "Tilted (Dutch)", wording: "" }] },
+        { shot: "S02-02", emotion: "joy", intensity: 6, why: "Joy reads in warm, open light and a camera that floats.", proposals: [{ group: "lighting", term: "golden", label: "Golden hour", wording: "" }] }] };
+        return a.action === "suggest_apply" ? { changed: [] } : null;
+      case "dance": return { dance_shots: 3, clean: 1, note: "", shots: [
+        { shot: "S01-04", start: 4, end: 8, framing: "wide shot", issues: [] },
+        { shot: "S02-02", start: 20, end: 21, framing: "close-up", issues: [{ kind: "close", text: "The frame is close-up: the body, which is the dance, is mostly out of shot.", fix: "Use a wide or full-body frame for this shot." }, { kind: "short", text: "The shot is only 1.0 s: too short for a move to read.", fix: "Make it at least 1.5 s, or merge it with a neighbour." }] },
+        { shot: "S03-01", start: 30.3, end: 34, framing: "full shot", issues: [{ kind: "off_beat", text: "The cut lands 0.20 s away from the nearest beat (30.50 s).", fix: "Move the start of the shot to 30.50 s." }] }] };
       case "acting": {
         const secs = ["Intro 1", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Outro 1"];
         if (a.action === "beats_get") return { shot: (a.data as { shot?: string } | undefined)?.shot ?? "S01-04", seconds: 2.5, source: "director", beats: [

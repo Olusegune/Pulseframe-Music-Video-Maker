@@ -17,6 +17,7 @@ import { ContinuitySheet, ShotContinuity } from "./Continuity";
 import { PerformanceSheet, ShotPerformance } from "./Performance";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip } from "./GoldenStrip";
+import { pickTestShot } from "./testShot";
 import { Tour, tourSeen } from "./Tour";
 import { ShotRefs } from "./ShotRefs";
 import { SupervisorSheet } from "./Supervisor";
@@ -24,6 +25,10 @@ import { CleanupSheet } from "./Cleanup";
 import { InsertFrameSheet } from "./InsertFrame";
 import { LayersPanel } from "./Layers";
 import { LayerStrip } from "./LayerStrip";
+import { LayerLanes, LANE_H } from "./LayerLanes";
+import { TransitionHandles } from "./TransitionHandles";
+import { snapPoints } from "./laneMath";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { PreviewSheet } from "./PreviewSheet";
 import { ColourMatchSheet } from "./ColourMatch";
 import { beatGrid } from "./overlayMotion";
@@ -293,6 +298,10 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "approve": if (cur) quickApprove(cur.id); break;
         case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
         case "layers": if (plan) setLayersOpen((v) => !v); break;
+        case "add_text": if (plan) api.overlays(project.dir, "add", { kind: "text", text: "Your text", y: 0.5, anim: "rise", start: Math.max(0, Math.floor(time * 10) / 10), end: Math.min(map?.duration ?? time + 4, Math.max(0, Math.floor(time * 10) / 10) + 4) })
+          .then((r) => { window.dispatchEvent(new Event("pf-overlays-changed")); setLayerSel(r[r.length - 1]?.id ?? null); setLayersOpen(true); }).catch((err) => say(errorText(err))); break;
+        case "hide_layer": if (layerSel) api.overlays<Overlay[]>(project.dir, "list").then((all) => { const o = all.find((x) => x.id === layerSel); return o ? api.overlays(project.dir, "update", { id: o.id, enabled: !o.enabled }) : null; })
+          .then(() => window.dispatchEvent(new Event("pf-overlays-changed"))).catch((err) => say(errorText(err))); break;
         case "keys": setKeysHelp((v) => !v); break;
         case "palette": setPaletteOpen((v) => !v); break;
         case "undo": case "redo": case "redo_y": if (layersOpen) window.dispatchEvent(new CustomEvent("pf-layers-history", { detail: hit.id === "undo" ? "undo" : "redo" })); else e.preventDefault(); break;
@@ -301,7 +310,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [toggle, seek, time, focus, setFocusMode, shots, map, plan, layersOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [toggle, seek, time, focus, setFocusMode, shots, map, plan, layersOpen, layerSel]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
   const shown = sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
@@ -424,13 +433,16 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)}
+          test={pickTestShot(shots.map((x) => ({ id: x.id, start: x.start, end: x.end, framing: x.framing, performers: x.performers, emotion: x.emotion, text: [x.description, x.performance, x.movement].filter(Boolean).join(" ") })),
+                             keyframes[planName] ?? {}, new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)), map?.lyrics ?? [])} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
           input={{ hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
                    pending: Object.keys(pendingKf).length, exported: false,
                    people: (() => { const ppl = (board?.library.items ?? []).filter((i) => i.kind === "character" && !i.sheet); return { total: ppl.length, withPicture: ppl.filter((i) => i.files.length > 0).length }; })() }}
           onGo={(step) => {
             const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
-            if (step === "refs") setLibraryOpen(true);
+            if (step.startsWith("test:")) open(step.slice(5), "video");
+            else if (step === "refs") setLibraryOpen(true);
             else if (step === "export") setExporting(true);
             else if (step === "keyframes") open((shots.find((x) => !(keyframes[planName] ?? {})[x.id]) ?? shots[0])?.id, "keyframe");
             else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
@@ -521,6 +533,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+                layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />
       {viewing && boardShot.get(viewing) && board && <ShotViewer dir={project.dir} shot={boardShot.get(viewing)!} library={board.library}
@@ -840,11 +853,15 @@ const Meter = ({ v }: { v: number }) => <span className="meter" aria-label={`${v
 
 // ---------------- timeline ----------------
 
-function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, onSeek, onSelect, onOpen }: {
+function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen }: {
   map: SongMap | null; time: number; sel: Selection; flagged: number; dir: string; board: BoardShot[];
   thumbs: Record<string, string | null>; want: (srcs: string[]) => void;
+  layerSel: string | null; onLayerSelect: (id: string | null) => void; onBoardChanged: () => void;
   onSeek: (t: number) => void; onSelect: (s: Selection) => void; onOpen: (id: string) => void;
 }) {
+  const [laneN, setLaneN] = useState(0);
+  const [addMenu, setAddMenu] = useState(false);
+  const [addErr, setAddErr] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(1200);
@@ -890,6 +907,21 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, onSeek, o
   };
   const inner = Math.max(width, dur * pps);
   const x = (t: number) => t * pps;
+  const addLayer = async (data: Record<string, unknown>) => {
+    setAddMenu(false); setAddErr("");
+    const at = Math.max(0, Math.floor(time * 10) / 10);
+    try {
+      const r = await api.overlays(dir, "add", { start: at, end: Math.min(dur || at + 4, at + 4), ...data });
+      window.dispatchEvent(new Event("pf-overlays-changed"));
+      onLayerSelect(r[r.length - 1]?.id ?? null);
+    } catch (e) { setAddErr(errorText(e)); }
+  };
+  const addPicture = async () => {
+    setAddMenu(false);
+    const f = await openDialog({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
+    if (typeof f === "string") await addLayer({ image: f, y: 0.5, width: 0.3, anim: "zoom_in" });
+  };
+  useEffect(() => { if (laneN > 0 && height < 400) setHeight(400); }, [laneN > 0]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
@@ -929,7 +961,9 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, onSeek, o
   };
 
   if (!map) return <section className="timeline"><div className="tl-head">No song map yet.</div></section>;
-  const cardH = Math.max(40, height - 34 - 136);
+  const reserve = 28 + Math.min(Math.max(1, laneN), 3) * LANE_H + 18;      // the transition row and up to three layer lanes fit without scrolling; more lanes scroll
+  const cardH = Math.max(40, height - 34 - 136 - reserve);
+  const transTop = 116 + cardH + 6, laneTop = transTop + 28;
   return (
     <section className="timeline" aria-label="Timeline" style={{ height, ["--card-h" as string]: `${cardH}px` }}>
       <div className="tl-resize" onPointerDown={drag} title="Drag to resize" />
@@ -941,6 +975,17 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, onSeek, o
         </div>
         <div style={{ flex: 1 }} />
         {flagged > 0 && <span style={{ color: "var(--warning)", display: "flex", gap: 6, alignItems: "center" }}><I.Alert size={14} /> {flagged} shots may need attention</span>}
+        <div className="tl-add">
+          <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title="Add text, a picture, a shape or an icon at the playhead">+ Layer</button>
+          {addMenu && <div className="tl-add-menu" role="menu">
+            <button role="menuitem" onClick={() => addLayer({ kind: "text", text: "Your text", y: 0.5, anim: "rise" })}>Text</button>
+            <button role="menuitem" onClick={addPicture}>Picture…</button>
+            <button role="menuitem" onClick={() => addLayer({ kind: "icon", icon: "star", x: 0.5, y: 0.5, width: 0.12, color: "#ffd166", anim: "zoom_in" })}>Icon</button>
+            <button role="menuitem" onClick={() => addLayer({ kind: "shape", shape: "rounded", x: 0.5, y: 0.5, width: 0.25, height: 0.25, color: "#ffd166", anim: "fade" })}>Shape</button>
+            <button role="menuitem" onClick={() => addLayer({ kind: "fill", color: "#000000", opacity: 0.4, anim: "fade" })}>Colour tint</button>
+          </div>}
+          {addErr && <span role="alert" style={{ color: "var(--warning)", marginLeft: 8 }}>{addErr}</span>}
+        </div>
         <div className="zoom" role="group" aria-label="Zoom">
           <button className="icon-btn" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">−</button>
           <button className="btn ghost small" onClick={() => { const s = scroll.current; if (s && dur) setPps(Math.max(6, Math.floor(s.clientWidth / dur))); }}>Fit</button>
@@ -948,7 +993,7 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, onSeek, o
         </div>
       </div>
       <div className="tl-scroll" ref={scroll} onScroll={(e) => setLeft((e.currentTarget as HTMLElement).scrollLeft)}>
-        <div className="tl-inner" style={{ width: inner }} onClick={clickSeek}>
+        <div className="tl-inner" style={{ width: inner, height: Math.max(laneTop + Math.max(1, laneN) * LANE_H + 14, 0) }} onClick={clickSeek}>
           <div className="tl-sections">
             {map.sections.map((s, i) => (
               <div key={i} className="tl-section" style={{ left: x(s.start), width: x(s.end - s.start) - 2 }}
@@ -966,6 +1011,9 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, onSeek, o
             <StoryCards dir={dir} shots={board} pps={pps} view={[left, left + width]} selected={sel?.kind === "shot" ? sel.id : null}
                         thumbs={thumbs} want={want} onOpen={onOpen} onSelect={(id) => onSelect({ kind: "shot", id })} />
           </div>
+          <TransitionHandles dir={dir} shots={board} pps={pps} top={transTop} onChanged={onBoardChanged} />
+          <LayerLanes dir={dir} pps={pps} duration={dur} selected={layerSel} onSelect={onLayerSelect} top={laneTop} onCount={setLaneN}
+                      snap={snapPoints({ downbeats: map.downbeats, lyrics: map.lyrics, shots: board, playhead: time })} />
           <div className="playhead" style={{ left: x(time) }} />
         </div>
       </div>

@@ -2102,12 +2102,24 @@ def _exclusive_model(man: dict) -> bool:
     return (man.get("provider"), man.get("model")) in EXCLUSIVE_FIRST_FRAME or exclusive_by_docs(man)
 
 
+def _mouth_shown(d: str, shot: dict) -> bool:
+    """A medium or closer shot with at least a second of vocal under it: a mouth the viewer will watch."""
+    song_map = _read(os.path.join(d, "songmap.json"), {}) or {}
+    lines = [l for l in song_map.get("lyrics", []) if l.get("start") is not None and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]]
+    return bool(lines) and _mouth_visible(shot, lines)
+
+
 def audio_first(d: str, project: dict, shot: dict, plan: dict, man: dict) -> bool:
-    """The project's 'follow the song's audio' mode (lip_sync_mode: audio_first) applies to this shot: it is sung or spoken, the model can follow reference audio but not together with a
-    first frame, and the project has not turned lip-sync off. The keyframe is then sent as a reference picture instead of the first frame, so the song's vocal can be sent and the mouth
-    follows the music instead of only the words in the prompt. The opening of the take may differ from the keyframe."""
-    return bool(project.get("lip_sync_mode") == "audio_first" and project.get("lip_sync", "auto") != "off" and "ref_audio" in (man.get("roles") or {})
-                and _exclusive_model(man) and not native_for(d, shot, man) and singing(d, shot, plan))
+    """'Follow the song's audio' applies to this shot: it is sung or spoken, the model can follow reference audio but not together with a first frame, and the project has not turned
+    lip-sync off. The keyframe is then sent as a reference picture instead of the first frame, so the song's vocal can be sent and the mouth follows the music instead of only the words in
+    the prompt. The opening of the take may differ from the keyframe. lip_sync_mode: "audio_first" does it for every such shot; "auto" only where a mouth is watched (a medium or closer
+    shot with a second or more of vocal), so wide shots keep their keyframe; anything else keeps the keyframe as the first frame."""
+    mode = project.get("lip_sync_mode")
+    if mode not in ("audio_first", "auto") or project.get("lip_sync", "auto") == "off":
+        return False
+    if "ref_audio" not in (man.get("roles") or {}) or not _exclusive_model(man) or native_for(d, shot, man) or not singing(d, shot, plan):
+        return False
+    return mode == "audio_first" or _mouth_shown(d, shot)
 
 
 def exclusive_inputs(provider: str, model: str, payload: dict, man: dict | None = None) -> dict:
@@ -2577,7 +2589,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
-            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "prompt_blocks": prompt_blocks, "audio_first": af,
+            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
             # the song's audio would be followed, but the keyframe is the first frame and this model refuses both: the screen says so and offers the other mode
             "keyframe_blocks_audio": bool(kind == "video" and kf and not sung and not native and "ref_audio" in man["roles"] and _exclusive_model(man) and singing(d, shot, plan)
                                           and project.get("lip_sync", "auto") != "off")}

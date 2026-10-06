@@ -6,6 +6,7 @@ per shot (OpenAI costs a little; a local vision model is free). Results are stor
 Production Supervisor, where a failing shot can get a lip-sync pass.
 
   python -m pulseframe_analysis.lipsync_check run <project> --data '{"shots": [...]}'   (default: every singing shot)
+  python -m pulseframe_analysis.lipsync_check timing <project> --data '{"shots": [...]}'  (free, on this computer: is the take's sound the song's vocal, and is it in time?)
 """
 from __future__ import annotations
 
@@ -96,6 +97,103 @@ def check_shot(d: str, shot: dict, plan: dict, take: dict, client, model: str) -
     return out
 
 
+# ---------------------------------------------------------------- free timing check: is the sound in the take the song's vocal, in time with it?
+RATE = 8000
+HOP = 160                      # 20 ms envelope steps
+MAX_LAG_S = 0.5
+
+
+def _samples(path: str, start: float, seconds: float):
+    """Mono float samples at RATE from `start` for `seconds` (empty if the file has no audio)."""
+    import numpy as np
+    from .export import NO_WINDOW, ffmpeg
+    p = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.0, start):.3f}", "-t", f"{seconds:.3f}", "-i", path, "-vn", "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"],
+                       capture_output=True, creationflags=NO_WINDOW)
+    return np.frombuffer(p.stdout, dtype=np.float32) if p.returncode == 0 else np.zeros(0, dtype=np.float32)
+
+
+def _envelope(a):
+    import numpy as np
+    n = len(a) // HOP
+    if n < 10:
+        return np.zeros(0)
+    e = np.sqrt(np.mean(np.square(a[: n * HOP].reshape(n, HOP)), axis=1))
+    return e
+
+
+def compare(ref, take) -> dict:
+    """How well the take's loudness over time follows the vocal's, and by how much it is early or late. Pure: two sample arrays at RATE.
+    lag_ms is positive when the take is LATE (its sound comes after the vocal)."""
+    import numpy as np
+    er, et = _envelope(ref), _envelope(take)
+    if len(et) == 0 or float(np.max(et)) < 1e-4:
+        return {"verdict": "no_audio", "detail": "This take has no sound of its own to compare."}
+    if len(er) == 0 or float(np.max(er)) < 1e-4:
+        return {"verdict": "no_vocal", "detail": "There is no vocal under this shot to compare with."}
+    n = min(len(er), len(et))
+    er, et = er[:n], et[:n]
+    # loudness in decibels so a quiet word counts as much as a loud one; remove each one's average
+    r = 20 * np.log10(er + 1e-4); t = 20 * np.log10(et + 1e-4)
+    r = np.clip(r, r.max() - 40, None); t = np.clip(t, t.max() - 40, None)
+    r -= r.mean(); t -= t.mean()
+    if float(np.std(r)) < 1e-6 or float(np.std(t)) < 1e-6:
+        return {"verdict": "no_vocal", "detail": "The sound is too even to compare."}
+    maxlag = int(MAX_LAG_S * RATE / HOP)
+    best, best_lag = -2.0, 0
+    for lag in range(-maxlag, maxlag + 1):
+        a, b = (r[: n - lag], t[lag:]) if lag >= 0 else (r[-lag:], t[: n + lag])
+        if len(a) < 10:
+            continue
+        c = float(np.corrcoef(a, b)[0, 1])
+        if c > best:
+            best, best_lag = c, lag
+    lag_ms = round(best_lag * HOP / RATE * 1000)
+    out = {"correlation": round(best, 2), "lag_ms": lag_ms}
+    if best >= 0.5 and abs(lag_ms) <= 80:
+        out.update(verdict="in_time", detail="The take's sound follows the vocal and is in time with it.")
+    elif best >= 0.5:
+        out.update(verdict="late" if lag_ms > 0 else "early", detail=f"The take's sound follows the vocal but comes {abs(lag_ms)} ms {'late' if lag_ms > 0 else 'early'}.")
+    elif best >= 0.3:
+        out.update(verdict="loose", detail="The take's sound only loosely follows the vocal.")
+    else:
+        out.update(verdict="own_audio", detail="The take's sound does not follow the song's vocal: the model made its own, and the mouth follows that.")
+    return out
+
+
+def timing_shot(d: str, shot: dict, take: dict) -> dict:
+    from .render import _vocal_stem, take_duration
+    project = _read(os.path.join(d, "project.json"), {}) or {}
+    video = os.path.join(d, take["output"])
+    secs = min(take_duration(video) or (shot["end"] - shot["start"]), shot["end"] - shot["start"])
+    ref_src = _vocal_stem(d) or os.path.join(d, project.get("song", "song.wav"))
+    if not os.path.exists(ref_src):
+        return {"verdict": "no_vocal", "detail": "The song file is missing."}
+    res = compare(_samples(ref_src, shot["start"], secs), _samples(video, 0.0, secs))
+    res["against"] = "vocal" if _vocal_stem(d) else "song"
+    return res
+
+
+def timing(d: str, shots: list[str] | None = None) -> dict:
+    """Free and local: for each singing shot in use, how closely the sound in its take follows the song's vocal. No AI, nothing sent anywhere."""
+    from .library import chosen_take, shot_state
+    from .render import Store, _load_plan, singing
+    plan_name, plan = _load_plan(d)
+    store, state = Store(d), shot_state(d)
+    rows = []
+    for sc in plan.get("scenes", []):
+        for sh in sc["shots"]:
+            if shots and sh["id"] not in shots:
+                continue
+            t = chosen_take(d, sh["id"], plan_name, store.jobs, state)
+            if t and t.get("media_kind") != "image" and singing(d, sh, plan):
+                res = timing_shot(d, sh, t)
+                j = next(x for x in store.jobs if x["id"] == t["id"])
+                store.update(j, audio_timing=res)
+                rows.append({"shot": sh["id"], **res})
+    return {"checked": len(rows), "rows": rows,
+            "note": "" if rows else "No shot in use shows someone singing."}
+
+
 def run(d: str, shots: list[str] | None = None) -> dict:
     from .director import DEFAULT_MODEL, openai_error, resolve_model
     from .library import chosen_take, shot_state
@@ -136,7 +234,7 @@ def run(d: str, shots: list[str] | None = None) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-lipsync-check")
-    ap.add_argument("action", choices=["run", "count"])
+    ap.add_argument("action", choices=["run", "count", "timing"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -150,6 +248,8 @@ def main(argv: list[str]) -> int:
             n = sum(1 for sc in plan.get("scenes", []) for sh in sc["shots"]
                     if (t := chosen_take(a.project, sh["id"], pn, jobs, st)) and t.get("media_kind") != "image" and singing(a.project, sh, plan))
             res = {"shots": n}
+        elif a.action == "timing":
+            res = timing(a.project, x.get("shots"))
         else:
             res = run(a.project, x.get("shots"))
         print(json.dumps({"event": "result", "data": res}), flush=True)
