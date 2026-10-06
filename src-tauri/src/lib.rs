@@ -1034,6 +1034,18 @@ async fn performance(app: AppHandle, dir: String, action: String, data: Option<V
     }).await.map_err(err)?
 }
 
+/// How each model has done in this project (pulseframe_analysis.track): takes, failures, cost, review verdicts and the free sound check on sung takes. Reads what the project recorded; sends nothing.
+#[tauri::command]
+async fn track(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
+    if action != "stats" {
+        return Err("Unknown track action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "track", &["-m".into(), "pulseframe_analysis.track".into(), action, d], &[])
+    }).await.map_err(err)?
+}
+
 /// Dance-ready check (pulseframe_analysis.dance): which dance shots can really be danced in (whole body in frame, long enough, cut on the beat). Free, reads files only.
 #[tauri::command]
 async fn dance(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
@@ -1107,7 +1119,7 @@ async fn direction_library(app: AppHandle, action: String, dir: Option<String>, 
 /// Golden-path helpers (pulseframe_analysis.golden): take status per shot, free preview, Kie/fal split.
 #[tauri::command]
 async fn golden(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["status", "preview", "split"].contains(&action.as_str()) {
+    if !["status", "preview", "split", "changes"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
@@ -1954,7 +1966,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

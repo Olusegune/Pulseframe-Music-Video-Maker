@@ -1,7 +1,7 @@
 """Golden-path helpers: what each shot is using, what went stale, a free preview, and splitting a batch by balance.
 
   python -m pulseframe_analysis.golden <action> <project> --data '{...}'
-  actions: status | preview | split
+  actions: status | preview | split | changes
 """
 from __future__ import annotations
 
@@ -105,14 +105,18 @@ def split(d: str, shots: list[str], kind: str, models: dict) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-golden")
-    ap.add_argument("action", choices=["status", "preview", "split"])
+    ap.add_argument("action", choices=["status", "preview", "split", "changes"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
-        res = status(a.project) if a.action == "status" else preview(a.project, x.get("preset")) if a.action == "preview" \
-            else split(a.project, x["shots"], x.get("kind", "video"), x.get("models") or {})
+        if a.action == "changes":
+            from .changes import since_last_take
+            res = since_last_take(a.project, str(x["shot"]), x.get("provider"), x.get("model"), x.get("overrides") or {})
+        else:
+            res = status(a.project) if a.action == "status" else preview(a.project, x.get("preset")) if a.action == "preview" \
+                else split(a.project, x["shots"], x.get("kind", "video"), x.get("models") or {})
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

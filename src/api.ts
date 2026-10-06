@@ -111,6 +111,10 @@ export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "
 export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean };
 export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
 export type ModelInput = { role: "first_frame" | "reference" | "end_frame" | "audio"; label: string; path: string | null; sent: boolean };
+export type ModelTrack = { provider: string; model: string; takes: number; failed: number; failures: Record<string, number>; cost: number; reviews: Record<string, number>; sound: Record<string, number>; sung: number };
+export type TrackStats = { models: ModelTrack[]; checked_now: number };
+export type TakeChange = { kind: string; text: string };
+export type ChangesSince = { has_take: boolean; same: boolean; changes: TakeChange[]; note: string; take?: { id: string; model: string | null; created: number | null } };
 export type DanceIssue = { kind: "close" | "nobody" | "short" | "long" | "off_beat"; text: string; fix: string };
 export type DanceCheck = { dance_shots: number; clean: number; note: string; shots: { shot: string; start: number; end: number; framing: string; issues: DanceIssue[] }[] };
 export type Library = { items: RefItem[]; assign: { project: string[]; scenes: Record<string, { add?: string[]; remove?: string[] }>;
@@ -175,7 +179,8 @@ export const api = {
   fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
   songgen: <T = SongMade>(action: "plan" | "make", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
-  golden: <T = unknown>(dir: string, action: "status" | "preview" | "split", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
+  golden: <T = unknown>(dir: string, action: "status" | "preview" | "split" | "changes", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
+  track: (dir: string) => invoke<TrackStats>("track", { dir, action: "stats" }),
   dance: (dir: string) => invoke<DanceCheck>("dance", { dir, action: "check" }),
   lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run" | "timing", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),
   supervisor: <T = unknown>(dir: string, action: "list" | "decide" | "decide_many", data: Record<string, unknown> = {}) => invoke<T>("supervisor", { dir, action, data }),

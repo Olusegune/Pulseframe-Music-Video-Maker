@@ -40,6 +40,7 @@ The screen has its own tests (`npx vitest run`: the Golden Path strip, dialogs, 
 | Kind | Engine (`analysis/tests`) | Screen (`src/__tests__`) |
 |---|---|---|
 | **Unit** | `test_dance` (the beat line, the dance-ready rules), `test_looks` (the right look for each feeling, never over a choice), `test_lipsync_timing` (early/late/own sound on synthetic vocals), `test_lipsync_mode` (Auto and the explicit modes) | `lanes.test.tsx` (lane packing, drag, trim, snap, bars, the transition picker, the list matching the engine's), `looks.test.tsx`, `dance.test.tsx`, `testShot.test.ts`, `lipsync.test.tsx` |
+| **Unit** (1.16) | `test_changes` (prompt sentences, every kind of change, a real project before and after switching modes or editing beats), `test_track` (counts per model, only real dollars, junk records, the sound check run once and limited), `test_planio` (the light plan reader behaves exactly like the rendering module's and does not load it) | `changes.test.tsx` (the since-last-take strip and the per-model line) |
 | **Integration** | `test_transitions` (all 14 transitions on real red and blue clips: where each side of the picture is, exact length, a longer one still under way), `test_lipsync_timing` (real takes with and without sound) | none |
 | **Regression** | `test_lipsync_mode` (the Seedance 2 first-frame and audio conflict), `test_transitions` (the cache key includes the length) | the shortcut table in the guide matches the list (`T`, `H`) |
 | **Acceptance** | `test_acceptance` `ACC17` to `ACC19` (REQ-17 to REQ-19) | none |

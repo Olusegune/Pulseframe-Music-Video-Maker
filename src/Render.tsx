@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
-import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
+import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
 import * as I from "./icons";
@@ -11,6 +11,8 @@ import { FormatRow } from "./FormatRow";
 import { PromptBudget } from "./PromptBudget";
 import { LipSyncNote, type Timing } from "./LipSyncNote";
 import { GivenToModel } from "./GivenToModel";
+import { ChangesSince } from "./ChangesSince";
+import { TrackRecord } from "./TrackRecord";
 import { saveFrame, sentShape } from "./frame";
 
 const ERROR_LABEL: Record<string, string> = {
@@ -77,6 +79,9 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [kfBlocksAudio, setKfBlocksAudio] = useState(false);
   const [lipMode, setLipMode] = useState<"first_frame" | "audio_first" | "auto">("first_frame");
   const [inputs, setInputs] = useState<ModelInput[]>([]);
+  const [since, setSince] = useState<ChangesInfo | null>(null);
+  const [track, setTrack] = useState<TrackStats | null>(null);
+  const [sinceBusy, setSinceBusy] = useState(false);
   const [timing, setTiming] = useState<Timing | null>(null);
   const [timingBusy, setTimingBusy] = useState(false);
   const [modeKey, setModeKey] = useState(0);        // changes when the lip-sync mode does, so the preview is read again
@@ -120,6 +125,18 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     return () => { live = false; };
   }, [dir, shot.id, provider, model, settled, lookId, keyframeKey, frame, quality, modeKey]);
 
+  // How the models have done in this project so far (free: reads what was recorded, and checks the sound of sung takes on this computer)
+  useEffect(() => { let live = true; api.track(dir).then((r) => live && setTrack(r)).catch(() => {}); return () => { live = false; }; }, [dir, history.length]);
+
+  // What would be different from the last take (free): asked again whenever what is sent could have changed.
+  useEffect(() => {
+    let live = true;
+    setSinceBusy(true);
+    api.golden<ChangesInfo>(dir, "changes", { shot: shot.id, provider, model, overrides: settled })
+      .then((r) => live && setSince(r)).catch(() => live && setSince(null)).finally(() => live && setSinceBusy(false));
+    return () => { live = false; };
+  }, [dir, shot.id, provider, model, settled, lookId, keyframeKey, frame, quality, modeKey, history.length]);
+
   const send = async () => {
     setConfirm(false); setBusy("Queuing…"); setError("");
     try { onQueued(await api.queueRender(dir, [shot.id], provider, model, pins)); }
@@ -145,6 +162,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                                onTiming={async () => { setTimingBusy(true); try { const r = await api.lipsyncCheck<{ rows: { shot: string; verdict: string; detail: string; lag_ms?: number; correlation?: number }[] }>(dir, "timing", { shots: [shot.id] }); setTiming(r.rows[0] ?? "none"); } catch (e) { setError(errorText(e)); } finally { setTimingBusy(false); } }}
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 
+      <TrackRecord stats={track} model={model} title={manifest?.title} />
+      <ChangesSince changes={since} busy={sinceBusy} />
       <GivenToModel dir={dir} inputs={inputs} />
       <PromptBudget blocks={blocks} />
 

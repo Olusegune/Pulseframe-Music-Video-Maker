@@ -22,6 +22,15 @@ export function LookSuggest({ s, more, busy, onUse, onUseAll }: { s: LookSuggest
 }
 
 let vocabPromise: Promise<CameraVocab> | null = null;       // the same list for every shot: asked for once
+/** Suggestions for the whole project are asked for once, not on every click from shot to shot: kept for half a minute, and dropped as soon as a camera choice is made here. */
+let looksCache: { dir: string; at: number; p: Promise<LookSuggestion[]> } | null = null;
+const loadLooksFor = (dir: string, force = false) => {
+  if (force || !looksCache || looksCache.dir !== dir || Date.now() - looksCache.at > 30_000) {
+    looksCache = { dir, at: Date.now(), p: api.camera<{ shots: LookSuggestion[] }>(dir, "suggest").then((r) => r.shots ?? []).catch(() => []) };
+  }
+  return looksCache.p;
+};
+export const forgetLooks = () => { looksCache = null; };
 const loadVocab = (dir: string) => (vocabPromise ??= api.camera<CameraVocab>(dir, "vocab").catch((e) => { vocabPromise = null; throw e; }));
 
 /**
@@ -36,7 +45,7 @@ export function ShotCamera({ dir, shotId, sceneShotIds, onChanged }: { dir: stri
   const [note, setNote] = useState("");
   const [looks, setLooks] = useState<LookSuggestion[]>([]);
   const [busy, setBusy] = useState(false);
-  const loadLooks = useCallback(() => api.camera<{ shots: LookSuggestion[] }>(dir, "suggest").then((r) => setLooks(r.shots ?? [])).catch(() => setLooks([])), [dir]);
+  const loadLooks = useCallback((force = false) => loadLooksFor(dir, force).then(setLooks), [dir]);
   const load = useCallback(async () => { setCam(await api.camera<ShotCamera>(dir, "get", { shot: shotId })); }, [dir, shotId]);
   useEffect(() => {
     setCam(null); setNote(""); setErr("");
@@ -48,7 +57,7 @@ export function ShotCamera({ dir, shotId, sceneShotIds, onChanged }: { dir: stri
     setBusy(true); setErr(""); setNote("");
     try {
       await api.camera(dir, "suggest_apply", { shots: ids });
-      await load(); await loadLooks(); onChanged?.();
+      await load(); await loadLooks(true); onChanged?.();
       setNote(ids.length > 1 ? `Chosen for ${ids.length} shots. Render them again to see it.` : "Chosen. Render this shot again to see it.");
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
@@ -58,13 +67,14 @@ export function ShotCamera({ dir, shotId, sceneShotIds, onChanged }: { dir: stri
     try {
       const r = await api.camera<{ shot: ShotCamera }>(dir, "set", { shots, picks: { [group]: id } });
       if (shots.includes(shotId)) setCam(r.shot);
+      forgetLooks(); loadLooks(true);
       if (shots.length > 1) setNote(`Applied to ${shots.length} shots of this scene.`);
       onChanged?.();
     } catch (e) { setErr(errorText(e)); }
   };
   const reset = async () => {
     setErr(""); setNote("");
-    try { await api.camera(dir, "reset", { shots: [shotId] }); await load(); onChanged?.(); } catch (e) { setErr(errorText(e)); }
+    try { await api.camera(dir, "reset", { shots: [shotId] }); await load(); forgetLooks(); loadLooks(true); onChanged?.(); } catch (e) { setErr(errorText(e)); }
   };
   if (!vocab || !cam) return err ? <section className="panel"><PanelHead icon={<I.Camera size={18} />} title="Camera & lighting" /><p className="error-text" role="alert">{err}</p></section> : null;
 

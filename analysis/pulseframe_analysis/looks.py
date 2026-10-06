@@ -82,7 +82,7 @@ def suggest_shot(shot: dict, picks: dict | None = None) -> dict | None:
 def suggest(d: str) -> dict:
     """Free: suggestions for every shot that has a feeling and whose Director text and choices leave a gap."""
     from .camera import GROUPS, _load
-    from .render import _load_plan
+    from .planio import load_plan as _load_plan
     try:
         _, plan = _load_plan(d)
     except SystemExit:

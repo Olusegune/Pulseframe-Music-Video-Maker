@@ -108,7 +108,7 @@ def check_shot(shot: dict, beats: list[float]) -> list[dict]:
 
 def check(d: str) -> dict:
     """Every dance shot of the plan with what is wrong with it for dancing. Free; reads files only."""
-    from .render import _load_plan
+    from .planio import load_plan as _load_plan
     sm = _read(os.path.join(d, "songmap.json"), {}) or {}
     _, _, beats = _grid(sm)
     try:

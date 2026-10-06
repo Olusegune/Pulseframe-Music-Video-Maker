@@ -193,7 +193,7 @@ def apply(d: str, shot: dict) -> dict:
 
 
 def get(d: str, shot_id: str) -> dict:
-    from .render import _load_plan, _shot
+    from .planio import find_shot as _shot, load_plan as _load_plan
     _, plan = _load_plan(d)
     shot, _sc = _shot(plan, shot_id)
     if not shot:
@@ -224,7 +224,7 @@ def get(d: str, shot_id: str) -> dict:
 
 def set_picks(d: str, shot_ids: list[str], picks: dict) -> dict:
     """Set (or, with "" / null, clear) any of the groups on one or more shots."""
-    from .render import _load_plan, _shot
+    from .planio import find_shot as _shot, load_plan as _load_plan
     _, plan = _load_plan(d)
     ids = [s for s in dict.fromkeys(shot_ids or []) if isinstance(s, str)][:400]
     if not ids:

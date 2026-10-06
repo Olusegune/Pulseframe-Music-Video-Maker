@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0 (2026-10-07)
+
+- **Since the last take.** The Video tab says what would be different if you rendered the shot again: model, keyframe, first frame or reference, the song's vocal, pictures, length, and each prompt sentence added or removed. If nothing changed it says a new render would look much the same, so you can skip paying for it.
+- **How each model has done in your project.** Takes, failures and why, reviews, whether sung takes had sound in time with the song, and spend, from your own renders. The free sound check runs on sung takes automatically.
+- **Quicker small actions.** Camera choices, camera suggestions and the dance check no longer load the rendering engine just to read the plan (about 0.2 s saved on each), and the camera suggestions are asked for once per project instead of on every click between shots.
+
 ## 1.15.1 (2026-10-06)
 
 - **See what the model is given.** The Video tab shows the pictures that go with a render, in order: the first frame, each reference picture, the end frame and the song's vocal. A picture the model will not take (a first frame excludes reference pictures on the Seedance 2 family; every model has a limit) is dimmed and marked, so there is no guesswork.

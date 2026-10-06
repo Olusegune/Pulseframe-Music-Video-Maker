@@ -80,6 +80,10 @@ export async function installMock() {
         else if (a.action === "remove") overlays = overlays.filter((o) => o.id !== x.id);
         return a.action === "history" ? { can_undo: false, can_redo: false } : overlays;
       }
+      case "golden": if (a.action === "changes") return { has_take: true, same: false, take: { id: "j4", model: "kling", created: 1 }, note: "", changes: [
+        { kind: "first_frame", text: "The keyframe is no longer the first frame (it goes as a reference picture)." }, { kind: "audio", text: "The song's vocal is now sent for the mouth to follow." },
+        { kind: "prompt_removed", text: "Sege lifts his head toward the door." }, { kind: "prompt_added", text: "Sege throws the door open, breath held." }] };
+        return null;
       case "supervisor": case "frames": case "media": return a.action === "list" ? [] : null;
       case "shot_sound": return soundCall(a);
       case "routing": return a.action === "models" ? { video: [
@@ -93,6 +97,9 @@ export async function installMock() {
         { shot: "S01-04", emotion: "dread", intensity: 8, why: "Fear and unease read in deep shadow and a camera that creeps closer.", proposals: [{ group: "lighting", term: "lowkey", label: "Low key / chiaroscuro", wording: "" }, { group: "movement", term: "push", label: "Slow push in", wording: "" }, { group: "angle", term: "dutch", label: "Tilted (Dutch)", wording: "" }] },
         { shot: "S02-02", emotion: "joy", intensity: 6, why: "Joy reads in warm, open light and a camera that floats.", proposals: [{ group: "lighting", term: "golden", label: "Golden hour", wording: "" }] }] };
         return a.action === "suggest_apply" ? { changed: [] } : null;
+      case "track": return { checked_now: 0, models: [
+        { provider: "fal", model: preview.manifest.model, takes: 7, failed: 2, failures: { service: 2 }, cost: 4.9, reviews: { good: 4, needs_attention: 1 }, sound: { in_time: 3, own_audio: 1 }, sung: 4 },
+        { provider: "kie", model: "bytedance/seedance-2", takes: 3, failed: 0, failures: {}, cost: 2.46, reviews: {}, sound: {}, sung: 0 }] };
       case "dance": return { dance_shots: 3, clean: 1, note: "", shots: [
         { shot: "S01-04", start: 4, end: 8, framing: "wide shot", issues: [] },
         { shot: "S02-02", start: 20, end: 21, framing: "close-up", issues: [{ kind: "close", text: "The frame is close-up: the body, which is the dance, is mostly out of shot.", fix: "Use a wide or full-body frame for this shot." }, { kind: "short", text: "The shot is only 1.0 s: too short for a move to read.", fix: "Make it at least 1.5 s, or merge it with a neighbour." }] },
