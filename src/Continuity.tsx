@@ -19,11 +19,11 @@ export function ContinuitySheet({ dir, onClose, onSelectShot }: { dir: string; o
   const [scene, setScene] = useState<number | null>(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  const load = useCallback(() => api.continuity<CData>(dir, "get").then((d) => { setC(d); setScene((s) => s ?? d.scenes[0]?.number ?? null); })
+  const load = useCallback(() => api.continuity<CData>(dir, "get").then((d) => { setC(d ?? null); setScene((s) => s ?? d?.scenes?.[0]?.number ?? null); })
     .catch((e) => setErr(errorText(e))), [dir]);
   const rules = useCallback(() => api.continuity<{ issues: CIssue[] }>(dir, "check").then((r) => setIssues(r.issues)).catch(() => {}), [dir]);
   useEffect(() => { load().then(rules); }, [load, rules]);
-  const sc = c?.scenes.find((s) => s.number === scene);
+  const sc = c?.scenes?.find((s) => s.number === scene);
   const save = async (patch: Partial<CScene>) => {
     if (!sc) return;
     setErr("");
@@ -39,7 +39,7 @@ export function ContinuitySheet({ dir, onClose, onSelectShot }: { dir: string; o
   };
   const byShot = (id: string) => (issues ?? []).filter((i) => i.shot === id);
   const sceneIssues = sc ? sc.shots.flatMap((s) => byShot(s.id)) : [];
-  const count = (n: number) => (c?.scenes.find((s) => s.number === n)?.shots ?? []).reduce((a, s) => a + byShot(s.id).filter((i) => i.severity === "warning").length, 0);
+  const count = (n: number) => (c?.scenes?.find((s) => s.number === n)?.shots ?? []).reduce((a, s) => a + byShot(s.id).filter((i) => i.severity === "warning").length, 0);
 
   return (
     <div className="overlay" onClick={onClose}>
@@ -54,7 +54,7 @@ export function ContinuitySheet({ dir, onClose, onSelectShot }: { dir: string; o
         {busy && <div className="progress indet"><i /></div>}
         {err && <div className="error-text">{err}</div>}
         {!c ? <div className="dim">Loading…</div> : <div className="cont-body">
-          <nav className="cont-scenes">{c.scenes.map((s) => (
+          <nav className="cont-scenes">{(c.scenes ?? []).map((s) => (
             <button key={s.number} className={s.number === scene ? "on" : ""} onClick={() => setScene(s.number)}>
               <span className="num">{s.number}</span><span className="h">{s.heading}</span>
               {count(s.number) > 0 && <span className="cont-badge">{count(s.number)}</span>}

@@ -48,6 +48,10 @@ The screen has its own tests (`npx vitest run`: the Golden Path strip, dialogs, 
 
 Each fix was checked by undoing it and watching its test fail: the wipe direction, a person's choice being overruled, the sign of the sound lag, Auto applying to wide shots, the off-beat rule and the transition length in the cache key.
 
+### Looking at the real screens (QA by hand, with a script)
+
+No test renders real pixels, so layout bugs (a button on top of another, a squeezed player, a name missing for a screen reader) are found by looking. `scripts/ui-audit.js` does the looking for you: open the Studio in the browser preview (`npm run dev`, `http://localhost:1420/?mock`), set the window to the app's smallest size (1100 x 700) and to a large one, paste the script, and read `window.__audit()`: page scrolling, controls with no accessible name, controls covered by another control, tiny controls. Do it again with the Layers panel open and on each sheet. `layout.test.ts` keeps the specific layout fixes from coming back (it reads the style rules).
+
 The screen tests have no markers, so the table above is how they are classed.
 
 ### Checks outside the test suites

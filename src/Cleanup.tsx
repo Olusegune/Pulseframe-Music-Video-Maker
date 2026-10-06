@@ -77,7 +77,7 @@ export function CleanupSheet({ dir, onClose, onChanged }: { dir: string; onClose
             <div className="cl-grid">
               {g.map((i) => (
                 <label key={i.path} className={`cl-card ${picked.has(i.path) ? "on" : ""}`} title={i.path}>
-                  <input type="checkbox" checked={picked.has(i.path)} onChange={() => toggle(i.path)} />
+                  <input type="checkbox" aria-label={`Select ${i.name}`} checked={picked.has(i.path)} onChange={() => toggle(i.path)} />
                   {i.kind === "video" ? <video src={`${url(i)}#t=0.3`} muted preload="metadata" playsInline /> : <img src={url(i)} alt="" loading="lazy" />}
                   <span className="cl-meta">{i.shot ?? "unlisted"} · {i.model ?? i.what} · {size(i.size)}</span>
                 </label>))}

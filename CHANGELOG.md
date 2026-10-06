@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.1 (2026-10-07)
+
+QA pass: every screen was audited at the app's smallest window (1100 x 700) and a large one, with `scripts/ui-audit.js` (page scrolling, controls with no name, controls covered by another control, tiny controls).
+
+- **Full screen: the "Exit full screen" hint no longer covers Export and the price.** It sits under the progress bar now, on a solid background, and can be reached with the keyboard. The test-shot note is hidden in full screen too.
+- **The smallest window works.** At 1100 x 700 the top bar ran under the inspector (the orange *Direct my video* button sat on top of the Layers panel's Undo and Close), and the timeline left the player 83 px. Now the inspector slims to 340 px, the project title leaves the top bar, Autopilot, Approve keyframes, Select & review and Render fold into a **More** menu, and the timeline never takes more than about half the window.
+- **The Continuity sheet no longer shows "Something went wrong"** when the engine answers with nothing.
+- **Screen readers:** the show/hide and template tick boxes of each layer, the shot tick boxes in Review and the file tick boxes in Clean up now say what they are for.
+- The timeline's drag-to-resize handle no longer sits over the bottom edge of the inspector.
+
 ## 1.16.0 (2026-10-07)
 
 - **Since the last take.** The Video tab says what would be different if you rendered the shot again: model, keyframe, first frame or reference, the song's vocal, pictures, length, and each prompt sentence added or removed. If nothing changed it says a new render would look much the same, so you can skip paying for it.

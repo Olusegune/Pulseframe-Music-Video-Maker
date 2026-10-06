@@ -167,8 +167,8 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
         {list.map((o, i) => (
           <li key={o.id} className={`ly-row ${o.id === selected ? "sel" : ""} ${o.enabled ? "" : "off"}`}>
             <div className="ly-line">
-              <label title={o.enabled ? "Shown in the film" : "Hidden"}><input type="checkbox" checked={o.enabled} onChange={(e) => call("update", { id: o.id, enabled: e.target.checked })} /></label>
-              <label title="Tick to keep with other layers as a template"><input type="checkbox" className="ly-pick" checked={picked.has(o.id)} onChange={() => togglePick(o.id)} /></label>
+              <label title={o.enabled ? "Shown in the film" : "Hidden"}><input type="checkbox" aria-label={`Show ${label(o)} in the film`} checked={o.enabled} onChange={(e) => call("update", { id: o.id, enabled: e.target.checked })} /></label>
+              <label title="Tick to keep with other layers as a template"><input type="checkbox" className="ly-pick" aria-label={`Keep ${label(o)} for a template`} checked={picked.has(o.id)} onChange={() => togglePick(o.id)} /></label>
               <button className="link ly-name" onClick={() => onSelect(o.id === selected ? null : o.id)}>{label(o)}</button>
               <span className="dim num">{o.placed ? clock(o.start!) : "not placed"}</span>
               <button className="icon-btn" title="Bring forward" disabled={i === 0} onClick={() => call("reorder", { id: o.id, to: "up" })}><span className="ly-arrow">▲</span></button>

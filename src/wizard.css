@@ -484,7 +484,8 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .studio.focus .viewer-wrap { padding: 0; }
 .studio.focus .stage { padding: 0; }
 .studio.focus .viewer { max-width: none; border-radius: 0; }
-.focus-exit { position: fixed; top: 14px; right: 14px; z-index: 70; opacity: 0; transition: opacity 200ms; }
+.focus-exit { position: fixed; top: 58px; right: 14px; z-index: 70; opacity: 0; transition: opacity 200ms; background: rgba(12, 15, 20, .88); border: 1px solid var(--line-strong); backdrop-filter: blur(6px); }   /* below the progress bar, never on top of Export or the price */
+.focus-exit:focus-visible { opacity: 1; }
 .studio.focus:hover .focus-exit { opacity: 1; }
 
 /* ComfyUI setup */
@@ -692,3 +693,4 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 @media (max-width: 700px) { .keys-help .kh-cols { column-count: 1; } }
 /* why Next is not available yet */
 .wiz-why { align-self: center; margin-right: 12px; font-size: 13px; }
+.studio.focus .g-test { display: none; }

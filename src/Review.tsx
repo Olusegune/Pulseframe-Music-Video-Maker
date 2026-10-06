@@ -113,7 +113,7 @@ export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClos
               const isMajor = job.review!.status === "needs_attention";
               return (
                 <div key={shot.id} className={`rv-item ${isMajor ? "major" : "minor"} ${picked.has(shot.id) ? "picked" : ""}`}>
-                  <label className="rv-check" title="Select"><input type="checkbox" checked={picked.has(shot.id)} onChange={() => toggle(shot.id)} /></label>
+                  <label className="rv-check" title="Select"><input type="checkbox" aria-label={`Select shot ${shot.id}`} checked={picked.has(shot.id)} onChange={() => toggle(shot.id)} /></label>
                   <RvMedia dir={dir} job={job} thumb={t} onOpen={() => onOpen?.(shot.id)} />
                   <div className="rv-body">
                     <div className="rv-meta">
