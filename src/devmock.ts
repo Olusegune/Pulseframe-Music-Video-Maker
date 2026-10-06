@@ -121,7 +121,11 @@ export async function installMock() {
       case "add_reference": case "remove_reference": return { cast: { Sege: "x.png" } };
       case "director_command": return new Promise((r) => setTimeout(() => r({ id: "c1", summary: "The second chorus is redirected with stronger physical urgency, faster camera language and higher performance intensity.", not_done: "", changed: ["S07-01", "S07-02", "S07-03", "S07-04"] }), 900));
       case "undo_command": return { id: "c1", restored: [] };
-      case "render_preview": return preview;
+      case "render_preview": return { ...preview, inputs: [
+        { role: "first_frame", label: "Starts from this frame (your approved keyframe)", path: "assets/keyframes/S01-04.png", sent: true },
+        { role: "reference", label: "reference for Sege", path: "assets/refs/character_sege.png", sent: false },
+        { role: "reference", label: "reference for Amara", path: "assets/refs/character_amara.png", sent: false },
+        { role: "audio", label: "The song's vocal under this shot, for Sege to follow", path: null, sent: true }] };
       case "render_catalog": return [{ provider: "fal", model: preview.manifest.model, title: preview.manifest.title, category: "image-to-video" }];
       case "queue_render": return [];
       case "list_styles": return fetch(url("styles.json")).then((r) => r.json()).then((j) => j.styles);

@@ -1,7 +1,7 @@
 /* layer lanes and transition handles on the timeline */
 .tl-scroll { overflow-y: auto; }
 .tl-lanes { position: absolute; left: 0; right: 0; }
-.tl-lanes::before { content: ""; position: absolute; left: 0; right: 0; top: -3px; height: 1px; background: var(--line); }
+.tl-lanes::after { content: ""; position: absolute; left: 0; right: 0; bottom: 1px; height: 1px; background: var(--line); }
 .lane-bar { position: absolute; height: 20px; display: flex; align-items: center; border-radius: 6px; border: 1px solid rgba(232, 180, 92, .55);
   background: linear-gradient(rgba(232, 180, 92, .28), rgba(232, 180, 92, .16)); color: var(--cloud, #f4f7fa); font-size: 11.5px; overflow: hidden; box-sizing: border-box; }
 .lane-bar.k-text { border-color: rgba(100, 183, 255, .6); background: linear-gradient(rgba(100, 183, 255, .3), rgba(100, 183, 255, .16)); }

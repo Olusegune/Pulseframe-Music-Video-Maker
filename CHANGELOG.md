@@ -1,10 +1,16 @@
 # Changelog
 
+## 1.15.1 (2026-10-06)
+
+- **See what the model is given.** The Video tab shows the pictures that go with a render, in order: the first frame, each reference picture, the end frame and the song's vocal. A picture the model will not take (a first frame excludes reference pictures on the Seedance 2 family; every model has a limit) is dimmed and marked, so there is no guesswork.
+- **Layer lanes above the shots.** Overlay tracks now sit above the video, as in an editor, and the transition handles sit on the shots' cuts.
+- **Choosing a layer moves the playhead into it,** so it shows on the player at full strength and can be dragged into place.
+
 ## 1.15.0 (2026-10-06)
 
 - **Acting in depth.** Timed acting beats per shot, an emotional arc per character across the song, signature gestures, feeling-specific micro-motion that follows the shot's intensity, and a Review that judges the performance from five time-labelled frames. The Director follows arcs. New projects start with the Natural style. See guide section 26.
 - **Prompt budget view, and locks stated once.** A bar shows how the prompt is shared between acting, look, characters and the rest; a character's locked design and reference labels no longer repeat.
-- **Layers on the timeline.** Text, picture, icon, shape and colour layers are bars in lanes under the shots: drag to move, drag an edge to trim, snap to beats, lyrics and shot edges (`Alt` turns snapping off), arrow keys to nudge, a dot to hide a layer (kept, but not shown or exported), **+ Layer** or `T` to add one at the playhead, `H` to hide the selected one. Keyframes show as diamonds. Same layers and Undo as the Layers panel. Guide section 27.
+- **Layers on the timeline.** Text, picture, icon, shape and colour layers are bars in lanes above the shots: drag to move, drag an edge to trim, snap to beats, lyrics and shot edges (`Alt` turns snapping off), arrow keys to nudge, a dot to hide a layer (kept, but not shown or exported), **+ Layer** or `T` to add one at the playhead, `H` to hide the selected one. Keyframes show as diamonds. Same layers and Undo as the Layers panel. Guide section 27.
 - **Transitions between shots.** A handle at every cut opens a picker: cut, cross-dissolve, dip to black, flash of white, four wipes, four slides, two whips and a zoom through, each with its own length (0.1 to 2 s), applicable to a scene or every cut. The film stays exactly as long as the song. New engine module `transitions.py`, tested on real clips.
 - **Lip-sync you can trust.** A new **Auto** mode (default for new projects) follows the song's audio only where a mouth is watched (medium shots or closer with a second of vocal) and keeps wide shots' keyframes. A free **sound check** compares a take's sound with the song's vocal on your computer and reports in time, early or late by so many ms, or the model's own sound.
 - **Danceable videos.** A free **dance-ready check** (close frame, no performer, shot too short or too long, cut off the beat), and a dance shot's prompt now carries its beat structure (beats, bars, downbeat, strong hits).

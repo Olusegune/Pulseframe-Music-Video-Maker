@@ -45,7 +45,7 @@ export function LayerBar({ o, lane, pps, selected, live, onSelect, onToggle, onP
   );
 }
 
-/** The layers as lanes under the shots, Premiere style. Reads and writes through the same engine calls as the Layers panel and tells it (and the player) when something changed. */
+/** The layers as lanes above the shots, Premiere style. Reads and writes through the same engine calls as the Layers panel and tells it (and the player) when something changed. */
 export function LayerLanes({ dir, pps, duration, selected, onSelect, snap, top, onCount, time, onSeek }: {
   dir: string; pps: number; duration: number; selected: string | null; onSelect: (id: string | null) => void; snap: number[]; top: number; onCount?: (lanes: number) => void;
   time?: number; onSeek?: (t: number) => void;

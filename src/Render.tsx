@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
-import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type Job, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
+import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
 import * as I from "./icons";
@@ -10,6 +10,7 @@ import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from
 import { FormatRow } from "./FormatRow";
 import { PromptBudget } from "./PromptBudget";
 import { LipSyncNote, type Timing } from "./LipSyncNote";
+import { GivenToModel } from "./GivenToModel";
 import { saveFrame, sentShape } from "./frame";
 
 const ERROR_LABEL: Record<string, string> = {
@@ -75,6 +76,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [audioFirst, setAudioFirst] = useState(false);
   const [kfBlocksAudio, setKfBlocksAudio] = useState(false);
   const [lipMode, setLipMode] = useState<"first_frame" | "audio_first" | "auto">("first_frame");
+  const [inputs, setInputs] = useState<ModelInput[]>([]);
   const [timing, setTiming] = useState<Timing | null>(null);
   const [timingBusy, setTimingBusy] = useState(false);
   const [modeKey, setModeKey] = useState(0);        // changes when the lip-sync mode does, so the preview is read again
@@ -112,7 +114,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
       .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setAudioFirst(!!r.audio_first); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
-        setSentRefs(r.references ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
+        setSentRefs(r.references ?? []); setInputs(r.inputs ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
     return () => { live = false; };
@@ -143,6 +145,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                                onTiming={async () => { setTimingBusy(true); try { const r = await api.lipsyncCheck<{ rows: { shot: string; verdict: string; detail: string; lag_ms?: number; correlation?: number }[] }>(dir, "timing", { shots: [shot.id] }); setTiming(r.rows[0] ?? "none"); } catch (e) { setError(errorText(e)); } finally { setTimingBusy(false); } }}
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 
+      <GivenToModel dir={dir} inputs={inputs} />
       <PromptBudget blocks={blocks} />
 
       <div className="set-card">

@@ -2122,6 +2122,32 @@ def audio_first(d: str, project: dict, shot: dict, plan: dict, man: dict) -> boo
     return mode == "audio_first" or _mouth_shown(d, shot)
 
 
+def model_inputs(refs: list[dict], payload: dict, man: dict, sung: dict | None) -> list[dict]:
+    """What the model is given, in order, for the screen to show as pictures: the first frame, each reference picture, the end frame, the song's vocal. `sent` says whether it is really in the
+    request (a model that takes a first frame can refuse reference pictures beside it, and takes only so many), so nothing is left to guess."""
+    roles = man.get("roles") or {}
+    first_key, imgs_key, audio_key = roles.get("first_frame"), roles.get("ref_images"), roles.get("ref_audio")
+    imgs = payload.get(imgs_key) if imgs_key else None
+    room = len(imgs) if isinstance(imgs, list) else (1 if imgs else 0)
+    out, taken = [], 0
+    for r in refs:
+        if r.get("media", "image") != "image":
+            continue
+        path = r.get("path") or (str(r["url"])[len(PROJECT_MEDIA):] if str(r.get("url", "")).startswith(PROJECT_MEDIA) else None)
+        if r.get("keyframe"):
+            out.append({"role": "first_frame", "label": "Starts from this frame (your approved keyframe)", "path": path, "sent": bool(first_key and payload.get(first_key))})
+        elif r.get("endframe"):
+            out.append({"role": "end_frame", "label": "Ends on this frame", "path": path, "sent": bool(roles.get("last_frame") and payload.get(roles["last_frame"]))})
+        else:
+            kf = str(r.get("label", "")).startswith("approved keyframe")
+            sent = taken < room
+            taken += 1 if sent else 0
+            out.append({"role": "reference", "label": ("Reference picture (your approved keyframe)" if kf else r.get("label", "Reference picture").split(" (")[0].split(":")[0]), "path": path, "sent": sent})
+    if sung and audio_key and payload.get(audio_key):
+        out.append({"role": "audio", "label": f"The song's vocal under this shot, for {sung.get('performer', 'the singer')} to follow", "path": None, "sent": True})
+    return out
+
+
 def exclusive_inputs(provider: str, model: str, payload: dict, man: dict | None = None) -> dict:
     """With a first frame (the approved keyframe, which already shows the characters), drop what the model refuses to take beside it:
     reference pictures (and, for the Seedance 2 family, reference videos, reference audio and the last frame)."""
@@ -2589,7 +2615,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
-            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
+            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "inputs": model_inputs(refs, payload, man, sung), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
             # the song's audio would be followed, but the keyframe is the first frame and this model refuses both: the screen says so and offers the other mode
             "keyframe_blocks_audio": bool(kind == "video" and kf and not sung and not native and "ref_audio" in man["roles"] and _exclusive_model(man) and singing(d, shot, plan)
                                           and project.get("lip_sync", "auto") != "off")}

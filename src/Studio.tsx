@@ -963,7 +963,8 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
   if (!map) return <section className="timeline"><div className="tl-head">No song map yet.</div></section>;
   const reserve = 28 + Math.min(Math.max(1, laneN), 3) * LANE_H + 18;      // the transition row and up to three layer lanes fit without scrolling; more lanes scroll
   const cardH = Math.max(40, height - 34 - 136 - reserve);
-  const transTop = 116 + cardH + 6, laneTop = transTop + 28;
+  // top to bottom: sections, waveform, lyrics, the layer lanes (overlay tracks sit above the video, as in an editor), the shots, the transition handles
+  const laneTop = 118, lanesH = Math.max(1, laneN) * LANE_H + 10, shotsTop = laneTop + lanesH, transTop = shotsTop + cardH + 6;
   return (
     <section className="timeline" aria-label="Timeline" style={{ height, ["--card-h" as string]: `${cardH}px` }}>
       <div className="tl-resize" onPointerDown={drag} title="Drag to resize" />
@@ -993,7 +994,7 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
         </div>
       </div>
       <div className="tl-scroll" ref={scroll} onScroll={(e) => setLeft((e.currentTarget as HTMLElement).scrollLeft)}>
-        <div className="tl-inner" style={{ width: inner, height: Math.max(laneTop + Math.max(1, laneN) * LANE_H + 14, 0) }} onClick={clickSeek}>
+        <div className="tl-inner" style={{ width: inner, height: Math.max(transTop + 28, 0) }} onClick={clickSeek}>
           <div className="tl-sections">
             {map.sections.map((s, i) => (
               <div key={i} className="tl-section" style={{ left: x(s.start), width: x(s.end - s.start) - 2 }}
@@ -1007,7 +1008,7 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
               <div key={i} className="tl-lyric" title={l.text} style={{ left: x(l.start!), width: Math.max(18, x((l.end ?? l.start!) - l.start!)) }}>{l.text}</div>
             ))}
           </div>
-          <div className="tl-shots">
+          <div className="tl-shots" style={{ top: shotsTop }}>
             <StoryCards dir={dir} shots={board} pps={pps} view={[left, left + width]} selected={sel?.kind === "shot" ? sel.id : null}
                         thumbs={thumbs} want={want} onOpen={onOpen} onSelect={(id) => onSelect({ kind: "shot", id })} />
           </div>

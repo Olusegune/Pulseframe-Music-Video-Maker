@@ -708,6 +708,8 @@ Style (section 25) sets how big the acting is. These tools set *what happens, wh
 
 **Prompt budget.** The bar under **What the model is told** shows how much of the prompt is acting, look, characters and so on, so you can see what is crowding the acting out. A character's locked design is stated once, not repeated.
 
+**What the model is given.** On the Video tab, **What the model is given** shows, as small pictures in order, the first frame (your approved keyframe), each reference picture, the end frame if there is one, and the song's vocal when it is sent. Click a picture to see it larger. A picture the model will not take here (the Seedance 2 family refuses reference pictures beside a first frame; every model takes only so many) is dimmed and marked *not used*, so you can see exactly what it will and will not see before you pay for a render.
+
 **Lip-sync that follows the music.** On the Seedance 2 family a model cannot take a first frame (your approved keyframe) and the song's audio together. PULSEFRAME can work around that in three ways, chosen per project (`lip_sync_mode` in `project.json`, or the buttons on the Video tab):
 - **Auto** (the default for new projects): a shot where a mouth will be watched (a medium shot or closer, with a second or more of vocal under it) follows the song's audio; wide shots keep their keyframe as the first frame. The Video tab says which it chose and why.
 - **Follow the song's audio** (`audio_first`): every sung shot does. The keyframe is sent as a reference picture and the shot's isolated vocal (not the whole mix, if the song has been separated) is sent as the audio, so the mouth follows the singing. The cost: the opening of the take may differ from the keyframe.
@@ -716,9 +718,9 @@ Style (section 25) sets how big the acting is. These tools set *what happens, wh
 
 ## 27. Layers and transitions on the timeline
 
-![Layers as lanes under the shots, with a handle at every cut](img/lanes.png)
+![Layers as lanes above the shots, with a handle at every cut](img/lanes.png)
 
-**Layer lanes.** Every text, picture, icon, shape and colour layer is a bar in a lane under the shots, like clips on a video editor's overlay tracks. Layers that do not overlap share a lane; overlapping ones get new lanes (three show at once; more scroll).
+**Layer lanes.** Every text, picture, icon, shape and colour layer is a bar in a lane above the shots, like the overlay tracks of a video editor. Layers that do not overlap share a lane; overlapping ones get new lanes (three show at once; more scroll).
 - **Add** with **+ Layer** above the timeline (text, picture, icon, shape or colour tint, placed at the playhead and 4 seconds long), or press `T` for a text layer.
 - **Move** a layer by dragging its bar; **trim** by dragging either edge. Both snap to a beat, a lyric, a shot edge or the playhead when close; hold `Alt` to turn snapping off. A moved layer keeps its keyframes (they are relative to its start). From the keyboard, focus a bar and press `←` / `→` to nudge it 0.1 s (`Shift` for 1 s).
 - **Hide** a layer with the small dot on its bar (or select it and press `H`): it is dashed and dimmed on the timeline and left out of the preview and the export, but kept. Click the dot again to bring it back.

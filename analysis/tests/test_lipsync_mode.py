@@ -199,3 +199,47 @@ def test_new_projects_start_in_auto_and_the_setting_accepts_it():
     lib = open(os.path.join(os.path.dirname(__file__), "..", "..", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
     assert '"lip_sync_mode": "auto"' in lib                                                    # a new project's default
     assert '"auto" => "auto"' in lib                                                           # and the settings command keeps it
+
+
+# ---------------------------------------------------------------- what the model is given, as pictures
+
+def test_the_preview_lists_what_the_model_is_given_with_the_keyframe_as_the_first_frame(tmp_path, monkeypatch):
+    out = preview(tmp_path, monkeypatch)
+    ins = out["inputs"]
+    assert ins[0]["role"] == "first_frame" and ins[0]["sent"] is True and ins[0]["path"] == "assets/kf.png"
+    assert "Starts from this frame" in ins[0]["label"]
+    assert not any(i["role"] == "audio" for i in ins)                                          # the song is not sent in this mode
+
+
+def test_in_audio_first_mode_the_keyframe_is_a_reference_picture_and_the_vocal_is_listed(tmp_path, monkeypatch):
+    out = preview(tmp_path, monkeypatch, lip_sync_mode="audio_first")
+    ins = out["inputs"]
+    assert [i["role"] for i in ins] == ["reference", "audio"]
+    assert ins[0]["sent"] is True and "approved keyframe" in ins[0]["label"] and ins[0]["path"] == "assets/kf.png"
+    assert "vocal" in ins[1]["label"] and "Beatrice" in ins[1]["label"]
+
+
+def test_a_reference_picture_the_model_will_not_take_beside_a_first_frame_is_listed_as_not_sent():
+    man = seedance()
+    refs = [{"label": "approved keyframe for this exact shot: start from this frame", "url": KF, "keyframe": True},
+            {"label": "reference for Beatrice (face, expressions, full-body turnaround)", "url": "(upload) b.png", "media": "image", "path": "assets/b.png"}]
+    payload = {"prompt": "x", "first_frame_url": KF}                                           # the Seedance 2 family drops the reference pictures beside a first frame
+    ins = R.model_inputs(refs, payload, man, None)
+    assert [(i["role"], i["sent"]) for i in ins] == [("first_frame", True), ("reference", False)]
+    assert ins[1]["label"] == "reference for Beatrice"
+    payload = {"prompt": "x", "reference_image_urls": ["(upload) b.png"]}
+    assert [(i["role"], i["sent"]) for i in R.model_inputs(refs[1:], payload, man, None)] == [("reference", True)]
+
+
+def test_a_model_that_takes_only_so_many_pictures_shows_the_rest_as_not_sent():
+    man = seedance()
+    refs = [{"label": f"reference for P{i}", "url": f"(upload) p{i}.png", "media": "image", "path": f"assets/p{i}.png"} for i in range(3)]
+    ins = R.model_inputs(refs, {"prompt": "x", "reference_image_urls": ["a", "b"]}, man, None)
+    assert [i["sent"] for i in ins] == [True, True, False]
+
+
+def test_audio_and_video_references_are_not_pictures_and_an_empty_request_lists_nothing():
+    man = seedance()
+    refs = [{"label": "a clip", "url": "(upload) c.mp4", "media": "video", "path": "assets/c.mp4"}]
+    assert R.model_inputs(refs, {"prompt": "x"}, man, None) == []
+    assert R.model_inputs([], {}, man, {"performer": "Beatrice"}) == []

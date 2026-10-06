@@ -4,7 +4,7 @@ export type Span = { id: string; start: number; end: number };
 export const MIN_LEN = 0.3;          // a layer is never trimmed shorter than this (seconds)
 export const SNAP_PX = 7;            // a drag snaps to a beat, lyric or shot edge when it is this close on screen
 
-/** Lane numbers for layers (0 = the first lane under the shots). A layer takes the first lane where it does not overlap another, so lanes stay few. Stable: the same input gives the same lanes. */
+/** Lane numbers for layers (0 = the first lane above the shots). A layer takes the first lane where it does not overlap another, so lanes stay few. Stable: the same input gives the same lanes. */
 export function packLanes(spans: Span[]): Record<string, number> {
   const out: Record<string, number> = {};
   const ends: number[] = [];
