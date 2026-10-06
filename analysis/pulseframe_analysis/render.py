@@ -611,6 +611,34 @@ def _intensity_words(n) -> str:
     return next(w for lim, w in INTENSITY if n < lim)
 
 
+def _locked_names(locked_design: str | None) -> set[str]:
+    """The names in a 'Locked design, keep exactly: Name: rules | Other: rules.' block, lower case. Those are described in full there."""
+    return {m.strip().lower() for m in re.findall(r"(?:keep exactly:\s*|\|\s*)([^:|]+?):", locked_design or "")}
+
+
+def _ref_label(label: str, locked_design: str | None) -> str:
+    """A reference's label without its notes when those notes are the same locks the Locked design block already states in full (the notes were cut at 120 characters,
+    which is why a lock could end mid-word in the References line)."""
+    head, sep, _notes = label.partition(" — ")
+    if sep and any(n and n in head.lower() for n in _locked_names(locked_design)):
+        return head
+    return label
+
+
+def default_play(n) -> str:
+    """The closing note on how to play a shot when no acting style was chosen. It follows the shot's intensity, so it never contradicts it:
+    a shot directed at 'heightened' must not be told 'no exaggerated poses'."""
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        n = 4
+    if n >= 8:
+        return ("Commit fully: the feeling takes over the face, breath and hands; keep it human and specific, with real eye-lines and weight, never mugging or cartoon poses.")
+    if n >= 6:
+        return ("Let the feeling read: motivated gestures, a face that shows the change, eyes that think before they move, breathing that matches the emotion; committed but never mugging.")
+    return ("Play it truthfully: motivated small gestures, eyes that think before they move, breathing that matches the emotion; no mugging or exaggerated poses.")
+
+
 def _character(plan: dict, name: str) -> dict:
     return next((c for c in plan.get("characters", []) if c.get("name", "").lower() == name.lower()), {})
 
@@ -637,8 +665,7 @@ def acting_direction(shot: dict, plan: dict, play: str | None = None) -> str:
             lines.append(f"{name}'s acting style: {notes.strip().rstrip('.')}.")
     if lines or (play and shot.get("performers")):
         # a chosen performance profile replaces the default truthful-and-small note
-        lines.append(play or "Play it truthfully: motivated small gestures, eyes that think before they move, "
-                             "breathing that matches the emotion; no mugging or exaggerated poses.")
+        lines.append(play or default_play(shot.get("performance_intensity")))
     return " ".join(lines)
 
 
@@ -777,8 +804,8 @@ def bible_text(text) -> str:
 
 def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, man: dict,
                     refs: list[dict], overrides: dict | None = None, fix_notes: list[str] | None = None,
-                    sung: dict | None = None, native: dict | None = None, said: dict | None = None) -> dict:
-    """Shot Contract -> this model's request.
+                    sung: dict | None = None, native: dict | None = None, said: dict | None = None, trace: list | None = None) -> dict:
+    """Shot Contract -> this model's request. `trace`, if given, is filled with every block of the prompt ({priority, text, kept}) for the prompt budget view.
 
     refs: reference images already uploaded [{'label', 'url'}]. sung: optional lip-sync audio
     {'url', 'lyrics', 'performer'} for shots where a character sings. native: the lines the model itself speaks in this
@@ -805,9 +832,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if shot.get("performers"):
         # Name AND describe them: with partial faces (hands, profiles, fragments) the name alone lets models drift.
         who = []
+        locked_names = _locked_names(shot.get("locked_design"))
         for n in shot["performers"]:
             look_ = (_character(plan, n).get("appearance") or "").split(". ")
-            who.append(f"{n} ({'. '.join(look_[:2]).rstrip('.')})" if look_[0] else n)
+            who.append(f"{n} ({'. '.join(look_[:2]).rstrip('.')})" if look_[0] and n.lower() not in locked_names else n)
         blocks.append((9, "Characters: " + "; ".join(who) + "."))
     from .performance import direction as perf_direction
     perf = perf_direction(project, shot, video="duration" in roles)
@@ -816,6 +844,14 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((8, acting))
     if perf and perf.get("extra"):   # micro-animation for video; the matching expression for a still
         blocks.append((7, perf["extra"]))
+    if "duration" in roles and shot.get("acting_beats"):        # the performance as timed moments: the most specific acting direction there is
+        blocks.append((9, shot["acting_beats"]))
+    elif "duration" not in roles and shot.get("acting_beats_pose"):
+        blocks.append((8, shot["acting_beats_pose"]))
+    if shot.get("arc_text"):
+        blocks.append((7, shot["arc_text"]))
+    if "duration" in roles and shot.get("business_text"):
+        blocks.append((6, shot["business_text"]))
     # choreography: the starting pose for stills (keyframes), the motion for video
     move = shot.get("choreo_pose") if "duration" not in roles else shot.get("choreography")
     if move:
@@ -857,8 +893,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((7, "Motion references: " + "; ".join(r["label"] for r in motion_refs) + "."))
     if image_refs:
         ordinal = ["first", "second", "third", "fourth", "fifth", "sixth"]
-        tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {r['label']}" if man.get("ref_syntax")
-                else f"the {ordinal[min(i, 5)]} reference image is the {r['label']}" for i, r in enumerate(image_refs)]
+        tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {_ref_label(r['label'], shot.get('locked_design'))}" if man.get("ref_syntax")
+                else f"the {ordinal[min(i, 5)]} reference image is the {_ref_label(r['label'], shot.get('locked_design'))}" for i, r in enumerate(image_refs)]
         blocks.append((9, "References: " + "; ".join(tags) + ". Match the characters' faces, hair and wardrobe exactly."))
 
     lip = bool(sung and "ref_audio" in roles and project.get("lip_sync", "auto") != "off")
@@ -909,6 +945,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     while limit and len(text().encode("utf-8")) > limit and drop_order:
         keep.discard(drop_order.pop(0))
     final = text()
+    if trace is not None:
+        trace[:] = [{"priority": blocks[i][0], "text": blocks[i][1], "kept": i in keep} for i in range(len(blocks))]
     while limit and len(final.encode("utf-8")) > limit:
         final = final[:-50]
     payload[roles.get("prompt", "prompt")] = final
@@ -1923,7 +1961,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     else:
         sung, said = _voice(d, shot, plan, man, p, bool(approved_keyframe(d, j["plan"], j["shot_id"]))) if j.get("kind", "video") == "video" else (None, None)
         if j.get("kind", "video") == "video":
-            refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]))
+            refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]), first=not audio_first(d, project, shot, plan, man))
             if j.get("end_frame") and man["caps"].get("last_frame"):
                 local = os.path.join(d, j["end_frame"][len(PROJECT_MEDIA):])
                 if not os.path.exists(local):
@@ -1997,6 +2035,14 @@ def _with_movement(d: str, shot: dict) -> dict:
             extra["continuity"] = c
     except Exception:
         pass
+    try:   # timed performance beats, where this person is in their arc, their signature gestures (acting.py)
+        from . import acting
+        for key, text in (("acting_beats", acting.beats_text(d, shot, "video")), ("acting_beats_pose", acting.beats_text(d, shot, "image")),
+                          ("arc_text", acting.arc_text(d, shot)), ("business_text", acting.business_text(d, shot))):
+            if text:
+                extra[key] = text
+    except Exception:
+        pass
     return {**shot, **extra} if extra else shot
 
 
@@ -2051,6 +2097,31 @@ def exclusive_by_docs(man: dict | None) -> bool:
     return "first_frame" in roles and any(EXCLUSIVE_WORDS.search(f.get("description") or "") for f in man.get("inputs") or [] if f["name"] in names)
 
 
+def _exclusive_model(man: dict) -> bool:
+    """A model that refuses a first frame and reference audio in the same request (the Seedance 2 family)."""
+    return (man.get("provider"), man.get("model")) in EXCLUSIVE_FIRST_FRAME or exclusive_by_docs(man)
+
+
+def _mouth_shown(d: str, shot: dict) -> bool:
+    """A medium or closer shot with at least a second of vocal under it: a mouth the viewer will watch."""
+    song_map = _read(os.path.join(d, "songmap.json"), {}) or {}
+    lines = [l for l in song_map.get("lyrics", []) if l.get("start") is not None and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]]
+    return bool(lines) and _mouth_visible(shot, lines)
+
+
+def audio_first(d: str, project: dict, shot: dict, plan: dict, man: dict) -> bool:
+    """'Follow the song's audio' applies to this shot: it is sung or spoken, the model can follow reference audio but not together with a first frame, and the project has not turned
+    lip-sync off. The keyframe is then sent as a reference picture instead of the first frame, so the song's vocal can be sent and the mouth follows the music instead of only the words in
+    the prompt. The opening of the take may differ from the keyframe. lip_sync_mode: "audio_first" does it for every such shot; "auto" only where a mouth is watched (a medium or closer
+    shot with a second or more of vocal), so wide shots keep their keyframe; anything else keeps the keyframe as the first frame."""
+    mode = project.get("lip_sync_mode")
+    if mode not in ("audio_first", "auto") or project.get("lip_sync", "auto") == "off":
+        return False
+    if "ref_audio" not in (man.get("roles") or {}) or not _exclusive_model(man) or native_for(d, shot, man) or not singing(d, shot, plan):
+        return False
+    return mode == "audio_first" or _mouth_shown(d, shot)
+
+
 def exclusive_inputs(provider: str, model: str, payload: dict, man: dict | None = None) -> dict:
     """With a first frame (the approved keyframe, which already shows the characters), drop what the model refuses to take beside it:
     reference pictures (and, for the Seedance 2 family, reference videos, reference audio and the last frame)."""
@@ -2067,9 +2138,12 @@ def exclusive_inputs(provider: str, model: str, payload: dict, man: dict | None 
     return payload
 
 
-def _with_keyframe(refs: list[dict], kf: str | None) -> list[dict]:
+def _with_keyframe(refs: list[dict], kf: str | None, first: bool = True) -> list[dict]:
+    """The approved keyframe, first in line: the model's first frame, or (first=False, the 'follow the song's audio' mode) an ordinary reference picture."""
     if not kf:
         return refs
+    if not first:
+        return [{"label": "approved keyframe for this shot: open the shot like this frame and keep its composition, characters, wardrobe and lighting", "url": kf, "media": "image"}] + refs
     return [{"label": "approved keyframe for this exact shot: start from this frame and keep its composition, "
                       "characters, wardrobe and lighting", "url": kf, "keyframe": True}] + refs
 
@@ -2088,7 +2162,8 @@ def _voice(d: str, shot: dict, plan: dict, man: dict, provider=None, has_keyfram
     A model whose first frame cannot be combined with reference audio (the Seedance 2 family) never gets the recorded voice once a keyframe is its first frame:
     the prompt then describes the words instead of pointing at audio that is not sent."""
     sung = None
-    if not (has_keyframe and ((man.get("provider"), man.get("model")) in EXCLUSIVE_FIRST_FRAME or exclusive_by_docs(man))):
+    project = _read(os.path.join(d, "project.json"), {})
+    if not (has_keyframe and _exclusive_model(man) and not audio_first(d, project, shot, plan, man)):
         sung = _sung_for(d, shot, plan, man, provider)
     return sung, (None if sung else _said_for(d, shot, plan, man))
 
@@ -2108,7 +2183,7 @@ def _sung_for(d: str, shot: dict, plan: dict, man: dict, provider=None) -> dict 
             dur = float(str(_duration_value(fields[man["roles"]["duration"]], dur)).rstrip("s"))
         except ValueError:
             pass
-    local = song_slice(d, shot, dur)
+    local = song_slice(d, shot, dur, vocals_only=project.get("lip_sync_audio", "vocals") != "mix")   # the clean vocal when the song has been separated: instruments confuse a mouth
     url = f"(upload) {os.path.basename(local)}" if provider is None else _upload_cached(d, provider, local)
     return {**sing, "url": url}
 
@@ -2500,19 +2575,24 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf)))
     refs = [{"label": r["label"], "url": f"(upload) {os.path.basename(r['path'])}", "media": r.get("media", "image"),
              "path": os.path.relpath(r["path"], d).replace(os.sep, "/")} for r in files]
-    refs = _with_keyframe(refs, kf)
+    af = kind == "video" and audio_first(d, project, shot, plan, man)
+    refs = _with_keyframe(refs, kf, first=not af)
     if end and man["caps"].get("last_frame"):
         refs = refs + [{"label": "end frame", "url": f"(upload) {os.path.basename(end)}", "endframe": True,
                         "path": end[len(PROJECT_MEDIA):]}]
     sung, said = _voice(d, shot, plan, man, None, bool(kf)) if kind == "video" else (None, None)
     native = native_for(d, shot, man) if kind == "video" else None
-    payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native, said), refs)
+    prompt_blocks: list = []
+    payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native, said, trace=prompt_blocks), refs)
     payload = exclusive_inputs(provider, man["model"], payload, man)
     blocked = native_problem(d, shot, man) if kind == "video" else None
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
-            "lip_sync": bool(sung), "singing": singing(d, shot, plan)}
+            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
+            # the song's audio would be followed, but the keyframe is the first frame and this model refuses both: the screen says so and offers the other mode
+            "keyframe_blocks_audio": bool(kind == "video" and kf and not sung and not native and "ref_audio" in man["roles"] and _exclusive_model(man) and singing(d, shot, plan)
+                                          and project.get("lip_sync", "auto") != "off")}
 
 
 def main(argv: list[str]) -> int:

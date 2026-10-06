@@ -43,3 +43,13 @@ describe("the Acting panel of a shot", () => {
     expect(html).toContain('id="dance-S01-03"');
   });
 });
+
+describe("the one-click button in the Acting panel", () => {
+  it("offers Use Natural only when no acting style is chosen and the panel can act on it", () => {
+    const none = perf({ set: false });
+    const withBtn = renderToStaticMarkup(<ShotPerformanceView perf={none} shotId="S01-03" onProfile={() => {}} onDance={() => {}} onUseNatural={() => {}} />);
+    expect(withBtn).toContain("Use Natural for this project");
+    expect(view(none)).not.toContain("Use Natural");                                       // no handler, no button
+    expect(renderToStaticMarkup(<ShotPerformanceView perf={perf({ set: true })} shotId="S01-03" onProfile={() => {}} onDance={() => {}} onUseNatural={() => {}} />)).not.toContain("Use Natural");
+  });
+});

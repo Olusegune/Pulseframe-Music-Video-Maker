@@ -29,7 +29,7 @@ ISSUE_SCHEMA = {
             "required": ["kind", "severity", "detail", "fix"],
             "properties": {
                 "kind": {"type": "string", "enum": ["character", "wardrobe", "environment", "look", "action",
-                                                   "artifact", "text", "framing"]},
+                                                   "artifact", "text", "framing", "performance"]},
                 "severity": {"type": "string", "enum": ["minor", "major"]},
                 "detail": {"type": "string", "description": "What is wrong, in plain words, e.g. 'Sege has no beard'."},
                 "fix": {"type": "string", "description": "A short instruction to add to the render prompt to fix it."},
@@ -48,6 +48,10 @@ Judge only what matters to a viewer. Report an issue only when you can see it:
 - artifact: malformed hands or faces, melting objects, extra limbs, flicker
 - text: visible text, subtitles or watermarks
 - framing: framing clearly differs from the requested framing
+- performance: the acting is not what the shot asks for. The shot contract may give the intended emotion, its strength, the expression and the timed beats; the frames are
+  labelled with their time in the shot. Report it when a performer's face or body clearly shows another feeling than the intended one, when a beat that should be visible
+  at its time is not, or when a performer is frozen (the same blank face and pose in every frame) in a shot that describes a change. Judge only what the frames show; a
+  performer who is simply facing away, small in frame or out of frame is not a performance issue; report nothing about acting when nobody is in the shot.
 Minor = noticeable but usable. Major = would break the video. If the take is usable, say good."""
 
 
@@ -81,17 +85,39 @@ def technical(path: str, need: float) -> list[dict]:
     return issues
 
 
-def _frames(path: str, need: float, n: int = 3) -> list[str]:
+def _frames_at(path: str, need: float, n: int = 3) -> list[tuple[float, str]]:
+    """(seconds into the shot, JPEG as base64) for n frames spread over the part of the take that ends up in the edit."""
     out = []
     with tempfile.TemporaryDirectory() as tmp:
         for i in range(n):
-            t = need * (i + 0.5) / n  # only the part of the take that ends up in the edit
+            t = need * (i + 0.5) / n
             f = os.path.join(tmp, f"f{i}.jpg")
             subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.2f}", "-i", path,
                             "-frames:v", "1", "-vf", "scale=768:-2", "-q:v", "4", f], creationflags=NO_WINDOW)
             if os.path.exists(f):
-                out.append(base64.b64encode(open(f, "rb").read()).decode())
+                out.append((round(t, 2), base64.b64encode(open(f, "rb").read()).decode()))
     return out
+
+
+def _frames(path: str, need: float, n: int = 3) -> list[str]:
+    return [b for _, b in _frames_at(path, need, n)]
+
+
+def performance_brief(d: str, shot: dict) -> dict | None:
+    """What the shot asks of its performers, for the reviewer: the emotion and its strength, the expression and movement, the timed beats and where each person is in their arc.
+    None when nobody is in the shot or nothing is asked of them (then the reviewer is told not to judge acting)."""
+    if not shot.get("performers"):
+        return None
+    try:
+        from . import acting
+        beats = acting.clean_beats((acting.load(d)["beats"].get(shot.get("id")) or {}).get("beats"), max(0.5, shot["end"] - shot["start"]))
+        arc = acting.arc_text(d, shot)
+    except Exception:
+        beats, arc = [], None
+    ask = {"emotion": shot.get("emotion"), "intensity_1_to_10": shot.get("performance_intensity"), "performance": shot.get("performance"), "expression": shot.get("expression"),
+           "movement": shot.get("movement"), "beats": [{"from_s": b["t0"], "to_s": b["t1"], "what": b["what"], **{k: b[k] for k in ("face", "eyes", "hands", "breath") if b.get(k)}} for b in beats],
+           "arc": arc}
+    return {k: v for k, v in ask.items() if v not in (None, "", [])} or None
 
 
 def _image(path: str, max_w: int = 1024) -> str:
@@ -118,12 +144,14 @@ def visual(d: str, project: dict, shot: dict, take: str, need: float) -> dict | 
     if sheet and os.path.exists(os.path.join(d, sheet)):
         content += [{"type": "input_text", "text": "Character sheet:"},
                     {"type": "input_image", "image_url": f"data:image/jpeg;base64,{_image(os.path.join(d, sheet))}"}]
+    acting_ask = performance_brief(d, shot)
     brief = {"shot": shot.get("visual_prompt") or " ".join(shot.get("beats", [])),
              "performers": shot.get("performers", []), "framing": shot.get("framing"),
              "wardrobe": shot.get("wardrobe"), "continuity": shot.get("continuity"),
-             "look": resolve_look(project)["prompt"]}
+             "look": resolve_look(project)["prompt"], **({"acting_asked_for": acting_ask} if acting_ask else {})}
     content.append({"type": "input_text", "text": "Shot contract: " + json.dumps(brief, ensure_ascii=False) + "\nFrames from the take:"})
-    for f in _frames(take, need):
+    for t, f in _frames_at(take, need, 5 if acting_ask else 3):        # a performance needs more frames than a still life: the change over time is the point
+        content.append({"type": "input_text", "text": f"Frame at {t:g} s of {round(need, 1):g} s:"})
         content.append({"type": "input_image", "image_url": f"data:image/jpeg;base64,{f}"})
     resp = client.responses.create(
         model=model,

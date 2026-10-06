@@ -20,7 +20,7 @@ import uuid
 IMAGE_EXT = {"png", "jpg", "jpeg", "webp"}
 VIDEO_EXT = {"mp4", "mov", "webm", "m4v", "mkv"}
 MOTIONS = ["none", "zoom_in", "zoom_out", "pan_left", "pan_right", "pan_up", "pan_down"]
-TRANSITIONS = ["cut", "dissolve", "black", "white"]   # how a shot enters: cut, cross-dissolve, dip to black, flash of white
+from .transitions import TRANSITIONS, clean_seconds   # how a shot enters: cut, dissolve, dips, wipes, slides, whips, zoom through (see transitions.py)
 OWN = "own"
 
 
@@ -161,13 +161,15 @@ def set_motion(d: str, job_id: str, motion: str) -> dict:
     return {"job": job_id, "motion": motion}
 
 
-def set_transition(d: str, shot_ids: list[str], transition: str) -> dict:
+def set_transition(d: str, shot_ids: list[str], transition: str, seconds=None) -> dict:
+    """How these shots enter from the shot before them, and for how long (None: the transition's own length)."""
     from .library import set_shot
     if transition not in TRANSITIONS:
         raise SystemExit("Unknown transition.")
+    secs = clean_seconds(transition, seconds)
     for sid in shot_ids:
-        set_shot(d, sid, transition=transition)
-    return {"shots": shot_ids, "transition": transition}
+        set_shot(d, sid, transition=transition, transition_s=secs)
+    return {"shots": shot_ids, "transition": transition, "seconds": secs}
 
 
 def plan_from_song(d: str, bars: int = 4) -> dict:
@@ -219,7 +221,7 @@ def main(argv: list[str]) -> int:
         elif a.action == "motion":
             res = set_motion(d, x["job"], x["motion"])
         elif a.action == "transition":
-            res = set_transition(d, x["shots"], x["transition"])
+            res = set_transition(d, x["shots"], x["transition"], x.get("seconds"))
         else:
             res = plan_from_song(d, int(x.get("bars", 4)))
         print(json.dumps({"event": "result", "data": res}), flush=True)

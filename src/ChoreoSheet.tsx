@@ -1,8 +1,23 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type Choreography, type EngineEvent, type LoadedProject } from "./api";
+import { api, errorText, type Choreography, type DanceCheck, type EngineEvent, type LoadedProject } from "./api";
 import * as I from "./icons";
 import { ask } from "./ask";
+
+/** The dance-ready check: which dance shots can really be danced in. Free, on this computer. */
+export function DanceReport({ report, onSeek }: { report: DanceCheck; onSeek?: (t: number) => void }) {
+  const bad = report.shots.filter((r) => r.issues.length);
+  return (
+    <div className="dance-report" role="region" aria-label="Dance-ready check">
+      <p><b>{report.clean} of {report.dance_shots}</b> dance shot{report.dance_shots === 1 ? "" : "s"} {report.clean === report.dance_shots && report.dance_shots > 0 ? "are ready to be danced in." : "ready; the rest need a change:"}</p>
+      {report.note && <p className="dim">{report.note}</p>}
+      <ul>
+        {bad.map((r) => (
+          <li key={r.shot}><button className="chip num" onClick={() => onSeek?.(r.start)} title="Go to this shot">{r.shot}</button>
+            <div>{r.issues.map((i) => <div key={i.kind}>{i.text} <span className="dim">{i.fix}</span></div>)}</div></li>))}
+      </ul>
+    </div>);
+}
 
 export const openChoreoSheet = () => window.dispatchEvent(new Event("pf-open-choreo"));
 
@@ -21,6 +36,7 @@ export function ChoreoSheet({ project, onClose, onChanged }: { project: LoadedPr
   const [brief, setBrief] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [dance, setDance] = useState<DanceCheck | null>(null);
   const plan = project.directed ?? project.production;
   const shotsById = new Map((plan?.scenes ?? []).flatMap((s) => s.shots).map((s) => [s.id, s]));
   useEffect(() => {
@@ -93,6 +109,10 @@ export function ChoreoSheet({ project, onClose, onChanged }: { project: LoadedPr
         </div>}
 
         {error && <div className="error-text" role="alert" style={{ marginTop: 10 }}>{error}</div>}
+        {c.mode !== "none" && <div className="wiz-row" style={{ marginTop: 12 }}>
+          <button className="btn small" onClick={async () => { setError(""); try { setDance(await api.dance(project.dir)); } catch (e) { setError(errorText(e)); } }}>Check the dance shots (free)</button>
+          <span className="dim" style={{ fontSize: 12 }}>Whole body in frame, long enough for a move, cut on the beat. Nothing is rendered or sent.</span></div>}
+        {dance && <DanceReport report={dance} />}
 
         {p && c.mode !== "none" && <div className="choreo-plan">
           <div className="choreo-concept"><b>{p.source === "sheet" ? "Designed from your sheet and cues" : "Designed from the music and story"}</b> · {p.dancers.join(", ") || "no dancers"} · {Math.round(p.bpm)} BPM

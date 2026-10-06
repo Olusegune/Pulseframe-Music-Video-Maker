@@ -187,6 +187,13 @@ def dance_override(d: str, shot_id: str | None) -> str:
     return v if v in ("on", "off") else "auto"
 
 
+def _beat(d: str, shot: dict) -> str:
+    """The beat structure of a dance shot (beats, bars, whether it starts on a downbeat), as a sentence to append; empty when the tempo is unknown."""
+    from .dance import beat_line
+    line = beat_line(d, shot)
+    return f" {line}" if line else ""
+
+
 def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
     """Choreography for one shot's prompt. kind="image": the starting pose (keyframes); "video": the motion.
     A designed plan (Choreography Engine) wins; otherwise style + cues matching the shot's section."""
@@ -205,7 +212,7 @@ def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
         bpm = (c.get("plan") or {}).get("bpm")
         tempo = f", on the beat at {round(bpm)} BPM" if bpm else ", on the beat"
         style = f"{c['style']} " if c.get("style") else ""
-        return f"Choreography ({style}dance{tempo}): {planned['motion'].rstrip('.')}."
+        return f"Choreography ({style}dance{tempo}): {planned['motion'].rstrip('.')}." + _beat(d, shot)
     if (c.get("plan") or {}).get("shots") is not None:
         return None   # a designed plan exists and this shot is acting-led
     parts = []
@@ -228,7 +235,7 @@ def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
         if kind == "image":
             return None
         return "Dance direction for this song section applies only if this shot's action is dancing; the action described above always wins."
-    return ("Movement direction: " if kind == "image" else "Choreography: ") + "; ".join(p.rstrip(".") for p in parts) + "."
+    return ("Movement direction: " if kind == "image" else "Choreography: ") + "; ".join(p.rstrip(".") for p in parts) + "." + (_beat(d, shot) if kind == "video" else "")
 
 
 DOC_EXT = (".pdf", ".docx", ".txt", ".md", ".fountain")

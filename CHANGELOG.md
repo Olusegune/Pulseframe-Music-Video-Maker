@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.15.0 (2026-10-06)
+
+- **Acting in depth.** Timed acting beats per shot, an emotional arc per character across the song, signature gestures, feeling-specific micro-motion that follows the shot's intensity, and a Review that judges the performance from five time-labelled frames. The Director follows arcs. New projects start with the Natural style. See guide section 26.
+- **Prompt budget view, and locks stated once.** A bar shows how the prompt is shared between acting, look, characters and the rest; a character's locked design and reference labels no longer repeat.
+- **Layers on the timeline.** Text, picture, icon, shape and colour layers are bars in lanes under the shots: drag to move, drag an edge to trim, snap to beats, lyrics and shot edges (`Alt` turns snapping off), arrow keys to nudge, a dot to hide a layer (kept, but not shown or exported), **+ Layer** or `T` to add one at the playhead, `H` to hide the selected one. Keyframes show as diamonds. Same layers and Undo as the Layers panel. Guide section 27.
+- **Transitions between shots.** A handle at every cut opens a picker: cut, cross-dissolve, dip to black, flash of white, four wipes, four slides, two whips and a zoom through, each with its own length (0.1 to 2 s), applicable to a scene or every cut. The film stays exactly as long as the song. New engine module `transitions.py`, tested on real clips.
+- **Lip-sync you can trust.** A new **Auto** mode (default for new projects) follows the song's audio only where a mouth is watched (medium shots or closer with a second of vocal) and keeps wide shots' keyframes. A free **sound check** compares a take's sound with the song's vocal on your computer and reports in time, early or late by so many ms, or the model's own sound.
+- **Danceable videos.** A free **dance-ready check** (close frame, no performer, shot too short or too long, cut off the beat), and a dance shot's prompt now carries its beat structure (beats, bars, downbeat, strong hits).
+- **Camera and lighting from the feeling.** Each shot with an emotion gets a suggested lighting, camera movement, angle and focus (dread: low-key light and a slow push; joy: golden light and a floating camera), applied in one click and never over a choice you made.
+- **Test one shot first.** Before the first render the Studio names the shot most worth testing (a mouth, a face, a dance move, a feeling).
+- **Lip-sync that follows the song.** On the Seedance 2 family (first frame and audio cannot be sent together) a sung shot can now use **Follow the song's audio instead**: the keyframe goes as a reference picture and the isolated vocal is sent, so the mouth follows the music. Audio sent for lip-sync is the isolated vocal rather than the whole mix. Checked on requests only; try it on one real shot first.
+
 ## 1.14.1 (2026-10-05)
 
 - **Prices in the Quality ladder are labelled.** The list showed dollars for a typical 5-second shot, and the line under it showed the price of this shot at its own length, so the two numbers (for example $0.70 and $0.56) looked like one price that disagreed with itself. The list now says "/ 5 s", the picked line names the shot's length and how its price was worked out, and a Kie price shows its credits with a rough dollar figure. The Routing model picker uses the same wording.

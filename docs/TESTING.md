@@ -18,7 +18,7 @@ Every engine test carries one or more markers (`analysis/pytest.ini`, assigned i
 | **Unit** | one function or small module in isolation: parsing, clamping, curves, naming, price maths | most `analysis/tests/test_*.py`; `src/__tests__/*.test.ts` (movement and keyframe curves, helpers) | `pytest -m unit`, `npx vitest run` |
 | **Integration** | several parts together: real ffmpeg, files on disk, a fake provider or local server, a project folder | `test_render`, `test_overlays`, `test_shapes`, `test_keyframes`, `test_title_motion`, `test_customframe`, `test_cleanup`, `test_producer_*`, `test_show*`, … | `pytest -m integration` |
 | **End to end** | a whole journey, from an audio file to a finished film, with the paid services stood in for | `test_e2e_journey.py` (audio → listen → shot plan → rendered take, own clip, moving still → clean-up and restore → inserted frame → layers with keyframes → export → the exported file's length, sound and pixels are checked), `test_create_from_song_flow.py` | `pytest -m e2e` |
-| **Regression** | a bug that really happened stays fixed: video-model failures from real renders, file-in-use errors on Windows, shared temp names, readable crashes, document reading | `test_video_models`, `test_render`, `test_replace_retry`, `test_tmp_names`, `test_crash_report`, `test_doc_text`, `test_stills` | `pytest -m regression` |
+| **Regression** | a bug that really happened stays fixed: video-model failures from real renders, file-in-use errors on Windows, shared temp names, readable crashes, document reading | `test_video_models`, `test_render`, `test_replace_retry`, `test_tmp_names`, `test_crash_report`, `test_doc_text`, `test_stills`, `test_prompt_dedupe`, `test_acting_defaults`, `test_lipsync_mode` | `pytest -m regression` |
 | **Acceptance** | the promises made to the user, written as scenarios and traced to requirements in [ACCEPTANCE.md](ACCEPTANCE.md) | `test_acceptance.py`, `test_golden.py`, the two end-to-end files | `pytest -m acceptance` |
 | **Security** | hostile input, unsafe paths, leaked secrets, unsafe commands, oversized files, and the shell's gatekeeping of the engine | `test_security.py`, `test_fonts.py`, `test_updates.py`; plus the scans below | `pytest -m security` |
 
@@ -34,6 +34,18 @@ The screen has its own tests (`npx vitest run`: the Golden Path strip, dialogs, 
 | **Regression** | `test_regressions_sound` (the mono 3 dB loss, a pristine shot marked changed, temp names) | `shortcuts.test.ts` (Ctrl+R, Ctrl+A, Ctrl+Z are not letter shortcuts), `help.test.tsx` (a repeated block key), `shotsound.test.tsx` ("Back to how it was" only after a change) |
 | **Acceptance** | `test_acceptance` `ACC13` to `ACC16` (REQ-13 to REQ-16) | the shortcut table in the guide matches the list (`shortcuts.test.ts`) |
 | **Security** | `test_security_sound` (hostile ids and layer names, a settings file or history from another project, nothing written outside the project); the shell/engine checks in `test_security` cover the new `shot_sound` command | none |
+
+### Timeline, transitions, lip-sync, dance and camera (1.15)
+
+| Kind | Engine (`analysis/tests`) | Screen (`src/__tests__`) |
+|---|---|---|
+| **Unit** | `test_dance` (the beat line, the dance-ready rules), `test_looks` (the right look for each feeling, never over a choice), `test_lipsync_timing` (early/late/own sound on synthetic vocals), `test_lipsync_mode` (Auto and the explicit modes) | `lanes.test.tsx` (lane packing, drag, trim, snap, bars, the transition picker, the list matching the engine's), `looks.test.tsx`, `dance.test.tsx`, `testShot.test.ts`, `lipsync.test.tsx` |
+| **Integration** | `test_transitions` (all 14 transitions on real red and blue clips: where each side of the picture is, exact length, a longer one still under way), `test_lipsync_timing` (real takes with and without sound) | none |
+| **Regression** | `test_lipsync_mode` (the Seedance 2 first-frame and audio conflict), `test_transitions` (the cache key includes the length) | the shortcut table in the guide matches the list (`T`, `H`) |
+| **Acceptance** | `test_acceptance` `ACC17` to `ACC19` (REQ-17 to REQ-19) | none |
+| **Security** | `test_security_timeline` (junk and out-of-range layer times, unknown transition names and lengths, nothing from the caller reaching an ffmpeg filter, unreadable project files, junk shot ids) | none |
+
+Each fix was checked by undoing it and watching its test fail: the wipe direction, a person's choice being overruled, the sign of the sound lag, Auto applying to wide shots, the off-beat rule and the transition length in the cache key.
 
 The screen tests have no markers, so the table above is how they are classed.
 

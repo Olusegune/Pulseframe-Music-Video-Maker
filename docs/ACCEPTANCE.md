@@ -20,5 +20,8 @@ Each requirement is a promise to the people who use the app, with the scenario t
 | **REQ-14** | My song is never changed behind my back: untouched, the film plays the song as it is; after I change a shot and go back, it is the same again. | `test_ACC14_…`, `test_regressions_sound` |
 | **REQ-15** | A change to my layers can be taken back and brought forward again (adding, editing, removing, lyric layers, templates and styles). | `test_ACC15_…`, `test_layer_undo` |
 | **REQ-16** | I am told how loud my film is, and never given a made-up number: a film with sound gets a reading, one without gets none. | `test_ACC16_…`, `test_shotsound_unit` (the reading) |
+| **REQ-17** | A layer I move, trim or hide on the timeline is exactly what the export shows: moved where I put it, hidden nowhere, and still in the project so I can bring it back. | `test_ACC17_…`, `test_security_timeline`; `lanes.test.tsx` |
+| **REQ-18** | A transition never changes how long the film is, and each shot enters the way I chose, for as long as I chose. | `test_ACC18_…`, `test_transitions` (every kind, on real clips) |
+| **REQ-19** | The dance-ready check, the sound check and the camera suggestions are free: they run on my computer and use no network. | `test_ACC19_…`, `test_dance`, `test_lipsync_timing`, `test_looks` |
 
 Not yet covered by an automated scenario (checked by hand): the look and feel of the screens, dragging on the player, installer behaviour on a clean machine, and the quality of what real models return.

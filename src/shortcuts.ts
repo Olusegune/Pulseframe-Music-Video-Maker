@@ -35,6 +35,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "rerender", spec: "r", keys: "R", label: "Re-render this shot (shows the price first)", group: "Shots" },
 
   { id: "layers", spec: "y", keys: "Y", label: "Open or close the Layers panel", group: "Panels" },
+  { id: "add_text", spec: "t", keys: "T", label: "Add a text layer at the playhead", group: "Panels" },
+  { id: "hide_layer", spec: "h", keys: "H", label: "Hide or show the selected layer", group: "Panels" },
   { id: "command", spec: "Mod+k", keys: "Ctrl+K", label: "Director Command", group: "Panels", typingOk: true },
   { id: "inspector", spec: "Mod+i", keys: "Ctrl+I", label: "Show or hide the inspector", group: "Panels", menu: true },
   { id: "palette", spec: "Mod+Shift+p", keys: "Ctrl+Shift+P", label: "Command palette: find any action or shot", group: "Panels" },

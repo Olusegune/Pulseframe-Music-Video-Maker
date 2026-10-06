@@ -546,6 +546,9 @@ fn create_project(app: AppHandle, song_path: String, title: String, lyrics: Opti
         "created": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
         "state": "new",
         "look": look.unwrap_or_else(|| json!({"style": "auto"})),
+        // the Natural acting style from the start: blinks, breathing and weight shifts are asked for in every prompt (change it under Acting)
+        "performance": {"default": "natural", "scenes": {}, "characters": {}, "shots": {}},
+        "lip_sync_mode": "auto",
     });
     if let Some(l) = lyrics.filter(|l| !l.trim().is_empty()) {
         fs::write(dir.join("lyrics.txt"), l).map_err(err)?;
@@ -1031,6 +1034,18 @@ async fn performance(app: AppHandle, dir: String, action: String, data: Option<V
     }).await.map_err(err)?
 }
 
+/// Dance-ready check (pulseframe_analysis.dance): which dance shots can really be danced in (whole body in frame, long enough, cut on the beat). Free, reads files only.
+#[tauri::command]
+async fn dance(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
+    if action != "check" {
+        return Err("Unknown dance action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "dance", &["-m".into(), "pulseframe_analysis.dance".into(), action, d], &[])
+    }).await.map_err(err)?
+}
+
 /// Routing modes and the project budget (pulseframe_analysis.routing).
 #[tauri::command]
 async fn routing(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
@@ -1106,7 +1121,7 @@ async fn golden(app: AppHandle, dir: String, action: String, data: Option<Value>
 /// Lip-sync check (pulseframe_analysis.lipsync_check): "count" is free; "run" uses the AI brain's vision model.
 #[tauri::command]
 async fn lipsync_check(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["count", "run"].contains(&action.as_str()) {
+    if !["count", "run", "timing"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
@@ -1312,6 +1327,19 @@ async fn colour_match(app: AppHandle, dir: String, action: String, data: Value) 
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "colormatch", &args, &[])).await.map_err(err)?
 }
 
+/// Acting depth (pulseframe_analysis.acting): timed performance beats per shot, an emotional arc per character, signature gestures. Reading and editing are free and local;
+/// `beats_write` and `arc_write` ask the Director (an AI call), and the screen shows their estimated price and asks first.
+#[tauri::command]
+async fn acting(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 11] = ["get", "beats_get", "beats_set", "beats_clear", "beats_estimate", "beats_write", "arc_set", "arc_clear", "arc_estimate", "arc_write", "business_set"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.acting".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "acting", &args, &[])).await.map_err(err)?
+}
+
 /// Sound layers for each shot (pulseframe_analysis.shotsound): get | set | delete | restore | reset | split | overview | levels. Free and local: a take's own sound is kept
 /// apart from its picture and mixed at export; `split` separates voices from effects and music on this computer. The takes themselves are never changed.
 #[tauri::command]
@@ -1368,7 +1396,7 @@ async fn cleanup(app: AppHandle, dir: String, action: String, data: Value) -> Re
 /// written into that shot's prompt; nothing is rendered or billed until you render the shot.
 #[tauri::command]
 async fn camera(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 4] = ["vocab", "get", "set", "reset"];
+    const ACTIONS: [&str; 6] = ["vocab", "get", "set", "reset", "suggest", "suggest_apply"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1581,6 +1609,10 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
     }
     if let Some(l) = settings["lip_sync"].as_str() {
         patch.insert("lip_sync".into(), json!(match l { "off" => "off", "closeups" => "closeups", _ => "auto" }));
+    }
+    // how a sung or spoken shot is made on a model that cannot take a first frame and the song's audio together: from the keyframe (the words only, the default) or from the audio
+    if let Some(m) = settings["lip_sync_mode"].as_str() {
+        patch.insert("lip_sync_mode".into(), json!(match m { "audio_first" => "audio_first", "auto" => "auto", _ => "first_frame" }));
     }
     update_project(&d, Value::Object(patch))
 }
@@ -1922,7 +1954,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -690,6 +690,58 @@ A choreography plan designed by the Choreography Engine is not affected: it alre
 
 If a shot needs a rule that was dropped, add `"bible_all_shots": true` to the project's `project.json` to send every rule to every shot again. A shot whose performers are not listed in the plan counts as having nobody in it, so check the **Shot** tab if a rule you expected is missing.
 
+## 26. Acting in depth, and mouths that follow the song
+
+Style (section 25) sets how big the acting is. These tools set *what happens, when, and how the feeling moves*. All are saved in `acting.json` in the project, all appear in the shot's prompt, and none costs anything unless you press a button that says it uses the Director (it shows a price first; free on a local model).
+
+![A shot's acting beats](img/beats.png)
+
+**Acting beats.** In a shot's Acting panel, **Acting beats** are up to six timed moments ("0 to 2 s: she lifts her hand to her glasses; 2 to 5 s: a tight smile"), each with optional eyes, hands and breath. Without beats the video model decides the timing. **Save beats** stores them; **Write with the Director…** drafts them from the shot.
+
+![The emotional arc of a character across the song](img/arcs.png)
+
+**Emotional arc.** In the Acting sheet, each character can have a feeling and strength (1 to 10) per song section. The Director then keeps a character's feeling continuous from shot to shot instead of resetting it, and the shot's prompt states it. **Signature gestures** ("when flustered, touches the front of her gele") give each character habits that recur.
+
+**Feeling-specific motion.** A shot with an emotion gets small motion that fits it (for example dread: held breath, stillness, a glance to the edge of the frame), and the amount of acting follows the shot's intensity: quiet shots stay truthful, strong ones are played fully.
+
+**Reviewer.** The Review step now judges the performance too: it looks at five time-labelled frames, knows the feeling and beats the shot asked for, and reports "performance" issues.
+
+**Prompt budget.** The bar under **What the model is told** shows how much of the prompt is acting, look, characters and so on, so you can see what is crowding the acting out. A character's locked design is stated once, not repeated.
+
+**Lip-sync that follows the music.** On the Seedance 2 family a model cannot take a first frame (your approved keyframe) and the song's audio together. PULSEFRAME can work around that in three ways, chosen per project (`lip_sync_mode` in `project.json`, or the buttons on the Video tab):
+- **Auto** (the default for new projects): a shot where a mouth will be watched (a medium shot or closer, with a second or more of vocal under it) follows the song's audio; wide shots keep their keyframe as the first frame. The Video tab says which it chose and why.
+- **Follow the song's audio** (`audio_first`): every sung shot does. The keyframe is sent as a reference picture and the shot's isolated vocal (not the whole mix, if the song has been separated) is sent as the audio, so the mouth follows the singing. The cost: the opening of the take may differ from the keyframe.
+- **Keyframe as the first frame** (`first_frame`, the old behaviour): the mouth follows the sung words in the prompt: close, but not in time with the music.
+`lip_sync_audio` is `vocals` (default) or `mix`. **Check this take's sound against the song (free)** on the Video tab compares the sound in a finished take with the song's vocal on your computer (no AI, nothing sent): it says whether the take follows the vocal and is in time, is early or late by some milliseconds, or has made its own sound that the mouth followed instead. Try a mode on one shot first: a model's own behaviour is only learned from a real render.
+
+## 27. Layers and transitions on the timeline
+
+![Layers as lanes under the shots, with a handle at every cut](img/lanes.png)
+
+**Layer lanes.** Every text, picture, icon, shape and colour layer is a bar in a lane under the shots, like clips on a video editor's overlay tracks. Layers that do not overlap share a lane; overlapping ones get new lanes (three show at once; more scroll).
+- **Add** with **+ Layer** above the timeline (text, picture, icon, shape or colour tint, placed at the playhead and 4 seconds long), or press `T` for a text layer.
+- **Move** a layer by dragging its bar; **trim** by dragging either edge. Both snap to a beat, a lyric, a shot edge or the playhead when close; hold `Alt` to turn snapping off. A moved layer keeps its keyframes (they are relative to its start). From the keyboard, focus a bar and press `←` / `→` to nudge it 0.1 s (`Shift` for 1 s).
+- **Hide** a layer with the small dot on its bar (or select it and press `H`): it is dashed and dimmed on the timeline and left out of the preview and the export, but kept. Click the dot again to bring it back.
+- **Select** a bar to edit it in the Layers panel (text, font, colour, animation, keyframes), where the player shows it for dragging into place. The timeline and the panel are the same layers; changes in one appear in the other and `Undo` covers both.
+- **Animate** a layer or its content with the Layers panel: 14 entrance styles (fade, rise, slide, zoom, typewriter, bounce, pulse to the beat and others) and keyframes for position, size, opacity and rotation, shown as diamonds on the bar.
+Layers are drawn when you export or preview, so they cost nothing.
+
+![Choosing a transition](img/transitions.png)
+
+**Transitions.** A small handle sits on every cut between two shots. A plain cut shows `|`; any other transition lights the handle. Click it to choose how the next shot comes in:
+- **Basic**: cut, cross-dissolve, dip to black, flash of white.
+- **Wipe**: to the right, to the left, down, up.
+- **Move**: the old picture slides off (left, right, up, down), whips away fast (left, right), or zooms through.
+The **Length** slider sets how long it takes (0.1 to 2 s; each has its own default, and it never takes more than half the shot). **Apply to this scene** and **Apply to every cut** copy the choice and length to more cuts. No shot is moved in time: the previous shot's last frame is held and taken away over the start of the new shot, so the film is exactly as long as the song with or without transitions. The Own-media panel's "Into this shot" menu is the same setting.
+
+## 28. Danceable videos, camera and lighting, and testing one shot first
+
+**Dance-ready check.** In the Choreography sheet, **Check the dance shots (free)** looks at every dance shot (from your choreography plan, a shot's *Always dance* setting, or its own text) and says what keeps it from being danced in: a close frame that hides the body, no performer listed, a shot under 1.5 s (too short for a move to read) or over 10 s (a model rarely holds one move that long), or a cut that lands more than 0.15 s off the beat. Each problem comes with what to change. A dance shot's video prompt now also carries its **beat structure**: how many beats and bars it spans at the song's tempo, whether it starts on a downbeat, and where the strong hits fall, so the model can land moves on the beat.
+
+**Camera and lighting from the feeling.** A shot with an emotion (the Director writes one; you can edit it) gets a suggestion in its Camera & lighting panel: dread reads in low-key light and a slow push, joy in golden light and a floating camera, grief in flat cool light and a still camera, anger in hard light and a restless one, and so on. **Use these** makes them ordinary camera choices (clear them to get the Director's wording back); **Use the suggestions for all N shots** does the same for every shot. A quiet shot gets the calmer version of a choice. Anything you chose yourself, or the Director already wrote for that thing, is never overruled.
+
+**Test one shot first.** When the keyframes are approved and nothing has been rendered, a note under the progress bar names the shot to render first: the one with a mouth to sync, a face close enough to judge, a dance move or a feeling. Render that one, run **Check this take's sound against the song**, and only then render the rest. One test shot costs one shot, and it tells you whether the lip-sync mode, the acting and the camera work before you pay for 60 more.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
@@ -724,6 +776,8 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 | Action | Shortcut |
 |---|---|
 | Open or close the Layers panel | `Y` |
+| Add a text layer at the playhead | `T` |
+| Hide or show the selected layer | `H` |
 | Command palette: find any action or shot | `Ctrl+Shift+P` |
 | Director Command | `Ctrl+K` |
 | Show or hide the inspector | `Ctrl+I` |

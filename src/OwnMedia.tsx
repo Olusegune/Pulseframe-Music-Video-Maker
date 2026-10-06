@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TRANSITION_LIST } from "./transitions";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type BoardShot } from "./api";
 import { PanelHead } from "./Dock";
@@ -11,9 +12,7 @@ export const MOTIONS: { id: string; label: string }[] = [
   { id: "pan_left", label: "Pan left" }, { id: "pan_right", label: "Pan right" },
   { id: "pan_up", label: "Tilt up" }, { id: "pan_down", label: "Tilt down" }, { id: "none", label: "Hold still" },
 ];
-export const TRANSITIONS: { id: string; label: string }[] = [
-  { id: "cut", label: "Cut" }, { id: "dissolve", label: "Cross-dissolve" }, { id: "black", label: "Dip to black" }, { id: "white", label: "Flash of white" },
-];
+export const TRANSITIONS: { id: string; label: string }[] = TRANSITION_LIST;   // the full list lives in transitions.ts
 
 const pick = async (multiple: boolean, images = true, clips = true) => {
   const ext = [...(images ? IMAGE_EXT : []), ...(clips ? CLIP_EXT : [])];
