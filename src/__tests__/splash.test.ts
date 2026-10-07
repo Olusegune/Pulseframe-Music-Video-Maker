@@ -13,11 +13,11 @@ describe("the splash screen", () => {
     expect(secs * 1000).toBe(ms);
   });
 
-  it("has a close button and a button for the guide, both named for screen readers and square", () => {
+  it("has a close button and a button for the guide, both named for screen readers and softly rounded like the rest", () => {
     expect(html).toContain('id="x" type="button" aria-label="Close this and open the app"');
     expect(html).toContain('id="guide" type="button"');
     expect(html).toContain("Open the guide");
-    expect(html).toMatch(/\.x, \.guide \{[^}]*border-radius: 0/);
+    expect(html).toMatch(/\.x, \.guide \{[^}]*border-radius: 6px/);
   });
 
   it("asks the app to close it, with or without opening the guide, and Escape closes it too", () => {

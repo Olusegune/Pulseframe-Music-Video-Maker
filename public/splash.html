@@ -43,11 +43,11 @@
   .v-steps.still .steps { opacity: 1; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .v-steps .steps { animation: none !important; opacity: 1; } }
-  /* Close and guide buttons (square, like every button in the app), and a hairline that runs down while the splash is up */
+  /* Close and guide buttons (softly rounded, like every button in the app), and a hairline that runs down while the splash is up */
   .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: #e8b45c; transform-origin: left; animation: run 4.5s linear forwards; opacity: .75; }
   @keyframes run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
   @media (prefers-reduced-motion: reduce) { .bar { animation: none; transform: scaleX(0); } }
-  .x, .guide { position: absolute; z-index: 5; border: 1px solid rgba(244,247,250,.35); background: rgba(5,7,10,.62); color: #f4f7fa; border-radius: 0; cursor: pointer; font: 600 12.5px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif; letter-spacing: .04em; backdrop-filter: blur(4px); }
+  .x, .guide { position: absolute; z-index: 5; border: 1px solid rgba(244,247,250,.35); background: rgba(5,7,10,.62); color: #f4f7fa; border-radius: 6px; cursor: pointer; font: 600 12.5px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif; letter-spacing: .04em; backdrop-filter: blur(4px); }
   .x { top: 12px; right: 12px; width: 34px; height: 34px; font-size: 16px; }
   .guide { right: 14px; bottom: 16px; height: 34px; padding: 0 16px; }
   .x:hover, .guide:hover { background: rgba(232,180,92,.22); border-color: #e8b45c; }

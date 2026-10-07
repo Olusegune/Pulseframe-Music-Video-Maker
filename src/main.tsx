@@ -3,7 +3,8 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { applyScale } from "./uiScale";
-import "./square.css";            // last, so that it has the final word on corners
+import "./focus.css";
+import "./corners.css";            // last, so that it has the final word on corners
 
 async function boot() {
   if (import.meta.env.DEV && new URLSearchParams(location.search).has("mock")) {

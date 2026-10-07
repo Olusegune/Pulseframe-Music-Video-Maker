@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.1 (2026-10-08)
+
+- **Softly rounded buttons** (6 px) everywhere, including the splash window, instead of square corners.
+- **A better picture on Home.** The dancers are gone. "Drop a song here" now shows a song turning into a film frame: a waveform shaped like a verse, a build and two choruses, inside viewfinder corners, with a playhead that lights each bar gold as it passes. It breathes on the beat, wakes up when you drag a song over it, stands still under "reduce motion", and stops drawing when the window is hidden.
+- **Readable small text.** The quiet grey used for hints, notes and labels was 2.9 to 3.9 : 1 against the panels; it is now at least 4.5 : 1 (WCAG AA) on every panel colour.
+- **Keyboard focus everywhere.** Links, project cards, chips, tiles, lane buttons, summaries and every other pressable thing now show a blue ring when you reach them with Tab.
+- New checks: `scripts/ui-audit2.js` (contrast, focus, language, duplicate ids, cut-off text) and tests that keep the colour, ring and corner rules from drifting.
+
 ## 1.17.0 (2026-10-08)
 
 - **Review → Fix works.** Fixing a flagged lip-synced take re-renders the video under it, on the model that drew it (or one you pick, now led by Kie.ai's), instead of asking a lip-sync model to draw a shot. The sheet says how many were queued; the engine refuses a lip-sync model for a shot in plain words.
@@ -9,7 +17,7 @@
 - **Upscale** keyframes and takes with Topaz, Recraft (Kie) or Topaz, Clarity, SeedVR, Recraft (fal), 2× or 4×, with undo and no lost paid runs.
 - **OpenRouter** as the AI brain: one key, hundreds of cheaper models with their prices, plan cost shown, key in the keychain.
 - **Fewer false alarms:** a project that had been copied showed 70 of 76 takes as "made from an older keyframe" (and offered to render them again); only a real change counts now. The Supervisor no longer takes the screen down when it gets an empty answer.
-- **Splash** stays about 4.5 s with an X, Esc and **Open the guide**. **Square buttons** everywhere. **Pictures** on direction, look and idea cards. **Two quiet dancers** on the Home card.
+- **Splash** stays about 4.5 s with an X, Esc and **Open the guide**. Softly rounded buttons. **Pictures** on direction, look and idea cards. A drawn waveform on the Home card.
 
 ## 1.16.2 (2026-10-08)
 

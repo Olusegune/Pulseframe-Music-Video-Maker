@@ -1,6 +1,6 @@
-/* Square buttons. The design asks for minimal to zero radius on every button, so one token and one override carry it: change --r-btn to round them again.
+/* Button corners. A little roundness: crisp, not pill-shaped and not sharp. One token and one override carry it on every button; change --r-btn to make them rounder or squarer.
    (Panels, cards and sheets keep their own corners; dots, spinners and the colour swatches are not buttons.) */
-:root { --r-control: 0; --r-small: 0; --r-btn: 0; }
+:root { --r-btn: 6px; --r-control: 6px; --r-small: 5px; }
 
 button, .btn, .icon-btn, a.btn, input[type="button"], input[type="submit"], input[type="file"]::file-selector-button,
 [role="tab"], [role="radio"], [role="option"], [role="menuitem"], [role="switch"],
@@ -10,5 +10,5 @@ button, .btn, .icon-btn, a.btn, input[type="button"], input[type="submit"], inpu
   border-radius: var(--r-btn) !important;
 }
 
-/* the play button was a circle: now a square like the rest, with the same size */
+/* the play button was a circle: now a softly rounded square like the rest, with the same size */
 .transport button, .transport .play { border-radius: var(--r-btn) !important; }

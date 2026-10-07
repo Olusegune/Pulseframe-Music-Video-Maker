@@ -1,4 +1,4 @@
-import { DancingFamily } from "./DancingFamily";
+import { LivingWave } from "./LivingWave";
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -66,7 +66,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
       <div className="home-hero">
         <h1>DIRECT MUSIC<br />INTO MOTION</h1>
         <div className={`dropcard ${over ? "over" : ""}`}>
-          <DancingFamily />
+          <LivingWave active={over} />
           <div className="big">Drop a song here</div>
           <div className="home-cta-row">
             <Cta icon={<Sparkle size={18} />} onClick={onProduce} title="The Producer plans the cast, outfits, props, places, movement and every shot from your song">Create from song</Cta>

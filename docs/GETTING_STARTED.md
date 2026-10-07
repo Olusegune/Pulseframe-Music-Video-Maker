@@ -777,7 +777,7 @@ Tools (upscalers, background removal, segment maps) are no longer in the keyfram
 
 ![The Direction library with a picture on each card](img/directionlib.png)
 
-**A calmer start.** The opening splash now stays for about four and a half seconds, with a hairline showing how long is left, an **X** (or Esc) to close it at once, and **Open the guide** to go straight to this documentation. The Home card has two quiet dancers on the beat; with "reduce motion" on they stand still. Buttons everywhere have square corners, and direction, look and idea cards have a picture each.
+**A calmer start.** The opening splash now stays for about four and a half seconds, with a hairline showing how long is left, an **X** (or Esc) to close it at once, and **Open the guide** to go straight to this documentation. The Home card shows a song turning into a film frame: a waveform with a playhead that lights each bar as it passes, and it wakes up when you drag a song over it (with "reduce motion" on it stands still). Buttons everywhere have softly rounded corners, every pressable thing shows a blue ring when you reach it with Tab, small grey text meets the 4.5 : 1 contrast standard, and direction, look and idea cards have a picture each.
 
 ## Updates
 

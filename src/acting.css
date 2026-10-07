@@ -106,3 +106,6 @@
 .look-card .ln .glyph-badge { width: 24px; height: 24px; }
 .dir-level { display: inline-flex; align-items: center; }
 .dir-level .glyph-badge { width: 24px; height: 24px; }
+
+/* the living waveform above the drop card */
+.living-wave { display: block; margin: 2px auto 4px; max-width: 100%; }
