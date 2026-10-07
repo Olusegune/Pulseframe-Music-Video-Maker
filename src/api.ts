@@ -163,9 +163,9 @@ export const api = {
     invoke<T>("continuity", { dir, action, data }),
   performance: <T = unknown>(dir: string, action: "get" | "set", data: Record<string, unknown> = {}) => invoke<T>("performance", { dir, action, data }),
   routing: <T = unknown>(dir: string, action: "status" | "set" | "pick" | "models", data: Record<string, unknown> = {}) => invoke<T>("routing", { dir, action, data }),
-  localModels: <T = unknown>(action: "status" | "pull" | "delete" | "use" | "start" | "lms_get", data: Record<string, unknown> = {}) => invoke<T>("local_models", { action, data }),
+  localModels: <T = unknown>(action: "status" | "pull" | "delete" | "use" | "start" | "lms_get" | "unload" | "test", data: Record<string, unknown> = {}) => invoke<T>("local_models", { action, data }),
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
-  comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
+  comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download" | "health" | "test", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
   overnight: <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) => invoke<T>("overnight", { dir, action, confirmed }),
   directorAudit: <T = DirectorAudit>(dir: string, action: "audit" | "split", data: Record<string, unknown> = {}) => invoke<T>("director_audit", { dir, action, data }),
   captions: <T = CaptionsState>(dir: string, action: "get" | "set" | "edit" | "preview" | "section", data: Record<string, unknown> = {}) =>

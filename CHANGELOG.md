@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.0 (2026-10-08)
+
+- **Local AI without leaving the app.** Settings → Models on this computer now reads your graphics card, memory and free disk, and marks every model **Runs fast**, **Runs slowly** or **Too big**. The recommended list is re-ordered for your computer (models that plan *and* see first), has 12 models from 1.7 GB to 17 GB, and refuses a download that would not fit the disk before it starts.
+- **Test buttons.** *Test the planning model* and *Test the vision model* (it is shown a small red-and-blue picture and must name the colours) prove the whole path works for Ollama and LM Studio. **Free memory** unloads an Ollama model so ComfyUI has the graphics memory to render.
+- **ComfyUI for people who are afraid of it.** **Check health** shows the card, free memory, queue and what each ready-made workflow still needs, in plain words. **Make a test picture** renders one small keyframe on your own card, free. ComfyUI's errors (out of memory, a model file that isn't installed, a missing node, an unconnected box, a crash) now say what to do instead of showing the raw message.
+- Tests: hardware reading and fit, model ordering, disk guard, both test buttons, error wording, ComfyUI health advice (`analysis/tests/test_local_ai.py`).
+
 ## 1.17.1 (2026-10-08)
 
 - **Softly rounded buttons** (6 px) everywhere, including the splash window, instead of square corners.

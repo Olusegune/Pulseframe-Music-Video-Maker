@@ -96,9 +96,13 @@ export function RouteChip({ dir, onOpen, sig }: { dir: string; onOpen: () => voi
 }
 
 /** Settings: models on this computer. Download and remove Ollama models, choose what plans and what sees. */
-type LocalStatus = { installed?: { ollama: string | null; lmstudio: string | null; lms: string | null }; ollama: { running: boolean; models: { name: string; size_gb: number; vision: boolean; params?: string }[] };
+type Fit = "great" | "slow" | "too_big" | "unknown";
+export type Hardware = { summary: string; ram_gb: number | null; disk_free_gb: number | null; model_gb: number; kind: "gpu" | "unified" | "cpu" };
+type TestResult = { ok: boolean; model: string; seconds: number; answer: string; vision: boolean; saw?: boolean; note?: string };
+export const FIT_LABEL: Record<Fit, string> = { great: "Runs fast", slow: "Runs slowly", too_big: "Too big for this computer", unknown: "" };
+type LocalStatus = { hardware?: Hardware; ollama_loaded?: { name: string; gb: number; gpu_gb: number }[]; installed?: { ollama: string | null; lmstudio: string | null; lms: string | null }; ollama: { running: boolean; models: { name: string; size_gb: number; vision: boolean; params?: string; fit?: Fit }[] };
   lmstudio: { running: boolean; models: { name: string; vision: boolean }[] }; comfyui: { connected: boolean; device?: string; workflows: { title: string; kind: string }[] };
-  brain: { provider: string; model: string; vision_model: string }; recommended: { name: string; role: string; size_gb: number; why: string; installed: boolean }[] };
+  brain: { provider: string; model: string; vision_model: string }; recommended: { name: string; role: string; size_gb: number; why: string; installed: boolean; fit?: Fit; fit_note?: string }[] };
 
 export function LocalModelsPanel() {
   const [s, setS] = useState<LocalStatus | null>(null);
@@ -111,23 +115,33 @@ export function LocalModelsPanel() {
     const un = api.onEngine((e: EngineEvent) => { if (e.task === "localmodels" && e.stage) setBusy(`${e.stage[0].toUpperCase()}${e.stage.slice(1)}${typeof e.progress === "number" ? ` ${Math.round(e.progress * 100)}%` : ""}`); });
     return () => { un.then((f) => f()); };
   }, []);
-  const act = async (action: "pull" | "delete" | "use" | "start" | "lms_get", data: Record<string, unknown>, label: string) => {
+  const [tested, setTested] = useState<TestResult | null>(null);
+  const runTest = async (data: Record<string, unknown>, label: string) => {
+    setBusy(label); setErr(""); setTested(null);
+    try { setTested(await api.localModels<TestResult>("test", data)); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  const act = async (action: "pull" | "delete" | "use" | "start" | "lms_get" | "unload", data: Record<string, unknown>, label: string) => {
     setBusy(label); setErr("");
     try { setS(await api.localModels<LocalStatus>(action, data)); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   if (!s) return null;
   const role = (n: string) => [s.brain.model === n && s.brain.provider !== "openai" ? "plans" : "", s.brain.vision_model === n && s.brain.provider !== "openai" ? "sees" : ""].filter(Boolean).join(" & ");
   return (
-    <div className="field">
+    <div className="field local-models">
       <div className="wiz-row" style={{ justifyContent: "space-between" }}><label>Models on this computer</label>
         <button className="btn ghost small" onClick={load} disabled={!!busy}>Refresh</button></div>
+      {s.hardware && <div className="lm-hw" role="note"><b>This computer:</b> {s.hardware.summary}.
+        {s.hardware.disk_free_gb != null && <> {s.hardware.disk_free_gb} GB free on disk.</>}
+        {" "}Models are marked <span className="fit fit-great">Runs fast</span> <span className="fit fit-slow">Runs slowly</span> <span className="fit fit-too_big">Too big</span> for it.</div>}
+      {!!s.ollama_loaded?.length && <div className="lm-row"><span className="dim">In memory now: {s.ollama_loaded.map((m) => `${m.name} (${m.gb} GB)`).join(", ")}. ComfyUI needs that memory to render.</span>
+        <button className="btn ghost small" disabled={!!busy} onClick={async () => { for (const m of s.ollama_loaded!) await act("unload", { name: m.name }, "Freeing memory…"); }}>Free memory</button></div>}
       <div className="lm-grid">
         <div className={`diag ${s.ollama.running ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>Ollama</b>
           <span className="diag-pill">{s.ollama.running ? `${s.ollama.models.length} models` : "Not running"}</span></div>
           {!s.ollama.running && (s.installed?.ollama
             ? <div className="lm-row"><span className="dim">Installed but not running.</span><button className="btn small" disabled={!!busy} onClick={() => act("start", { which: "ollama" }, "Starting Ollama…")}>Start Ollama</button></div>
             : <div className="dim">Install from ollama.com (free), then models can be downloaded here.</div>)}
-          {s.ollama.models.map((m) => <div key={m.name} className="lm-row"><span><b>{m.name}</b> <span className="dim">{m.size_gb} GB{m.vision ? " · sees images" : ""}</span>
+          {s.ollama.models.map((m) => <div key={m.name} className="lm-row"><span><b>{m.name}</b> <span className="dim">{m.size_gb} GB{m.vision ? " · sees images" : ""}</span>{m.fit && m.fit !== "unknown" && <span className={`fit fit-${m.fit}`}>{FIT_LABEL[m.fit]}</span>}
             {role(m.name) && <span className="chip">{role(m.name)}</span>}</span>
             <span className="lm-actions">
               <button className="btn ghost small" disabled={!!busy} onClick={() => act("use", { name: m.name, role: m.vision ? "both" : "planning" }, "Saving…")}>Use</button>
@@ -149,10 +163,18 @@ export function LocalModelsPanel() {
           <div className="dim">{s.comfyui.workflows.length ? s.comfyui.workflows.map((w) => `${w.title} (${w.kind})`).join(" · ") : "No workflows yet (see ComfyUI above)."}</div>
         </div>
       </div>
-      <label style={{ marginTop: 12 }}>Recommended to download (free, through Ollama)</label>
-      <div className="lm-rec">{s.recommended.map((r) => <div key={r.name} className="lm-row"><span><b>{r.name}</b> <span className="dim">{r.size_gb} GB · {r.why}</span></span>
+      <div className="lm-test">
+        <button className="btn small" disabled={!!busy || !s.brain.model || s.brain.provider === "openai" || s.brain.provider === "openrouter"} onClick={() => runTest({ server: s.brain.provider }, "Asking the planning model a small question…")}>Test the planning model</button>
+        <button className="btn small" disabled={!!busy || !s.brain.vision_model || s.brain.provider === "openai" || s.brain.provider === "openrouter"} onClick={() => runTest({ server: s.brain.provider, vision: true }, "Showing the vision model a small picture…")}>Test the vision model</button>
+        <span className="dim">Proves the whole path works before you rely on it. Nothing is charged.</span>
+        {tested && <div className={tested.ok && tested.saw !== false ? "status-ok" : "error-text"} role="status">
+          {tested.ok ? `${tested.model} answered in ${tested.seconds} s: “${tested.answer}”` : "No answer."}{tested.note ? ` ${tested.note}` : ""}</div>}
+      </div>
+      <label style={{ marginTop: 12 }}>Recommended for this computer (free, through Ollama)</label>
+      <div className="lm-rec">{s.recommended.map((r) => <div key={r.name} className="lm-row"><span><b>{r.name}</b> <span className="dim">{r.size_gb} GB · {r.why}</span> {r.fit && r.fit !== "unknown" && <span className={`fit fit-${r.fit}`}>{FIT_LABEL[r.fit]}</span>}</span>
         {r.installed ? <span className="status-ok">Installed</span> :
-          <button className="btn small" disabled={!!busy || !s.ollama.running} onClick={() => act("pull", { name: r.name }, `Downloading ${r.name}…`)}>Download</button>}</div>)}</div>
+          <button className="btn small" disabled={!!busy || !s.ollama.running || r.fit === "too_big"} title={r.fit === "too_big" ? "Too big for this computer's memory" : undefined}
+            onClick={() => act("pull", { name: r.name }, `Downloading ${r.name}…`)}>Download</button>}</div>)}</div>
       <div className="wiz-row" style={{ marginTop: 8 }}>
         <input className="text-input" placeholder="Other Ollama model, e.g. mistral-small3.1" value={custom} onChange={(e) => setCustom(e.target.value)} />
         <button className="btn" disabled={!custom.trim() || !!busy || !s.ollama.running} onClick={() => act("pull", { name: custom.trim() }, `Downloading ${custom.trim()}…`)}>Download</button>

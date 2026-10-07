@@ -779,6 +779,14 @@ Tools (upscalers, background removal, segment maps) are no longer in the keyfram
 
 **A calmer start.** The opening splash now stays for about four and a half seconds, with a hairline showing how long is left, an **X** (or Esc) to close it at once, and **Open the guide** to go straight to this documentation. The Home card shows a song turning into a film frame: a waveform with a playhead that lights each bar as it passes, and it wakes up when you drag a song over it (with "reduce motion" on it stands still). Buttons everywhere have softly rounded corners, every pressable thing shows a blue ring when you reach it with Tab, small grey text meets the 4.5 : 1 contrast standard, and direction, look and idea cards have a picture each.
 
+![Models on this computer: hardware, fit marks, tests](img/localai.png)
+
+**Local AI that tells you what will work.** Settings → **Models on this computer** begins with a line about your computer (graphics card and its memory, system memory, free disk). Every model in the lists carries a mark: **Runs fast** (fits in the card's memory), **Runs slowly** (it will work, but part of it spills to the processor) or **Too big**. The *Recommended for this computer* list is sorted for you and Download is switched off for models that cannot fit. Before a download starts PULSEFRAME checks the disk.
+
+Press **Test the planning model** or **Test the vision model** to prove a model works before you rely on it; the vision test shows it a small red-and-blue picture and checks that it names the colours. Nothing is charged. If an Ollama model is sitting in memory, **Free memory** releases it, so ComfyUI has room to render.
+
+**ComfyUI without the worry.** After *Find ComfyUI*, **Check health** shows your card, how much of it is free, what is rendering, and what each ready-made workflow still needs, and **Make a test picture** renders one small keyframe on your own computer. If ComfyUI reports a problem during a real render the message now says what to do (smaller pictures, download the model file, update ComfyUI) instead of showing the raw text.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.

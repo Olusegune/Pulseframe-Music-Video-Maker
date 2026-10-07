@@ -1117,7 +1117,7 @@ async fn routing(app: AppHandle, dir: String, action: String, data: Option<Value
 /// Local Model Manager (pulseframe_analysis.localmodels): Ollama / LM Studio / ComfyUI on this computer.
 #[tauri::command]
 async fn local_models(app: AppHandle, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["status", "pull", "delete", "use", "start", "lms_get"].contains(&action.as_str()) {
+    if !["status", "pull", "delete", "use", "start", "lms_get", "unload", "test"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
@@ -1202,7 +1202,7 @@ async fn review_backlog(app: AppHandle, dir: String, run: bool) -> Result<Value,
 /// ComfyUI without the nodes (pulseframe_analysis.comfy_setup): detect | start | setup. Local only, free.
 #[tauri::command]
 async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["detect", "start", "setup", "downloads", "download"].contains(&action.as_str()) {
+    if !["detect", "start", "setup", "downloads", "download", "health", "test"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {

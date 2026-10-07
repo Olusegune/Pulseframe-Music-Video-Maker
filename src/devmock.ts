@@ -114,6 +114,25 @@ export async function installMock() {
         if (a.action === "status") return { runs: [], upscaled_keyframes: [] };
         return { id: "u1", state: "ready", kind: "keyframe", shot: "S01-04", output: "x.png", error: null, cost: null };
       }
+      case "local_models": {
+        if (a.action === "test") return { ok: true, model: "qwen2.5vl:7b", seconds: 1.8, answer: (a.data as { vision?: boolean })?.vision ? "Red on the left and blue on the right." : "ready", vision: !!(a.data as { vision?: boolean })?.vision, saw: true };
+        const rec = (name: string, role: string, size_gb: number, why: string, fit: string, installed = false) => ({ name, role, size_gb, why, installed, fit, fit_note: "" });
+        return { installed: { ollama: "C:/Ollama", lmstudio: null, lms: null }, brain: { provider: "ollama", model: "qwen2.5vl:7b", vision_model: "qwen2.5vl:7b" },
+          hardware: { summary: "NVIDIA GeForce RTX 3060 with 12 GB of video memory, 34.2 GB memory", ram_gb: 34.2, disk_free_gb: 412.6, model_gb: 12, kind: "gpu", gpus: [], gpu: null },
+          ollama: { running: true, models: [{ name: "qwen2.5vl:7b", size_gb: 6, vision: true, fit: "great" }, { name: "llama3.1:8b", size_gb: 4.9, vision: false, fit: "great" }] },
+          ollama_loaded: [{ name: "qwen2.5vl:7b", gb: 7.4, gpu_gb: 7.4 }], lmstudio: { running: false, models: [] }, comfyui: { connected: true, device: "NVIDIA GeForce RTX 3060", workflows: [] },
+          recommended: [rec("gemma3:12b", "both", 8.1, "Strong writing, and it can see images.", "great"), rec("llama3.2-vision:11b", "both", 7.8, "Good at describing pictures; plans well too.", "great"),
+            rec("qwen2.5vl:7b", "both", 6, "Plans and sees: directions, Director, keyframe and continuity checks.", "great", true), rec("qwen3:14b", "planning", 9.3, "Better plans and structure than the 8B; can't see images.", "great"),
+            rec("mistral-small3.1", "both", 15, "Plans and sees with a very good eye; needs a big graphics card.", "slow"), rec("gemma3:27b", "both", 17, "The best local writer here, and it sees images; needs a big graphics card.", "slow")] };
+      }
+      case "comfy_setup": {
+        if (a.action === "health") return { url: "http://127.0.0.1:8188", connected: true, version: "0.3.60", device: "NVIDIA GeForce RTX 3060", vram_gb: 12, vram_free_gb: 4.6, running: 0, waiting: 0,
+          advice: ["Only 4.6 GB of the card is free: another program (often an Ollama model) is holding it. Settings → Models on this computer → Free memory."] };
+        if (a.action === "test") return { ok: true, seconds: 6.4, url: "" };
+        if (a.action === "detect") return { running: [{ url: "http://127.0.0.1:8188", device: "NVIDIA GeForce RTX 3060", vram_gb: 12, version: "0.3.60" }], installs: [], configured_url: "http://127.0.0.1:8188" };
+        return { url: "http://127.0.0.1:8188", templates: [], workflows: [] };
+      }
+      case "providers": return { providers: [], comfyui: { url: "http://127.0.0.1:8188", connected: true, device: "NVIDIA GeForce RTX 3060", workflows: [] } };
       case "ai_brain": {
         if (a.action === "models") return { base_url: "https://openrouter.ai/api/v1", models: ["meta/free-one:free", "deepseek/deepseek-chat-v3.1", "google/gemini-2.5-flash", "openai/gpt-4.1-mini", "openai/gpt-5"],
           vision_capable: ["google/gemini-2.5-flash", "openai/gpt-4.1-mini", "openai/gpt-5"], structured: ["deepseek/deepseek-chat-v3.1", "google/gemini-2.5-flash", "openai/gpt-4.1-mini", "openai/gpt-5"],

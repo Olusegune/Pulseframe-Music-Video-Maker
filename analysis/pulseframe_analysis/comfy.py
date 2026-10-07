@@ -72,6 +72,26 @@ def check() -> dict:
                 "workflows": workflows()}
 
 
+def friendly(msg: str | None) -> str:
+    """ComfyUI's errors in plain words, with the thing to do about each. Unknown errors pass through unchanged."""
+    m = (msg or "")
+    low = m.lower()
+    if "out of memory" in low or "oom" in low.split() or "allocation on device" in low:
+        return ("Your graphics card ran out of memory. Make the picture smaller (Settings → ComfyUI → size), close programs that use the card, "
+                "or unload a local AI model (Settings → Models on this computer → Free memory). Original message: " + m[:160])
+    if "value_not_in_list" in low or "not in list" in low:
+        return ("This workflow names a model file that isn't installed in ComfyUI. Press “Check ComfyUI and update workflows” in Settings to rebuild "
+                "the ready-made ones for the files you have, or download the missing models there. Original message: " + m[:160])
+    if "missing_node_type" in low or "node type" in low and "not found" in low or "no node" in low:
+        return ("ComfyUI is missing a node this workflow needs. Update ComfyUI (ComfyUI Desktop: Settings → About → Update; "
+                "portable: run update/update_comfyui). Custom nodes can be added with ComfyUI-Manager. Original message: " + m[:160])
+    if "required_input_missing" in low or "required input is missing" in low:
+        return "A box in the workflow isn't connected to anything. Re-export it from ComfyUI with Workflow → Export (API), or use the ready-made ones. Original message: " + m[:160]
+    if "connection" in low and ("refused" in low or "aborted" in low):
+        return "ComfyUI stopped answering (it may have crashed or been closed). Start it again and retry. Original message: " + m[:160]
+    return m
+
+
 def _load(model: str) -> dict:
     path = os.path.join(FLOWS, f"{model}.json")
     if not os.path.exists(path):
@@ -226,7 +246,7 @@ class ComfyUI:
             j = r.json()
             errs = "; ".join(f"{v.get('class_type')}: {e.get('message')} {e.get('details', '')}".strip()
                              for v in (j.get("node_errors") or {}).values() for e in v.get("errors", []))
-            raise ProviderError(f"invalid workflow: {errs or j.get('error', {}).get('message', r.text[:200])}", 400)
+            raise ProviderError(friendly(f"invalid workflow: {errs or j.get('error', {}).get('message', r.text[:200])} ({json.dumps(j.get('node_errors') or {})[:200]})"), 400)
         _raise(r)
         return {"id": r.json()["prompt_id"]}
 
@@ -241,7 +261,7 @@ class ComfyUI:
         st = h.get("status") or {}
         if st.get("status_str") == "error":
             msg = next((m[1].get("exception_message") for m in st.get("messages", []) if m[0] == "execution_error"), None)
-            return {"state": "failed", "error": msg or "The workflow failed in ComfyUI."}
+            return {"state": "failed", "error": friendly(msg) if msg else "The workflow failed in ComfyUI."}
         files = []
         for out in (h.get("outputs") or {}).values():
             for key in ("videos", "gifs", "images"):

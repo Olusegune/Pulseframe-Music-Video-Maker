@@ -292,16 +292,90 @@ def download(templates: list[str], url: str | None = None) -> dict:
     return setup(url)
 
 
+def health(url: str | None = None) -> dict:
+    """One honest look at ComfyUI: is it up, how much graphics memory is free, what is queued, which ready-made workflows can run, and what to do next."""
+    from . import comfy
+    base = (url or comfy.config()["url"]).rstrip("/")
+    r = _get(base + "/system_stats", 4)
+    if r is None:
+        return {"url": base, "connected": False, "advice": [f"ComfyUI isn't answering at {base}. Press Find ComfyUI (it can start an installed copy for you)."]}
+    j = r.json()
+    dev = (j.get("devices") or [{}])[0]
+    total, free = (dev.get("vram_total") or 0) / 1e9, (dev.get("vram_free") or 0) / 1e9
+    q = _get(base + "/queue", 4)
+    qj = q.json() if q is not None else {}
+    info = _get(base + "/object_info", 30)
+    templates = [{k: v for k, v in it.items() if k != "graph"} for it in plan(info.json())] if info is not None else []
+    out = {"url": base, "connected": True, "version": (j.get("system") or {}).get("comfyui_version"), "device": dev.get("name"),
+           "vram_gb": round(total, 1), "vram_free_gb": round(free, 1), "running": len(qj.get("queue_running", [])), "waiting": len(qj.get("queue_pending", [])),
+           "templates": templates, "advice": advise(total, free, templates)}
+    return out
+
+
+def advise(total_gb: float, free_gb: float, templates: list[dict]) -> list[str]:
+    """Plain next steps from a health reading. Pure."""
+    a = []
+    if total_gb and total_gb < 6:
+        a.append(f"Your card has {total_gb:.0f} GB of video memory. Pictures will work at modest sizes; video needs about 8 GB, so use a cloud model for video.")
+    elif total_gb and total_gb < 8:
+        a.append(f"{total_gb:.0f} GB is tight for video. Keep shots short, or use a cloud model for video.")
+    if total_gb and free_gb and free_gb < min(4.0, total_gb * 0.4):
+        a.append(f"Only {free_gb:.1f} GB of the card is free: another program (often an Ollama model) is holding it. Settings → Models on this computer → Free memory.")
+    for t in templates:
+        if not t.get("ready"):
+            a.append(f"{t['title']}: " + "; ".join(t.get("missing") or ["not ready"]) + ". The Download button gets the model files for you.")
+    if templates and all(t.get("ready") for t in templates) and not a:
+        a.append("Everything is ready. Press “Make a test picture” to prove it end to end.")
+    return a
+
+
+def test(url: str | None = None) -> dict:
+    """Render one small picture with the ready-made keyframe workflow, free, to prove the whole path works."""
+    import time
+    from . import comfy
+    base = (url or comfy.config()["url"]).rstrip("/")
+    h = health(base)
+    if not h["connected"]:
+        raise SystemExit(h["advice"][0])
+    keyframes = next((t for t in h["templates"] if t["id"] == "pulseframe-keyframes"), None)
+    if not keyframes or not keyframes["ready"]:
+        raise SystemExit("There's no image model in ComfyUI yet. Press Download under the ready-made workflows (about 7 GB), then test again.")
+    setup(base)
+    old = os.environ.get("COMFYUI_URL")
+    os.environ["COMFYUI_URL"] = base
+    try:
+        c = comfy.ComfyUI()
+        c.cfg = {**c.cfg, "max_side": 512}
+        t0 = time.time()
+        sub = c.submit("pulseframe-keyframes", {"prompt": "a small brass lantern glowing on a dark wooden table, cinematic still", "negative_prompt": "text, watermark",
+                                                 "aspect_ratio": "1:1", "seed": 7})
+        while time.time() - t0 < 240:
+            p = c.poll("pulseframe-keyframes", sub["id"])
+            if p["state"] == "done":
+                return {"ok": True, "seconds": round(time.time() - t0, 1), "url": p["url"]}
+            if p["state"] == "failed":
+                raise SystemExit(p["error"])
+            print(json.dumps({"event": "progress", "stage": "making the test picture"}), flush=True)
+            time.sleep(1.5)
+        raise SystemExit("The test picture took more than four minutes. The first render loads the model into memory and can be slow; try once more.")
+    finally:
+        if old is None:
+            os.environ.pop("COMFYUI_URL", None)
+        else:
+            os.environ["COMFYUI_URL"] = old
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-comfy-setup")
-    ap.add_argument("action", choices=["detect", "start", "setup", "downloads", "download"])
+    ap.add_argument("action", choices=["detect", "start", "setup", "downloads", "download", "health", "test"])
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
         res = detect() if a.action == "detect" else start(x.get("path", "")) if a.action == "start" else \
             downloads(x.get("templates") or [], x.get("url")) if a.action == "downloads" else \
-            download(x.get("templates") or [], x.get("url")) if a.action == "download" else setup(x.get("url"))
+            download(x.get("templates") or [], x.get("url")) if a.action == "download" else health(x.get("url")) if a.action == "health" else \
+            test(x.get("url")) if a.action == "test" else setup(x.get("url"))
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

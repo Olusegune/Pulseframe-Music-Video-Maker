@@ -694,3 +694,11 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 /* why Next is not available yet */
 .wiz-why { align-self: center; margin-right: 12px; font-size: 13px; }
 .studio.focus .g-test { display: none; }
+
+.lm-hw { font-size: 12.5px; padding: 8px 10px; margin: 6px 0 10px; border: 1px solid var(--line, #2a313c); border-radius: 6px; background: var(--carbon); }
+.lm-test { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.lm-test > [role="status"], .lm-test > .error-text { flex-basis: 100%; }
+.fit { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 10px; font-size: 10.5px; border: 1px solid currentColor; white-space: nowrap; }
+.fit-great { color: #5fd49a; } .fit-slow { color: #e8b45c; } .fit-too_big { color: #ff8f85; }
+.comfy-health { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12.5px; }
+.comfy-health ul { margin: 4px 0 0 18px; padding: 0; }

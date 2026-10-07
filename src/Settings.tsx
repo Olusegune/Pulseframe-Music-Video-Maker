@@ -79,6 +79,7 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
 /** Local rendering with your own ComfyUI workflows: no key, no per-render charge. */
 type ComfyFound = { running: { url: string; version?: string; device?: string; vram_gb?: number }[];
   installs: { kind: string; path: string; start: string | null }[]; configured_url: string };
+type ComfyHealth = { connected: boolean; device?: string; vram_gb?: number; vram_free_gb?: number; version?: string; running: number; waiting: number; advice: string[] };
 type ComfyTemplate = { id: string; title: string; kind: string; ready: boolean; uses?: string; missing: string[] };
 
 function ComfyPanel() {
@@ -138,6 +139,16 @@ function ComfyPanel() {
       setErr("ComfyUI didn't answer yet. When its window says it's ready, press Find ComfyUI.");
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
+  const [health, setHealth] = useState<ComfyHealth | null>(null);
+  const [made, setMade] = useState<{ seconds: number; url: string } | null>(null);
+  const checkHealth = async () => {
+    setBusy("Checking ComfyUI…"); setErr(""); setMade(null);
+    try { setHealth(await api.comfySetup<ComfyHealth>("health", { url })); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  const testPicture = async () => {
+    setBusy("Making a small test picture…"); setErr(""); setMade(null);
+    try { setMade(await api.comfySetup<{ seconds: number; url: string }>("test", { url })); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
   const add = async () => {
     const f = await open({ filters: [{ name: "ComfyUI workflow (API format)", extensions: ["json"] }] });
     if (typeof f === "string") run("comfy_add", { path: f });
@@ -162,6 +173,15 @@ function ComfyPanel() {
           <b>ComfyUI isn't on this computer yet.</b> It's free: download <b>ComfyUI Desktop</b> from comfy.org (Windows and Mac), open it once,
           then press Find ComfyUI. A graphics card with 8 GB or more is recommended for video.
         </div>)}
+      {c?.connected && <div className="comfy-find">
+        <button className="btn small" disabled={!!busy} onClick={checkHealth}>Check health</button>
+        <button className="btn small" disabled={!!busy} onClick={testPicture}>Make a test picture</button>
+        <span className="dim">Free. The health check says what's missing in plain words; the test renders one small picture.</span></div>}
+      {health?.connected && <div className="comfy-health" role="status">
+        <span><b>{health.device ?? "Graphics card"}</b>{health.vram_gb ? ` · ${health.vram_gb} GB, ${health.vram_free_gb} GB free` : ""}{health.version ? ` · ComfyUI ${health.version}` : ""}
+          {` · ${health.running} rendering, ${health.waiting} waiting`}</span>
+        <ul>{health.advice.map((a) => <li key={a}>{a}</li>)}</ul></div>}
+      {made && <div className="status-ok" role="status" style={{ marginTop: 6 }}>It works: a test picture was made in {made.seconds} s on your own computer.</div>}
       {found?.running[0] && <div className="dim" style={{ marginTop: 6 }}>Found at {found.running[0].url}
         {found.running[0].device ? ` · ${found.running[0].device}` : ""}{found.running[0].vram_gb ? ` · ${found.running[0].vram_gb} GB` : ""}
         {found.running[0].version ? ` · ComfyUI ${found.running[0].version}` : ""}</div>}
