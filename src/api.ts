@@ -52,11 +52,12 @@ export type Concept = {
 };
 export type JobState = "queued" | "submitting" | "submitted" | "ready" | "failed" | "uncertain" | "dismissed";
 export type Job = {
-  id: string; shot_id: string; plan: string; provider: "fal" | "kie" | "google"; model: string; state: JobState; kind?: "video" | "image" | "lipsync"; source_job?: string | null;
+  id: string; shot_id: string; plan: string; provider: "fal" | "kie" | "google"; model: string; state: JobState; kind?: "video" | "image" | "lipsync" | "asset"; source_job?: string | null;
   overrides: Record<string, unknown>; payload?: Record<string, unknown>; provider_job_id: string | null;
   output: string | null; error: string | null; cost: number | null; cost_unit?: string | null;
   created: number; updated: number; attempts: number; shot_start: number; shot_end: number; look?: string;
   fix_notes?: string[]; review?: Review; error_kind?: string;
+  submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string;
   still_check?: { ok: boolean | null; problems?: { kind: string; detail: string }[]; fix?: string; error?: string; model?: string };
 };
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" }; title: string };
@@ -294,7 +295,7 @@ export const api = {
     invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob }),
   renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" = "video") =>
     invoke<Estimate>("render_estimate", { dir, shots, provider, model, kind }),
-  resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck") => invoke<Job>("resolve_job", { dir, job, action }),
+  resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
   exportProject: (dir: string, preset: string) => invoke<ExportResult>("export_project", { dir, preset, window: null }),

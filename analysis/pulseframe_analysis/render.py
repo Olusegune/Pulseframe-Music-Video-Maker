@@ -2299,10 +2299,23 @@ def _resolve_project_media(d: str, provider, payload: dict) -> dict:
     return {k: conv(v) for k, v in payload.items()}
 
 
+def live_progress(res: dict) -> dict:
+    """What a provider said while a job runs, in the two fields the Render queue shows: a short text, and a 0..1 fraction when it gave one."""
+    raw = res.get("progress")
+    frac = None
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool) and raw >= 0:
+        frac = round(min(1.0, raw / 100 if raw > 1 else float(raw)), 3)
+    detail = res.get("detail")
+    return {"detail": str(detail)[:80] if detail else None, "progress": frac}
+
+
 def _check(d: str, store: Store, p, j: dict) -> None:
     res = p.poll(j["model"], j["provider_job_id"], j.get("provider_meta"))
     if res["state"] == "running":
         emit(event="progress", stage=f"rendering {j['shot_id']}", detail=res.get("detail"), job_id=j["id"])
+        live = live_progress(res)
+        if live["detail"] != j.get("detail") or live["progress"] != j.get("progress"):   # kept on the job so the Render queue can show it, only when it changed
+            store.update(j, **live)
         return
     if res["state"] == "failed":
         store.update(j, state="failed", error=describe_error(res.get("error") or "Generation failed."),
@@ -2617,6 +2630,8 @@ def resolve(d: str, job_id: str, action: str) -> dict:
     elif action == "recheck" and j["state"] in ("failed", "uncertain") and j.get("provider_job_id"):
         # the provider already has this render: ask it again for the result (never sends or pays twice)
         store.update(j, state="submitted", error=None, error_kind=None)
+    elif action == "cancel" and j["state"] == "queued":   # not sent yet, so nothing is billed
+        store.update(j, state="dismissed", error="Cancelled before it was sent.")
     elif action == "dismiss" and j["state"] not in ACTIVE:
         store.update(j, state="dismissed")
     elif action == "accept" and j["state"] == "ready":
@@ -2690,7 +2705,7 @@ def main(argv: list[str]) -> int:
     es.add_argument("--provider", required=True); es.add_argument("--model"); es.add_argument("--kind", default="video")
     rb = sub.add_parser("backlog"); rb.add_argument("project"); rb.add_argument("--run", action="store_true")
     rs = sub.add_parser("resolve"); rs.add_argument("project"); rs.add_argument("--job", required=True)
-    rs.add_argument("--action", choices=["retry", "dismiss", "accept", "recheck"], required=True)
+    rs.add_argument("--action", choices=["retry", "dismiss", "accept", "recheck", "cancel"], required=True)
     a = p.parse_args(argv)
     try:
         if a.cmd == "catalog":

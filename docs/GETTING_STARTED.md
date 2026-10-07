@@ -787,6 +787,14 @@ Press **Test the planning model** or **Test the vision model** to prove a model 
 
 **ComfyUI without the worry.** After *Find ComfyUI*, **Check health** shows your card, how much of it is free, what is rendering, and what each ready-made workflow still needs, and **Make a test picture** renders one small keyframe on your own computer. If ComfyUI reports a problem during a real render the message now says what to do (smaller pictures, download the model file, update ComfyUI) instead of showing the raw text.
 
+![The render queue](img/queue.png)
+
+**Seeing renders happen.** While anything is rendering, a chip in the top bar shows how many are rendering and waiting. Press it to open the **Render queue**: every render with its shot, kind, model, a progress bar, the time so far and about how long is left (worked out from this project's earlier takes with the same model, so the first render of a model has no estimate), the cost in flight, and, for a failure, the reason. Press **Try again** or **Dismiss** on a failed one, or **Cancel** on one that has not been sent yet (nothing is billed for it). Closing the queue does not stop anything.
+
+![Review with renders still coming in](img/reviewbanner.png)
+
+**Review while renders come in.** A banner at the top of Review says how many shots are still rendering and about how long is left; takes appear in Review, already checked, as they finish. A shot you pressed Fix on shows *Fixing: re-rendering* until the new take is ready. When a run settles you get a message ("Renders finished: 4 ready, 1 failed") with buttons to open Review or the queue.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.

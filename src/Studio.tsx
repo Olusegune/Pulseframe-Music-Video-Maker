@@ -11,6 +11,8 @@ import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { needsAttention, ReviewSheet } from "./Review";
+import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
+import { batchOutcome } from "./queueMath";
 import { KeyframePanel } from "./Keyframe";
 import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
 import { ContinuitySheet, ShotContinuity } from "./Continuity";
@@ -86,6 +88,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [exporting, setExporting] = useState(false);
   const [lookOpen, setLookOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [batch, setBatch] = useState<{ text: string; failed: number } | null>(null);
   const [commanding, setCommanding] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [cmdResult, setCmdResult] = useState<CommandResult | null>(null);
@@ -213,6 +217,19 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [mediaMenu, setMediaMenu] = useState(false);
   const stillable = (board?.shots ?? []).filter((b) => b.keyframe && !b.preview && !b.locked).length;
   const boardShot = useMemo(() => new Map((board?.shots ?? []).map((b) => [b.id, b])), [board]);
+
+  const queue = useQueue(jobs);
+  const prevActive = useRef(0), batchSince = useRef(0);
+  useEffect(() => {   // when a run of renders settles, say so and say what came out (also if the window was in the background)
+    if (queue.active > 0 && prevActive.current === 0) batchSince.current = Math.floor(Date.now() / 1000) - 5;
+    if (queue.active === 0 && prevActive.current > 0 && batchSince.current) {
+      const o = batchOutcome(jobs, batchSince.current);
+      setBatch({ text: o.text, failed: o.failed });
+      batchSince.current = 0;
+    }
+    prevActive.current = queue.active;
+  }, [queue.active]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!batch) return; const t = setTimeout(() => setBatch(null), 25000); return () => clearTimeout(t); }, [batch]);
 
   const mergeJobs = useCallback((incoming: Job[]) => setJobs((cur) => {
     const byId = new Map(cur.map((j) => [j.id, j]));
@@ -397,6 +414,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           </div>
           {night?.active && <button className="spend-chip route-chip" title="Stop the overnight render" onClick={async () => setNight(await api.overnight(project.dir, "stop"))}>
             <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
+          <QueueChip q={queue} onOpen={() => setQueueOpen(true)} />
           <RouteChip dir={project.dir} onOpen={() => setRouteOpen(true)} sig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
           {plan && <div className="menu-wrap">
             <button className="btn ghost" onClick={() => setMediaMenu((v) => !v)} aria-expanded={mediaMenu}>My media ▾</button>
@@ -579,7 +597,16 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                   onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onUndo={async () => { try { await api.undoCommand(project.dir, cmdResult.id!); setCmdResult(null); onReload(); } catch (e) { setError(errorText(e)); } }} />}
       {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); window.dispatchEvent(new Event("pf-media-changed")); }} />}
-      {reviewing && <ReviewSheet dir={project.dir} shots={shots} latest={takes} jobs={jobs} keys={keys} onJobs={mergeJobs}
+      {queueOpen && <RenderQueueSheet dir={project.dir} jobs={jobs} shots={shots} onJob={(j) => mergeJobs([j])} onClose={() => setQueueOpen(false)} onReview={() => setReviewing(true)}
+                                      onShow={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
+      {batch && !reviewing && !queueOpen && <div className="toast glass batch-toast" role="status">
+        <div className="t">{batch.failed ? "Renders finished, with problems" : "Renders finished"}</div>
+        <div className="s">{batch.text}{batch.failed ? " The failed ones are listed in the queue with the reason." : " Each take is being checked; Review shows what needs a second look."}</div>
+        <div className="cmd-changed"><button className="btn small primary" onClick={() => { setBatch(null); setReviewing(true); }}>Open Review</button>
+          <button className="btn small ghost" onClick={() => { setBatch(null); setQueueOpen(true); }}>See the queue</button>
+          <button className="btn small ghost" onClick={() => setBatch(null)}>Dismiss</button></div>
+      </div>}
+      {reviewing && <ReviewSheet dir={project.dir} shots={shots} latest={takes} jobs={jobs} keys={keys} onJobs={mergeJobs} onQueue={() => setQueueOpen(true)}
                                  onOpen={(id) => { setReviewing(false); setViewing(id); }}
                                  onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                  onClose={() => setReviewing(false)} />}

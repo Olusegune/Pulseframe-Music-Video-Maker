@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.1 (2026-10-08)
+
+- **Render queue.** While anything renders, a chip in the top bar ("2 rendering · 1 waiting") opens a queue that lists every render: what it is (keyframe, video, lip-sync), which model, a progress bar, how long it has been going and about how long is left, the estimated cost in flight, and the reason for any failure. Failed ones have **Try again** and **Dismiss**; ones not sent yet have **Cancel** (nothing is billed). Times come from this project's own earlier takes with that model; with none yet there is no bar, only the time so far.
+- **Review shows renders as they happen.** A banner says how many shots are still rendering and about how long is left, the legend counts them, "Nothing has finished yet" replaces "Nothing rendered yet", and a shot being fixed shows *Fixing: re-rendering* instead of a Fix button you could press twice. New takes appear, already checked, as they finish.
+- **A message when a run settles:** "Renders finished: 4 ready, 1 failed", with **Open Review** and **See the queue**.
+- The renderer now saves the provider's progress text and fraction on the job when they change (new `detail` and `progress` fields).
+- Tests: queue maths, rows, ordering, estimates, outcome message, chip, banner and sheet (`renderqueue.test.tsx`), progress normalisation and cancel (`test_render_queue.py`).
+
 ## 1.18.0 (2026-10-08)
 
 - **Local AI without leaving the app.** Settings → Models on this computer now reads your graphics card, memory and free disk, and marks every model **Runs fast**, **Runs slowly** or **Too big**. The recommended list is re-ordered for your computer (models that plan *and* see first), has 12 models from 1.7 GB to 17 GB, and refuses a download that would not fit the disk before it starts.

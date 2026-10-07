@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText, fmtTime, type Job, type KeyStatus, type Shot } from "./api";
 import { ConfirmRender, PROVIDER_NAME } from "./Render";
 import * as I from "./icons";
+import { QueueBanner, useQueue } from "./RenderQueue";
 
 /** A ready take whose review found something and the user hasn't accepted it. */
 export const needsAttention = (j?: Job) =>
@@ -47,10 +48,11 @@ export function videoBehind(job: Job, jobs: Job[]): Job {
 }
 
 /** PRD §27: only useful feedback, one action per problem. Every take is visible before you decide. */
-export function ReviewSheet({ dir, shots, latest, jobs = [], keys, onSelect, onJobs, onClose, onOpen }: {
+export function ReviewSheet({ dir, shots, latest, jobs = [], keys, onSelect, onJobs, onClose, onOpen, onQueue }: {
   dir: string; shots: Shot[]; latest: Map<string, Job>; jobs?: Job[]; keys: KeyStatus;
-  onSelect: (id: string) => void; onJobs: (j: Job[]) => void; onClose: () => void; onOpen?: (id: string) => void;
+  onSelect: (id: string) => void; onJobs: (j: Job[]) => void; onClose: () => void; onOpen?: (id: string) => void; onQueue?: () => void;
 }) {
+  const queue = useQueue(jobs);
   const [confirm, setConfirm] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("major");
@@ -74,6 +76,7 @@ export function ReviewSheet({ dir, shots, latest, jobs = [], keys, onSelect, onJ
   useEffect(() => { api.aiBrain("get").then((b) => setLocalEyes(b.provider !== "openai" && !!b.vision_model && (b.provider !== "openrouter" || !!keys.openrouter))).catch(() => {}); }, [keys.openrouter]);
   const visualOff = !keys.openai && !localEyes;
   const tgt = FIX_TARGETS.find((t) => t.id === target)!;
+  const fixing = (id: string) => queue.rows.some((r) => r.job.shot_id === id && (r.job.kind ?? "video") === "video");
   const base = (id: string) => videoBehind(latest.get(id)!, jobs);
   const tgtProvider = (id: string) => tgt.provider ?? base(id).provider ?? "fal";
   const tgtModel = (id: string) => tgt.model ?? base(id).model ?? null;
@@ -119,6 +122,7 @@ export function ReviewSheet({ dir, shots, latest, jobs = [], keys, onSelect, onJ
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>
 
+        <QueueBanner q={queue} onOpen={() => onQueue?.()} />
         <div className="rv-bar" aria-label="Take status">
           <i className="good" style={{ width: pct(good) }} /><i className="minor" style={{ width: pct(minor.length) }} />
           <i className="major" style={{ width: pct(major.length) }} /><i className="none" style={{ width: pct(unchecked.length) }} />
@@ -126,11 +130,11 @@ export function ReviewSheet({ dir, shots, latest, jobs = [], keys, onSelect, onJ
         <div className="rv-legend">
           <span><i className="good" /> {good} good</span><span><i className="minor" /> {minor.length} minor</span>
           <span><i className="major" /> {major.length} need attention</span>
-          {unchecked.length > 0 && <span title={latest.get(unchecked[0].id)?.review?.summary ?? ""}><i className="none" /> {unchecked.length} not checked visually</span>}<span><i className="none" /> {shots.length - rendered.length} not rendered</span>
+          {unchecked.length > 0 && <span title={latest.get(unchecked[0].id)?.review?.summary ?? ""}><i className="none" /> {unchecked.length} not checked visually</span>}{queue.active > 0 && <span><i className="gen" /> {queue.active} rendering</span>}<span><i className="none" /> {Math.max(0, shots.length - rendered.length - queue.active)} not rendered</span>
         </div>
 
         {flagged.length === 0 ? (
-          <div className="review-empty"><I.Check size={20} /> {rendered.length ? "Every take looks usable." : "Nothing rendered yet."}</div>
+          <div className="review-empty"><I.Check size={20} /> {rendered.length ? "Every take looks usable." : queue.active ? "Nothing has finished yet. Takes show up here as they do." : "Nothing rendered yet."}</div>
         ) : <>
           <div className="rv-tabs" role="tablist">
             {([["major", `Needs attention · ${major.length}`], ["minor", `Minor · ${minor.length}`], ["all", `All flagged · ${flagged.length}`]] as const).map(([k, l]) => (
@@ -160,7 +164,7 @@ export function ReviewSheet({ dir, shots, latest, jobs = [], keys, onSelect, onJ
                       ))}
                     </ul>
                     <div className="rv-actions">
-                      <button className="btn small primary" onClick={() => setConfirm([shot.id])}>Fix</button>
+                      {fixing(shot.id) ? <span className="chip gen"><span className="spin sm" /> Fixing: re-rendering</span> : <button className="btn small primary" onClick={() => setConfirm([shot.id])}>Fix</button>}
                       <button className="btn small ghost" onClick={() => accept([shot.id])}>Keep</button>
                       <button className="btn small ghost" onClick={() => { onSelect(shot.id); onClose(); }}>Show in timeline</button>
                     </div>
