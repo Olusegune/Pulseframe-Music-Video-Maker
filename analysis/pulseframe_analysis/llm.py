@@ -1,8 +1,9 @@
 """The AI "brain" behind the Director, Director Command, creative directions, the Choreography Engine and take
-review: OpenAI (cloud) or a local model served by Ollama or LM Studio (both speak the OpenAI chat API).
+review: OpenAI (cloud), OpenRouter (cloud, one key for hundreds of cheaper models) or a local model served by Ollama or LM Studio (all speak the OpenAI chat API).
 
 Settings live in ~/.pulseframe/llm.json (no secrets):
-  {"provider": "openai" | "ollama" | "lmstudio", "base_url": "...", "model": "...", "vision_model": "..."}
+  {"provider": "openai" | "openrouter" | "ollama" | "lmstudio", "base_url": "...", "model": "...", "vision_model": "..."}
+The OpenRouter key lives in the OS keychain (service "pulseframe", account "openrouter"), never in this file.
 
 Every module calls `client()` and `client.responses.create(model=…, input=[…], text={"format": json_schema})`.
 For local servers that call is translated to chat completions with a JSON-schema response format, falling back to
@@ -20,8 +21,10 @@ import sys
 import types
 
 CONFIG = os.path.join(os.path.expanduser("~"), ".pulseframe", "llm.json")
-DEFAULT_URLS = {"ollama": "http://127.0.0.1:11434/v1", "lmstudio": "http://127.0.0.1:1234/v1"}
-NAMES = {"openai": "OpenAI", "ollama": "Ollama", "lmstudio": "LM Studio"}
+DEFAULT_URLS = {"ollama": "http://127.0.0.1:11434/v1", "lmstudio": "http://127.0.0.1:1234/v1", "openrouter": "https://openrouter.ai/api/v1"}
+NAMES = {"openai": "OpenAI", "openrouter": "OpenRouter", "ollama": "Ollama", "lmstudio": "LM Studio"}
+LOCAL = ("ollama", "lmstudio")        # run on this computer: free
+MODELS_CACHE = os.path.join(os.path.expanduser("~"), ".pulseframe", "openrouter_models.json")
 
 
 def config() -> dict:
@@ -38,15 +41,17 @@ def config() -> dict:
 def save(c: dict) -> dict:
     prov = c.get("provider")
     if prov not in NAMES:
-        raise SystemExit("Choose OpenAI, Ollama or LM Studio.")
+        raise SystemExit("Choose OpenAI, OpenRouter, Ollama or LM Studio.")
     url = (c.get("base_url") or DEFAULT_URLS.get(prov, "")).strip().rstrip("/")
     if prov != "openai":
         if not re.match(r"^https?://[^\s/]+(:\d+)?(/.*)?$", url):
             raise SystemExit("Enter the server address, e.g. http://127.0.0.1:11434/v1")
         if not url.endswith("/v1"):
             url += "/v1"   # both servers expose the OpenAI API under /v1
+        if prov == "openrouter" and url != DEFAULT_URLS["openrouter"] and not url.startswith("https://"):
+            raise SystemExit("OpenRouter is reached over https.")
         if not (c.get("model") or "").strip():
-            raise SystemExit("Choose which local model to use.")
+            raise SystemExit("Choose which model to use." if prov == "openrouter" else "Choose which local model to use.")
     out = {"provider": prov, "base_url": url if prov != "openai" else "", "model": (c.get("model") or "").strip(),
            "vision_model": (c.get("vision_model") or "").strip()}
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
@@ -56,7 +61,22 @@ def save(c: dict) -> dict:
 
 
 def is_local() -> bool:
-    return config()["provider"] != "openai"
+    """A model on this computer (Ollama, LM Studio): free. OpenRouter is a cloud service and is paid, though cheaper."""
+    return config()["provider"] in LOCAL
+
+
+def uses_openai() -> bool:
+    return config()["provider"] == "openai"
+
+
+def visual_ready() -> bool:
+    """Can the brain look at pictures right now (take review)? OpenAI needs its key; OpenRouter needs its key and a vision model chosen; a local brain needs a vision model chosen."""
+    cfg = config()
+    if cfg["provider"] == "openai":
+        return bool(os.environ.get("PULSEFRAME_OPENAI_KEY"))
+    if cfg["provider"] == "openrouter":
+        return bool(os.environ.get("PULSEFRAME_OPENROUTER_KEY")) and bool(cfg["vision_model"])
+    return True                       # a local brain says plainly in local_model() when no vision model is chosen
 
 
 # ---------------------------------------------------------------- client
@@ -123,21 +143,39 @@ def _json_text(s: str) -> str:
     return s[a:b + 1] if a >= 0 and b > a else s
 
 
+def _openrouter_key() -> str:
+    key = os.environ.get("PULSEFRAME_OPENROUTER_KEY")
+    if not key:
+        try:
+            import keyring
+            key = keyring.get_password("pulseframe", "openrouter")
+        except Exception:
+            key = None
+    if not key:
+        raise SystemExit("Add your OpenRouter key in Settings, or choose another AI brain.")
+    return key
+
+
 class _Local:
+    """Any chat-completions server behind the same interface: Ollama / LM Studio on this computer, or OpenRouter in the cloud."""
+
     def __init__(self, cfg: dict):
         from openai import OpenAI
         self.cfg = cfg
-        self._oa = OpenAI(base_url=cfg["base_url"], api_key=os.environ.get("PULSEFRAME_LOCAL_KEY") or "local")
+        routed = cfg["provider"] == "openrouter"
+        self._oa = OpenAI(base_url=cfg["base_url"], api_key=_openrouter_key() if routed else (os.environ.get("PULSEFRAME_LOCAL_KEY") or "local"),
+                          default_headers={"HTTP-Referer": "https://github.com/Olusegune/PulseframeCode", "X-Title": "PULSEFRAME"} if routed else None)
         self.responses = _LocalResponses(self._oa.chat)
         self.models = self._oa.models
-        self.local = True
+        self.local = cfg["provider"] in LOCAL
+        self.routed = routed
 
 
 def client():
     """The configured brain: an OpenAI client, or a local server behind the same interface."""
     cfg = config()
     if cfg["provider"] != "openai":
-        return _Local(cfg)
+        return _Local(cfg)             # OpenRouter, Ollama or LM Studio
     import keyring
     from openai import OpenAI
     key = os.environ.get("PULSEFRAME_OPENAI_KEY") or keyring.get_password("pulseframe", "openai")
@@ -147,24 +185,83 @@ def client():
 
 
 def local_model(c, vision: bool = False) -> str | None:
-    """For local brains: the configured model (vision model for review). None for OpenAI."""
-    if not getattr(c, "local", False):
+    """For a brain other than OpenAI: the configured model (vision model for review). None for OpenAI."""
+    if not hasattr(c, "cfg"):
         return None
     cfg = c.cfg
     if vision:
         if not cfg["vision_model"]:
-            raise SystemExit(f"Visual review needs a {NAMES[cfg['provider']]} model that can see images "
-                             "(e.g. llava, qwen2.5-vl, gemma3). Choose one in Settings, or use OpenAI.")
+            hint = "(for example google/gemini-2.5-flash)" if cfg["provider"] == "openrouter" else "(e.g. llava, qwen2.5-vl, gemma3)"
+            raise SystemExit(f"Visual review needs a {NAMES[cfg['provider']]} model that can see images {hint}. Choose one in Settings, or use OpenAI.")
         return cfg["vision_model"]
     return cfg["model"]
 
 
 # ---------------------------------------------------------------- settings helpers
 
+def _usd_per_mtok(v) -> float | None:
+    try:
+        f = float(v) * 1_000_000
+        return round(f, 4) if f >= 0 and f == f else None
+    except (TypeError, ValueError):
+        return None
+
+
+def openrouter_models(fetch=None) -> dict:
+    """OpenRouter's public model list with prices: {models: ids cheapest first, vision_capable, prices: {id: {in, out}} in USD per million tokens, structured: ids that can answer in JSON}.
+    Saved to ~/.pulseframe so a cost estimate can use the real price of the model chosen."""
+    import requests
+    r = (fetch or (lambda: requests.get(DEFAULT_URLS["openrouter"] + "/models", timeout=20)))()
+    r.raise_for_status()
+    rows, prices, vision, structured = [], {}, [], []
+    for m in r.json().get("data", []):
+        mid = m.get("id")
+        if not isinstance(mid, str) or not mid:
+            continue
+        pr = m.get("pricing") or {}
+        a, b = _usd_per_mtok(pr.get("prompt")), _usd_per_mtok(pr.get("completion"))
+        if a is None:
+            continue
+        prices[mid] = {"in": a, "out": b if b is not None else a}
+        rows.append((a + (b or 0), mid))
+        if "image" in ((m.get("architecture") or {}).get("input_modalities") or []):
+            vision.append(mid)
+        sp = m.get("supported_parameters") or []
+        if "structured_outputs" in sp or "response_format" in sp:
+            structured.append(mid)
+    ids = [mid for _, mid in sorted(rows)]
+    out = {"base_url": DEFAULT_URLS["openrouter"], "models": ids, "vision_capable": [x for x in ids if x in set(vision)], "structured": [x for x in ids if x in set(structured)], "prices": prices}
+    try:
+        os.makedirs(os.path.dirname(MODELS_CACHE), exist_ok=True)
+        with open(MODELS_CACHE, "w", encoding="utf-8") as f:
+            json.dump({"at": int(__import__("time").time()), "prices": prices}, f)
+    except OSError:
+        pass
+    return out
+
+
+def price_per_mtok() -> tuple[float, float] | None:
+    """(input, output) USD per million tokens of the model chosen on OpenRouter, from the last list fetched; None for any other brain or an unknown model."""
+    cfg = config()
+    if cfg["provider"] != "openrouter" or not cfg["model"]:
+        return None
+    try:
+        with open(MODELS_CACHE, encoding="utf-8") as f:
+            p = (json.load(f).get("prices") or {}).get(cfg["model"])
+    except (OSError, ValueError):
+        return None
+    return (float(p["in"]), float(p["out"])) if isinstance(p, dict) and "in" in p and "out" in p else None
+
+
 def list_models(c: dict) -> dict:
-    """Models the chosen local server has (for the Settings picker)."""
+    """Models the chosen server has (for the Settings picker): the local server's own list, or OpenRouter's public list with prices."""
     import requests
     prov = c.get("provider")
+    if prov == "openrouter":
+        try:
+            return openrouter_models()
+        except Exception as e:
+            raise SystemExit(f"Couldn't reach OpenRouter ({type(e).__name__}). Check your internet connection and try again.")
     url = (c.get("base_url") or DEFAULT_URLS.get(prov, "")).rstrip("/")
     if not url.endswith("/v1"):
         url += "/v1"
@@ -183,6 +280,8 @@ def test(c: dict) -> dict:
     """A tiny structured request through exactly the path the app uses."""
     import time
     cfg = {**config(), **{k: v for k, v in c.items() if v}}
+    if cfg["provider"] == "openrouter" and not cfg.get("base_url"):
+        cfg["base_url"] = DEFAULT_URLS["openrouter"]
     if cfg["provider"] == "openai":
         cl = client()
         model = "gpt-5"

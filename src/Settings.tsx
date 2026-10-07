@@ -7,16 +7,17 @@ import { savedScale, setScale, UI_SCALES } from "./uiScale";
 import { Check, Close } from "./icons";
 
 const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
+  { id: "kie", name: "Kie.ai", purpose: "Video, images and upscaling · the first choice: most models, lowest prices" },
   { id: "openai", name: "OpenAI", purpose: "Director Engine: treatment, shot planning and direction" },
-  { id: "fal", name: "fal.ai", purpose: "Video and image rendering" },
-  { id: "kie", name: "Kie.ai", purpose: "Video and image rendering" },
+  { id: "openrouter", name: "OpenRouter", purpose: "One key for hundreds of cheaper AI models for planning, directing and reviews (pick it under AI brain)" },
+  { id: "fal", name: "fal.ai", purpose: "Video, images and upscaling" },
   { id: "google", name: "Google Gemini", purpose: "Veo video and Nano Banana images, direct from Google" },
   { id: "elevenlabs", name: "ElevenLabs", purpose: "Voices for spoken scenes, and songs from Eleven Music" },
 ];
 
 /** Keys go straight to the Windows Credential Manager / macOS Keychain; they never touch project files. */
 export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: () => void }) {
-  const [status, setStatus] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false, elevenlabs: false });
+  const [status, setStatus] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false, elevenlabs: false, openrouter: false });
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
 
@@ -64,7 +65,7 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
           </div>
         ))}
         <InterfaceSize />
-        <BrainPanel openaiKey={status.openai} />
+        <BrainPanel openaiKey={status.openai} openrouterKey={!!status.openrouter} />
         <ComfyPanel />
         <ProviderOverview keys={status} />
         <Diagnostics keys={status} />
@@ -261,31 +262,36 @@ function Diagnostics({ keys }: { keys: KeyStatus }) {
 
 const BRAINS: { id: Brain["provider"]; name: string; url: string; blurb: string }[] = [
   { id: "openai", name: "OpenAI", url: "", blurb: "Cloud. Best plans and reviews; uses your OpenAI key and credits." },
+  { id: "openrouter", name: "OpenRouter", url: "https://openrouter.ai/api/v1", blurb: "Cloud, one key (set it in Connections above). Hundreds of models, many far cheaper than OpenAI: pick one by price. Plans and reviews are only as good as the model you choose." },
   { id: "lmstudio", name: "LM Studio", url: "http://127.0.0.1:1234/v1", blurb: "Free, on this PC. An app: download a model in its Discover tab, then turn on the local server (Developer tab)." },
   { id: "ollama", name: "Ollama", url: "http://127.0.0.1:11434/v1", blurb: "Free, on this PC. Pick and download models in the Ollama app, then leave it running." },
 ];
 
 /** Which AI plans, directs, choreographs and reviews: OpenAI, or a local model via Ollama / LM Studio. */
-function BrainPanel({ openaiKey }: { openaiKey: boolean }) {
+function BrainPanel({ openaiKey, openrouterKey }: { openaiKey: boolean; openrouterKey: boolean }) {
   const [b, setB] = useState<Brain | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [vision, setVision] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
+  const [prices, setPrices] = useState<Record<string, { in: number; out: number }>>({});
+  const [structured, setStructured] = useState<string[]>([]);
+  const [filter, setFilter] = useState("");
   useEffect(() => { api.aiBrain<Brain>("get").then(setB).catch(() => {}); }, []);
   if (!b) return null;
+  const routed = b.provider === "openrouter";
   const local = b.provider !== "openai";
   const pick = (id: Brain["provider"]) => { setB({ ...b, provider: id, base_url: BRAINS.find((x) => x.id === id)!.url, model: id === b.provider ? b.model : "", vision_model: id === b.provider ? b.vision_model : "" });
     setModels([]); setMsg(""); setErr(""); if (id === "openai") save({ ...b, provider: "openai" }); };
   const find = async () => {
     setBusy("Looking…"); setErr(""); setMsg("");
     try {
-      const r = await api.aiBrain<{ base_url: string; models: string[]; vision_capable: string[] }>("models", { provider: b.provider, base_url: b.base_url });
-      setModels(r.models); setVision(r.vision_capable);
-      if (!r.models.length) setErr("The server is running but has no models yet. Download one first.");
-      setB({ ...b, base_url: r.base_url, model: planningDefault(b.model, r.models, r.vision_capable),
-             vision_model: r.models.includes(b.vision_model) ? b.vision_model : r.vision_capable[0] ?? "" });
+      const r = await api.aiBrain<{ base_url: string; models: string[]; vision_capable: string[]; prices?: Record<string, { in: number; out: number }>; structured?: string[] }>("models", { provider: b.provider, base_url: b.base_url });
+      setModels(r.models); setVision(r.vision_capable); setPrices(r.prices ?? {}); setStructured(r.structured ?? []);
+      if (!r.models.length) setErr(routed ? "OpenRouter sent no models. Try again in a minute." : "The server is running but has no models yet. Download one first.");
+      setB({ ...b, base_url: r.base_url, model: routed ? routedDefault(b.model, r.models, r.structured ?? []) : planningDefault(b.model, r.models, r.vision_capable),
+             vision_model: r.models.includes(b.vision_model) ? b.vision_model : routed ? routedVision(r.vision_capable) : r.vision_capable[0] ?? "" });
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const save = async (next: Brain = b) => {
@@ -309,32 +315,36 @@ function BrainPanel({ openaiKey }: { openaiKey: boolean }) {
       </label>
       <div className="seg" role="radiogroup" aria-label="AI brain" style={{ marginBottom: 8 }}>
         {BRAINS.map((x) => <button key={x.id} role="radio" aria-checked={b.provider === x.id} className={b.provider === x.id ? "on" : ""} onClick={() => pick(x.id)}>
-          {x.name}{x.id === "openai" && !openaiKey && <span className="dim"> · no key</span>}</button>)}
+          {x.name}{x.id === "openai" && !openaiKey && <span className="dim"> · no key</span>}{x.id === "openrouter" && !openrouterKey && <span className="dim"> · no key</span>}</button>)}
       </div>
       <p className="dim" style={{ margin: "0 0 8px", fontSize: 12.5 }}>{BRAINS.find((x) => x.id === b.provider)!.blurb}</p>
       {local && <>
         <div className="key-row">
-          <input className="text-input" aria-label="Server address" value={b.base_url} onChange={(e) => setB({ ...b, base_url: e.target.value })} spellCheck={false} />
-          <button className="btn" onClick={find} disabled={!!busy}>{busy === "Looking…" ? busy : "Find models"}</button>
+          {routed ? <span className="dim" style={{ flex: 1, alignSelf: "center" }}>Models and prices come from openrouter.ai (public list, no key needed to look).</span>
+            : <input className="text-input" aria-label="Server address" value={b.base_url} onChange={(e) => setB({ ...b, base_url: e.target.value })} spellCheck={false} />}
+          <button className="btn" onClick={find} disabled={!!busy}>{busy === "Looking…" ? busy : routed ? "Find models and prices" : "Find models"}</button>
         </div>
+        {routed && !openrouterKey && <p className="mp-warn" role="note">Add your OpenRouter key under Connections above, then press Test.</p>}
+        {routed && models.length > 0 && <input className="text-input" aria-label="Search models" placeholder="Search models, for example gemini, deepseek, qwen" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ marginTop: 8 }} />}
         {(models.length > 0 || b.model) && <div className="brain-models">
           <label className="wiz-label" htmlFor="brain-model">Model for planning and direction</label>
           <select id="brain-model" className="text-input" value={b.model} onChange={(e) => setB({ ...b, model: e.target.value })}>
-            {[...new Set([b.model, ...models])].filter(Boolean).map((m) => <option key={m}>{m}</option>)}
+            {[...new Set([b.model, ...models])].filter(Boolean).filter((m) => m === b.model || !filter || m.toLowerCase().includes(filter.toLowerCase())).map((m) => <option key={m} value={m}>{routed ? `${m}  ·  ${priceLabel(prices[m])}${structured.length && !structured.includes(m) ? "  ·  may not return clean JSON" : ""}` : m}</option>)}
           </select>
+          {routed && prices[b.model] && <p className="dim" style={{ fontSize: 12, margin: "4px 0 0" }}>{priceLabel(prices[b.model])}. A whole project plan is roughly 20,000 tokens in and 10,000 out: about {planCost(prices[b.model])}.</p>}
           <label className="wiz-label" htmlFor="brain-vision" style={{ marginTop: 8 }}>Model for reviewing takes (must see images)</label>
           <select id="brain-vision" className="text-input" value={b.vision_model} onChange={(e) => setB({ ...b, vision_model: e.target.value })}>
             <option value="">None: skip the visual review</option>
-            {[...new Set([b.vision_model, ...vision, ...models])].filter(Boolean).map((m) => <option key={m} value={m}>{m}{vision.includes(m) ? " · sees images" : ""}</option>)}
+            {[...new Set([b.vision_model, ...vision, ...(routed ? [] : models)])].filter(Boolean).filter((m) => m === b.vision_model || !filter || m.toLowerCase().includes(filter.toLowerCase())).map((m) => <option key={m} value={m}>{m}{routed && prices[m] ? `  ·  ${priceLabel(prices[m])}` : ""}{vision.includes(m) ? " · sees images" : ""}</option>)}
           </select>
         </div>}
         <div className="wiz-row" style={{ marginTop: 8 }}>
           <button className="btn primary" onClick={() => save()} disabled={!b.model || !!busy}>Use this model</button>
           <button className="btn" onClick={test} disabled={!b.model || !!busy}>{busy === "Testing…" ? busy : "Test"}</button>
         </div>
-        <p className="dim" style={{ fontSize: 12, marginTop: 6 }}>For a 12 GB graphics card, good choices: <b>qwen2.5 14B</b> or <b>qwen3 14B</b> for planning,
+        {routed ? <p className="dim" style={{ fontSize: 12, marginTop: 6 }}>Good cheap starting points: <b>google/gemini-2.5-flash</b> (sees images too), <b>deepseek/deepseek-chat-v3.1</b> or <b>openai/gpt-4.1-mini</b> for planning. Models marked “may not return clean JSON” can fail on the Director's structured plans; the Test button tells you before you spend anything real.</p> : <p className="dim" style={{ fontSize: 12, marginTop: 6 }}>For a 12 GB graphics card, good choices: <b>qwen2.5 14B</b> or <b>qwen3 14B</b> for planning,
           <b> gemma3 12B</b> (also sees images) or <b>llava</b> for reviews. DeepSeek-R1 14B works but thinks slowly. Local models are free and private,
-          but plans are simpler than GPT-5’s; you can switch back any time.</p>
+          but plans are simpler than GPT-5’s; you can switch back any time.</p>}
       </>}
       {msg && <div className="status-ok" style={{ marginTop: 6 }}>{msg}</div>}
       {err && <div className="error-text">{err}</div>}
@@ -343,6 +353,34 @@ function BrainPanel({ openaiKey }: { openaiKey: boolean }) {
 }
 
 /** Planning model: keep a valid choice; else the best text model (vision models are usually weaker planners). */
+/** OpenRouter's price of a model as words: "$0.15 in / $0.60 out per million tokens", or "free". */
+export function priceLabel(p?: { in: number; out: number }): string {
+  if (!p) return "price unknown";
+  if (p.in === 0 && p.out === 0) return "free";
+  const f = (n: number) => `$${n < 1 ? n.toFixed(2) : n.toFixed(n < 10 ? 2 : 1)}`;
+  return `${f(p.in)} in / ${f(p.out)} out per million tokens`;
+}
+
+/** What one whole plan costs on a model, in words (20,000 tokens in, 10,000 out). */
+export function planCost(p: { in: number; out: number }): string {
+  const usd = (20_000 * p.in + 10_000 * p.out) / 1e6;
+  return usd === 0 ? "nothing" : usd < 0.01 ? "less than 1 cent" : `${Math.round(usd * 100) / 100 < 1 ? Math.round(usd * 100) + " cents" : "$" + usd.toFixed(2)}`;
+}
+
+const ROUTED_FAVOURITES = ["google/gemini-2.5-flash", "openai/gpt-4.1-mini", "deepseek/deepseek-chat-v3.1", "deepseek/deepseek-chat", "qwen/qwen3-235b-a22b", "anthropic/claude-sonnet-4"];
+
+/** The model to start with on OpenRouter: the one already chosen if it is still listed, else a well-liked cheap one that can answer in JSON, else the cheapest that can. */
+export function routedDefault(current: string, models: string[], structured: string[]): string {
+  if (current && models.includes(current)) return current;
+  const ok = structured.length ? structured : models;
+  return ROUTED_FAVOURITES.find((m) => ok.includes(m)) ?? ok[0] ?? "";
+}
+
+/** The model that looks at pictures for take review on OpenRouter: a well-liked cheap one if it sees images, else the cheapest that does. */
+export function routedVision(vision: string[]): string {
+  return ROUTED_FAVOURITES.find((m) => vision.includes(m)) ?? vision[0] ?? "";
+}
+
 export function planningDefault(current: string, models: string[], vision: string[]): string {
   if (current && models.includes(current) && !vision.includes(current)) return current;
   const text = models.filter((m) => !vision.includes(m) && !/embed|whisper|tts|rerank/i.test(m));

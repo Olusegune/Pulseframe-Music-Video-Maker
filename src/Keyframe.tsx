@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type Job, type KeyStatus, type Manifest, type Shot } from "./api";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
+import { openUpscale } from "./UpscaleSheet";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, PROVIDER_NAME } from "./Render";
 import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
 import { FormatRow } from "./FormatRow";
@@ -95,6 +96,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
           <div className="kf-hero-actions">
             <span className="dim num kf-meta">{shownJob!.model.split("/").slice(-2).join("/")}</span>
             {inUse && <button className="link" onClick={() => approve(null)}>Stop using this keyframe</button>}
+            {inUse && <button className="link" onClick={() => openUpscale({ kind: "keyframe", shot: shot.id })} title="Make this keyframe sharper and larger (Topaz, Recraft…)">Upscale…</button>}
           </div>
         </div>
       ) : stills.length ? (
@@ -131,7 +133,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
                   <i className={`key-dot ${keys[p] ? "on" : ""}`} title={keys[p] ? "Key added" : "No key yet"} />{PROVIDER_NAME[p]}</button>
               ))}
             </div>
-            <ModelPicker catalog={catalog} value={model} onChange={(m) => { setModel(m); setPins({}); }} label="Image model" />
+            <ModelPicker catalog={catalog} value={model} onChange={(m) => { setModel(m); setPins({}); }} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
             <div className="hint-row">{catalog.length ? `${catalog.length} image models` : "Loading models…"}</div>
           </>
         ) : (

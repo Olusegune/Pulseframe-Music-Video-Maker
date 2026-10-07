@@ -84,7 +84,7 @@ export function RefGenSheet({ dir, onClose, onChanged }: { dir: string; onClose:
                 <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_IMAGE_MODEL[p]); }}>
                   {label}{keys && !keys[p as keyof KeyStatus] && <span className="dim"> · no key</span>}</button>))}
             </div>
-            <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" />
+            <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
             {est?.uses && est.uses.length > 1 && <p className="dim">Props and places have no picture to edit, so they use the text-to-image version:
               {" "}{est.uses.map((u) => `${u.count} on ${u.title}`).join(", ")}.</p>}
             <div className="lib-group">

@@ -1,3 +1,4 @@
+import { Badge, directionGlyph } from "./glyphs";
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "./api";
 import * as I from "./icons";
@@ -65,7 +66,7 @@ export function DirectionLibrarySheet({ dir, onClose, onApplied }: { dir: string
         <div className="dl-body">
           <div className="dl-grid">{shown.map((x) => (
             <button key={x.id} className={`dl-card ${sel === x.id ? "on" : ""}`} onClick={() => { setSel(x.id); setMaking(false); }}>
-              <div className="dl-card-head"><b>{x.name}</b>{current === x.id && <span className="chip ready">In use</span>}</div>
+              <div className="dl-card-head"><Badge icon={directionGlyph(x.name, x.origin, x.summary)} /><b>{x.name}</b>{current === x.id && <span className="chip ready">In use</span>}</div>
               <span className="dl-origin">{x.origin}</span>
               <span className="dl-sum">{x.summary}</span>
               <span className="dl-pal">{x.palette.slice(0, 4).map((c) => <i key={c}>{c}</i>)}</span>

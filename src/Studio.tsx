@@ -26,6 +26,7 @@ import { InsertFrameSheet } from "./InsertFrame";
 import { LayersPanel } from "./Layers";
 import { LayerStrip } from "./LayerStrip";
 import { LayerLanes, LANE_H } from "./LayerLanes";
+import { UpscaleSheet, type UpscaleRequest } from "./UpscaleSheet";
 import { TransitionHandles } from "./TransitionHandles";
 import { snapPoints } from "./laneMath";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -111,6 +112,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [supOpen, setSupOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
   const [frameOpen, setFrameOpen] = useState(false);
+  const [upscaling, setUpscaling] = useState<UpscaleRequest | null>(null);
+  useEffect(() => { const on = (e: Event) => setUpscaling((e as CustomEvent<UpscaleRequest>).detail); window.addEventListener("pf-open-upscale", on); return () => window.removeEventListener("pf-open-upscale", on); }, []);
   const barRef = useRef<HTMLElement | null>(null);
   const narrowWindow = useNarrow(1320);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -575,7 +578,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {cmdResult && <CommandToast result={cmdResult} onDismiss={() => setCmdResult(null)}
                                   onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onUndo={async () => { try { await api.undoCommand(project.dir, cmdResult.id!); setCmdResult(null); onReload(); } catch (e) { setError(errorText(e)); } }} />}
-      {reviewing && <ReviewSheet dir={project.dir} shots={shots} latest={takes} keys={keys} onJobs={mergeJobs}
+      {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); window.dispatchEvent(new Event("pf-media-changed")); }} />}
+      {reviewing && <ReviewSheet dir={project.dir} shots={shots} latest={takes} jobs={jobs} keys={keys} onJobs={mergeJobs}
                                  onOpen={(id) => { setReviewing(false); setViewing(id); }}
                                  onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                  onClose={() => setReviewing(false)} />}

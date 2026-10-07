@@ -101,6 +101,12 @@ def openai_error(e: Exception) -> str:
         return ("Your OpenAI account is out of credits. Add credits at platform.openai.com → Settings → Billing, "
                 "then try again (the key itself is fine).")
     if "invalid_api_key" in low or "incorrect api key" in low or "authenticationerror" in low:
+        try:
+            from .llm import config
+            if config()["provider"] == "openrouter":
+                return "OpenRouter rejected the key. Check it in Settings."
+        except Exception:
+            pass
         return "OpenAI rejected the key. Check it in Settings."
     if ("connection" in low or "refused" in low or "connecterror" in low) and _is_local():
         from .llm import NAMES, config

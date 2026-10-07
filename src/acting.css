@@ -80,3 +80,28 @@
 .ls-sing { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; }
 .ls-sing .dim { flex-basis: 100%; }
 .btn.ls-opt[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: var(--gold-wash, rgba(232, 180, 92, .14)); }
+
+/* model picker: recommended, new, text only, clean text */
+.mp-new { color: var(--gold); font-weight: 700; font-size: 10px; letter-spacing: .06em; }
+.mp-warn { margin: 6px 0; padding: 6px 10px; font-size: 12px; color: var(--warning); border: 1px solid rgba(230, 183, 90, .35); background: rgba(230, 183, 90, .07); }
+.mp-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0; font-size: 12px; }
+.mp-check { display: inline-flex; align-items: center; gap: 6px; color: var(--mist); }
+
+/* upscale */
+.up-sheet { max-width: 640px; }
+.up-choices { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.up-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.up-tool { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 9px 11px; border: 1px solid var(--line); background: rgba(244, 247, 250, .03); color: var(--mist); cursor: pointer; }
+.up-tool b { color: var(--frost); font-size: 13px; }
+.up-tool span { font-size: 11.5px; color: var(--smoke); line-height: 1.35; }
+.up-tool.on { border-color: var(--gold); background: var(--gold-wash, rgba(232, 180, 92, .12)); }
+.up-tool:disabled { opacity: .45; cursor: not-allowed; }
+.up-factors { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+
+/* a small square badge holding a picture, at the head of a card */
+.glyph-badge { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; margin-right: 8px; background: var(--gold-wash, rgba(232, 180, 92, .14)); color: var(--gold); border: 1px solid rgba(232, 180, 92, .35); }
+.dl-card-head { display: flex; align-items: center; }
+.look-card .ln { display: flex; align-items: center; }
+.look-card .ln .glyph-badge { width: 24px; height: 24px; }
+.dir-level { display: inline-flex; align-items: center; }
+.dir-level .glyph-badge { width: 24px; height: 24px; }

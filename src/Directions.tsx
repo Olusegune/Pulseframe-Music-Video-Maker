@@ -1,3 +1,4 @@
+import { Badge, directionGlyph } from "./glyphs";
 import { useEffect, useState } from "react";
 import { api, errorText, type Concept, type EngineEvent, type LoadedProject } from "./api";
 import { lookName, useStyles } from "./Looks";
@@ -69,7 +70,7 @@ export function CreativeDirections({ project, onPlanned, onSettings }: {
             {concepts.map((c, i) => (
               <button key={i} role="radio" aria-checked={pick === i} className={`dir-card ${pick === i ? "on" : ""}`}
                       onClick={() => setPick(i)} disabled={!!busy}>
-                <span className="dir-level">{LEVEL[c.narrative_level] ?? c.narrative_level}</span>
+                <span className="dir-level"><Badge icon={directionGlyph(c.title, c.mood, c.environment, c.premise)} size={16} />{LEVEL[c.narrative_level] ?? c.narrative_level}</span>
                 <span className="dir-title">{c.title}</span>
                 <span className="dir-premise">{c.premise}</span>
                 <span className="dir-hero">“{c.hero_frame}”</span>

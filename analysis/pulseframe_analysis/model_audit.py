@@ -9,12 +9,16 @@ prop as references, with and without an end frame) and checks it against what th
   - a picture field that means FIRST/LAST FRAME is never given a character sheet
   - values are among the allowed choices
 
-  python -m pulseframe_analysis.model_audit [kie|fal] [--limit N]      (reads the providers' public schemas; sends no render)
+  python -m pulseframe_analysis.model_audit [kie|fal] [--kind video|image] [--limit N]      (reads the providers' public schemas; sends no render)
+
+For picture models (keyframes) it checks the same things, and also whether the model can SEE the character sheet and the set: a text-to-image model cannot, so it can only describe the
+people and the style in words, which is where drift to a different look and a different face comes from. Those models are listed as "blind" rather than as problems.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 
 from . import render as R
@@ -74,7 +78,47 @@ def audit_one(man: dict, with_end: bool = False) -> list[str]:
     return problems
 
 
-def run(provider: str, limit: int | None = None) -> dict:
+STYLE_PROJECT = {**PROJECT, "look": {"style": "feature-3d"}}
+STYLE_PLAN = {**PLAN, "meta": {"TITLE": "Audit", "VISUAL STYLE": "Cinematic contemporary realism with film grain."}}
+
+
+def audit_image(man: dict) -> tuple[list[str], bool]:
+    """(problems, blind) for one picture model: the request PULSEFRAME would send for a keyframe, with the cast sheet and a place as references, in a stylised look."""
+    if (man.get("caps") or {}).get("kind") == "video" or (man.get("caps") or {}).get("kind") == "lipsync":
+        return [], False
+    refs = [{"label": "Beatrice's character sheet", "url": "https://x/char_sheet.png"}, {"label": "the family home", "url": "https://x/home.png"}]
+    try:
+        payload = R.compile_request(SHOT, None, STYLE_PLAN, STYLE_PROJECT, man, refs)
+        payload = R.fill_required(man, payload, refs)
+    except SystemExit as e:
+        return [f"could not build a request: {e}"], False
+    except Exception as e:
+        return [f"crashed building a request: {type(e).__name__}: {e}"], False
+    problems = list(R.validate_request(man, payload))
+    names = {f["name"] for f in man["inputs"]}
+    for k in payload:
+        if k not in names:
+            problems.append(f"sends “{k}”, which is not one of the model's inputs")
+        if k != k.strip():
+            problems.append(f"input name “{k}” has stray spaces")
+    roles = man.get("roles") or {}
+    p = str(payload.get(roles.get("prompt", "prompt")) or "")
+    lim = next((f.get("max_length") for f in man["inputs"] if f["name"] == roles.get("prompt", "prompt")), None) or R.known_prompt_limit(man.get("model", ""))
+    if lim and len(p.encode("utf-8")) > lim:
+        problems.append(f"prompt is {len(p.encode('utf-8'))} bytes; the model allows {lim}")
+    if not p:
+        problems.append("no prompt was sent")
+    if "Style lock" not in p:
+        problems.append("the style lock was cut from the prompt (a short prompt limit): the look can drift")
+    if re.search(r"\bfilm grain\b|\bcinematic realism\b", p, re.I):
+        problems.append("a request for realism reached a stylised prompt")
+    blind = not any(k in roles for k in ("ref_images", "first_frame"))
+    return problems, blind
+
+
+def run(provider: str, limit: int | None = None, kind: str = "video") -> dict:
+    if kind == "image":
+        return run_images(provider, limit)
     models = [m for m in R.catalog(provider, "video")]
     if limit:
         models = models[:limit]
@@ -94,12 +138,37 @@ def run(provider: str, limit: int | None = None) -> dict:
     return report
 
 
+def run_images(provider: str, limit: int | None = None) -> dict:
+    models = [m for m in R.catalog(provider, "image")]
+    if limit:
+        models = models[:limit]
+    report = {"provider": provider, "kind": "image", "checked": 0, "ok": 0, "problems": {}, "unreadable": {}, "blind": []}
+    for m in models:
+        try:
+            man = R.manifest(provider, m["model"])
+        except (SystemExit, Exception) as e:
+            report["unreadable"][m["model"]] = str(e)[:160]
+            continue
+        if (man.get("caps") or {}).get("kind") != "image":
+            continue                                        # a tool in the picture list (upscale, background removal, layers) rather than a generator
+        report["checked"] += 1
+        found, blind = audit_image(man)
+        if blind:
+            report["blind"].append(m["model"])
+        if found:
+            report["problems"][m["model"]] = found
+        else:
+            report["ok"] += 1
+    return report
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-model-audit")
     ap.add_argument("provider", nargs="?", default="kie", choices=["kie", "fal"])
+    ap.add_argument("--kind", default="video", choices=["video", "image"])
     ap.add_argument("--limit", type=int)
     a = ap.parse_args(argv)
-    r = run(a.provider, a.limit)
+    r = run(a.provider, a.limit, a.kind)
     print(json.dumps(r, indent=1, ensure_ascii=False))
     return 0 if not r["problems"] else 1
 

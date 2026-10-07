@@ -24,9 +24,28 @@ const FIX_TARGETS: { id: string; label: string; provider?: string; model?: strin
 
 type Filter = "major" | "minor" | "all";
 
+/**
+ * The take a fix must re-render. A flagged take is often a lip-synced version (kind "lipsync", made by a lip-sync model that can only re-time a mouth on a video that exists), and the faults the
+ * reviewer found (framing, wardrobe, action, setting) belong to the video under it. So "same model" means the model that drew the video, found by following source_job; a lip-sync model is never
+ * asked to draw a shot. Falls back to the shot's newest finished video take.
+ */
+export function videoBehind(job: Job, jobs: Job[]): Job {
+  let cur = job;
+  for (let i = 0; i < 6 && cur.kind === "lipsync" && cur.source_job; i++) {
+    const next = jobs.find((x) => x.id === cur.source_job);
+    if (!next) break;
+    cur = next;
+  }
+  if (cur.kind === "lipsync" || cur.kind === "image") {
+    const same = jobs.filter((x) => x.shot_id === job.shot_id && x.plan === job.plan && x.state === "ready" && (x.kind ?? "video") === "video" && x.output).sort((a, b) => b.created - a.created)[0];
+    if (same) return same;
+  }
+  return cur;
+}
+
 /** PRD §27: only useful feedback, one action per problem. Every take is visible before you decide. */
-export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClose, onOpen }: {
-  dir: string; shots: Shot[]; latest: Map<string, Job>; keys: KeyStatus;
+export function ReviewSheet({ dir, shots, latest, jobs = [], keys, onSelect, onJobs, onClose, onOpen }: {
+  dir: string; shots: Shot[]; latest: Map<string, Job>; jobs?: Job[]; keys: KeyStatus;
   onSelect: (id: string) => void; onJobs: (j: Job[]) => void; onClose: () => void; onOpen?: (id: string) => void;
 }) {
   const [confirm, setConfirm] = useState<string[] | null>(null);
@@ -49,22 +68,31 @@ export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClos
   useEffect(() => { if (outputs.length) api.thumbs(dir, outputs).then(setThumbs).catch(() => {}); }, [dir, outputs]);
 
   const [localEyes, setLocalEyes] = useState(false);
-  useEffect(() => { api.aiBrain("get").then((b) => setLocalEyes(b.provider !== "openai" && !!b.vision_model)).catch(() => {}); }, []);
+  useEffect(() => { api.aiBrain("get").then((b) => setLocalEyes(b.provider !== "openai" && !!b.vision_model && (b.provider !== "openrouter" || !!keys.openrouter))).catch(() => {}); }, [keys.openrouter]);
   const visualOff = !keys.openai && !localEyes;
   const tgt = FIX_TARGETS.find((t) => t.id === target)!;
-  const tgtProvider = (id: string) => tgt.provider ?? latest.get(id)?.provider ?? "fal";
-  const tgtModel = (id: string) => tgt.model ?? latest.get(id)?.model ?? null;
+  const base = (id: string) => videoBehind(latest.get(id)!, jobs);
+  const tgtProvider = (id: string) => tgt.provider ?? base(id).provider ?? "fal";
+  const tgtModel = (id: string) => tgt.model ?? base(id).model ?? null;
+  const canFix = (id: string) => (tgt.model ? true : (base(id).kind ?? "video") === "video");
+  const [queued, setQueued] = useState("");
   const tgtBlocked = tgt.provider && !keys[tgt.provider as keyof KeyStatus];
 
   const fix = async (ids: string[]) => {
-    setConfirm(null); setError("");
+    setConfirm(null); setError(""); setQueued("");
     try {
+      const made: Job[] = [];
       for (const id of ids) {
         const j = latest.get(id)!;
-        // The reviewer's corrections travel with the re-render; same-model fixes keep the take's pinned settings.
-        onJobs(await api.queueRender(dir, [id], tgtProvider(id), tgtModel(id), target === "same" ? j.overrides ?? {} : {}, j.review?.fixes ?? []));
+        const from = base(id);
+        // The reviewer's corrections travel with the re-render; same-model fixes keep the pinned settings of the video that was drawn.
+        made.push(...await api.queueRender(dir, [id], tgtProvider(id), tgtModel(id), target === "same" ? from.overrides ?? {} : {}, j.review?.fixes ?? []));
       }
+      onJobs(made);
       setPicked(new Set());
+      setQueued(made.length
+        ? `Queued ${made.length} re-render${made.length === 1 ? "" : "s"} with the reviewer's corrections. They show up as new versions when they finish; the current takes stay until you choose.`
+        : "Nothing was queued: those shots are already being rendered, are locked, or have no description yet.");
     } catch (e) { setError(errorText(e)); }
   };
   const accept = async (ids: string[]) => {
@@ -139,7 +167,8 @@ export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClos
             })}
           </div>
         </>}
-        {error && <div className="error-text">{error}</div>}
+        {error && <div className="error-text" role="alert">{error}</div>}
+        {queued && <div className="note ok" role="status"><I.Check size={14} /> {queued}</div>}
         <div className="rv-foot">
           {flagged.length > 0 && <>
             <label className="rv-target"><span className="dim">Fix with</span>
@@ -149,7 +178,7 @@ export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClos
               </select></label>
             <div style={{ flex: 1 }} />
             <button className="btn ghost" disabled={!shown.length} onClick={() => accept(actOn)}>Keep {sel.length ? sel.length : "all"}</button>
-            <button className="btn primary" disabled={!shown.length || !!tgtBlocked} onClick={() => setConfirm(actOn)}>
+            <button className="btn primary" disabled={!shown.length || !!tgtBlocked || !actOn.every(canFix)} onClick={() => setConfirm(actOn)}>
               Fix {sel.length ? `${sel.length} selected` : `all ${shown.length}`}</button>
           </>}
           {!flagged.length && <><div style={{ flex: 1 }} /><button className="btn" onClick={onClose}>Close</button></>}
@@ -158,7 +187,7 @@ export function ReviewSheet({ dir, shots, latest, keys, onSelect, onJobs, onClos
           {filter !== "major" && minor.length > 0 && " Minor flags are usually fine to keep."}</p>
 
         {confirm && <ConfirmRender count={confirm.length} seconds={0} provider={tgtProvider(confirm[0])}
-                                   model={target === "same" ? "same model as the flagged take, with the reviewer's corrections" : `${tgt.label}, with the reviewer's corrections`}
+                                   model={target === "same" ? `${base(confirm[0]).model.split("/").slice(-2).join("/")} (the model that drew the flagged video), with the reviewer's corrections` : `${tgt.label}, with the reviewer's corrections`}
                                    onCancel={() => setConfirm(null)} onConfirm={() => fix(confirm)}
                                    dir={dir} shots={confirm} modelId={tgtModel(confirm[0])} />}
       </div>

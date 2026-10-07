@@ -1,8 +1,9 @@
+import { DancingFamily } from "./DancingFamily";
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type ProjectSummary } from "./api";
-import { Gear, Mark, Note, Sparkle } from "./icons";
+import { Gear, Mark, Sparkle } from "./icons";
 import * as I from "./icons";
 import { Cta } from "./Dock";
 import { ProducerImport, isProducerPackage } from "./ProducerImport";
@@ -65,7 +66,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
       <div className="home-hero">
         <h1>DIRECT MUSIC<br />INTO MOTION</h1>
         <div className={`dropcard ${over ? "over" : ""}`}>
-          <div className="note-icon"><Note size={34} /></div>
+          <DancingFamily />
           <div className="big">Drop a song here</div>
           <div className="home-cta-row">
             <Cta icon={<Sparkle size={18} />} onClick={onProduce} title="The Producer plans the cast, outfits, props, places, movement and every shot from your song">Create from song</Cta>

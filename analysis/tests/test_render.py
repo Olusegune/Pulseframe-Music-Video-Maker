@@ -200,7 +200,7 @@ def test_provider_failure_is_classified(project, fake):
 
 
 def test_request_problems_block_before_billing(project, fake, monkeypatch):
-    m = man(field("prompt", required=True), field("video_url", required=True))
+    m = man(field("prompt", required=True), field("mask_image_url", required=True))
     monkeypatch.setattr(R, "manifest", lambda provider, model, refresh=False: m)
     R.enqueue(project, ["S01-01"], "fal", "test/model", {})
     R.run(project, poll_every=0)

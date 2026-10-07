@@ -89,7 +89,7 @@ ROLE_NAMES = {
     "prompt": ["prompt"],
     "negative_prompt": ["negative_prompt"],
     "ref_images": ["image_urls", "reference_image_urls", "reference_images", "reference_image", "ref_image_urls",
-                   "input_image_urls", "input_urls"],
+                   "input_image_urls", "input_urls", "image_input"],
     "ref_videos": ["video_urls", "reference_video_urls", "reference_videos"],
     "ref_audio": ["audio_urls", "reference_audio_urls"],
     "first_frame": ["image_url", "first_frame_url", "start_image_url", "first_image_url", "first_frame_image", "input_image"],
@@ -247,6 +247,12 @@ def _kie_index() -> list[dict]:
     return out
 
 
+def yaml_blocks(md: str) -> list[str]:
+    """The ```yaml blocks of a Kie doc page. A block ends at a fence that starts a line: a model's description can hold its own code fences, indented inside the YAML text (Kling 3.0's
+    does), and stopping at the first ``` anywhere cut the spec short so the model looked unreadable."""
+    return re.findall(r"^```ya?ml[ \t]*\r?\n(.*?)^```", md, re.S | re.M)
+
+
 def kie_manifest(model: str, doc: str | None = None) -> dict:
     import yaml
     if not doc:
@@ -259,7 +265,7 @@ def kie_manifest(model: str, doc: str | None = None) -> dict:
         if not doc:
             raise SystemExit(f"Kie model not found: {model}")
     md = http_get(doc).text
-    blocks = re.findall(r"```ya?ml\n(.*?)```", md, re.S)
+    blocks = yaml_blocks(md)
     body = None
     for blk in blocks:
         try:
@@ -470,21 +476,27 @@ FAL_CATEGORIES = {"video": ("image-to-video", "text-to-video", "video-to-video")
                   "lipsync": ("video-to-video", "audio-to-video")}
 
 
-def catalog(provider: str, kind: str = "video") -> list[dict]:
-    """Models a user can pick in Director Mode (kind: video | image | lipsync). Cached for a day."""
+def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[dict]:
+    """Models a user can pick in Director Mode (kind: video | image | lipsync | upscale). Cached for a day (`refresh` asks the provider again, to see models added today).
+    Each entry also says whether the model can see your pictures, is good at text, is recommended or new (modelinfo.py)."""
+    from . import modelinfo
     if provider == "comfyui":
         return _catalog(provider, kind)
     os.makedirs(CACHE_DIR, exist_ok=True)
     path = os.path.join(CACHE_DIR, f"catalog__{provider}__{kind}.json")
-    if os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
+    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
         with open(path, encoding="utf-8") as f:
             cached = json.load(f)
-        return [m for m in cached if kie_makes_video(m["model"])] if (provider, kind) == ("kie", "video") else cached     # an older saved list may still hold tools
+        if (provider, kind) == ("kie", "video"):
+            cached = [m for m in cached if kie_makes_video(m["model"])]      # an older saved list may still hold tools
+        if (provider, kind) == ("kie", "image"):
+            cached = [m for m in cached if not modelinfo.is_image_tool(m["model"])]
+        return modelinfo.decorate(cached, provider, kind, CACHE_DIR)
     out = _catalog(provider, kind)
     if out:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(out, f)
-    return out
+    return modelinfo.decorate(out, provider, kind, CACHE_DIR)
 
 
 def _catalog(provider: str, kind: str = "video") -> list[dict]:
@@ -518,9 +530,13 @@ def _catalog(provider: str, kind: str = "video") -> list[dict]:
         if kind == "lipsync":
             out = [m for m in out if re.search(r"lip.?sync|sync-|talking|avatar", m["model"] + m["title"], re.I)]
         return out
+    from . import modelinfo
+    if kind == "upscale":      # Topaz, Recraft and Grok upscalers: tools that take a picture or a video you have and give it back sharper and larger
+        return [{"provider": "kie", "model": _slug_from_doc(e["doc"]), "category": "video-upscale" if e["kind"] == "video" else "image-upscale",
+                 "title": f"{e['family']} · {e['title']}", "doc": e["doc"]} for e in _kie_index() if modelinfo.is_upscaler(_slug_from_doc(e["doc"]))]
     return [{"provider": "kie", "model": _slug_from_doc(e["doc"]), "category": e["kind"], "title": f"{e['family']} · {e['title']}",
              "doc": e["doc"]} for e in _kie_index()
-            if (e["kind"] == kind and (kind != "video" or kie_makes_video(_slug_from_doc(e["doc"]))))
+            if (e["kind"] == kind and (kind != "video" or kie_makes_video(_slug_from_doc(e["doc"]))) and (kind != "image" or not modelinfo.is_image_tool(_slug_from_doc(e["doc"]))))
             or (kind == "lipsync" and re.search(r"lip.?sync|avatar|infinitalk", e["doc"] + e["title"], re.I))]
 
 
@@ -813,11 +829,12 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     """
     roles, fields = man["roles"], {f["name"]: f for f in man["inputs"]}
     payload: dict = {}
-    style = plan.get("meta", {}).get("VISUAL STYLE", "")
     look = resolve_look(project)  # the same look wording goes into every shot of the project
+    from . import styleguard as SG   # a stylised look is kept: words that ask for a photograph, from elsewhere in the prompt, are reworded (see styleguard.py)
+    style = SG.sanitize(plan.get("meta", {}).get("VISUAL STYLE", ""), project, look["id"])
     blocks: list[tuple[int, str]] = []  # (priority, text); lowest priority is dropped first if too long
 
-    body = shot.get("visual_prompt") or " ".join(shot.get("beats", [])) or shot.get("description", "")
+    body = SG.sanitize(shot.get("visual_prompt") or " ".join(shot.get("beats", [])) or shot.get("description", ""), project, look["id"])
     if "duration" not in roles:  # an image model: this is the shot's first frame
         # Image models weight the opening words most, so the look leads.
         lead = look["prompt"].split(":")[0].rstrip(".")
@@ -877,9 +894,12 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if shot.get("wardrobe"):
         blocks.append((6, f"Wardrobe: {shot['wardrobe'].rstrip('.')}."))
     blocks.append((9, f"Look: {look['prompt']}"))
+    style_lock = SG.lock(project, look)
+    if style_lock:
+        blocks.append((SG.LOCK_PRIORITY, style_lock))         # dropped last of all, however long the prompt gets
     bib = project.get("bible") or {}   # Production Bible: the same world rules in every shot
     for key, weight, label in (("world", 6, "World"), ("rules", 8, "Always"), ("palette", 5, "Palette"), ("avoid", 8, "Never show")):
-        v = for_this_shot(bible_text(bib.get(key)), shot, plan, project)
+        v = SG.sanitize(for_this_shot(bible_text(bib.get(key)), shot, plan, project), project, look["id"])
         if v:
             blocks.append((weight, f"{label}: {v.rstrip('.')}."))
     if style:
@@ -923,7 +943,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((10, f"Spoken dialogue, said aloud with the lips matching the words exactly: {said}.{turns} "
                            "A natural, restrained delivery. Only these words are spoken; nothing is sung, there is no background music, "
                            "and no subtitles, captions or written words appear."))
-    if look["avoid"] and "negative_prompt" not in roles:
+    if look["avoid"] and "negative_prompt" not in roles and not style_lock:      # a style lock already says it, and is never dropped
         blocks.append((4, f"Avoid: {look['avoid']}."))
     if fix_notes:
         blocks.append((10, "Corrections from review: " + " ".join(n.rstrip(".") + "." for n in fix_notes)))
@@ -1795,6 +1815,10 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
         if not src:
             raise SystemExit("Choose a finished take to lip-sync.")
     man = manifest(provider, model)
+    if kind in ("video", "image") and (man.get("caps") or {}).get("kind") == "lipsync":
+        # a lip-sync model asked to draw a shot: it would be queued, fail, and look like nothing happened. (Only lip-sync models are recognised for certain: a video model with no
+        # duration setting looks like a picture model, so that distinction is not enforced here.)
+        raise SystemExit(f"{man.get('title') or model} makes a lip-synced version of a take that already exists, so it can't {'render a shot as video' if kind == 'video' else 'make a keyframe'}. Choose {'a video' if kind == 'video' else 'an image'} model.")
     from .routing import guard   # Local First refuses paid cloud work; a project budget refuses a batch that won't fit
     guard(d, shot_ids, provider, man["model"], kind)
     store = Store(d)
@@ -2653,7 +2677,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="pulseframe-render")
     sub = p.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("catalog"); c.add_argument("--provider", required=True); c.add_argument("--kind", default="video")
+    c = sub.add_parser("catalog"); c.add_argument("--provider", required=True); c.add_argument("--kind", default="video"); c.add_argument("--refresh", action="store_true")
     m = sub.add_parser("manifest"); m.add_argument("--provider", required=True); m.add_argument("--model", required=True)
     m.add_argument("--refresh", action="store_true")
     for name in ("preview", "enqueue"):
@@ -2670,7 +2694,7 @@ def main(argv: list[str]) -> int:
     a = p.parse_args(argv)
     try:
         if a.cmd == "catalog":
-            emit(event="result", data=catalog(a.provider, a.kind))
+            emit(event="result", data=catalog(a.provider, a.kind, a.refresh))
         elif a.cmd == "manifest":
             emit(event="result", data=manifest(a.provider, a.model, a.refresh))
         elif a.cmd == "preview":

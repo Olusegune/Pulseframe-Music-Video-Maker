@@ -326,12 +326,15 @@ def _client():
 
 
 def _estimate(prompt_chars: int, calls: int, out_tokens: int) -> dict:
-    from .llm import is_local
+    from .llm import is_local, price_per_mtok
     if is_local():
         return {"calls": calls, "usd": 0.0, "local": True, "note": "Your local model does the writing: free."}
     tok_in = prompt_chars / 4 + 350
-    usd = calls * (tok_in * IN_USD_PER_MTOK + out_tokens * OUT_USD_PER_MTOK) / 1e6
-    return {"calls": calls, "usd": round(usd, 3), "local": False, "note": "A rough estimate from the size of the request; your provider's own price applies."}
+    price = price_per_mtok()                                  # OpenRouter: the real price of the model chosen
+    pin, pout = price if price else (IN_USD_PER_MTOK, OUT_USD_PER_MTOK)
+    usd = calls * (tok_in * pin + out_tokens * pout) / 1e6
+    note = "From OpenRouter's price for the model you chose and the size of the request." if price else "A rough estimate from the size of the request; your provider's own price applies."
+    return {"calls": calls, "usd": round(usd, 4), "local": False, "note": note}
 
 
 BEATS_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["beats"], "properties": {"beats": {"type": "array", "items": {

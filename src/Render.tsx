@@ -186,7 +186,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
             </div>
             <label className="mini-label" htmlFor="model">Model</label>
             <ModelPicker id="model" catalog={catalog} value={model} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
-                         onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }} />
+                         onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }}  onRefresh={async () => setCatalog(await api.renderCatalog(provider, "video", true))} />
             <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
               : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
           </>

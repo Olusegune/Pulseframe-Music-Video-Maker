@@ -132,8 +132,8 @@ def _image(path: str, max_w: int = 1024) -> str:
 
 
 def visual(d: str, project: dict, shot: dict, take: str, need: float) -> dict | None:
-    from .llm import client as brain, is_local
-    if not is_local() and not os.environ.get("PULSEFRAME_OPENAI_KEY"):
+    from .llm import client as brain, visual_ready
+    if not visual_ready():
         return None
     from .director import DEFAULT_MODEL, resolve_model
     from .render import resolve_look

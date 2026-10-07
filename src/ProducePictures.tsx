@@ -131,7 +131,7 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
               <button key={p} className={provider === p ? "on" : ""} onClick={() => set({ provider: p, model: AUTO_IMAGE_MODEL[p] ?? "" })}>{label}{p !== "comfyui" && keys && !keys[p as keyof KeyStatus] && <span className="dim"> · no key</span>}</button>))}
           </div>
         </div>
-        <div className="pic-bar-col grow"><span className="pr-label">Model</span><ModelPicker catalog={catalog} value={model} onChange={(m) => set({ model: m })} label="Image model" /></div>
+        <div className="pic-bar-col grow"><span className="pr-label">Model</span><ModelPicker catalog={catalog} value={model} onChange={(m) => set({ model: m })} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} /></div>
         <div className="pic-bar-col">
           <span className="pr-label">Quality</span>
           <div className="seg" role="group" aria-label="Quality">

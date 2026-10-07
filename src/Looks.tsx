@@ -1,3 +1,4 @@
+import { Badge, lookGlyph } from "./glyphs";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Look, type Style } from "./api";
 import * as I from "./icons";
@@ -61,7 +62,7 @@ export function LookPicker({ value, director, onCancel, onSave }: {
               <div className="look-grid" role="radiogroup" aria-label={g}>
                 {list.map((s) => (
                   <button key={s.id} role="radio" aria-checked={sel === s.id} className={`look-card ${sel === s.id ? "on" : ""}`} onClick={() => pick(s.id)}>
-                    <span className="ln">{s.name}</span>
+                    <span className="ln"><Badge icon={lookGlyph(s.id, s.name)} size={16} />{s.name}</span>
                     <span className="ld">{s.description}</span>
                     {s.fit && <span className="lf">{s.fit}</span>}
                   </button>

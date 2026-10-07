@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use tauri::{AppHandle, Emitter, Manager};
 
 const KEY_SERVICE: &str = "pulseframe";
-const PROVIDERS: [&str; 5] = ["openai", "fal", "kie", "google", "elevenlabs"];
+const PROVIDERS: [&str; 6] = ["openai", "fal", "kie", "google", "elevenlabs", "openrouter"];
 
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
@@ -176,15 +176,18 @@ fn slug(title: &str) -> String {
 // ---------- splash ----------
 
 static LAUNCHED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-const SPLASH_MIN: std::time::Duration = std::time::Duration::from_millis(1200);
+/// How long the splash stays: long enough to read (it used to be 1.2 s, which was gone before anyone saw it). The person can close it sooner with the X, or open the guide from it.
+const SPLASH_MIN: std::time::Duration = std::time::Duration::from_millis(4500);
+static SPLASH_SKIP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static OPEN_GUIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Called by the UI after its first paint: keep the splash for a short minimum so it never
-/// flickers, then close it and reveal the fully drawn main window.
+/// Called by the UI after its first paint: keep the splash for its minimum (or until the person closes it), then close it and reveal the fully drawn main window.
 #[tauri::command]
 async fn app_ready(app: AppHandle) {
+    use std::sync::atomic::Ordering;
     let started = *LAUNCHED.get_or_init(std::time::Instant::now);
-    if let Some(rest) = SPLASH_MIN.checked_sub(started.elapsed()) {
-        tokio_sleep(rest).await;
+    while started.elapsed() < SPLASH_MIN && !SPLASH_SKIP.load(Ordering::Relaxed) {
+        tokio_sleep(std::time::Duration::from_millis(80)).await;
     }
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.show();
@@ -192,6 +195,29 @@ async fn app_ready(app: AppHandle) {
     }
     if let Some(splash) = app.get_webview_window("splashscreen") {
         let _ = splash.close();
+    }
+    if OPEN_GUIDE.swap(false, Ordering::Relaxed) {
+        tokio_sleep(std::time::Duration::from_millis(500)).await;     // the window listens for the menu a moment after it appears
+        let _ = app.emit("menu", "help");
+    }
+}
+
+/// The splash's own buttons: close it now (the X), or close it and open the documentation. If the main window is not drawn yet, `app_ready` finishes the job the moment it is.
+#[tauri::command]
+fn splash_close(app: AppHandle, guide: Option<bool>) {
+    use std::sync::atomic::Ordering;
+    SPLASH_SKIP.store(true, Ordering::Relaxed);
+    if guide.unwrap_or(false) {
+        OPEN_GUIDE.store(true, Ordering::Relaxed);
+    }
+    let main_shown = app.get_webview_window("main").and_then(|m| m.is_visible().ok()).unwrap_or(false);
+    if main_shown {
+        if let Some(splash) = app.get_webview_window("splashscreen") {
+            let _ = splash.close();
+        }
+        if OPEN_GUIDE.swap(false, Ordering::Relaxed) {
+            let _ = app.emit("menu", "help");
+        }
     }
 }
 
@@ -701,10 +727,13 @@ fn ensure_renderer(app: AppHandle, dir: String) {
 static RERUN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 #[tauri::command]
-async fn render_catalog(app: AppHandle, provider: String, kind: Option<String>) -> Result<Value, String> {
+async fn render_catalog(app: AppHandle, provider: String, kind: Option<String>, refresh: Option<bool>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        run_engine_result(&app, "catalog", &render_args("catalog", &["--provider".into(), provider, "--kind".into(),
-                                                                    kind.unwrap_or_else(|| "video".into())]), &[])
+        let mut args: Vec<String> = vec!["--provider".into(), provider, "--kind".into(), kind.unwrap_or_else(|| "video".into())];
+        if refresh.unwrap_or(false) {
+            args.push("--refresh".into());   // ask the provider again instead of using today's saved list (to see a model added today)
+        }
+        run_engine_result(&app, "catalog", &render_args("catalog", &args), &[])
     }).await.map_err(err)?
 }
 
@@ -1043,6 +1072,20 @@ async fn track(app: AppHandle, dir: String, action: String) -> Result<Value, Str
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     tauri::async_runtime::spawn_blocking(move || {
         run_engine_result(&app, "track", &["-m".into(), "pulseframe_analysis.track".into(), action, d], &[])
+    }).await.map_err(err)?
+}
+
+/// Upscale a keyframe or a take (pulseframe_analysis.upscale): Topaz, Recraft and others through Kie.ai or fal.ai. "run" sends one picture or video to the provider, who bills it; the other
+/// actions only read or undo. A run is written to the project the moment the provider accepts it, so closing the app does not lose it ("resume").
+#[tauri::command]
+async fn upscale(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
+    const ACTIONS: [&str; 5] = ["tools", "status", "resume", "revert", "run"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown upscale action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "upscale", &["-m".into(), "pulseframe_analysis.upscale".into(), action, d, "--data".into(), data.unwrap_or_else(|| json!({})).to_string()], &provider_env())
     }).await.map_err(err)?
 }
 
@@ -1790,6 +1833,16 @@ fn set_look(dir: String, look: Value) -> Result<(), String> {
 
 /// The AI brain's environment: the OpenAI key, or nothing when a local model (Ollama / LM Studio) is chosen.
 fn openai_env() -> Result<Vec<(&'static str, String)>, String> {
+    if brain_provider() == "openrouter" {
+        // OpenRouter: one key, hundreds of cheaper models. The OpenAI key (if any) still goes along for the things that use OpenAI directly.
+        let key = keyring::Entry::new(KEY_SERVICE, "openrouter").and_then(|e| e.get_password()).ok().filter(|k| !k.is_empty())
+            .ok_or_else(|| "Add your OpenRouter key in Settings, or choose another AI brain.".to_string())?;
+        let mut env = vec![("PULSEFRAME_OPENROUTER_KEY", key)];
+        if let Ok(k) = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password()) {
+            env.push(("PULSEFRAME_OPENAI_KEY", k));
+        }
+        return Ok(env);
+    }
     let key = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password()).ok();
     if local_brain() {
         return Ok(key.map(|k| vec![("PULSEFRAME_OPENAI_KEY", k)]).unwrap_or_default());
@@ -1798,12 +1851,18 @@ fn openai_env() -> Result<Vec<(&'static str, String)>, String> {
         .ok_or_else(|| "Add your OpenAI key in Settings, or choose a local model (Ollama or LM Studio).".to_string())
 }
 
-/// ~/.pulseframe/llm.json says a local model serves the Director and friends.
-fn local_brain() -> bool {
+/// Which AI brain ~/.pulseframe/llm.json chose: "openai" (the default), "openrouter", "ollama" or "lmstudio".
+fn brain_provider() -> String {
     dirs_home().map(|h| h.join(".pulseframe").join("llm.json"))
         .and_then(|p| read_json(&p))
-        .and_then(|v| v["provider"].as_str().map(|p| p != "openai"))
-        .unwrap_or(false)
+        .and_then(|v| v["provider"].as_str().map(String::from))
+        .filter(|p| ["openai", "openrouter", "ollama", "lmstudio"].contains(&p.as_str()))
+        .unwrap_or_else(|| "openai".into())
+}
+
+/// A model on this computer (Ollama, LM Studio) serves the Director and friends: no key is needed.
+fn local_brain() -> bool {
+    matches!(brain_provider().as_str(), "ollama" | "lmstudio")
 }
 
 fn dirs_home() -> Option<PathBuf> {
@@ -1994,12 +2053,12 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            key_status, set_key, delete_key, read_text, list_projects, create_project, load_project,
+            key_status, set_key, delete_key, splash_close, read_text, list_projects, create_project, load_project,
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
