@@ -11,6 +11,7 @@ import os
 import sys
 
 STILL_MODEL = "keyframe (moving still)"
+COPY_GRACE_S = 300          # files closer in time than this are not evidence of a change: copying a project stamps them all alike
 
 
 def _read(path, default=None):
@@ -40,8 +41,14 @@ def is_stale(d: str, take: dict | None, kf_ref: str | None) -> bool:
     used = take.get("keyframe_ref")
     if used:
         return used != kf_ref
-    try:   # older takes don't record their keyframe: compare times
-        return os.path.getmtime(os.path.join(d, kf_ref[8:])) > float(take.get("submitted") or take["created"]) + 5
+    # Older takes did not record the keyframe they were made from, so judge by file times: the keyframe was changed after the take was sent AND after the take's own file was written.
+    # The second test matters: a project that was copied (Save As, a backup, another computer) has every file stamped with the copy time, and with only the first test every shot looked
+    # out of date (70 of 76 in one real project), which invites paying to render them all again.
+    try:
+        kf_t = os.path.getmtime(os.path.join(d, kf_ref[8:]))
+        sent = float(take.get("submitted") or take["created"])
+        out_t = os.path.getmtime(os.path.join(d, take["output"])) if take.get("output") else 0.0
+        return kf_t > sent + 5 and kf_t > out_t + COPY_GRACE_S
     except (OSError, KeyError, ValueError):
         return False
 

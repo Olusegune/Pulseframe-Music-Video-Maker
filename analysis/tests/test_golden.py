@@ -42,12 +42,55 @@ def test_status_classifies_takes_and_stale(tmp_path):
     assert s["stale"] == ["S01-01"]
 
 
+def _age(d, job, seconds):
+    """Make a take's file look `seconds` old, as it would be if it had been rendered then."""
+    p = os.path.join(d, job["output"])
+    t = time.time() - seconds
+    os.utime(p, (t, t))
+
+
 def test_stale_by_time_for_older_takes(tmp_path):
-    d = _project(tmp_path, [J("v", "S01-01", created=int(time.time()) - 3600)], kf={"S01-01": "project:k/a.png"})
+    job = J("v", "S01-01", created=int(time.time()) - 3600)
+    d = _project(tmp_path, [job], kf={"S01-01": "project:k/a.png"})
+    _age(d, job, 3600)                                            # rendered an hour ago; the keyframe was written just now
     assert golden.status(d)["stale"] == ["S01-01"]
-    d2 = _project(tmp_path / "b" if os.makedirs(tmp_path / "b") is None else None,
-                  [J("v", "S01-01", created=int(time.time()) + 3600)], kf={"S01-01": "project:k/a.png"})
+    (tmp_path / "b").mkdir()
+    job2 = J("v", "S01-01", created=int(time.time()) + 3600)
+    d2 = _project(tmp_path / "b", [job2], kf={"S01-01": "project:k/a.png"})
     assert golden.status(d2)["stale"] == []
+
+
+def test_a_copied_project_does_not_make_every_older_take_look_out_of_date(tmp_path):
+    """Save As, a backup or another computer stamps every file with the copy time: that is not evidence that a keyframe changed."""
+    now = int(time.time())
+    jobs = [J("a", "S01-01", created=now - 7200), J("b", "S01-02", created=now - 7200), J("c", "S01-03", created=now - 7200)]
+    d = _project(tmp_path, jobs, kf={"S01-01": "project:k/a.png", "S01-02": "project:k/b.png", "S01-03": "project:k/c.png"})
+    assert golden.status(d)["stale"] == []                         # every file was just written, keyframes and takes alike
+    for j in jobs:                                                 # the keyframe files a minute newer than the takes' files: still the same copy
+        t = time.time()
+        os.utime(os.path.join(d, j["output"]), (t, t))
+    assert golden.status(d)["stale"] == []
+
+
+def test_a_keyframe_changed_long_after_an_older_take_was_made_is_still_caught(tmp_path):
+    job = J("v", "S01-01", created=int(time.time()) - 86400)
+    d = _project(tmp_path, [job], kf={"S01-01": "project:k/a.png"})
+    _age(d, job, 86400)
+    assert golden.status(d)["stale"] == ["S01-01"]
+    t = time.time() - 600                                          # a keyframe ten minutes older than now but a day newer than the take
+    os.utime(os.path.join(d, "k/a.png"), (t, t))
+    assert golden.status(d)["stale"] == ["S01-01"]
+
+
+def test_a_take_that_recorded_its_keyframe_is_judged_by_that_not_by_time(tmp_path):
+    job = J("v", "S01-01", created=int(time.time()) - 86400, keyframe_ref="project:k/a.png")
+    d = _project(tmp_path, [job], kf={"S01-01": "project:k/a.png"})
+    _age(d, job, 86400)
+    assert golden.status(d)["stale"] == []                         # the same keyframe, however new its file
+    job2 = J("v", "S01-01", keyframe_ref="project:k/old.png")
+    (tmp_path / "c").mkdir()
+    d2 = _project(tmp_path / "c", [job2], kf={"S01-01": "project:k/a.png"})
+    assert golden.status(d2)["stale"] == ["S01-01"]
 
 
 def test_supervisor_offers_stale_regenerate_and_groups(tmp_path):

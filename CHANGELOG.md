@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.17.0 (2026-10-08)
+
+- **Review → Fix works.** Fixing a flagged lip-synced take re-renders the video under it, on the model that drew it (or one you pick, now led by Kie.ai's), instead of asking a lip-sync model to draw a shot. The sheet says how many were queued; the engine refuses a lip-sync model for a shot in plain words.
+- **No drift to photorealism.** Two causes found and fixed: the script's style line and the Director's wording asked for realism next to a 3D look (now reworded, plus a never-dropped style lock), and Nano Banana 2, 2.1 and Pro were sent no reference pictures at all because their field is called `image_input`.
+- **Kie.ai is first.** Premium routing tries Kie before fal, Google and OpenAI. All 56 Kie picture models and 61 video models were checked against Kie's published schemas (requests build, inputs fill, style lock present): all pass. Kling 3.0 was unreadable (a code fence inside its documentation cut the schema short) and now works.
+- **Model pickers** show recommended models first (Nano Banana 2.1 leads), mark NEW, text-only (cannot see your characters) and clean-text models, filter for clean text, keep upscalers and other tools out of the keyframe list, and have **Refresh list**. Kling 4.0 is not listed by Kie or fal yet; it will appear when they publish it.
+- **Upscale** keyframes and takes with Topaz, Recraft (Kie) or Topaz, Clarity, SeedVR, Recraft (fal), 2× or 4×, with undo and no lost paid runs.
+- **OpenRouter** as the AI brain: one key, hundreds of cheaper models with their prices, plan cost shown, key in the keychain.
+- **Fewer false alarms:** a project that had been copied showed 70 of 76 takes as "made from an older keyframe" (and offered to render them again); only a real change counts now. The Supervisor no longer takes the screen down when it gets an empty answer.
+- **Splash** stays about 4.5 s with an X, Esc and **Open the guide**. **Square buttons** everywhere. **Pictures** on direction, look and idea cards. **Two quiet dancers** on the Home card.
+
 ## 1.16.2 (2026-10-08)
 
 - **Saving a project as a .pulse file no longer fails with "The system cannot find the path specified".** The cause: **Save As** into a folder *inside* the project copied the project into itself again and again, leaving folders like `...8 copy\...8 copy\...8 copy`, and the path grew past what Windows allows. Now **Save As** refuses a folder inside the project (and says why), a copy never copies into itself, and packing a project leaves out any copy of a project found inside it, even one that stopped part way, and any file Windows cannot read. Tested on the real failing folder (338 files, 1.2 GB, packed in 6 s). The copies already on your disk are untouched; they can be deleted.

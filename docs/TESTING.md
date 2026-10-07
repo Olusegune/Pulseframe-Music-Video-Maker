@@ -52,6 +52,16 @@ Each fix was checked by undoing it and watching its test fail: the wipe directio
 
 No test renders real pixels, so layout bugs (a button on top of another, a squeezed player, a name missing for a screen reader) are found by looking. `scripts/ui-audit.js` does the looking for you: open the Studio in the browser preview (`npm run dev`, `http://localhost:1420/?mock`), set the window to the app's smallest size (1100 x 700) and to a large one, paste the script, and read `window.__audit()`: page scrolling, controls with no accessible name, controls covered by another control, tiny controls. Do it again with the Layers panel open and on each sheet. `layout.test.ts` keeps the specific layout fixes from coming back (it reads the style rules).
 
+### Models, upscaling, OpenRouter, styles and the rest (1.17)
+
+| Kind | Engine (`analysis/tests`) | Screen (`src/__tests__`) |
+|---|---|---|
+| **Unit** | `test_modelinfo` (what each Kie model can see, clean text, recommended, new; pinned to all 56 audited picture models; the `image_input` and code-fence parsing bugs), `test_styleguard` (words that ask for a photograph, the style lock, never dropped), `test_upscale` (the request read from each tool's schema, keyframe and take, undo, failure, resume), `test_openrouter` (settings, client, price list, estimates), `test_review_fix` (a lip-sync model is refused for a shot) | `glyphs.test.tsx`, `upscale.test.tsx`, `reviewfix.test.tsx`, `supervisor.test.tsx`, `splash.test.ts`, `dancers.test.tsx` |
+| **Regression** | `test_styleguard`, `test_review_fix`, `test_modelinfo` (Nano Banana's `image_input`, Kling 3.0's fenced docs), `test_golden` (a copied project is not "stale"), `test_routing` (Kie first) | `supervisor.test.tsx` (an empty answer no longer crashes the sheet) |
+| **Security** | `test_upscale` (a keyframe path that leaves the project, junk factors, junk run files), `test_openrouter` (https only, the key never in the settings file) | `splash.test.ts` (the splash can only ask for what it is allowed to) |
+
+Run for real, not in the test suite: `python -m pulseframe_analysis.model_audit kie --kind image` and `--kind video` read every Kie model's published schema and build the request PULSEFRAME would send for it. As of 1.17: 56 of 56 picture models and 61 of 61 video models pass; 25 picture models are text-only (listed as "blind").
+
 The screen tests have no markers, so the table above is how they are classed.
 
 ### Checks outside the test suites

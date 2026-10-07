@@ -28,7 +28,16 @@ def test_pick_follows_mode(monkeypatch):
     monkeypatch.setenv("PULSEFRAME_OPENAI_KEY", "k")
     assert routing.pick({"routing": {"mode": "balanced"}}, "video")["model"] == "wan/3-0-video"
     assert routing.pick({"routing": {"mode": "balanced"}}, "image")["model"] == "google/nano-banana-edit"
-    assert routing.pick({"routing": {"mode": "premium"}}, "video")["model"] == "bytedance/seedance-2.0/reference-to-video"
+    assert routing.pick({"routing": {"mode": "premium"}}, "video")["model"] == "bytedance/seedance-2"          # Kie.ai first, where both have it
+    assert routing.pick({"routing": {"mode": "premium"}}, "image")["provider"] == "kie"
+    assert routing.pick({"routing": {"mode": "premium"}}, "video")["provider"] == "kie"
+
+
+def test_premium_falls_back_to_fal_or_openai_when_there_is_no_kie_key(monkeypatch):
+    monkeypatch.delenv("KIE_KEY", raising=False)
+    monkeypatch.setenv("FAL_KEY", "k")
+    monkeypatch.setenv("PULSEFRAME_OPENAI_KEY", "k")
+    assert routing.pick({"routing": {"mode": "premium"}}, "video")["provider"] == "fal"
     assert routing.pick({"routing": {"mode": "premium"}}, "image")["provider"] == "openai"
 
 

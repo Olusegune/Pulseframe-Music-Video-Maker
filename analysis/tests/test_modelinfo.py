@@ -153,3 +153,26 @@ def test_an_older_saved_picture_list_that_still_holds_tools_is_cleaned(tmp_path,
     monkeypatch.setattr(R, "CACHE_DIR", str(tmp_path))
     json.dump([item("topaz/image-upscale"), item("google/nanobanana-2-1")], open(os.path.join(str(tmp_path), "catalog__kie__image.json"), "w"))
     assert [m["model"] for m in R.catalog("kie", "image")] == ["google/nanobanana-2-1"]
+
+
+# the 25 picture models on Kie that the real-schema audit found cannot take reference pictures (run: python -m pulseframe_analysis.model_audit kie --kind image)
+AUDITED_TEXT_ONLY = ["flux2/pro-text-to-image", "flux2/flex-text-to-image", "gpt/gpt-image-2-5-flare-text-to-image", "gpt/gpt-image-2-5-sunburst-text-to-image", "gpt-image/1-5-text-to-image",
+                     "gpt/gpt-image-2-text-to-image", "google/nano-banana", "google/imagen4", "google/imagen4-fast", "google/imagen4-ultra", "grok-imagine/text-to-image",
+                     "grok-imagine-image-2-0/text-to-image", "ideogram/v3-text-to-image", "qwen/text-to-image", "qwen2-1/text-to-image", "qwen2/text-to-image", "qwen3-pro/text-to-image",
+                     "qwen3/text-to-image", "seedream/seedream", "seedream/seedream-v4-text-to-image", "seedream/4-5-text-to-image", "seedream/5-flash-text-to-image",
+                     "seedream/5-lite-text-to-image", "seedream/5-pro-text-to-image", "z-image/z-image"]
+AUDITED_SEES = ["google/nanobanana2", "google/nanobanana-2-1", "google/pro-image-to-image", "google/nano-banana-edit", "google/nano-banana-2-lite", "flux2/pro-image-to-image", "flux2/flex-image-to-image",
+                "gpt/gpt-image-2-5-flare-image-to-image", "gpt/gpt-image-2-5-sunburst-image-to-image", "gpt-image/1-5-image-to-image", "gpt/gpt-image-2-image-to-image", "ideogram/v3-edit",
+                "ideogram/v3-remix", "ideogram/character", "ideogram/character-edit", "ideogram/character-remix", "qwen/image-to-image", "qwen/image-edit", "qwen2/image-edit", "qwen2-1/image-to-image",
+                "qwen3/image-to-image", "qwen3-pro/image-to-image", "seedream/seedream-v4-edit", "seedream/4-5-edit", "seedream-5-lite-image-to-image", "seedream/5-pro-image-to-image",
+                "seedream/5-flash-image-to-image", "grok-imagine-image-2-0/image-to-image", "grok-imagine/image-to-image", "wan/2-7-image", "wan/2-7-image-pro"]
+
+
+@pytest.mark.parametrize("slug", AUDITED_TEXT_ONLY)
+def test_every_model_the_audit_found_text_only_is_marked_so(slug):
+    assert M.sees_pictures(slug) is False, slug
+
+
+@pytest.mark.parametrize("slug", AUDITED_SEES)
+def test_every_model_the_audit_found_able_to_see_pictures_is_marked_so(slug):
+    assert M.sees_pictures(slug) is True, slug

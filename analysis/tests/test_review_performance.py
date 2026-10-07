@@ -30,6 +30,7 @@ def seen(monkeypatch):
         log["brain"] = b
         monkeypatch.setattr(llm, "client", lambda: b)
         monkeypatch.setattr(llm, "is_local", lambda: True)
+        monkeypatch.setattr(llm, "visual_ready", lambda: True)
         monkeypatch.setattr(director, "resolve_model", lambda c, w, vision=False: "test-vision")
         monkeypatch.setattr(RV, "_frames_at", lambda path, need, n=3: (log["frames_asked"].append(n), [(round(need * (i + 0.5) / n, 2), "QUJD") for i in range(n)])[1])
         return log

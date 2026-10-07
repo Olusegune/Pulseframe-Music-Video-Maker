@@ -11,6 +11,14 @@ type Item = { id: string; shot: string; source: string; severity: "major" | "min
 type Group = { id: string; scene: string; title: string; kind: string; action: "fix" | "regenerate"; items: string[]; shots: string[];
   render?: { provider: string; model: string } | null };
 type Listing = { items: Item[]; groups: Group[]; summary: { open: number; major: number; minor: number; info: number; decided: number; ready: boolean } };
+
+/** The engine's answer made safe to draw: a reply with a part missing (or nothing at all) shows an empty, release-ready list instead of taking the whole sheet down. */
+export function normaliseListing(raw: unknown): Listing {
+  const r = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Partial<Listing>;
+  const base = { open: 0, major: 0, minor: 0, info: 0, decided: 0, ready: true };
+  const s = r.summary && typeof r.summary === "object" ? r.summary : {};
+  return { items: Array.isArray(r.items) ? r.items : [], groups: Array.isArray(r.groups) ? r.groups : [], summary: { ...base, ...s } };
+}
 type Pending = { item: Item; action: "fix" | "regenerate"; provider: string; model: string; est: Estimate | null; pricing: boolean };
 type Batch = { key: string; label: string; ids: string[]; shots: string[]; kind: string; action: "fix" | "regenerate"; provider: string; model: string;
   est: Estimate | null; pricing: boolean };
@@ -28,12 +36,12 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
   const [err, setErr] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const { route } = useRouting(dir);
-  const load = useCallback(() => api.supervisor<Listing>(dir, "list").then(setL).catch((e) => setErr(errorText(e))), [dir]);
+  const load = useCallback(() => api.supervisor<Listing>(dir, "list").then((r) => setL(normaliseListing(r))).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
 
   const decide = async (item: Item, action: string, extra: Record<string, unknown> = {}) => {
     setBusy(item.id); setErr("");
-    try { setL(await api.supervisor<Listing>(dir, "decide", { item: item.id, action, ...extra })); onChanged(); }
+    try { setL(normaliseListing(await api.supervisor<Listing>(dir, "decide", { item: item.id, action, ...extra }))); onChanged(); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const [batch, setBatch] = useState<Batch | null>(null);
@@ -54,8 +62,8 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
     try {
       const r = await api.supervisor<Listing & { batch: { done: string[]; skipped: { shot: string; reason: string }[] } }>(dir, "decide_many",
         { items: b.ids, action: b.action, provider: b.provider, model: b.model });
-      setL(r); onChanged();
-      if (r.batch.skipped.length) setErr(`Sent ${r.batch.done.length}; not sent: ${r.batch.skipped.map((s) => `${s.shot} (${s.reason})`).join("; ")}`);
+      setL(normaliseListing(r)); onChanged();
+      if (r.batch?.skipped?.length) setErr(`Sent ${(r.batch.done ?? []).length}; not sent: ${r.batch.skipped.map((s) => `${s.shot} (${s.reason})`).join("; ")}`);
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const runLip = async () => {

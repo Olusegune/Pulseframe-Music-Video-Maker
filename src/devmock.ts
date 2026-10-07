@@ -97,6 +97,31 @@ export async function installMock() {
         { shot: "S01-04", emotion: "dread", intensity: 8, why: "Fear and unease read in deep shadow and a camera that creeps closer.", proposals: [{ group: "lighting", term: "lowkey", label: "Low key / chiaroscuro", wording: "" }, { group: "movement", term: "push", label: "Slow push in", wording: "" }, { group: "angle", term: "dutch", label: "Tilted (Dutch)", wording: "" }] },
         { shot: "S02-02", emotion: "joy", intensity: 6, why: "Joy reads in warm, open light and a camera that floats.", proposals: [{ group: "lighting", term: "golden", label: "Golden hour", wording: "" }] }] };
         return a.action === "suggest_apply" ? { changed: [] } : null;
+      case "direction_library": return a.action === "list" ? { directions: [{ id: "french-new-wave", name: "French New Wave", region: "Europe", origin: "France · 1960s cinema", tags: ["romantic"], genres: [], bpm: [90, 140], energy: "mid", summary: "Jump cuts, street shooting, lovers talking in cafés and running through Paris; cool and free.", camera: "", light: "", palette: ["amber", "teal", "gold"], editing: "", movement: "", design: "", look: "", acting: "" },
+        { id: "americana-road", name: "Americana Road Movie", region: "Americas", origin: "USA · road movie", tags: ["melancholic"], genres: [], bpm: [90, 140], energy: "mid", summary: "Open highways, diners, motel neon and dust; freedom and loneliness in wide screen.", camera: "", light: "", palette: ["amber", "teal", "gold"], editing: "", movement: "", design: "", look: "", acting: "" },
+        { id: "one-take", name: "One-Take Performance", region: "Global", origin: "Music video tradition", tags: ["intimate"], genres: [], bpm: [90, 140], energy: "mid", summary: "The whole song as one continuous move around the performer: no cuts, pure presence.", camera: "", light: "", palette: ["amber", "teal", "gold"], editing: "", movement: "", design: "", look: "", acting: "" },
+        { id: "stop-motion", name: "Handmade Stop Motion", region: "Europe", origin: "Craft animation tradition", tags: ["gentle"], genres: [], bpm: [90, 140], energy: "mid", summary: "Felt, clay and paper worlds built by hand; visible fingerprints and charm.", camera: "", light: "", palette: ["amber", "teal", "gold"], editing: "", movement: "", design: "", look: "", acting: "" },
+        { id: "wuxia", name: "Wuxia Poetry", region: "Asia", origin: "China · martial-arts cinema", tags: ["romantic"], genres: [], bpm: [90, 140], energy: "mid", summary: "Swordplay as dance: bamboo forests, flowing silk, colour-coded chapters and weightless motion.", camera: "", light: "", palette: ["amber", "teal", "gold"], editing: "", movement: "", design: "", look: "", acting: "" },
+        { id: "lagos-nights", name: "Lagos Nights", region: "Africa", origin: "Nigeria · Afrobeats video", tags: ["romantic","joyful"], genres: [], bpm: [90, 140], energy: "mid", summary: "Warm, glossy city nights: rooftops, danfo lights, fashion-forward friends, easy swagger and romance.", camera: "", light: "", palette: ["amber", "teal", "gold"], editing: "", movement: "", design: "", look: "", acting: "" }], current: null } : a.action === "match" ? { song: { bpm: 120, energy: "mid", moods: ["building", "intimate"] }, matches: ["french-new-wave", "americana-road", "one-take", "stop-motion", "wuxia", "lagos-nights"].map((id, i) => ({ id, score: 0.8 - i * 0.05, why: ["tempo 120 BPM fits", "mid energy", "mood: romantic"] })) } : null;
+      case "upscale": {
+        if (a.action === "tools") { const media = (a.data as { media?: string } | undefined)?.media;
+          return { tools: [
+            { id: "kie-topaz-image", provider: "kie", model: "topaz/image-upscale", media: "image", label: "Topaz · picture", blurb: "Topaz Gigapixel quality: the usual first choice for faces and detail. 2× or 4×.", ready: true, factors: [2, 4] },
+            { id: "kie-recraft-image", provider: "kie", model: "recraft/crisp-upscale", media: "image", label: "Recraft · crisp", blurb: "Clean, crisp edges; good for illustration and 3D renders.", ready: true, factors: [2, 4] },
+            { id: "kie-topaz-video", provider: "kie", model: "topaz/video-upscale", media: "video", label: "Topaz · video", blurb: "Topaz Video AI quality for a finished take. 2× or 4×.", ready: true, factors: [2, 4] },
+            { id: "fal-clarity-image", provider: "fal", model: "fal-ai/clarity-upscaler", media: "image", label: "Clarity · picture (fal)", blurb: "Adds fine detail while it enlarges.", ready: false, factors: [2, 4] },
+          ].filter((t) => !media || t.media === media) }; }
+        if (a.action === "status") return { runs: [], upscaled_keyframes: [] };
+        return { id: "u1", state: "ready", kind: "keyframe", shot: "S01-04", output: "x.png", error: null, cost: null };
+      }
+      case "ai_brain": {
+        if (a.action === "models") return { base_url: "https://openrouter.ai/api/v1", models: ["meta/free-one:free", "deepseek/deepseek-chat-v3.1", "google/gemini-2.5-flash", "openai/gpt-4.1-mini", "openai/gpt-5"],
+          vision_capable: ["google/gemini-2.5-flash", "openai/gpt-4.1-mini", "openai/gpt-5"], structured: ["deepseek/deepseek-chat-v3.1", "google/gemini-2.5-flash", "openai/gpt-4.1-mini", "openai/gpt-5"],
+          prices: { "meta/free-one:free": { in: 0, out: 0 }, "deepseek/deepseek-chat-v3.1": { in: 0.2, out: 0.8 }, "google/gemini-2.5-flash": { in: 0.3, out: 2.5 }, "openai/gpt-4.1-mini": { in: 0.4, out: 1.6 }, "openai/gpt-5": { in: 1.25, out: 10 } } };
+        if (a.action === "set") return { provider: "openai", base_url: "", model: "", vision_model: "", ...(a.data as object) };
+        if (a.action === "test") return { model: "google/gemini-2.5-flash", seconds: 1.4, sample: { shot: "A slow push toward the open door.", energy: 6 } };
+        return { provider: "openai", base_url: "", model: "", vision_model: "" };
+      }
       case "track": return { checked_now: 0, models: [
         { provider: "fal", model: preview.manifest.model, takes: 7, failed: 2, failures: { service: 2 }, cost: 4.9, reviews: { good: 4, needs_attention: 1 }, sound: { in_time: 3, own_audio: 1 }, sung: 4 },
         { provider: "kie", model: "bytedance/seedance-2", takes: 3, failed: 0, failures: {}, cost: 2.46, reviews: {}, sound: {}, sung: 0 }] };

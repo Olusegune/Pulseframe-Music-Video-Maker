@@ -753,6 +753,32 @@ The **Length** slider sets how long it takes (0.1 to 2 s; each has its own defau
 
 **Test one shot first.** When the keyframes are approved and nothing has been rendered, a note under the progress bar names the shot to render first: the one with a mouth to sync, a face close enough to judge, a dance move or a feeling. Render that one, run **Check this take's sound against the song**, and only then render the rest. One test shot costs one shot, and it tells you whether the lip-sync mode, the acting and the camera work before you pay for 60 more.
 
+## 29. Models, sharper pictures, cheaper brains
+
+**Kie.ai first.** Kie.ai is the first choice wherever it has the model (Premium routing now tries Kie before fal, Google and OpenAI): the lowest prices and the widest list. fal and the others stay for anyone who prefers them. Its model lists are read live from Kie's own documentation, so a model Kie publishes today appears in the pickers; **Refresh list** beside a model picker asks again right away instead of waiting for tomorrow's saved list. Models first seen in the last two weeks are marked **NEW**.
+
+**The model pickers.** Recommended models come first as buttons (for keyframes: Nano Banana 2.1, Nano Banana Pro, GPT Image 2.5 Flare, Seedream 5.0 Pro, Flux-2 Pro, Nano Banana Edit, Ideogram V3 Edit; for video: Kling 3.0 and V3 Turbo, Seedance 2 and 2.5, MiniMax H3, Wan 3.0, HappyHorse 1.1). Each model in the list is marked:
+- **text only**: it only reads words and cannot see your character sheets, so faces and the look can drift. For keyframes pick an edit or image-to-image model. A warning appears if you pick one.
+- **clean text**: good at drawing words (signs, titles, labels). **Only models good at clean text** filters the list. Ideogram V3, GPT Image, Qwen3, Seedream 5 Pro and the Nano Banana family are the strong ones; for words you put on screen yourself, the Layers panel draws text that is always perfectly clean.
+Tools (upscalers, background removal, segment maps) are no longer in the keyframe list: choosing one could only fail.
+*Kling 4.0:* neither Kie.ai nor fal.ai lists a Kling 4.0 yet. The newest Kling on both is 3.0 (Kie: Kling 3.0 with a 4K mode, V3 Turbo and the Omni models). The day one appears in their lists, it will appear in the picker with a NEW mark.
+
+**No drift to photorealism.** A project in a drawn, modelled or crafted look (3D, 2D, anime, stop motion…) used to drift to photographs for two reasons, both fixed. First, a script's own style line ("cinematic contemporary African realism") and the Director's wording ("photographic, film grain") were pasted into the prompt next to the 3D look, so the prompt argued with itself: those words are now reworded or removed, and one **Style lock** sentence (the look, and what it is not: not a photograph, not live action, plus the look's own "never" list) is the last thing dropped when a prompt has to be cut. Second, Nano Banana 2, 2.1 and Pro name their reference-picture field `image_input`, which the app did not recognise, so they were sent **no pictures at all** and drew from words alone: they now receive your character sheets. `look.guard: false` in `project.json` turns the style lock off. Photoreal and live-action looks are never rewritten.
+
+![Upscale a keyframe: choose the tool and 2× or 4×](img/upscale.png)
+
+**Upscale.** On a shot's approved keyframe (**Upscale…** under the picture) or a finished take (**Upscale…** in its Takes panel). Topaz (pictures and video) and Recraft Crisp on Kie.ai; Topaz, Clarity, SeedVR and Recraft on fal.ai. Pick 2× or 4×. A keyframe upscale becomes the keyframe for the shot (takes made from the old one are not marked out of date, since it is the same picture); a take upscale is added as a new take and used in the film. The original is kept and **Undo the last upscale** brings it back. Your provider bills it: the price is on its dashboard. Every run is written to the project the moment the provider accepts it, so closing the app never loses a paid run. Magnific has its own account and API and is not connected; Clarity on fal is the closest in spirit.
+
+![OpenRouter as the AI brain, with prices](img/openrouter.png)
+
+**OpenRouter as the AI brain.** Settings → Connections: paste your OpenRouter key. Under **AI brain** choose OpenRouter, press **Find models and prices** (the list is public), search it, and pick one for planning and one that sees images for take review. Each is shown with its price per million tokens, and the sheet works out what a whole plan costs on it (a cheap model: a few cents). Models that may not return clean JSON are marked; **Test** tells you before you spend anything real. AI steps that show a price (acting beats, arcs) use the real price of the model you chose. The key lives in your system's keychain, never in a project or a settings file.
+
+**Review → Fix.** A take the reviewer flags is often the lip-synced version of a video, and "Fix" tried to render it again with the lip-sync model, which cannot draw a shot: it was queued, failed, and looked like nothing had happened. Now Fix re-renders the video under the flagged take with the reviewer's corrections, on the model that drew it (or on one you choose under **Fix with**, now led by the Kie.ai models), and the sheet says how many were queued. The engine also refuses to send a shot to a lip-sync model, in plain words.
+
+![The Direction library with a picture on each card](img/directionlib.png)
+
+**A calmer start.** The opening splash now stays for about four and a half seconds, with a hairline showing how long is left, an **X** (or Esc) to close it at once, and **Open the guide** to go straight to this documentation. The Home card has two quiet dancers on the beat; with "reduce motion" on they stand still. Buttons everywhere have square corners, and direction, look and idea cards have a picture each.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.

@@ -16,10 +16,13 @@ const KIND: Record<string, string> = {
 /** Where a fix is rendered. "same" = the flagged take's own model. */
 const FIX_TARGETS: { id: string; label: string; provider?: string; model?: string }[] = [
   { id: "same", label: "Same model as the take" },
+  { id: "kie-kling3", label: "Kling 3.0 · Kie.ai", provider: "kie", model: "kling/kling-3-0" },
+  { id: "kie-kling3-turbo", label: "Kling V3 Turbo · Kie.ai", provider: "kie", model: "kling/v3-turbo-image-to-video" },
+  { id: "kie-seedance25", label: "Seedance 2.5 · Kie.ai", provider: "kie", model: "bytedance/seedance-2-5" },
   { id: "kie-wan", label: "Wan 3.0 · Kie.ai", provider: "kie", model: "wan/3-0-video" },
+  { id: "kie-minimax", label: "MiniMax H3 · Kie.ai", provider: "kie", model: "minimax-h3/image-to-video" },
+  { id: "fal-kling", label: "Kling V3 Turbo Pro · fal.ai", provider: "fal", model: "fal-ai/kling-video/v3/turbo/pro/image-to-video" },
   { id: "fal-wan", label: "Wan 3.0 · fal.ai", provider: "fal", model: "alibaba/wan-3.0/image-to-video" },
-  { id: "fal-kling", label: "Kling · fal.ai", provider: "fal", model: "fal-ai/kling-video/v3/turbo/pro/image-to-video" },
-  { id: "kie-kling", label: "Kling 2.6 · Kie.ai", provider: "kie", model: "kling-2.6/image-to-video" },
 ];
 
 type Filter = "major" | "minor" | "all";

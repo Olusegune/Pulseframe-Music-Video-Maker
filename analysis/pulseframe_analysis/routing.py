@@ -30,8 +30,9 @@ DEFAULT_MODE = "premium"   # what PULSEFRAME did before modes existed
 PREFS = {
     ("balanced", "video"): [("wan", ["kie", "fal"]), ("hailuo", ["kie", "fal"]), ("kling", ["kie", "fal"])],
     ("balanced", "image"): [("nano-banana", ["kie", "fal", "google"])],
-    ("premium", "video"): [("seedance", ["fal", "kie"]), ("veo", ["google", "fal"]), ("kling", ["fal", "kie"])],
-    ("premium", "image"): [("gpt-image", ["openai", "kie", "fal"]), ("nano-banana", ["fal", "kie", "google"])],
+    # Kie.ai is the first choice everywhere it has the model: the lowest prices and the widest list (fal and Google follow, for people who prefer them)
+    ("premium", "video"): [("seedance", ["kie", "fal"]), ("veo", ["kie", "google", "fal"]), ("kling", ["kie", "fal"])],
+    ("premium", "image"): [("gpt-image", ["kie", "openai", "fal"]), ("nano-banana", ["kie", "fal", "google"])],
 }
 SHOT_SECONDS = 5
 
