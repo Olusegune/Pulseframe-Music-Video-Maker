@@ -1509,3 +1509,14 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .queue-banner > span:nth-child(2) { flex: 1; }
 .rv-legend .gen { background: var(--signal); }
 @media (prefers-reduced-motion: reduce) { .q-bar i { transition: none; } .q-bar.indeterminate i { animation: none; width: 100%; opacity: .5; } }
+
+/* ---------- review: new versions ready ---------- */
+.swap-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 12px; margin: 4px 0 8px; border: 1px solid rgba(95,212,154,0.5); border-radius: 8px; background: rgba(95,212,154,0.09); font-size: 13px; }
+.swap-banner > span { flex: 1; min-width: 240px; }
+.rv-item.up { grid-template-columns: auto 1fr; }
+.up-pair { display: flex; align-items: center; gap: 10px; }
+.up-pair figure { margin: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.up-pair figcaption { font-size: 11px; color: var(--smoke); }
+.up-pair .rv-media { width: 150px; }
+.up-arrow { font-size: 22px; color: var(--success); }
+.rv-sev.up-good { color: #5fd49a; } .rv-sev.up-minor { color: #e8b45c; } .rv-sev.up-major { color: #ff8f85; } .rv-sev.up-checking { color: var(--smoke); }

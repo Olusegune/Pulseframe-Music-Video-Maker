@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.2 (2026-10-08)
+
+- **Swap in fixed shots without opening each one.** After **Fix**, you can wait in Review: when a re-render finishes (and its automatic check and any lip-sync pass are done) a **New versions ready** tab appears with the old take and the new one side by side, the check result for the new one, and **Use new version** / **Keep the old one**. A green banner on top offers **Use all N new versions**, and **Only the N that look good** when the check still found issues in some.
+- **Nothing changes under you.** Fix now keeps the flagged take in your video until you swap the new one in (before, a finished fix could quietly become the video). Swapping never deletes the old take; it stays in the shot's takes.
+- Tests: which take is in use, when a new version is offered (not while the shot is still rendering, never for keyframes), verdict wording and the summary sentence (`reviewswap.test.tsx`).
+
 ## 1.18.1 (2026-10-08)
 
 - **Render queue.** While anything renders, a chip in the top bar ("2 rendering · 1 waiting") opens a queue that lists every render: what it is (keyframe, video, lip-sync), which model, a progress bar, how long it has been going and about how long is left, the estimated cost in flight, and the reason for any failure. Failed ones have **Try again** and **Dismiss**; ones not sent yet have **Cancel** (nothing is billed). Times come from this project's own earlier takes with that model; with none yet there is no bar, only the time so far.

@@ -606,7 +606,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="btn small ghost" onClick={() => { setBatch(null); setQueueOpen(true); }}>See the queue</button>
           <button className="btn small ghost" onClick={() => setBatch(null)}>Dismiss</button></div>
       </div>}
-      {reviewing && <ReviewSheet dir={project.dir} shots={shots} latest={takes} jobs={jobs} keys={keys} onJobs={mergeJobs} onQueue={() => setQueueOpen(true)}
+      {reviewing && <ReviewSheet dir={project.dir} shots={shots} jobs={jobs.filter((j) => j.plan === planName)} inUse={Object.fromEntries((board?.shots ?? []).map((b) => [b.id, b.approved]))} keys={keys} onJobs={mergeJobs} onQueue={() => setQueueOpen(true)}
+                                 onChanged={() => { reloadBoard(); mediaChanged(); }}
                                  onOpen={(id) => { setReviewing(false); setViewing(id); }}
                                  onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                  onClose={() => setReviewing(false)} />}
