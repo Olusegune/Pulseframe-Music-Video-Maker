@@ -63,6 +63,16 @@ def running() -> list[dict]:
     return found
 
 
+def find_start_script(root: str) -> str | None:
+    from .comfy_install import find_start_script as f
+    return f(root)
+
+
+def installed_here() -> list[str]:
+    from .comfy_install import registry
+    return [p for p in registry() if os.path.isdir(p)]
+
+
 def installs() -> list[dict]:
     """Installed ComfyUI copies we know how to start (nothing is run here)."""
     home = os.path.expanduser("~")
@@ -84,15 +94,20 @@ def installs() -> list[dict]:
                 out.append({"kind": "ComfyUI (Stability Matrix)", "path": p, "start": None,
                             "hint": "Start it from Stability Matrix, then press Find ComfyUI."})
     seen = set()
+    for p in installed_here():     # copies PULSEFRAME installed itself, wherever the user chose to put them
+        seen.add(p.lower())
+        bat = find_start_script(p)
+        if bat:
+            out.append({"kind": "ComfyUI portable (installed by PULSEFRAME)", "path": p, "start": bat})
     for r in roots:
         for pat in ("ComfyUI_windows_portable*", "ComfyUI*", "*/ComfyUI_windows_portable*"):
             for p in glob.glob(os.path.join(r, pat)):
                 if not os.path.isdir(p) or p.lower() in seen:
                     continue
                 seen.add(p.lower())
-                bat = next((b for b in ("run_nvidia_gpu.bat", "run_cpu.bat") if os.path.exists(os.path.join(p, b))), None)
+                bat = find_start_script(p)
                 if bat:
-                    out.append({"kind": "ComfyUI portable", "path": p, "start": os.path.join(p, bat)})
+                    out.append({"kind": "ComfyUI portable", "path": p, "start": bat})
                 elif os.path.exists(os.path.join(p, "main.py")) and os.path.isdir(os.path.join(p, "comfy")):
                     out.append({"kind": "ComfyUI (from source)", "path": p, "start": None})
     return out

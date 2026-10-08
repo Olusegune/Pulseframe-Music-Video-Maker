@@ -1211,6 +1211,20 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
     }).await.map_err(err)?
 }
 
+/// One-click ComfyUI (pulseframe_analysis.comfy_install): plan | install. `plan` reads one web page and downloads nothing; `install` downloads ComfyUI's own official portable build from
+/// its GitHub releases (checked against GitHub's checksum), unpacks it into a folder of its own and registers it so Find ComfyUI can start it. The user presses the button after reading
+/// what, from where and how big.
+#[tauri::command]
+async fn comfy_install(app: AppHandle, action: String, data: Option<Value>) -> Result<Value, String> {
+    if !["plan", "install"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "comfy", &["-m".into(), "pulseframe_analysis.comfy_install".into(), action,
+                                           "--data".into(), data.unwrap_or_else(|| json!({})).to_string()], &[])
+    }).await.map_err(err)?
+}
+
 /// Start and end frames per shot (pulseframe_analysis.frames): get | set | start | chain | support | options | choose | use_image.
 #[tauri::command]
 async fn frames(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
@@ -2071,7 +2085,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -121,7 +121,8 @@ def test_the_whole_seedance_2_family_sends_the_first_frame_or_the_references_nev
     refs = SHEETY + [{"label": "end frame", "url": "https://x/end.png", "endframe": True}]
     p = build(m, refs)
     assert p["first_frame_url"] == "https://x/keyframe.png"
-    assert not any(k in p for k in ("reference_image_urls", "reference_video_urls", "reference_audio_urls", "last_frame_url"))
+    assert not any(k in p for k in ("reference_image_urls", "reference_video_urls", "reference_audio_urls"))
+    assert p["last_frame_url"] == "https://x/end.png"                      # the model's own two-frame mode: both frames go, the references do not
     assert A.audit_one(m) == [] and A.audit_one(m, True) == []
 
 

@@ -146,7 +146,9 @@ export async function installMock() {
         if (a.action === "detect") return { running: [{ url: "http://127.0.0.1:8188", device: "NVIDIA GeForce RTX 3060", vram_gb: 12, version: "0.3.60" }], installs: [], configured_url: "http://127.0.0.1:8188" };
         return { url: "http://127.0.0.1:8188", templates: [], workflows: [] };
       }
-      case "providers": return { providers: [], comfyui: { url: "http://127.0.0.1:8188", connected: true, device: "NVIDIA GeForce RTX 3060", workflows: [] } };
+      case "comfy_install": return { dest: "C:/Users/you/PULSEFRAME ComfyUI", source: "github.com/comfyanonymous/ComfyUI (releases)", ok: true, reason: "", warnings: [], gpu: "NVIDIA GeForce RTX 3060", vendor: "nvidia", vram_gb: 12, tag: "v0.39.0",
+        asset: { name: "ComfyUI_windows_portable_nvidia.7z", size: 2003629308, url: "", sha256: null }, download_gb: 2.0, need_gb: 12.8, free_gb: 640.9 };
+      case "providers": return { providers: [], comfyui: { url: "http://127.0.0.1:8188", connected: !new URLSearchParams(location.search).has("nocomfy"), device: "NVIDIA GeForce RTX 3060", workflows: [] } };
       case "lighting": {
         if (a.action === "apply") return { changed: ["S01-01", "S01-02"], skipped: ["S01-03"], undo: true };
         if (a.action === "undo") return { restored: ["S01-01", "S01-02"], more: false };

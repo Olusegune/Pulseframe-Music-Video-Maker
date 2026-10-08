@@ -29,6 +29,20 @@ PULSEFRAME reads each model's real input schema. When a shot has an end frame:
 |---|---|---|
 | Seedance 2 (fal image-to-video), Veo 3.1 (Google), Wan 3.0, Wan 2.2 Turbo, LTX 2.3, Vidu Q3 Turbo (fal), Hailuo 02 (Kie) | Kling 3 Turbo → Kling 3 Pro; Veo 3.1 Fast → Veo 3.1 Fast first-last-frame; Seedance 2 reference → Seedance 2 image-to-video; Hailuo 2.3 / 02 Fast → Hailuo 02; PixVerse 5.5 → PixVerse 5.5 transition | ComfyUI Wan 2.2 5B; Kling 2.6, Wan 3.0, PixVerse on Kie; Seedance 2 on Kie (refuses extra images beside a first frame) |
 
+### On Kie.ai (the first-class provider)
+
+These Kie models take a start picture and an end picture, and PULSEFRAME sends both:
+
+| Kie model | How the two frames go in |
+|---|---|
+| Seedance 2.0, Seedance 2.0 Fast, Seedance 2.0 Mini, Seedance 2.5 | `first_frame_url` and `last_frame_url`. This is the model's own two-frame mode, so its reference pictures, videos and audio are left out of the request (Kie refuses them beside a first frame), and a last frame is never sent without its first frame. The two frames carry the continuity. |
+| Kling 3.0 | One picture list, `image_urls`: the first picture is the first frame, the second is the last frame (single-shot mode). Character sheets are never put in that list. |
+| Kling 2.1 Pro, Kling 2.5 Turbo Pro | `tail_image_url` |
+| Hailuo 02 (Standard, Pro), Seedance 1 Lite | `end_image_url` |
+| Wan 2.7 image-to-video, Wan 3.0, MiniMax H3 image-to-video, Gemini Omni Flash | `last_frame_url` |
+
+Hailuo 02 on Kie is proven with a real render (below). **The others are built from Kie's published schemas and have not yet been proven with a real render on your account: the Start → End tab says so plainly. Try one shot first and look at where it lands.**
+
 ## Proven with real renders
 
 | Model | Date | Result |

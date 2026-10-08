@@ -63,6 +63,7 @@ export const SHOTS = {
   extend: { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${scrollTo(".extend-card")} ${click(".extend-card button.btn.small")}`, clip: ".extend-card", alt: "Extend this take: what is missing, what extending does, the price first, and advice to set an end frame for a transformation" },
   frames: { steps: `${openStudio} ${pickShot("01-04")} { const b = document.querySelector('[role=tab][data-tab="frames"]'); if (!b) throw new Error("no frames tab"); b.click(); } ${wait(1500)}`, clip: ".inspector-body", alt: "Start and end frames: two big slots, drop a picture from Midjourney on either side, then render start to end" },
   lighting: { steps: `${openStudio} ${rail("Lighting")} ${wait(1200)}`, clip: ".lighting-sheet", alt: "Light the story: the mood read in every shot and the light planned for it, with a strip of the whole film, apply and undo" },
+  comfyinstall: { query: "nocomfy", steps: `${openStudio} ${rail("Settings")} { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("Install it for me")); if (!b) throw new Error("no install link"); b.click(); } ${wait(900)} ${scrollTo(".comfy-install")}`, clip: ".comfy-install", alt: "One-click ComfyUI: what is installed, from where, how big, where, and how to remove it, before anything is downloaded" },
   localai: { steps: `${openStudio} ${rail("Settings")} ${scrollTo(".local-models")}`, clip: ".local-models", alt: "Models on this computer: what your hardware can run, a fit mark on every model, and one-press tests" },
   openrouter: { steps: `${openStudio} ${rail("Settings")} { const r = [...document.querySelectorAll("[role=radio]")].find((x) => x.textContent.includes("OpenRouter")); if (!r) throw new Error("no OpenRouter choice"); r.click(); } ${wait(500)} { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("Find models and prices")); if (!b) throw new Error("no find button"); b.click(); } ${wait(900)} ${scrollTo(".brain-panel")}`, clip: ".brain-panel", alt: "OpenRouter as the AI brain: models with their prices, and what a whole plan costs" },
   upscale: { steps: `${openStudio} window.dispatchEvent(new CustomEvent("pf-open-upscale", { detail: { kind: "keyframe", shot: "S01-04" } })); ${wait(1200)}`, clip: ".up-sheet", alt: "Upscale a keyframe: Topaz or Recraft, 2x or 4x" },
@@ -111,7 +112,7 @@ async function main() {
       const s = SHOTS[name];
       // a fresh page each time: the sample project, its welcome tour and the in-memory sound layers all start from scratch
       await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
-      await cdp.send("Page.navigate", { url: URL });
+      await cdp.send("Page.navigate", { url: s.query ? `${URL}&${s.query}` : URL });
       await new Promise((r) => setTimeout(r, 1500));
       const hook = "window.__errs = []; { const oe = console.error; console.error = (...a) => { window.__errs.push(a.map(String).join(' ').slice(0, 300)); oe(...a); }; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); }";
       const r = await cdp.send("Runtime.evaluate", { expression: `(async () => { ${hook} ${s.steps} return true; })()`, awaitPromise: true, returnByValue: true });

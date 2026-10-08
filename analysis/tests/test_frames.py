@@ -113,7 +113,8 @@ def test_model_switches_to_the_start_end_version_only_when_needed(monkeypatch):
     assert FR.model_for("fal", "turbo", True) == {"provider": "fal", "model": "pro", "swapped": True, "supports_end": True, "proven": False}
     assert FR.model_for("fal", "plain", True)["supports_end"] is False                   # said plainly, never faked
     monkeypatch.setitem(mans, "bytedance/seedance-2", _video("bytedance/seedance-2"))
-    assert FR.model_for("kie", "bytedance/seedance-2", True)["supports_end"] is False      # schema says yes, provider refuses
+    assert FR.model_for("kie", "bytedance/seedance-2", True)["supports_end"] is True       # its own first + last frame mode (its references are what Kie refuses beside a first frame)
+    assert FR.model_for("kie", "bytedance/seedance-2", True)["proven"] is False             # said plainly: not yet proven with a real render
 
 
 def test_end_frame_goes_to_the_last_frame_input_and_nowhere_else():
@@ -183,3 +184,72 @@ def test_a_locked_shot_keeps_its_start_frame(proj, tmp_path):
         FR.use_start_image(proj, "S01-01", str(img))
     assert "locked" in str(e.value)
     assert json.load(open(os.path.join(proj, "keyframes.json")))["production"]["S01-01"] == "project:media/kf1.png"
+
+
+# ---------------------------------------------------------------- the models that really have start + end frames on Kie.ai
+
+def _seedance(model="bytedance/seedance-2"):
+    fields = [F(name="prompt", type="string", required=True), F(name="first_frame_url", type="string", description="First frame image url"),
+              F(name="last_frame_url", type="string", description="End frame image url. last_frame_url cannot be passed alone; first_frame_url must be provided together with it."),
+              F(name="reference_image_urls", type="array", items="string", max_items=9, description="Reference images. Mutually exclusive with first/last frames."),
+              F(name="duration", type="integer", minimum=4, maximum=15), F(name="aspect_ratio", type="string", enum=["16:9", "9:16"])]
+    return R._finish("kie", model, "Seedance 2.0", "", fields)
+
+
+def _kling3():
+    fields = [F(name="prompt", type="string", required=True),
+              F(name="image_urls", type="array", items="string",
+                description="First and last frame image URLs. Optional. When multi_shots is false: if length is 2, index 0 is the first frame and index 1 is the last frame; if length is 1, the array item serves as the first frame."),
+              F(name="sound", type="boolean", required=True), F(name="duration", type="string", required=True), F(name="mode", type="string", enum=["std", "pro", "4K"], required=True),
+              F(name="multi_shots", type="boolean", required=True), F(name="aspect_ratio", type="string", enum=["16:9", "9:16", "1:1"])]
+    return R._finish("kie", "kling-3.0/video", "Kling 3.0", "", fields)
+
+
+def _compile(man, refs, kf="https://u/kf.png", end="https://u/end.png"):
+    shot = {"id": "S1", "start": 0.0, "end": 5.0, "beats": ["A boy becomes an old man."], "performers": []}
+    allrefs = ([{"label": "keyframe", "url": kf, "keyframe": True}] if kf else []) + ([{"label": "end", "url": end, "endframe": True}] if end else []) + refs
+    p = R.compile_request(shot, None, {"meta": {}, "characters": [], "scenes": []}, {}, man, allrefs)
+    return R.exclusive_inputs(man["provider"], man["model"], R.fill_required(man, p, allrefs), man)
+
+
+SHEETS = [{"label": "character sheet", "url": "https://u/sheet.png"}, {"label": "set", "url": "https://u/set.png"}]
+
+
+def test_kie_seedance_sends_the_first_and_last_frame_together_and_drops_the_references():
+    for model in ("bytedance/seedance-2", "bytedance/seedance-2-fast", "bytedance/seedance-2-mini", "bytedance/seedance-2-5"):
+        p = _compile(_seedance(model), SHEETS)
+        assert p["first_frame_url"] == "https://u/kf.png" and p["last_frame_url"] == "https://u/end.png", model
+        assert "reference_image_urls" not in p, model
+
+
+def test_kie_seedance_never_sends_a_last_frame_without_its_first_frame():
+    p = _compile(_seedance(), SHEETS, kf=None)
+    assert "last_frame_url" not in p and "first_frame_url" not in p
+
+
+def test_a_start_only_seedance_shot_is_unchanged():
+    p = _compile(_seedance(), SHEETS, end=None)
+    assert p["first_frame_url"] == "https://u/kf.png" and "last_frame_url" not in p and "reference_image_urls" not in p
+
+
+def test_kling_3_is_recognised_as_taking_a_first_and_a_last_frame_through_its_picture_list():
+    m = _kling3()
+    assert R.frame_list_size(m) == 2 and m["caps"]["first_frame"] and m["caps"]["last_frame"] and m["caps"]["image_refs"] == 0
+
+
+def test_kling_3_gets_exactly_the_start_and_end_pictures_and_never_a_character_sheet():
+    p = _compile(_kling3(), SHEETS)
+    assert p["image_urls"] == ["https://u/kf.png", "https://u/end.png"] and p["multi_shots"] is False
+    assert _compile(_kling3(), SHEETS, end=None)["image_urls"] == ["https://u/kf.png"]
+
+
+def test_kling_3_is_supported_for_start_and_end_without_a_model_swap(monkeypatch):
+    monkeypatch.setattr(R, "manifest", lambda p, m, *a, **k: _kling3())
+    r = FR.model_for("kie", "kling-3.0/video", True)
+    assert r["supports_end"] is True and r["swapped"] is False and r["model"] == "kling-3.0/video"
+
+
+def test_a_picture_list_that_is_plain_references_is_not_mistaken_for_frames():
+    f = [F(name="prompt", type="string"), F(name="image_urls", type="array", items="string", max_items=9, description="Reference images of the characters."), F(name="duration", type="integer")]
+    m = R._finish("kie", "x/y", "x", "", f)
+    assert R.frame_list_size(m) == 0 and not m["caps"]["last_frame"]

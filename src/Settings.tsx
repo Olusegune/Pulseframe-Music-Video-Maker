@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Diagnosis, errorText, type Brain, type KeyStatus, type ProviderStatus } from "./api";
 import { LocalModelsPanel } from "./Routing";
+import { ComfyInstallCard } from "./ComfyInstall";
 import { savedScale, setScale, UI_SCALES } from "./uiScale";
 import { Check, Close } from "./icons";
 
@@ -139,6 +140,7 @@ function ComfyPanel() {
       setErr("ComfyUI didn't answer yet. When its window says it's ready, press Find ComfyUI.");
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
+  const [wantInstall, setWantInstall] = useState(false);
   const [health, setHealth] = useState<ComfyHealth | null>(null);
   const [made, setMade] = useState<{ seconds: number; url: string } | null>(null);
   const checkHealth = async () => {
@@ -164,15 +166,14 @@ function ComfyPanel() {
         <button className="btn primary" onClick={find} disabled={!!busy}>{c?.connected ? "Check ComfyUI and update workflows" : "Find ComfyUI"}</button>
         <span className="dim">{busy || "Looks for a running ComfyUI (Desktop or portable) and installed copies, then sets everything up. No nodes to wire."}</span>
       </div>
+      {!c?.connected && !found && !wantInstall && <p className="dim" style={{ margin: "4px 0" }}>No ComfyUI yet? <button className="link" onClick={() => setWantInstall(true)}>Install it for me</button></p>}
+      {wantInstall && !found && <ComfyInstallCard onInstalled={(path) => { setWantInstall(false); start(path); }} />}
       {found && !found.running.length && (found.installs.length ? <div className="comfy-installs">
           {found.installs.some((i) => (i as { hint?: string }).hint) && <div className="dim">{(found.installs.find((i) => (i as { hint?: string }).hint) as { hint?: string }).hint}</div>}
           <div className="dim">ComfyUI is installed but not running:</div>
           {found.installs.map((i) => <div key={i.path} className="comfy-flow"><span><b>{i.kind}</b> <span className="dim">{i.path}</span></span>
             {i.start ? <button className="btn small" disabled={!!busy} onClick={() => start(i.start!)}>Start it</button> : <span className="dim">start it yourself</span>}</div>)}
-        </div> : <div className="comfy-none">
-          <b>ComfyUI isn't on this computer yet.</b> It's free: download <b>ComfyUI Desktop</b> from comfy.org (Windows and Mac), open it once,
-          then press Find ComfyUI. A graphics card with 8 GB or more is recommended for video.
-        </div>)}
+        </div> : <ComfyInstallCard onInstalled={(path) => start(path)} />)}
       {c?.connected && <div className="comfy-find">
         <button className="btn small" disabled={!!busy} onClick={checkHealth}>Check health</button>
         <button className="btn small" disabled={!!busy} onClick={testPicture}>Make a test picture</button>

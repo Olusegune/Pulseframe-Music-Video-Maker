@@ -186,9 +186,13 @@ def _finish(provider: str, model: str, title: str, category: str, fields: list[d
         roles.pop("first_frame")
     text = " ".join(f["description"] for f in fields)
     syntax = "@Image{n}" if "@Image" in text else "[Image {n}]" if "[Image" in text else None
-    return {"schema_version": 1, "provider": provider, "model": model, "title": title, "category": category,
-            "inputs": fields, "roles": roles, "ref_syntax": syntax, "fetched": int(time.time()),
-            "caps": capabilities(fields, roles)}
+    man = {"schema_version": 1, "provider": provider, "model": model, "title": title, "category": category,
+           "inputs": fields, "roles": roles, "ref_syntax": syntax, "fetched": int(time.time()),
+           "caps": capabilities(fields, roles)}
+    if frame_list_size(man):          # its picture list is first + last frame: it does take an end frame, through that list
+        man["caps"] = {**man["caps"], "first_frame": True, "last_frame": True, "image_refs": 0}
+        man["frame_list"] = 2
+    return man
 
 
 def capabilities(fields: list[dict], roles: dict) -> dict:
@@ -1012,7 +1016,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         image_refs = [r for r in image_refs if not r.get("keyframe")]
     if image_refs and "ref_images" in roles and frames_only(man):
         f = fields[roles["ref_images"]]
-        frames = ([keyframe] if keyframe else []) + ([endframe] if endframe and (f.get("max_items") or 1) > 1 else [])
+        frames = ([keyframe] if keyframe else []) + ([endframe] if endframe and (frame_list_size(man) or f.get("max_items") or 1) > 1 else [])
         if frames:
             payload[f["name"]] = frames if f["type"] == "array" else frames[0]
         elif f.get("required"):          # a model that must have a first frame and has none yet: the first picture, as before
@@ -2218,7 +2222,17 @@ def known_prompt_limit(model: str) -> int:
 # Models whose picture field means FRAMES, not references: one picture is the first frame and a second is the last frame. Sending a
 # character sheet there makes the video start or end on the sheet, so only the approved keyframe (and a chosen end frame) go in.
 FRAMES_ONLY = {("kie", "bytedance/seedance-1.5-pro"), ("kie", "happyhorse/image-to-video")}
-FRAME_WORDS = re.compile(r"first[- ]?frame|start(?:ing)? (?:frame|image)", re.I)
+FRAME_WORDS = re.compile(r"first[- ]?frame|first and last frame|first/last frame|start(?:ing)? (?:frame|image)", re.I)
+FRAME_LIST_WORDS = re.compile(r"first and last frame|first/last frame|start and end frame|first frame and (?:the )?last frame|index 0 is the first frame", re.I)
+
+
+def frame_list_size(man: dict) -> int:
+    """2 when the model's one picture list is its first AND last frame (Kling 3.0: `image_urls`, index 0 first, index 1 last), else 0. Read from the model's own description."""
+    roles = man.get("roles") or {}
+    f = next((x for x in man.get("inputs") or [] if x["name"] == roles.get("ref_images")), None)
+    if not f or f.get("type") != "array" or "first_frame" in roles:
+        return 0
+    return 2 if FRAME_LIST_WORDS.search((f.get("description") or "")[:260]) else 0
 
 
 def frames_only(man: dict) -> bool:
@@ -2304,15 +2318,15 @@ def model_inputs(refs: list[dict], payload: dict, man: dict, sung: dict | None) 
 
 def exclusive_inputs(provider: str, model: str, payload: dict, man: dict | None = None) -> dict:
     """With a first frame (the approved keyframe, which already shows the characters), drop what the model refuses to take beside it:
-    reference pictures (and, for the Seedance 2 family, reference videos, reference audio and the last frame)."""
+    reference pictures, reference videos and reference audio. The Seedance 2 family's first + last frame are its own two-frame mode and stay together; a last frame alone is dropped."""
     first = ((man or {}).get("roles") or {}).get("first_frame", "first_frame_url")
     known = (provider, model) in EXCLUSIVE_FIRST_FRAME
     if (known or exclusive_by_docs(man)) and payload.get(first):
         roles = (man or {}).get("roles") or {}
         for k in {roles.get("ref_images"), roles.get("ref_videos"), roles.get("ref_audio"), "reference_image_urls", "reference_video_urls", "reference_audio_urls"} - {None}:
             payload.pop(k, None)
-        if known:
-            payload.pop("last_frame_url", None)           # see frames.NO_END_IN_PRACTICE
+    if known and not payload.get(first):
+        payload.pop("last_frame_url", None)               # Seedance: a last frame is never sent alone, only with its first frame
     if (provider == "kie" and "pixverse" in model) and isinstance(payload.get("image_urls"), list):
         payload["image_urls"] = payload["image_urls"][:1]   # the keyframe comes first
     return payload

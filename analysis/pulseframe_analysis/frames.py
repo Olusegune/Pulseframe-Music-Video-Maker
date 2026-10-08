@@ -37,7 +37,8 @@ END_VERSIONS = {
     ("fal", "fal-ai/pixverse/v5.5/image-to-video"): "fal-ai/pixverse/v5.5/transition",
 }
 # The schema says yes, but the provider refuses or ignores it in practice (until a real render proves otherwise).
-NO_END_IN_PRACTICE = {("kie", "bytedance/seedance-2")}   # Kie Seedance refuses extra images next to a first frame
+NO_END_IN_PRACTICE: set[tuple[str, str]] = set()   # (Kie's Seedance 2 family was listed here; its own documentation describes first + last frame as a mode of its own, so it is now sent.
+# What Kie refuses is reference pictures NEXT TO the first frame, which render.exclusive_inputs removes.)
 # Proven with a real render that landed on its end frame (see docs/END_FRAMES.md). Others are offered, flagged as untested.
 PROVEN_END: set[tuple[str, str]] = {
     ("kie", "hailuo/02-image-to-video-standard"),   # 2026-10-01: last frame matched the end frame (diff 1.9 vs 21 to the start)
