@@ -92,7 +92,9 @@ export async function installMock() {
         { kind: "first_frame", text: "The keyframe is no longer the first frame (it goes as a reference picture)." }, { kind: "audio", text: "The song's vocal is now sent for the mouth to follow." },
         { kind: "prompt_removed", text: "Sege lifts his head toward the door." }, { kind: "prompt_added", text: "Sege throws the door open, breath held." }] };
         return null;
-      case "supervisor": case "frames": case "media": return a.action === "list" ? [] : null;
+      case "frames": if (a.action === "extend_info") return { shot: "S01-04", can_extend: true, advice: ["This shot changes who or what is on screen. Set an end frame (Frames, “where it lands”) with the changed look: a model that is shown where the shot must end completes the change, which extending alone will not."],
+          shot_seconds: 12, take_seconds: 8, short_seconds: 4, model_longest: 8, take: "j4", source_take: "j4", provider: "fal", model: "bytedance/seedance-2.0/reference-to-video", suggest_seconds: 4, will_cover: 12, estimate_usd: 0.9, lip_synced: false }; return null;
+      case "supervisor": case "media": return a.action === "list" ? [] : null;
       case "shot_sound": return soundCall(a);
       case "routing": return a.action === "models" ? { video: [
         { label: "Kling", provider: "fal", model: "kling", price_usd: 0.7, verified: true }, { label: "Veo 3.1", provider: "fal", model: "veo", price_usd: 0.75, verified: true },

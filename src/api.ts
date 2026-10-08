@@ -57,7 +57,7 @@ export type Job = {
   output: string | null; error: string | null; cost: number | null; cost_unit?: string | null;
   created: number; updated: number; attempts: number; shot_start: number; shot_end: number; look?: string;
   fix_notes?: string[]; review?: Review; error_kind?: string;
-  submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string;
+  extend_of?: string; extension_part?: string; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string;
   still_check?: { ok: boolean | null; problems?: { kind: string; detail: string }[]; fix?: string; error?: string; model?: string };
 };
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" }; title: string };
@@ -262,7 +262,7 @@ export const api = {
   readText: (path: string) => invoke<string>("read_text", { path }),
   setKey: (provider: string, key: string) => invoke<void>("set_key", { provider, key }),
   deleteKey: (provider: string) => invoke<void>("delete_key", { provider }),
-  frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image",
+  frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image" | "extend_info",
                         data: Record<string, unknown> = {}) => invoke<T>("frames", { dir, action, data }),
   show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" | "attach_song" | "set_costume" | "preview_script" | "import_script" | "add_intermission" | "set_card" | "set_ambience" | "set_budget" |
                          "rename" | "transition" | "remove" | "settings" | "sync" | "export", target: string | null, data: Record<string, unknown> = {}) =>

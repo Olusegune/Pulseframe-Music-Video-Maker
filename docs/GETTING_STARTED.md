@@ -799,6 +799,12 @@ Press **Test the planning model** or **Test the vision model** to prove a model 
 
 **Swapping in fixed shots.** Press **Fix** (or **Fix all**) and wait in Review if you like. Fix keeps the flagged take in your video, so nothing changes under you. When a re-render finishes, and its automatic check and any lip-sync pass are done, the **New versions ready** tab shows the old take and the new one side by side with what the check found. **Use new version** puts it in the video; **Keep the old one** leaves things as they were. The green banner on top does them all at once (**Use all N new versions**), or only the ones the check liked (**Only the N that look good**). Swapping deletes nothing: the old take is still in the shot's takes if you want it back.
 
+![Extend this take](img/extend.png)
+
+**Extend a take, and transformations in one shot.** A video model makes clips of a fixed longest length (often 5 to 10 seconds). If the shot is longer, the take holds its last frame for the rest. On the shot's **Video** tab the **Extend this take** card says exactly that (*This shot is 12 s but its take is 8 s*) and offers **Extend by 4 s**. Pressing it shows the price, then renders a continuation that starts on the take's last frame and joins it to the take. The result is a new, longer take: your current take stays in the video until you swap it in (Review → *New versions ready*, or Takes → *Use this one*), and nothing is deleted. If the model's longest clip still leaves the shot short, the card says by how much and you can extend again.
+
+For a shot where one thing becomes another (young Sege turning into old Sege), extending is not the tool; **end frames** are. Make the start frame (young), set an end frame with the changed look (old) in **Frames → where it lands**, and render: the model animates between them. PULSEFRAME warns on the card when a shot reads like a transformation and has no end frame. Extend only afterwards, if the shot is longer than the model's longest clip.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.

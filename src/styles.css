@@ -1520,3 +1520,11 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .up-pair .rv-media { width: 150px; }
 .up-arrow { font-size: 22px; color: var(--success); }
 .rv-sev.up-good { color: #5fd49a; } .rv-sev.up-minor { color: #e8b45c; } .rv-sev.up-major { color: #ff8f85; } .rv-sev.up-checking { color: var(--smoke); }
+
+/* ---------- extend a take ---------- */
+.extend-card { margin: 12px 0; padding: 10px 12px; border: 1px solid rgba(244,247,250,0.09); border-radius: 8px; background: rgba(244,247,250,0.025); font-size: 12.5px; }
+.extend-card p { margin: 6px 0; }
+.ex-advice { display: flex; gap: 6px; align-items: flex-start; color: #e8b45c; }
+.ex-advice svg { flex: none; margin-top: 2px; }
+.extend-card .sup-confirm { flex-direction: column; align-items: stretch; gap: 8px; }
+.extend-card .sup-confirm > button { align-self: flex-start; }

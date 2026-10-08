@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.0 (2026-10-08)
+
+- **Extend this take.** When a shot is longer than the video model can make in one go, the last seconds only hold the final frame. A new card on the shot's Video tab says so (shot 12 s, take 8 s) and offers **Extend by 4 s**: it renders a continuation that starts on the take's last frame (same people, set and light, no cut, action carried forward), shows the price first, and joins the two into one longer take. The old take is untouched and stays in your video until you swap the longer one in (Review → New versions ready, or Takes → Use this one). Works from the video under a lip-synced take; the joined take is lip-synced again afterwards. If the model's longest clip still leaves it short, it says so and you can extend again.
+- **Transformations.** A shot whose description changes who or what is on screen ("young Sege turns into old Sege", "dissolves into") and has no end frame now gets a warning to set one: a model shown where the shot must end completes the change; extending alone does not. This is the golden path for a one-shot transformation: start frame, end frame, then extend only if the shot is longer than the model's longest clip.
+- If the join fails, the billed clip is kept and the take says so, in plain words.
+- Tests: the advice and its numbers, the last frame, joining clips of different sizes and rates (real ffmpeg), the whole path with a mock provider, the failure path, the card's wording (`test_extend.py`, `extend.test.tsx`).
+
 ## 1.18.2 (2026-10-08)
 
 - **Swap in fixed shots without opening each one.** After **Fix**, you can wait in Review: when a re-render finishes (and its automatic check and any lip-sync pass are done) a **New versions ready** tab appears with the old take and the new one side by side, the check result for the new one, and **Use new version** / **Keep the old one**. A green banner on top offers **Use all N new versions**, and **Only the N that look good** when the check still found issues in some.

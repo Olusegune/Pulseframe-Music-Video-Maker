@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
 import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
+import { ExtendCard } from "./Extend";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
 import * as I from "./icons";
@@ -226,6 +227,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                    onClick={() => setConfirm(true)}>{active ? "Rendering…" : renderedOnce ? "Render a new take" : "Render video"}</Cta>}
         </DockBar>
       </DockSlot>
+
+      <ExtendCard dir={dir} shot={shot} jobs={jobs} onQueued={onQueued} />
 
       <Takes dir={dir} shotId={shot.id} takes={history.filter((j) => j.state === "ready" && j.output)} approved={approvedTake} onUse={() => onTakeChosen?.()}
              onLipSync={keys[provider as keyof KeyStatus] && (keys.fal || keys.kie) ? setLipFor : undefined} />

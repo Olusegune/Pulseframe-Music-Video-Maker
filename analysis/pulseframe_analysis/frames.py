@@ -300,7 +300,7 @@ def support(d: str, provider: str, model: str, shot_ids: list[str]) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-frames")
-    ap.add_argument("action", choices=["get", "set", "start", "chain", "support", "options", "choose", "use_image"])
+    ap.add_argument("action", choices=["get", "set", "start", "chain", "support", "options", "choose", "use_image", "extend_info"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -321,6 +321,9 @@ def main(argv: list[str]) -> int:
             res = options(d, x.get("shots") or [])
         elif a.action == "choose":
             res = choose(d, x["shot"], x["job"])
+        elif a.action == "extend_info":
+            from .extend import info
+            res = info(d, x["shot"])
         else:
             res = use_image(d, x["shot"], x["path"])
         print(json.dumps({"event": "result", "data": res}), flush=True)

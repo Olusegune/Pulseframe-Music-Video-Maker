@@ -945,6 +945,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
                            "and no subtitles, captions or written words appear."))
     if look["avoid"] and "negative_prompt" not in roles and not style_lock:      # a style lock already says it, and is never dropped
         blocks.append((4, f"Avoid: {look['avoid']}."))
+    if shot.get("continues"):
+        blocks.append((10, "This clip continues straight on from its first frame, which is the last frame of the clip before it: the same people, clothes, set, light and lens, no cut and no new framing. "
+                           "Do not restart the action; carry it forward to its conclusion."))
     if fix_notes:
         blocks.append((10, "Corrections from review: " + " ".join(n.rstrip(".") + "." for n in fix_notes)))
     if "duration" not in roles:
@@ -1824,6 +1827,7 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
     store = Store(d)
     made = []
     overrides = dict(overrides or {})
+    extend_of, extend_s = overrides.pop("_extend_of", None), overrides.pop("_extend_seconds", None)   # extend.py: a continuation from this take's last frame
     variants = max(1, min(4, int(overrides.pop("_variants", 1)))) if kind == "image" else 1   # keyframe options to choose from
     frame_kind = overrides.pop("_frame", "start") if kind == "image" else "start"   # "end": stills for where the shot lands
     for sid in [s for s in shot_ids for _ in range(variants)]:
@@ -1840,7 +1844,22 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             emit(event="progress", stage=f"{sid} is locked, skipped")
             continue
         model_id, extra = man["model"], {}
-        if kind == "video":
+        job_over = overrides
+        if kind == "video" and extend_of:
+            if len(shot_ids) != 1:
+                raise SystemExit("Extend one shot at a time.")
+            take = next((x for x in store.jobs if x["id"] == extend_of and x["shot_id"] == sid and x["state"] == "ready" and x.get("output")), None)
+            if not take:
+                raise SystemExit("The take to extend is gone or isn't finished.")
+            dfield = next((f for f in man["inputs"] if f["name"] == (man["roles"] or {}).get("duration")), None)
+            if not dfield:
+                raise SystemExit("This model has no length setting, so it can't make a continuation.")
+            job_over = {**overrides, dfield["name"]: _duration_value(dfield, max(0.5, float(extend_s or 4)) - 0.5)}
+            extra = {"extend_of": extend_of}
+            from . import library
+            if not library.shot_state(d).get(sid, {}).get("approved"):   # the take in the video stays in the video until you swap the longer one in
+                library.approve(d, sid, extend_of)
+        elif kind == "video":
             from . import frames
             end = frames.end_ref(d, plan_name, plan, sid)
             if end:
@@ -1854,7 +1873,7 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             extra["frame"] = "end"
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
                "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": model_id,
-               "kind": kind, "source_job": source_job, "overrides": overrides or {}, "fix_notes": fix_notes or [], "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
+               "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
                "created": int(time.time()), "updated": int(time.time()), "output": None, "error": None, "cost": None, **extra}
         store.jobs.append(job)
         made.append(job)
@@ -1988,6 +2007,15 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     shot = _with_movement(d, shot)
     man = manifest(j["provider"], j["model"])
     emit(event="progress", stage=f"preparing {j['shot_id']}")
+    if j.get("extend_of"):   # a continuation: it starts where the take ended, and carries the action on from there
+        from . import extend
+        src_take = next((x for x in store.jobs if x["id"] == j["extend_of"]), None)
+        if not src_take or not src_take.get("output"):
+            raise SystemExit("The take this continues is gone.")
+        start_ref = extend.last_frame(d, src_take)
+        shot = {**shot, "continues": True}
+    else:
+        start_ref = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" else None
     ref_files = _reference_files(d, project, shot, scene)
     if j.get("kind") == "image":
         ref_files = [r for r in ref_files if not r["label"].startswith("set and props") and r.get("media", "image") == "image"]
@@ -2001,7 +2029,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
                               "path": os.path.join(d, start[len(PROJECT_MEDIA):]), "media": "image", "sheet": False}] + ref_files
     if j.get("kind") != "lipsync":
         from . import library
-        kf = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" else None
+        kf = start_ref
         if kf:  # the approved keyframe already sets the scene; combined sheets carry titles models copy into frames
             ref_files = [r for r in ref_files if not r.get("sheet")]
         ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf)))
@@ -2012,9 +2040,9 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
             raise SystemExit("The take this lip-sync was based on is gone.")
         payload = compile_lipsync(d, man, shot, src, j.get("overrides"))
     else:
-        sung, said = _voice(d, shot, plan, man, p, bool(approved_keyframe(d, j["plan"], j["shot_id"]))) if j.get("kind", "video") == "video" else (None, None)
+        sung, said = _voice(d, shot, plan, man, p, bool(start_ref)) if j.get("kind", "video") == "video" else (None, None)
         if j.get("kind", "video") == "video":
-            refs = _with_keyframe(refs, approved_keyframe(d, j["plan"], j["shot_id"]), first=not audio_first(d, project, shot, plan, man))
+            refs = _with_keyframe(refs, start_ref, first=not audio_first(d, project, shot, plan, man))
             if j.get("end_frame") and man["caps"].get("last_frame"):
                 local = os.path.join(d, j["end_frame"][len(PROJECT_MEDIA):])
                 if not os.path.exists(local):
@@ -2342,6 +2370,19 @@ def _check(d: str, store: Store, p, j: dict) -> None:
                 for chunk in r.iter_content(1 << 20):
                     f.write(chunk)
         os.replace(out + ".part", out)
+    if j.get("extend_of"):   # the new part is joined to the take it continues; the take itself is untouched
+        from . import extend
+        base = next((x for x in store.jobs if x["id"] == j["extend_of"]), None)
+        part = out[:-4] + "_part" + os.path.splitext(out)[1]
+        os.replace(out, part)
+        try:
+            extend.join(os.path.join(d, base["output"]), part, out)
+        except SystemExit as e:
+            os.replace(part, out)
+            store.update(j, state="failed", error_kind="service", cost=res.get("cost"), cost_unit=res.get("cost_unit"),
+                         error=f"The new part was made (and billed) but could not be joined to the original. {e} The new part alone is saved as {os.path.relpath(out, d)}.")
+            return
+        store.update(j, extension_part=os.path.relpath(part, d).replace(os.sep, "/"))
     if j.get("kind") == "image":   # a keyframe is trimmed to the project's shape if the model made another (21:9 from a 3:2 model, say)
         fit_to_aspect(out, _read(os.path.join(d, "project.json"), {}).get("aspect_ratio"))
     if j.get("kind") == "asset":   # it must open as a real picture before anyone is offered it

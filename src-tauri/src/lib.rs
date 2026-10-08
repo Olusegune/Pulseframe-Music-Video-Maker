@@ -1214,7 +1214,7 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
 /// Start and end frames per shot (pulseframe_analysis.frames): get | set | start | chain | support | options | choose | use_image.
 #[tauri::command]
 async fn frames(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 8] = ["get", "set", "start", "chain", "support", "options", "choose", "use_image"];
+    const ACTIONS: [&str; 9] = ["get", "set", "start", "chain", "support", "options", "choose", "use_image", "extend_info"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown frames action.".into());
     }
