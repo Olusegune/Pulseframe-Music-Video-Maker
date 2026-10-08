@@ -831,6 +831,18 @@ For a shot where one thing becomes another (young Sege turning into old Sege), e
 
 Each way has a model picker and one optional line of direction for that take ("a slow push in; she never looks at the camera"). Prices are shown before anything is sent where the provider publishes them; Kie.ai motion takes are charged in credits and the exact amount is shown on the take.
 
+![Writing the prompt for a take](img/prompt.png)
+
+**Your own prompt, with help.** In Compose (Start → End and References) a switch under the model chooses who writes the prompt: *PULSEFRAME writes it from the shot* (you may add one line of direction) or *I'll write it*. When you write it, the box is the real prompt of the take. With two pictures, the pictures already show how the shot looks at the start and the end, so use your words for **what happens between them**: who does what, in order, and what changes. A good prompt has one clear cause and one clear effect, at a pace that fits the seconds. For a shot such as *little Sege hugs older Sege, a bright light glows in older Sege's chest, and little Sege disappears*, write that sequence and say where the vanishing goes ("dissolves into the light, which is drawn into his chest").
+
+- **Write it for me.** Describe the shot in your own rough words and press *Write the prompt*. With an AI brain set up (Settings → AI brain; free on a local model) it is written for you with a sentence on how it was read and up to three tips; without one, a careful template puts your words in order. Either way you can edit the result, and *Undo the last insert* brings your text back.
+- **Recipes for shots like this.** One press fills the box with a ready-made description (dissolves into light and is absorbed; ages in front of us; turns into particles; and more), using the shot's people.
+- **Checks as you type.** They warn when the prompt describes only how things look, packs in more events than the seconds can hold, tries to cut, is mostly *don't*s, puts words in quotes (models draw them as text), makes something vanish with nowhere to go, or goes over the model's limit.
+- **Use only my words** leaves out PULSEFRAME's own camera, setting, light, wardrobe, character and continuity lines; the look, the style lock and the no-text rule always stay.
+- **Show exactly what will be sent** opens the final prompt and its length against the model's limit.
+
+Your words replace what the shot does (its beats and its timed acting, which would compete); the characters' locked designs and the look stay. The choice is saved with the shot.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.

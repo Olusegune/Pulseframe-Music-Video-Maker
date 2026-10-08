@@ -166,7 +166,7 @@ export const api = {
   routing: <T = unknown>(dir: string, action: "status" | "set" | "pick" | "models", data: Record<string, unknown> = {}) => invoke<T>("routing", { dir, action, data }),
   localModels: <T = unknown>(action: "status" | "pull" | "delete" | "use" | "start" | "lms_get" | "unload" | "test", data: Record<string, unknown> = {}) => invoke<T>("local_models", { action, data }),
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
-  compose: <T = ComposeState>(dir: string, action: "state" | "set_motion" | "clear_motion" | "models" | "queue_motion", data: Record<string, unknown> = {}) => invoke<T>("compose", { dir, action, data }),
+  compose: <T = ComposeState>(dir: string, action: "state" | "set_motion" | "clear_motion" | "models" | "queue_motion" | "prompt_set" | "prompt_write" | "prompt_lint" | "prompt_recipes" | "prompt_preview", data: Record<string, unknown> = {}) => invoke<T>("compose", { dir, action, data }),
   comfyInstall: <T = ComfyInstallPlan>(action: "plan" | "install", data: Record<string, unknown> = {}) => invoke<T>("comfy_install", { action, data }),
   comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download" | "health" | "test", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
   overnight: <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) => invoke<T>("overnight", { dir, action, confirmed }),
@@ -411,5 +411,10 @@ export type ComfyInstallPlan = { dest: string; source: string; ok: boolean; reas
   gpu?: string; vendor?: string | null; vram_gb?: number | null; tag?: string; asset?: { name: string; size: number; url: string; sha256: string | null }; download_gb?: number; need_gb?: number; free_gb?: number | null };
 
 export type ComposeState = { shot: string; shot_seconds: number; video: string | null; video_seconds: number | null; image: string | null; image_is_start: boolean;
-  orientation: "video" | "image"; quality: "std" | "pro"; background: "video" | "image"; note: string; notes: string[]; ready: boolean; missing: string[] };
+  orientation: "video" | "image"; quality: "std" | "pro"; background: "video" | "image"; note: string; notes: string[]; ready: boolean; missing: string[]; prompt: TakePrompt };
+export type TakePrompt = { mode: "auto" | "mine"; text: string; only: boolean };
+export type PromptIssue = { level: "problem" | "warn" | "tip"; text: string };
+export type PromptRecipe = { id: string; title: string; blurb: string; text: string };
+export type PromptWrite = { prompt: string; why: string; tips: string[]; source: "ai" | "template"; issues: PromptIssue[] };
+export type PromptPreview = { prompt: string; chars: number; limit: number; left_out: string[] };
 export type ComposeModels = { start_end: CatalogItem[]; references: CatalogItem[]; motion: CatalogItem[] };

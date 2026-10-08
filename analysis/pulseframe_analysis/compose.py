@@ -98,6 +98,7 @@ def state(d: str, shot_id: str) -> dict:
             out["notes"].append(f"The motion video is {out['video_seconds']:g} s but the shot is {shot_s:g} s: the take will be trimmed to the shot when the film is built.")
         if out["orientation"] == "image" and out["video_seconds"] > 10:
             out["notes"].append("Facing the picture limits the take to 10 seconds on some models; the video is longer.")
+    out["prompt"] = prompt_get(d, shot_id)
     out["ready"] = bool(out["video"] and out["image"])
     out["missing"] = [x for x, ok in (("a motion video", bool(out["video"])), ("a character picture (make a keyframe or bring one)", bool(out["image"]))) if not ok]
     return out
@@ -153,6 +154,79 @@ def clear_motion(d: str, shot_id: str) -> dict:
     return state(d, shot_id)
 
 
+# ---------------------------------------------------------------- the prompt for a take
+
+PROMPT_MAX = 4000
+
+
+def prompt_get(d: str, shot_id: str) -> dict:
+    """{mode: auto | mine, text, only}: PULSEFRAME writes the prompt from the shot (auto), or the filmmaker's own words say what happens (mine)."""
+    p = ((_read(_path(d), {}) or {}).get(shot_id) or {}).get("prompt") or {}
+    return {"mode": "mine" if p.get("mode") == "mine" and str(p.get("text") or "").strip() else "auto", "text": str(p.get("text") or ""), "only": bool(p.get("only"))}
+
+
+def prompt_set(d: str, shot_id: str, data: dict) -> dict:
+    _shot(d, shot_id)
+    all_ = _read(_path(d), {}) or {}
+    cur = dict((all_.get(shot_id) or {}).get("prompt") or {})
+    if "mode" in data:
+        if data["mode"] not in ("auto", "mine"):
+            raise SystemExit("Choose PULSEFRAME's prompt or your own.")
+        cur["mode"] = data["mode"]
+    if "text" in data:
+        cur["text"] = str(data["text"] or "")[:PROMPT_MAX]
+    if "only" in data:
+        cur["only"] = bool(data["only"])
+    all_.setdefault(shot_id, {})["prompt"] = cur
+    _save(d, all_)
+    return prompt_get(d, shot_id)
+
+
+def prompt_limit(d: str, provider: str, model: str) -> int:
+    """The longest prompt this model takes (from its own description; 0 when it doesn't say). Reads the saved schema only."""
+    from . import render
+    path = os.path.join(render.CACHE_DIR, f"{provider}__{re.sub(r'[^A-Za-z0-9._-]+', '_', model)}.json")
+    m = _read(path)
+    if not m or "inputs" not in m:
+        return render.known_prompt_limit(model)
+    f = next((x for x in m["inputs"] if x["name"] == "prompt"), None)
+    return int((f or {}).get("max_length") or render.known_prompt_limit(model) or 0)
+
+
+def prompt_lint(d: str, shot_id: str, text: str, provider: str = "", model: str = "") -> dict:
+    from . import promptwriter
+    ctx = {**promptwriter.context(d, shot_id), "limit": prompt_limit(d, provider, model) if model else 0}
+    return {"issues": promptwriter.lint(text, ctx), "limit": ctx["limit"], "seconds": ctx["seconds"]}
+
+
+def prompt_write(d: str, shot_id: str, intent: str, provider: str = "", model: str = "") -> dict:
+    from . import promptwriter
+    return promptwriter.write(d, shot_id, intent, prompt_limit(d, provider, model) if model else 0)
+
+
+def prompt_recipes(d: str, shot_id: str) -> list[dict]:
+    from . import promptwriter
+    from .planio import find_shot, load_plan
+    return promptwriter.recipes(find_shot(load_plan(d)[1], shot_id)[0])
+
+
+def prompt_preview(d: str, shot_id: str, provider: str, model: str, data: dict) -> dict:
+    """The words that would really be sent for this take (nothing is sent; free): the prompt, how long it is, and anything that was left out to fit."""
+    from . import render
+    ov = {}
+    if data.get("text") and data.get("mode") == "mine":
+        ov["_prompt"], ov["_prompt_only"] = str(data["text"])[:PROMPT_MAX], bool(data.get("only"))
+    if data.get("note"):
+        ov["_note"] = str(data["note"])[:600]
+    if data.get("refs_only"):
+        ov["_refs_only"] = True
+    r = render.preview(d, shot_id, provider, model, ov, "video")
+    man = r["manifest"]
+    text = str((r["payload"] or {}).get((man.get("roles") or {}).get("prompt", "prompt")) or "")
+    blocks = r.get("prompt_blocks") or []
+    return {"prompt": text, "chars": len(text.encode("utf-8")), "limit": prompt_limit(d, provider, model), "left_out": [b["text"][:90] for b in blocks if not b.get("kept")]}
+
+
 def models(d: str, provider: str, refresh: bool = False) -> dict:
     """The models for each way of composing, for the pickers: end-frame models, reference models, motion models. Kie.ai's lists; cached."""
     from . import render
@@ -190,7 +264,7 @@ def queue_motion(d: str, shot_id: str, provider: str, model: str) -> list[dict]:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-compose")
-    ap.add_argument("action", choices=["state", "set_motion", "clear_motion", "models", "queue_motion"])
+    ap.add_argument("action", choices=["state", "set_motion", "clear_motion", "models", "queue_motion", "prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -198,7 +272,9 @@ def main(argv: list[str]) -> int:
     try:
         res = state(a.project, x["shot"]) if a.action == "state" else set_motion(a.project, x["shot"], x) if a.action == "set_motion" else \
             clear_motion(a.project, x["shot"]) if a.action == "clear_motion" else models(a.project, x.get("provider", "kie"), bool(x.get("refresh"))) if a.action == "models" else \
-            queue_motion(a.project, x["shot"], x["provider"], x["model"])
+            prompt_set(a.project, x["shot"], x) if a.action == "prompt_set" else prompt_write(a.project, x["shot"], x.get("intent", ""), x.get("provider", ""), x.get("model", "")) if a.action == "prompt_write" else \
+            prompt_lint(a.project, x["shot"], x.get("text", ""), x.get("provider", ""), x.get("model", "")) if a.action == "prompt_lint" else prompt_recipes(a.project, x["shot"]) if a.action == "prompt_recipes" else \
+            prompt_preview(a.project, x["shot"], x["provider"], x["model"], x) if a.action == "prompt_preview" else queue_motion(a.project, x["shot"], x["provider"], x["model"])
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

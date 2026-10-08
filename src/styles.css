@@ -1603,3 +1603,27 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .cp-options label { display: flex; flex-direction: column; gap: 3px; color: var(--smoke); }
 .cp-options select { background: var(--slate); color: var(--frost); border: 1px solid var(--line, #2a313c); border-radius: 6px; padding: 6px 8px; font: inherit; }
 .compose .fr-img { aspect-ratio: 21 / 9; max-height: 150px; width: 100%; } .compose .cp-video { aspect-ratio: 16 / 9; max-height: 170px; }
+
+/* ---------- the prompt for a take ---------- */
+.pp { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px solid rgba(244,247,250,0.08); }
+.pp-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border: 1px solid var(--line, #2a313c); border-radius: 8px; background: var(--carbon); }
+.pp-choice button { padding: 7px 8px; border: 0; background: transparent; color: var(--smoke); font-size: 12.5px; font-weight: 600; }
+.pp-choice button.on { background: var(--slate); color: var(--frost); box-shadow: 0 0 0 1px var(--gold, #e8b45c) inset; }
+.pp-guide, .pp-hint { margin: 0; font-size: 12.5px; }
+.pp-text { font-size: 13px; line-height: 1.45; resize: vertical; }
+.pp-bar { display: flex; justify-content: space-between; font-size: 11.5px; }
+.pp-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-helper, .pp-written { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid rgba(244,247,250,0.09); border-radius: 8px; background: rgba(244,247,250,0.025); font-size: 12.5px; }
+.pp-written p { margin: 0; }
+.pp-recipes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pp-recipes li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid rgba(244,247,250,0.09); border-radius: 8px; }
+.pp-recipes li > div { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; min-width: 0; }
+.pp-issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.pp-issues li { padding: 5px 8px; border-radius: 6px; border-left: 3px solid var(--smoke); background: rgba(244,247,250,0.03); }
+.pp-issues li i { font-style: normal; font-weight: 600; margin-right: 6px; }
+.pp-issues li.problem { border-left-color: #ff8f85; } .pp-issues li.problem i { color: #ff8f85; }
+.pp-issues li.warn { border-left-color: #e8b45c; } .pp-issues li.warn i { color: #e8b45c; }
+.pp-issues li.tip { border-left-color: #5fd49a; } .pp-issues li.tip i { color: #5fd49a; }
+.pp-only { font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+.pp-sent summary { cursor: pointer; font-size: 12.5px; color: var(--smoke); }
+.pp-final { white-space: pre-wrap; font-size: 12px; line-height: 1.45; padding: 8px 10px; border-radius: 8px; background: var(--carbon); max-height: 220px; overflow: auto; margin: 6px 0 2px; }

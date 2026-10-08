@@ -946,6 +946,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     blocks: list[tuple[int, str]] = []  # (priority, text); lowest priority is dropped first if too long
 
     body = SG.sanitize(shot.get("visual_prompt") or " ".join(shot.get("beats", [])) or shot.get("description", ""), project, look["id"])
+    custom = str(shot.get("custom_prompt") or "").strip() if "duration" in roles else ""   # the filmmaker's own words for what happens (video only)
+    only = bool(custom and shot.get("prompt_only"))
+    if custom:
+        body = SG.sanitize(custom, project, look["id"])
     if "duration" not in roles:  # an image model: this is the shot's first frame
         # Image models weight the opening words most, so the look leads.
         lead = look["prompt"].split(":")[0].rstrip(".")
@@ -957,7 +961,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
             ident = "Same people as the reference images (" + ", ".join(shot["performers"]) + "): identical skin tone, face, hair and clothes. "
         body = f"{lead}. {frame}{ident}A single still, the first frame of this shot, in exactly that style: " + body
     blocks.append((10, body.strip()))
-    if shot.get("performers"):
+    if shot.get("performers") and not only:
         # Name AND describe them: with partial faces (hands, profiles, fragments) the name alone lets models drift.
         who = []
         locked_names = _locked_names(shot.get("locked_design"))
@@ -968,41 +972,43 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     from .performance import direction as perf_direction
     perf = perf_direction(project, shot, video="duration" in roles)
     acting = acting_direction(shot, plan, perf and perf["play"])
-    if acting:
+    if acting and not custom:
         blocks.append((8, acting))
-    if perf and perf.get("extra"):   # micro-animation for video; the matching expression for a still
+    if perf and perf.get("extra") and not custom:   # micro-animation for video; the matching expression for a still
         blocks.append((7, perf["extra"]))
-    if "duration" in roles and shot.get("acting_beats"):        # the performance as timed moments: the most specific acting direction there is
+    if custom:
+        pass                                                    # your words say what happens: the shot's own timed acting, arc and business would compete with them
+    elif "duration" in roles and shot.get("acting_beats"):        # the performance as timed moments: the most specific acting direction there is
         blocks.append((9, shot["acting_beats"]))
     elif "duration" not in roles and shot.get("acting_beats_pose"):
         blocks.append((8, shot["acting_beats_pose"]))
-    if shot.get("arc_text"):
+    if shot.get("arc_text") and not custom:
         blocks.append((7, shot["arc_text"]))
-    if "duration" in roles and shot.get("business_text"):
+    if "duration" in roles and shot.get("business_text") and not custom:
         blocks.append((6, shot["business_text"]))
     # choreography: the starting pose for stills (keyframes), the motion for video
     move = shot.get("choreo_pose") if "duration" not in roles else shot.get("choreography")
-    if move:
+    if move and not custom:
         blocks.append((8, move))
-    if shot.get("continuity"):   # Continuity Director: blocking, 180-degree line, eyelines, wardrobe, light
+    if shot.get("continuity") and not only:   # Continuity Director: blocking, 180-degree line, eyelines, wardrobe, light
         blocks.append((7, shot["continuity"]))
     if shot.get("locked_design"):   # canonical assets (e.g. from a Producer package)
         blocks.append((9, shot["locked_design"]))
-    if shot.get("continuity_notes"):   # the shot's own continuity requirements
+    if shot.get("continuity_notes") and not only:   # the shot's own continuity requirements
         blocks.append((8, "Continuity for this shot: " + "; ".join(n.rstrip(".") for n in shot["continuity_notes"]) + "."))
     cam = [shot.get("framing"), shot.get("lens"), shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
     cam = [c for c in cam if c]
-    if cam:
+    if cam and not only:
         energy = f"; {shot['camera_energy']} energy" if shot.get("camera_energy") else ""
         blocks.append((7, "Camera: " + "; ".join(cam) + energy + "."))
     focus = "; ".join(x for x in (shot.get("focus"), shot.get("focus_motion") if "duration" in roles else None) if x)   # a rack focus needs time: video only
-    if focus:
+    if focus and not only:
         blocks.append((7, f"Focus: {focus.rstrip('.')}."))
-    if shot.get("environment"):
+    if shot.get("environment") and not only:
         blocks.append((5, f"Setting: {shot['environment'].rstrip('.')}."))
-    if shot.get("lighting"):
+    if shot.get("lighting") and not only:
         blocks.append((6, f"Lighting: {shot['lighting'].rstrip('.')}."))
-    if shot.get("wardrobe"):
+    if shot.get("wardrobe") and not only:
         blocks.append((6, f"Wardrobe: {shot['wardrobe'].rstrip('.')}."))
     blocks.append((9, f"Look: {look['prompt']}"))
     style_lock = SG.lock(project, look)
@@ -1988,6 +1994,8 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
     motion = overrides.pop("_motion", None)               # compose.py: a motion-control take (character picture + motion video)
     refs_only = bool(overrides.pop("_refs_only", False))  # compose.py: pictures as references, no start frame
     note = str(overrides.pop("_note", "") or "").strip()[:600]   # compose.py: one line of direction for this take
+    custom_prompt = str(overrides.pop("_prompt", "") or "").strip()[:4000]   # compose.py: the filmmaker's own words for what happens
+    prompt_only = bool(overrides.pop("_prompt_only", False))
     extend_of, extend_s = overrides.pop("_extend_of", None), overrides.pop("_extend_seconds", None)   # extend.py: a continuation from this take's last frame
     variants = max(1, min(4, int(overrides.pop("_variants", 1)))) if kind == "image" else 1   # keyframe options to choose from
     frame_kind = overrides.pop("_frame", "start") if kind == "image" else "start"   # "end": stills for where the shot lands
@@ -2043,7 +2051,7 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             extra["frame"] = "end"
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
                "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": model_id,
-               "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], **({"refs_only": True} if refs_only else {}), **({"note": note} if note else {}), "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
+               "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], **({"refs_only": True} if refs_only else {}), **({"note": note} if note else {}), **({"custom_prompt": custom_prompt, "prompt_only": prompt_only} if custom_prompt else {}), "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
                "created": int(time.time()), "updated": int(time.time()), "output": None, "error": None, "cost": None, **extra}
         store.jobs.append(job)
         made.append(job)
@@ -2211,6 +2219,8 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         start_ref = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" and not j.get("refs_only") else None
     if j.get("note"):
         shot = {**shot, "note": j["note"]}
+    if j.get("custom_prompt"):
+        shot = {**shot, "custom_prompt": j["custom_prompt"], "prompt_only": bool(j.get("prompt_only"))}
     ref_files = _reference_files(d, project, shot, scene)
     if j.get("kind") == "image":
         ref_files = [r for r in ref_files if not r["label"].startswith("set and props") and r.get("media", "image") == "image"]
@@ -2893,10 +2903,19 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     _, plan = _load_plan(d)
     shot, scene = _shot(plan, shot_id)
     shot = _with_movement(d, shot)
+    overrides = dict(overrides or {})                  # the compose tab's private settings: shown here exactly as the render will use them
+    words = str(overrides.pop("_prompt", "") or "").strip()
+    only_words = bool(overrides.pop("_prompt_only", False))
+    if words:
+        shot = {**shot, "custom_prompt": words, "prompt_only": only_words}
+    direction = str(overrides.pop("_note", "") or "").strip()[:600]
+    if direction:
+        shot = {**shot, "note": direction}
+    refs_only = bool(overrides.pop("_refs_only", False))
     man = manifest(provider, model or default_model(provider, kind))
     from . import library
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
-    kf = approved_keyframe(d, plan_name, shot_id) if kind == "video" else None
+    kf = approved_keyframe(d, plan_name, shot_id) if kind == "video" and not refs_only else None
     end, frame_info = None, None
     if kind == "video":   # show what really goes out: the start+end version of the model when the shot lands on an end frame
         from . import frames

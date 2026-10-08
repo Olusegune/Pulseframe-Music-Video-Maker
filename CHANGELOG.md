@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.23.0 (2026-10-08)
+
+- **Write the prompt for a start-and-end-frame shot, or be helped to.** In the Compose tab (Start → End and References), choose **I'll write it** and the prompt box becomes the real prompt of the take, not a note appended to PULSEFRAME's. Your words say what happens; the pictures show the look. Under the box:
+  - **Write it for me:** say it in your own rough words ("little Sege is hugging older Sege, then a bright light comes out of his chest and little Sege disappears") and get a prompt that works: written by your AI brain when one is set up (free on a local model), otherwise put into order by a careful template. It says how it read your description and gives up to three tips ("make the shot at least 6 seconds").
+  - **Recipes for shots like this:** ready-made descriptions of what two pictures make possible, with the shot's people filled in: dissolves into light and is absorbed (your example), ages in front of us, turns into particles, walks into the close-up, turns to face us, something appears, reaches out and touches, move smoothly to the last picture.
+  - **Live checks while you type:** no change described (only how it looks), more events than the seconds can hold, a cut (one take can't cut), mostly "don't"s, words in quotes (models draw them as text), something vanishes with nowhere to go, over the model's character limit, and your description of the ending not reflected in the words.
+  - **Use only my words:** also leaves out PULSEFRAME's camera, setting, light, wardrobe, character and continuity lines (the look, the style lock and the no-text rule always stay), for when your prompt says all of that itself.
+  - **Show exactly what will be sent:** the final prompt, its length against the model's limit, and anything left out to fit.
+  Your own words replace what the shot DOES (its beats and timed acting, arc, business and choreography, which would compete with them); the characters' locked designs, the look and the camera stay unless you choose *only my words*. The choice is kept with the shot.
+- Tests: the checker, recipes, template writer, the writer with and without a brain, what the render sends and what the preview shows (`test_promptwriter.py`, `promptpanel.test.tsx`).
+
 ## 1.22.0 (2026-10-08)
 
 - **Compose: three ways to make a shot, one tab.** Every shot's inspector now has a **Compose** tab (`E` opens it) with a switch for how the shot is made:

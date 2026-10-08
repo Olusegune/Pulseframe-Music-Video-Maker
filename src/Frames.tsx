@@ -184,9 +184,9 @@ function EndOptions({ dir, shot, opts, act }: { dir: string; shot: string; opts:
 
 /** The Frames tab: the shot's two ends as one big stage. Bring a picture from Midjourney or anywhere by dropping it on either side. */
 export type ModelPick = { provider: string; model: string; label: string };
-export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyframe, pick, note: direction, children }: {
+export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyframe, pick, overrides: take, children }: {
   dir: string; shot: string; hasKey: boolean; onChanged?: () => void; onQueued?: (jobs: Job[]) => void; onOpenKeyframe?: () => void;
-  pick?: ModelPick | null; note?: string; children?: React.ReactNode;     // the model chosen in the Compose tab, and its one line of direction
+  pick?: ModelPick | null; overrides?: Record<string, unknown>; children?: React.ReactNode;     // the model chosen in the Compose tab, and the prompt settings for this take
 }) {
   const { f, opts, sup, video, state, setState, busy, err, setErr, act, setEnd, saveState, bringEnd, bringStart, makeStills } = useShotFrames(dir, shot, onChanged, pick);
   const startRef = useRef<HTMLDivElement>(null), endRef = useRef<HTMLDivElement>(null);
@@ -224,7 +224,7 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
   const render = async () => {
     setConfirm(false);
     try {
-      const jobs = await api.queueRender(dir, [shot], using!.provider, using!.model || null, direction?.trim() ? { _note: direction.trim() } : {}, []);
+      const jobs = await api.queueRender(dir, [shot], using!.provider, using!.model || null, take ?? {}, []);
       await api.ensureRenderer(dir);
       onQueued?.(jobs);
     } catch (e) { setErr(errorText(e)); }

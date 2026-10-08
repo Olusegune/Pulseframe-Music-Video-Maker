@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type CatalogItem, type ComposeModels, type ComposeState, type Job, type KeyStatus } from "./api";
+import { api, errorText, type CatalogItem, type ComposeModels, type ComposeState, type Job, type KeyStatus, type TakePrompt } from "./api";
+import { PromptPanel, promptOverrides } from "./PromptPanel";
 import { ask } from "./ask";
 import { ConfirmRender } from "./Render";
 import { FramesStage, type ModelPick } from "./Frames";
@@ -27,13 +28,14 @@ export const secs = (n: number | null | undefined) => (n == null ? "" : `${Math.
 const toPick = (c: CatalogItem | undefined, fallbackProvider: string): ModelPick | null => (c ? { provider: c.provider || fallbackProvider, model: c.model, label: c.title.split(" · ").slice(-1)[0] } : null);
 
 /** The model and one line of direction, shared by the three ways. */
-function Settings({ catalog, value, onModel, note, onNote, label }: { catalog: CatalogItem[]; value: string; onModel: (m: string) => void; note: string; onNote: (t: string) => void; label: string }) {
+function Settings({ catalog, value, onModel, note, onNote, label }: { catalog: CatalogItem[]; value: string; onModel: (m: string) => void; note?: string; onNote?: (t: string) => void; label: string }) {
   return (
     <div className="cp-settings">
       {catalog.length > 0 ? <ModelPicker catalog={catalog} value={value} onChange={onModel} label={label} id="cp-model" />
         : <p className="dim">The model list isn't loaded yet; the shot's usual video model is used.</p>}
-      <label className="fr-label" htmlFor="cp-note">Direction for this take <span className="dim">(optional: one line, added to the prompt)</span></label>
-      <textarea id="cp-note" className="text-input" rows={2} maxLength={600} value={note} onChange={(e) => onNote(e.target.value)} placeholder="e.g. a slow push in; she never looks at the camera" />
+      {onNote && <>
+        <label className="fr-label" htmlFor="cp-note">Direction for this take <span className="dim">(optional: one line, added to the prompt)</span></label>
+        <textarea id="cp-note" className="text-input" rows={2} maxLength={600} value={note ?? ""} onChange={(e) => onNote(e.target.value)} placeholder="e.g. a slow push in; she never looks at the camera" /></>}
     </div>
   );
 }
@@ -107,8 +109,8 @@ function MotionMode({ dir, shot, provider, catalog, model, onModel, note, onNote
   );
 }
 
-function RefsMode({ dir, shot, provider, catalog, model, onModel, note, onNote, refsPanel, onQueued }: {
-  dir: string; shot: string; provider: string; catalog: CatalogItem[]; model: string; onModel: (m: string) => void; note: string; onNote: (t: string) => void;
+function RefsMode({ dir, shot, provider, catalog, model, onModel, take, promptPanel, refsPanel, onQueued }: {
+  dir: string; shot: string; provider: string; catalog: CatalogItem[]; model: string; onModel: (m: string) => void; take: Record<string, unknown>; promptPanel: React.ReactNode;
   refsPanel?: React.ReactNode; onQueued?: (j: Job[]) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
@@ -116,14 +118,15 @@ function RefsMode({ dir, shot, provider, catalog, model, onModel, note, onNote, 
   const chosen = catalog.find((c) => c.model === model) ?? catalog[0];
   const render = async () => {
     setConfirm(false); setErr("");
-    try { const jobs = await api.queueRender(dir, [shot], chosen?.provider || provider, chosen?.model ?? null, { _refs_only: true, ...(note.trim() ? { _note: note.trim() } : {}) }, []); await api.ensureRenderer(dir); onQueued?.(jobs); }
+    try { const jobs = await api.queueRender(dir, [shot], chosen?.provider || provider, chosen?.model ?? null, { _refs_only: true, ...take }, []); await api.ensureRenderer(dir); onQueued?.(jobs); }
     catch (e) { setErr(errorText(e)); }
   };
   return (
     <div className="cp-refs">
       <p className="fr-guide">Pictures of the people, places and things in this shot go to the model as references. There is no start frame, so the model invents the opening while keeping them looking like themselves.</p>
       {refsPanel}
-      <Settings catalog={catalog} value={chosen?.model ?? ""} onModel={onModel} note={note} onNote={onNote} label="Reference model" />
+      <Settings catalog={catalog} value={chosen?.model ?? ""} onModel={onModel} label="Reference model" />
+      {promptPanel}
       {err && <p className="error-text" role="alert">{err}</p>}
       <div className="fr-cta"><button className="btn primary" disabled={!chosen} onClick={() => setConfirm(true)}>Render from references</button></div>
       {confirm && chosen && <ConfirmRender count={1} seconds={0} provider={chosen.provider || provider} model={`${chosen.title.split(" · ").slice(-1)[0]}, from reference pictures with no start frame`}
@@ -143,22 +146,30 @@ export function ComposeTab({ dir, shot, keys, refsPanel, onChanged, onQueued, on
   const [chosen, setChosen] = useState<Record<Mode, string>>({ frames: "", refs: "", motion: "" });
   const [notes, setNotes] = useState<Record<string, string>>({});
   const note = notes[shot] ?? "";
+  const [prompts, setPrompts] = useState<Record<string, TakePrompt>>({});
+  const prompt: TakePrompt = prompts[shot] ?? { mode: "auto", text: "", only: false };
+  useEffect(() => { api.compose<ComposeState>(dir, "state", { shot }).then((s) => setPrompts((p) => ({ ...p, [shot]: s.prompt }))).catch(() => {}); }, [dir, shot]);
   useEffect(() => { api.compose<ComposeModels>(dir, "models", { provider }).then(setModels).catch(() => setModels({ start_end: [], references: [], motion: [] })); }, [dir, provider]);
   const list = (m: Mode) => (models ? (m === "frames" ? models.start_end : m === "refs" ? models.references : models.motion) : []);
   const set = (m: Mode) => (v: string) => setChosen((c) => ({ ...c, [m]: v }));
   const info = MODES.find((m) => m.id === mode)!;
   const pickFrames = toPick(list("frames").find((c) => c.model === chosen.frames), provider);
+  const modelFor = (m: Mode) => chosen[m] || list(m)[0]?.model || "";
+  const setNote = (t: string) => setNotes((n) => ({ ...n, [shot]: t }));
+  const panel = (m: Mode) => <PromptPanel dir={dir} shot={shot} provider={provider} model={modelFor(m)} prompt={prompt} onPrompt={(p) => setPrompts((all) => ({ ...all, [shot]: p }))} direction={note} onDirection={setNote} frames={m === "frames"} />;
+  const take = promptOverrides(prompt, note);
   return (
     <div className="compose">
       <div className="cp-modes" role="tablist" aria-label="How to make this shot">
         {MODES.map((m) => <button key={m.id} role="tab" aria-selected={mode === m.id} className={mode === m.id ? "on" : ""} onClick={() => setMode(m.id)}>{m.label}</button>)}
       </div>
       <p className="dim cp-blurb">{info.blurb}</p>
-      {mode === "frames" && <FramesStage dir={dir} shot={shot} hasKey={!!(keys.fal || keys.kie || keys.google)} onChanged={onChanged} onQueued={onQueued} onOpenKeyframe={onOpenKeyframe} pick={pickFrames} note={note}>
-        <Settings catalog={list("frames")} value={chosen.frames || (pickFrames?.model ?? "")} onModel={set("frames")} note={note} onNote={(t) => setNotes((n) => ({ ...n, [shot]: t }))} label="Model for start and end" />
+      {mode === "frames" && <FramesStage dir={dir} shot={shot} hasKey={!!(keys.fal || keys.kie || keys.google)} onChanged={onChanged} onQueued={onQueued} onOpenKeyframe={onOpenKeyframe} pick={pickFrames} overrides={take}>
+        <Settings catalog={list("frames")} value={chosen.frames || (pickFrames?.model ?? "")} onModel={set("frames")} label="Model for start and end" />
+        {panel("frames")}
       </FramesStage>}
-      {mode === "refs" && <RefsMode dir={dir} shot={shot} provider={provider} catalog={list("refs")} model={chosen.refs} onModel={set("refs")} note={note} onNote={(t) => setNotes((n) => ({ ...n, [shot]: t }))} refsPanel={refsPanel} onQueued={onQueued} />}
-      {mode === "motion" && <MotionMode dir={dir} shot={shot} provider={provider} catalog={list("motion")} model={chosen.motion} onModel={set("motion")} note={note} onNote={(t) => setNotes((n) => ({ ...n, [shot]: t }))} onQueued={onQueued} onChanged={onChanged} />}
+      {mode === "refs" && <RefsMode dir={dir} shot={shot} provider={provider} catalog={list("refs")} model={chosen.refs} onModel={set("refs")} take={take} promptPanel={panel("refs")} refsPanel={refsPanel} onQueued={onQueued} />}
+      {mode === "motion" && <MotionMode dir={dir} shot={shot} provider={provider} catalog={list("motion")} model={chosen.motion} onModel={set("motion")} note={note} onNote={setNote} onQueued={onQueued} onChanged={onChanged} />}
     </div>
   );
 }
