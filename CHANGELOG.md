@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.0 (2026-10-08)
+
+- **Motion library.** Motions you use again and again (a rehearsal clip, a walk cycle, a dance move) can be kept once, on this computer, for every project. In Compose → Motion, **My motion library** shows each saved motion with a picture, a name and its length. **Use for this shot** copies it into the shot; **Add a video to the library…** saves a new one (MP4 or MOV, 3 to 30 seconds, checked first); **Save this shot's motion to the library** keeps the one you just chose; click a name to rename it; **Remove** deletes it from the library (shots that already use it keep their own copy). The same video added twice is kept once. Free and local.
+- Tests: saving, de-duplicating, renaming, removing, missing files, a damaged index, ids from outside that must not reach other files, using a saved motion in a shot (`test_compose.py`, `compose.test.tsx`).
+
 ## 1.23.0 (2026-10-08)
 
 - **Write the prompt for a start-and-end-frame shot, or be helped to.** In the Compose tab (Start → End and References), choose **I'll write it** and the prompt box becomes the real prompt of the take, not a note appended to PULSEFRAME's. Your words say what happens; the pictures show the look. Under the box:

@@ -260,3 +260,89 @@ def test_a_shot_id_that_is_not_in_the_plan_cannot_make_files(project, video):
         with pytest.raises(SystemExit):
             CO.set_motion(project, bad, {"video_path": video})
     assert not any("motion" in n for n in os.listdir(os.path.join(project, "media")))
+
+
+# ---------------------------------------------------------------- the motion library (saved on this computer, used in any project)
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    return tmp_path / "home"
+
+
+def test_an_empty_library_lists_nothing(home):
+    assert CO.lib_list() == []
+
+
+def test_a_motion_is_saved_with_a_name_a_length_and_a_small_picture(home, video):
+    m = CO.lib_add(video, "  Dance  \n  one  ")
+    assert m["name"] == "Dance one" and 5.5 < m["seconds"] < 6.5 and m["thumb"].startswith("data:image/jpeg;base64,") and (m["width"], m["height"]) == (160, 90) and m["already"] is False
+    assert [x["id"] for x in CO.lib_list()] == [m["id"]] and os.path.exists(video)                       # the original is never touched
+    assert os.path.exists(os.path.join(CO.lib_dir(), m["id"] + ".mp4"))
+
+
+def test_the_same_video_saved_twice_is_kept_once(home, video, tmp_path):
+    a = CO.lib_add(video)
+    import shutil
+    twin = tmp_path / "copy.mp4"
+    shutil.copy(video, twin)
+    b = CO.lib_add(str(twin), "another name")
+    assert b["id"] == a["id"] and b["already"] is True and len(CO.lib_list()) == 1
+
+
+def test_only_good_videos_are_saved(home, tmp_path):
+    for bad, why in ((clip(tmp_path / "short.mp4", 2), "3 to 30 seconds"), (str(tmp_path / "gone.mp4"), "can't be found")):
+        with pytest.raises(SystemExit) as e:
+            CO.lib_add(bad)
+        assert why in str(e.value)
+    assert CO.lib_list() == []
+
+
+def test_a_motion_is_renamed_and_removed_with_its_files(home, video):
+    m = CO.lib_add(video)
+    assert CO.lib_rename(m["id"], "Slow walk\x00\x07")[0]["name"] == "Slow walk"
+    assert CO.lib_rename(m["id"], "   ")[0]["name"] == "Slow walk"                 # a blank name keeps the old one
+    assert CO.lib_remove(m["id"]) == []
+    assert not [f for f in os.listdir(CO.lib_dir()) if f != "index.json"]
+    with pytest.raises(SystemExit) as e:
+        CO.lib_remove(m["id"])
+    assert "isn't in the library" in str(e.value)
+
+
+def test_a_missing_file_drops_its_entry_instead_of_breaking_the_list(home, video):
+    a, b = CO.lib_add(video), CO.lib_add(clip(os.path.join(os.path.dirname(video), "other.mp4"), 7))
+    os.remove(os.path.join(CO.lib_dir(), a["id"] + ".mp4"))
+    assert [x["id"] for x in CO.lib_list()] == [b["id"]]
+
+
+def test_a_saved_motion_is_copied_into_the_shot_when_used(home, project, video):
+    m = CO.lib_add(video)
+    s = CO.lib_use(project, "S01-01", m["id"])
+    assert s["video"].startswith("media/S01-01_motion_") and os.path.exists(os.path.join(project, s["video"])) and 5.5 < s["video_seconds"] < 6.5
+    assert os.path.exists(os.path.join(CO.lib_dir(), m["id"] + ".mp4"))                        # still in the library for the next shot
+
+
+def test_the_shots_own_motion_can_be_saved_to_the_library(home, project, video):
+    with pytest.raises(SystemExit) as e:
+        CO.lib_add_from_shot(project, "S01-01")
+    assert "no motion video" in str(e.value)
+    CO.set_motion(project, "S01-01", {"video_path": video})
+    m = CO.lib_add_from_shot(project, "S01-01")
+    assert m["name"] == "S01-01 motion" and len(CO.lib_list()) == 1
+
+
+def test_ids_from_outside_cannot_reach_other_files(home, video, project):
+    CO.lib_add(video)
+    for bad in ("../index", "..\\..\\x", "abcdefghij", ""):
+        for fn in (lambda b: CO.lib_remove(b), lambda b: CO.lib_use(project, "S01-01", b), lambda b: CO.lib_rename(b, "x")):
+            with pytest.raises(SystemExit):
+                fn(bad)
+    assert len(CO.lib_list()) == 1
+
+
+def test_a_damaged_index_is_ignored(home, video):
+    os.makedirs(CO.lib_dir())
+    open(os.path.join(CO.lib_dir(), "index.json"), "w").write("{not json")
+    assert CO.lib_list() == []
+    assert CO.lib_add(video)["already"] is False

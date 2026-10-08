@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type CatalogItem, type ComposeModels, type ComposeState, type Job, type KeyStatus, type TakePrompt } from "./api";
+import { api, errorText, type CatalogItem, type ComposeModels, type ComposeState, type Job, type KeyStatus, type MotionClip, type TakePrompt } from "./api";
 import { PromptPanel, promptOverrides } from "./PromptPanel";
 import { ask } from "./ask";
 import { ConfirmRender } from "./Render";
@@ -37,6 +37,60 @@ function Settings({ catalog, value, onModel, note, onNote, label }: { catalog: C
         <label className="fr-label" htmlFor="cp-note">Direction for this take <span className="dim">(optional: one line, added to the prompt)</span></label>
         <textarea id="cp-note" className="text-input" rows={2} maxLength={600} value={note ?? ""} onChange={(e) => onNote(e.target.value)} placeholder="e.g. a slow push in; she never looks at the camera" /></>}
     </div>
+  );
+}
+
+/** Pure: how a saved motion is described under its picture. */
+export function clipLine(c: Pick<MotionClip, "seconds" | "width" | "height">): string {
+  return [c.seconds != null ? secs(c.seconds) : "", c.width && c.height ? `${c.width}×${c.height}` : ""].filter(Boolean).join(" · ");
+}
+
+/** Motions you want to use more than once, kept on this computer for every project. Use one on this shot, save the shot's own, rename, remove. */
+function MotionLibrary({ dir, shot, hasVideo, onUsed, busy }: { dir: string; shot: string; hasVideo: boolean; onUsed: (s: ComposeState) => void; busy: boolean }) {
+  const [clips, setClips] = useState<MotionClip[] | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
+  const [work, setWork] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  useEffect(() => { api.compose<MotionClip[]>(dir, "library_list").then((c) => { setClips(c); if (c.length && !hasVideo) setIsOpen(true); }).catch((e) => { setClips([]); setErr(errorText(e)); }); }, [dir]);
+  const run = async (fn: () => Promise<void>) => { setWork(true); setErr(""); setNote(""); try { await fn(); } catch (e) { setErr(errorText(e)); } finally { setWork(false); } };
+  const refresh = async () => setClips(await api.compose<MotionClip[]>(dir, "library_list"));
+  const add = () => run(async () => {
+    const p = await open({ filters: [{ name: "Video", extensions: ["mp4", "mov"] }] });
+    if (typeof p !== "string") return;
+    const c = await api.compose<MotionClip>(dir, "library_add", { path: p });
+    setNote(c.already ? `That video is already in the library as “${c.name}”.` : `Saved “${c.name}”.`); await refresh();
+  });
+  const saveShot = () => run(async () => { const c = await api.compose<MotionClip>(dir, "library_add", { shot }); setNote(c.already ? `Already in the library as “${c.name}”.` : `Saved “${c.name}” to the library.`); await refresh(); });
+  const use = (id: string) => run(async () => onUsed(await api.compose<ComposeState>(dir, "library_use", { shot, id })));
+  const rename = (id: string) => run(async () => { setClips(await api.compose<MotionClip[]>(dir, "library_rename", { id, name })); setEditing(null); });
+  const remove = (c: MotionClip) => run(async () => { if (await ask(`Remove “${c.name}” from the library? Shots that already use it keep their own copy.`)) setClips(await api.compose<MotionClip[]>(dir, "library_remove", { id: c.id })); });
+  return (
+    <details className="cp-lib" open={isOpen} onToggle={(e) => setIsOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>My motion library{clips ? ` (${clips.length})` : ""}</summary>
+      <p className="dim">Motions you use again and again, kept on this computer for every project. Choosing one copies it into this shot.</p>
+      <div className="cp-lib-bar">
+        <button className="btn ghost small" disabled={work || busy} onClick={add}>Add a video to the library…</button>
+        {hasVideo && <button className="btn ghost small" disabled={work || busy} onClick={saveShot}>Save this shot's motion to the library</button>}
+      </div>
+      {clips && clips.length === 0 && <p className="dim">Nothing saved yet.</p>}
+      <ul className="cp-clips">
+        {(clips ?? []).map((c) => (
+          <li key={c.id}>
+            <div className="cp-clip-img">{c.thumb ? <img src={c.thumb} alt="" /> : <span className="dim">no picture</span>}</div>
+            {editing === c.id
+              ? <input className="text-input" autoFocus value={name} maxLength={60} aria-label="Name" onChange={(e) => setName(e.target.value)} onBlur={() => rename(c.id)} onKeyDown={(e) => { if (e.key === "Enter") rename(c.id); if (e.key === "Escape") setEditing(null); }} />
+              : <button className="link cp-clip-name" title="Rename" onClick={() => { setEditing(c.id); setName(c.name); }}>{c.name}</button>}
+            <span className="dim">{clipLine(c)}</span>
+            <div className="cp-clip-actions"><button className="btn small" disabled={work || busy} onClick={() => use(c.id)}>Use for this shot</button>
+              <button className="btn ghost small" disabled={work} onClick={() => remove(c)} aria-label={`Remove ${c.name}`}>Remove</button></div>
+          </li>))}
+      </ul>
+      {note && <p className="status-ok" role="status">{note}</p>}
+      {err && <p className="error-text" role="alert">{err}</p>}
+    </details>
   );
 }
 
@@ -92,6 +146,7 @@ function MotionMode({ dir, shot, provider, catalog, model, onModel, note, onNote
             <span className="dim">{s.image_is_start ? "This shot's keyframe" : s.image ? "Your picture" : "Make a keyframe, or bring a picture"}</span></figcaption>
         </figure>
       </div>
+      <MotionLibrary dir={dir} shot={shot} hasVideo={!!s.video} busy={!!busy} onUsed={(st) => { setS(st); onChanged?.(); }} />
       <div className="cp-options">
         <label>Facing<select value={s.orientation} disabled={!!busy} onChange={(e) => set({ orientation: e.target.value })} aria-label="Facing">
           <option value="video">Follow the video (best for dance and action)</option><option value="image">Follow the picture</option></select></label>

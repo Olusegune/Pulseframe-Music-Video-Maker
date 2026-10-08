@@ -41,3 +41,14 @@ describe("the tab", () => {
     expect(html).toContain("Two pictures");
   });
 });
+
+import { clipLine } from "../Compose";
+
+describe("how a saved motion is described", () => {
+  it("is its length and its size, whichever are known", () => {
+    expect(clipLine({ seconds: 12.4, width: 1080, height: 1920 })).toBe("12.4 s · 1080×1920");
+    expect(clipLine({ seconds: 8, width: null, height: null })).toBe("8 s");
+    expect(clipLine({ seconds: null, width: 1280, height: 720 })).toBe("1280×720");
+    expect(clipLine({ seconds: null, width: null, height: null })).toBe("");
+  });
+});

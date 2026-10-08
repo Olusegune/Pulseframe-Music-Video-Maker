@@ -1215,7 +1215,7 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
 /// take through the same path as every other render (key check, budget, price shown first by the screen) and starts the renderer.
 #[tauri::command]
 async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 10] = ["state", "set_motion", "clear_motion", "models", "queue_motion", "prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"];
+    const ACTIONS: [&str; 15] = ["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_use", "prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
