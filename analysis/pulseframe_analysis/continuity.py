@@ -175,6 +175,20 @@ def previous_keyframe(d: str, plan_name: str, plan: dict, shot_id: str) -> str |
 
 # ---------------------------------------------------------------- first/last frame
 
+def saved_last_frame(d: str, take: dict, jobs: list[dict]) -> str | None:
+    """The last frame a provider returned for this take, or for the video a lip-synced take was made from; None when there isn't one on disk."""
+    cur = take
+    for _ in range(6):
+        rel = cur.get("last_frame_image")
+        if rel and os.path.isfile(os.path.join(d, rel)):
+            return rel
+        nxt = next((x for x in jobs if x["id"] == cur.get("source_job")), None) if cur.get("source_job") else None
+        if not nxt:
+            return None
+        cur = nxt
+    return None
+
+
 def chain(d: str, shot_id: str) -> dict:
     """Start this shot from the last frame of the previous shot's take (free): it becomes this shot's keyframe."""
     from .export import ffmpeg
@@ -198,14 +212,16 @@ def chain(d: str, shot_id: str) -> dict:
     from .safe import file_part
     rel = f"media/{file_part(shot_id)}_from_{file_part(prev)}_{int(time.time())}.png"
     src = os.path.join(d, take["output"])
-    if take.get("media_kind") == "image":
+    exact = saved_last_frame(d, take, jobs)
+    if exact:                                   # the provider handed back the true last frame: better than reading it from the compressed video
+        from PIL import Image
+        Image.open(os.path.join(d, exact)).convert("RGB").save(os.path.join(d, rel))
+    elif take.get("media_kind") == "image":
         from PIL import Image
         Image.open(src).convert("RGB").save(os.path.join(d, rel))
     else:
-        p = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-sseof", "-0.08", "-i", src,
-                            "-frames:v", "1", "-update", "1", os.path.join(d, rel)], capture_output=True, text=True,
-                           creationflags=0x08000000 if sys.platform == "win32" else 0)
-        if p.returncode or not os.path.exists(os.path.join(d, rel)):
+        from .export import last_frame_png
+        if not last_frame_png(src, os.path.join(d, rel)):
             raise SystemExit("Couldn't read the last frame of the previous take.")
     kp = os.path.join(d, "keyframes.json")
     kf = _read(kp, {}) or {}

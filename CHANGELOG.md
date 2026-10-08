@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.0 (2026-10-08)
+
+- **Seedance chaining.** When the shot after this one picks up where it ends (this shot lands on the next one's start, or the next shot continues from its last frame), PULSEFRAME asks Kie's Seedance models for their true last frame (`return_last_frame`), downloads it with the take, and the next shot starts on exactly that picture instead of one read out of the compressed video. A lip-synced take uses the frame saved for the video under it. If the provider doesn't return one, or the download fails, nothing breaks: the frame is read from the video as before. The Start → End tab says which will be used.
+- **Fixed:** reading the last frame of a take failed for clips with a slow frame rate (about 12 fps or less: the request for "the last 0.08 seconds" found no frame), which broke *Continue from the previous shot's last frame* and *Extend this take* for such clips. It now asks again for a little more each time.
+- Tests: when the last frame is requested and when it is not, how Kie hands it back, keeping it, using it for the next shot, lip-sync and missing-file cases, and frame rates from 6 to 60 (`test_chaining.py`).
+
 ## 1.24.0 (2026-10-08)
 
 - **Motion library.** Motions you use again and again (a rehearsal clip, a walk cycle, a dance move) can be kept once, on this computer, for every project. In Compose → Motion, **My motion library** shows each saved motion with a picture, a name and its length. **Use for this shot** copies it into the shot; **Add a video to the library…** saves a new one (MP4 or MOV, 3 to 30 seconds, checked first); **Save this shot's motion to the library** keeps the one you just chose; click a name to rename it; **Remove** deletes it from the library (shots that already use it keep their own copy). The same video added twice is kept once. Free and local.

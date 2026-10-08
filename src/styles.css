@@ -1639,3 +1639,5 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .cp-clip-img img { width: 100%; height: 100%; object-fit: cover; }
 .cp-clip-name { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-clip-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.fr-exact { font-size: 11.5px; line-height: 1.4; }

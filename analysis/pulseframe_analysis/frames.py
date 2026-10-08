@@ -91,6 +91,18 @@ def _continues(d: str, shot_id: str) -> bool:
     return bool((load(d)["shots"].get(shot_id) or {}).get("continuous"))
 
 
+def hands_on(d: str, shot_id: str) -> bool:
+    """True when the shot after this one picks up where it ends: this shot lands on the next one's start (end mode "next"), or the next shot continues from its last frame."""
+    _, plan = _plan(d)
+    order = _order(plan)
+    if shot_id not in order:
+        return False
+    if _shot_state(d).get(shot_id, {}).get("end_mode") == "next":
+        return True
+    i = order.index(shot_id)
+    return i + 1 < len(order) and _continues(d, order[i + 1])
+
+
 def _end_store(d: str) -> dict:
     return _read(os.path.join(d, "endframes.json"), {}) or {}
 

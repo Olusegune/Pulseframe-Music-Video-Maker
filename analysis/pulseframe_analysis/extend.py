@@ -45,9 +45,8 @@ def last_frame(d: str, take: dict) -> str:
     rel = f"media/{file_part(take['shot_id'])}_end_of_{file_part(take['id'])}.png"
     out = os.path.join(d, rel)
     if not os.path.exists(out):
-        p = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-sseof", "-0.08", "-i", src, "-frames:v", "1", "-update", "1", out],
-                           capture_output=True, text=True, creationflags=NOWIN)
-        if p.returncode or not os.path.exists(out):
+        from .export import last_frame_png
+        if not last_frame_png(src, out):
             raise SystemExit("Couldn't read the last frame of that take.")
     return "project:" + rel
 

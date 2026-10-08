@@ -1299,8 +1299,9 @@ class Kie:
         if st == "success":
             res = json.loads(d.get("resultJson") or "{}")
             urls = res.get("resultUrls") or []
-            return {"state": "done", "url": urls[0] if urls else None, "cost": d.get("creditsConsumed"),
-                    "cost_unit": "credits"} if urls else {"state": "failed", "error": "No video in the result."}
+            last = res.get("lastFrameUrl") or res.get("last_frame_url")       # present only when the request asked for it (return_last_frame)
+            return {"state": "done", "url": urls[0] if urls else None, "cost": d.get("creditsConsumed"), "cost_unit": "credits",
+                    **({"last_frame_url": last} if isinstance(last, str) and last.startswith("http") else {})} if urls else {"state": "failed", "error": "No video in the result."}
         if st == "fail":
             return {"state": "failed", "error": d.get("failMsg") or d.get("failCode") or "Generation failed."}
         return {"state": "running", "detail": st or "waiting", "progress": d.get("progress")}
@@ -2198,6 +2199,14 @@ def _submit_motion(d: str, store: Store, project: dict, p, j: dict) -> None:
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
 
 
+LAST_FRAME_FIELD = re.compile(r"^return_last_frame(?:_url)?$")
+
+
+def last_frame_field(man: dict) -> str | None:
+    """The input that makes a model hand back its final frame as a picture (Kie's Seedance family: return_last_frame), if it has one."""
+    return next((f["name"] for f in man.get("inputs") or [] if LAST_FRAME_FIELD.match(f["name"]) and f.get("type") == "boolean"), None)
+
+
 def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     if j.get("kind") == "asset":
         return _submit_asset(d, store, p, j)
@@ -2260,6 +2269,11 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung, native, said)
         payload = fill_required(man, payload, refs)
         payload = exclusive_inputs(j["provider"], man["model"], payload, man)
+        lf = last_frame_field(man) if j.get("kind", "video") == "video" and not j.get("motion") else None
+        if lf:                                                  # the next shot picks up exactly where this one ends: ask the provider for the true last frame
+            from . import frames
+            if frames.hands_on(d, j["shot_id"]):
+                payload[lf] = True
     problems = validate_request(man, payload)
     if problems:
         raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
@@ -2552,6 +2566,22 @@ def live_progress(res: dict) -> dict:
     return {"detail": str(detail)[:80] if detail else None, "progress": frac}
 
 
+def _save_last_frame(d: str, j: dict, url: str) -> str | None:
+    """The provider's own last frame of a take, kept in the project (media/<shot>_last_<job>.png). Never fatal: without it the next shot's start is read from the video instead."""
+    from .safe import file_part
+    try:
+        r = requests.get(url, timeout=60)
+        r.raise_for_status()
+        rel = f"media/{file_part(j['shot_id'])}_last_{file_part(j['id'])}.png"
+        os.makedirs(os.path.join(d, "media"), exist_ok=True)
+        from io import BytesIO
+        from PIL import Image
+        Image.open(BytesIO(r.content)).convert("RGB").save(os.path.join(d, rel))
+        return rel
+    except Exception:
+        return None
+
+
 def _check(d: str, store: Store, p, j: dict) -> None:
     res = p.poll(j["model"], j["provider_job_id"], j.get("provider_meta"))
     if res["state"] == "running":
@@ -2611,8 +2641,9 @@ def _check(d: str, store: Store, p, j: dict) -> None:
             return
     if j["provider"] == "kie" and res.get("cost"):
         remember_kie_cost(j["model"], float(res["cost"]))
+    saved = _save_last_frame(d, j, res.get("last_frame_url")) if res.get("last_frame_url") else None
     store.update(j, state="ready", output=os.path.relpath(out, d).replace(os.sep, "/"), output_url=res["url"],
-                 cost=res.get("cost"), cost_unit=res.get("cost_unit"), finished=int(time.time()))
+                 cost=res.get("cost"), cost_unit=res.get("cost_unit"), finished=int(time.time()), **({"last_frame_image": saved} if saved else {}))
     if j.get("kind", "video") in ("video", "lipsync"):
         _review(d, store, j)
     if j.get("kind") == "image":   # keyframe check: a bad still is caught before anyone pays to animate it

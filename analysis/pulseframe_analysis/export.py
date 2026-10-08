@@ -49,6 +49,19 @@ def ffmpeg() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
+def last_frame_png(src: str, out: str) -> bool:
+    """Save the final frame of a video as a picture. Asking for "the last 0.08 s" finds nothing in a clip whose frames are longer than that (a 12 fps take), so it asks again for a little more each
+    time. True when a picture was written."""
+    for back in ("-0.1", "-0.3", "-1.0", "-3.0"):
+        if os.path.exists(out):
+            os.remove(out)
+        p = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-sseof", back, "-i", src, "-frames:v", "1", "-update", "1", out],
+                           capture_output=True, text=True, creationflags=NO_WINDOW)
+        if p.returncode == 0 and os.path.exists(out):
+            return True
+    return False
+
+
 def _run(args: list[str]) -> None:
     p = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", *args],
                        capture_output=True, text=True, creationflags=NO_WINDOW)
