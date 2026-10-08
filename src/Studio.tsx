@@ -13,6 +13,7 @@ import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { needsAttention, ReviewSheet } from "./Review";
 import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
+import { readFlag, writeFlag } from "./panelState";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
 import { batchOutcome } from "./queueMath";
 import { KeyframePanel } from "./Keyframe";
@@ -81,6 +82,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     try { const k = `pf-open-director:${project.dir}`; const v = localStorage.getItem(k) === "1"; localStorage.removeItem(k); return v; } catch { return false; }
   });
   const [inspector, setInspector] = useState(true);
+  const [timelineOpen, setTimelineOpenState] = useState(() => readFlag("pf-timeline", true));     // the timeline can be put away to give the video the room; remembered
+  const setTimelineOpen = (v: boolean | ((x: boolean) => boolean)) => setTimelineOpenState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-timeline", n); return n; });
   const [job, setJob] = useState<{ title: string; detail: string } | null>(null);
   const [error, setError] = useState("");
   const [jobs, setJobs] = useState<Job[]>(project.jobs ?? []);
@@ -331,6 +334,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "hide_layer": if (layerSel) api.overlays<Overlay[]>(project.dir, "list").then((all) => { const o = all.find((x) => x.id === layerSel); return o ? api.overlays(project.dir, "update", { id: o.id, enabled: !o.enabled }) : null; })
           .then(() => window.dispatchEvent(new Event("pf-overlays-changed"))).catch((err) => say(errorText(err))); break;
         case "keys": setKeysHelp((v) => !v); break;
+        case "timeline": setTimelineOpen((v) => !v); break;
         case "palette": setPaletteOpen((v) => !v); break;
         case "undo": case "redo": case "redo_y": if (layersOpen) window.dispatchEvent(new CustomEvent("pf-layers-history", { detail: hit.id === "undo" ? "undo" : "redo" })); else e.preventDefault(); break;
         case "shot_sound": if (cur) toggleShotSound(project.dir, cur.id).then((m) => { say(m); window.dispatchEvent(new Event("pf-media-changed")); }).catch((err) => say(errorText(err))); break;
@@ -475,6 +479,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                            title={project.directed ? "Plan the shots again from the song (your edits to the plan are asked about first)" : "Plan every shot on the beat of the song (free)"}>
             {project.directed ? "Direct Again" : "Direct My Video"}</button>}
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
+          <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
         {plan && <GoldenStrip onTour={() => setTourOpen(true)}
@@ -581,10 +586,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       </aside>
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
-      <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+      {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label="Show the timeline" title="Show the timeline (Ctrl+J)"><I.PanelBottom size={14} /> Show the timeline <span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
+      {timelineOpen && <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
-                onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />
+                onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />}
       {viewing && boardShot.get(viewing) && board && <ShotViewer dir={project.dir} shot={boardShot.get(viewing)!} library={board.library}
                                     onClose={() => setViewing(null)} onChanged={reloadBoard}
                                     onRegenerate={() => { setSel({ kind: "shot", id: viewing }); setInspector(true); setViewing(null); }} />}
@@ -668,6 +674,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           { id: "mute", label: muted ? "Unmute the player" : "Mute the player", keys: "M", run: () => setMuted((m) => !m) },
           { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
           { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
+          { id: "timeline", label: timelineOpen ? "Hide the timeline" : "Show the timeline", keys: "Ctrl+J", run: () => setTimelineOpen((v) => !v) },
           { id: "simple", label: "Simple mode", keys: "Ctrl+1", run: () => setDirector(false) },
           { id: "director-mode", label: "Director Mode", keys: "Ctrl+2", run: () => setDirector(true) },
           { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", run: () => setKeysHelp(true) },

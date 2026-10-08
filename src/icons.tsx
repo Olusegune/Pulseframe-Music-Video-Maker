@@ -26,6 +26,7 @@ export const Pause = (p: P) => <svg width={p.size ?? 18} height={p.size ?? 18} v
 export const SkipBack = (p: P) => <S {...p}><path d="M19 20 9 12l10-8zM5 19V5" /></S>;
 export const SkipFwd = (p: P) => <S {...p}><path d="m5 4 10 8-10 8zM19 5v14" /></S>;
 export const Panel = (p: P) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></S>;
+export const PanelBottom = (p: P) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 15h18" /></S>;
 export const Close = (p: P) => <S {...p}><path d="M6 6l12 12M18 6 6 18" /></S>;
 export const Check = (p: P) => <S {...p}><path d="M5 12.5 10 17.5 19 7" /></S>;
 export const Circle = (p: P) => <S {...p}><circle cx="12" cy="12" r="7" strokeDasharray="3 3" /></S>;

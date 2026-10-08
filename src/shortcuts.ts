@@ -40,6 +40,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "hide_layer", spec: "h", keys: "H", label: "Hide or show the selected layer", group: "Panels" },
   { id: "command", spec: "Mod+k", keys: "Ctrl+K", label: "Director Command", group: "Panels", typingOk: true },
   { id: "inspector", spec: "Mod+i", keys: "Ctrl+I", label: "Show or hide the inspector", group: "Panels", menu: true },
+  { id: "timeline", spec: "Mod+j", keys: "Ctrl+J", label: "Show or hide the timeline", group: "Panels" },
   { id: "palette", spec: "Mod+Shift+p", keys: "Ctrl+Shift+P", label: "Command palette: find any action or shot", group: "Panels" },
   { id: "keys", spec: "?", keys: "?", label: "This list (also Ctrl+/)", group: "Panels" },
   { id: "undo", spec: "Mod+z", keys: "Ctrl+Z", label: "Undo the last change to the layers (while the Layers panel is open)", group: "Panels" },

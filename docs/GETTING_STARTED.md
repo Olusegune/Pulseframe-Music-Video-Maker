@@ -849,6 +849,10 @@ Your words replace what the shot does (its beats and its timed acting, which wou
 
 **Seamless shots on Seedance.** When one shot flows into the next (*Flow into S01-05*, or the next shot set to *Continue from the previous shot's last frame*), PULSEFRAME asks Kie's Seedance models to hand back their real last frame, keeps it with the take, and starts the next shot on exactly that picture. Nothing to switch on: it happens when the shot after this one needs it. If the provider doesn't send a frame, the last frame is read from the video, as before. This is built from Kie's published description and has not yet been proven with a real render on your account.
 
+![The timeline put away](img/notimeline.png)
+
+**Hide the timeline.** When you want the whole window for the video, press the timeline button next to the inspector's in the top bar, or `Ctrl+J`. The timeline goes away and a thin bar at the bottom (*Show the timeline*, with the playhead time) brings it back. PULSEFRAME remembers your choice. Playing, pausing, full screen and the inspector all keep working while it is hidden.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
@@ -883,6 +887,7 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 
 | Action | Shortcut |
 |---|---|
+| Show or hide the timeline | `Ctrl+J` |
 | Open or close the Layers panel | `Y` |
 | Add a text layer at the playhead | `T` |
 | Hide or show the selected layer | `H` |

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.0 (2026-10-08)
+
+- **Hide the timeline.** Like the inspector, the timeline can be put away to give the video the whole window: the button next to the inspector's in the top bar, `Ctrl+J`, or *Hide the timeline* in the command palette. A thin bar at the bottom (*Show the timeline*, with the playhead time) brings it back. The choice is remembered. Playback, the transport controls and full screen are unaffected.
+- Tests: the remembered setting (a missing or blocked store is fine), the shortcut and its documentation (`panelstate.test.ts`, `shortcuts.test.ts`).
+
 ## 1.25.0 (2026-10-08)
 
 - **Seedance chaining.** When the shot after this one picks up where it ends (this shot lands on the next one's start, or the next shot continues from its last frame), PULSEFRAME asks Kie's Seedance models for their true last frame (`return_last_frame`), downloads it with the take, and the next shot starts on exactly that picture instead of one read out of the compressed video. A lip-synced take uses the frame saved for the video under it. If the provider doesn't return one, or the download fails, nothing breaks: the frame is read from the video as before. The Start → End tab says which will be used.

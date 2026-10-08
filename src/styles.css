@@ -1641,3 +1641,8 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .cp-clip-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .fr-exact { font-size: 11.5px; line-height: 1.4; }
+
+/* ---------- the timeline can be put away ---------- */
+.tl-restore { grid-column: 2 / span 2; display: flex; align-items: center; gap: 8px; justify-content: center; padding: 6px 12px; border: 0; border-top: 1px solid var(--line, #2a313c); border-radius: 0; background: var(--carbon); color: var(--smoke); font-size: 12px; }
+.tl-restore:hover { color: var(--frost); }
+.studio.focus .tl-restore { display: none !important; }
