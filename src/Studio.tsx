@@ -11,7 +11,7 @@ import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { needsAttention, ReviewSheet } from "./Review";
-import { FramesStage } from "./Frames";
+import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
 import { batchOutcome } from "./queueMath";
@@ -563,7 +563,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                       jobs={jobs.filter((j) => j.plan === planName)} keys={keys} director={director} approved={kfRef} onJobs={mergeJobs} onSettings={onSettings}
                                       onNext={() => go("video")}
                                       onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />,
-                       frames: (go) => <FramesStage dir={project.dir} shot={s.id} hasKey={!!(keys.fal || keys.kie || keys.google)} onOpenKeyframe={() => go("keyframe")}
+                       frames: (go) => <ComposeTab dir={project.dir} shot={s.id} keys={keys} onOpenKeyframe={() => go("keyframe")}
+                                      refsPanel={board ? <ShotRefs dir={project.dir} shot={boardShot.get(s.id)} library={board.library} thumbs={thumbs} want={want} onChanged={reloadBoard} /> : null}
                                       onChanged={() => { reloadBoard(); api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {}); }}
                                       onQueued={(j) => { mergeJobs(j); go("video"); }} />,
                        video: (go) => <>
@@ -837,7 +838,7 @@ export type ShotTabs = {
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "shot", label: "Shot", icon: <I.Camera size={16} /> },
   { id: "keyframe", label: "Keyframe", icon: <I.ImageIcon size={16} /> },
-  { id: "frames", label: "Start → End", icon: <I.ArrowRight size={16} /> },
+  { id: "frames", label: "Compose", icon: <I.Wand size={16} /> },
   { id: "video", label: "Video", icon: <I.Clapper size={16} /> },
   { id: "media", label: "Media", icon: <I.Upload size={16} /> },
 ];

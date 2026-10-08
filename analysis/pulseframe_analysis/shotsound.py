@@ -111,7 +111,7 @@ def take_key(d: str, take: dict) -> str:
         stamp = [st.st_mtime_ns, st.st_size]
     except OSError:
         stamp = [0, 0]
-    return hashlib.sha1(json.dumps([take["output"], stamp]).encode()).hexdigest()[:12]
+    return hashlib.sha1(json.dumps([take["output"], stamp]).encode(), usedforsecurity=False).hexdigest()[:12]
 
 
 def _is_mono(path: str) -> bool:

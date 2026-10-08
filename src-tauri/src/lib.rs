@@ -1211,6 +1211,31 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
     }).await.map_err(err)?
 }
 
+/// Compose a shot (pulseframe_analysis.compose): state | set_motion | clear_motion | models | queue_motion. Everything except queue_motion is free and local; queue_motion adds a billable
+/// take through the same path as every other render (key check, budget, price shown first by the screen) and starts the renderer.
+#[tauri::command]
+async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 5] = ["state", "set_motion", "clear_motion", "models", "queue_motion"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    if action == "queue_motion" {
+        let provider = data["provider"].as_str().unwrap_or("").to_string();
+        if provider != "comfyui" && keyring::Entry::new(KEY_SERVICE, &provider).and_then(|e| e.get_password()).is_err() {
+            let name = match provider.as_str() { "fal" => "fal.ai", "kie" => "Kie.ai", "google" => "Google Gemini", _ => "provider" };
+            return Err(format!("Add your {name} key in Settings first."));
+        }
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.compose".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "compose", &args, &[])).await.map_err(err)??;
+    if action == "queue_motion" {
+        ensure_renderer(app, d);
+    }
+    Ok(res)
+}
+
 /// One-click ComfyUI (pulseframe_analysis.comfy_install): plan | install. `plan` reads one web page and downloads nothing; `install` downloads ComfyUI's own official portable build from
 /// its GitHub releases (checked against GitHub's checksum), unpacks it into a folder of its own and registers it so Find ComfyUI can start it. The user presses the button after reading
 /// what, from where and how big.
@@ -2085,7 +2110,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

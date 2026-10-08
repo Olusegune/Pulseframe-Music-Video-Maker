@@ -12,10 +12,10 @@ from pulseframe_analysis import comfy_install as CI, comfy_setup as CS
 FIXTURE = os.path.join(os.path.dirname(__file__), "data", "portable_min.7z")
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="the unpacking tool is Windows' own tar")
 
-ASSETS = [{"name": "ComfyUI_windows_portable_amd.7z", "size": 1_621_312_076, "browser_download_url": "https://x/amd.7z", "digest": "sha256:" + "a" * 64},
-          {"name": "ComfyUI_windows_portable_intel.7z", "size": 1_436_509_991, "browser_download_url": "https://x/intel.7z", "digest": "sha256:" + "b" * 64},
-          {"name": "ComfyUI_windows_portable_nvidia.7z", "size": 2_003_629_308, "browser_download_url": "https://x/nvidia.7z", "digest": "sha256:" + "C" * 64},
-          {"name": "ComfyUI_windows_portable_nvidia_cu126.7z", "size": 1_895_335_518, "browser_download_url": "https://x/cu126.7z"},
+ASSETS = [{"name": "ComfyUI_windows_portable_amd.7z", "size": 1_621_312_076, "browser_download_url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v9.9/ComfyUI_windows_portable_amd.7z", "digest": "sha256:" + "a" * 64},
+          {"name": "ComfyUI_windows_portable_intel.7z", "size": 1_436_509_991, "browser_download_url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v9.9/ComfyUI_windows_portable_intel.7z", "digest": "sha256:" + "b" * 64},
+          {"name": "ComfyUI_windows_portable_nvidia.7z", "size": 2_003_629_308, "browser_download_url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v9.9/ComfyUI_windows_portable_nvidia.7z", "digest": "sha256:" + "C" * 64},
+          {"name": "ComfyUI_windows_portable_nvidia_cu126.7z", "size": 1_895_335_518, "browser_download_url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v9.9/ComfyUI_windows_portable_nvidia_cu126.7z"},
           {"name": "source.zip", "size": 5}]
 
 
@@ -30,14 +30,14 @@ def home(tmp_path, monkeypatch):
 
 def test_each_graphics_card_gets_its_own_build_and_the_checksum_is_read():
     n = CI.pick_asset(ASSETS, "nvidia")
-    assert n["name"] == "ComfyUI_windows_portable_nvidia.7z" and n["url"] == "https://x/nvidia.7z" and n["sha256"] == "c" * 64      # the plain NVIDIA build, never the cu126 one
+    assert n["name"] == "ComfyUI_windows_portable_nvidia.7z" and n["url"] == "https://github.com/Comfy-Org/ComfyUI/releases/download/v9.9/ComfyUI_windows_portable_nvidia.7z" and n["sha256"] == "c" * 64      # the plain NVIDIA build, never the cu126 one
     assert CI.pick_asset(ASSETS, "amd")["name"].endswith("amd.7z") and CI.pick_asset(ASSETS, "intel")["size"] == 1_436_509_991
 
 
 def test_a_missing_build_or_an_unknown_card_is_none_and_a_missing_checksum_is_tolerated():
     assert CI.pick_asset(ASSETS, "apple") is None and CI.pick_asset([], "nvidia") is None and CI.pick_asset([{"name": "x"}], "nvidia") is None
     assert CI.pick_asset(ASSETS[:4], "nvidia")["sha256"] == "c" * 64
-    assert CI.pick_asset([{"name": "ComfyUI_windows_portable_amd.7z", "size": 1, "browser_download_url": "u"}], "amd")["sha256"] is None
+    assert CI.pick_asset([{"name": "ComfyUI_windows_portable_amd.7z", "size": 1, "browser_download_url": "https://github.com/Comfy-Org/ComfyUI/releases/download/v9.9/a.7z"}], "amd")["sha256"] is None
 
 
 def test_the_start_script_prefers_a_graphics_card_over_the_processor(tmp_path):
@@ -281,3 +281,22 @@ def test_finding_comfyui_also_recognises_amd_and_intel_portable_builds(home, mon
     (root / "run_amd_gpu.bat").write_text("")
     monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
     assert any(i["start"].endswith("run_amd_gpu.bat") for i in CS.installs())
+
+
+# ---------------------------------------------------------------- what it will and will not download
+
+def test_only_files_from_comfyuis_own_github_releases_are_ever_downloaded():
+    evil = [{"name": "ComfyUI_windows_portable_nvidia.7z", "size": 5, "browser_download_url": "https://evil.example/ComfyUI_windows_portable_nvidia.7z", "digest": "sha256:" + "a" * 64}]
+    assert CI.pick_asset(evil, "nvidia") is None
+    lookalike = [{**evil[0], "browser_download_url": "https://github.com.evil.example/Comfy-Org/ComfyUI/releases/download/v1/x.7z"}]
+    assert CI.pick_asset(lookalike, "nvidia") is None
+    assert CI.pick_asset([{**evil[0], "browser_download_url": None}], "nvidia") is None
+    old = [{**evil[0], "browser_download_url": "https://github.com/comfyanonymous/ComfyUI/releases/download/v1/ComfyUI_windows_portable_nvidia.7z"}]
+    assert CI.pick_asset(old, "nvidia")["url"].startswith("https://github.com/comfyanonymous/")
+
+
+def test_a_build_with_no_published_checksum_is_not_installed(winplan, monkeypatch):
+    nocheck = [{**a, "digest": None} for a in ASSETS]
+    monkeypatch.setattr(CI.requests, "get", lambda url, **kw: FakeResp({"tag_name": "v9.9", "assets": nocheck}))
+    p = CI.plan()
+    assert not p["ok"] and "checksum" in p["reason"] and p["manual_url"]

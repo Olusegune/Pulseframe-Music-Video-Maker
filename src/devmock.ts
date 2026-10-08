@@ -146,6 +146,15 @@ export async function installMock() {
         if (a.action === "detect") return { running: [{ url: "http://127.0.0.1:8188", device: "NVIDIA GeForce RTX 3060", vram_gb: 12, version: "0.3.60" }], installs: [], configured_url: "http://127.0.0.1:8188" };
         return { url: "http://127.0.0.1:8188", templates: [], workflows: [] };
       }
+      case "compose": {
+        if (a.action === "models") { const c = (model: string, title: string, rec: number | null = null) => ({ provider: "kie", model, title, category: "video", sees: true, text: false, rec, fresh: false });
+          return { start_end: [c("bytedance/seedance-2", "Bytedance · Seedance 2.0", 0), c("bytedance/seedance-2-fast", "Bytedance · Seedance 2.0 Fast", 1), c("kling-3.0/video", "Kling · Kling 3.0", 2), c("hailuo/02-image-to-video-standard", "Hailuo · 02 Standard")],
+            references: [c("bytedance/seedance-2", "Bytedance · Seedance 2.0", 0), c("happyhorse/reference-to-video", "HappyHorse · Reference to Video")], motion: [c("kling/motion-control-v3", "Kling · Kling 3.0 Motion Control", 0), c("kling/motion-control", "Kling · Kling 2.6 Motion Control", 1), c("wan/2-2-animate-move", "Wan · Animate Move")] }; }
+        if (a.action === "queue_motion") return [];
+        const st = (a.data as { video_path?: string }) ?? {};
+        return { shot: "S01-04", shot_seconds: 2, video: st.video_path ? "media/dance.mp4" : null, video_seconds: st.video_path ? 6 : null, image: "assets/kf.png", image_is_start: true, orientation: "video", quality: "pro", background: "video", note: "",
+          notes: st.video_path ? ["The motion video is 6 s but the shot is 2 s: the take will be trimmed to the shot when the film is built."] : [], ready: !!st.video_path, missing: st.video_path ? [] : ["a motion video"] };
+      }
       case "comfy_install": return { dest: "C:/Users/you/PULSEFRAME ComfyUI", source: "github.com/comfyanonymous/ComfyUI (releases)", ok: true, reason: "", warnings: [], gpu: "NVIDIA GeForce RTX 3060", vendor: "nvidia", vram_gb: 12, tag: "v0.39.0",
         asset: { name: "ComfyUI_windows_portable_nvidia.7z", size: 2003629308, url: "", sha256: null }, download_gb: 2.0, need_gb: 12.8, free_gb: 640.9 };
       case "providers": return { providers: [], comfyui: { url: "http://127.0.0.1:8188", connected: !new URLSearchParams(location.search).has("nocomfy"), device: "NVIDIA GeForce RTX 3060", workflows: [] } };

@@ -821,6 +821,16 @@ For a shot where one thing becomes another (young Sege turning into old Sege), e
 
 **Start and end frames on Kie.ai.** Seedance 2.0 (and Fast, Mini, 2.5) and Kling 3.0 take a start picture and an end picture; the Start → End tab sends both. For Seedance the model's reference pictures are left out of that request (Kie refuses them beside a first frame), so the two frames carry the continuity. These are built from Kie's published descriptions and shown as *not yet proven with a real render*: try one shot and look at where it lands. See `docs/END_FRAMES.md` for every model.
 
+![Compose: Motion](img/compose.png)
+
+**Compose: start and end, references, or motion.** Open a shot and press `E`, or its **Compose** tab. A switch at the top chooses how the shot is made, and each way shows only the models that can do it:
+
+- **Start → End.** The start picture is the shot's keyframe (or your own picture, or the last frame of the shot before); the end picture is one you make, bring, or let the next shot's start provide. Models such as Seedance 2.0 and Kling 3.0 on Kie.ai animate between the two. Drop a picture on either slot to use it.
+- **References.** Pictures of the people, places and things go to the model as references and there is no start frame: the model invents the opening and keeps them looking like themselves. Add or remove the shot's reference pictures right there.
+- **Motion.** Choose a video of the movement (3 to 30 seconds, someone doing it with their head, shoulders and body in view) and a picture of your character (the shot's keyframe is used if you don't choose one). The character performs the movement. Choose whether the character faces as in the video (best for dance and action) or as in the picture, standard or high quality, and whose background to keep. The first motion model on the list is Kling 3.0 Motion Control; Kling 2.6 and Wan Animate are also there. These are built from Kie.ai's published descriptions and are **not yet proven with a real render on your account**: try one shot first.
+
+Each way has a model picker and one optional line of direction for that take ("a slow push in; she never looks at the camera"). Prices are shown before anything is sent where the provider publishes them; Kie.ai motion takes are charged in credits and the exact amount is shown on the take.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
@@ -848,7 +858,7 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 |---|---|
 | Previous / next shot | `←` / `→` |
 | Approve this shot's new keyframe or take | `A` |
-| Open this shot's start and end frames | `E` |
+| Open this shot's Compose tab (start and end, references, motion) | `E` |
 | Re-render this shot (shows the price first) | `R` |
 
 **Panels**

@@ -31,6 +31,8 @@ RELEASE_API = "https://api.github.com/repos/comfyanonymous/ComfyUI/releases/late
 SOURCE = "github.com/comfyanonymous/ComfyUI (releases)"
 ASSETS = {"nvidia": re.compile(r"^ComfyUI_windows_portable_nvidia\.7z$"), "amd": re.compile(r"^ComfyUI_windows_portable_amd\.7z$"),
           "intel": re.compile(r"^ComfyUI_windows_portable_intel\.7z$")}
+TRUSTED_PREFIX = "https://github.com/Comfy-Org/ComfyUI/releases/download/"
+TRUSTED_PREFIXES = (TRUSTED_PREFIX, "https://github.com/comfyanonymous/ComfyUI/releases/download/")
 UNPACKED_PER_PACKED = 3.4        # the archive is about this much smaller than the folder it makes
 SPARE_GB = 4.0                   # room left over for the models you will download next
 MIN_VRAM_GB = 6.0
@@ -77,7 +79,10 @@ def pick_asset(assets: list[dict], vendor: str) -> dict | None:
     if not a:
         return None
     digest = str(a.get("digest") or "")
-    return {"name": a["name"], "size": int(a.get("size") or 0), "url": a.get("browser_download_url"), "sha256": digest.split(":", 1)[1].lower() if digest.startswith("sha256:") else None}
+    url = a.get("browser_download_url")
+    if not isinstance(url, str) or not url.startswith(TRUSTED_PREFIXES):       # only ever download from ComfyUI's own repository on github.com
+        return None
+    return {"name": a["name"], "size": int(a.get("size") or 0), "url": url, "sha256": digest.split(":", 1)[1].lower() if digest.startswith("sha256:") else None}
 
 
 def find_start_script(root: str) -> str | None:
@@ -146,6 +151,10 @@ def plan(dest: str | None = None, vendor: str | None = None) -> dict:
     a = pick_asset(rel.get("assets") or [], v)
     if not a or not a["url"] or not a["size"]:
         out["reason"] = f"ComfyUI's latest release has no Windows build for {v.upper()} cards. Download ComfyUI from {MAC_URL}."
+        out["manual_url"] = MAC_URL
+        return out
+    if not a["sha256"]:
+        out["reason"] = "GitHub didn't publish a checksum for this ComfyUI build, so it can't be verified. It was not downloaded; use ComfyUI Desktop from comfy.org instead."
         out["manual_url"] = MAC_URL
         return out
     need = space_needed_gb(a["size"])

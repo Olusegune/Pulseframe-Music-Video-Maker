@@ -253,3 +253,17 @@ def test_a_picture_list_that_is_plain_references_is_not_mistaken_for_frames():
     f = [F(name="prompt", type="string"), F(name="image_urls", type="array", items="string", max_items=9, description="Reference images of the characters."), F(name="duration", type="integer")]
     m = R._finish("kie", "x/y", "x", "", f)
     assert R.frame_list_size(m) == 0 and not m["caps"]["last_frame"]
+
+
+# ---------------------------------------------------------------- a shot id never reaches a file name unless the plan has that shot
+
+@pytest.mark.parametrize("bad", ["../../outside", "S01-01/../../x", "..\\..\\x", "S99-99", ""])
+def test_a_shot_id_that_is_not_in_the_plan_cannot_make_files(proj, tmp_path, bad):
+    img = tmp_path / "x.png"
+    Image.new("RGB", (32, 18)).save(img)
+    for fn in (FR.use_image, FR.use_start_image):
+        with pytest.raises(SystemExit) as e:
+            fn(proj, bad, str(img))
+        assert "isn't in the plan" in str(e.value)
+    assert os.listdir(os.path.join(proj, "media")) == [f"kf{i}.png" for i in (1, 2, 3)]
+    assert not os.path.exists(os.path.join(os.path.dirname(proj), "outside"))

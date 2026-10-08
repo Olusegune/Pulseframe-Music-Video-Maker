@@ -32,7 +32,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "prev", spec: "ArrowLeft", keys: "←", label: "Previous shot", group: "Shots" },
   { id: "next", spec: "ArrowRight", keys: "→", label: "Next shot", group: "Shots" },
   { id: "approve", spec: "a", keys: "A", label: "Approve this shot's new keyframe or take", group: "Shots" },
-  { id: "frames", spec: "e", keys: "E", label: "Open this shot's start and end frames", group: "Shots" },
+  { id: "frames", spec: "e", keys: "E", label: "Open this shot's Compose tab (start and end, references, motion)", group: "Shots" },
   { id: "rerender", spec: "r", keys: "R", label: "Re-render this shot (shows the price first)", group: "Shots" },
 
   { id: "layers", spec: "y", keys: "Y", label: "Open or close the Layers panel", group: "Panels" },

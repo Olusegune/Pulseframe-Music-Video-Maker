@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.22.0 (2026-10-08)
+
+- **Compose: three ways to make a shot, one tab.** Every shot's inspector now has a **Compose** tab (`E` opens it) with a switch for how the shot is made:
+  - **Start → End:** a start picture and an end picture; the model animates between them. Bring your own pictures (Midjourney, Photoshop, anything) with *Use my image…* or by dropping them on either slot.
+  - **References:** pictures of your people, places and things go to the model as references, with no start frame, so the model invents the opening. The shot's reference pictures are managed right there.
+  - **Motion:** a video of a movement (a dance, a walk, a performance) and a picture of your character; the character performs the movement. This is Kling Motion Control (3.0 and 2.6) and Wan Animate on Kie.ai, which were in the catalog but hidden from every picker because they are not ordinary video models. Choose facing (follow the video or the picture), quality (1080p or 720p) and whose background; the video is checked (MP4 or MOV, 3 to 30 seconds, under 100 MB) and the screen says what will happen if its length differs from the shot's.
+  - Each way has its own model list (only models that can do it), and **one line of direction for the take** that goes into the prompt for that take only.
+- **Safer file handling:** a shot id is now checked against the plan before it is used in a file name when bringing your own start, end or motion pictures (a made-up id such as `../../x` could have written outside the project). ComfyUI is only ever downloaded from ComfyUI's own GitHub releases and only when GitHub publishes a checksum for it.
+- **Security scan with Rafter:** `rafter secrets .` over the whole repository (patterns engine) found no secrets. Rafter's remote code analysis (`rafter run`) needs a Rafter API key, which this machine doesn't have; see docs/TESTING.md.
+- **Other scans:** Bandit (medium and above) found one high-severity item, a SHA-1 used only to name a cache entry for a take (now marked as not a security use); pip-audit found no known vulnerabilities in the engine's pinned packages; npm audit found none.
+- Tests: motion state, video checks, requests for Kling 3.0 and 2.6, motion/reference/note takes with a mock provider, the three modes' model lists, the tab and its helpers, shot-id and download hardening (`test_compose.py`, `compose.test.tsx`, additions to `test_frames.py` and `test_comfy_install.py`).
+
 ## 1.21.0 (2026-10-08)
 
 - **One-click ComfyUI.** In Settings → ComfyUI, when no copy is found, **Install it for me** shows what will happen before anything is downloaded: ComfyUI's official portable build for your graphics card (NVIDIA, AMD or Intel) from its GitHub releases, about 2 GB to download and about 13 GB of room, where it goes (a folder of its own), and that deleting that folder removes it. Press **Install ComfyUI**: it downloads (resumable if interrupted), checks the file against GitHub's published checksum, unpacks it with the tar that ships with Windows (no extra program), registers it and starts it; **Find ComfyUI** then sets up the ready-made workflows. Refuses with a plain reason when there is no suitable card or not enough disk space, or the folder isn't empty. Windows only; Mac users are pointed to ComfyUI's official app.

@@ -508,7 +508,36 @@ def _with_midjourney(provider: str, kind: str, items: list[dict]) -> list[dict]:
     return items + [{"provider": "kie", "model": m, "category": "text-to-image", "title": midjourney_manifest(m)["title"]} for m in MJ_MODELS if m not in have]
 
 
+def motion_catalog(provider: str, refresh: bool = False) -> list[dict]:
+    """The motion-control models of a provider (Kie.ai lists them among its video tools): recommended first."""
+    from . import modelinfo
+    if provider != "kie":
+        return []
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    path = os.path.join(CACHE_DIR, "catalog__kie__motion.json")
+    raw = None
+    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
+        try:
+            with open(path, encoding="utf-8") as f:
+                raw = json.load(f)
+        except (OSError, ValueError):
+            raw = None
+    if raw is None:
+        raw = _catalog("kie", "motion")
+        if raw:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(raw, f)
+    items = [dict(m) for m in raw if is_motion_model(m.get("model", ""))]
+    for m in items:
+        m["sees"], m["text"] = True, False
+        m["rec"] = MOTION_RECOMMENDED.index(m["model"]) if m["model"] in MOTION_RECOMMENDED else None
+        m["fresh"] = False
+    return sorted(items, key=lambda m: (m["rec"] is None, m["rec"] if m["rec"] is not None else 0, m.get("title", "")))
+
+
 def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[dict]:
+    if kind == "motion":
+        return motion_catalog(provider, refresh)
     """Models a user can pick in Director Mode (kind: video | image | lipsync | upscale). Cached for a day (`refresh` asks the provider again, to see models added today).
     Each entry also says whether the model can see your pictures, is good at text, is recommended or new (modelinfo.py)."""
     from . import modelinfo
@@ -563,6 +592,9 @@ def _catalog(provider: str, kind: str = "video") -> list[dict]:
             out = [m for m in out if re.search(r"lip.?sync|sync-|talking|avatar", m["model"] + m["title"], re.I)]
         return out
     from . import modelinfo
+    if kind == "motion":       # motion control: a reference video drives the character (listed by Kie among its video tools)
+        return [{"provider": "kie", "model": _slug_from_doc(e["doc"]), "category": "motion", "title": f"{e['family']} · {e['title']}", "doc": e["doc"]}
+                for e in _kie_index() if e["kind"] == "video" and is_motion_model(_slug_from_doc(e["doc"]))]
     if kind == "upscale":      # Topaz, Recraft and Grok upscalers: tools that take a picture or a video you have and give it back sharper and larger
         return [{"provider": "kie", "model": _slug_from_doc(e["doc"]), "category": "video-upscale" if e["kind"] == "video" else "image-upscale",
                  "title": f"{e['family']} · {e['title']}", "doc": e["doc"]} for e in _kie_index() if modelinfo.is_upscaler(_slug_from_doc(e["doc"]))]
@@ -576,6 +608,53 @@ def _catalog(provider: str, kind: str = "video") -> list[dict]:
 # motion transfer, face detection, talking-avatar and lip-sync tools). They stay out of the video model picker, because choosing one can only fail.
 KIE_NOT_A_GENERATOR = re.compile(r"upscale|/extend|motion-control|identification|subject-detection|video-?edit|video-to-video|animate-(?:move|replace)|"
                                  r"transformation|gemini-omni-(?:audio|character)|ai-avatar|infinitalk|transition", re.I)
+
+
+# Motion control: a reference VIDEO drives how your character moves (dance, acting, a walk), and a picture says who the character is. Kie lists these among the video tools; they are shown in
+# their own picker (kind "motion") and never as an ordinary video model, because choosing one without a motion video can only fail.
+MOTION_RX = re.compile(r"motion-control|animate-(?:move|replace)", re.I)
+MOTION_RECOMMENDED = ["kling-3.0/motion-control", "kling/motion-control-v3", "kling-2.6/motion-control", "kling/motion-control", "wan/2-2-animate-move"]
+
+
+def is_motion_model(slug: str) -> bool:
+    return bool(MOTION_RX.search(slug or ""))
+
+
+def motion_fields(man: dict) -> dict:
+    """Which of a motion model's inputs is the character picture, the motion video, the facing, the quality and the background."""
+    names = {f["name"]: f for f in man.get("inputs") or []}
+    pick = lambda *c: next((n for n in c if n in names), None)
+    return {"image": pick("input_urls", "image_url", "image_urls", "input_image"), "video": pick("video_urls", "video_url", "input_video", "video"),
+            "orientation": pick("character_orientation"), "quality": pick("mode", "resolution"), "background": pick("background_source"), "prompt": pick("prompt")}
+
+
+def compile_motion(d: str, man: dict, shot: dict, motion: dict, overrides: dict | None = None) -> dict:
+    """A motion-control request: the character picture and the motion video (project files, uploaded at send time), how to face, how sharp, whose background, and the look as the prompt."""
+    f = motion_fields(man)
+    fields = {x["name"]: x for x in man["inputs"]}
+    if not f["image"] or not f["video"]:
+        raise SystemExit(f"{man.get('title') or man['model']} doesn't take a character picture and a motion video, so it can't be used for motion control.")
+    wrap = lambda name, rel: [PROJECT_MEDIA + rel] if fields[name]["type"] == "array" else PROJECT_MEDIA + rel
+    payload = {f["video"]: wrap(f["video"], motion["video"]), f["image"]: wrap(f["image"], motion["image"])}
+    if f["orientation"]:
+        want = motion.get("orientation") or "video"
+        en = fields[f["orientation"]].get("enum")
+        payload[f["orientation"]] = want if not en or want in en else en[0]
+    if f["quality"]:
+        pro = (motion.get("quality") or "pro") == "pro"
+        en = fields[f["quality"]].get("enum") or []
+        payload[f["quality"]] = ("1080p" if pro else "720p") if "1080p" in en else ("pro" if pro else "std")
+    if f["background"]:
+        payload[f["background"]] = "input_image" if motion.get("background") == "image" else "input_video"
+    if f["prompt"]:
+        look = resolve_look(_read(os.path.join(d, "project.json"), {}))
+        text = " ".join(x.strip() for x in (motion.get("note") or "", f"The character keeps exactly the face, hair, clothes and body of the picture. {look['prompt']}") if x and x.strip())
+        limit = fields[f["prompt"]].get("max_length") or 2500
+        payload[f["prompt"]] = text.encode("utf-8")[:limit].decode("utf-8", "ignore")
+    for k, v in (overrides or {}).items():
+        if k in fields:
+            payload[k] = v
+    return fill_required(man, payload, [])
 
 
 def kie_makes_video(slug: str) -> bool:
@@ -977,6 +1056,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
                            "and no subtitles, captions or written words appear."))
     if look["avoid"] and "negative_prompt" not in roles and not style_lock:      # a style lock already says it, and is never dropped
         blocks.append((4, f"Avoid: {look['avoid']}."))
+    if shot.get("note"):
+        blocks.append((10, "Direction for this take: " + str(shot["note"]).strip().rstrip(".") + "."))
     if shot.get("continues"):
         blocks.append((10, "This clip continues straight on from its first frame, which is the last frame of the clip before it: the same people, clothes, set, light and lens, no cut and no new framing. "
                            "Do not restart the action; carry it forward to its conclusion."))
@@ -1904,6 +1985,9 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
     store = Store(d)
     made = []
     overrides = dict(overrides or {})
+    motion = overrides.pop("_motion", None)               # compose.py: a motion-control take (character picture + motion video)
+    refs_only = bool(overrides.pop("_refs_only", False))  # compose.py: pictures as references, no start frame
+    note = str(overrides.pop("_note", "") or "").strip()[:600]   # compose.py: one line of direction for this take
     extend_of, extend_s = overrides.pop("_extend_of", None), overrides.pop("_extend_seconds", None)   # extend.py: a continuation from this take's last frame
     variants = max(1, min(4, int(overrides.pop("_variants", 1)))) if kind == "image" else 1   # keyframe options to choose from
     frame_kind = overrides.pop("_frame", "start") if kind == "image" else "start"   # "end": stills for where the shot lands
@@ -1922,7 +2006,16 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             continue
         model_id, extra = man["model"], {}
         job_over = overrides
-        if kind == "video" and extend_of:
+        if kind == "video" and motion:
+            if len(shot_ids) != 1:
+                raise SystemExit("Motion control is one shot at a time.")
+            if not is_motion_model(man["model"]):
+                raise SystemExit(f"{man.get('title') or man['model']} isn't a motion-control model.")
+            for key in ("video", "image"):
+                if not (isinstance(motion.get(key), str) and os.path.isfile(os.path.join(d, motion[key]))):
+                    raise SystemExit("The " + ("motion video" if key == "video" else "character picture") + " for this take is missing from the project.")
+            extra = {"motion": {k: motion.get(k) for k in ("video", "image", "orientation", "quality", "background", "note") if motion.get(k) not in (None, "")}}
+        elif kind == "video" and extend_of:
             if len(shot_ids) != 1:
                 raise SystemExit("Extend one shot at a time.")
             take = next((x for x in store.jobs if x["id"] == extend_of and x["shot_id"] == sid and x["state"] == "ready" and x.get("output")), None)
@@ -1950,7 +2043,7 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             extra["frame"] = "end"
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
                "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": model_id,
-               "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
+               "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], **({"refs_only": True} if refs_only else {}), **({"note": note} if note else {}), "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
                "created": int(time.time()), "updated": int(time.time()), "output": None, "error": None, "cost": None, **extra}
         store.jobs.append(job)
         made.append(job)
@@ -2076,9 +2169,32 @@ def _submit_asset(d: str, store: Store, p, j: dict) -> None:
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
 
 
+def _submit_motion(d: str, store: Store, project: dict, p, j: dict) -> None:
+    """A motion-control take: the request is the character picture, the motion video and a few settings; nothing else about the shot is sent."""
+    _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
+    shot, _scene = _shot(plan, j["shot_id"])
+    man = manifest(j["provider"], j["model"])
+    emit(event="progress", stage=f"preparing motion for {j['shot_id']}")
+    payload = compile_motion(d, man, shot, j["motion"], j.get("overrides"))
+    problems = validate_request(man, payload)
+    if problems:
+        raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
+    payload = _resolve_project_media(d, p, payload)
+    try:
+        est = estimate_payload(j["provider"], j["model"], man, payload)
+    except Exception:
+        est = {"usd": None}
+    store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=None)
+    emit(event="progress", stage=f"sending {j['shot_id']} to {j['provider']}")
+    sub = p.submit(j["model"], payload)
+    store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
+
+
 def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     if j.get("kind") == "asset":
         return _submit_asset(d, store, p, j)
+    if j.get("motion"):
+        return _submit_motion(d, store, project, p, j)
     _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
     shot, scene = _shot(plan, j["shot_id"])
     shot = _with_movement(d, shot)
@@ -2092,7 +2208,9 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         start_ref = extend.last_frame(d, src_take)
         shot = {**shot, "continues": True}
     else:
-        start_ref = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" else None
+        start_ref = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" and not j.get("refs_only") else None
+    if j.get("note"):
+        shot = {**shot, "note": j["note"]}
     ref_files = _reference_files(d, project, shot, scene)
     if j.get("kind") == "image":
         ref_files = [r for r in ref_files if not r["label"].startswith("set and props") and r.get("media", "image") == "image"]
@@ -2141,7 +2259,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         est = estimate_payload(j["provider"], j["model"], man, payload)
     except Exception:
         est = {"usd": None}
-    kf_used = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" else None
+    kf_used = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" and not j.get("refs_only") else None
     store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=kf_used)
     emit(event="progress", stage=f"sending {j['shot_id']} to {j['provider']}")
     sub = p.submit(j["model"], payload)

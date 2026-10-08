@@ -38,7 +38,7 @@ export function framesStep(f: Pick<ShotFrames, "start" | "end" | "end_mode">): {
 }
 
 /** Everything a frames screen needs: the shot's frames, what the video model can do with them, and the actions. */
-function useShotFrames(dir: string, shot: string, onChanged?: () => void) {
+function useShotFrames(dir: string, shot: string, onChanged?: () => void, pick?: { provider: string; model: string; label: string } | null) {
   const [f, setF] = useState<ShotFrames | null>(null);
   const [opts, setOpts] = useState<{ chosen: string | null; options: EndOption[]; active: number } | null>(null);
   const [sup, setSup] = useState<Support["shots"][string] & { title?: string } | null>(null);
@@ -52,13 +52,13 @@ function useShotFrames(dir: string, shot: string, onChanged?: () => void) {
     setF(g[shot]); setState(g[shot].end_state);
     const o = await api.frames<Record<string, { chosen: string | null; options: EndOption[]; active: number }>>(dir, "options", { shots: [shot] });
     setOpts(o[shot]);
-    const v = await api.routing<Route>(dir, "pick", { kind: "video" });
+    const v: Route = pick ?? await api.routing<Route>(dir, "pick", { kind: "video" });
     setVideo(v);
     if (v.provider && v.model) {
       const s = await api.frames<Support>(dir, "support", { provider: v.provider, model: v.model, shots: [shot] });
       setSup({ ...s.shots[shot], title: s.title });
     }
-  }, [dir, shot]);
+  }, [dir, shot, pick?.provider, pick?.model]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setF(null); load().catch((e) => setErr(errorText(e))); }, [load]);
   useEffect(() => {   // end stills rendering: keep the options current
     if (!opts?.active) return;
@@ -183,10 +183,12 @@ function EndOptions({ dir, shot, opts, act }: { dir: string; shot: string; opts:
 }
 
 /** The Frames tab: the shot's two ends as one big stage. Bring a picture from Midjourney or anywhere by dropping it on either side. */
-export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyframe }: {
+export type ModelPick = { provider: string; model: string; label: string };
+export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyframe, pick, note: direction, children }: {
   dir: string; shot: string; hasKey: boolean; onChanged?: () => void; onQueued?: (jobs: Job[]) => void; onOpenKeyframe?: () => void;
+  pick?: ModelPick | null; note?: string; children?: React.ReactNode;     // the model chosen in the Compose tab, and its one line of direction
 }) {
-  const { f, opts, sup, video, state, setState, busy, err, setErr, act, setEnd, saveState, bringEnd, bringStart, makeStills } = useShotFrames(dir, shot, onChanged);
+  const { f, opts, sup, video, state, setState, busy, err, setErr, act, setEnd, saveState, bringEnd, bringStart, makeStills } = useShotFrames(dir, shot, onChanged, pick);
   const startRef = useRef<HTMLDivElement>(null), endRef = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState<"start" | "end" | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -217,11 +219,12 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
   if (!f) return <div className="fr-panel dim">{err || "Loading frames…"}</div>;
   const step = framesStep(f);
   const note = supportNote(f, sup, video);
-  const canRender = step.step === "ready" && hasKey && !!video?.provider && !busy;
+  const using = pick ?? (video?.provider ? { provider: video.provider, model: video.model ?? "", label: video.label ?? video.model ?? "" } : null);
+  const canRender = step.step === "ready" && hasKey && !!using && !busy;
   const render = async () => {
     setConfirm(false);
     try {
-      const jobs = await api.queueRender(dir, [shot], video!.provider!, video!.model ?? null, {}, []);
+      const jobs = await api.queueRender(dir, [shot], using!.provider, using!.model || null, direction?.trim() ? { _note: direction.trim() } : {}, []);
       await api.ensureRenderer(dir);
       onQueued?.(jobs);
     } catch (e) { setErr(errorText(e)); }
@@ -292,14 +295,15 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
 
       {note && <p className={`fr-note ${note.cls}`}>{note.text}</p>}
       {err && <p className="error-text" role="alert">{err}</p>}
+      {children}
       <div className="fr-cta">
         <button className="btn primary" disabled={!canRender} onClick={() => setConfirm(true)}
                 title={step.step !== "ready" ? step.text : !hasKey ? "Add a provider key in Settings first" : undefined}>
           Render start → end</button>
         {step.step !== "ready" && <span className="dim">{step.step === "start" ? "Set the start frame first." : "Set the end frame to render both ends."}</span>}
       </div>
-      {confirm && video?.provider && <ConfirmRender count={1} seconds={0} provider={video.provider} model={`${video.label ?? video.model}, animating from the start frame to the end frame`}
-        onCancel={() => setConfirm(false)} onConfirm={render} dir={dir} shots={[shot]} modelId={video.model ?? null} />}
+      {confirm && using && <ConfirmRender count={1} seconds={0} provider={using.provider} model={`${using.label}, animating from the start frame to the end frame`}
+        onCancel={() => setConfirm(false)} onConfirm={render} dir={dir} shots={[shot]} modelId={using.model || null} />}
     </div>
   );
 }

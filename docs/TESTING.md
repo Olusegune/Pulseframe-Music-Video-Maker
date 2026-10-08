@@ -102,3 +102,8 @@ Copies a real project (yours is never written to), adds an intro title card, a l
 - A feature that draws something: check it on real video (see `test_title_motion.py` and `test_keyframes.py`), not only on the picture it makes.
 - A number or name that comes from outside: add it to `test_security.py`.
 - A promise to the user: add an `ACCxx` scenario to `test_acceptance.py` and a line to `ACCEPTANCE.md`.
+
+
+### Security scan with Rafter (2026-10-08)
+
+Installed with `npm install -g @rafter-security/cli`. `rafter -a secrets .` over the repository (respecting `.gitignore`, patterns engine): **no secrets detected**. `--history` needs Rafter's betterleaks engine, which could not be fetched here, so the git history was not scanned. `rafter run` (remote code analysis) needs a `RAFTER_API_KEY` (and a GitHub token for a private repository), neither of which was available, so it was not run. To run it: set `RAFTER_API_KEY`, then `rafter run`.

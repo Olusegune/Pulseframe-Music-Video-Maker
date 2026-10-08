@@ -235,8 +235,17 @@ def choose(d: str, shot_id: str, job_id: str) -> dict:
     return _store_end(d, shot_id, j["output"])
 
 
+def _known_shot(d: str, shot_id: str) -> str:
+    """The shot id itself when the plan has such a shot (it goes into file names, so nothing else is allowed), else a plain refusal."""
+    _, plan = _plan(d)
+    if shot_id not in _order(plan):
+        raise SystemExit("That shot isn't in the plan.")
+    return shot_id
+
+
 def use_image(d: str, shot_id: str, path: str) -> dict:
     """Bring your own end frame: the image is copied into the project (the original is never touched)."""
+    _known_shot(d, shot_id)
     if not os.path.isfile(path):
         raise SystemExit("That image can't be found.")
     ext = os.path.splitext(path)[1].lower()
@@ -302,6 +311,7 @@ def support(d: str, provider: str, model: str, shot_ids: list[str]) -> dict:
 def use_start_image(d: str, shot_id: str, path: str) -> dict:
     """Bring your own start frame (a Midjourney picture, a photograph, a painting): copied into the project and made this shot's keyframe. The original is never touched."""
     from .library import shot_state
+    _known_shot(d, shot_id)
     if shot_state(d).get(shot_id, {}).get("locked"):
         raise SystemExit(f"{shot_id} is locked. Unlock it to change its frames.")
     if not os.path.isfile(path):
