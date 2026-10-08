@@ -142,7 +142,7 @@ def test_the_kie_picture_list_has_no_tools_and_the_upscale_list_has_only_upscale
     monkeypatch.setattr(R, "_kie_index", lambda: index)
     monkeypatch.setattr(R, "CACHE_DIR", str(tmp_path))
     imgs = [m["model"] for m in R.catalog("kie", "image", refresh=True)]
-    assert imgs == ["google/nanobanana-2-1"]
+    assert imgs == ["google/nanobanana-2-1", "midjourney/mj-v7"]        # Midjourney is added to Kie's picture models (render.py)
     ups = sorted(m["model"] for m in R.catalog("kie", "upscale", refresh=True))
     assert ups == ["topaz/image-upscale", "topaz/video-upscale"]
     vids = [m["model"] for m in R.catalog("kie", "video", refresh=True)]
@@ -152,7 +152,7 @@ def test_the_kie_picture_list_has_no_tools_and_the_upscale_list_has_only_upscale
 def test_an_older_saved_picture_list_that_still_holds_tools_is_cleaned(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "CACHE_DIR", str(tmp_path))
     json.dump([item("topaz/image-upscale"), item("google/nanobanana-2-1")], open(os.path.join(str(tmp_path), "catalog__kie__image.json"), "w"))
-    assert [m["model"] for m in R.catalog("kie", "image")] == ["google/nanobanana-2-1"]
+    assert [m["model"] for m in R.catalog("kie", "image")] == ["google/nanobanana-2-1", "midjourney/mj-v7"]
 
 
 # the 25 picture models on Kie that the real-schema audit found cannot take reference pictures (run: python -m pulseframe_analysis.model_audit kie --kind image)

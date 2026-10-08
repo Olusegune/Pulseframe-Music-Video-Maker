@@ -128,7 +128,7 @@ export type Version = { id: string; n: number; state: string; provider: string; 
   created: number; error?: string | null; error_kind?: string | null; cost?: number | null; cost_unit?: string | null; approved: boolean;
   review?: Job["review"]; media_kind?: "image" | "video" | null; motion?: string | null };
 export type BoardShot = { id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
-  performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; thumb_src: string | null;
+  performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; end_mode?: "none" | "own" | "next"; thumb_src: string | null;
   thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
   transition?: string; transition_s?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null;
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
@@ -177,6 +177,7 @@ export const api = {
     invoke<T>("refgen", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset" | "export" | "edit_shot" | "approve", data: Record<string, unknown> = {}) =>
     invoke<T>("producer_plan", { dir, action, data }),
+  lighting: <T = LightingPlan>(dir: string, action: "plan" | "apply" | "undo" | "moods", data: Record<string, unknown> = {}) => invoke<T>("lighting", { dir, action, data }),
   camera: <T = ShotCamera>(dir: string, action: "vocab" | "get" | "set" | "reset" | "suggest" | "suggest_apply", data: Record<string, unknown> = {}) => invoke<T>("camera", { dir, action, data }),
   editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve", film?: string) =>
     invoke<T>("editor_export", { dir, action: "package", data: { target, film } }),
@@ -262,7 +263,7 @@ export const api = {
   readText: (path: string) => invoke<string>("read_text", { path }),
   setKey: (provider: string, key: string) => invoke<void>("set_key", { provider, key }),
   deleteKey: (provider: string) => invoke<void>("delete_key", { provider }),
-  frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image" | "extend_info",
+  frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image" | "use_start" | "extend_info",
                         data: Record<string, unknown> = {}) => invoke<T>("frames", { dir, action, data }),
   show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" | "attach_song" | "set_costume" | "preview_script" | "import_script" | "add_intermission" | "set_card" | "set_ambience" | "set_budget" |
                          "rename" | "transition" | "remove" | "settings" | "sync" | "export", target: string | null, data: Record<string, unknown> = {}) =>
@@ -398,3 +399,8 @@ export type ShowStatus = { dir: string; title: string; duration: number; acts: {
   look?: unknown; aspect_ratio?: string; routing?: unknown; cast_dir: string;
   budget: { cap_usd: number | null; spent_usd: number; rate_per_shot: number | null; remaining_shots: number; estimate_remaining_usd: number | null;
             remaining_usd: number | null; over: boolean; near: boolean; estimate_over: boolean } };
+
+export type LightDesign = { term: string; label: string; kelvin: number; contrast: string; level: number; key: string; accent: string; motion: string; practical: boolean; haze: boolean; wording: string };
+export type LightShot = { shot: string; scene: number; start: number; end: number; section: string; mood: string; label: string; valence: number; arousal: number; intensity: number;
+  confidence: number; also: string[]; held: boolean; user_set: boolean; director: string; design: LightDesign; why: string };
+export type LightingPlan = { shots: LightShot[]; scenes: { scene: number; heading: string; from: string; to: string; arc: string; terms: string[] }[]; count: number; user_set: number };

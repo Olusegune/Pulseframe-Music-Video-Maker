@@ -92,11 +92,15 @@ export async function installMock() {
         { kind: "first_frame", text: "The keyframe is no longer the first frame (it goes as a reference picture)." }, { kind: "audio", text: "The song's vocal is now sent for the mouth to follow." },
         { kind: "prompt_removed", text: "Sege lifts his head toward the door." }, { kind: "prompt_added", text: "Sege throws the door open, breath held." }] };
         return null;
-      case "frames": if (a.action === "extend_info") return { shot: "S01-04", can_extend: true, advice: ["This shot changes who or what is on screen. Set an end frame (Frames, “where it lands”) with the changed look: a model that is shown where the shot must end completes the change, which extending alone will not."],
+      case "frames": if (a.action === "get") return { "S01-04": { start: "assets/kf.png", start_mode: "keyframe", end: null, end_mode: "own", end_state: "", next: "S01-05", prev: "S01-03", next_has_start: false } };
+        if (a.action === "options") return { "S01-04": { chosen: null, options: [], active: 0 } };
+        if (a.action === "support") return { title: "Seedance 2 Reference to Video", shots: { "S01-04": { model: "bytedance/seedance-2.0/image-to-video", swapped: true, supports_end: true, proven: false, end: null } } };
+        if (a.action === "extend_info") return { shot: "S01-04", can_extend: true, advice: ["This shot changes who or what is on screen. Set an end frame (Frames, “where it lands”) with the changed look: a model that is shown where the shot must end completes the change, which extending alone will not."],
           shot_seconds: 12, take_seconds: 8, short_seconds: 4, model_longest: 8, take: "j4", source_take: "j4", provider: "fal", model: "bytedance/seedance-2.0/reference-to-video", suggest_seconds: 4, will_cover: 12, estimate_usd: 0.9, lip_synced: false }; return null;
       case "supervisor": case "media": return a.action === "list" ? [] : null;
       case "shot_sound": return soundCall(a);
-      case "routing": return a.action === "models" ? { video: [
+      case "routing": if (a.action === "pick") return { provider: "fal", model: "bytedance/seedance-2.0/reference-to-video", label: "Seedance 2 Reference to Video" };
+        return a.action === "models" ? { video: [
         { label: "Kling", provider: "fal", model: "kling", price_usd: 0.7, verified: true }, { label: "Veo 3.1", provider: "fal", model: "veo", price_usd: 0.75, verified: true },
         { label: "Seedance 2", provider: "kie", model: "bytedance/seedance-2", price_usd: 0.82, verified: true }, { label: "MiniMax Hailuo 2.3", provider: "fal", model: "hailuo", price_usd: null, verified: true }] } : null;
       case "performance": return { profiles: [{ id: "natural", label: "Natural", blurb: "Truthful, everyday acting. Small motivated gestures; the default." },
@@ -143,6 +147,19 @@ export async function installMock() {
         return { url: "http://127.0.0.1:8188", templates: [], workflows: [] };
       }
       case "providers": return { providers: [], comfyui: { url: "http://127.0.0.1:8188", connected: true, device: "NVIDIA GeForce RTX 3060", workflows: [] } };
+      case "lighting": {
+        if (a.action === "apply") return { changed: ["S01-01", "S01-02"], skipped: ["S01-03"], undo: true };
+        if (a.action === "undo") return { restored: ["S01-01", "S01-02"], more: false };
+        const d = (term: string, label: string, kelvin: number, level: number, wording: string) => ({ term, label, kelvin, contrast: "", level, key: "", accent: "", motion: "steady", practical: false, haze: false, wording });
+        const row = (shot: string, scene: number, start: number, end: number, mood: string, label: string, design: ReturnType<typeof d>, why: string, extra = {}) => ({ shot, scene, start, end, section: "verse", mood, label, valence: 0, arousal: 0.4, intensity: 5, confidence: 0.8, also: [], held: false, user_set: false, director: "", design, why, ...extra });
+        return { count: 5, user_set: 1, shots: [
+          row("S01-01", 1, 0, 2, "loneliness", "Loneliness", d("lowkey", "Low key / chiaroscuro", 6200, 1, "low-key chiaroscuro lighting, deep shadows and a single pool of light; cold colour (about 6200 K); key a single small source far from the subject; gentle contrast; colour accents: cold blue, a lone warm window; visible practical lamps in frame"), "Loneliness (read from the feeling and words of the shot; the song is quiet here) → low key / chiaroscuro, cold, gentle contrast."),
+          row("S01-02", 1, 2, 4.5, "loneliness", "Loneliness", d("lowkey", "Low key / chiaroscuro", 6200, 1, "low-key chiaroscuro lighting"), "Loneliness, held steady to keep the scene's light.", { held: true }),
+          row("S01-03", 1, 4.5, 6.5, "grief", "Grief", d("overcast", "Soft overcast", 7000, 1, "soft overcast light, flat and grey"), "Grief (read from the feeling and words of the shot) → soft overcast, cold, gentle contrast.", { user_set: true }),
+          row("S01-04", 2, 6.5, 8.5, "hope", "Hope", d("golden", "Golden hour", 4500, 2, "golden hour sunlight, warm low rays and long shadows; neutral colour (about 4500 K); key rising from behind the subject; moderate contrast; a little haze to give the light shape"), "Hope (read from the song and the performance; the song is loud here) → golden hour, neutral, moderate contrast."),
+          row("S01-05", 2, 8.5, 11, "triumph", "Triumph", d("rim", "Rim / backlit", 5000, 3, "strong rim light and backlight outlining the subject; strong contrast"), "Triumph (read from the feeling and words of the shot; the song is loud here) → rim / backlit, neutral, strong contrast.")],
+          scenes: [{ scene: 1, heading: "INT. ROOM - NIGHT", from: "Loneliness", to: "Grief", arc: "Loneliness → Grief", terms: ["lowkey", "overcast"] }, { scene: 2, heading: "EXT. ROOF - DAWN", from: "Hope", to: "Triumph", arc: "Hope → Triumph", terms: ["golden", "rim"] }] };
+      }
       case "ai_brain": {
         if (a.action === "models") return { base_url: "https://openrouter.ai/api/v1", models: ["meta/free-one:free", "deepseek/deepseek-chat-v3.1", "google/gemini-2.5-flash", "openai/gpt-4.1-mini", "openai/gpt-5"],
           vision_capable: ["google/gemini-2.5-flash", "openai/gpt-4.1-mini", "openai/gpt-5"], structured: ["deepseek/deepseek-chat-v3.1", "google/gemini-2.5-flash", "openai/gpt-4.1-mini", "openai/gpt-5"],

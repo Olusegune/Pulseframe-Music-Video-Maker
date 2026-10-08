@@ -526,7 +526,7 @@ def storyboard(d: str) -> dict:
             shots.append({
                 "id": sid, "scene": sc.get("number"), "heading": sc.get("heading"), "start": sh["start"], "end": sh["end"],
                 "framing": sh.get("framing"), "beat": " ".join(sh.get("beats") or [])[:220], "performers": sh.get("performers") or [],
-                "status": _status(st, takes, images), "locked": bool(st.get("locked")), "approved": st.get("approved"),
+                "status": _status(st, takes, images), "locked": bool(st.get("locked")), "approved": st.get("approved"), "end_mode": st.get("end_mode", "none"),
                 "thumb_src": thumb, "thumb_source": source, "preview": chosen["output"] if chosen else None,
                 "keyframe": kf_rel, "versions": versions, "transition": st.get("transition", "cut"), "transition_s": st.get("transition_s"),
                 "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,

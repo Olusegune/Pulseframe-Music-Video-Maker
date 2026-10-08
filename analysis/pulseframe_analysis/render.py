@@ -295,6 +295,25 @@ def _g(name, typ, desc, enum=None, default=None, items=None, max_items=None, req
             "max_items": max_items, "max_length": None, "description": desc, "required": required}
 
 
+MJ_MODELS = {"midjourney/mj-v7": "Midjourney v7"}
+MJ_ASPECTS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9", "2:1", "1:2", "5:4", "4:5", "7:4", "4:7"]
+
+
+def midjourney_manifest(model: str) -> dict:
+    """Midjourney through Kie.ai's Midjourney endpoint (not the Market catalog: it has its own address and task types). Taken from Kie's published request and not yet proven with a real
+    render here, so it shows as untested. Midjourney itself has no public API; this is a paid third-party route, and a picture you make in Midjourney and drop on a shot works everywhere."""
+    return _finish("kie", model, MJ_MODELS.get(model, "Midjourney") + " (via Kie.ai)", "text-to-image", [
+        _g("prompt", "string", "What the picture shows.", required=True),
+        _g("image_urls", "array", "Pictures Midjourney should take its look from (image prompts).", items="string", max_items=5),
+        _g("aspect_ratio", "string", "Shape of the picture.", enum=MJ_ASPECTS, default="16:9"),
+        _g("speed", "string", "relaxed is cheapest and slowest; turbo is fastest and dearest.", enum=["relaxed", "fast", "turbo"], default="fast"),
+        _g("version", "string", "Midjourney version.", enum=["7", "6.1", "6", "5.2", "niji6"], default="7"),
+        _g("stylization", "integer", "How strongly Midjourney's own look is applied, 0 to 1000.", default=100),
+        _g("weirdness", "integer", "How unusual the result is, 0 to 3000.", default=0),
+        _g("variety", "integer", "How different the four pictures are from each other, 0 to 100.", default=0),
+    ])
+
+
 def google_manifest(model: str) -> dict:
     """Gemini API models (per ai.google.dev docs, Sept 2026). Media is sent inline, so refs are local files."""
     if model.startswith("veo-"):
@@ -429,6 +448,8 @@ def default_model(provider: str, kind: str = "video") -> str:
 
 
 def manifest(provider: str, model: str, refresh: bool = False) -> dict:
+    if provider == "kie" and model in MJ_MODELS:
+        return midjourney_manifest(model)
     if provider == "google":
         return google_manifest(model)
     if provider == "openai":
@@ -476,6 +497,13 @@ FAL_CATEGORIES = {"video": ("image-to-video", "text-to-video", "video-to-video")
                   "lipsync": ("video-to-video", "audio-to-video")}
 
 
+def _with_midjourney(provider: str, kind: str, items: list[dict]) -> list[dict]:
+    if (provider, kind) != ("kie", "image"):
+        return items
+    have = {m["model"] for m in items}
+    return items + [{"provider": "kie", "model": m, "category": "text-to-image", "title": midjourney_manifest(m)["title"]} for m in MJ_MODELS if m not in have]
+
+
 def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[dict]:
     """Models a user can pick in Director Mode (kind: video | image | lipsync | upscale). Cached for a day (`refresh` asks the provider again, to see models added today).
     Each entry also says whether the model can see your pictures, is good at text, is recommended or new (modelinfo.py)."""
@@ -491,12 +519,12 @@ def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[d
             cached = [m for m in cached if kie_makes_video(m["model"])]      # an older saved list may still hold tools
         if (provider, kind) == ("kie", "image"):
             cached = [m for m in cached if not modelinfo.is_image_tool(m["model"])]
-        return modelinfo.decorate(cached, provider, kind, CACHE_DIR)
+        return modelinfo.decorate(_with_midjourney(provider, kind, cached), provider, kind, CACHE_DIR)
     out = _catalog(provider, kind)
     if out:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(out, f)
-    return modelinfo.decorate(out, provider, kind, CACHE_DIR)
+    return modelinfo.decorate(_with_midjourney(provider, kind, out), provider, kind, CACHE_DIR)
 
 
 def _catalog(provider: str, kind: str = "video") -> list[dict]:
@@ -1111,7 +1139,50 @@ class Kie:
             raise RuntimeError(f"Kie upload returned no URL: {str(j)[:200]}")
         return url
 
+    MJ = "https://api.kie.ai/api/v1/mj"
+
+    def _mj_submit(self, payload: dict) -> dict:
+        files = [u for u in (payload.get("image_urls") or []) if isinstance(u, str) and u]
+        body = {"taskType": "mj_img2img" if files else "mj_txt2img", "prompt": payload.get("prompt", ""), "speed": payload.get("speed", "fast"),
+                "aspectRatio": payload.get("aspect_ratio", "16:9"), "version": str(payload.get("version", "7")), "enableTranslation": False}
+        if files:
+            body["fileUrls"] = files
+        for k in ("stylization", "weirdness", "variety"):
+            if payload.get(k) not in (None, ""):
+                body[k] = int(payload[k])
+        r = requests.post(f"{self.MJ}/generate", json=body, headers=self.h, timeout=60)
+        _raise(r)
+        j = r.json()
+        code, msg = j.get("code"), str(j.get("msg") or "")
+        if isinstance(code, int) and 400 <= code < 500 and code not in (401, 402, 403, 429):
+            raise RequestProblem(f"Kie.ai refused this Midjourney request, so nothing was charged. It said: {msg or 'invalid input'}")
+        task = (j.get("data") or {}).get("taskId")
+        if code not in (200, None) or not task:
+            raise RuntimeError(msg or str(j)[:200])
+        return {"id": task}
+
+    def _mj_poll(self, rid: str) -> dict:
+        r = http_get(f"{self.MJ}/record-info", params={"taskId": rid}, headers=self.h)
+        _raise(r)
+        d = r.json().get("data") or {}
+        flag = d.get("successFlag")
+        if flag == 1:
+            info = d.get("resultInfoJson") or {}
+            if isinstance(info, str):
+                try:
+                    info = json.loads(info)
+                except ValueError:
+                    info = {}
+            urls = [(u.get("resultUrl") or u.get("url")) if isinstance(u, dict) else u for u in (info.get("resultUrls") or [])]
+            urls = [u for u in urls if isinstance(u, str) and u]
+            return {"state": "done", "url": urls[0], "cost": None, "cost_unit": "credits"} if urls else {"state": "failed", "error": "Midjourney finished but sent no picture."}
+        if flag in (2, 3):
+            return {"state": "failed", "error": d.get("errorMessage") or d.get("failMsg") or "Midjourney could not make this picture (it may have been refused by Midjourney's own filter)."}
+        return {"state": "running", "detail": "generating", "progress": None}
+
     def submit(self, model: str, payload: dict) -> dict:
+        if model in MJ_MODELS:
+            return self._mj_submit(payload)
         r = requests.post(f"{self.base}/createTask", json={"model": model, "input": payload}, headers=self.h, timeout=60)
         _raise(r)
         j = r.json()
@@ -1128,6 +1199,8 @@ class Kie:
         return {"id": j["data"]["taskId"]}
 
     def poll(self, model: str, rid: str, meta: dict | None = None) -> dict:
+        if model in MJ_MODELS:
+            return self._mj_poll(rid)
         r = http_get(f"{self.base}/recordInfo", params={"taskId": rid}, headers=self.h)
         _raise(r)
         d = r.json().get("data") or {}

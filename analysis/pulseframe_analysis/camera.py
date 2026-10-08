@@ -84,6 +84,14 @@ LIGHTING = [
     ("moon", "Moonlight / night", "cool moonlit night, deep blue shadows", r"moonlight|moonlit|night exterior|night scene"),
     ("haze", "Volumetric haze", "volumetric haze with visible beams of light", r"volumetric|haze|god rays|light shafts|smoke"),
     ("stage", "Stage spotlight", "theatrical stage spotlight with a dark surround", r"spotlight|stage light|follow ?spot|stage lighting"),
+    ("window", "Soft window light", "soft window light falling across the room, gentle shadows", r"window light|light from the window|through the (?:window|blinds|curtains)"),
+    ("noon", "Hard midday sun", "hard midday sun, short sharp shadows and bright highlights", r"midday sun|noon sun|harsh sun|overhead sun|high sun"),
+    ("dappled", "Dappled light", "dappled light through leaves, moving spots of sun and shade", r"dappled|through (?:the )?leaves|leaf shadows"),
+    ("split", "Warm and cool split", "split lighting, warm on one side of the face and cold on the other", r"split light|warm and cool|warm against cool|teal and orange"),
+    ("fluorescent", "Cold fluorescent", "cold flat fluorescent light, greenish and unflattering", r"fluorescent|strip light|neon tube|office light"),
+    ("toplight", "Top light / interrogation", "one lamp from directly above, eyes lost in shadow, an interrogation-room look", r"top ?light|overhead lamp|interrogation|from directly above"),
+    ("underlit", "Under-lit / ominous", "under-lit, light from below throwing the face into unnatural shadow", r"under[- ]?lit|lit from below|uplight|up-light|flashlight under"),
+    ("sodium", "Sodium streetlamp", "orange sodium-vapour street lighting with deep blue-black shadows", r"sodium|streetlamp|street lamp|street light|orange street"),
 ]
 FOCUS = [
     ("shallow", "Shallow focus", "shallow depth of field, a sharp subject and creamy blurred background", r"shallow (focus|depth)|bokeh|creamy background"),
@@ -179,7 +187,8 @@ def apply(d: str, shot: dict) -> dict:
     if "lens" in p:
         out["lens"] = _wording("lens", p["lens"])
     if "lighting" in p:
-        out["lighting"] = _wording("lighting", p["lighting"])
+        # a lighting plan (lighting.py) writes a fuller description with the choice; a lighting you pick yourself later replaces it
+        out["lighting"] = ((_load(d).get(shot.get("id", "")) or {}).get("lighting_text")) or _wording("lighting", p["lighting"])
     if "energy" in p:
         out["camera_energy"] = p["energy"]
     if "focus" in p:
@@ -239,11 +248,16 @@ def set_picks(d: str, shot_ids: list[str], picks: dict) -> dict:
     data = _load(d)
     for s in ids:
         cur = {k: v for k, v in (data.get(s) or {}).items() if k in GROUPS}
+        text = (data.get(s) or {}).get("lighting_text")
+        if text and "lighting" not in clean:
+            cur["lighting_text"] = text                 # the plan's wording stays with its choice until you pick another light
         for g, v in clean.items():
             if v is None:
                 cur.pop(g, None)
             else:
                 cur[g] = v
+        if "lighting" not in cur:
+            cur.pop("lighting_text", None)
         if cur:
             data[s] = {**cur, "at": time.time()}
         else:

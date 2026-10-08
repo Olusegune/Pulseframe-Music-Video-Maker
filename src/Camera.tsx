@@ -103,6 +103,7 @@ export function ShotCamera({ dir, shotId, sceneShotIds, onChanged }: { dir: stri
       {cam.changed_since_take && <p className="fr-note warn">The camera changed after this shot's last take: render it again to see the change.</p>}
       {(cam.effective.framing || cam.effective.movement) && <p className="dim cam-now">Sent as: {[cam.effective.framing, cam.effective.lens, cam.effective.movement].filter(Boolean).join(" · ")}</p>}
       <div className="cam-actions">
+        <button className="link" title="Read the mood of every shot and plan the light to match" onClick={() => window.dispatchEvent(new Event("pf-open-lighting"))}>Plan the light from the mood…</button>
         {picked > 0 && <button className="link" onClick={reset}>Back to the Director's choices</button>}
         {picked > 0 && sceneShotIds.length > 1 && <button className="link" title="Give every shot of this scene the same choices as this one"
           onClick={async () => { for (const g of ORDER) { const v = cam.picked[g]; if (v) await choose(g, v, sceneShotIds); } }}>Apply these to every shot in this scene</button>}

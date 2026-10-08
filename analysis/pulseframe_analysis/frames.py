@@ -298,9 +298,32 @@ def support(d: str, provider: str, model: str, shot_ids: list[str]) -> dict:
     return out
 
 
+def use_start_image(d: str, shot_id: str, path: str) -> dict:
+    """Bring your own start frame (a Midjourney picture, a photograph, a painting): copied into the project and made this shot's keyframe. The original is never touched."""
+    from .library import shot_state
+    if shot_state(d).get(shot_id, {}).get("locked"):
+        raise SystemExit(f"{shot_id} is locked. Unlock it to change its frames.")
+    if not os.path.isfile(path):
+        raise SystemExit("That image can't be found.")
+    ext = os.path.splitext(path)[1].lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".webp"):
+        raise SystemExit("Use a PNG, JPG or WebP image.")
+    plan_name, _ = _plan(d)
+    os.makedirs(os.path.join(d, "media"), exist_ok=True)
+    rel = f"media/{shot_id}_start_{int(time.time())}{ext}"
+    shutil.copy2(path, os.path.join(d, rel))
+    kp = os.path.join(d, "keyframes.json")
+    kf = _read(kp, {}) or {}
+    kf.setdefault(plan_name, {})[shot_id] = PROJECT + rel
+    _write(kp, kf)
+    from .continuity import set_shot as cset
+    cset(d, shot_id, {"continuous": False})
+    return get(d, [shot_id])[shot_id]
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-frames")
-    ap.add_argument("action", choices=["get", "set", "start", "chain", "support", "options", "choose", "use_image", "extend_info"])
+    ap.add_argument("action", choices=["get", "set", "start", "chain", "support", "options", "choose", "use_image", "use_start", "extend_info"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -321,6 +344,8 @@ def main(argv: list[str]) -> int:
             res = options(d, x.get("shots") or [])
         elif a.action == "choose":
             res = choose(d, x["shot"], x["job"])
+        elif a.action == "use_start":
+            res = use_start_image(d, x["shot"], x["path"])
         elif a.action == "extend_info":
             from .extend import info
             res = info(d, x["shot"])

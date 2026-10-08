@@ -142,3 +142,44 @@ def test_end_still_prompt_describes_where_the_shot_lands():
     p = FR.end_still_prompt({"visual_prompt": "She runs to the door"}, "her hand on the handle, looking back")
     assert p["visual_prompt"].startswith("The LAST frame") and "hand on the handle" in p["visual_prompt"]
     assert "She runs to the door" in p["visual_prompt"]
+
+
+# ---------------------------------------------------------------- bringing your own start frame (Midjourney, a photograph, anything)
+
+def test_your_own_image_becomes_the_start_frame_and_is_copied_into_the_project(proj, tmp_path):
+    mj = tmp_path / "midjourney_grid_upscaled.png"
+    Image.new("RGB", (64, 36), (9, 99, 199)).save(mj)
+    g = FR.use_start_image(proj, "S01-02", str(mj))
+    assert g["start"].startswith("project:media/S01-02_start_") and g["start_mode"] == "keyframe"
+    assert os.path.exists(os.path.join(proj, g["start"][len("project:"):])) and os.path.exists(mj)       # a copy: the original is untouched
+    kf = json.load(open(os.path.join(proj, "keyframes.json")))["production"]
+    assert kf["S01-02"] == g["start"] and kf["S01-01"] == "project:media/kf1.png"                          # only that shot changed
+
+
+def test_your_own_start_frame_replaces_a_continue_from_previous_start(proj, tmp_path):
+    from pulseframe_analysis import continuity as CT
+    CT.set_shot(proj, "S01-02", {"continuous": True})
+    assert FR.get(proj)["S01-02"]["start_mode"] == "previous"
+    img = tmp_path / "x.jpg"
+    Image.new("RGB", (32, 18)).save(img)
+    assert FR.use_start_image(proj, "S01-02", str(img))["start_mode"] == "keyframe"
+
+
+@pytest.mark.parametrize("name,why", [("missing.png", "can't be found"), ("notes.txt", "PNG, JPG or WebP")])
+def test_a_bad_start_image_is_refused_in_plain_words(proj, tmp_path, name, why):
+    p = tmp_path / name
+    if name != "missing.png":
+        p.write_text("hi")
+    with pytest.raises(SystemExit) as e:
+        FR.use_start_image(proj, "S01-01", str(p))
+    assert why in str(e.value)
+
+
+def test_a_locked_shot_keeps_its_start_frame(proj, tmp_path):
+    L.set_shot(proj, "S01-01", locked=True)
+    img = tmp_path / "x.png"
+    Image.new("RGB", (32, 18)).save(img)
+    with pytest.raises(SystemExit) as e:
+        FR.use_start_image(proj, "S01-01", str(img))
+    assert "locked" in str(e.value)
+    assert json.load(open(os.path.join(proj, "keyframes.json")))["production"]["S01-01"] == "project:media/kf1.png"

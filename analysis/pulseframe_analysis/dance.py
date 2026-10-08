@@ -14,6 +14,7 @@ import os
 import re
 import sys
 
+MIN_BPM, MAX_BPM = 30.0, 300.0
 MIN_S = 1.5            # a move needs this long to read
 MAX_S = 10.0           # models rarely hold one move longer
 OFF_BEAT_S = 0.15      # a cut this far from a beat feels late or early
@@ -40,8 +41,10 @@ def _num(v, default=0.0) -> float:
 def _grid(sm: dict) -> tuple[float, list[float], list[float]]:
     """(bpm, downbeats, every beat): beats are the song's own downbeats with the beats between them, from the tempo."""
     bpm = _num((sm or {}).get("bpm"))
+    if not MIN_BPM <= bpm <= MAX_BPM:      # a damaged song map must not make a grid of a billion beats (or none): treat the tempo as unknown
+        bpm = 0.0
     downs = sorted(_num(x) for x in (sm or {}).get("downbeats") or [] if isinstance(x, (int, float)))
-    duration = _num((sm or {}).get("duration"))
+    duration = min(_num((sm or {}).get("duration")), 3 * 3600.0)
     beats: list[float] = []
     if bpm > 0 and duration > 0:
         step = 60.0 / bpm

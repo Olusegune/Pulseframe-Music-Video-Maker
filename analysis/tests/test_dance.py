@@ -108,3 +108,31 @@ def test_without_a_tempo_the_check_says_it_could_not_compare_with_the_beat(tmp_p
 def test_hostile_numbers_do_not_crash_the_check(tmp_path):
     d = project(tmp_path, [shot(1, "soon", None), shot(2, float("nan"), 3)])
     D.check(d)
+
+
+# ---------------------------------------------------------------- damaged song maps must never hang or crash the dance check
+
+import time as _time
+
+import pytest as _pytest
+
+from pulseframe_analysis import dance as _D
+
+
+@_pytest.mark.parametrize("bpm", [1e9, 0.0001, -5, "fast", None, float("nan"), float("inf"), 600, 29])
+def test_an_impossible_tempo_means_no_grid_and_returns_at_once(bpm):
+    t = _time.time()
+    b, downs, beats = _D._grid({"bpm": bpm, "duration": 240, "downbeats": [0.5]})
+    assert beats == [] and _time.time() - t < 1
+
+
+def test_a_normal_tempo_still_makes_a_grid_and_a_very_long_duration_is_capped():
+    assert len(_D._grid({"bpm": 120, "duration": 10, "downbeats": []})[2]) == 21
+    assert len(_D._grid({"bpm": 120, "duration": 1e12})[2]) < 30000
+
+
+def test_junk_in_the_song_map_and_the_shot_is_ignored_not_fatal():
+    assert _D._grid({"bpm": 120, "duration": 10, "downbeats": ["a", 3, None, 1.0]})[1] == [1.0, 3.0]
+    issues = _D.check_shot({"start": "a", "end": None, "framing": None, "performers": None}, [])
+    assert [i["kind"] for i in issues] == ["nobody"]
+    assert _D.beat_line("/no/such/folder", {"start": 1, "end": 2}) is None

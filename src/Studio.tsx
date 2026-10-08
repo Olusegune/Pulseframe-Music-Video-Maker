@@ -11,6 +11,8 @@ import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { needsAttention, ReviewSheet } from "./Review";
+import { FramesStage } from "./Frames";
+import { LightingSheet } from "./Lighting";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
 import { batchOutcome } from "./queueMath";
 import { KeyframePanel } from "./Keyframe";
@@ -89,6 +91,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [lookOpen, setLookOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [lightOpen, setLightOpen] = useState(false);
+  useEffect(() => { const h = () => setLightOpen(true); window.addEventListener("pf-open-lighting", h); return () => window.removeEventListener("pf-open-lighting", h); }, []);
   const [batch, setBatch] = useState<{ text: string; failed: number } | null>(null);
   const [commanding, setCommanding] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -319,6 +323,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "prev": { const prev = [...starts].reverse().find((t) => t < time - 0.25); seek(prev ?? 0); break; }
         case "next": { const next = starts.find((t) => t > time + 0.05); if (next !== undefined) seek(next); break; }
         case "approve": if (cur) quickApprove(cur.id); break;
+        case "frames": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: "frames" })), 50); } break;
         case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
         case "layers": if (plan) setLayersOpen((v) => !v); break;
         case "add_text": if (plan) api.overlays(project.dir, "add", { kind: "text", text: "Your text", y: 0.5, anim: "rise", start: Math.max(0, Math.floor(time * 10) / 10), end: Math.min(map?.duration ?? time + 4, Math.max(0, Math.floor(time * 10) / 10) + 4) })
@@ -394,7 +399,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                  badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
         <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Layers />} label="Layers" onClick={() => setLayersOpen((v) => !v)} active={layersOpen} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Light />} label="Colour match" onClick={() => setColourOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Light />} label="Lighting" onClick={() => setLightOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Lens />} label="Colour match" onClick={() => setColourOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Trash />} label="Clean up" onClick={() => setCleanOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <div className="spacer" />
         <RailBtn icon={<I.Gear />} label="Settings" onClick={onSettings} />
@@ -543,6 +549,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                      return {
                        badges: {
                          keyframe: pj.some((j) => j.kind === "image" && ACTIVE_STATES.includes(j.state)) ? "busy" : kfRef ? "ok" : "",
+                         frames: boardShot.get(s.id)?.end_mode && boardShot.get(s.id)?.end_mode !== "none" ? "ok" : "",
                          video: vid.some((j) => ACTIVE_STATES.includes(j.state)) ? "busy" : vid.some((j) => j.state === "ready") ? "ok" : vid.some((j) => j.state === "failed") ? "bad" : "",
                          media: boardShot.get(s.id)?.versions.some((v) => v.provider === "own") ? "ok" : "",
                        },
@@ -556,6 +563,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                       jobs={jobs.filter((j) => j.plan === planName)} keys={keys} director={director} approved={kfRef} onJobs={mergeJobs} onSettings={onSettings}
                                       onNext={() => go("video")}
                                       onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />,
+                       frames: (go) => <FramesStage dir={project.dir} shot={s.id} hasKey={!!(keys.fal || keys.kie || keys.google)} onOpenKeyframe={() => go("keyframe")}
+                                      onChanged={() => { reloadBoard(); api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {}); }}
+                                      onQueued={(j) => { mergeJobs(j); go("video"); }} />,
                        video: (go) => <>
                          <RenderPanel dir={project.dir} shot={s} jobs={jobs.filter((j) => j.plan === planName)}
                                       director={director} keys={keys} onQueued={mergeJobs} onSettings={onSettings} frame={frame.aspect_ratio} quality={frame.quality}
@@ -597,6 +607,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                   onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onUndo={async () => { try { await api.undoCommand(project.dir, cmdResult.id!); setCmdResult(null); onReload(); } catch (e) { setError(errorText(e)); } }} />}
       {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); window.dispatchEvent(new Event("pf-media-changed")); }} />}
+      {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
+                                   onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {queueOpen && <RenderQueueSheet dir={project.dir} jobs={jobs} shots={shots} onJob={(j) => mergeJobs([j])} onClose={() => setQueueOpen(false)} onReview={() => setReviewing(true)}
                                       onShow={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {batch && !reviewing && !queueOpen && <div className="toast glass batch-toast" role="status">
@@ -647,6 +659,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "acting", label: "Acting", run: () => setPerfOpen(true) },
           plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },
           plan && { id: "review", label: "Review", run: () => setReviewing(true) },
+          plan && { id: "lighting", label: "Light the story", hint: "Read each shot's mood and plan the light to match (free)", run: () => setLightOpen(true) },
           { id: "library", label: "Reference library", hint: "Characters, places, props", run: () => setLibraryOpen(true) },
           { id: "directions", label: "Directions", run: () => setDlOpen(true) },
           { id: "project", label: "Project page", hint: "Title, tempo, cast, look", run: () => { setSel(null); setInspector(true); } },
@@ -814,16 +827,17 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
   );
 }
 
-type Tab = "shot" | "keyframe" | "video" | "media";
+type Tab = "shot" | "keyframe" | "frames" | "video" | "media";
 type Badge = "" | "ok" | "busy" | "bad";
 export type ShotTabs = {
-  badges: { keyframe: Badge; video: Badge; media: Badge };
+  badges: { keyframe: Badge; frames: Badge; video: Badge; media: Badge };
   shot: React.ReactNode; media: React.ReactNode;
-  keyframe: (go: (t: Tab) => void) => React.ReactNode; video: (go: (t: Tab) => void) => React.ReactNode;
+  keyframe: (go: (t: Tab) => void) => React.ReactNode; frames: (go: (t: Tab) => void) => React.ReactNode; video: (go: (t: Tab) => void) => React.ReactNode;
 };
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "shot", label: "Shot", icon: <I.Camera size={16} /> },
   { id: "keyframe", label: "Keyframe", icon: <I.ImageIcon size={16} /> },
+  { id: "frames", label: "Start → End", icon: <I.ArrowRight size={16} /> },
   { id: "video", label: "Video", icon: <I.Clapper size={16} /> },
   { id: "media", label: "Media", icon: <I.Upload size={16} /> },
 ];
@@ -849,7 +863,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
         <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
       <div className="insp-tabs" role="tablist" aria-label="Shot sections">
         {TABS.map((t) => {
-          const b = t.id === "shot" ? "" : tabs.badges[t.id as "keyframe" | "video" | "media"];
+          const b = t.id === "shot" ? "" : tabs.badges[t.id as "keyframe" | "frames" | "video" | "media"];
           return (
             <button key={t.id} role="tab" data-tab={t.id} aria-selected={tab === t.id} className={`insp-tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>
               {t.icon}<span>{t.label}</span>{b ? <i className={`tab-dot ${b}`} title={b === "ok" ? "Done" : b === "busy" ? "Working" : "Needs a look"} /> : null}
@@ -890,6 +904,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
           {!director && <p className="prose" style={{ fontSize: 12.5, color: "var(--smoke)" }}>Switch to Director Mode to see the set, wardrobe, continuity and every scene note.</p>}
         </div>
         <div hidden={tab !== "keyframe"}>{tabs.keyframe(setTab)}</div>
+        <div hidden={tab !== "frames"}>{tabs.frames(setTab)}</div>
         <div hidden={tab !== "video"}>{tabs.video(setTab)}</div>
         <div hidden={tab !== "media"}>{tabs.media}</div>
       </div>

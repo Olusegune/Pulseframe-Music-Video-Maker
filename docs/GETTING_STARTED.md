@@ -805,6 +805,16 @@ Press **Test the planning model** or **Test the vision model** to prove a model 
 
 For a shot where one thing becomes another (young Sege turning into old Sege), extending is not the tool; **end frames** are. Make the start frame (young), set an end frame with the changed look (old) in **Frames → where it lands**, and render: the model animates between them. PULSEFRAME warns on the card when a shot reads like a transformation and has no end frame. Extend only afterwards, if the shot is longer than the model's longest clip.
 
+![The Start → End tab](img/frames.png)
+
+**Start → End: the shots only two frames make possible.** Press `E`, or open the **Start → End** tab of a shot. You set where the shot starts and where it lands, and the model animates between them: a boy who becomes the old man, a door that opens on a different world, a shot that flows into the next with no cut. The tab always tells you the next step (*Start frame → End frame → Render*). **Use my image…** takes any picture (a Midjourney result, a painting, a photograph), or drop one on either side. For the end frame choose *My own end frame* and describe how the shot ends (tap an idea to start), then **Make 2 end stills with AI** or bring your own; *Flow into S01-05* lands exactly on the next shot's start frame. **Render start → end** shows the price first. If the chosen video model can't take an end frame, the tab says so and which models can.
+
+**Midjourney.** Midjourney has no public API of its own, so there are two routes. The first always works: make the picture in Midjourney, then drop it on a shot's start or end frame (or use *Use my image…*). The second is built in through Kie.ai's Midjourney endpoint: with a Kie.ai key, **Midjourney v7 (via Kie.ai)** appears among the keyframe models. It is built from Kie's published request and is shown as *untested* until a real render has been run on your account; try one shot first. It makes four pictures; the first is used.
+
+![Light the story](img/lighting.png)
+
+**Light the story.** Light is how a picture feels. Press **Lighting** in the left bar (or `Ctrl+Shift+P` and type *light*, or *Plan the light from the mood…* in a shot's Camera & lighting). For every shot the app reads the mood: the feeling the Director wrote, the words sung under it, what happens, how hard the performance is pushed, and how loud the song is at that moment. It plans the light for it (the kind of light, its direction, colour temperature, contrast, accent colour, practical lamps, haze, and how the light moves) and shows the whole film as a strip of colour, so you can see the emotional arc at a glance. A scene keeps one light unless its mood really turns; a night scene is never lit as day; the loud parts get harder contrast and grief or tenderness stay soft. Tick shots to apply to only those, or press *Use the plan for all*. A light you chose yourself is never replaced unless you tick *Also replace the lights I chose myself*, and **Undo** puts everything back. It is free: nothing is rendered or billed, and shots already rendered need rendering again to show their new light. The light it plans is written into each shot's prompt like any camera choice.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
@@ -832,6 +842,7 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 |---|---|
 | Previous / next shot | `←` / `→` |
 | Approve this shot's new keyframe or take | `A` |
+| Open this shot's start and end frames | `E` |
 | Re-render this shot (shows the price first) | `R` |
 
 **Panels**
