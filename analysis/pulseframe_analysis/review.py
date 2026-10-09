@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 
+from .anatomy import LOOK_FOR, with_fix
 from .export import NO_WINDOW, ffmpeg
 
 ISSUE_SCHEMA = {
@@ -29,7 +30,7 @@ ISSUE_SCHEMA = {
             "required": ["kind", "severity", "detail", "fix"],
             "properties": {
                 "kind": {"type": "string", "enum": ["character", "wardrobe", "environment", "look", "action",
-                                                   "artifact", "text", "framing", "performance"]},
+                                                   "artifact", "anatomy", "text", "framing", "performance"]},
                 "severity": {"type": "string", "enum": ["minor", "major"]},
                 "detail": {"type": "string", "description": "What is wrong, in plain words, e.g. 'Sege has no beard'."},
                 "fix": {"type": "string", "description": "A short instruction to add to the render prompt to fix it."},
@@ -45,7 +46,8 @@ Judge only what matters to a viewer. Report an issue only when you can see it:
 - environment: the setting contradicts the shot description
 - look: the rendering style differs from the requested look
 - action: the frames don't show what the shot describes
-- artifact: malformed hands or faces, melting objects, extra limbs, flicker
+- artifact: melting objects, a malformed face, flicker
+- """ + LOOK_FOR + """
 - text: visible text, subtitles or watermarks
 - framing: framing clearly differs from the requested framing
 - performance: the acting is not what the shot asks for. The shot contract may give the intended emotion, its strength, the expression and the timed beats; the frames are
@@ -159,6 +161,9 @@ def visual(d: str, project: dict, shot: dict, take: str, need: float) -> dict | 
         text={"format": {"type": "json_schema", "name": "take_review", "schema": ISSUE_SCHEMA, "strict": True}},
     )
     out = json.loads(resp.output_text)
+    for i in out.get("issues") or []:                       # a flagged hand or limb carries the standard correction, so Fix asks for exactly that
+        if isinstance(i, dict) and i.get("kind") == "anatomy":
+            i["fix"] = with_fix(i.get("fix", ""))
     out["model"] = model
     return out
 

@@ -98,6 +98,51 @@ function useShotFrames(dir: string, shot: string, onChanged?: () => void, pick?:
   return { f, opts, sup, video, state, setState, busy, err, setErr, load, act, setEnd, saveState, bringEnd, bringStart, makeStills };
 }
 
+type ProofCheck = { ok: boolean; reason?: string; verdict?: "landed" | "missed" | "unclear"; start_diff?: number; end_diff?: number; provider?: string; model?: string; proven?: boolean; text?: string };
+type ProofReport = { built_in: { provider: string; model: string }[]; yours: { provider: string; model: string; date?: string; end_diff?: number; start_diff?: number }[] };
+
+/** Pure: the line under a check, and whether the model can be marked as proven from it. */
+export function proofAdvice(c: Pick<ProofCheck, "ok" | "verdict" | "proven">): { canMark: boolean; text: string } {
+  if (!c.ok) return { canMark: false, text: "" };
+  if (c.verdict === "landed") return c.proven ? { canMark: false, text: "This model is already marked as proven." } : { canMark: true, text: "If you are happy with the take, mark this model as proven: shots on it will stop showing the “not yet proven” warning." };
+  if (c.verdict === "missed") return { canMark: false, text: "Try the shot again or pick another model. A model that misses is not marked as proven." };
+  return { canMark: false, text: "Use a start and end picture that look different from each other to test a model." };
+}
+
+/** Free check of a finished take: did its last frame land on the end picture? Lets you prove a model with a render you already paid for. */
+function ProofBox({ dir, shot, onChanged }: { dir: string; shot: string; onChanged?: () => void }) {
+  const [res, setRes] = useState<ProofCheck | null>(null);
+  const [rep, setRep] = useState<ProofReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { setRes(null); setErr(""); }, [dir, shot]);
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(""); try { await fn(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); } };
+  const check = () => run(async () => setRes(await api.proof<ProofCheck>(dir, "check", { shot })));
+  const mark = () => run(async () => { setRep(await api.proof<ProofReport>(dir, "record", { shot })); setRes(await api.proof<ProofCheck>(dir, "check", { shot })); onChanged?.(); });
+  const forget = (p: string, m: string) => run(async () => { setRep(await api.proof<ProofReport>(dir, "forget", { provider: p, model: m })); });
+  const loadList = () => run(async () => setRep(await api.proof<ProofReport>(dir, "report")));
+  const adv = res ? proofAdvice(res) : null;
+  return (
+    <div className="fr-proof">
+      <div className="fr-proof-bar">
+        <button className="btn ghost small" disabled={busy} onClick={check} title="Measure how close the take's last frame is to your end picture. Free; nothing is sent anywhere.">Check where the take landed</button>
+        <details onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !rep) loadList(); }}><summary className="dim">Proven models</summary>
+          {rep && <ul className="fr-proof-list">
+            {rep.built_in.map((r) => <li key={`${r.provider}/${r.model}`}>{r.provider}: {short(r.model)} <span className="dim">proven in testing</span></li>)}
+            {rep.yours.map((r) => <li key={`y${r.provider}/${r.model}`}>{r.provider}: {short(r.model)} <span className="dim">you proved it {r.date ?? ""}{r.end_diff != null ? ` (${r.end_diff} against ${r.start_diff})` : ""}</span>
+              <button className="link" disabled={busy} onClick={() => forget(r.provider, r.model)} aria-label={`Forget ${short(r.model)}`}>Forget</button></li>)}
+          </ul>}
+        </details>
+      </div>
+      {res && (res.ok
+        ? <p className={`fr-note ${res.verdict === "landed" ? "ok" : "warn"}`} role="status">{res.text} {adv?.text}
+          {adv?.canMark && <> <button className="btn small" disabled={busy} onClick={mark}>Mark this model as proven</button></>}</p>
+        : <p className="dim" role="status">{res.reason}</p>)}
+      {err && <p className="error-text" role="alert">{err}</p>}
+    </div>
+  );
+}
+
 /** The honest line about what the video model will do with the end frame. */
 function supportNote(f: ShotFrames, sup: ReturnType<typeof useShotFrames>["sup"], video: Route | null) {
   if (!f.end || !sup) return null;
@@ -161,6 +206,7 @@ export function FramesPanel({ dir, shot, compact, onChanged, onQueued }: {
         <EndOptions dir={dir} shot={shot} opts={opts} act={act} />
       </div>}
       {note && <p className={`fr-note ${note.cls}`}>{note.text}</p>}
+      {f.end && <ProofBox dir={dir} shot={shot} onChanged={onChanged} />}
       {err && <p className="error-text" role="alert">{err}</p>}
     </div>
   );
@@ -233,8 +279,7 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
   return (
     <div className="fr-stage">
       <div className="fr-stage-head">
-        <b>Start → End</b>
-        <span className="dim">Give the model both ends and it animates between them. Make them here, or drop a picture from Midjourney, Photoshop or anywhere on either side.</span>
+        <span className="dim">Make the two ends here, or drop a picture from Midjourney, Photoshop or anywhere onto either side.</span>
       </div>
       <ol className="fr-steps" aria-label="Steps">
         {(["start", "end", "ready"] as const).map((s, i) => (
@@ -283,9 +328,11 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
         <label className="fr-label" htmlFor={`end-${shot}`}>How does this shot end?</label>
         <textarea id={`end-${shot}`} className="text-input" rows={2} value={state} onChange={(e) => setState(e.target.value)} onBlur={saveState}
                   placeholder="e.g. the same man, now old, standing where the boy stood" />
-        <div className="fr-ideas" aria-label="Ideas">
-          {END_IDEAS.map((t) => <button key={t} className="chip" onClick={() => { setState(t); act("state", () => api.frames(dir, "set", { shot, end_state: t })); }}>{t}</button>)}
-        </div>
+        <details className="fr-ideas-more"><summary>Need an idea?</summary>
+          <div className="fr-ideas" aria-label="Ideas">
+            {END_IDEAS.map((t) => <button key={t} className="chip" onClick={() => { setState(t); act("state", () => api.frames(dir, "set", { shot, end_state: t })); }}>{t}</button>)}
+          </div>
+        </details>
         <div className="fr-own-actions">
           <button className="btn sm" disabled={!!busy} onClick={() => makeStills(2)}>{busy === "stills" ? "Queuing…" : "Make 2 end stills with AI"}</button>
           <button className="btn ghost sm" disabled={!!busy} onClick={() => bringEnd()}>Use my image…</button>
@@ -295,6 +342,7 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
       </div>}
 
       {note && <p className={`fr-note ${note.cls}`}>{note.text}</p>}
+      {f.end && <ProofBox dir={dir} shot={shot} onChanged={onChanged} />}
       {err && <p className="error-text" role="alert">{err}</p>}
       {children}
       <div className="fr-cta">

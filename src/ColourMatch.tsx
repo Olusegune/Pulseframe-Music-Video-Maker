@@ -11,6 +11,7 @@ export function ColourMatchSheet({ dir, onClose }: { dir: string; onClose: () =>
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [strength, setStrength] = useState(0.7);
+  const [all, setAll] = useState(false);               // by default only the shots that stand out are listed
   const load = useCallback(() => api.colourMatch(dir, "state").then((s) => { setSt(s); setStrength(s.strength); }).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); }, [load]);
 
@@ -37,14 +38,16 @@ export function ColourMatchSheet({ dir, onClose }: { dir: string; onClose: () =>
             <select className="text-input" value={st!.reference ?? ""} onChange={(e) => run("ref", "set", { reference: e.target.value })}>
               <option value="">The typical shot</option>{st!.rows.map((r) => <option key={r.shot} value={r.shot}>{r.shot}</option>)}</select></label></div>}
         {err && <p className="error-text" role="alert">{err}</p>}
+        {looked && !st!.rows.some((r) => r.adjusted) && <p className="cm-ok">Your shots already match well. Nothing needs nudging.</p>}
         {looked && <ul className="cm-list">
-          {st!.rows.map((r) => (
+          {st!.rows.filter((r) => all || r.adjusted || r.is_reference).map((r) => (
             <li key={r.shot} className={r.adjusted ? "off" : ""}>
               <span className="num">{r.shot}</span>
               <span className="cm-bar"><i style={{ width: `${Math.min(100, r.distance * 250)}%` }} /></span>
               <span className="dim">{r.is_reference ? "reference" : r.adjusted ? `${r.bright > 0 ? "brighter" : "darker"} than the typical shot: nudged` : "close enough"}</span>
             </li>))}
         </ul>}
+        {looked && st!.rows.some((r) => !r.adjusted && !r.is_reference) && <button className="link cm-more" onClick={() => setAll((v) => !v)}>{all ? "Show only the shots that stand out" : `Show all ${st!.rows.length} shots`}</button>}
         {looked && <p className="dim">Check the result with <b>Preview</b> under the player, or an export. Turn it off to see the film as the takes are.</p>}
       </div>
     </div>

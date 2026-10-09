@@ -57,8 +57,8 @@ export type Job = {
   output: string | null; error: string | null; cost: number | null; cost_unit?: string | null;
   created: number; updated: number; attempts: number; shot_start: number; shot_end: number; look?: string;
   fix_notes?: string[]; review?: Review; error_kind?: string;
-  extend_of?: string; extension_part?: string; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string;
-  still_check?: { ok: boolean | null; problems?: { kind: string; detail: string }[]; fix?: string; error?: string; model?: string };
+  extend_of?: string; extension_part?: string; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string; retry_note?: string; retried_as?: string | null; retry_of?: string; auto_retried?: boolean;
+  still_check?: { ok: boolean | null; problems?: { kind: string; severity?: "minor" | "major"; detail: string }[]; fix?: string; error?: string; model?: string };
 };
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" }; title: string };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
@@ -130,7 +130,7 @@ export type Version = { id: string; n: number; state: string; provider: string; 
 export type BoardShot = { id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
   performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; end_mode?: "none" | "own" | "next"; thumb_src: string | null;
   thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
-  transition?: string; transition_s?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null;
+  transition?: string; transition_s?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null; keyframe_check?: "fail" | "look" | "pass" | null; keyframe_model?: string | null;
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
 export type Board = { plan: string; shots: BoardShot[]; library: Library };
 
@@ -157,6 +157,18 @@ export type BudgetStatus = { balances: Record<string, Balance>;
   spent: { fal_usd: number; kie_credits: number; kie_usd: number; total_usd: number; renders: number; openai_images: number } | null;
   fits: Record<string, { fits: boolean | null; short?: number; reason?: string }> };
 
+/** The engine commands that change a shot's settings and can be undone (shothistory.py): after one of them succeeds the Studio is told, so it can offer Undo. */
+const TRACKED: Record<string, string[]> = {
+  library: ["approve", "approve_keyframes", "choose_keyframe", "lock"],
+  frames: ["set", "start", "chain", "choose", "use_image", "use_start"],
+  compose: ["set_motion", "clear_motion", "prompt_set", "library_use"],
+};
+export function isTracked(command: string, action: string): boolean { return TRACKED[command]?.includes(action) ?? false; }
+function noteChange<T>(command: string, action: string, p: Promise<T>): Promise<T> {
+  if (isTracked(command, action)) p.then(() => window.dispatchEvent(new Event("pf-shot-changed")), () => { /* the caller reports the failure */ });
+  return p;
+}
+
 export const api = {
   media: <T = unknown>(dir: string, action: "import" | "fill" | "stills" | "motion" | "transition" | "plan", data: Record<string, unknown> = {}) =>
     invoke<T>("media", { dir, action, data }),
@@ -166,7 +178,12 @@ export const api = {
   routing: <T = unknown>(dir: string, action: "status" | "set" | "pick" | "models", data: Record<string, unknown> = {}) => invoke<T>("routing", { dir, action, data }),
   localModels: <T = unknown>(action: "status" | "pull" | "delete" | "use" | "start" | "lms_get" | "unload" | "test", data: Record<string, unknown> = {}) => invoke<T>("local_models", { action, data }),
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
-  compose: <T = ComposeState>(dir: string, action: "state" | "set_motion" | "clear_motion" | "models" | "queue_motion" | "library_list" | "library_add" | "library_rename" | "library_remove" | "library_use" | "prompt_set" | "prompt_write" | "prompt_lint" | "prompt_recipes" | "prompt_preview", data: Record<string, unknown> = {}) => invoke<T>("compose", { dir, action, data }),
+  handFix: <T = unknown>(dir: string, action: "plan" | "queue" | "locate", data: Record<string, unknown>) => invoke<T>("hand_fix", { dir, action, data }),
+  keyframeSet: <T = unknown>(dir: string, action: "check_plan" | "check_run" | "remake_plan" | "remake_run" | "remodel_plan" | "remodel_run" | "swap_status" | "swap_apply", data: Record<string, unknown> = {}) => invoke<T>("keyframe_set", { dir, action, data }),
+  retryCheaper: <T = unknown>(dir: string, action: "options" | "retry", data: Record<string, unknown>) => invoke<T>("retry_cheaper", { dir, action, data }),
+  shotHistory: (dir: string, action: "list" | "undo" | "redo") => invoke<ShotHistory>("shot_history", { dir, action }),
+  proof: <T = unknown>(dir: string, action: "check" | "record" | "forget" | "report", data: Record<string, unknown> = {}) => invoke<T>("proof", { dir, action, data }),
+  compose: <T = ComposeState>(dir: string, action: "state" | "set_motion" | "clear_motion" | "models" | "queue_motion" | "library_list" | "library_add" | "library_rename" | "library_remove" | "library_restore" | "library_use" | "library_tag" | "library_export" | "library_import" | "prompt_set" | "prompt_write" | "prompt_lint" | "prompt_recipes" | "prompt_preview", data: Record<string, unknown> = {}) => noteChange("compose", action, invoke<T>("compose", { dir, action, data })),
   comfyInstall: <T = ComfyInstallPlan>(action: "plan" | "install", data: Record<string, unknown> = {}) => invoke<T>("comfy_install", { action, data }),
   comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download" | "health" | "test", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
   overnight: <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) => invoke<T>("overnight", { dir, action, confirmed }),
@@ -236,7 +253,7 @@ export const api = {
     invoke<ProposedAction>("parse_action", { dir, note, selected, playhead }),
   providers: (action: "status" | "comfy_config" | "comfy_add" | "comfy_remove", data: Record<string, unknown> = {}) =>
     invoke<ProviderStatus | ProviderStatus["comfyui"]>("providers", { action, data }),
-  library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => invoke<T>("library", { dir, action, data }),
+  library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => noteChange("library", action, invoke<T>("library", { dir, action, data })),
   storyboard: (dir: string) => invoke<Board>("library", { dir, action: "storyboard", data: {} }),
   thumbs: (dir: string, srcs: string[]) => invoke<Record<string, string | null>>("library", { dir, action: "thumbs", data: { srcs } }),
   appReady: () => invoke<void>("app_ready"),
@@ -266,7 +283,7 @@ export const api = {
   setKey: (provider: string, key: string) => invoke<void>("set_key", { provider, key }),
   deleteKey: (provider: string) => invoke<void>("delete_key", { provider }),
   frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image" | "use_start" | "extend_info",
-                        data: Record<string, unknown> = {}) => invoke<T>("frames", { dir, action, data }),
+                        data: Record<string, unknown> = {}) => noteChange("frames", action, invoke<T>("frames", { dir, action, data })),
   show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" | "attach_song" | "set_costume" | "preview_script" | "import_script" | "add_intermission" | "set_card" | "set_ambience" | "set_budget" |
                          "rename" | "transition" | "remove" | "settings" | "sync" | "export", target: string | null, data: Record<string, unknown> = {}) =>
     invoke<T>("show", { action, target, data }),
@@ -304,7 +321,7 @@ export const api = {
   exportProject: (dir: string, preset: string) => invoke<ExportResult>("export_project", { dir, preset, window: null }),
   exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end] }),
   onEngine: (fn: (e: EngineEvent) => void): Promise<UnlistenFn> => listen<EngineEvent>("engine-progress", (e) => fn(e.payload)),
-  mediaUrl: (path: string) => ((window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__ ? path : convertFileSrc(path)),
+  mediaUrl: (path: string) => ((typeof window !== "undefined" && (window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__) ? path : convertFileSrc(path)),
 };
 
 export const fmtTime = (t: number) => {
@@ -419,4 +436,6 @@ export type PromptWrite = { prompt: string; why: string; tips: string[]; source:
 export type PromptPreview = { prompt: string; chars: number; limit: number; left_out: string[] };
 export type ComposeModels = { start_end: CatalogItem[]; references: CatalogItem[]; motion: CatalogItem[] };
 
-export type MotionClip = { id: string; name: string; seconds: number | null; width: number | null; height: number | null; added: number | null; thumb: string | null; already?: boolean };
+export type HistoryEntry = { id: string; at: number | null; label: string };
+export type ShotHistory = { undo: HistoryEntry[]; redo: HistoryEntry[]; undo_count: number; redo_count: number; label?: string };
+export type MotionClip = { id: string; name: string; seconds: number | null; width: number | null; height: number | null; added: number | null; thumb: string | null; tags?: string[]; path?: string; already?: boolean };

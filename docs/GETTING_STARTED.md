@@ -81,6 +81,8 @@ Good to know:
 2. Click **Show me three directions**. You get three different concepts (performance-led, performance + story, story-led) with premise, mood, performance, camera, world, movement, palette and a suggested look.
 3. Pick one and click **Direct "…"**. PULSEFRAME writes the treatment and plans every shot on the beat.
 
+![Three directions, each shown by its palette](img/directions.png)
+
 Then press **Direct My Video** (top right). The Director Engine gives every shot full direction: purpose, emotion and intensity, acting, expression, blocking, lens and camera move, lighting, wardrobe and continuity, while keeping your story beats.
 
 ---
@@ -446,7 +448,13 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 2. **Keyframes**: make 1–3 stills per shot (the price is shown first). Click the still you want; it becomes the first frame of that shot's video. **Re-roll** one shot with a note such as *closer, warmer light*, or reject a still with **×** (nothing is deleted; **↺** brings it back).
 3. **Video**: renders only the shots with a chosen keyframe, after one price confirmation.
 
+![Select & review: choose the shots to work on](img/selectreview.png)
+
 To compare takes, open a shot and click **Compare side by side** under Versions, then **Use this one** on the take that should be in the video. Earlier takes are always kept.
+
+![Two takes side by side on one clock, with what differs](img/comparetakes.png)
+
+The two takes play on **one clock**: **Play** and **Pause** work for both, the slider scrubs both, **◂ Frame** and **Frame ▸** step both by one frame, **Speed** (¼×, ½×, 1×, 2×) slows or speeds both, and **Loop** starts them over together. If one take is shorter it holds its last frame until the longer one ends. **⇄ Swap** switches the sides, and *Sound off / Sound on* under a take lets you hear that take's own sound (one side at a time). Under the pictures, a small table shows what differs: the model, the length and the price (and which cost less, when both are in the same unit).
 
 ### Pictures used in a shot
 
@@ -791,11 +799,11 @@ Press **Test the planning model** or **Test the vision model** to prove a model 
 
 **Seeing renders happen.** While anything is rendering, a chip in the top bar shows how many are rendering and waiting. Press it to open the **Render queue**: every render with its shot, kind, model, a progress bar, the time so far and about how long is left (worked out from this project's earlier takes with the same model, so the first render of a model has no estimate), the cost in flight, and, for a failure, the reason. Press **Try again** or **Dismiss** on a failed one, or **Cancel** on one that has not been sent yet (nothing is billed for it). Closing the queue does not stop anything.
 
-![Review with renders still coming in](img/reviewbanner.png)
+![Review: new versions ready, one issue shown first, the rest behind “more details”](img/review.png)
 
 **Review while renders come in.** A banner at the top of Review says how many shots are still rendering and about how long is left; takes appear in Review, already checked, as they finish. A shot you pressed Fix on shows *Fixing: re-rendering* until the new take is ready; then a **New versions ready** tab appears (see below). When a run settles you get a message ("Renders finished: 4 ready, 1 failed") with buttons to open Review or the queue.
 
-![New versions ready in Review: swap them in](img/reviewbanner.png)
+![Review: swap the new versions in, one at a time or all at once](img/review.png)
 
 **Swapping in fixed shots.** Press **Fix** (or **Fix all**) and wait in Review if you like. Fix keeps the flagged take in your video, so nothing changes under you. When a re-render finishes, and its automatic check and any lip-sync pass are done, the **New versions ready** tab shows the old take and the new one side by side with what the check found. **Use new version** puts it in the video; **Keep the old one** leaves things as they were. The green banner on top does them all at once (**Use all N new versions**), or only the ones the check liked (**Only the N that look good**). Swapping deletes nothing: the old take is still in the shot's takes if you want it back.
 
@@ -821,7 +829,7 @@ For a shot where one thing becomes another (young Sege turning into old Sege), e
 
 **Start and end frames on Kie.ai.** Seedance 2.0 (and Fast, Mini, 2.5) and Kling 3.0 take a start picture and an end picture; the Start → End tab sends both. For Seedance the model's reference pictures are left out of that request (Kie refuses them beside a first frame), so the two frames carry the continuity. These are built from Kie's published descriptions and shown as *not yet proven with a real render*: try one shot and look at where it lands. See `docs/END_FRAMES.md` for every model.
 
-![Compose: Motion](img/compose.png)
+![Compose: Start → End. The two ends, how the shot ends, and what will be sent](img/compose.png)
 
 **Compose: start and end, references, or motion.** Open a shot and press `E`, or its **Compose** tab. A switch at the top chooses how the shot is made, and each way shows only the models that can do it:
 
@@ -845,13 +853,86 @@ Your words replace what the shot does (its beats and its timed acting, which wou
 
 ![The motion library](img/motionlibrary.png)
 
-**Your motion library.** A motion you will want again (a rehearsal clip, a walk cycle, a dance move) is kept once and used on any shot of any project. In Compose → **Motion**, open **My motion library**: each saved motion shows a picture, its name and its length. **Use for this shot** copies it into the shot. **Add a video to the library…** saves a new one (MP4 or MOV, 3 to 30 seconds, checked first); after you choose a motion for a shot, **Save this shot's motion to the library** keeps it. Click a name to rename it. **Remove** takes a motion out of the library; shots that already use it keep their own copy. The same video saved twice is kept once. The library lives on this computer, in `.pulseframe/motion` in your user folder.
+**Your motion library.** A motion you will want again (a rehearsal clip, a walk cycle, a dance move) is kept once and used on any shot of any project. In Compose → **Motion**, open **My motion library**: each saved motion shows a picture, its name and its length. **Use for this shot** copies it into the shot. **Add a video to the library…** saves a new one (MP4 or MOV, 3 to 30 seconds, checked first); after you choose a motion for a shot, **Save this shot's motion to the library** keeps it. Click a name to rename it. **Remove** takes a motion out of the library; shots that already use it keep their own copy. The same video saved twice is kept once. The library lives on this computer, in `.pulseframe/motion` in your user folder. **Tags and search:** click *Add tags* under a motion (words separated by commas, up to 8) and use the search box or the tag buttons above the list to find one; hover over a motion's picture, or tab to it, and it plays. **Moving the library:** *Export the library…* saves every motion, with its name and tags, in one `.zip`; on another computer, *Import a library…* adds them. A motion you already have is skipped, and any file in the zip that is not a real MP4 or MOV motion video is refused.
 
 **Seamless shots on Seedance.** When one shot flows into the next (*Flow into S01-05*, or the next shot set to *Continue from the previous shot's last frame*), PULSEFRAME asks Kie's Seedance models to hand back their real last frame, keeps it with the take, and starts the next shot on exactly that picture. Nothing to switch on: it happens when the shot after this one needs it. If the provider doesn't send a frame, the last frame is read from the video, as before. This is built from Kie's published description and has not yet been proven with a real render on your account.
 
 ![The timeline put away](img/notimeline.png)
 
 **Hide the timeline.** When you want the whole window for the video, press the timeline button next to the inspector's in the top bar, or `Ctrl+J`. The timeline goes away and a thin bar at the bottom (*Show the timeline*, with the playhead time) brings it back. PULSEFRAME remembers your choice. Playing, pausing, full screen and the inspector all keep working while it is hidden.
+
+**Timeline for each project.** The timeline's zoom, its height and the *Compact* setting (the button next to the zoom, or `Ctrl+Shift+J`: just the song map and the shot cards) are remembered for each project, so a long film and a short one each open the way you left them. To jump between the shots that need a look (the ones the top of the timeline counts as "may need attention"), press `.` for the next and `,` for the previous.
+
+**Proving a video model.** In Compose → Start → End, once a shot with a start and an end picture has a finished take, **Check where the take landed** measures how close the take's last frame is to your end picture compared with your start picture. It is free and sends nothing anywhere. If it landed and the model is not yet proven, **Mark this model as proven** removes the "not yet proven" warning for that model on this computer. The check is made again when you mark, and a take that missed cannot be marked. *Proven models* lists the built-in ones and yours; **Forget** takes one of yours off.
+
+**Undo for shot changes.** Approving a take or keyframes, choosing a keyframe, changing a shot's start or end frame, its motion or its take prompt, and locking or unlocking a shot can all be undone. After one of these, a note at the bottom says what changed and offers **Undo**; `Ctrl+Shift+U` undoes the latest change (again to go further back), `Ctrl+Shift+Y` redoes it, and the command palette shows the next one by name (*Undo: Approve take · S01-04*). Only settings are put back: no picture, video or take is ever deleted, so undoing never loses work. Making a new change ends the redo trail. In the motion library, **Remove** is undone from the note under the list (the last 20 removed motions are kept until then). The layers panel keeps its own `Ctrl+Z`.
+
+**Choose your picture model and your video model.** In the wizard's last step, under *How it renders*, open **Choose your picture model and video model** (optional). Each model shows its price, whether a real render has proved it here, whether a picture model can see your character pictures, a sentence on what it is good for, when to consider it and what to keep in mind. Choosing one fixes it for the whole project; **Let PULSEFRAME choose** follows the cost setting above. Use **one picture model for the whole project**: two models draw people, light and colour differently, so mixing them across keyframes can make a character look different from shot to shot. If your keyframes already come from more than one picture model, Plan & budget says so and suggests pinning one. The same list is in Plan & budget → Models, where hovering a model shows its blurb.
+
+![Choosing the picture model: price, whether it is proved, whether it sees your characters, and what it is good for](img/modelchoice.png)
+
+![Plan & budget: the cost setting, the models, the budget](img/planbudget.png)
+
+**Hands, fingers and other anatomy.** Models get hands wrong more often than anything else, and no setting removes it. PULSEFRAME works on it in three ways. *Prevent:* when people are in a shot, the prompt asks for correct anatomy, and more strongly when hands hold, touch or do something (holding hands, a hug, playing an instrument, a close-up); models that take a negative prompt are told to avoid extra, missing and fused fingers. *Flag:* the keyframe check and the take review (both need an AI brain with vision, a few cents) look at hands and limbs on purpose, counting fingers and looking at places where hands hold each other, and report them as **Hands and body**. A keyframe with clearly wrong hands fails; one with soft but plausible hands passes with **Passed · look at the hands and body** and says what to look at. *Fix:* a keyframe that fails is re-made once, automatically, with a correction that asks for five distinct fingers and one hand clearly in front of the other, before any video is paid for; a take flagged in Review carries the same correction into **Fix**. Without a vision key, nothing is checked for you: look closely at hands in the keyframe before approving it, and if a model keeps drawing hands badly, try another picture model (some do better on hands than others; try one shot first). Choosing **Use only my words** leaves the anatomy line out of that shot's prompt.
+
+**Retry a failed render on a cheaper model.** When a render fails (the model was retired, refused a setting, needed an input PULSEFRAME can't supply, or the provider had an error or timed out), the Render queue shows **Try a cheaper model…** on it. It lists up to three models that PULSEFRAME has proved with a real render, on services you have a key for, that cost less, with the price of each; **Use this** asks first and then queues the shot again. The failed render stays in the list, marked as retried. It is never offered for a content-filter refusal (reword the shot instead), for key or credit problems, or for a render that may already be running or billed. A shot that lands on an end frame only goes to models that take one. For pictures it says that mixing picture models can change how people look, and never skips a model that cannot see your character pictures. In Plan & budget, **Retry failed videos on a cheaper model automatically** (off by default) does this by itself, once per shot, only for videos that fail during the render you are running, only to a model that costs less, and only inside the project's budget; pictures always keep their model.
+
+![A failed render in the Render queue with cheaper models offered](img/queue-retry.png)
+
+**Keyframe tools.** Open them from Plan & budget (*Keyframe tools…*) or from the command palette (*Check hands in all keyframes…*, *Redo keyframes on one picture model…*). Two jobs, both done before any video is paid for:
+
+![Keyframe tools: check the hands, and keep one picture model](img/keyframetools.png)
+
+- **Hands and bodies.** *Check N keyframes* looks closely at every approved keyframe of a shot with people in it, counting fingers and looking at where hands hold each other, and marks the shots on the timeline: a red ✋ on the card for hands that look wrong, an amber one for hands worth a look. It shows the price first (about two cents a picture, with your AI brain's vision model, so it needs one), only looks, and keeps each result with its picture: a new keyframe is never judged by an old result. Shots flagged this way count in "shots may need attention", so `.` and `,` jump to them. **Make new keyframes for the ones that failed** makes them again on the model that made them, with a correction asking for five distinct fingers; your own pictures and locked shots are left alone.
+- **One picture model.** If your keyframes came from different picture models, it says which and how many, lets you choose the model to bring everything to (the one that made most of them, or the one you pinned), shows the price, and makes the others again on it. The model is also chosen for the rest of the project so new keyframes match.
+
+New pictures never replace your keyframes by themselves. They wait beside the old ones, and the sheet shows *N new keyframes are ready to use* with a **Use the new keyframes** button; that is one step in the shot history, so `Ctrl+Shift+U` undoes it. The old keyframes stay in each shot's versions. Videos already made from the old keyframes are not changed: render them again if you want them to match.
+
+**Fix only the bad hand.** When one hand is wrong, redrawing the whole keyframe risks losing everything else that was right. **Fix a hand…** redraws only the part you mark. Open it from a flagged keyframe in *Keyframe tools*, or from a shot's Keyframe tab (next to *Stop using this keyframe*). Drag a box around the hand (both hands, if they hold each other), or press **Find the hands for me** (about two cents; needs the AI brain's vision model) and PULSEFRAME suggests boxes you can adjust; *Adjust with sliders* does the same from the keyboard. Choose 1 to 3 versions and press **Fix this hand**: the price is shown first. A crop of that part, with a little of its surroundings so the skin and light match, goes to a picture model that can see pictures (the one that drew the keyframe, else your chosen one, else the cheapest proven), with one instruction: redraw the hands correctly and change nothing else. The result is blended back into the keyframe through a soft edge and waits as a **new keyframe** beside the old one; *Keyframe tools* shows it as ready, and **Use the new keyframe** swaps it in (one step you can undo with `Ctrl+Shift+U`). The original keyframe is never touched. It can't promise the hand comes out right, so try two or three versions; and it only changes the box you mark, so a hand that spills out of the box is only partly fixed.
+
+![Fix a hand: mark the hand and only that part is redrawn](img/handfix.png)
+
+**A calmer look.** Review, the Render queue, Keyframe tools, Plan & budget and Select & review now share one quieter layout: more room, the same thing said once (counts live in the tabs, not in a bar and a legend and a banner as well), the most serious problem first with the rest behind *more details*, and one warm button per card. Nothing was removed: every action is still there.
+
+**Directions you can see.** The Direction library, the three directions PULSEFRAME proposes and the Look picker now show a direction by its colours instead of a paragraph of words. Each card has a band of its palette (*dusty orange*, *neon pink*, *ink black* and the rest are drawn as the colours they name), its name, where it comes from and a short summary; a small pill marks the ones that fit your song and the one in use. The tabs are the regions of the world, with *Best for this song* first. Pick a card and the panel on the right shows the full palette as swatches and the brief (camera, light, editing, movement, design); *Suits, look and acting* and *What to apply* open when you want them, and **Use this direction** stays in reach at the bottom. Each of the three directions shows its premise, a hero frame, its mood and look, and keeps the rest behind *More about this direction*.
+
+![The Look picker](img/looks.png)
+
+**Light the story, in runs.** Neighbouring shots that get exactly the same light (ten shots of *Calm, golden hour, 5600 K*, say) are one row now: the shot range, the mood and the light, with the reasoning and the exact wording one click away. Tick a row to use the plan for all of its shots, or open it to tick shots one by one.
+
+**Clean up, bigger.** The pictures are large by default, with **Small / Medium / Large** at the top (your choice is remembered). Click a picture to look at it properly: a take plays with its controls, a keyframe fills the frame; the arrow keys move through the list, and you can keep it or move it to the trash right there. The ones you keep are dimmed in the list, so what will go stands out instead of everything glowing at once.
+
+![Clean up with large pictures](img/cleanup.png)
+
+**Compose, with less on it.** The Start → End tab no longer repeats its own heading, and the six ideas for how a shot ends are behind *Need an idea?*. Taking two takes side by side now has one *Sound* control (Off, Left or Right) in the controls instead of a link under each take.
+
+**Layers on the timeline.** Text, pictures, icons and shapes over the film are bars in the **Layers** row above the shots. Move the playhead to where one should appear, then add it: press **+ Layer** (or **Y**), right-click the Layers row at the spot you want, or drop a picture file onto the row. It shows for four seconds from there. Drag the middle of a bar to move it in time and its ends to trim it; drag it **up or down** to bring it in front of, or send it behind, the layers it overlaps (the top lane is the front). With a bar selected, **Up** and **Down** do the same from the keyboard. In the Layers panel, *When it shows* has Start and End boxes and "at the playhead" buttons, and **Show it on the timeline** jumps to a layer you just added.
+
+![Layers: bars on the timeline, front layer on top](img/layerlanes.png)
+
+![The Layers panel: add, order, and set when each shows](img/layers.png)
+
+**Colour match, shorter.** The list shows only the shots that stand out; **Show all** lists the rest.
+
+![Colour match](img/colourmatch.png)
+
+**Bigger shot pictures on the timeline.** The timeline starts taller and its shot cards never shrink below a readable size; drag its top edge to change it.
+
+**Supervisor and Director changes, with pictures.** Every joined shot in *Director changes* shows its picture, the beats it joined as short lines, the cautions as small chips, and the reason behind *Why*; **Split back** undoes a join. Each finding in the list shows its shot beside it.
+
+![Production Supervisor with pictures](img/supervisor.png)
+
+**Acting, simpler.** Choose how big the acting is with five cards (each with a small meter); *Different for one character or scene*, *Emotional arc* and *Signature gestures* open only when you want them.
+
+![Acting: five sizes of performance, with the finer choices folded away until needed](img/acting.png)
+
+**Shrink the timeline.** Drag the top edge of the timeline as short as you like; your height is remembered for the project, and the shot cards shrink with it. **Ctrl+Shift+J** toggles the compact timeline.
+
+**Reference library, as cards.** Characters, sets, props and styles are cards with a real picture; the scene chips sit under the name, and Edit / Remove appear when you point at a card.
+
+![Reference library: a card for each character, set, prop and style](img/library.png)
+
+**Start and end pictures, whole.** In Compose the start, end and motion pictures are shown whole at one size, not cropped to a strip. Takes you choose between are larger, and the Shot and Video tabs have more room between panels.
 
 ## Updates
 
@@ -879,6 +960,9 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 | Action | Shortcut |
 |---|---|
 | Previous / next shot | `←` / `→` |
+| Previous / next shot that needs attention | `,` / `.` |
+| Undo the last change to a shot (approve, keyframe, end frame, motion, lock) | `Ctrl+Shift+U` |
+| Redo it | `Ctrl+Shift+Y` |
 | Approve this shot's new keyframe or take | `A` |
 | Open this shot's Compose tab (start and end, references, motion) | `E` |
 | Re-render this shot (shows the price first) | `R` |
@@ -888,6 +972,7 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 | Action | Shortcut |
 |---|---|
 | Show or hide the timeline | `Ctrl+J` |
+| Compact or full-height timeline | `Ctrl+Shift+J` |
 | Open or close the Layers panel | `Y` |
 | Add a text layer at the playhead | `T` |
 | Hide or show the selected layer | `H` |

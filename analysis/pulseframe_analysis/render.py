@@ -1062,6 +1062,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
                            "and no subtitles, captions or written words appear."))
     if look["avoid"] and "negative_prompt" not in roles and not style_lock:      # a style lock already says it, and is never dropped
         blocks.append((4, f"Avoid: {look['avoid']}."))
+    from . import anatomy as ANAT          # people in the shot: ask for correct hands and limbs (a stronger line when hands hold or touch)
+    g = ANAT.guard(shot)
+    if g and not only:
+        blocks.append((g["priority"], g["text"]))
     if shot.get("note"):
         blocks.append((10, "Direction for this take: " + str(shot["note"]).strip().rstrip(".") + "."))
     if shot.get("continues"):
@@ -1153,8 +1157,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         payload[roles["resolution"]] = _pick_quality(fields[roles["resolution"]], project.get("quality", "standard"))
     if project.get("quality") == "max" and "bitrate_mode" in fields and "high" in (fields["bitrate_mode"].get("enum") or []):
         payload["bitrate_mode"] = "high"
-    if look["avoid"] and "negative_prompt" in roles:
-        payload[roles["negative_prompt"]] = f"{look['avoid']}, text, subtitles, watermark"
+    if "negative_prompt" in roles and (look["avoid"] or ANAT.guard(shot)):
+        payload[roles["negative_prompt"]] = ANAT.negative(f"{look['avoid']}, text, subtitles, watermark" if look["avoid"] else "text, subtitles, watermark", shot)
     if "audio" in roles:   # the song is the master audio track (PRD §3), unless the model speaks this scene's lines itself
         payload[roles["audio"]] = bool(native)
     for k, v in (overrides or {}).items():  # Director Mode pins always win
@@ -2000,8 +2004,10 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
     extend_of, extend_s = overrides.pop("_extend_of", None), overrides.pop("_extend_seconds", None)   # extend.py: a continuation from this take's last frame
     variants = max(1, min(4, int(overrides.pop("_variants", 1)))) if kind == "image" else 1   # keyframe options to choose from
     frame_kind = overrides.pop("_frame", "start") if kind == "image" else "start"   # "end": stills for where the shot lands
+    hand_fix = overrides.pop("_hand_fix", None) if kind == "image" else None         # handfix.py: redraw one part of the keyframe (the crop is the only reference)
+    swap_in = overrides.pop("_swap_in", None)                                         # keyframeset.py: a new keyframe that waits beside the old until it is used
     for sid in [s for s in shot_ids for _ in range(variants)]:
-        if sum(1 for j in store.jobs if j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider
+        if not hand_fix and sum(1 for j in store.jobs if j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider
                and j["model"] == man["model"] and j.get("kind", "video") == kind and j.get("frame", "start") == frame_kind
                and j["state"] in ACTIVE) >= variants:
             continue  # never double-queue the same shot on the same model (side-by-side comparisons are fine)
@@ -2050,6 +2056,10 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
                     continue
         if frame_kind == "end":
             extra["frame"] = "end"
+        if hand_fix:
+            extra["hand_fix"] = hand_fix
+        if swap_in:
+            extra["swap_in"] = str(swap_in)[:20]
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
                "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": model_id,
                "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], **({"refs_only": True} if refs_only else {}), **({"note": note} if note else {}), **({"custom_prompt": custom_prompt, "prompt_only": prompt_only} if custom_prompt else {}), "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
@@ -2079,6 +2089,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
             providers[name] = PROVIDERS[name]()
         return providers[name]
 
+    run_started = int(time.time())
     for j in store.jobs:  # crash recovery: a submit that never recorded its id may or may not exist remotely
         if j["state"] == "submitting":
             store.update(j, state="uncertain",
@@ -2145,6 +2156,14 @@ def run(d: str, poll_every: float = 6.0) -> None:
                         store.update(j, state="failed", error=f"{ERROR_KINDS[kind]} Nothing was sent or charged. Provider said: {said}", error_kind=kind)
                     else:
                         store.update(j, state="failed", error=f"Unexpected error: {type(e).__name__}: {e}", error_kind="service", trace=__import__("traceback").format_exc()[-1500:])   # kept in jobs.json so a bug like this can be found
+            from .retrycheap import due
+            for j in due(store.jobs, run_started):
+                try:   # "Retry failed videos on a cheaper model" (off unless the project turned it on): only for renders that failed during this run, once each
+                    from .retrycheap import after_failure
+                    store.update(j, auto_retry_checked=True)
+                    after_failure(d, store, j)
+                except Exception as e:
+                    emit(event="progress", stage=f"cheaper retry skipped: {e}")
             if any(j["state"] == "submitted" for j in store.jobs):
                 time.sleep(poll_every)
     finally:
@@ -2215,6 +2234,9 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
     shot, scene = _shot(plan, j["shot_id"])
     shot = _with_movement(d, shot)
+    hf = j.get("hand_fix") if j.get("kind") == "image" else None
+    if hf:   # redraw one part of a keyframe: the instruction is the whole prompt and the crop is the only picture
+        shot = {"id": shot["id"], "start": shot["start"], "end": shot["end"], "performers": [], "beats": [], "visual_prompt": str(hf.get("instruction") or "")}
     man = manifest(j["provider"], j["model"])
     emit(event="progress", stage=f"preparing {j['shot_id']}")
     if j.get("extend_of"):   # a continuation: it starts where the take ended, and carries the action on from there
@@ -2241,6 +2263,11 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
             if start:   # the same shot's first frame first in line: same people, clothes, set and light
                 ref_files = [{"label": "the FIRST frame of this same shot: keep its characters, wardrobe, set, lens and light exactly",
                               "path": os.path.join(d, start[len(PROJECT_MEDIA):]), "media": "image", "sheet": False}] + ref_files
+    if hf:
+        crop = os.path.join(d, str(hf.get("crop") or "-"))
+        if not os.path.isfile(crop):
+            raise RequestProblem("Not sent (nothing was charged). The part of the picture to fix is missing from the project; mark it again.")
+        ref_files = [{"label": "the picture to fix: keep it exactly as it is except for what is asked", "path": crop, "media": "image", "sheet": False}]
     if j.get("kind") != "lipsync":
         from . import library
         kf = start_ref

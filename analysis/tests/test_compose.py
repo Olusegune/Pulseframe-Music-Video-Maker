@@ -299,12 +299,12 @@ def test_only_good_videos_are_saved(home, tmp_path):
     assert CO.lib_list() == []
 
 
-def test_a_motion_is_renamed_and_removed_with_its_files(home, video):
+def test_a_motion_is_renamed_and_removed(home, video):
     m = CO.lib_add(video)
     assert CO.lib_rename(m["id"], "Slow walk\x00\x07")[0]["name"] == "Slow walk"
     assert CO.lib_rename(m["id"], "   ")[0]["name"] == "Slow walk"                 # a blank name keeps the old one
     assert CO.lib_remove(m["id"]) == []
-    assert not [f for f in os.listdir(CO.lib_dir()) if f != "index.json"]
+    assert not [f for f in os.listdir(CO.lib_dir()) if f not in ("index.json", ".trash")]       # gone from the library (kept in the trash so Remove can be undone)
     with pytest.raises(SystemExit) as e:
         CO.lib_remove(m["id"])
     assert "isn't in the library" in str(e.value)

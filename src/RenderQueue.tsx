@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type Job, type Shot } from "./api";
 import * as I from "./icons";
+import { CheaperRetry } from "./CheaperRetry";
 import { fmtDuration, kindLabel, queueSentence, queueSummary, type QueueRow, type QueueSummary } from "./queueMath";
 
 /** The clock the queue measures against, in seconds. Ticks once a second while something is rendering, and not at all when nothing is. */
@@ -71,9 +72,12 @@ function Row({ row, name, dir, onShow, onChanged, onError }: { row: QueueRow; na
       </div>
       <Bar row={row} />
       {(row.phase === "failed" || row.phase === "check") && j.error && <div className="q-error">{j.error}</div>}
+      {j.retry_note && <div className="dim q-note">{j.auto_retried ? "Retried automatically. " : ""}{j.retry_note}</div>}
+      {j.retried_as && <div className="dim q-note">Retried on another model.</div>}
       <div className="q-actions">
         {j.shot_id && <button className="btn ghost small" onClick={() => onShow(j.shot_id)}>Show {name}</button>}
         {row.phase === "waiting" && <button className="btn ghost small" onClick={() => act("cancel")}>Cancel (not sent yet, nothing billed)</button>}
+        {row.phase === "failed" && <CheaperRetry dir={dir} job={j} onJobs={(js) => js.forEach(onChanged)} />}
         {(row.phase === "failed" || row.phase === "check") && <>
           <button className="btn small" onClick={() => act("retry")}>Try again</button>
           <button className="btn ghost small" onClick={() => act("dismiss")}>Dismiss</button></>}

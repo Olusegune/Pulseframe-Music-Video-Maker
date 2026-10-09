@@ -20,6 +20,8 @@ import subprocess
 import sys
 import time
 
+from .shothistory import tracked
+
 NOWIN = 0x08000000 if sys.platform == "win32" else 0
 MOTION_EXT = (".mp4", ".mov")
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
@@ -106,6 +108,7 @@ def state(d: str, shot_id: str) -> dict:
     return out
 
 
+@tracked("Change motion", lambda d, shot_id, *a, **k: [shot_id])
 def set_motion(d: str, shot_id: str, data: dict) -> dict:
     from .library import shot_state
     from .safe import file_part
@@ -149,6 +152,7 @@ def set_motion(d: str, shot_id: str, data: dict) -> dict:
     return state(d, shot_id)
 
 
+@tracked("Clear motion", lambda d, shot_id, *a, **k: [shot_id])
 def clear_motion(d: str, shot_id: str) -> dict:
     all_ = _read(_path(d), {}) or {}
     (all_.get(shot_id) or {}).pop("motion", None)
@@ -167,7 +171,13 @@ def lib_dir() -> str:
 
 def _lib_index() -> list[dict]:
     items = _read(os.path.join(lib_dir(), "index.json"), []) or []
-    return [i for i in items if isinstance(i, dict) and isinstance(i.get("id"), str) and re.fullmatch(r"[0-9a-f]{10}", i["id"])]
+    return [i for i in items if isinstance(i, dict) and isinstance(i.get("id"), str) and re.fullmatch(r"[0-9a-f]{10}", i["id"])
+            and _plain(i.get("file")) and (not i.get("thumb") or _plain(i.get("thumb")))]
+
+
+def _plain(name) -> bool:
+    """A bare file name: no folders, no way out of the library folder."""
+    return isinstance(name, str) and bool(name) and os.path.basename(name) == name and name not in (".", "..") and "\\" not in name and ":" not in name
 
 
 def _lib_save(items: list[dict]) -> None:
@@ -181,6 +191,22 @@ def _lib_save(items: list[dict]) -> None:
 def _clean_name(text: str, fallback: str = "Motion") -> str:
     t = re.sub(r"[\x00-\x1f\x7f]+", " ", str(text or "")).strip()
     return (re.sub(r"\s+", " ", t)[:60]) or fallback
+
+
+LIB_MAX = 300
+TAGS_MAX, TAG_LEN = 8, 24
+
+
+def _clean_tags(tags) -> list[str]:
+    """Up to 8 short lower-case words or phrases, no control characters, no repeats. Anything that isn't a list of text gives none."""
+    out: list[str] = []
+    for t in tags if isinstance(tags, (list, tuple)) else []:
+        if not isinstance(t, str):
+            continue
+        c = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]+", " ", t)).strip().lower()[:TAG_LEN].strip()
+        if c and c not in out:
+            out.append(c)
+    return out[:TAGS_MAX]
 
 
 def _fingerprint(path: str) -> str:
@@ -218,7 +244,8 @@ def lib_list() -> list[dict]:
     if len(alive) != len(items):
         _lib_save(alive)
     return [{"id": i["id"], "name": i.get("name", "Motion"), "seconds": i.get("seconds"), "width": i.get("width"), "height": i.get("height"), "added": i.get("added"),
-             "thumb": _data_url(os.path.join(lib_dir(), i["thumb"])) if i.get("thumb") else None} for i in sorted(alive, key=lambda x: -(x.get("added") or 0))][:300]
+             "tags": _clean_tags(i.get("tags")), "path": os.path.join(lib_dir(), i["file"]),
+             "thumb": _data_url(os.path.join(lib_dir(), i["thumb"])) if i.get("thumb") else None} for i in sorted(alive, key=lambda x: -(x.get("added") or 0))][:LIB_MAX]
 
 
 def lib_add(path: str, name: str | None = None) -> dict:
@@ -238,7 +265,7 @@ def lib_add(path: str, name: str | None = None) -> dict:
     thumb = mid + ".jpg" if _thumb(os.path.join(lib_dir(), mid + ext), os.path.join(lib_dir(), mid + ".jpg")) else None
     pr = probe(path)
     items.append({"id": mid, "name": _clean_name(name or os.path.splitext(os.path.basename(path))[0]), "file": mid + ext, "thumb": thumb, "seconds": secs, "width": pr["w"], "height": pr["h"],
-                  "added": int(time.time()), "fp": fp})
+                  "added": int(time.time()), "fp": fp, "tags": []})
     _lib_save(items)
     return {**next(x for x in lib_list() if x["id"] == mid), "already": False}
 
@@ -267,14 +294,193 @@ def lib_rename(item_id: str, name: str) -> list[dict]:
     return lib_list()
 
 
+def lib_tag(item_id: str, tags) -> list[dict]:
+    """Replace a motion's tags (cleaned: at most 8, short, lower case)."""
+    items = _lib_index()
+    _lib_item(item_id)
+    for i in items:
+        if i["id"] == item_id:
+            i["tags"] = _clean_tags(tags)
+    _lib_save(items)
+    return lib_list()
+
+
+# Moving the library between computers: one .zip with a manifest and the videos. Reading it is a trust boundary, so it is never unpacked wholesale: only the manifest and the files the
+# manifest names, under names we generate ourselves, each checked as a real motion video before it is kept; sizes and counts are capped; ids, pictures and fingerprints are made here.
+PACK_FORMAT = "pulseframe-motion-library"
+PACK_MAX_ENTRIES = 2 * LIB_MAX + 1
+PACK_MAX_MANIFEST = 2_000_000
+PACK_MAX_TOTAL = 3_000_000_000
+_PACK_FILE = re.compile(r"[0-9a-f]{10}\.(?:mp4|mov)")
+
+
+def lib_export(dest: str, ids=None) -> dict:
+    """Write the library (or the chosen motions) to a .zip. The library itself is untouched."""
+    import zipfile
+    if not isinstance(dest, str) or not dest.strip():
+        raise SystemExit("Choose where to save the library.")
+    if not dest.lower().endswith(".zip"):
+        dest += ".zip"
+    want = set(ids) if isinstance(ids, list) else None
+    items = [i for i in _lib_index() if (want is None or i["id"] in want) and os.path.isfile(os.path.join(lib_dir(), i.get("file", "")))]
+    if not items:
+        raise SystemExit("There is nothing in the library to export.")
+    if os.path.realpath(dest).startswith(os.path.realpath(lib_dir()) + os.sep):
+        raise SystemExit("Save the export outside the library folder.")
+    manifest = {"format": PACK_FORMAT, "version": 1, "items": [{"file": i["file"], "name": i.get("name", "Motion"), "tags": _clean_tags(i.get("tags")), "seconds": i.get("seconds"),
+                                                                   "width": i.get("width"), "height": i.get("height")} for i in items]}
+    tmp = dest + f".{os.getpid()}.tmp"
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED, allowZip64=True) as z:
+            z.writestr("manifest.json", json.dumps(manifest, indent=1))
+            for i in items:
+                z.write(os.path.join(lib_dir(), i["file"]), i["file"])
+        os.replace(tmp, dest)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return {"path": dest, "count": len(items)}
+
+
+def _read_pack_manifest(z) -> list[dict]:
+    try:
+        info = z.getinfo("manifest.json")
+    except KeyError:
+        raise SystemExit("That isn't a PULSEFRAME motion library: it has no manifest.")
+    if info.file_size > PACK_MAX_MANIFEST:
+        raise SystemExit("That motion library's manifest is too large.")
+    try:
+        m = json.loads(z.read(info).decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise SystemExit("That motion library's manifest can't be read.")
+    if not isinstance(m, dict) or m.get("format") != PACK_FORMAT or m.get("version") != 1 or not isinstance(m.get("items"), list):
+        raise SystemExit("That isn't a PULSEFRAME motion library.")
+    return [i for i in m["items"] if isinstance(i, dict)][:LIB_MAX]
+
+
+def lib_import(src: str) -> dict:
+    """Add the motions in an exported library .zip. Each is checked like any added video; ones already here (the same video) are skipped. Nothing outside the library folder is written."""
+    import uuid
+    import zipfile
+    if not isinstance(src, str) or not os.path.isfile(src):
+        raise SystemExit("That file can't be found.")
+    try:
+        z = zipfile.ZipFile(src)
+    except (zipfile.BadZipFile, OSError):
+        raise SystemExit("That isn't a zip file PULSEFRAME can read.")
+    added, skipped, bad = [], 0, 0
+    with z:
+        infos = z.infolist()
+        if len(infos) > PACK_MAX_ENTRIES:
+            raise SystemExit("That motion library has too many files.")
+        by_name = {i.filename: i for i in infos}
+        if sum(i.file_size for i in infos) > PACK_MAX_TOTAL:
+            raise SystemExit("That motion library is too large.")
+        entries = _read_pack_manifest(z)
+        os.makedirs(lib_dir(), exist_ok=True)
+        for e in entries:
+            if len(_lib_index()) >= LIB_MAX:
+                raise SystemExit(f"The library is full ({LIB_MAX} motions). Remove some first.")
+            fn = e.get("file")
+            zi = by_name.get(fn) if isinstance(fn, str) and _PACK_FILE.fullmatch(fn) else None
+            if zi is None or zi.is_dir() or zi.file_size > MAX_VIDEO_MB * 1_000_000:
+                bad += 1
+                continue
+            ext = os.path.splitext(fn)[1]
+            tmp = os.path.join(lib_dir(), f"import.{os.getpid()}{ext}")
+            try:
+                n = 0
+                with z.open(zi) as r, open(tmp, "wb") as w:             # copied in pieces and counted, whatever the zip says its size is
+                    while chunk := r.read(1 << 20):
+                        n += len(chunk)
+                        if n > MAX_VIDEO_MB * 1_000_000:
+                            raise SystemExit("too large")
+                        w.write(chunk)
+                secs = _check_video(tmp)
+                fp = _fingerprint(tmp)
+                items = _lib_index()
+                if any(i.get("fp") == fp and os.path.isfile(os.path.join(lib_dir(), i.get("file", ""))) for i in items):
+                    skipped += 1
+                    continue
+                from .editor_export import probe
+                pr = probe(tmp)
+                mid = uuid.uuid4().hex[:10]
+                os.replace(tmp, os.path.join(lib_dir(), mid + ext))
+                thumb = mid + ".jpg" if _thumb(os.path.join(lib_dir(), mid + ext), os.path.join(lib_dir(), mid + ".jpg")) else None
+                items.append({"id": mid, "name": _clean_name(e.get("name")), "file": mid + ext, "thumb": thumb, "seconds": secs, "width": pr["w"], "height": pr["h"],
+                              "added": int(time.time()), "fp": fp, "tags": _clean_tags(e.get("tags"))})
+                _lib_save(items)
+                added.append(mid)
+            except SystemExit:
+                bad += 1
+            finally:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+    return {"added": len(added), "skipped": skipped, "refused": bad, "items": lib_list()}
+
+
+TRASH_MAX = 20           # removed motions kept so Remove can be undone; the oldest are deleted for good beyond this
+
+
+def _trash_dir() -> str:
+    return os.path.join(lib_dir(), ".trash")
+
+
+def _trash_index() -> list[dict]:
+    items = _read(os.path.join(_trash_dir(), "index.json"), []) or []
+    return [i for i in items if isinstance(i, dict) and isinstance(i.get("id"), str) and re.fullmatch(r"[0-9a-f]{10}", i["id"])
+            and _plain(i.get("file")) and (not i.get("thumb") or _plain(i.get("thumb")))]
+
+
+def _trash_save(items: list[dict]) -> None:
+    os.makedirs(_trash_dir(), exist_ok=True)
+    tmp = os.path.join(_trash_dir(), f"index.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=1)
+    os.replace(tmp, os.path.join(_trash_dir(), "index.json"))
+
+
+def _inside(base: str, name) -> str | None:
+    """The full path of a plain file name inside `base`, or None when the name would lead anywhere else."""
+    if not isinstance(name, str) or not name or os.path.basename(name) != name or name in (".", ".."):
+        return None
+    p = os.path.realpath(os.path.join(base, name))
+    return p if p.startswith(os.path.realpath(base) + os.sep) else None
+
+
 def lib_remove(item_id: str) -> list[dict]:
+    """Take a motion out of the library. Its files go to a hidden trash (the last 20 are kept) so that lib_restore can bring it back."""
     it = _lib_item(item_id)
-    base = os.path.realpath(lib_dir())
+    os.makedirs(_trash_dir(), exist_ok=True)
     for key in ("file", "thumb"):
-        p = os.path.realpath(os.path.join(lib_dir(), it.get(key) or "-"))
-        if p.startswith(base + os.sep) and os.path.isfile(p):          # only ever delete inside the library folder
-            os.remove(p)
+        src, dst = _inside(lib_dir(), it.get(key)), _inside(_trash_dir(), it.get(key))
+        if src and dst and os.path.isfile(src):
+            os.replace(src, dst)
+    trash = [t for t in _trash_index() if t["id"] != item_id] + [it]
+    for old in trash[:-TRASH_MAX]:                                         # the oldest are gone for good
+        for key in ("file", "thumb"):
+            p = _inside(_trash_dir(), old.get(key))
+            if p and os.path.isfile(p):
+                os.remove(p)
+    _trash_save(trash[-TRASH_MAX:])
     _lib_save([i for i in _lib_index() if i["id"] != item_id])
+    return lib_list()
+
+
+def lib_restore(item_id: str) -> list[dict]:
+    """Bring back a motion that was removed (undo for Remove)."""
+    it = next((t for t in _trash_index() if t["id"] == item_id), None)
+    if not it:
+        raise SystemExit("That motion can't be brought back any more.")
+    if any(i.get("fp") and i.get("fp") == it.get("fp") for i in _lib_index()):      # the same video was added again meanwhile
+        _trash_save([t for t in _trash_index() if t["id"] != item_id])
+        return lib_list()
+    for key in ("file", "thumb"):
+        src, dst = _inside(_trash_dir(), it.get(key)), _inside(lib_dir(), it.get(key))
+        if src and dst and os.path.isfile(src):
+            os.replace(src, dst)
+    _lib_save([i for i in _lib_index() if i["id"] != item_id] + [it])
+    _trash_save([t for t in _trash_index() if t["id"] != item_id])
     return lib_list()
 
 
@@ -295,6 +501,7 @@ def prompt_get(d: str, shot_id: str) -> dict:
     return {"mode": "mine" if p.get("mode") == "mine" and str(p.get("text") or "").strip() else "auto", "text": str(p.get("text") or ""), "only": bool(p.get("only"))}
 
 
+@tracked("Change take prompt", lambda d, shot_id, *a, **k: [shot_id])
 def prompt_set(d: str, shot_id: str, data: dict) -> dict:
     _shot(d, shot_id)
     all_ = _read(_path(d), {}) or {}
@@ -394,7 +601,7 @@ def queue_motion(d: str, shot_id: str, provider: str, model: str) -> list[dict]:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-compose")
-    ap.add_argument("action", choices=["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_use", "prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"])
+    ap.add_argument("action", choices=["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_restore", "library_use", "library_tag", "library_export", "library_import", "prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -403,7 +610,8 @@ def main(argv: list[str]) -> int:
         res = state(a.project, x["shot"]) if a.action == "state" else set_motion(a.project, x["shot"], x) if a.action == "set_motion" else \
             clear_motion(a.project, x["shot"]) if a.action == "clear_motion" else models(a.project, x.get("provider", "kie"), bool(x.get("refresh"))) if a.action == "models" else \
             lib_list() if a.action == "library_list" else (lib_add_from_shot(a.project, x["shot"], x.get("name")) if x.get("shot") and not x.get("path") else lib_add(x.get("path", ""), x.get("name"))) if a.action == "library_add" else \
-            lib_rename(x.get("id", ""), x.get("name", "")) if a.action == "library_rename" else lib_remove(x.get("id", "")) if a.action == "library_remove" else lib_use(a.project, x["shot"], x.get("id", "")) if a.action == "library_use" else \
+            lib_rename(x.get("id", ""), x.get("name", "")) if a.action == "library_rename" else lib_tag(x.get("id", ""), x.get("tags")) if a.action == "library_tag" else \
+            lib_export(x.get("path", ""), x.get("ids")) if a.action == "library_export" else lib_import(x.get("path", "")) if a.action == "library_import" else lib_remove(x.get("id", "")) if a.action == "library_remove" else lib_restore(x.get("id", "")) if a.action == "library_restore" else lib_use(a.project, x["shot"], x.get("id", "")) if a.action == "library_use" else \
             prompt_set(a.project, x["shot"], x) if a.action == "prompt_set" else prompt_write(a.project, x["shot"], x.get("intent", ""), x.get("provider", ""), x.get("model", "")) if a.action == "prompt_write" else \
             prompt_lint(a.project, x["shot"], x.get("text", ""), x.get("provider", ""), x.get("model", "")) if a.action == "prompt_lint" else prompt_recipes(a.project, x["shot"]) if a.action == "prompt_recipes" else \
             prompt_preview(a.project, x["shot"], x["provider"], x["model"], x) if a.action == "prompt_preview" else queue_motion(a.project, x["shot"], x["provider"], x["model"])

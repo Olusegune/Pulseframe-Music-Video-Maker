@@ -21,6 +21,8 @@ import sys
 import time
 import uuid
 
+from .shothistory import tracked
+
 KINDS = ["character", "set", "prop", "wardrobe", "lighting", "style", "video", "audio"]
 # order references are sent in when a model takes fewer than we have
 PRIORITY = {"character": 0, "wardrobe": 1, "set": 2, "prop": 3, "lighting": 4, "style": 5, "video": 6, "audio": 7}
@@ -315,6 +317,14 @@ def set_shot(d: str, shot_id: str, **kw) -> dict:
     return s[shot_id]
 
 
+def _plan_shot_ids(d: str) -> list[str]:
+    try:
+        return [s["id"] for sc in _plan(d)[1]["scenes"] for s in sc["shots"]]
+    except (OSError, KeyError, ValueError, TypeError):
+        return []
+
+
+@tracked("Approve take", lambda d, shot_id, *a, **k: [shot_id])
 def approve(d: str, shot_id: str, job_id: str | None) -> dict:
     if shot_state(d).get(shot_id, {}).get("locked"):
         raise SystemExit(f"{shot_id} is locked. Unlock it to change the approved take.")
@@ -324,6 +334,11 @@ def approve(d: str, shot_id: str, job_id: str | None) -> dict:
         if not j or j["state"] != "ready" or j["shot_id"] != shot_id or j.get("kind", "video") == "image":
             raise SystemExit("Only a finished video take of this shot can be approved.")
     return set_shot(d, shot_id, approved=job_id, approved_at=int(time.time()))
+
+
+@tracked("Lock or unlock shot", lambda d, shot_id, *a, **k: [shot_id])
+def lock(d: str, shot_id: str, on: bool = True) -> dict:
+    return set_shot(d, shot_id, locked=bool(on))
 
 
 def chosen_take(d: str, shot_id: str, plan_name: str, jobs: list[dict], state: dict | None = None) -> dict | None:
@@ -357,6 +372,7 @@ def pending_keyframes(d: str, shots: list[str] | None = None) -> dict:
     return out
 
 
+@tracked("Approve keyframes", lambda d, shots=None, **k: list(shots) if shots else _plan_shot_ids(d))
 def approve_keyframes(d: str, shots: list[str] | None = None) -> dict:
     """Approve the newest keyframe for every shot that has none yet. Never replaces an approved keyframe."""
     plan_name, _ = _plan(d)
@@ -387,6 +403,7 @@ def keyframe_options(d: str, shots: list[str]) -> dict:
     return out
 
 
+@tracked("Choose keyframe", lambda d, shot_id, *a, **k: [shot_id])
 def choose_keyframe(d: str, shot_id: str, job_id: str) -> dict:
     """Make this still the shot's keyframe (where its video starts). The earlier choice stays among the options."""
     if shot_state(d).get(shot_id, {}).get("locked"):
@@ -499,6 +516,8 @@ def storyboard(d: str) -> dict:
     kfs = (_read(os.path.join(d, "keyframes.json"), {}) or {}).get(plan_name, {})
     p, lib = load(d)
     story = (p.get("references") or {}).get("storyboard") or {}
+    from .keyframeset import check_state, checks
+    saved = checks(d)
     shots = []
     for sc in plan.get("scenes", []):
         for sh in sc.get("shots", []):
@@ -517,6 +536,8 @@ def storyboard(d: str) -> dict:
                 thumb, source = kf_rel, "keyframe"
             elif story.get(sid) and os.path.exists(os.path.join(d, story[sid])):
                 thumb, source = story[sid], "storyboard"
+            kf_job = next((j for j in sorted(images, key=lambda j: -j["created"]) if kf_rel and j.get("output") == kf_rel and j["state"] == "ready"), None)
+            kf_check = check_state(saved.get(kf_rel) if kf_rel and saved.get(kf_rel) is not None else (kf_job or {}).get("still_check"))
             versions = [{"id": j["id"], "n": i + 1, "state": j["state"], "provider": j["provider"], "model": j["model"],
                          "output": j.get("output"), "kind": j.get("kind", "video"), "created": j["created"],
                          "error": j.get("error"), "error_kind": j.get("error_kind"), "cost": j.get("cost"),
@@ -528,7 +549,7 @@ def storyboard(d: str) -> dict:
                 "framing": sh.get("framing"), "beat": " ".join(sh.get("beats") or [])[:220], "performers": sh.get("performers") or [],
                 "status": _status(st, takes, images), "locked": bool(st.get("locked")), "approved": st.get("approved"), "end_mode": st.get("end_mode", "none"),
                 "thumb_src": thumb, "thumb_source": source, "preview": chosen["output"] if chosen else None,
-                "keyframe": kf_rel, "versions": versions, "transition": st.get("transition", "cut"), "transition_s": st.get("transition_s"),
+                "keyframe": kf_rel, "keyframe_check": kf_check, "keyframe_model": (kf_job or {}).get("model"), "versions": versions, "transition": st.get("transition", "cut"), "transition_s": st.get("transition_s"),
                 "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,
                 "preview_motion": chosen.get("motion") if chosen else None,
                 "preview_drift": _drift(p, {**sh, "scene": sh.get("scene", sc.get("number"))}) if chosen and chosen.get("media_kind") == "image" else None,
@@ -615,7 +636,7 @@ def main(argv: list[str]) -> int:
         elif a.action == "reject_keyframe":
             res = set_keyframe_flag(d, data["job"], bool(data.get("on", True)))
         elif a.action == "lock":
-            res = set_shot(d, data["shot"], locked=bool(data.get("on", True)))
+            res = lock(d, data["shot"], bool(data.get("on", True)))
         else:
             p, lib = load(d)
             name, plan = _plan(d)

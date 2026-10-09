@@ -1,4 +1,5 @@
 import { SHORTCUTS, GROUPS, find as findShortcut, isTyping } from "./shortcuts";
+import { KeyframeTools } from "./KeyframeTools";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toggleShotSound } from "./ShotSound";
 import { Palette, type Command } from "./Palette";
@@ -6,7 +7,7 @@ import { PlayerOverlays } from "./PlayerOverlays";
 import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, RenderPanel } from "./Render";
-import { AUTO_MODEL, type Job, type KeyStatus, type Overlay } from "./api";
+import { AUTO_MODEL, type Job, type KeyStatus, type Overlay, type ShotHistory } from "./api";
 import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
@@ -14,6 +15,7 @@ import { needsAttention, ReviewSheet } from "./Review";
 import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
 import { readFlag, writeFlag } from "./panelState";
+import { attentionStarts, COMPACT_HEIGHT, HEIGHT_MAX, HEIGHT_MIN, PPS_MAX, PPS_MIN, readLayout, stepAttention, writeLayout } from "./timelineView";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
 import { batchOutcome } from "./queueMath";
 import { KeyframePanel } from "./Keyframe";
@@ -84,6 +86,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [inspector, setInspector] = useState(true);
   const [timelineOpen, setTimelineOpenState] = useState(() => readFlag("pf-timeline", true));     // the timeline can be put away to give the video the room; remembered
   const setTimelineOpen = (v: boolean | ((x: boolean) => boolean)) => setTimelineOpenState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-timeline", n); return n; });
+  const needsRef = useRef<ReadonlySet<string>>(new Set());                                  // the shots that need a look, for the key handler
+  const [tlCompact, setTlCompactState] = useState(() => !!readLayout(project.dir).compact);     // compact timeline, remembered for this project
+  const setTlCompact = (v: boolean | ((x: boolean) => boolean)) => setTlCompactState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeLayout(project.dir, { compact: n }); return n; });
   const [job, setJob] = useState<{ title: string; detail: string } | null>(null);
   const [error, setError] = useState("");
   const [jobs, setJobs] = useState<Job[]>(project.jobs ?? []);
@@ -120,6 +125,14 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [contOpen, setContOpen] = useState(false);
   const [perfOpen, setPerfOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
+  const [kfTools, setKfTools] = useState(false);                       // Keyframe tools: check hands in every keyframe, redo on one picture model
+  useEffect(() => {                                                    // a panel asks to be shown where a layer is: open the timeline and go there
+    const show = () => setTimelineOpen(true);
+    const go = (e: Event) => { const t = Number((e as CustomEvent<number>).detail); if (Number.isFinite(t)) seek(t); };
+    window.addEventListener("pf-show-timeline", show); window.addEventListener("pf-seek", go);
+    return () => { window.removeEventListener("pf-show-timeline", show); window.removeEventListener("pf-seek", go); };
+  });   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const on = () => setKfTools(true); window.addEventListener("pf-open-keyframe-tools", on); return () => window.removeEventListener("pf-open-keyframe-tools", on); }, []);
   const [supOpen, setSupOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
   const [frameOpen, setFrameOpen] = useState(false);
@@ -140,6 +153,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [night, setNight] = useState<{ active?: boolean; ready?: boolean; shots?: number; with_video?: number; export?: string | null; finished?: number | null; comfy_video?: string } | null>(null);
   const [toastMsg, setToastMsg] = useState("");
   const say = (t: string) => { setToastMsg(t); window.setTimeout(() => setToastMsg(""), 2600); };
+  // Undo for changes to a shot (approve, keyframe, end frame, motion, lock): the engine keeps the journal; this offers it
+  const [hist, setHist] = useState<ShotHistory | null>(null);
+  const [undoOffer, setUndoOffer] = useState<string | null>(null);
+  const [histTick, setHistTick] = useState(0);
+  const seenHist = useRef<Set<string> | null>(null);                                                  // changes already seen, so only a new one is offered
+  const offerTimer = useRef<number | undefined>(undefined);
   const quickApprove = async (id: string) => {   // A: approve this shot's waiting keyframe, or its newest take
     try {
       if (pendingKf[id]) { await api.library(project.dir, "approve_keyframes", { shots: [id] }); say(`Keyframe approved for ${id}`); }
@@ -220,6 +239,29 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     api.loadProject(project.dir).then((p) => { if (p.jobs) mergeJobs(p.jobs); if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {});
     reloadBoard(); refreshPendingKf();
   }, [project.dir, reloadBoard, refreshPendingKf]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const afterHistory = useCallback(() => {
+    reloadBoard(); mediaChanged(); setHistTick((t) => t + 1);
+    api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {});
+    window.dispatchEvent(new Event("pf-media-changed"));
+  }, [project.dir, reloadBoard, mediaChanged]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const loadHist = useCallback((offer: boolean) => {
+    api.shotHistory(project.dir, "list").then((h) => {
+      setHist(h);
+      const seen = seenHist.current;
+      const fresh = seen ? h.undo.filter((e) => !seen.has(e.id)) : [];
+      seenHist.current = new Set([...(seen ?? []), ...h.undo.map((e) => e.id)]);
+      if (offer && fresh.length) {
+        setUndoOffer(fresh[0].label);
+        window.clearTimeout(offerTimer.current);
+        offerTimer.current = window.setTimeout(() => setUndoOffer(null), 8000);
+      }
+    }).catch(() => {});
+  }, [project.dir]);
+  useEffect(() => { seenHist.current = null; loadHist(false); const on = () => loadHist(true); window.addEventListener("pf-shot-changed", on); return () => window.removeEventListener("pf-shot-changed", on); }, [loadHist]);
+  const stepHist = (which: "undo" | "redo") => {
+    setUndoOffer(null);
+    api.shotHistory(project.dir, which).then((h) => { setHist(h); seenHist.current = new Set([...(seenHist.current ?? []), ...h.undo.map((e) => e.id)]); say(`${which === "undo" ? "Undone" : "Redone"}: ${h.label ?? "change"}`); afterHistory(); }).catch((err) => say(errorText(err)));
+  };
   const [mediaNote, setMediaNote] = useState("");
   const [mediaMenu, setMediaMenu] = useState(false);
   const stillable = (board?.shots ?? []).filter((b) => b.keyframe && !b.preview && !b.locked).length;
@@ -325,6 +367,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "end": seek(map?.duration ?? 0); break;
         case "prev": { const prev = [...starts].reverse().find((t) => t < time - 0.25); seek(prev ?? 0); break; }
         case "next": { const next = starts.find((t) => t > time + 0.05); if (next !== undefined) seek(next); break; }
+        case "prev_flag": case "next_flag": {
+          const t = stepAttention(attentionStarts(shots, needsRef.current), time, hit.id === "next_flag" ? 1 : -1);
+          if (t === null) say(hit.id === "next_flag" ? "No later shot needs attention." : "No earlier shot needs attention."); else seek(t);
+          break;
+        }
+        case "undo_shot": case "redo_shot": stepHist(hit.id === "undo_shot" ? "undo" : "redo"); break;
         case "approve": if (cur) quickApprove(cur.id); break;
         case "frames": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: "frames" })), 50); } break;
         case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
@@ -335,6 +383,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           .then(() => window.dispatchEvent(new Event("pf-overlays-changed"))).catch((err) => say(errorText(err))); break;
         case "keys": setKeysHelp((v) => !v); break;
         case "timeline": setTimelineOpen((v) => !v); break;
+        case "timeline_compact": if (timelineOpen) setTlCompact((v) => !v); break;
         case "palette": setPaletteOpen((v) => !v); break;
         case "undo": case "redo": case "redo_y": if (layersOpen) window.dispatchEvent(new CustomEvent("pf-layers-history", { detail: hit.id === "undo" ? "undo" : "redo" })); else e.preventDefault(); break;
         case "shot_sound": if (cur) toggleShotSound(project.dir, cur.id).then((m) => { say(m); window.dispatchEvent(new Event("pf-media-changed")); }).catch((err) => say(errorText(err))); break;
@@ -370,7 +419,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     finally { un(); setJob(null); }
   };
 
-  const flagged = shots.filter((s) => (s.flags?.length ?? 0) > 0 || needsAttention(latest.get(s.id))).length;
+  const needsLook = new Set(shots.filter((s) => (s.flags?.length ?? 0) > 0 || needsAttention(latest.get(s.id)) || boardShot.get(s.id)?.keyframe_check === "fail").map((s) => s.id));
+  needsRef.current = needsLook;
+  const flagged = needsLook.size;
   // shots cut from the song alone have nothing described to render yet
   const described = (s: Shot) => !!((s as { visual_prompt?: string }).visual_prompt || s.beats?.length || (s as { description?: string }).description);
   const toRender = shots.filter((s) => { const j = latest.get(s.id); return (!j || j.state === "failed") && described(s); });
@@ -544,7 +595,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         {inspector && <div className="insp-resize" onPointerDown={dragInspector} title="Drag to resize" role="separator" aria-orientation="vertical" />}
         {layersOpen && <LayersPanel docked dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
         <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
-        <Inspector sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
+        <Inspector key={histTick} sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
                    onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot): ShotTabs => {
@@ -587,7 +638,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label="Show the timeline" title="Show the timeline (Ctrl+J)"><I.PanelBottom size={14} /> Show the timeline <span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
-      {timelineOpen && <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+      {timelineOpen && <Timeline key={project.dir} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />}
@@ -675,6 +726,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
           { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
           { id: "timeline", label: timelineOpen ? "Hide the timeline" : "Show the timeline", keys: "Ctrl+J", run: () => setTimelineOpen((v) => !v) },
+          ...(timelineOpen ? [{ id: "timeline-compact", label: tlCompact ? "Full-height timeline" : "Compact timeline", keys: "Ctrl+Shift+J", run: () => setTlCompact((v) => !v) }] : []),
+          ...(hist?.undo_count ? [{ id: "undo-shot", label: `Undo: ${hist.undo[0].label}`, keys: "Ctrl+Shift+U", run: () => stepHist("undo") }] : []),
+          ...(hist?.redo_count ? [{ id: "redo-shot", label: `Redo: ${hist.redo[0].label}`, keys: "Ctrl+Shift+Y", run: () => stepHist("redo") }] : []),
+          { id: "check-hands", label: "Check hands in all keyframes…", hint: "Look at every keyframe's hands before any video is made", run: () => setKfTools(true) },
+          { id: "one-model", label: "Redo keyframes on one picture model…", hint: "Keep one look across the cast", run: () => setKfTools(true) },
+          { id: "next-flag", label: "Next shot that needs attention", keys: ".", run: () => { const t = stepAttention(attentionStarts(shots, needsLook), time, 1); if (t !== null) seek(t); else say("No later shot needs attention."); } },
           { id: "simple", label: "Simple mode", keys: "Ctrl+1", run: () => setDirector(false) },
           { id: "director-mode", label: "Director Mode", keys: "Ctrl+2", run: () => setDirector(true) },
           { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", run: () => setKeysHelp(true) },
@@ -687,10 +744,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <dl>{SHORTCUTS.filter((x) => x.group === g).map((x) => <div key={x.id}><dt><kbd>{x.keys}</kbd></dt><dd>{x.label}</dd></div>)}</dl></section>)}</div>
         <div className="sheet-actions"><button className="btn" onClick={() => setKeysHelp(false)}>Close</button></div></div></div>}
       {toastMsg && <div className="toast glass mini" role="status">{toastMsg}</div>}
+      {undoOffer && !toastMsg && <div className="toast glass mini undo-toast" role="status">{undoOffer} <button className="btn small" onClick={() => stepHist("undo")}>Undo</button> <span className="dim">Ctrl+Shift+U</span></div>}
       {night && !night.active && night.finished && night.export && (Date.now() / 1000 - night.finished < 86400) &&
         <div className="toast glass" role="status"><div className="t">Overnight render finished</div><div className="s">{night.export.split(/[\\/]/).pop()}</div>
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}><button className="btn" onClick={() => setNight({ ...night, finished: null })}>OK</button></div></div>}
       {routeOpen && <RoutingSheet dir={project.dir} onClose={() => setRouteOpen(false)} />}
+      {kfTools && <KeyframeTools dir={project.dir} onClose={() => setKfTools(false)} onChanged={() => { reloadBoard(); api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {}); window.dispatchEvent(new Event("pf-shot-changed")); }} />}
       {route && !route.online && <div className="offline-banner" role="status">Offline: cloud renders wait until you are back online. Your own media,
         moving stills, continuity, acting and export all keep working{route.brain.local ? ", and so does the local AI brain" : ""}.</div>}
       {job && (
@@ -964,7 +1023,13 @@ function useNarrow(px: number): boolean {
   return n;
 }
 
-function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen }: {
+/** How tall a shot's picture is on the timeline at the least, and the height the timeline opens at: tall enough to see what each shot is. */
+const CARD_MIN = 96;
+const TL_MIN_SAVED = 300;                                   // an older, shorter saved height gave pictures too small to read, so it is not kept
+const defaultTimelineHeight = () => Math.max(340, Math.min(480, Math.round(window.innerHeight * 0.42)));
+
+function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen }: {
+  compact: boolean; onCompact: () => void;
   map: SongMap | null; time: number; sel: Selection; flagged: number; dir: string; board: BoardShot[];
   thumbs: Record<string, string | null>; want: (srcs: string[]) => void;
   layerSel: string | null; onLayerSelect: (id: string | null) => void; onBoardChanged: () => void;
@@ -980,7 +1045,8 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
   const dur = map?.duration ?? 0;
   // zoom: pixels per second; capped so the waveform canvas stays within browser limits
   const maxPps = Math.max(12, Math.floor(30000 / Math.max(1, dur * (window.devicePixelRatio || 1))));
-  const [pps, setPps] = useState(() => { try { return Number(localStorage.getItem("pf-zoom")) || 24; } catch { return 24; } });
+  const [pps, setPpsState] = useState(() => readLayout(dir).pps ?? 24);                 // zoom and height are remembered for this project
+  const setPps = (n: number) => { const v = Math.max(PPS_MIN, Math.min(PPS_MAX, n)); setPpsState(v); writeLayout(dir, { pps: v }); };
   const zoom = (f: number, anchorPx?: number) => {
     const s = scroll.current;
     const next = Math.max(6, Math.min(maxPps, Math.round(pps * f)));
@@ -988,10 +1054,11 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
     const ax = anchorPx ?? (s ? s.clientWidth / 2 : 0);
     const t = ((s?.scrollLeft ?? 0) + ax) / pps;
     setPps(next);
-    try { localStorage.setItem("pf-zoom", String(next)); } catch { /* optional */ }
     requestAnimationFrame(() => { if (s) s.scrollLeft = Math.max(0, t * next - ax); });
   };
-  const [height, setHeight] = useState(() => { try { return Number(localStorage.getItem("pf-tl-h")) || 262; } catch { return 262; } });
+  const [sized, setSized] = useState(() => !!readLayout(dir).sized);                 // a height the person chose is kept, however short
+  const [fullHeight, setHeight] = useState(() => { const l = readLayout(dir); return l.height && (l.sized || l.height >= TL_MIN_SAVED) ? l.height : defaultTimelineHeight(); });
+  const height = compact ? COMPACT_HEIGHT : fullHeight;
   // Ctrl + wheel zooms around the pointer (native listener: React's wheel handler can't stop page zoom); plain wheel scrolls sideways
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -1005,14 +1072,16 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
     el.addEventListener("wheel", on, { passive: false });
     return () => el.removeEventListener("wheel", on);
   }, [map]);
-  const heightRef = useRef(height);
-  heightRef.current = height;
+  const heightRef = useRef(fullHeight);
+  heightRef.current = fullHeight;
   const drag = (e: React.PointerEvent) => {
     const y0 = e.clientY, h0 = height;
-    const move = (ev: PointerEvent) => setHeight(Math.max(150, Math.min(window.innerHeight * 0.6, h0 + (y0 - ev.clientY))));
+    if (compact) onCompact();                                                 // dragging the edge leaves compact mode
+    setSized(true);
+    const move = (ev: PointerEvent) => setHeight(Math.max(HEIGHT_MIN, Math.min(window.innerHeight * 0.6, h0 + (y0 - ev.clientY))));
     const up = () => {
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
-      try { localStorage.setItem("pf-tl-h", String(Math.round(heightRef.current))); } catch { /* optional */ }
+      writeLayout(dir, { height: Math.max(HEIGHT_MIN, Math.min(HEIGHT_MAX, Math.round(heightRef.current))), sized: true });
     };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   };
@@ -1033,7 +1102,7 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
     if (typeof f === "string") await addLayer({ image: f, y: 0.5, width: 0.3, anim: "zoom_in" });
   };
   const room = Math.round(window.innerHeight * 0.45);                          // the timeline never takes more than this, so the player keeps its room on a small window
-  useEffect(() => { if (laneN > 0 && height < Math.min(400, room)) setHeight(Math.min(400, room)); }, [laneN > 0]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!compact && !sized && laneN > 0 && fullHeight < Math.min(400, room)) setHeight(Math.min(400, room)); }, [laneN > 0]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
@@ -1074,11 +1143,12 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
 
   if (!map) return <section className="timeline"><div className="tl-head">No song map yet.</div></section>;
   const reserve = 28 + Math.min(Math.max(1, laneN), 3) * LANE_H + 18;      // the transition row and up to three layer lanes fit without scrolling; more lanes scroll
-  const cardH = Math.max(40, Math.min(height, Math.round(window.innerHeight * 0.55)) - 34 - 136 - reserve);
+  const shown = Math.max(Math.min(height, Math.round(window.innerHeight * 0.6)), compact || sized ? 0 : 34 + 136 + reserve + CARD_MIN);      // unless the person chose a height, never so short that the shot pictures are slivers
+  const cardH = Math.max(compact || sized ? 40 : CARD_MIN, shown - 34 - 136 - reserve);
   // top to bottom: sections, waveform, lyrics, the layer lanes (overlay tracks sit above the video, as in an editor), the shots, the transition handles
   const laneTop = 118, lanesH = Math.max(1, laneN) * LANE_H + 10, shotsTop = laneTop + lanesH, transTop = shotsTop + cardH + 6;
   return (
-    <section className="timeline" aria-label="Timeline" style={{ height: Math.min(height, Math.round(window.innerHeight * 0.55)), ["--card-h" as string]: `${cardH}px` }}>
+    <section className="timeline" aria-label="Timeline" style={{ height: shown, ["--card-h" as string]: `${cardH}px` }}>
       <div className="tl-resize" onPointerDown={drag} title="Drag to resize" />
       <div className="tl-head">
         <span>Song Map</span>
@@ -1101,8 +1171,9 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
         </div>
         <div className="zoom" role="group" aria-label="Zoom">
           <button className="icon-btn" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">−</button>
-          <button className="btn ghost small" onClick={() => { const s = scroll.current; if (s && dur) setPps(Math.max(6, Math.floor(s.clientWidth / dur))); }}>Fit</button>
+          <button className="btn ghost small" onClick={() => { const s = scroll.current; if (s && dur) setPps(Math.floor(s.clientWidth / dur)); }}>Fit</button>
           <button className="icon-btn" onClick={() => zoom(1.5)} aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">+</button>
+          <button className={`btn ghost small ${compact ? "on" : ""}`} onClick={onCompact} aria-pressed={compact} title="Compact timeline: just the song map and the shots (Ctrl+Shift+J)">Compact</button>
         </div>
       </div>
       <div className="tl-scroll" ref={scroll} onScroll={(e) => setLeft((e.currentTarget as HTMLElement).scrollLeft)}>

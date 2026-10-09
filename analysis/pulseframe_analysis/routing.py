@@ -223,17 +223,38 @@ def models(kind: str) -> list[dict]:
     """Every model PULSEFRAME knows for this kind on your connected providers, cheapest first, with the real price
     per shot (Kie: what it actually charged; fal: its price list) and whether a real render has proved it here."""
     from .router import FAMILIES, VERIFIED, available
+    from .modelblurbs import blurb
+    from .modelinfo import sees_pictures
     out = []
-    for fam in FAMILIES.values():
+    for key, fam in FAMILIES.items():
         if fam.get("kind") != kind:
             continue
         for p in ("kie", "fal", "google", "openai"):
             m = fam.get(p)
             if m and available(p):
                 out.append({"label": fam["label"], "provider": p, "model": m, "price_usd": shot_price(p, m),
-                            "verified": bool(VERIFIED.get((p, m)))})
+                            "verified": bool(VERIFIED.get((p, m))), "family": key, **blurb(key),
+                            "sees_references": sees_pictures(m, kind) if kind == "image" else None})
     out.sort(key=lambda x: (x["price_usd"] is None, x["price_usd"] or 0, not x["verified"]))
     return out
+
+
+def consistency(d: str) -> dict:
+    """Which picture models made this project's keyframes. Mixed models draw people differently, so more than one (and none pinned) is worth a warning."""
+    from .router import FAMILIES
+    from .modelblurbs import ONE_MODEL_ADVICE
+    jobs = (_read(os.path.join(d, "jobs.json"), {"jobs": []}) or {}).get("jobs", [])
+    project = _read(os.path.join(d, "project.json"), {})
+    counts: dict[tuple, int] = {}
+    for j in jobs:
+        if isinstance(j, dict) and j.get("kind") == "image" and j.get("state") == "ready" and j.get("frame", "start") != "end" and not j.get("rejected") and j.get("provider") and j.get("model"):
+            counts[(j["provider"], j["model"])] = counts.get((j["provider"], j["model"]), 0) + 1
+    used = []
+    for (p, m), n in sorted(counts.items(), key=lambda kv: -kv[1]):
+        fam = next((f for f in FAMILIES.values() if f.get(p) == m), {})
+        used.append({"provider": p, "model": m, "label": fam.get("label") or m.split("/")[-1], "count": n})
+    pinned = bool(((project.get("routing") or {}).get("pins") or {}).get("image"))
+    return {"image_models": used, "mixed": len(used) > 1, "pinned": pinned, "advice": ONE_MODEL_ADVICE if len(used) > 1 and not pinned else ""}
 
 
 def status(d: str) -> dict:
@@ -250,7 +271,7 @@ def status(d: str) -> dict:
     return {**s, "modes": [{"id": k, **v} for k, v in MODES.items()], "spent_usd": used,
             "remaining_usd": round(s["budget_usd"] - used, 2) if s["budget_usd"] else None, "online": net,
             "video": pick(project, "video"), "image": pick(project, "image"),
-            "pins": (project.get("routing") or {}).get("pins") or {},
+            "pins": (project.get("routing") or {}).get("pins") or {}, "consistency": consistency(d), "auto_retry": bool((project.get("routing") or {}).get("auto_retry")),
             "brain": {"provider": brain["provider"], "local": brain["provider"] != "openai"},
             "works_offline": ["Moving stills and your own media", "Transitions, camera moves, acting micro-motion",
                               "Continuity rules", "Export"] + (["The AI brain (local model)"] if brain["provider"] != "openai" else [])
@@ -278,6 +299,11 @@ def set_(d: str, data: dict) -> dict:
                 raise SystemExit("That model isn't in PULSEFRAME's list for this kind.")
             pins[x["kind"]] = {"provider": x["provider"], "model": x["model"]}
         r["pins"] = pins
+    if "auto_retry" in data:   # retry failed videos on a cheaper proven model without asking (retrycheap.py)
+        if data["auto_retry"]:
+            r["auto_retry"] = True
+        else:
+            r.pop("auto_retry", None)
     if "budget_usd" in data:
         b = data["budget_usd"]
         if b in (None, "", 0):
@@ -312,7 +338,8 @@ def main(argv: list[str]) -> int:
         elif a.action == "set":
             res = set_(a.project, x)
         elif a.action == "models":
-            res = {"video": models("video"), "image": models("image")}
+            from .modelblurbs import ONE_MODEL_ADVICE
+            res = {"video": models("video"), "image": models("image"), "advice": ONE_MODEL_ADVICE}
         else:
             res = pick(_read(os.path.join(a.project, "project.json"), {}), x.get("kind", "video"))
         print(json.dumps({"event": "result", "data": res}), flush=True)

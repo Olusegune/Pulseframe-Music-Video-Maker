@@ -55,3 +55,26 @@ export function applySentence(p: Targets, ticked: number, overwrite: boolean): s
 export function sceneLine(s: LightingPlan["scenes"][number]): string {
   return `${s.arc}`;
 }
+
+export type LightRun = { key: string; shots: LightShot[]; first: LightShot; last: LightShot; own: boolean; held: boolean };
+
+/** Neighbouring shots of a scene that get exactly the same light and mood, as one run: ten shots of "Calm, golden hour, 5600 K" are one fact, not ten. */
+export function groupRuns(rows: LightShot[]): LightRun[] {
+  const runs: LightRun[] = [];
+  for (const s of rows) {
+    const key = [s.label, s.design.label, s.design.kelvin, s.design.level, !!s.user_set].join("|");
+    const cur = runs[runs.length - 1];
+    if (cur && cur.key === key) { cur.shots.push(s); cur.last = s; cur.held = cur.held || !!s.held; }
+    else runs.push({ key, shots: [s], first: s, last: s, own: !!s.user_set, held: !!s.held });
+  }
+  return runs;
+}
+
+/** "S01-02" for one shot, "S01-02 – S01-05" for a run. */
+export const runName = (r: Pick<LightRun, "first" | "last" | "shots">): string => (r.shots.length === 1 ? r.first.shot : `${r.first.shot} – ${r.last.shot}`);
+
+/** The tick state of a run from the set of ticked shots: none, some or all of it. */
+export function runTick(r: Pick<LightRun, "shots">, ticked: ReadonlySet<string>): "none" | "some" | "all" {
+  const n = r.shots.filter((s) => ticked.has(s.shot)).length;
+  return n === 0 ? "none" : n === r.shots.length ? "all" : "some";
+}

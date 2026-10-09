@@ -24,9 +24,9 @@ describe("layout regressions", () => {
     expect(studio).toContain(">More ▾<");
   });
 
-  it("the timeline never takes more than about half the window, so the player keeps its room", () => {
-    expect(studio).toContain("Math.min(height, Math.round(window.innerHeight * 0.55))");
-    expect(studio).toContain("Math.min(400, room)");
+  it("the timeline never takes more than about 60% of the window, so the player keeps its room, and never so short that shot pictures are slivers", () => {
+    expect(studio).toContain("Math.min(height, Math.round(window.innerHeight * 0.6))");
+    expect(studio).toContain("CARD_MIN");
   });
 
   it("the top bar folds when its buttons really overflow (measured, on resize and on window resize), not at one fixed width", () => {

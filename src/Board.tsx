@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { TakeCompare } from "./Compare";
 import { RefGenSheet } from "./RefGen";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -73,6 +74,8 @@ export function StoryCards({ dir, shots, pps, view, selected, thumbs, want, onSe
                onMouseLeave={() => { window.clearTimeout(timer.current); setHover(null); }}>
             {!t && <div className="ph">{w > 70 ? (s.thumb_source === "placeholder" ? "No image yet" : "…") : ""}</div>}
             <div className="card-top"><span className="id num">{s.id.slice(1)}</span>
+              {s.keyframe_check === "fail" && <span className="kf-flag fail" title="The keyframe's hands or body look wrong. Open Keyframe tools to see which." aria-label="Keyframe hands or body look wrong">✋</span>}
+              {s.keyframe_check === "look" && <span className="kf-flag look" title="The keyframe passed but its hands are worth a look." aria-label="Keyframe hands worth a look">✋</span>}
               {s.versions.length > 1 && w > 70 && <span className="vers num">v{s.versions.length}</span>}</div>
             {w > 54 && <div className="card-bot"><i className={`dot-st ${STATUS[s.status].cls}`} />{w > 90 && STATUS[s.status].label}</div>}
           </div>
@@ -135,17 +138,9 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
         </div>
         <div className="vs-body">
           <div className="vs-main">
-            {comparing ? <div className="vs-compare">
-              {[v, w].map((t, i) => (
-                <figure key={i} className="vs-cmp">
-                  {t?.output && isVideo(t.output) ? <video key={t.id} src={media(dir, t.output)} controls autoPlay muted loop playsInline />
-                    : <div className="ph big">{t ? stateText(t) : i ? "Click a version on the right" : "Pick a version"}</div>}
-                  {t && <figcaption><b>v{t.n}</b> · <span className="num">{t.model.split("/").slice(-2).join("/")}</span>
-                    {t.approved ? <span className="chip ready"><I.Check size={10} /> In the video</span>
-                      : t.state === "ready" && <button className="btn primary sm" disabled={busy || shot.locked}
-                          onClick={() => act(() => api.library(dir, "approve", { shot: shot.id, job: t.id }))}>Use this one</button>}</figcaption>}
-                </figure>))}
-            </div> :
+            {comparing ? <TakeCompare left={v} right={w} src={(t) => (t.output && isVideo(t.output) ? media(dir, t.output) : null)} busy={busy} locked={shot.locked}
+                                      onUse={(t) => act(() => api.library(dir, "approve", { shot: shot.id, job: t.id }))}
+                                      onSwap={() => { if (other) { setPick(other); setOther(pick); } }} /> :
             <div className="vs-media">
               {v?.output && isVideo(v.output) ? <video key={v.id} src={media(dir, v.output)} controls autoPlay muted loop playsInline /> :
                 shot.keyframe ? <img src={media(dir, shot.keyframe)} alt="Keyframe" /> :

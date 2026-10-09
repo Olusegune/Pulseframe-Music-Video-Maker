@@ -10,13 +10,16 @@ from __future__ import annotations
 import json
 import os
 
+from .anatomy import LOOK_FOR, with_fix
+
 CHECK_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["ok", "problems", "fix"],
     "properties": {
         "ok": {"type": "boolean"},
         "problems": {"type": "array", "items": {
-            "type": "object", "additionalProperties": False, "required": ["kind", "detail"],
-            "properties": {"kind": {"type": "string", "enum": ["collage", "text", "identity", "framing", "missing", "artifact", "look"]},
+            "type": "object", "additionalProperties": False, "required": ["kind", "severity", "detail"],
+            "properties": {"kind": {"type": "string", "enum": ["collage", "text", "identity", "framing", "missing", "artifact", "anatomy", "look"]},
+                           "severity": {"type": "string", "enum": ["minor", "major"]},
                            "detail": {"type": "string"}}}},
         "fix": {"type": "string", "description": "One instruction to add to the image prompt that fixes the problems (empty if ok)."},
     },
@@ -33,8 +36,11 @@ Fail the still ONLY for problems that would ruin the video:
 - identity: a named performer clearly isn't the person in their reference (face, skin tone, hair, age) or is a different ethnicity
 - missing: a performer who must be in the shot isn't visible
 - framing: framing is far from the request (e.g. a wide shot when an extreme close-up of an eye was asked)
-- artifact: extra limbs, malformed hands or faces that are obvious
+- artifact: melting objects or a face that is obviously malformed
+- """ + LOOK_FOR + """
 - look: clearly a different rendering style (e.g. photoreal when the project is animated)
+Give every problem a severity. "major" fails the still. "minor" is only listed so the filmmaker can see it: use it for hands that are plausible but soft, never for the other kinds
+(collage, text, identity, missing, framing and look are always major). Hands or limbs that are clearly wrong are major.
 Small differences are fine: say ok. Be strict about collages and overlaid text; they always fail.
 A title card the shot itself asks for is not a failure."""
 
@@ -75,8 +81,21 @@ def check(d: str, job: dict) -> dict:
     model = resolve_model(c, DEFAULT_MODEL, vision=True)
     r = c.responses.create(model=model, input=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}],
                            text={"format": {"type": "json_schema", "name": "still_check", "schema": CHECK_SCHEMA, "strict": True}})
-    out = json.loads(r.output_text)
+    return settle(json.loads(r.output_text), model)
+
+
+def settle(out: dict, model: str = "") -> dict:
+    """Apply the checker's verdict: only a major problem fails the still (a minor one, a soft hand, is kept in the list so it is shown), and an anatomy failure carries the standard correction."""
+    problems = [p for p in out.get("problems") or [] if isinstance(p, dict)]
+    major = [p for p in problems if p.get("kind") != "anatomy" or p.get("severity") != "minor"]
+    out["problems"] = problems
+    out["ok"] = (not major) if problems else bool(out.get("ok", True))
+    if any(p.get("kind") == "anatomy" for p in major):
+        out["fix"] = with_fix(out.get("fix", ""))
+    elif out["ok"]:
+        out["fix"] = ""
     out["model"] = model
+    out["anatomy_checked"] = True            # this check looked at hands and limbs on purpose (older results did not)
     return out
 
 
@@ -90,6 +109,13 @@ def after_still(d: str, store, job: dict) -> None:
     """Called when a keyframe finishes: check it, and re-make a failed one once with the correction."""
     from .director import openai_error
     from .render import emit, enqueue
+    if job.get("hand_fix"):   # a fixed part of a keyframe: lay it into the picture first, then check the whole picture (never re-made automatically: that would be a new, paid keyframe)
+        from .handfix import finish
+        try:
+            finish(d, store, job)
+        except (SystemExit, Exception) as e:
+            store.update(job, state="failed", error=f"Couldn't lay the fixed hand into the picture: {e}", error_kind="service")
+            return
     if not can_check():
         return
     emit(event="progress", stage=f"checking keyframe {job['shot_id']}")
@@ -99,7 +125,7 @@ def after_still(d: str, store, job: dict) -> None:
         store.update(job, still_check={"ok": None, "error": openai_error(e)})
         return
     store.update(job, still_check=res)
-    if res["ok"] or job.get("remake_of"):
+    if res["ok"] or job.get("remake_of") or job.get("hand_fix"):
         return
     kinds = {p["kind"] for p in res["problems"]}
     notes = [res["fix"]] if res["fix"] else []
@@ -111,5 +137,5 @@ def after_still(d: str, store, job: dict) -> None:
         emit(event="progress", stage=f"keyframe {job['shot_id']} not re-made: {e}")
         return
     for m in made:   # the runner's store picks the new job up on this save (merge)
-        store.update(m, remake_of=job["id"])
+        store.update(m, remake_of=job["id"], **({"swap_in": job["swap_in"]} if job.get("swap_in") else {}))   # a re-made keyframe that was itself a swap stays one
     emit(event="progress", stage=f"re-making keyframe {job['shot_id']}: {', '.join(sorted(kinds))}")

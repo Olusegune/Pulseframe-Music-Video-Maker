@@ -23,6 +23,8 @@ import shutil
 import sys
 import time
 
+from .shothistory import tracked
+
 PROJECT = "project:"
 
 # Same family, same provider, a version that takes a last frame. Checked against the providers' own schemas.
@@ -46,6 +48,14 @@ PROVEN_END: set[tuple[str, str]] = {
     ("fal", "fal-ai/minimax/hailuo-02/standard/image-to-video"),   # 2026-10-01: via the automatic switch from Hailuo 2.3; 2.3 vs 21.3
     ("fal", "fal-ai/vidu/q3/image-to-video/turbo"),                # 2026-10-01: 0.8 vs 20.7
 }
+
+
+def is_proven(provider: str, model: str) -> bool:
+    """Proven by the built-in list or by you (proof.py)."""
+    from .proof import is_proven as _p
+    return _p(provider, model)
+
+
 END_MODES = ("none", "own", "next")
 START_MODES = ("keyframe", "previous")
 
@@ -145,6 +155,7 @@ def get(d: str, shot_ids: list[str] | None = None) -> dict:
     return out
 
 
+@tracked("Change end frame", lambda d, shot_id, *a, **k: [shot_id])
 def set_(d: str, shot_id: str, data: dict) -> dict:
     """Change a shot's end mode / end description. Locked shots can't change. Nothing is ever deleted."""
     from .library import set_shot, shot_state
@@ -172,6 +183,7 @@ def set_(d: str, shot_id: str, data: dict) -> dict:
     return get(d, [shot_id])[shot_id]
 
 
+@tracked("Change start frame", lambda d, shot_id, *a, **k: [shot_id])
 def set_start(d: str, shot_id: str, mode: str) -> dict:
     """keyframe: the shot starts on its approved keyframe. previous: on the last frame of the previous shot's take (free)."""
     from .continuity import chain, set_shot as cset
@@ -193,6 +205,7 @@ def set_start(d: str, shot_id: str, mode: str) -> dict:
     return get(d, [shot_id])[shot_id]
 
 
+@tracked("Flow shots together", lambda d, shot_ids=(), *a, **k: list(shot_ids or []))
 def chain_shots(d: str, shot_ids: list[str]) -> dict:
     """Flow each selected shot into the next one (end = next shot's start). The last shot of the film is skipped."""
     _, plan = _plan(d)
@@ -238,6 +251,7 @@ def _store_end(d: str, shot_id: str, rel: str) -> dict:
     return get(d, [shot_id])[shot_id]
 
 
+@tracked("Choose end frame", lambda d, shot_id, *a, **k: [shot_id])
 def choose(d: str, shot_id: str, job_id: str) -> dict:
     """Use one of this shot's end stills (or any of its finished stills) as its end frame."""
     jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
@@ -255,6 +269,7 @@ def _known_shot(d: str, shot_id: str) -> str:
     return shot_id
 
 
+@tracked("Use own end picture", lambda d, shot_id, *a, **k: [shot_id])
 def use_image(d: str, shot_id: str, path: str) -> dict:
     """Bring your own end frame: the image is copied into the project (the original is never touched)."""
     _known_shot(d, shot_id)
@@ -287,14 +302,14 @@ def model_for(provider: str, model: str, wants_end: bool) -> dict:
     try:
         if manifest(provider, model)["caps"].get("last_frame") and (provider, model) not in NO_END_IN_PRACTICE:
             return {"provider": provider, "model": model, "swapped": False, "supports_end": True,
-                    "proven": (provider, model) in PROVEN_END}
+                    "proven": is_proven(provider, model)}
     except BaseException:
         pass
     alt = END_VERSIONS.get((provider, model))
     if alt:
         try:
             if manifest(provider, alt)["caps"].get("last_frame"):
-                return {"provider": provider, "model": alt, "swapped": True, "supports_end": True, "proven": (provider, alt) in PROVEN_END}
+                return {"provider": provider, "model": alt, "swapped": True, "supports_end": True, "proven": is_proven(provider, alt)}
         except BaseException:
             pass
     return {"provider": provider, "model": model, "swapped": False, "supports_end": False}
@@ -320,6 +335,7 @@ def support(d: str, provider: str, model: str, shot_ids: list[str]) -> dict:
     return out
 
 
+@tracked("Use own start picture", lambda d, shot_id, *a, **k: [shot_id])
 def use_start_image(d: str, shot_id: str, path: str) -> dict:
     """Bring your own start frame (a Midjourney picture, a photograph, a painting): copied into the project and made this shot's keyframe. The original is never touched."""
     from .library import shot_state

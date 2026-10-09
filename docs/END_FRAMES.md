@@ -52,4 +52,6 @@ Hailuo 02 on Kie is proven with a real render (below). **The others are built fr
 | Hailuo 02 standard (fal), reached by the automatic switch from Hailuo 2.3 | 2026-10-01 | 2.3 vs 21.3. $0.45. |
 | Vidu Q3 Turbo (fal) | 2026-10-01 | 0.8 vs 20.7. $0.04. |
 
+You can prove a model yourself from a take you already paid for: in the shot's Start → End tab, **Check where the take landed** compares the take's last frame with the end and start pictures (the same numbers as the table above: a small difference to the end picture and a large one to the start). **Mark this model as proven** keeps the result on this computer (`.pulseframe/proven_models.json`) and the warning goes away for that model; a take that did not land cannot be marked.
+
 Models not yet proven show "Not yet proven on this model with a real render: check the result" in the shot panel. 

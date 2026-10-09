@@ -107,3 +107,16 @@ Copies a real project (yours is never written to), adds an intro title card, a l
 ### Security scan with Rafter (2026-10-08)
 
 Installed with `npm install -g @rafter-security/cli`. `rafter -a secrets .` over the repository (respecting `.gitignore`, patterns engine): **no secrets detected**. `--history` needs Rafter's betterleaks engine, which could not be fetched here, so the git history was not scanned. `rafter run` (remote code analysis) needs a `RAFTER_API_KEY` (and a GitHub token for a private repository), neither of which was available, so it was not run. To run it: set `RAFTER_API_KEY`, then `rafter run`.
+
+## Looking at a screen without the desktop app (the screenshot harness)
+
+`docshots.html` and `src/docshots/` render one real screen of the app with made-up data, so a layout can be looked at (and the guide's pictures regenerated) without a project, a key or the desktop shell. Nothing there ships in the app: only `index.html` is built.
+
+```
+npm run dev                                     (the preview on http://localhost:1420)
+analysis\.venv\Scripts\python src\docshots\make_samples.py     (once: the placeholder pictures and clips)
+node scripts/docshots-edge.mjs                  (every scene into docs/img)    node scripts/docshots-edge.mjs review kt   (just those)
+http://localhost:1420/docshots.html?scene=review     (the same screen in a browser, to click about in)
+```
+
+It needs Edge or Chrome and Node 22 or newer. Each scene is measured and then photographed at exactly its own size (`scripts/docshots-edge.mjs` lists them; `PF_OUT=<folder>` keeps a run out of `docs/img`). To cover a new screen, add a scene to `src/docshots/main.tsx` (and the answers it needs to `mockIPC`), a line to the script, and reference `docs/img/<file>` from the guide. The pictures are made-up scenes, not real project frames.

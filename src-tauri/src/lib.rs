@@ -1215,7 +1215,7 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
 /// take through the same path as every other render (key check, budget, price shown first by the screen) and starts the renderer.
 #[tauri::command]
 async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 15] = ["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_use", "prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"];
+    const ACTIONS: [&str; 19] = ["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_restore", "library_use", "library_tag", "library_export", "library_import","prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1234,6 +1234,89 @@ async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Re
         ensure_renderer(app, d);
     }
     Ok(res)
+}
+
+/// Fix only the bad hand (pulseframe_analysis.handfix): plan | queue | locate. `plan` is free; `locate` sends the keyframe to the AI brain's vision model (a few cents, shown first by the screen);
+/// `queue` makes 1 to 3 versions of a crop of the marked part through the same path as every other render (key check, mode, budget) and starts the renderer. The result waits as a new keyframe: nothing
+/// replaces the approved one until it is used (keyframe_set swap_apply, one undoable step).
+#[tauri::command]
+async fn hand_fix(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    if !["plan", "queue", "locate"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.handfix".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "hand_fix", &args, &provider_env())).await.map_err(err)??;
+    if action == "queue" {
+        ensure_renderer(app, d);
+    }
+    Ok(res)
+}
+
+/// Work on the whole set of keyframes (pulseframe_analysis.keyframeset): check_plan | check_run | remake_plan | remake_run | remodel_plan | remodel_run | swap_status | swap_apply. The plans are free.
+/// check_run sends each picture to the AI brain's vision model (a few cents each, shown first by the screen); remake_run and remodel_run queue new pictures through the same path as every other
+/// render (key check, mode, budget) and start the renderer; nothing replaces an approved keyframe until swap_apply, which is one undoable step.
+#[tauri::command]
+async fn keyframe_set(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 8] = ["check_plan", "check_run", "remake_plan", "remake_run", "remodel_plan", "remodel_run", "swap_status", "swap_apply"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.keyframeset".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "keyframe_set", &args, &provider_env())).await.map_err(err)??;
+    if action == "remake_run" || action == "remodel_run" {
+        ensure_renderer(app, d);
+    }
+    Ok(res)
+}
+
+/// Retry a failed render on a cheaper, proven model (pulseframe_analysis.retrycheap): options | retry. `options` is free and sends nothing; `retry` queues the shot again through the same path as
+/// every other render (key check, mode, budget) and starts the renderer. The screen shows the price and asks first.
+#[tauri::command]
+async fn retry_cheaper(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    if !["options", "retry"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    if action == "retry" {
+        let provider = data["provider"].as_str().unwrap_or("").to_string();
+        if provider != "comfyui" && keyring::Entry::new(KEY_SERVICE, &provider).and_then(|e| e.get_password()).is_err() {
+            let name = match provider.as_str() { "fal" => "fal.ai", "kie" => "Kie.ai", "google" => "Google Gemini", "openai" => "OpenAI", _ => "provider" };
+            return Err(format!("Add your {name} key in Settings first."));
+        }
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.retrycheap".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "retry_cheaper", &args, &provider_env())).await.map_err(err)??;
+    if action == "retry" {
+        ensure_renderer(app, d);
+    }
+    Ok(res)
+}
+
+/// Undo and redo for the changes made to a shot (pulseframe_analysis.shothistory): list | undo | redo. Free and local; only small settings are put back, no picture or video is deleted.
+#[tauri::command]
+async fn shot_history(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
+    if !["list", "undo", "redo"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.shothistory".into(), action, d];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "shot_history", &args, &[])).await.map_err(err)?
+}
+
+/// Prove a video model with a take you already have (pulseframe_analysis.proof): check | record | forget | report. All free and local; `record` measures the take again before it remembers anything.
+#[tauri::command]
+async fn proof(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    if !["check", "record", "forget", "report"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.proof".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "proof", &args, &[])).await.map_err(err)?
 }
 
 /// One-click ComfyUI (pulseframe_analysis.comfy_install): plan | install. `plan` reads one web page and downloads nothing; `install` downloads ComfyUI's own official portable build from
@@ -2110,7 +2193,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

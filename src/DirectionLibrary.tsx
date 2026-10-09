@@ -2,6 +2,7 @@ import { Badge, directionGlyph } from "./glyphs";
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "./api";
 import * as I from "./icons";
+import { paletteBand, swatch } from "./colorWords";
 
 type Direction = { id: string; name: string; region: string; origin: string; tags: string[]; genres: string[]; bpm: [number, number];
   energy: string; summary: string; camera: string; light: string; palette: string[]; editing: string; movement: string; design: string;
@@ -54,44 +55,54 @@ export function DirectionLibrarySheet({ dir, onClose, onApplied }: { dir: string
         <div className="vs-head"><h2>Direction library</h2><div style={{ flex: 1 }} />
           <button className="btn ghost small" onClick={() => { setMaking(true); setSel(null); }}>Save my own…</button>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        <p className="sub">Visual traditions from cinema and music video around the world, each a working brief: camera, light, palette,
-          editing, movement and design. Apply one and it guides the three AI directions, the treatment, the Production Bible, the look
-          and the acting. Free.{song ? ` This song: ${song.bpm} BPM, ${song.energy} energy${song.moods.length ? `, ${song.moods.slice(0, 3).join(", ").toLowerCase()}` : ""}.` : ""}</p>
+        <p className="sub">Visual traditions from cinema and music video around the world, each a working brief for camera, light, palette, editing and design. Apply one and it guides the whole video. Free.</p>
+        {song && <p className="dl-song"><I.Wave size={13} /> This song: {song.bpm} BPM, {song.energy} energy{song.moods.length ? `, ${song.moods.slice(0, 3).join(", ").toLowerCase()}` : ""}</p>}
         <div className="dl-filters">
-          <div className="dl-regions">{regions.map((r) => <button key={r} className={`chip ${region === r ? "on" : ""}`} onClick={() => setRegion(r)}>{r}</button>)}</div>
-          <input className="text-input dl-search" placeholder="Search: mood, genre, country…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="dl-regions" role="tablist" aria-label="Where it comes from">{regions.map((r) => <button key={r} role="tab" aria-selected={region === r} className={region === r ? "on" : ""} onClick={() => setRegion(r)}>{r}</button>)}</div>
+          <input className="text-input dl-search" type="search" placeholder="Search: mood, genre, country…" aria-label="Search directions" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         {err && <div className="error-text">{err}</div>}
         {msg && <div className="dl-msg"><I.Check size={14} /> {msg}</div>}
         <div className="dl-body">
           <div className="dl-grid">{shown.map((x) => (
-            <button key={x.id} className={`dl-card ${sel === x.id ? "on" : ""}`} onClick={() => { setSel(x.id); setMaking(false); }}>
-              <div className="dl-card-head"><Badge icon={directionGlyph(x.name, x.origin, x.summary)} /><b>{x.name}</b>{current === x.id && <span className="chip ready">In use</span>}</div>
-              <span className="dl-origin">{x.origin}</span>
-              <span className="dl-sum">{x.summary}</span>
-              <span className="dl-pal">{x.palette.slice(0, 4).map((c) => <i key={c}>{c}</i>)}</span>
-              {why.get(x.id)?.why.length ? <span className="dl-why">{why.get(x.id)!.why.join(" · ")}</span> : null}
+            <button key={x.id} className={`dl-card ${sel === x.id ? "on" : ""}`} onClick={() => { setSel(x.id); setMaking(false); }} aria-pressed={sel === x.id}>
+              <span className="dl-band" style={{ background: paletteBand(x.palette) }}>
+                <Badge icon={directionGlyph(x.name, x.origin, x.summary)} size={20} />
+                {current === x.id && <span className="dl-flag use">In use</span>}
+                {current !== x.id && why.get(x.id)?.why.length ? <span className="dl-flag fit" title={why.get(x.id)!.why.join(" · ")}>Fits your song</span> : null}
+              </span>
+              <span className="dl-body-text">
+                <b>{x.name}</b>
+                <span className="dl-origin">{x.origin}</span>
+                <span className="dl-sum">{x.summary}</span>
+              </span>
             </button>))}
             {shown.length === 0 && <p className="dim">No directions match.</p>}</div>
           <div className="dl-detail">
-            {making ? <SaveOwn onSaved={() => { setMaking(false); load(); setRegion("My directions"); }} /> : !d ? <p className="dim">Choose a direction to see its full brief.</p> : <>
+            {making ? <SaveOwn onSaved={() => { setMaking(false); load(); setRegion("My directions"); }} /> : !d ? <div className="dl-empty"><span className="dl-empty-art" aria-hidden="true"><i /><i /><i /><i /></span><b>Pick a direction</b><span className="dim">Its camera, light, palette, editing and design appear here, ready to apply.</span></div> : <>
+              <div className="dl-hero" style={{ background: paletteBand(d.palette) }} aria-hidden="true" />
               <h3>{d.name}</h3><div className="dim">{d.origin} · {d.region}</div>
-              <p>{d.summary}</p>
+              <p className="dl-lead">{d.summary}</p>
+              <div className="dl-swatches" aria-label="Palette">{d.palette.map((c) => <span key={c} className="dl-sw"><i style={{ background: swatch(c) }} />{c}</span>)}</div>
               <dl className="dl-kv">
-                <dt>Camera</dt><dd>{d.camera}</dd><dt>Light</dt><dd>{d.light}</dd><dt>Palette</dt><dd>{d.palette.join(", ")}</dd>
+                <dt>Camera</dt><dd>{d.camera}</dd><dt>Light</dt><dd>{d.light}</dd>
                 <dt>Editing</dt><dd>{d.editing}</dd><dt>Movement</dt><dd>{d.movement}</dd><dt>Design</dt><dd>{d.design}</dd>
-                <dt>Suits</dt><dd>{d.genres.join(", ") || "any"} · {d.bpm[0]}–{d.bpm[1]} BPM · {d.energy} energy</dd>
-                <dt>Look · acting</dt><dd>{d.look || "—"} · {d.acting || "—"}</dd>
-                {d.avoid && <><dt>Avoid</dt><dd>{d.avoid}</dd></>}
               </dl>
+              <details className="dl-more"><summary>Suits, look and acting</summary>
+                <dl className="dl-kv">
+                  <dt>Suits</dt><dd>{d.genres.join(", ") || "any"} · {d.bpm[0]}–{d.bpm[1]} BPM · {d.energy} energy</dd>
+                  <dt>Look · acting</dt><dd>{d.look || "—"} · {d.acting || "—"}</dd>
+                  {d.avoid && <><dt>Avoid</dt><dd>{d.avoid}</dd></>}
+                </dl></details>
               {d.respect && <div className="dl-respect"><I.Alert size={13} /> {d.respect}</div>}
-              <div className="dl-parts">{PARTS.map((p) => <label key={p.id}><input type="checkbox" checked={parts.includes(p.id)}
-                onChange={(e) => setParts((s) => e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id))} /> {p.label}</label>)}
-                <label><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Replace my own look, acting and bible entries too</label></div>
-              <div className="sheet-actions">
+              <details className="dl-more"><summary>What to apply <span className="dim">{parts.length} of {PARTS.length}</span></summary>
+                <div className="dl-parts">{PARTS.map((p) => <label key={p.id}><input type="checkbox" checked={parts.includes(p.id)}
+                  onChange={(e) => setParts((s) => e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id))} /> {p.label}</label>)}
+                  <label><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Replace my own look, acting and bible entries too</label></div></details>
+              <p className="dim dl-then">Then press “Show me three directions”: the AI builds on this brief.</p>
+              <div className="dl-apply-bar">
                 {d.custom && <button className="btn ghost" onClick={() => api.directionLibrary("delete", null, { id: d.id }).then(() => { setSel(null); load(); })}>Delete</button>}
                 <button className="btn primary" onClick={apply} disabled={!parts.length}>Use this direction</button></div>
-              <p className="dim">Then press “Show me three directions” (or Direct Again): the AI builds on this brief.</p>
             </>}
           </div>
         </div>

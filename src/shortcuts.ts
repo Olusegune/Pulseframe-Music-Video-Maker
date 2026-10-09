@@ -31,6 +31,10 @@ export const SHORTCUTS: Shortcut[] = [
 
   { id: "prev", spec: "ArrowLeft", keys: "←", label: "Previous shot", group: "Shots" },
   { id: "next", spec: "ArrowRight", keys: "→", label: "Next shot", group: "Shots" },
+  { id: "prev_flag", spec: ",", keys: ",", label: "Previous shot that needs attention", group: "Shots" },
+  { id: "next_flag", spec: ".", keys: ".", label: "Next shot that needs attention", group: "Shots" },
+  { id: "undo_shot", spec: "Mod+Shift+u", keys: "Ctrl+Shift+U", label: "Undo the last change to a shot (approve, keyframe, end frame, motion, lock)", group: "Shots" },
+  { id: "redo_shot", spec: "Mod+Shift+y", keys: "Ctrl+Shift+Y", label: "Redo it", group: "Shots" },
   { id: "approve", spec: "a", keys: "A", label: "Approve this shot's new keyframe or take", group: "Shots" },
   { id: "frames", spec: "e", keys: "E", label: "Open this shot's Compose tab (start and end, references, motion)", group: "Shots" },
   { id: "rerender", spec: "r", keys: "R", label: "Re-render this shot (shows the price first)", group: "Shots" },
@@ -41,6 +45,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "command", spec: "Mod+k", keys: "Ctrl+K", label: "Director Command", group: "Panels", typingOk: true },
   { id: "inspector", spec: "Mod+i", keys: "Ctrl+I", label: "Show or hide the inspector", group: "Panels", menu: true },
   { id: "timeline", spec: "Mod+j", keys: "Ctrl+J", label: "Show or hide the timeline", group: "Panels" },
+  { id: "timeline_compact", spec: "Mod+Shift+j", keys: "Ctrl+Shift+J", label: "Compact or full-height timeline", group: "Panels" },
   { id: "palette", spec: "Mod+Shift+p", keys: "Ctrl+Shift+P", label: "Command palette: find any action or shot", group: "Panels" },
   { id: "keys", spec: "?", keys: "?", label: "This list (also Ctrl+/)", group: "Panels" },
   { id: "undo", spec: "Mod+z", keys: "Ctrl+Z", label: "Undo the last change to the layers (while the Layers panel is open)", group: "Panels" },

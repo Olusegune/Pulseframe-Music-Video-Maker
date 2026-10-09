@@ -3,7 +3,7 @@ import { api, errorText, fmtTime, type Job, type KeyStatus, type Shot } from "./
 import { ConfirmRender, PROVIDER_NAME } from "./Render";
 import * as I from "./icons";
 import { QueueBanner, useQueue } from "./RenderQueue";
-import { swapSummary, upgradesFor, VERDICT_WORDS, inUseTake } from "./reviewSwap";
+import { reviewHeadline, splitIssues, swapHeadline, upgradesFor, VERDICT_WORDS, inUseTake } from "./reviewSwap";
 
 /** A ready take whose review found something and the user hasn't accepted it. */
 export const needsAttention = (j?: Job) =>
@@ -12,7 +12,7 @@ export const needsAttention = (j?: Job) =>
 
 const KIND: Record<string, string> = {
   character: "Character", wardrobe: "Wardrobe", environment: "Setting", look: "Look", action: "Action",
-  artifact: "Artifact", text: "On-screen text", framing: "Framing", performance: "Acting", technical: "Technical",
+  artifact: "Artifact", anatomy: "Hands and body", text: "On-screen text", framing: "Framing", performance: "Acting", technical: "Technical",
 };
 
 /** Where a fix is rendered. "same" = the flagged take's own model. */
@@ -135,7 +135,6 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const sel = shown.filter((x) => picked.has(x.shot.id)).map((x) => x.shot.id);
   const actOn = sel.length ? sel : shown.map((x) => x.shot.id);
-  const pct = (n: number) => `${(n / Math.max(1, shots.length)) * 100}%`;
 
   return (
     <div className="overlay" onClick={onClose}>
@@ -143,37 +142,29 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
         <div className="rv-head">
           <div>
             <h2>Review</h2>
-            <p className="sub">{rendered.length} of {shots.length} shots have a take · every take is checked automatically
-              {visualOff && ". Add an OpenAI key, or a local model that sees images, in Settings to also check characters, wardrobe, look and artifacts"}.</p>
+            <p className="sub">{reviewHeadline({ rendered: rendered.length, shots: shots.length, good, minor: minor.length, major: major.length, unchecked: unchecked.length, rendering: queue.active })}</p>
+            {visualOff && <p className="rv-hint">Add an OpenAI key, or a local model that sees images, in Settings to also check characters, wardrobe, look and hands.</p>}
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>
 
         <QueueBanner q={queue} onOpen={() => onQueue?.()} />
-        {upgrades.length > 0 && <div className="swap-banner" role="status">
-          <I.Check size={16} /> <span><b>{swapSummary(upgrades)}</b> Swapping replaces the take in your video; nothing is deleted.</span>
-          <button className="btn primary small" disabled={swapping} onClick={() => swap(upgrades)}>Use all {upgrades.length} new version{upgrades.length === 1 ? "" : "s"}</button>
-          {goodOnes.length > 0 && goodOnes.length < upgrades.length && <button className="btn small" disabled={swapping} onClick={() => swap(goodOnes)}>Only the {goodOnes.length} that look good</button>}
-        </div>}
-        <div className="rv-bar" aria-label="Take status">
-          <i className="good" style={{ width: pct(good) }} /><i className="minor" style={{ width: pct(minor.length) }} />
-          <i className="major" style={{ width: pct(major.length) }} /><i className="none" style={{ width: pct(unchecked.length) }} />
-        </div>
-        <div className="rv-legend">
-          <span><i className="good" /> {good} good</span><span><i className="minor" /> {minor.length} minor</span>
-          <span><i className="major" /> {major.length} need attention</span>
-          {unchecked.length > 0 && <span title={latest.get(unchecked[0].id)?.review?.summary ?? ""}><i className="none" /> {unchecked.length} not checked visually</span>}{queue.active > 0 && <span><i className="gen" /> {queue.active} rendering</span>}<span><i className="none" /> {Math.max(0, shots.length - rendered.length - queue.active)} not rendered</span>
-        </div>
-
         {flagged.length === 0 && upgrades.length === 0 ? (
           <div className="review-empty"><I.Check size={20} /> {rendered.length ? "Every take looks usable." : queue.active ? "Nothing has finished yet. Takes show up here as they do." : "Nothing rendered yet."}</div>
         ) : <>
           <div className="rv-tabs" role="tablist">
-            {([...(upgrades.length ? [["new", `New versions ready · ${upgrades.length}`] as const] : []), ["major", `Needs attention · ${major.length}`], ["minor", `Minor · ${minor.length}`], ["all", `All flagged · ${flagged.length}`]] as const).map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => { setFilter(k); setPicked(new Set()); }}>{l}</button>
+            {([...(upgrades.length ? [["new", "New versions", upgrades.length] as const] : []), ["major", "Needs attention", major.length], ["minor", "Minor", minor.length], ["all", "All flagged", flagged.length]] as const).map(([k, l, n]) => (
+              <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => { setFilter(k); setPicked(new Set()); }}>{l}<span className="rv-count">{n}</span></button>
             ))}
           </div>
           {filter === "new" ? <div className="review-list">
+            {upgrades.length > 0 && <div className="rv-listhead">
+              <div><b>{swapHeadline(upgrades).title}</b><span className="dim">{swapHeadline(upgrades).detail}</span></div>
+              <div className="rv-listhead-actions">
+                {goodOnes.length > 0 && goodOnes.length < upgrades.length && <button className="btn small ghost" disabled={swapping} onClick={() => swap(goodOnes)}>Only the {goodOnes.length} that look good</button>}
+                <button className="btn primary small" disabled={swapping} onClick={() => swap(upgrades)} title="Swapping replaces the take in your video. Nothing is deleted.">Use all {upgrades.length}</button>
+              </div>
+            </div>}
             {upgrades.map((u) => (
               <div key={u.shot.id} className={`rv-item up ${u.verdict}`}>
                 <div className="up-pair">
@@ -183,10 +174,10 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                 </div>
                 <div className="rv-body">
                   <div className="rv-meta"><span className="rv-id num">{u.shot.id}</span><span className="dim num">{fmtTime(u.shot.start)}</span>
-                    <span className={`rv-sev up-${u.verdict}`}>{VERDICT_WORDS[u.verdict]}</span>
+                    <span className={`rv-sev up-${u.verdict}`}><i />{VERDICT_WORDS[u.verdict]}</span>
                     <span className="dim rv-model">{PROVIDER_NAME[u.next.provider] ?? u.next.provider} · {u.next.model.split("/").slice(-2).join("/")}</span></div>
                   <div className="rv-sum">{u.next.review?.summary ?? (u.verdict === "checking" ? "The new version is being checked now." : "")}</div>
-                  {(u.verdict === "minor" || u.verdict === "major") && <ul className="rv-issues">{(u.next.review?.issues ?? []).map((i, k) => <li key={k}><span className={`rv-tag ${i.severity}`}>{KIND[i.kind] ?? i.kind}</span><span>{i.detail}</span></li>)}</ul>}
+                  {(u.verdict === "minor" || u.verdict === "major") && <Issues issues={u.next.review?.issues} />}
                   <div className="rv-actions">
                     <button className="btn small primary" disabled={swapping} onClick={() => swap([u])}>Use new version</button>
                     <button className="btn small ghost" disabled={swapping} onClick={() => keepOld(u)}>Keep the old one</button>
@@ -208,15 +199,11 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                     <div className="rv-meta">
                       <span className="rv-id num">{shot.id}</span>
                       <span className="dim num">{fmtTime(shot.start)}</span>
-                      <span className={`rv-sev ${isMajor ? "major" : "minor"}`}>{isMajor ? "Needs attention" : "Minor"}</span>
+                      <span className={`rv-sev ${isMajor ? "major" : "minor"}`}><i />{isMajor ? "Needs attention" : "Minor"}</span>
                       <span className="dim rv-model">{PROVIDER_NAME[job.provider] ?? job.provider} · {job.model.split("/").slice(-2).join("/")}</span>
                     </div>
                     <div className="rv-sum">{job.review!.summary}</div>
-                    <ul className="rv-issues">
-                      {(job.review!.issues ?? []).map((i, k) => (
-                        <li key={k}><span className={`rv-tag ${i.severity}`}>{KIND[i.kind] ?? i.kind}</span><span>{i.detail}</span></li>
-                      ))}
-                    </ul>
+                    <Issues issues={job.review!.issues} />
                     <div className="rv-actions">
                       {fixing(shot.id) ? <span className="chip gen"><span className="spin sm" /> Fixing: re-rendering</span> : upgradeOf.has(shot.id) ? <button className="btn small primary" disabled={swapping} onClick={() => { setFilter("new"); }}>New version ready: see it</button> : <button className="btn small primary" onClick={() => setConfirm([shot.id])}>Fix</button>}
                       <button className="btn small ghost" onClick={() => accept([shot.id])}>Keep</button>
@@ -252,6 +239,19 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                                    onCancel={() => setConfirm(null)} onConfirm={() => fix(confirm)}
                                    dir={dir} shots={confirm} modelId={tgtModel(confirm[0])} />}
       </div>
+    </div>
+  );
+}
+
+/** What the check found: the most serious thing in one line, and the rest one click away. */
+function Issues({ issues }: { issues?: { kind: string; severity: string; detail: string }[] }) {
+  const { first, rest } = splitIssues(issues);
+  if (!first) return null;
+  const row = (i: { kind: string; severity: string; detail: string }, k: number) => <li key={k} className={i.severity}><i aria-hidden="true" /><span><b>{KIND[i.kind] ?? i.kind}</b> {i.detail}</span></li>;
+  return (
+    <div className="rv-issues-wrap">
+      <ul className="rv-issues">{row(first, 0)}</ul>
+      {rest.length > 0 && <details className="rv-more"><summary>{rest.length} more detail{rest.length === 1 ? "" : "s"}</summary><ul className="rv-issues">{rest.map((i, k) => row(i, k + 1))}</ul></details>}
     </div>
   );
 }
