@@ -15,6 +15,7 @@ import { RenderQueueSheet } from "../RenderQueue";
 import { AgentSheet } from "../AgentSheet";
 import { ExportSheet } from "../Export";
 import { FramesDuo } from "../Frames";
+import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
 import { HandFix } from "../HandFix";
@@ -102,7 +103,15 @@ const stalledJobs: Job[] = ["S01-03", "S02-07", "S06-02", "S08-05", "S01-08", "S
 mockWindows("main");
 mockIPC((cmd, a) => {
   const x = (a ?? {}) as { action?: string; data?: Record<string, unknown> };
+  const seen = ((window as unknown as { __ipc?: Record<string, number> }).__ipc ??= {});      // how often each engine call was made, for the loop check (scripts/check-no-loop.mjs)
+  seen[cmd] = (seen[cmd] ?? 0) + 1;
   switch (cmd) {
+    case "render_preview": {   // a NEW object every time, as the real engine's answer is; counted, so a loop of readings shows up (window.__previewCalls)
+      (window as unknown as { __previewCalls: number }).__previewCalls = ((window as unknown as { __previewCalls?: number }).__previewCalls ?? 0) + 1;
+      return { manifest: { provider: "kie", model: "bytedance/seedance-2-mini", title: "Seedance 2 Mini", category: "video", ref_syntax: null, roles: { resolution: "resolution" }, inputs: [{ name: "resolution", type: "string", enum: ["480p", "720p", "1080p"] }] },
+        payload: { resolution: "720p" }, references: [], inputs: [], dropped_references: [], prompt_blocks: [] };
+    }
+    case "render_estimate": return { provider: "kie", model: "bytedance/seedance-2-mini", shots: 1, usd: 0.4, usd_known: 0.4, unknown: 0, basis: "test" };
     case "agent_connect": return { python: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", engine: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine", project: "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", ready: true,
       desktop_config: JSON.stringify({ mcpServers: { pulseframe: { command: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", args: ["-m", "pulseframe_analysis.agentapi", "serve", "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", "--actor", "agent:claude"], env: { PYTHONPATH: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine" } } } }, null, 2),
       http_command: '"C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe" -m pulseframe_analysis.agentapi serve-http "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe" --port 8765' };
@@ -219,6 +228,7 @@ const scenes: Record<string, () => ReactNode> = {
   exportsheet: () => <ExportSheet dir={DIR} projectAspect="2.39:1" shots={76} rendered={76} onClose={noop} />,
   volume: () => <div className="transport" style={{ display: "inline-flex", padding: 16 }}><div className="volume"><button className="icon-btn" aria-label="Mute">🔊</button>
     <input type="range" min={0} max={1} step={0.01} defaultValue={0.45} aria-label="Volume" style={{ ["--v" as string]: "45%" }} /></div></div>,
+  videotab: () => <div className="sheet glass" style={{ width: 640 }}><RenderPanel dir={DIR} shot={shots[0]} jobs={[]} director={false} keys={keys} onQueued={noop} onSettings={noop} lookId="x" /></div>,
   frameduo: () => <div className="sheet glass" style={{ width: 760 }}><FramesDuo dir={DIR} shot="S01-01" /></div>,
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,

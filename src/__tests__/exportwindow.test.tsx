@@ -212,7 +212,7 @@ describe("connecting an AI program", () => {
   });
 });
 
-import { draftModel, draftNote, lowestResolution } from "../fastDraft";
+import { draftModel, draftNote, draftPinsKey, lowestResolution } from "../fastDraft";
 describe("Fast draft", () => {
   const manifest = (name: string, enumv: (string | number)[]) => ({ provider: "kie", model: "bytedance/seedance-2", title: "Seedance 2", category: "video", ref_syntax: null, roles: { resolution: name },
     inputs: [{ name, type: "string", enum: enumv }] } as never);
@@ -226,6 +226,14 @@ describe("Fast draft", () => {
     expect(lowestResolution(manifest("size", ["1080P", "768P"]))).toEqual({ size: "768P" });
     expect(lowestResolution(manifest("resolution", []))).toEqual({});
     expect(lowestResolution(null)).toEqual({});
+  });
+  it("gives the same answer for a new manifest object that says the same thing, so a reading never looks like a change", () => {
+    const a = manifest("resolution", ["480p", "720p"]), b = manifest("resolution", ["480p", "720p"]);
+    expect(a).not.toBe(b);
+    expect(draftPinsKey(true, a, "bytedance/seedance-2")).toBe(draftPinsKey(true, b, "bytedance/seedance-2"));
+    expect(draftPinsKey(false, a, "bytedance/seedance-2")).toBe("{}");
+    expect(draftPinsKey(true, a, "some/other-model")).toBe("{}");               // a manifest of another model adds nothing
+    expect(draftPinsKey(true, null, "bytedance/seedance-2")).toBe("{}");
   });
   it("says in words what it does", () => {
     expect(draftNote("kie", "bytedance/seedance-2", manifest("resolution", ["480p", "720p"]))).toBe("Quick look: seedance-2-mini instead of seedance-2, smallest size (480p).");

@@ -21,6 +21,9 @@ export function lowestResolution(manifest: Manifest | null): Record<string, unkn
   return { [field]: [...input.enum].sort((a, b) => px(a) - px(b))[0] };
 }
 
+/** The pins Fast draft adds, as a string ("{}" when it adds none). A string, so that comparing it says whether anything really changed. */
+export const draftPinsKey = (on: boolean, manifest: Manifest | null, model: string): string => (on && manifest?.model === model ? JSON.stringify(lowestResolution(manifest)) : "{}");
+
 /** What Fast draft does for this model, in words. */
 export function draftNote(provider: string, model: string, manifest: Manifest | null): string {
   const swap = draftModel(provider, model);

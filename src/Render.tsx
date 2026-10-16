@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
 import { FramesDuo } from "./Frames";
-import { draftModel, draftNote, lowestResolution } from "./fastDraft";
+import { draftModel, draftNote, draftPinsKey } from "./fastDraft";
 import { RenderProgress } from "./RenderQueue";
 import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { ExtendCard } from "./Extend";
@@ -77,8 +77,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [draft, setDraft] = useState(() => { try { return localStorage.getItem("pf-draft") === "1"; } catch { return false; } });   // Fast draft: a quick look (a quicker model and the smallest size)
   useEffect(() => { try { localStorage.setItem("pf-draft", draft ? "1" : "0"); } catch { /* optional */ } }, [draft]);
   const model = (draft ? draftModel(provider, chosen) : null) ?? chosen;       // what is really asked for; `chosen` is what the picker shows
-  const draftPins = useMemo(() => (draft && manifest?.model === model ? lowestResolution(manifest) : {}), [draft, manifest, model]);   // only from the manifest of the model really asked for
-  const effPins = useMemo(() => ({ ...pins, ...draftPins }), [pins, draftPins]);
+  const draftKey = draftPinsKey(draft, manifest, model);          // a string, so it only changes when the pins really do: a new manifest object on every reading must not look like a change (that made "Reading model…" flash for ever)
+  const effPins = useMemo(() => ({ ...pins, ...(JSON.parse(draftKey) as Record<string, unknown>) }), [pins, draftKey]);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");

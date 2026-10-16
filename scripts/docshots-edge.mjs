@@ -53,6 +53,7 @@ const SCENES = {
   compose: ["compose.png", "scene=compose"],
   endframe: ["end-frame-flow.png", "scene=compose"],
   frameduo: ["frames-duo.png", "scene=frameduo"],
+  videotab: ["video-tab.png", "scene=videotab"],
   motionlib: ["motionlibrary.png", "scene=compose&click=Motion"],
 };
 

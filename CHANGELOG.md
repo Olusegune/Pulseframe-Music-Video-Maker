@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.41.1 (2026-10-16)
+
+- **Fixed: "Reading model…" flashing above the Render button (1.41.0).** The Video tab's settings were rebuilt on every reading of the model, which started another reading, about twice a second, for as long as the tab was open. The settings are now compared by what they say, so a reading that finds nothing new ends it. Found by running the Video tab in the screenshot harness: 24 to 36 readings in 12 seconds before, 3 after.
+- **A loop check for the whole app.** `node scripts/check-no-loop.mjs` (with `npm run dev` running) opens 15 screens in the harness, counts how often each asks the engine the same question, and fails if any keeps climbing. All 15 settle. See docs/TESTING.md.
+
 ## 1.41.0 (2026-10-16)
 
 - **Fast draft.** In the Video tab's Settings, a switch: **Final quality** (as before) or **Fast draft**, a quick, cheaper look at a shot before you spend on the best version. Fast draft asks for the model's smallest picture size and, on Kie.ai, swaps Seedance 2 (and 2.5) for Seedance 2 Mini, which does the same job including start and end frames and, in this project, took about 2.3 to 3 minutes against 4 to 8. Where no quicker equal is known the model is kept and only the size changes; the price in the confirmation is the draft's. The choice is remembered on this computer; Final quality is exactly the old behaviour, and a pill beside the Render button says when a draft is on.
