@@ -29,6 +29,7 @@ import requests
 UA = {"User-Agent": "PULSEFRAME/0.1"}
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".pulseframe", "manifests")
 ACTIVE = ("queued", "submitting", "submitted")
+CLAIM_S = 600       # a renderer that took a waiting job holds it this long; after that another may take it (the first has stopped)
 
 # Auto routing (Simple Mode): reference-to-video models keep characters consistent.
 AUTO = {
@@ -1647,6 +1648,41 @@ class Store:
     def save(self) -> None:
         self._merge_save()
 
+    def refresh(self) -> None:
+        """Look at the file again: jobs another process added are picked up (a running renderer used to see them only after its own next write), and a job that is still waiting here but was
+        cancelled, sent or finished by someone else takes the file's state, so a cancelled render is never sent."""
+        disk = _read(self.path, {"schema_version": 1, "jobs": []})
+        mine = {j["id"]: j for j in self.data["jobs"]}
+        for dj in disk.get("jobs", []):
+            mj = mine.get(dj["id"])
+            if mj is None:
+                self.data["jobs"].append(dj)
+            elif mj["state"] == "queued" and dj.get("state") != "queued":
+                mj.clear()
+                mj.update(dj)
+            elif mj["state"] == "queued" and dj.get("claimed"):
+                mj["claimed"] = dj["claimed"]
+
+    def claim(self, job: dict) -> bool:
+        """Take a waiting job before preparing it (uploading pictures takes a while), so that two renderers, such as a stuck one that wakes up and its replacement, never both send it.
+        False when it is no longer waiting or another live renderer took it in the last ten minutes."""
+        with _FileLock(self.path):
+            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            dj = next((x for x in disk["jobs"] if x["id"] == job["id"]), None)
+            if dj is None:
+                return True                                    # not in the file (a test, or a job made in this process): nothing to contend with
+            if dj.get("state") != "queued":
+                job.clear()
+                job.update(dj)
+                return False
+            c = dj.get("claimed") or {}
+            if c.get("pid") not in (None, os.getpid()) and time.time() - c.get("t", 0) < CLAIM_S:
+                job["claimed"] = c
+                return False
+            dj["claimed"] = job["claimed"] = {"pid": os.getpid(), "t": int(time.time())}
+            _write(self.path, disk)
+        return True
+
     def update(self, job: dict, **kw) -> None:
         kw = {**kw, "updated": int(time.time())}
         job.update(kw)
@@ -2108,6 +2144,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
         while True:
             with open(lock, "w") as f:
                 f.write(str(os.getpid()))
+            store.refresh()
             active = [j for j in store.jobs if j["state"] in ACTIVE
                       and not (j["state"] == "queued" and j["provider"] in paused)]
             if not active:
@@ -2118,6 +2155,8 @@ def run(d: str, poll_every: float = 6.0) -> None:
                 try:
                     p = prov(j["provider"])
                     if j["state"] == "queued":
+                        if not store.claim(j):
+                            continue
                         _submit(d, store, project, p, j)
                     elif j["state"] == "submitted":
                         _check(d, store, p, j)

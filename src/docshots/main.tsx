@@ -12,6 +12,8 @@ import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { ReactNode } from "react";
 import { RenderQueueSheet } from "../RenderQueue";
+import { AgentSheet } from "../AgentSheet";
+import { ExportSheet } from "../Export";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
 import { HandFix } from "../HandFix";
@@ -41,6 +43,7 @@ import "../acting.css";
 import "../sound.css";
 import "../focus.css";
 import "../polish.css";
+import "../takewindow.css";
 import "../corners.css";
 
 const DIR = "/src/docshots/img";
@@ -92,11 +95,40 @@ const layer = (id: string, kind: string, text: string, start: number | null, end
 const layerList = [layer("l1", "text", "Exit Plan", 2, 7), layer("l2", "icon", "Heart", 4, 9, { icon: "heart" }), layer("l3", "fill", "Warm tint", 0, 30, { color: "#e8b45c", opacity: 0.18 }), layer("l4", "text", "Lagos, 2019", 12, 16)];
 const colourState = { enabled: true, strength: 0.7, reference: null, analysed: 12, adjusted: 2, rows: ids.map((id, i) => ({ shot: id, distance: i === 2 ? 0.34 : i === 5 ? 0.22 : 0.05 + (i % 3) * 0.02, bright: i === 2 ? 0.3 : -0.2, adjusted: i === 2 || i === 5, is_reference: false })) };
 
+const stalledJobs: Job[] = ["S01-03", "S02-07", "S06-02", "S08-05", "S01-08", "S02-03"].map((s, i) => mk("w" + i, s, i, { state: "queued", output: null, model: i % 2 ? "bytedance/seedance-2-mini" : "minimax-h3/image-to-video", created: now - 900 + i * 20, updated: now - 900 + i * 20, attempts: 0 }));
+
 // ---------------------------------------------------------------- the made-up backend
 mockWindows("main");
 mockIPC((cmd, a) => {
   const x = (a ?? {}) as { action?: string; data?: Record<string, unknown> };
   switch (cmd) {
+    case "agent_connect": return { python: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", engine: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine", project: "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", ready: true,
+      desktop_config: JSON.stringify({ mcpServers: { pulseframe: { command: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", args: ["-m", "pulseframe_analysis.agentapi", "serve", "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", "--actor", "agent:claude"], env: { PYTHONPATH: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine" } } } }, null, 2),
+      http_command: '"C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe" -m pulseframe_analysis.agentapi serve-http "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe" --port 8765' };
+    case "agent": return x.action === "proposals" ? { proposals: [
+      { id: "p1", tool: "set_take_window", args: { shots: ["S08-05"], fit: { mode: "tail" } }, reason: "The hug and the child dissolving come at the end of the take.", status: "pending", actor: "agent:claude", created: now - 300 },
+      { id: "p2", tool: "render_shots", args: { shots: ["S08-05"], provider: "fal", model: "minimax-h3/image-to-video" }, reason: "The take never shows the child vanishing; ask for that beat alone.", status: "pending", actor: "agent:claude", created: now - 200, cost: { usd: null, shots: 1, provider: "fal" } },
+      { id: "p3", tool: "set_take_window", args: { shots: ["S02-03", "S05-02"], fit: { mode: "tail" } }, reason: "", status: "applied", actor: "agent:claude", created: now - 4000 }] } : {};
+    case "guardian": return { level: "warn", findings: [], plan: "directed", summary: { shots: 76, with_take: 76, no_take: 0, unused_shots: 62, unused_s: 126.1, frozen_shots: 0, frozen_s: 0, not_approved: 55, unreadable: 0 },
+      rows: ([["S08-05", 2.5, 4.46, "tail", 1.96], ["S02-03", 2.0, 4.04, "head", 0], ["S05-02", 2.0, 4.04, "head", 0], ["S06-03", 1.5, 4.04, "head", 0], ["S01-07", 2.5, 4.04, "tail", 1.54], ["S03-01", 3.0, 4.04, "head", 0]] as [string, number, number, string, number][]).map(([shot, slot, take, mode, in_s], i) => ({
+        shot, scene: "Scene", start: i * 3, end: i * 3 + slot, slot_s: slot, take: { id: "t" + i, output: "x.mp4", kind: "video", seconds: take }, approved: false, locked: false, fit: mode === "tail" ? { mode: "tail" } : null,
+        plan: { mode, in_s, speed: 1, used_s: slot, unused_s: take - slot, frozen_s: 0 }, leftover_s: mode === "tail" ? 0 : take - slot, flags: mode === "tail" ? [] : ["unused"], decision: mode === "tail" ? "chosen" : null })) };
+    case "fit": return x.action === "list" ? { rows: [], summary: {} } : { set: [], locked: [] };
+    case "golden": return { video: new Array(70).fill("x"), still: ["a", "b"], none: [], stale: [] };
+    case "pacing": return x.action === "report" ? { summary: { shots: 76, too_many_beats: 3, clip_longer: 70, short: 0 }, shots: [
+      { shot: "S08-05", scene: 8, start: 143.8, seconds: 2.5, beats: ["Close-up of Amara's open hand and Sege covering it.", "Wide shot of the rusted gate opening behind Sege.", "Medium shot of adult Sege embracing Young Sege as the child dissolves into light."], budget: 1, fits: false, needs_s: 5, take_seconds: 4.46, issues: ["too_many_beats", "clip_longer"],
+        advice: { focus_beat: 2, focus_text: "", or_lengthen_to_s: 5, message: "" } },
+      { shot: "S06-07", scene: 6, start: 120, seconds: 1.5, beats: ["Match cut from Sege's bare foot to a leather shoe on the wet platform.", "Rear tracking shot of Sege carrying the suitcase toward the train."], budget: 1, fits: false, needs_s: 3, take_seconds: 4.04, issues: ["too_many_beats", "clip_longer"],
+        advice: { focus_beat: 0, focus_text: "", or_lengthen_to_s: 3, message: "" } },
+      { shot: "S05-02", scene: 5, start: 90, seconds: 2, beats: ["Extreme close-up of Sege's fingers becoming rigid.", "Intimate profile shot of their kiss."], budget: 1, fits: false, needs_s: 3, take_seconds: 4.04, issues: ["too_many_beats", "clip_longer"],
+        advice: { focus_beat: 1, focus_text: "", or_lengthen_to_s: 3, message: "" } }] } : {};
+    case "export_project": return { path: "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe\\exports\\Exit Plan - Cinema.mp4", preset: "Cinema 2.39:1", width: 1920, height: 804, fps: 24, duration: 191.44, shots: 76, rendered: 76, draft: false, loudness: { lufs: -14.6, range_lu: 6.2, true_peak_db: -1.3 },
+      validation: { status: "warn", summary: "Footage left out: 124.1 s is left out of 71 shots; 67 of them (117.7 s) with no decision recorded: the film shows the start of the take. Choose which part to use.", lost_s: 124.1, undecided_shots: ["S01-01"], report: "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe\\exports\\export_report.json",
+        checks: ([["duration", "Film length against the song", "pass", "4595 pictures for a 191.44 s song, within one frame."], ["ledger", "Frames per shot", "pass", "All 76 pieces have exactly the frames planned (4595 in all)."],
+          ["lost", "Footage left out", "warn", "124.1 s of footage is left out of 71 shots; 67 of them (117.7 s) with no decision recorded: the film shows the start of the take. Choose which part to use."],
+          ["picture", "Right picture shown", "pass", "65 shots compared with their takes: each shows the part the plan says (6 nearly still or very short shots could not be told apart)."], ["black", "Unplanned black", "pass", "No black stretch beyond the planned dips and gaps."],
+          ["frozen", "Frozen picture", "pass", "No frozen picture."], ["media", "Media present", "pass", "All 76 planned shots have a take that can be read."], ["sync", "Sound starts with the song", "pass", "The first sound is at 0.30 s in the song and 0.30 s in the film, within one frame."]] as [string, string, string, string][])
+          .map(([id, title, status, summary]) => ({ id, title, status, summary, details: id === "lost" ? [{ shot: "S01-01" }, { shot: "S01-02" }] : [] })) } };
     case "library": if (x.action === "library") return { items: [
         { id: "c1", kind: "character", name: "Sege", files: ["s1.png", "s2.png"], notes: "Mid-thirties, linen shirt, bracelet", sheet: true }, { id: "c2", kind: "character", name: "Amara", files: ["s3.png"], sheet: true },
         { id: "s1", kind: "set", name: "Kitchen, morning", files: ["s4.png"], notes: "Warm light, radio on" }, { id: "s2", kind: "set", name: "Night train platform", files: ["s5.png"] },
@@ -178,6 +210,11 @@ const scenes: Record<string, () => ReactNode> = {
   colourmatch: () => <ColourMatchSheet dir={DIR} onClose={noop} />,
   review: () => <ReviewSheet dir={DIR} shots={shots} jobs={reviewJobs} inUse={{ "S01-03": "a1", "S02-02": "b1" }} keys={keys} onSelect={noop} onJobs={noop} onClose={noop} />,
   queue: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
+  queuestalled: () => <RenderQueueSheet dir={DIR} jobs={stalledJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
+  agents: () => <AgentSheet dir={DIR} onClose={noop} />,
+  exportsheet: () => <ExportSheet dir={DIR} projectAspect="2.39:1" shots={76} rendered={76} onClose={noop} />,
+  volume: () => <div className="transport" style={{ display: "inline-flex", padding: 16 }}><div className="volume"><button className="icon-btn" aria-label="Mute">🔊</button>
+    <input type="range" min={0} max={1} step={0.01} defaultValue={0.45} aria-label="Volume" style={{ ["--v" as string]: "45%" }} /></div></div>,
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,

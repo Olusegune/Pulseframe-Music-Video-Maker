@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, type Job, type Shot } from "./api";
 import * as I from "./icons";
 import { CheaperRetry } from "./CheaperRetry";
-import { fmtDuration, kindLabel, queueSentence, queueSummary, type QueueRow, type QueueSummary } from "./queueMath";
+import { batchProgress, fmtDuration, kindLabel, queueSentence, queueSummary, stalledFor, type QueueRow, type QueueSummary } from "./queueMath";
 
 /** The clock the queue measures against, in seconds. Ticks once a second while something is rendering, and not at all when nothing is. */
 export function useNow(ticking: boolean): number {
@@ -54,7 +54,20 @@ function Bar({ row }: { row: QueueRow }) {
   );
 }
 
-function Row({ row, name, dir, onShow, onChanged, onError }: { row: QueueRow; name: string; dir: string; onShow: (shot: string) => void; onChanged: (j: Job) => void; onError: (m: string) => void }) {
+/** The whole batch on one bar, so a long queue shows that it is moving. */
+export function BatchBar({ q, now }: { q: QueueSummary; now: number }) {
+  const b = batchProgress(q, now);
+  if (!q.active) return null;
+  const pct = Math.round(b.fraction * 100);
+  return (
+    <div className="q-batch">
+      <div className="q-bar" role="progressbar" aria-label="All renders" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${b.finished} of ${b.total} finished`}><i style={{ width: `${pct}%` }} /></div>
+      <span className="dim num">{b.finished} of {b.total} finished{b.making ? ` · ${b.making} being made now` : ""}</span>
+    </div>
+  );
+}
+
+function Row({ row, name, dir, now, onShow, onChanged, onError }: { row: QueueRow; now: number; name: string; dir: string; onShow: (shot: string) => void; onChanged: (j: Job) => void; onError: (m: string) => void }) {
   const j = row.job;
   const act = async (action: "cancel" | "retry" | "dismiss") => { try { onChanged(await api.resolveJob(dir, j.id, action)); } catch (e) { onError(errorText(e)); } };
   const model = j.kind === "asset" ? (j.asset_name ?? "reference picture") : j.model.split("/").slice(-2).join("/");
@@ -66,6 +79,7 @@ function Row({ row, name, dir, onShow, onChanged, onError }: { row: QueueRow; na
         <span className="dim q-model">{model}</span>
         <span className="q-state">{row.phase === "done" ? <I.Check size={13} /> : row.phase === "failed" || row.phase === "check" ? <I.Alert size={13} /> : null} {row.label}</span>
         <span className="q-time dim num">
+          {row.phase === "waiting" && `waiting ${fmtDuration(now - j.created)}`}
           {row.elapsed != null && `${fmtDuration(row.elapsed)} so far`}{row.etaS != null && row.etaS > 0 && ` · about ${fmtDuration(row.etaS)} left`}
           {row.phase === "done" && j.cost != null && j.cost > 0 && `${j.cost_unit === "credits" ? j.cost + " credits" : "$" + j.cost.toFixed(2)}`}
         </span>
@@ -90,7 +104,11 @@ export function RenderQueueSheet({ dir, jobs, shots, onJob, onShow, onReview, on
   dir: string; jobs: Job[]; shots: Shot[]; onJob: (j: Job) => void; onShow: (shot: string) => void; onReview: () => void; onClose: () => void;
 }) {
   const q = useQueue(jobs);
+  const now = useNow(q.active > 0);
+  const stalled = stalledFor(q, now);
   const [err, setErr] = useState("");
+  const [starting, setStarting] = useState(false);
+  const start = async () => { setStarting(true); setErr(""); try { await api.ensureRenderer(dir); } catch (e) { setErr(errorText(e)); } finally { setTimeout(() => setStarting(false), 4000); } };
   const name = (id: string) => (shots.some((s) => s.id === id) ? `shot ${id}` : "it");
   const groups: [string, QueueRow[]][] = [["Failed or needs a check", q.failed], ["Rendering and waiting", q.rows], ["Finished in the last 15 minutes", q.done]];
   const empty = !q.rows.length && !q.done.length && !q.failed.length;
@@ -104,12 +122,16 @@ export function RenderQueueSheet({ dir, jobs, shots, onJob, onShow, onReview, on
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>
+        <BatchBar q={q} now={now} />
+        {stalled != null && <div className="q-stalled" role="alert">
+          <span><b>Nothing has been sent for {fmtDuration(stalled)}.</b> The renders below are only waiting: none has been sent, so nothing has been billed. The part of PULSEFRAME that sends them may have stopped (for example when the app was updated or closed).</span>
+          <button className="btn small primary" disabled={starting} onClick={start}>{starting ? "Starting…" : "Start rendering"}</button></div>}
         {empty && <div className="review-empty">No renders yet. Queue some from a shot, or press “Render all”.</div>}
         <div className="queue-list">
           {groups.map(([title, rows]) => rows.length > 0 && (
             <section key={title}>
               <h3 className="perf-h">{title} <span className="dim" style={{ textTransform: "none", letterSpacing: 0 }}>{rows.length}</span></h3>
-              <ul className="q-rows">{rows.map((r) => <Row key={r.job.id} row={r} name={name(r.job.shot_id)} dir={dir} onShow={(s) => { onShow(s); onClose(); }} onChanged={onJob} onError={setErr} />)}</ul>
+              <ul className="q-rows">{rows.map((r) => <Row key={r.job.id} row={r} now={now} name={name(r.job.shot_id)} dir={dir} onShow={(s) => { onShow(s); onClose(); }} onChanged={onJob} onError={setErr} />)}</ul>
             </section>))}
         </div>
         {err && <div className="error-text" role="alert">{err}</div>}

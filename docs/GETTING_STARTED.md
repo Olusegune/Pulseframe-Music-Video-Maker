@@ -258,13 +258,21 @@ When planning renders, the price sheet says when the model's shortest clip is lo
 
 Before it exports, PULSEFRAME checks the project (free, a few seconds): the song and every take are there and readable, how much footage each shot leaves out or holds, and takes nobody approved. Problems that would make a wrong film (no song, an unreadable take) stop the export; tick **Export anyway** to go on. After the film is made, the check looks at the finished file: the right number of pictures for the song, sound as long as the picture, black or frozen stretches you did not plan, and that every shot shows the part of its take that was planned (it compares small copies of the film's pictures with the take's own). The result appears under the film, and a report is saved next to it (`<film name>.report.json`).
 
+![Export: how many shots show their whole take, the part each one uses, and one suggestion for the crowded shots](img/export-complete-shots.png)
+
 After the check the Export sheet shows the **export validator**: eight checks (length against the song, frames per shot, footage left out and whether anyone decided it, the right picture, unplanned black, frozen picture, missing media, and sound starting with the song). One sentence says how it went; **Show the checks** lists each. The full report is saved as `export_report.json` beside the film. See [docs/EXPORT_VALIDATION.md](EXPORT_VALIDATION.md).
+
+![After an export: one sentence, and the eight checks behind Show the checks](img/export-validator.png)
 
 **Which part shows when you have not chosen.** A shot whose last beat resolves (someone leaves, vanishes, dissolves, embraces) shows the end of its take; every other shot shows the start. Your own choice always wins, and `"take_default": "start"` in `project.json` keeps the start for the whole project.
 
 **Getting complete shots.** The footage panel says how many shots show all of their take and how many show one part of a longer clip (for most of those the rest is spare). For a shot that holds more than its time can carry, **Use the suggestion for all N** keeps what each shot builds to, shows that part of the take you have, and asks for it alone in the next take. For a whole clip in a short shot, choose **Fit by speed** (best when it needs at most 1.25x), or give the shot more time.
 
-### Agent suggestions
+### Agent suggestions and the AI button
+
+The **AI** button on the left rail (the sparkle, under Supervisor; it needs a shot plan first) opens **Agent suggestions**: what an AI program has proposed for this project. Nothing changes until you press **Apply**, and a request to **render** shows its price first (**Show the price**, then **Render (about $…)**) and is the only way an agent can start a render. Open **Connect an AI program** in the same sheet for ready-made settings for Claude Desktop and Claude Code, and for web programs such as ChatGPT (a server that answers only on this computer; see [docs/AGENTS.md](AGENTS.md)).
+
+![Agent suggestions: a change to apply, a render waiting for its price, and how to connect Claude or ChatGPT](img/agents.png)
 
 An AI agent (anything that speaks the Model Context Protocol, or a script) can work on a project through `python -m pulseframe_analysis.agentapi serve <project folder>`. It sees one project, can read it, and can only **suggest** changes: they wait under **Agent suggestions** (command palette) until you press **Apply**, which is one step you can undo. It cannot spend money or delete anything. See [docs/AGENTS.md](AGENTS.md).
 
@@ -844,7 +852,11 @@ Press **Test the planning model** or **Test the vision model** to prove a model 
 
 **ComfyUI without the worry.** After *Find ComfyUI*, **Check health** shows your card, how much of it is free, what is rendering, and what each ready-made workflow still needs, and **Make a test picture** renders one small keyframe on your own computer. If ComfyUI reports a problem during a real render the message now says what to do (smaller pictures, download the model file, update ComfyUI) instead of showing the raw text.
 
-![The render queue](img/queue.png)
+![The render queue, with one bar for the whole batch](img/queue.png)
+
+The bar at the top shows how much of the whole batch has finished, and each waiting render says how long it has waited. If renders have been waiting for two minutes and nothing has been sent, the queue says so and offers **Start rendering**: they are only waiting, none has been sent and nothing has been billed. (This happens when the part of PULSEFRAME that sends renders has stopped, for example when the app was updated or closed while it worked.) Since 1.38 a running renderer also picks up renders you queue while it works, never sends one you cancelled, and a stuck one is replaced after two minutes.
+
+![The queue when nothing has started](img/queue-stalled.png)
 
 **Seeing renders happen.** While anything is rendering, a chip in the top bar shows how many are rendering and waiting. Press it to open the **Render queue**: every render with its shot, kind, model, a progress bar, the time so far and about how long is left (worked out from this project's earlier takes with the same model, so the first render of a model has no estimate), the cost in flight, and, for a failure, the reason. Press **Try again** or **Dismiss** on a failed one, or **Cancel** on one that has not been sent yet (nothing is billed for it). Closing the queue does not stop anything.
 

@@ -12,3 +12,10 @@ button, .btn, .icon-btn, a.btn, input[type="button"], input[type="submit"], inpu
 
 /* the play button was a circle: now a softly rounded square like the rest, with the same size */
 .transport button, .transport .play { border-radius: var(--r-btn) !important; }
+
+/* the volume slider: a softly rounded bar filled in yellow (not the blue of the picture's controls), so it reads as sound */
+:root { --vol: #f2c94c; }
+.transport .volume input[type=range] { height: 8px; padding: 0; box-sizing: border-box; background: none !important; border-radius: 4px; }
+.transport .volume input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--vol) var(--v, 90%), rgba(244, 247, 250, 0.16) var(--v, 90%)); }
+.transport .volume input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 8px; height: 16px; margin-top: -4px; border-radius: 3px; background: var(--frost); border: 2px solid var(--vol); box-sizing: border-box; }
+.transport .volume input[type=range]:focus-visible { outline: 2px solid var(--vol); outline-offset: 3px; }

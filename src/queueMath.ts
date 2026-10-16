@@ -70,6 +70,22 @@ export function queueSummary(all: Job[], now: number): QueueSummary {
     done, failed, etaS, estUsd: usd.length ? Math.round(usd.reduce((a, b) => a + b, 0) * 100) / 100 : null };
 }
 
+/** The whole batch on one bar: what has finished (ready or failed) of everything queued lately, and how much of it is being made right now. */
+export function batchProgress(q: QueueSummary, now: number): { finished: number; total: number; fraction: number; making: number } {
+  const failedLately = q.failed.filter((r) => now - r.job.updated <= RECENT_S).length;
+  const finished = q.done.length + failedLately;
+  const total = finished + q.active;
+  return { finished, total, fraction: total ? finished / total : 0, making: q.rendering + q.sending };
+}
+
+/** Renders are waiting and nothing has been sent for a while: the renderer is probably not running. Returns how many seconds the oldest has waited, or null when all is well. */
+export const STALL_S = 120;
+export function stalledFor(q: QueueSummary, now: number): number | null {
+  if (!q.waiting || q.rendering || q.sending) return null;
+  const oldest = Math.min(...q.rows.filter((r) => r.phase === "waiting").map((r) => r.job.created));
+  return now - oldest >= STALL_S ? now - oldest : null;
+}
+
 export function fmtDuration(s: number): string {
   s = Math.max(0, Math.round(s));
   if (s < 60) return `${s} s`;

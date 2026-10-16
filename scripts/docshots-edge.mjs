@@ -27,6 +27,11 @@ const BROWSERS = [
 const SCENES = {
   review: ["review.png", "scene=review"],
   queue: ["queue.png", "scene=queue"],
+  stalled: ["queue-stalled.png", "scene=queuestalled"],
+  agents: ["agents.png", "scene=agents&click=Connect an AI"],
+  validator: ["export-validator.png", "scene=exportsheet&click=Export video&click=Show the checks"],
+  completeshots: ["export-complete-shots.png", "scene=exportsheet&click=Choose which part"],
+  volume: ["volume.png", "scene=volume"],
   retry: ["queue-retry.png", "scene=retry&click=Try a cheaper model"],
   kt: ["keyframetools.png", "scene=keyframetools"],
   handfix: ["handfix.png", "scene=handfix&drag=0.40,0.48,0.62,0.86"],

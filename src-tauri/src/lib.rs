@@ -780,13 +780,19 @@ fn ensure_renderer(app: AppHandle, dir: String) {
     {
         let mut r = RUNNERS.lock().unwrap();
         if r.contains(&dir) {
-            // a renderer is running (maybe just finishing): make it look again before it stops,
-            // so work queued in that moment is never left waiting
-            let mut again = RERUN.lock().unwrap();
-            if !again.contains(&dir) { again.push(dir); }
-            return;
+            // A renderer that is running writes cache/render.lock every few seconds. One that has not for two minutes is stuck (a hung network call, say): it would leave
+            // everything waiting for ever, so start a fresh one beside it (a job a renderer has taken is not sent by the other; the engine sees to that).
+            let age = fs::metadata(Path::new(&dir).join("cache").join("render.lock")).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map(|e| e.as_secs());
+            if age.map(|a| a < 120).unwrap_or(true) {
+                // a renderer is running (maybe just finishing): make it look again before it stops,
+                // so work queued in that moment is never left waiting
+                let mut again = RERUN.lock().unwrap();
+                if !again.contains(&dir) { again.push(dir); }
+                return;
+            }
+        } else {
+            r.push(dir.clone());
         }
-        r.push(dir.clone());
     }
     std::thread::spawn(move || {
         loop {
