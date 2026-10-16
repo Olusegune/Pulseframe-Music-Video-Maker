@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 import type { Job } from "../api";
 import { batchOutcome, batchProgress, stalledFor, STALL_S, fmtDuration, phaseOf, queueSentence, queueSummary, rowFor, typicalSeconds } from "../queueMath";
-import { QueueBanner, QueueChip, RenderQueueSheet } from "../RenderQueue";
+import { QueueBanner, QueueChip, RenderProgress, RenderQueueSheet } from "../RenderQueue";
 
 const NOW = 10_000;
 const job = (id: string, over: Partial<Job> = {}): Job => ({ id, shot_id: "S01-01", plan: "production", provider: "kie", model: "bytedance/seedance-2", state: "queued", kind: "video", overrides: {},
@@ -141,5 +141,28 @@ describe("a long queue shows that it is moving, and says when it is not", () => 
     expect(html).toContain("Start rendering");
     expect(html).toContain("nothing has been billed");
     expect(html).toContain("0 of 1 finished");
+  });
+});
+
+describe("a render that takes a while says how long, and compares like with like", () => {
+  const done = (id: string, secs: number, over: Partial<Job> = {}) => job(id, { state: "ready", submitted: 1000, updated: 1000 + secs, ...over });
+  it("a start-and-end video is timed against start-and-end videos, not against quick ones", () => {
+    const jobs = [done("a", 150), done("b", 160), done("c", 170), done("d", 480, { end_frame: "x.png" }), done("e", 500, { end_frame: "x.png" })];
+    expect(typicalSeconds("bytedance/seedance-2", "video", jobs)).toBe(170);               // all together
+    expect(typicalSeconds("bytedance/seedance-2", "video", jobs, true)).toBe(490);         // with an end frame
+    expect(typicalSeconds("bytedance/seedance-2", "video", jobs, false)).toBe(160);        // without
+    expect(typicalSeconds("bytedance/seedance-2", "video", [done("a", 150)], true)).toBe(150);   // nothing to compare with: what there is
+  });
+  it("says where it is: waiting in the provider's queue or being made", () => {
+    expect(rowFor(job("w", { state: "submitted", submitted: NOW - 30, updated: NOW - 5, detail: "waiting" }), [], NOW).label).toBe("Rendering · in the provider's queue");
+    expect(rowFor(job("g", { state: "submitted", submitted: NOW - 30, updated: NOW - 5, detail: "generating" }), [], NOW).label).toBe("Rendering · being generated");
+  });
+  it("the Video tab shows time so far, the usual time, and that leaving is fine", () => {
+    const running = job("r", { state: "submitted", submitted: NOW - 200, updated: NOW - 5, detail: "waiting", end_frame: "e.png" });
+    const html = renderToStaticMarkup(<RenderProgress job={running} jobs={[running, done("d", 480, { end_frame: "x.png" })]} />);
+    expect(html).toContain("in the provider&#x27;s queue");
+    expect(html).toContain("usually about 8 min on this model with a start and end frame");
+    expect(html).toContain("take longer than ordinary ones");
+    expect(html).toContain("You can leave this screen");
   });
 });

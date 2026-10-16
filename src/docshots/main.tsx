@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { RenderQueueSheet } from "../RenderQueue";
 import { AgentSheet } from "../AgentSheet";
 import { ExportSheet } from "../Export";
+import { FramesDuo } from "../Frames";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
 import { HandFix } from "../HandFix";
@@ -166,10 +167,11 @@ mockIPC((cmd, a) => {
       if (x.action === "swap_status") return { making: 1, ready: 2, failed: 0, shots_ready: [], reasons: {} };
       return null;
     case "frames":
-      if (x.action === "get") return { "S01-01": { start: "s1.png", start_mode: "keyframe", end: "s2.png", end_mode: "own", end_state: "Young Sege is gone from the picture: the place where he stood is empty. Amara and Sege stay exactly as they were. Soft light settles where he stood.", next: "S01-02", prev: null, next_has_start: false } };
+      if (x.action === "get") return { "S01-01": { start: "s1.png", start_mode: "keyframe", end: "s2.png", end_mode: "own", end_state: "Amara places her open hand on the wet platform beside the open suitcase, and Sege gently covers it with his own. Adult Sege kneels alone, his arms empty, warm golden particles settling on his chest. Young Sege is gone; no child anywhere in the picture.", next: "S01-02", prev: null, next_has_start: false } };
       if (x.action === "support") return { title: "Seedance 2", shots: { "S01-01": { model: "bytedance/seedance-2", swapped: false, supports_end: true, proven: true, end: "project:s2.png" } } };
       if (x.action === "options") return { "S01-01": { chosen: "s2.png", active: 0, options: [{ job: "o1", image: "s2.png", model: "Nano Banana", rejected: false }, { job: "o2", image: "s3.png", model: "Nano Banana", rejected: false }] } };
       if (x.action === "ideas") return { end: [{ label: "Young Sege is gone", text: "Young Sege is gone from the picture: the place where he stood is empty. Amara and Sege stay exactly as they were. Soft light settles where he stood." }, { label: "Where the last beat lands", text: "Adult Sege embracing Young Sege as the child dissolves into light." }],
+        prompt: "Amara places her open hand on the wet platform beside the open suitcase, and Sege gently covers it with his own. Behind him a rusted childhood gate opens silently. Young Sege, an eight-year-old boy in a faded school shirt, walks through. Adult Sege kneels and embraces him as the child dissolves into soft warm particles that settle into Sege's chest.",
         move: "Adult Sege embracing Young Sege as the child dissolves into light. The camera holds steady. The light fades and Young Sege is gone, leaving Amara and Sege calm in the same place. One continuous movement from the first picture to the last." };
       return null;
     case "hand_fix": return x.action === "plan" ? { model: { label: "Nano Banana", price_usd: 0.03 }, variants: 1, usd_est: 0.03 } : null;
@@ -217,6 +219,7 @@ const scenes: Record<string, () => ReactNode> = {
   exportsheet: () => <ExportSheet dir={DIR} projectAspect="2.39:1" shots={76} rendered={76} onClose={noop} />,
   volume: () => <div className="transport" style={{ display: "inline-flex", padding: 16 }}><div className="volume"><button className="icon-btn" aria-label="Mute">🔊</button>
     <input type="range" min={0} max={1} step={0.01} defaultValue={0.45} aria-label="Volume" style={{ ["--v" as string]: "45%" }} /></div></div>,
+  frameduo: () => <div className="sheet glass" style={{ width: 760 }}><FramesDuo dir={DIR} shot="S01-01" /></div>,
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,

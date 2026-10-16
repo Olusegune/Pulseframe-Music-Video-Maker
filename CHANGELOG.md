@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.41.0 (2026-10-16)
+
+- **Fast draft.** In the Video tab's Settings, a switch: **Final quality** (as before) or **Fast draft**, a quick, cheaper look at a shot before you spend on the best version. Fast draft asks for the model's smallest picture size and, on Kie.ai, swaps Seedance 2 (and 2.5) for Seedance 2 Mini, which does the same job including start and end frames and, in this project, took about 2.3 to 3 minutes against 4 to 8. Where no quicker equal is known the model is kept and only the size changes; the price in the confirmation is the draft's. The choice is remembered on this computer; Final quality is exactly the old behaviour, and a pill beside the Render button says when a draft is on.
+
+## 1.40.2 (2026-10-16)
+
+- **A render that takes a while now says so.** While a video renders, the Video tab shows what it is doing (*in the provider's queue* or *being generated*), how long it has been going, how long this model usually takes **with the same kind of render** (a start-and-end video is timed against start-and-end videos), and a bar; and that you can leave the screen. Looking at Exit Plan: start-and-end videos took 3 to 10 minutes at the provider (Seedance 2 Mini about 3 min, Seedance 2 about 4 to 8 min), where start-only videos on the same model took about 2.5 to 6 min; nothing was stuck. Choosing the Mini model is the faster way to try an end picture.
+
+## 1.40.1 (2026-10-16)
+
+- **Start and end frames, tidied into a golden path.** Found by using it: the prompts were squeezed into slots, pressing the button seemed to do nothing, and the pictures were small. Now: three steps (Start picture, End picture, Render) with the current one marked; the two pictures side by side with **Upload my own** under each; the words for the end picture get the full width and grow with what you write (no scrolling inside a slot), starting as a copy of the shot's prompt with one-tap suggestions; **Create 2 end pictures from the start frame** first shows the price in the panel (no pop-up) with **Draw them** / **Cancel**, then shows **Drawing your end pictures… about a minute** until they arrive; the two newest pictures appear large to choose from (**Use this one**), older ones are folded away; when one is chosen the panel says what the video model will do and to press **Render video**. The Start → End tab's description box grows the same way.
+- **Checked across the app:** all 29 guide scenes (review, queue, stalled queue, agents, export, checks, keyframe tools, hand fix, budget, select, compare, direction library, looks, lighting, clean up, models, library, supervisor, acting, layers, lanes, colour, compose, motion library, volume) render without error; all UI tests pass.
+- Tests: the price wording per provider; the unchanged-prompt check; the card renders while it loads.
+
+## 1.40.0 (2026-10-16)
+
+- **Start and end frames side by side, in the Video tab.** Under the model settings, a card shows the **start picture** (your keyframe) on the left and the **end picture** on the right, each with **Upload my own…** and its own prompt box. The end picture's box starts as a copy of the shot's prompt, for you to change into what is different at the end (take someone out, move the light). **Create from the start frame** redraws the start picture with your changes (you see the price first); pick one of the two and render the video as usual. A box still identical to the shot's prompt is flagged, since it would draw the start again. The end box now holds up to 2000 characters (it was 600), so a whole copied prompt fits.
+
 ## 1.39.0 (2026-10-16)
 
 *This is the version that was shared as 1.38.0 on the way, plus the Start → End → Move flow and the end-picture fixes below.*

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, type Job, type Shot } from "./api";
 import * as I from "./icons";
 import { CheaperRetry } from "./CheaperRetry";
-import { batchProgress, fmtDuration, kindLabel, queueSentence, queueSummary, stalledFor, type QueueRow, type QueueSummary } from "./queueMath";
+import { batchProgress, fmtDuration, kindLabel, queueSentence, queueSummary, rowFor, stalledFor, typicalSeconds, type QueueRow, type QueueSummary } from "./queueMath";
 
 /** The clock the queue measures against, in seconds. Ticks once a second while something is rendering, and not at all when nothing is. */
 export function useNow(ticking: boolean): number {
@@ -50,6 +50,21 @@ function Bar({ row }: { row: QueueRow }) {
     <div className={`q-bar ${pct == null ? "indeterminate" : ""}`} role="progressbar" aria-label={`${row.job.shot_id} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}
          aria-valuetext={pct == null ? "in progress" : `${pct} percent`}>
       <i style={pct == null ? undefined : { width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** One render, as the Video tab shows it while it runs: what it is doing, how long it has been going, how long this model usually takes (start-and-end videos take longer), and a bar. */
+export function RenderProgress({ job, jobs }: { job: Job; jobs: Job[] }) {
+  const now = useNow(true);
+  const row = rowFor(job, jobs, now);
+  const usual = typicalSeconds(job.model, job.kind, jobs, (job.kind ?? "video") === "video" ? Boolean(job.end_frame) : undefined);
+  return (
+    <div className="q-live" role="status">
+      <div className="q-live-head"><span className="spin sm" /> <b>{row.phase === "waiting" ? "Waiting its turn" : row.label}</b>
+        <span className="dim num">{row.elapsed != null ? `${fmtDuration(row.elapsed)} so far` : `waiting ${fmtDuration(now - job.created)}`}{usual ? ` · usually about ${fmtDuration(usual)} on this model${job.end_frame ? " with a start and end frame" : ""}` : ""}</span></div>
+      <Bar row={row} />
+      <p className="dim">{job.end_frame ? "Videos made between two pictures take longer than ordinary ones, and the provider may keep it waiting in its own queue first. " : ""}You can leave this screen: renders keep going, and the finished take appears in Takes.</p>
     </div>
   );
 }

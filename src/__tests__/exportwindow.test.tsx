@@ -211,3 +211,24 @@ describe("connecting an AI program", () => {
     expect(cmd).toContain('"C:\Py\python.exe" -m pulseframe_analysis.agentapi');
   });
 });
+
+import { draftModel, draftNote, lowestResolution } from "../fastDraft";
+describe("Fast draft", () => {
+  const manifest = (name: string, enumv: (string | number)[]) => ({ provider: "kie", model: "bytedance/seedance-2", title: "Seedance 2", category: "video", ref_syntax: null, roles: { resolution: name },
+    inputs: [{ name, type: "string", enum: enumv }] } as never);
+  it("swaps only for a quicker sibling that is known to do the same job", () => {
+    expect(draftModel("kie", "bytedance/seedance-2")).toBe("bytedance/seedance-2-mini");
+    expect(draftModel("kie", "kling-3.0/video")).toBeNull();                   // no known equal: the model is kept
+    expect(draftModel("fal", "bytedance/seedance-2")).toBeNull();              // another provider: not assumed
+  });
+  it("asks for the model's smallest size, whatever it calls them", () => {
+    expect(lowestResolution(manifest("resolution", ["1080p", "480p", "720p"]))).toEqual({ resolution: "480p" });
+    expect(lowestResolution(manifest("size", ["1080P", "768P"]))).toEqual({ size: "768P" });
+    expect(lowestResolution(manifest("resolution", []))).toEqual({});
+    expect(lowestResolution(null)).toEqual({});
+  });
+  it("says in words what it does", () => {
+    expect(draftNote("kie", "bytedance/seedance-2", manifest("resolution", ["480p", "720p"]))).toBe("Quick look: seedance-2-mini instead of seedance-2, smallest size (480p).");
+    expect(draftNote("kie", "kling-3.0/video", null)).toBe("Quick look: the same model, its usual size.");
+  });
+});

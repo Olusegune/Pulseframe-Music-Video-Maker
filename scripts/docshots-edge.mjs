@@ -52,6 +52,7 @@ const SCENES = {
   colourmatch: ["colourmatch.png", "scene=colourmatch"],
   compose: ["compose.png", "scene=compose"],
   endframe: ["end-frame-flow.png", "scene=compose"],
+  frameduo: ["frames-duo.png", "scene=frameduo"],
   motionlib: ["motionlibrary.png", "scene=compose&click=Motion"],
 };
 

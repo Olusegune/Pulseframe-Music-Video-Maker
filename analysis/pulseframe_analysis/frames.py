@@ -178,7 +178,7 @@ def set_(d: str, shot_id: str, data: dict) -> dict:
                              "so this shot can't also end on it. Use one or the other.")
         kw["end_mode"] = mode
     if "end_state" in data:
-        kw["end_state"] = str(data["end_state"] or "")[:600]
+        kw["end_state"] = str(data["end_state"] or "")[:2000]      # long enough for a copy of the shot's whole prompt, which the filmmaker then edits
     if kw:
         set_shot(d, shot_id, **kw)
     return get(d, [shot_id])[shot_id]
@@ -339,7 +339,8 @@ def ideas(d: str, shot_id: str) -> dict:
     if not move:
         lead = ["", "Then, ", "Then, ", "Finally, "]
         move = (" ".join(lead[min(i, 3)] + (_plain(b)[:1].lower() + _plain(b)[1:] if i and _plain(b).split(" ")[0].lower() in ("their", "his", "her", "its", "the", "a", "an") else _plain(b)).rstrip(".") + "." for i, b in enumerate(beats[:4])) + " The movement is smooth and continuous from the first picture to the last.") if beats else ""
-    return {"end": out[:3], "move": move}
+    whole = str(sh.get("visual_prompt") or " ".join(beats) or sh.get("description") or "").strip()[:1900]
+    return {"end": out[:3], "move": move, "prompt": whole}
 
 
 def end_still_prompt(shot: dict, end_state: str) -> dict:

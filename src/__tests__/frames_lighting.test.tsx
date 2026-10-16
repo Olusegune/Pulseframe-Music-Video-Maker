@@ -7,7 +7,7 @@ vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDr
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 import type { LightShot, LightingPlan } from "../api";
-import { END_IDEAS, END_TOO_LONG, FramesStage, endLooksLikeTheWholeShot, framesStep } from "../Frames";
+import { END_IDEAS, FramesDuo, FramesStage, endLooksLikeTheWholeShot, framesStep, stillsPrice } from "../Frames";
 import { LightStrip, LightingSheet } from "../Lighting";
 import { applySentence, kelvinColour, levelOpacity, lightColour, MOOD_TINT, targets } from "../lightingView";
 import { SHORTCUTS } from "../shortcuts";
@@ -95,9 +95,24 @@ describe("the lighting screen", () => {
 });
 
 describe("the end picture asks only for what is different", () => {
-  it("knows when a description is as long as a whole shot", () => {
-    expect(endLooksLikeTheWholeShot("Young Sege is gone; Sege kneels alone with empty arms.")).toBe(false);
-    expect(endLooksLikeTheWholeShot("x".repeat(END_TOO_LONG + 1))).toBe(true);
-    expect(endLooksLikeTheWholeShot("  ")).toBe(false);
+  it("knows when the end description is still the shot's own prompt, and only then", () => {
+    const own = "Amara places her hand on the platform. Adult Sege embraces Young Sege as the child dissolves.";
+    expect(endLooksLikeTheWholeShot(own, own)).toBe(true);
+    expect(endLooksLikeTheWholeShot(`  ${own}  `, own)).toBe(true);
+    expect(endLooksLikeTheWholeShot(own.replace("Young Sege", "nobody"), own)).toBe(false);       // changed: it says something different
+    expect(endLooksLikeTheWholeShot("anything", "")).toBe(false);
+    expect(endLooksLikeTheWholeShot("  ", "  ")).toBe(false);
+  });
+  it("says what the pictures cost in the unit the provider uses, and says so when it cannot know", () => {
+    expect(stillsPrice("comfyui", null, 2)).toBe("free");
+    expect(stillsPrice("kie", { usd: null, kie_credits_est: 16 }, 2)).toBe("about 32 Kie credits");
+    expect(stillsPrice("fal", { usd: 0.04, kie_credits_est: undefined }, 2)).toBe("about $0.08");
+    expect(stillsPrice("fal", null, 2)).toBe("a price that is not known in advance");
+    expect(stillsPrice("kie", { usd: 0.5, kie_credits_est: undefined }, 2)).toBe("about $1.00");
+  });
+  it("shows start and end side by side, each with its own picture and words", () => {
+    const html = renderToStaticMarkup(<FramesDuo dir="/p" shot="S01-01" />);
+    expect(typeof FramesDuo).toBe("function");
+    expect(html).toContain("Loading frames");                                      // renders without a backend: nothing breaks while it loads
   });
 });

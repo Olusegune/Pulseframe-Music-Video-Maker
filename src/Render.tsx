@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
+import { FramesDuo } from "./Frames";
+import { draftModel, draftNote, lowestResolution } from "./fastDraft";
+import { RenderProgress } from "./RenderQueue";
 import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { ExtendCard } from "./Extend";
 import { useRouting } from "./Routing";
@@ -60,7 +63,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   approvedTake?: string | null; onTakeChosen?: () => void;
 }) {
   const [provider, setProvider] = useState(defaultProvider(keys));
-  const [model, setModel] = useState(AUTO_MODEL[defaultProvider(keys)]);
+  const [chosen, setModel] = useState(AUTO_MODEL[defaultProvider(keys)]);
   const { route } = useRouting(dir);
   const routed = useRef(false);
   useEffect(() => {   // start from what the project's mode picks (once; the user can still change it)
@@ -71,6 +74,11 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [auto, setAuto] = useState<Record<string, unknown>>({});
   const [pins, setPins] = useState<Record<string, unknown>>({});
+  const [draft, setDraft] = useState(() => { try { return localStorage.getItem("pf-draft") === "1"; } catch { return false; } });   // Fast draft: a quick look (a quicker model and the smallest size)
+  useEffect(() => { try { localStorage.setItem("pf-draft", draft ? "1" : "0"); } catch { /* optional */ } }, [draft]);
+  const model = (draft ? draftModel(provider, chosen) : null) ?? chosen;       // what is really asked for; `chosen` is what the picker shows
+  const draftPins = useMemo(() => (draft && manifest?.model === model ? lowestResolution(manifest) : {}), [draft, manifest, model]);   // only from the manifest of the model really asked for
+  const effPins = useMemo(() => ({ ...pins, ...draftPins }), [pins, draftPins]);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -112,8 +120,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
   useEffect(() => { setPins({}); setTiming(null); }, [shot.id]);
   // Settle edits before asking the engine for a fresh preview.
-  const [settled, setSettled] = useState(pins);
-  useEffect(() => { const t = setTimeout(() => setSettled(pins), 500); return () => clearTimeout(t); }, [pins]);
+  const [settled, setSettled] = useState(effPins);
+  useEffect(() => { const t = setTimeout(() => setSettled(effPins), 500); return () => clearTimeout(t); }, [effPins]);
   useEffect(() => { if (director) api.renderCatalog(provider).then(setCatalog).catch(() => setCatalog([])); }, [director, provider]);
 
   // What PULSEFRAME would send (Auto values) — free, uploads nothing.
@@ -142,7 +150,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
   const send = async () => {
     setConfirm(false); setBusy("Queuing…"); setError("");
-    try { onQueued(await api.queueRender(dir, [shot.id], provider, model, pins)); }
+    try { onQueued(await api.queueRender(dir, [shot.id], provider, model, effPins)); }
     catch (e) { setError(errorText(e)); }
     finally { setBusy(""); }
   };
@@ -173,6 +181,11 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
       <div className="set-card">
         <div className="set-title"><I.Sliders size={14} /> Settings</div>
+        <div className="draft-row" role="radiogroup" aria-label="Speed">
+          <button role="radio" aria-checked={!draft} className={!draft ? "on" : ""} onClick={() => setDraft(false)}>Final quality</button>
+          <button role="radio" aria-checked={draft} className={draft ? "on" : ""} onClick={() => setDraft(true)} title="A quick, cheaper look at the shot before you spend on the best version">Fast draft</button>
+          <span className="dim">{draft ? draftNote(provider, chosen, manifest) : "Uses the model and size chosen below."}</span>
+        </div>
         {!director ? (
           <div className="set-line"><I.Sparkle size={14} /> Auto · {PROVIDER_NAME[provider]} {modelTitle} <span className="dim">· change in Director Mode</span></div>
         ) : (
@@ -186,7 +199,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
               ))}
             </div>
             <label className="mini-label" htmlFor="model">Model</label>
-            <ModelPicker id="model" catalog={catalog} value={model} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
+            <ModelPicker id="model" catalog={catalog} value={chosen} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
                          onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }}  onRefresh={async () => setCatalog(await api.renderCatalog(provider, "video", true))} />
             <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
               : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
@@ -216,9 +229,11 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         <ul>{problems.map((p) => <li key={p}>{p.split(":")[0]}</li>)}</ul>
         <span className="dim">Add the missing input in Director Mode, or pick another model.</span></div>}
       {error && <div className="error-text">{error}</div>}
+      {active && <RenderProgress job={active} jobs={jobs} />}
       <DockSlot tab="video">
         <DockBar chips={<>
           <Pill icon={<I.Sparkle size={12} />} title="The video model">{PROVIDER_NAME[provider]} · {modelTitle}</Pill>
+          {draft && <Pill tone="warn" title="A quick look: a quicker model and the smallest size">Fast draft</Pill>}
           {shape && <Pill icon={<I.FrameSize size={12} />} title="The shape that will be asked for">{shape.label}</Pill>}
           {busy && <Pill>{busy}</Pill>}
         </>}>
@@ -227,6 +242,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                    onClick={() => setConfirm(true)}>{active ? "Rendering…" : renderedOnce ? "Render a new take" : "Render video"}</Cta>}
         </DockBar>
       </DockSlot>
+
+      <FramesDuo dir={dir} shot={shot.id} />
 
       <ExtendCard dir={dir} shot={shot} jobs={jobs} onQueued={onQueued} />
 
