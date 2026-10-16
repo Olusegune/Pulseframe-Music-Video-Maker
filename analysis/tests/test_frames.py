@@ -142,7 +142,7 @@ def test_enqueue_renders_end_frame_shots_on_the_start_end_version(proj, monkeypa
 def test_end_still_prompt_describes_where_the_shot_lands():
     p = FR.end_still_prompt({"visual_prompt": "She runs to the door"}, "her hand on the handle, looking back")
     assert p["visual_prompt"].startswith("The LAST frame") and "hand on the handle" in p["visual_prompt"]
-    assert "She runs to the door" in p["visual_prompt"]
+    assert "She runs to the door" not in p["visual_prompt"]                          # 1.38: the description of the end is the picture; the first frame (the reference) keeps who and where
 
 
 # ---------------------------------------------------------------- bringing your own start frame (Midjourney, a photograph, anything)
@@ -267,3 +267,11 @@ def test_a_shot_id_that_is_not_in_the_plan_cannot_make_files(proj, tmp_path, bad
         assert "isn't in the plan" in str(e.value)
     assert sorted(os.listdir(os.path.join(proj, "media"))) == [f"kf{i}.png" for i in (1, 2, 3)]
     assert not os.path.exists(os.path.join(os.path.dirname(proj), "outside"))
+
+
+def test_an_end_still_is_the_filmmakers_description_and_not_the_shots_own_text_again():
+    shot = {"id": "S08-05", "visual_prompt": "Adult Sege kneels and embraces Young Sege as the child dissolves into light."}
+    p = FR.end_still_prompt(shot, "Adult Sege kneeling alone, arms empty, golden particles on his chest. The boy is gone.")["visual_prompt"]
+    assert "arms empty" in p and "must not appear" in p and "Young Sege" not in p            # the start of the shot's text would put the boy back
+    q = FR.end_still_prompt(shot, "")["visual_prompt"]
+    assert "Young Sege" in q and "where the action lands" in q                              # with no description of the end, the shot's own text is the guide, as before

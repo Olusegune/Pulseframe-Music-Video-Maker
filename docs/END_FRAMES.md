@@ -12,7 +12,7 @@ Open a shot (double-click it) → **Start & end frames**, or in **Select & revie
 
 **End**
 - **None**: the model decides how the shot ends (the default).
-- **Its own**: describe how the shot ends, then **Make 2 end stills** (priced first; the start frame is used as the main reference so people, wardrobe, set and light stay the same), or **Use an image…** of your own. Choose one; reject (×) or restore (↺) any. Nothing is deleted.
+- **Its own**: the box under it is the end frame's own description, separate from the shot's video prompt. Write only what the last picture shows, and say what is gone, for example: *"Adult Sege kneels alone, arms empty, golden particles on his chest. The boy is gone; no child anywhere in the picture."* The picture is drawn from the start frame (people, clothes, set and light stay the same), and anyone you say has gone is taken out of it. Keep that box short; if it holds the whole video prompt, the picture will repeat the whole action. Then **Make 2 end stills** (priced first; the start frame is used as the main reference so people, wardrobe, set and light stay the same), or **Use an image…** of your own. Choose one; reject (×) or restore (↺) any. Nothing is deleted.
 - **Flow into the next shot**: the shot ends exactly on the next shot's start frame, so the two play as one continuous move. If the next shot's start changes, this end follows it. **Flow selected shots together** in Select & review does this for a whole run of shots.
 
 A shot can't both end on the next shot's start *and* have that next shot continue from its last frame (that would be circular); the app explains and asks you to pick one.

@@ -286,9 +286,13 @@ def use_image(d: str, shot_id: str, path: str) -> dict:
 
 def end_still_prompt(shot: dict, end_state: str) -> dict:
     """The shot as an image prompt for its LAST frame (the keyframe prompt describes the first)."""
-    how = (end_state or "").strip() or "the moment the shot's action completes"
+    how = (end_state or "").strip()
+    if how:    # the filmmaker described the end: that description is the picture. The shot's own text (which may still have a person in it, or the action that leads here) would pull it back to the start.
+        return {**shot, "visual_prompt": f"The LAST frame of this shot, exactly as described: {how}. Keep the first frame's characters, wardrobe, set, lens, framing and light, "
+                                         f"except where this description changes them. Anyone or anything the description says has gone, vanished or left must not appear anywhere in the picture, "
+                                         f"not even faintly: draw the place where they were as empty."}
     body = shot.get("visual_prompt") or " ".join(shot.get("beats", [])) or shot.get("description", "")
-    return {**shot, "visual_prompt": f"The LAST frame of this shot, where the action lands: {how}. Same shot, same moment's "
+    return {**shot, "visual_prompt": f"The LAST frame of this shot, where the action lands: the moment the shot's action completes. Same shot, same moment's "
                                      f"characters, wardrobe, set, lens and light as its first frame. Shot: {body}"}
 
 
