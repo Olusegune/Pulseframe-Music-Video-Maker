@@ -35,6 +35,20 @@ export const gentleShots = (rows: FitRow[], max = 1.25): string[] =>
 export const needsAttention = (rows: FitRow[]): FitRow[] =>
   rows.filter((r) => r.flags.includes("unused") || r.flags.includes("frozen")).sort((a, b) => b.leftover_s - a.leftover_s || (b.plan?.frozen_s ?? 0) - (a.plan?.frozen_s ?? 0));
 
+/** Which part of a take shows beat `i` of `n`: a video model spreads a shot's beats evenly over its clip, so beat i sits about i/n of the way in. The last beat is the end of the take, the first is its start. */
+export function windowForBeat(slot: number, take: number, i: number, n: number): FitChoice {
+  if (!(take > 0) || n < 2 || i <= 0) return { mode: "head" };
+  if (i >= n - 1) return { mode: "tail" };
+  return { mode: "window", in_s: Math.round(Math.min(Math.max(0, take - slot), (i / n) * take) * 100) / 100 };
+}
+
+/** The headline of the footage panel in numbers: shots that show all of their take, shots that show part of it, and of those how many have a choice recorded. */
+export function completeness(rows: FitRow[]): { videos: number; whole: number; partial: number; decided: number } {
+  const videos = rows.filter((r) => r.take?.kind === "video" || r.take?.kind === "lipsync");
+  const partial = videos.filter((r) => r.flags.includes("unused") || r.flags.includes("frozen"));
+  return { videos: videos.length, whole: videos.length - partial.length, partial: partial.length, decided: partial.filter((r) => r.fit).length };
+}
+
 /** The same arithmetic as the engine's fit.plan, so the preview shows what the export will: where in the take a shot starts and how fast it plays. */
 export function planFit(slot: number, take: number, fit?: FitChoice | null): { in_s: number; speed: number; used_s: number; unused_s: number; frozen_s: number } {
   const clamp = (x: unknown, lo: number, hi: number, d: number) => { const n = Number(x); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };

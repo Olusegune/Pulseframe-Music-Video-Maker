@@ -304,6 +304,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     parts, rendered = [], 0
     verify_items: list[dict] = []                         # where each shot sits on the film and which part of its take it should show: the finished film is checked against this
     planned_black: list[tuple[float, float]] = []
+    ledger: list[dict] = []                               # every piece of the film: the frames planned for it and the file that holds them (the frame ledger of the export report)
     mix_items: list[dict] = []                            # each shot's take and where its shot sits on the film: its own sound is mixed from this (Sound layers)
     from .render import native_mode
     native = native_mode(d)
@@ -323,7 +324,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         own_clip = bool(take and take.get("provider") == "own" and take.get("media_kind") != "image")
         tplan = None
         if src and take.get("media_kind") != "image" and not own_clip:
-            tplan = fitmod.plan(frames / FPS, fitmod.media_seconds(src, d), state.get(sh["id"], {}).get("fit"))
+            tplan = fitmod.plan(frames / FPS, fitmod.media_seconds(src, d), fitmod.effective_fit(state.get(sh["id"], {}).get("fit"), sh, project)[0])
         from . import colormatch
         grade = colormatch.filter_for(d, sh["id"]) if sh else ""        # a colour correction for this shot (Colour match), applied here and never to the take itself
         key = _sha1(json.dumps([ENCODING, grade, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
@@ -340,9 +341,11 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         if sh:
             at = (base + sum(s[3] for s in segments[:i])) / FPS
             verify_items.append({"shot": sh["id"], "film_start": at, "slot_s": frames / FPS, "take_path": src if tplan else None, "plan": tplan})
+            ledger.append({"shot": sh["id"], "planned": frames, "part": out, "has_take": bool(src)})
             if "black" in (tin, tout):
                 planned_black += [(max(0.0, at - 0.5), at + 1.0), (at + frames / FPS - 1.0, at + frames / FPS + 0.5)]
         else:
+            ledger.append({"shot": None, "planned": frames, "part": out, "has_take": False})
             planned_black.append(((base + sum(s[3] for s in segments[:i])) / FPS, (base + sum(s[3] for s in segments[:i + 1])) / FPS))
         parts.append(out)
 
@@ -441,9 +444,10 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     loud = measure_loudness(out_path)
     emit(event="progress", stage="checking the film", progress=0.985)
     report = _guard(d, out_path, duration, w, h, verify_items, planned_black, native)
+    validation = _validate(d, out_path, duration, w, h, verify_items, planned_black, ledger, report, bool(sound))
     emit(event="progress", stage="done", progress=1.0)
     shot_count = sum(1 for s in segments if s[0] == "shot")
-    return {"path": out_path, "guardian": report, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
+    return {"path": out_path, "guardian": report, "validation": validation, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
             "duration": duration, "shots": shot_count, "rendered": rendered, "draft": rendered < shot_count, "loudness": loud,
             **({"native_sound": sound["with_sound"], "native_silent": sound["silent"]} if sound and native else {}),
             **({"shot_sound": sound["with_sound"], "sound_layers": sound["layers"]} if sound and not native else {}),
@@ -460,7 +464,8 @@ def _guard(d: str, out_path: str, duration: float, w: int, h: int, items: list[d
         findings = [f for f in before["findings"] if f["level"] != "error"] + rep["findings"]
         out = {"level": guardian.worst(findings), "counts": {lv: sum(1 for f in findings if f["level"] == lv) for lv in ("error", "warn", "info")},
                "unused_s": before["summary"].get("unused_s", 0), "frozen_s": before["summary"].get("frozen_s", 0), "unused_shots": before["summary"].get("unused_shots", 0),
-               "checked_shots": rep["checked_shots"], "wrong_shots": rep["wrong_shots"], "findings": findings}
+               "checked_shots": rep["checked_shots"], "wrong_shots": rep["wrong_shots"], "findings": findings,
+               "frames": rep["frames"], "expected_frames": rep["expected_frames"]}
         base = os.path.splitext(out_path)[0]
         with open(base + ".report.json", "w", encoding="utf-8") as f:
             json.dump({"film": os.path.basename(out_path), "made": time.strftime("%Y-%m-%d %H:%M:%S"), **out, "frames": rep["frames"], "expected_frames": rep["expected_frames"],
@@ -470,6 +475,15 @@ def _guard(d: str, out_path: str, duration: float, w: int, h: int, items: list[d
     except Exception as e:                                       # noqa: BLE001
         return {"level": "warn", "counts": {"error": 0, "warn": 1, "info": 0}, "findings": [{"level": "warn", "code": "check_failed", "shot": None,
                 "message": f"The film was made, but it could not be checked: {type(e).__name__}: {e}"}]}
+
+
+def _validate(d: str, out_path: str, duration: float, w: int, h: int, items: list[dict], planned_black: list, ledger: list[dict], guard: dict, shot_sound: bool) -> dict:
+    """The export validator's eight checks on the finished film (export_validate.py). Written beside the film as export_report.json; a failure of the check itself never fails the export."""
+    try:
+        from . import export_validate
+        return export_validate.validate(d, out_path, duration, FPS, items, planned_black, ledger, guard, shot_sound)
+    except Exception as e:                                       # noqa: BLE001
+        return {"status": "warn", "checks": [], "summary": f"The film was made, but the export validator could not run: {type(e).__name__}: {e}"}
 
 
 def measure_loudness(path: str) -> dict | None:

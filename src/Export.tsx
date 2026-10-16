@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { api, errorText, fmtTime, type EditorPackage, type ExportResult, type GuardCheck, type GuardFinding } from "./api";
+import { api, errorText, fmtTime, type EditorPackage, type ExportResult, type GuardCheck, type GuardFinding, type ValidationReport } from "./api";
 import { EXPORT_PRESETS, parseSize, presetForAspect } from "./exportPresets";
 import { TakeWindowPanel } from "./TakeWindow";
 import { PacingPanel } from "./Pacing";
@@ -94,7 +94,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
             {windowOpen && <TakeWindowPanel dir={dir} rows={check.rows} onChanged={refreshCheck} />}
             {summary.not_approved > 0 && <div className="dim">{summary.not_approved} shot{summary.not_approved === 1 ? " uses" : "s use"} the newest take because none was approved.</div>}
           </div>)}
-        {!result && !progress && <PacingPanel dir={dir} />}
+        {!result && !progress && <PacingPanel dir={dir} onChanged={refreshCheck} />}
         <div className="preset-grid" role="radiogroup" aria-label="Format">
           {PRESETS.map((p) => (
             <button key={p.id} role="radio" aria-checked={preset === p.id} className={`preset ${preset === p.id ? "on" : ""}`}
@@ -127,7 +127,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
           <div className="export-done">
             <div className="status-ok"><I.Check size={16} /> Exported {result.draft ? "draft " : ""}— {result.width}×{result.height}, {result.fps} fps, {fmtTime(result.duration)}</div>
             <div className="dim" style={{ wordBreak: "break-all", marginTop: 6 }}>{result.path}</div>
-            {result.guardian && <GuardResult g={result.guardian} />}
+            {result.validation ? <ValidationResult v={result.validation} /> : result.guardian && <GuardResult g={result.guardian} />}
             {result.loudness && <div className="dim" title="Integrated loudness of the whole film in LUFS, its loudness range in LU, and its highest peak">
               Loudness {result.loudness.lufs} LUFS{result.loudness.true_peak_db != null ? `, peak ${result.loudness.true_peak_db} dB` : ""}.
               {result.loudness.lufs > -11 ? " Louder than most streaming sites play (about -14 LUFS), so they will turn it down." : result.loudness.lufs < -20 ? " Quiet next to most films (streaming sites play at about -14 LUFS)." : " Close to what streaming sites play (about -14 LUFS)."}</div>}
@@ -158,6 +158,27 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
           <button className="btn primary" onClick={run} disabled={!!progress || (preset === CUSTOM && !size) || (blocked.length > 0 && !goAnyway)}>{progress ? "Exporting…" : result ? "Export again" : "Export video"}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+const MARK = { pass: "✓", warn: "!", fail: "✕", skip: "–" } as const;
+/** The export validator's eight checks: one sentence when all is well, the checks that need a look first, every check's detail behind a click. */
+export function ValidationResult({ v }: { v: ValidationReport }) {
+  const [open, setOpen] = useState(false);
+  const order = { fail: 0, warn: 1, skip: 2, pass: 3 } as const;
+  const checks = [...v.checks].sort((a, b) => order[a.status] - order[b.status]);
+  const bad = v.status !== "pass";
+  return (
+    <div className={`guard ${v.status === "fail" ? "error" : bad ? "warn" : ""}`} role={v.status === "fail" ? "alert" : undefined}>
+      <b>{v.status === "fail" ? "The finished film does not match the plan." : bad ? "The film is made; a few things to look at." : "Checked: the film matches the plan."}</b>
+      <div className="dim">{v.summary}{v.lost_s ? ` ${Math.round(v.lost_s)} s of generated footage is left out.` : ""}</div>
+      <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Hide the checks" : "Show the checks"}</button>
+      {open && <ul className="val-checks">{checks.map((c) => (
+        <li key={c.id} className={`val-${c.status}`}><span aria-label={c.status}>{MARK[c.status]}</span> <b>{c.title}.</b> {c.summary}
+          {c.status !== "pass" && c.details.length > 0 && <div className="dim">{c.details.slice(0, 6).map((d) => String(d.shot ?? "")).filter(Boolean).join(", ")}{c.details.length > 6 ? ` and ${c.details.length - 6} more` : ""}</div>}
+        </li>))}</ul>}
+      {v.report && <div className="dim" style={{ wordBreak: "break-all" }}>Report: {v.report}</div>}
     </div>
   );
 }

@@ -24,7 +24,8 @@ def test_every_tool_is_described_and_tiered():
     for name, t in agentapi.TOOLS.items():
         assert t["tier"] in agentapi.TIERS and t["description"].startswith(f"[{t['tier']}]"), name
         assert t["inputSchema"]["type"] == "object" and t["inputSchema"]["additionalProperties"] is False
-    assert not [n for n in agentapi.TOOLS if any(w in n for w in ("delete", "trash", "remove", "render", "spend", "queue"))]       # nothing that deletes or spends is offered
+    assert not [n for n in agentapi.TOOLS if any(w in n for w in ("delete", "trash", "remove", "queue"))]       # nothing that deletes is offered
+    assert {n for n, t in agentapi.TOOLS.items() if "render" in n and t["tier"] != "read"} == {"render_shots"} and agentapi.TOOLS["render_shots"]["tier"] == "spend"       # the one thing that spends is a request the filmmaker must answer
 
 
 def test_reading_changes_nothing(tmp_path):
@@ -155,6 +156,7 @@ def test_export_through_the_agent_returns_the_guardians_findings(tmp_path):
     d = _project(tmp_path)
     r = agentapi.call(d, "export_film", {"format": "youtube"}, who="agent:test")
     assert os.path.exists(r["path"]) and r["guardian_level"] == "warn" and any("never shown" in p for p in r["problems"])
+    assert r["validation"]["status"] in ("pass", "warn", "fail") and set(r["validation"]["checks"]) == {"duration", "ledger", "lost", "picture", "black", "frozen", "media", "sync"}
 
 
 def _mcp(d, *msgs, mode="propose"):

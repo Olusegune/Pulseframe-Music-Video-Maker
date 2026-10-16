@@ -89,6 +89,33 @@ def plan(slot_s: float, take_s: float, fit=None) -> dict:
             "unused_s": round(in_s + max(0.0, avail - need), 3), "frozen_s": round(max(0.0, slot - avail / speed), 3)}
 
 
+# Shots whose action resolves at the END of the take (someone leaves, vanishes, embraces, a reveal lands, a door closes): the default window for them is the end of the take,
+# so the payoff is never the part that is cut away. Everything else starts at the beginning, as every project did before 1.38.
+RESOLVES_AT_END = re.compile(
+    r"\b(walks? (away|out|off)|walking (away|out|off)|walked (away|out|off)|disappear(s|ed|ing)?|vanish(es|ed|ing)?|dissolv(es|ed|ing)|fad(es|ed|ing) (away|out)|"
+    r"hugs?|hugg(ed|ing)|embrac(es|ed|ing)|turns? away|steps? (out|through)|(door|lid) (closes|shuts|falls shut)|collaps(es|ed|ing)|leaves? (the|him|her|them|behind|frame|through))\b", re.I)
+
+
+def auto_fit(shot: dict | None, project: dict | None = None) -> dict | None:
+    """The default take window for a shot nobody has chosen one for: the end of the take when the shot's action resolves at the end, else None (start of the take).
+    A project can opt out with {"take_default": "start"} in project.json."""
+    if not shot or (project or {}).get("take_default") == "start":
+        return None
+    from .pacing import TRANSFORM       # the same words the Director's review calls a payoff
+    beats = [str(b) for b in (shot.get("beats") or []) if b]
+    text = beats[-1] if beats else " ".join([str(shot.get("visual_prompt") or ""), str(shot.get("description") or "")])    # the last beat is where a shot's action resolves
+    return {"mode": "tail"} if RESOLVES_AT_END.search(text) or TRANSFORM.search(text) else None
+
+
+def effective_fit(saved, shot: dict | None = None, project: dict | None = None) -> tuple[dict | None, str | None]:
+    """(the window the film uses, who decided it): "chosen" (saved on the shot), "auto_end" (the default above) or None (start of the take, nobody decided)."""
+    f = clean(saved)
+    if f:
+        return f, "chosen"
+    a = auto_fit(shot, project)
+    return (a, "auto_end") if a else (None, None)
+
+
 def _probe_seconds(path: str) -> float:
     from .export import ffmpeg
     err = subprocess.run([ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True, creationflags=NO_WINDOW).stderr
@@ -171,6 +198,7 @@ def analyze(d: str, fps: int = FPS) -> dict:
     doc = _read(os.path.join(d, f"{plan_name}.json"), {"scenes": []}) or {"scenes": []}
     jobs = (_read(os.path.join(d, "jobs.json"), {"jobs": []}) or {"jobs": []}).get("jobs", [])
     state = shot_state(d)
+    project = _read(os.path.join(d, "project.json"), {}) or {}
     rows = []
     shots = sorted(((sh, sc) for sc in doc.get("scenes", []) for sh in sc.get("shots", [])), key=lambda x: x[0]["start"])
     wanted = []
@@ -185,7 +213,7 @@ def analyze(d: str, fps: int = FPS) -> dict:
         take = chosen_take(d, sid, plan_name, jobs, state)
         st = state.get(sid, {})
         row = {"shot": sid, "scene": sc.get("heading"), "start": sh["start"], "end": sh["end"], "slot_s": round(slot, 3), "take": None,
-               "approved": bool(take and st.get("approved") == take["id"]), "locked": bool(st.get("locked")), "fit": clean(st.get("fit")), "plan": None, "leftover_s": 0.0, "flags": []}
+               "approved": bool(take and st.get("approved") == take["id"]), "locked": bool(st.get("locked")), "fit": clean(st.get("fit")), "plan": None, "leftover_s": 0.0, "flags": [], "decision": None}
         if take:
             path = inside(d, take["output"]) or os.path.join(d, "no-such-take")        # a take that is not inside the project is treated as unreadable, never opened
             image = take.get("media_kind") == "image"
@@ -198,10 +226,11 @@ def analyze(d: str, fps: int = FPS) -> dict:
             elif secs <= 0:
                 row["flags"].append("unreadable")
             else:
-                row["plan"] = plan(slot, secs, st.get("fit"))
+                eff, row["decision"] = effective_fit(st.get("fit"), sh, project)
+                row["plan"] = plan(slot, secs, eff)
                 # footage you chose to skip (a start you picked, or the end) is not "left over"; only what no choice covers is
                 pl = row["plan"]
-                row["leftover_s"] = pl["unused_s"] if not row["fit"] else round(max(0.0, pl["unused_s"] - pl["in_s"]), 3) if row["fit"]["mode"] == "speed" else 0.0
+                row["leftover_s"] = pl["unused_s"] if not eff else round(max(0.0, pl["unused_s"] - pl["in_s"]), 3) if eff["mode"] == "speed" else 0.0
                 if row["leftover_s"] > TOLERANCE_S:
                     row["flags"].append("unused")
                 if row["plan"]["frozen_s"] > TOLERANCE_S:

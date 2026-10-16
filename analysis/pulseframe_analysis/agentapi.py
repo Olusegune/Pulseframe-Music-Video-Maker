@@ -5,8 +5,9 @@ same project through the same engine functions, so there is one set of behaviour
 
 Rules that are built in, not left to the agent's good behaviour:
   * One project. The agent is given one project folder when it starts and cannot name a path, so it cannot reach anything else.
-  * Risk tiers. `read`: looks, changes nothing. `local`: free and harmless (making a film file, undoing its own changes). `write`: changes the project's settings. Anything that
-    spends money or deletes work is not offered at all in this version.
+  * Risk tiers. `read`: looks, changes nothing. `local`: free and harmless (making a film file, undoing its own changes). `write`: changes the project's settings. `spend`: would cost
+    money (a render): it is ALWAYS only a proposal that shows its price, in every mode and over every transport, and only the filmmaker's Apply in the app can queue it. Nothing that
+    deletes work is offered.
   * Proposals. By default (mode "propose") a `write` tool does not change anything: it files a proposal (what, why, and what the settings were when it was thought of) for the
     filmmaker to apply or reject. In mode "apply" it changes the project at once, as one undoable step marked as the agent's.
   * No surprises. A proposal made against settings that have since changed is marked stale and not applied. A person's undo history is never undone along with the agent's:
@@ -14,6 +15,7 @@ Rules that are built in, not left to the agent's good behaviour:
   * Everything is written down: agent/log.jsonl records each call, and agent/proposals.json each proposal.
 
   python -m pulseframe_analysis.agentapi serve <project> [--mode propose|apply] [--actor agent:name]    MCP server on stdin/stdout
+  python -m pulseframe_analysis.agentapi serve-http <project> [--port N] [--allow-host NAME]            MCP server on this computer only (127.0.0.1), with a bearer token; propose mode only
   python -m pulseframe_analysis.agentapi tools                                                          the tools, as JSON
   python -m pulseframe_analysis.agentapi call <project> <tool> [--data JSON] [--mode ...] [--actor ...] one call
   python -m pulseframe_analysis.agentapi proposals|apply|reject <project> [id]                          the filmmaker's side
@@ -23,16 +25,20 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
 import sys
+import threading
 import time
 import uuid
 
 from .projectlock import locked
 
-PROTOCOL = "2024-11-05"
+PROTOCOL = "2025-06-18"
+PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")     # the versions this server speaks; a client is answered with its own if it is one of these, else the newest
 MAX_ARGS_BYTES = 50_000
 MAX_SHOTS = 200
 MAX_PENDING = 200
@@ -41,7 +47,12 @@ EXPORTS_PER_HOUR = 6               # films an agent may ask for in an hour (each
 LOG_MAX = 2_000_000
 SHOT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.\-]{0,31}")
 ACTOR = re.compile(r"[A-Za-z0-9_.\-: ]{1,40}")
-TIERS = ("read", "local", "write")
+TIERS = ("read", "local", "write", "spend")
+SPEND_CAP_USD = 25.0               # a render proposal dearer than this is refused outright
+MAX_RENDER_SHOTS = 12
+MAX_PENDING_SPEND = 3
+PROVIDERS = ["fal", "kie", "google", "comfyui"]
+HTTP_EXCLUDED = ("export_film",)   # over HTTP: a film takes minutes and a lot of disk, and a web client's request would time out
 
 TOOLS: dict[str, dict] = {}
 
@@ -263,8 +274,50 @@ def _export(d: str, a: dict) -> dict:
     except SystemExit as e:
         raise ToolError(str(e))
     g = r.get("guardian") or {}
+    v = r.get("validation") or {}
     return {"path": r["path"], "width": r["width"], "height": r["height"], "seconds": r["duration"], "draft": r["draft"], "guardian_level": g.get("level"),
-            "problems": [f["message"] for f in g.get("findings", []) if f["level"] in ("warn", "error")][:20], "report": g.get("report")}
+            "problems": [f["message"] for f in g.get("findings", []) if f["level"] in ("warn", "error")][:20], "report": g.get("report"),
+            "validation": {"status": v.get("status"), "summary": v.get("summary"), "lost_s": v.get("lost_s"), "shots_losing_footage_without_a_decision": v.get("undecided_shots", [])[:40],
+                           "checks": {c["id"]: c["status"] for c in v.get("checks", [])}, "report": v.get("report")}}
+
+
+def _price(d: str, a: dict) -> dict:
+    """What a render of these shots would cost, from the engine's own price sheet (nothing is sent to a provider for it). An agent has no provider keys (they stay in the app), and some prices
+    need one to look up: then `usd` is None and the filmmaker's app works the price out and shows it before Render can be pressed."""
+    from . import render
+    try:
+        e = render.estimate(d, a["shots"], a["provider"], a.get("model") or None, a.get("kind", "video"))
+    except SystemExit as ex:
+        raise ToolError(str(ex))
+    except Exception:                                            # noqa: BLE001  not knowing the price here is fine: the filmmaker sees it, worked out in the app, before anything is spent
+        e = {}
+    usd = e.get("usd")
+    known = isinstance(usd, (int, float)) and not isinstance(usd, bool) and usd == usd
+    if known and usd > SPEND_CAP_USD:
+        raise ToolError(f"That would cost about {usd:.2f} USD, over the {SPEND_CAP_USD:.0f} USD an agent may propose at once. Propose fewer shots.")
+    return {"usd": round(float(usd), 2) if known else None, "shots": len(a["shots"]), "provider": a["provider"], "model": e.get("model") or a.get("model"),
+            **({} if known else {"note": "The price is worked out in PULSEFRAME when the filmmaker looks at this request."})}
+
+
+_RENDER_PROPS = {"shots": {"type": "array", "items": SHOT, "maxItems": MAX_RENDER_SHOTS, "description": f"The shots to render (at most {MAX_RENDER_SHOTS})."},
+                 "provider": {"type": "string", "enum": PROVIDERS}, "model": {"type": "string", "maxLength": 120, "description": "A model name; leave out for the provider's default."},
+                 "kind": {"type": "string", "enum": ["video", "image"], "description": "video (the shot) or image (its keyframe). Default video."}}
+
+
+@tool("estimate_render", "What rendering these shots would cost, from PULSEFRAME's price sheet. Nothing is sent to a provider and nothing is spent.", _RENDER_PROPS, ["shots", "provider"])
+def _estimate_render(d: str, a: dict) -> dict:
+    _known(d, a["shots"])
+    return _price(d, a)
+
+
+@tool("render_shots", "Ask for these shots to be rendered. This only FILES A REQUEST that shows its price: nothing is rendered or spent until the filmmaker presses Apply in PULSEFRAME, "
+      "in any mode. Give a reason.", {**_RENDER_PROPS, "reason": {"type": "string", "maxLength": 400}}, ["shots", "provider", "reason"], tier="spend")
+def _render_shots(d: str, a: dict) -> dict:
+    """Runs only when the filmmaker applies the proposal: the jobs are queued (the app then starts the renderer); the engine's own budget and routing guard still refuses a batch that won't fit."""
+    from . import render
+    _known(d, a["shots"])
+    jobs = render.enqueue(d, a["shots"], a["provider"], a.get("model") or None, {}, None, a.get("kind", "video"))
+    return {"queued": len(jobs), "shots": a["shots"], "provider": a["provider"]}
 
 
 @tool("undo_my_changes", "Undo the changes this agent made, newest first, stopping at the first change anyone else made.", tier="local")
@@ -365,7 +418,7 @@ def call(d: str, name: str, args: dict | None, mode: str = "propose", who: str =
     t = TOOLS[name]
     _check(args, t["inputSchema"])
     _current_actor = who
-    if t["tier"] == "write" and mode == "propose":
+    if t["tier"] == "spend" or (t["tier"] == "write" and mode == "propose"):
         out = _propose(d, name, args, who)
         _log(d, who, name, args, f"proposed {out['proposal']}")
         return out
@@ -389,10 +442,19 @@ def _propose(d: str, name: str, args: dict, who: str) -> dict:
         if len([p for p in pend if p["status"] == "pending"]) >= MAX_PENDING:
             raise ToolError("There are too many proposals waiting. Ask the filmmaker to review them first.")
         ids = _known(d, _involved(args)) if _involved(args) else []
+        extra = {}
+        if TOOLS[name]["tier"] == "spend":
+            if len([x for x in pend if x["status"] == "pending" and TOOLS.get(x["tool"], {}).get("tier") == "spend"]) >= MAX_PENDING_SPEND:
+                raise ToolError("Renders are already waiting for the filmmaker's answer. Wait for it before asking for more.")
+            extra = {"cost": _price(d, args)}
         p = {"id": uuid.uuid4().hex[:10], "tool": name, "args": args, "reason": str(args.get("reason", ""))[:400], "actor": who, "created": int(time.time()),
-             "status": "pending", "base": _revision(d, ids), "shots": ids}
+             "status": "pending", "base": _revision(d, ids), "shots": ids, **extra}
         _write(_ppath(d), (pend + [p])[-500:])
-    return {"proposal": p["id"], "status": "pending", "message": "Not applied. The filmmaker must apply this proposal (PULSEFRAME > Agent suggestions, or the apply command)."}
+    msg = "Not applied. The filmmaker must apply this proposal (PULSEFRAME > Agent suggestions, or the apply command)."
+    if extra:
+        usd = extra["cost"].get("usd")
+        msg = (f"Nothing was rendered and nothing was spent. It would cost about {usd} USD; " if usd is not None else "Nothing was rendered and nothing was spent. The price is worked out in PULSEFRAME; ") + "only the filmmaker's Apply in PULSEFRAME can start it."
+    return {"proposal": p["id"], "status": "pending", "message": msg, **({"cost": extra["cost"]} if extra else {})}
 
 
 def apply_proposal(d: str, pid: str) -> dict:
@@ -434,12 +496,15 @@ def reject_proposal(d: str, pid: str) -> dict:
 
 # ---------------------------------------------------------------- MCP over stdin/stdout
 
-def tools_list() -> list[dict]:
-    return [{"name": t["name"], "description": t["description"], "inputSchema": t["inputSchema"]} for t in TOOLS.values()]
+def tools_list(exclude: tuple = ()) -> list[dict]:
+    """The tools, with the hints a client uses to decide how much to ask before calling one (read tools only look; no tool deletes)."""
+    return [{"name": t["name"], "description": t["description"], "inputSchema": t["inputSchema"],
+             "annotations": {"readOnlyHint": t["tier"] == "read", "destructiveHint": False, "idempotentHint": t["tier"] in ("read", "write"), "openWorldHint": False}}
+            for t in TOOLS.values() if t["name"] not in exclude]
 
 
-def handle(d: str, msg: dict, mode: str, who: str) -> dict | None:
-    """One MCP message in, the reply out (None for a notification)."""
+def handle(d: str, msg: dict, mode: str, who: str, exclude: tuple = (), quiet: bool = False) -> dict | None:
+    """One MCP message in, the reply out (None for a notification). `exclude`: tools not offered on this transport. `quiet`: a failure says only what kind it was (no paths or details)."""
     mid, method = msg.get("id"), msg.get("method")
     ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}
     err = lambda code, text: {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": text}}
@@ -447,28 +512,36 @@ def handle(d: str, msg: dict, mode: str, who: str) -> dict | None:
         return None
     if method == "initialize":
         want = (msg.get("params") or {}).get("protocolVersion")
-        return ok({"protocolVersion": want if isinstance(want, str) and want else PROTOCOL, "capabilities": {"tools": {}},
+        return ok({"protocolVersion": want if want in PROTOCOLS else PROTOCOL, "capabilities": {"tools": {}},
                    "serverInfo": {"name": "pulseframe", "version": "1"},
                    "instructions": f"You are working on one PULSEFRAME music-video project as '{who}'. Mode: {mode}. "
                                    + ("Changes are filed as proposals for the filmmaker to apply." if mode == "propose" else "Changes apply at once and are one undoable step each.")})
     if method == "ping":
         return ok({})
     if method == "tools/list":
-        return ok({"tools": tools_list()})
+        return ok({"tools": tools_list(exclude)})
     if method == "tools/call":
         p = msg.get("params") or {}
         try:
+            if p.get("name") in exclude:
+                raise ToolError("That tool is not offered over this connection.")
             res = call(d, p.get("name", ""), p.get("arguments"), mode, who)
             return ok({"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "isError": False})
         except ToolError as e:
             return ok({"content": [{"type": "text", "text": str(e)}], "isError": True})
         except Exception as e:                                       # noqa: BLE001  a tool's own failure is reported to the agent, never raised through the protocol
             _log(d, who, str(p.get("name")), {}, f"error: {type(e).__name__}")
-            return ok({"content": [{"type": "text", "text": f"The tool failed: {type(e).__name__}: {e}"}], "isError": True})
+            return ok({"content": [{"type": "text", "text": f"The tool failed: {type(e).__name__}" + ("" if quiet else f": {e}")}], "isError": True})
     return err(-32601, f"Method not found: {method}")
 
 
 def serve(d: str, mode: str, who: str, stdin=None, stdout=None) -> int:
+    if stdin is None and stdout is None:
+        for stream in (sys.stdin, sys.stdout):                  # MCP is UTF-8; a Windows console's own code page would mangle or refuse a name with a character outside it
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (AttributeError, ValueError):
+                pass
     stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
     for line in stdin:
         line = line.strip()
@@ -482,7 +555,7 @@ def serve(d: str, mode: str, who: str, stdin=None, stdout=None) -> int:
             msg = json.loads(line)
             if not isinstance(msg, dict):
                 raise ValueError
-        except ValueError:
+        except (ValueError, RecursionError):
             stdout.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}) + "\n")
             stdout.flush()
             continue
@@ -493,14 +566,134 @@ def serve(d: str, mode: str, who: str, stdin=None, stdout=None) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- MCP over HTTP, on this computer only
+
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+FAIL_LIMIT, FAIL_WINDOW_S, LOCKOUT_S = 10, 60, 60
+
+
+class _Guard:
+    """Who may call: one bearer token (256 random bits, compared in constant time), and a short lock-out after repeated wrong ones."""
+
+    def __init__(self, token: str):
+        self.token = token
+        self.fails: list[float] = []
+        self.locked_until = 0.0
+        self.lock = threading.Lock()
+
+    def check(self, header: str | None) -> str:
+        """"ok", "no" (wrong or missing) or "locked"."""
+        now = time.time()
+        with self.lock:
+            if now < self.locked_until:
+                return "locked"
+            good = bool(header) and header.startswith("Bearer ") and hmac.compare_digest(header[7:].strip().encode(), self.token.encode())
+            if good:
+                return "ok"
+            self.fails = [t for t in self.fails if now - t < FAIL_WINDOW_S] + [now]
+            if len(self.fails) >= FAIL_LIMIT:
+                self.locked_until, self.fails = now + LOCKOUT_S, []
+            return "no"
+
+
+def _host_name(value: str) -> str:
+    v = (value or "").strip().lower()
+    if v.startswith("["):
+        return v[1:].split("]")[0]
+    return v.rsplit(":", 1)[0] if v.count(":") == 1 else v
+
+
+def make_http_server(d: str, who: str = "agent:web", port: int = 0, token: str | None = None, allow_hosts: tuple = ()):
+    """The MCP server over HTTP: POST /mcp, JSON in and out, bound to 127.0.0.1 only and in propose mode only. Returns (server, token).
+    A web client reaches it only if the filmmaker makes it reachable (a tunnel), and then needs the token; `allow_hosts` names the tunnel's host so its requests are accepted."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    guard = _Guard(token or secrets.token_urlsafe(32))
+    hosts = set(LOCAL_HOSTS) | {h.lower() for h in allow_hosts}
+    run_lock = threading.Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "pulseframe"
+        sys_version = ""
+        timeout = 15
+
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code: int, body: dict | None = None, extra: dict | None = None):
+            data = json.dumps(body).encode("utf-8") if body is not None else b""
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            if data:
+                self.wfile.write(data)
+
+        def _gate(self) -> bool:
+            """The checks every request passes, in this order. False when the request was answered."""
+            if _host_name(self.headers.get("Host", "")) not in hosts:        # a web page cannot reach this by rebinding a name to 127.0.0.1
+                self._send(403, {"error": "forbidden"})
+                return False
+            if self.headers.get("Origin"):                                   # browsers add an Origin; an agent program does not. No web page may call this
+                self._send(403, {"error": "forbidden"})
+                return False
+            if self.path.split("?")[0] != "/mcp":
+                self._send(404, {"error": "not found"})
+                return False
+            verdict = guard.check(self.headers.get("Authorization"))
+            if verdict != "ok":
+                _log(d, who, "http", {}, "refused: wrong or missing token" if verdict == "no" else "refused: locked after repeated wrong tokens")
+                self._send(429 if verdict == "locked" else 401, {"error": "locked" if verdict == "locked" else "unauthorized"},
+                           {"WWW-Authenticate": "Bearer"} if verdict == "no" else {"Retry-After": str(LOCKOUT_S)})
+                return False
+            return True
+
+        def do_GET(self):
+            if self._gate():
+                self._send(405, {"error": "use POST"}, {"Allow": "POST"})
+
+        do_PUT = do_DELETE = do_PATCH = do_GET
+
+        def do_POST(self):
+            if not self._gate():
+                return
+            if not (self.headers.get("Content-Type", "").lower().startswith("application/json")):
+                return self._send(415, {"error": "send application/json"})
+            try:
+                n = int(self.headers.get("Content-Length", ""))
+            except ValueError:
+                return self._send(411, {"error": "length required"})
+            if n < 0 or n > MAX_LINE:
+                return self._send(413, {"error": "too large"})
+            try:
+                msg = json.loads(self.rfile.read(n).decode("utf-8"))
+            except (ValueError, OSError, RecursionError):                    # (a body nested a million deep is a parse error, not a crash)
+                return self._send(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
+            if not isinstance(msg, dict):
+                return self._send(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Send one request at a time."}})
+            with run_lock:                                                   # one request at a time: the project is changed by one hand at a time
+                reply = handle(d, msg, "propose", who, exclude=HTTP_EXCLUDED, quiet=True)
+            if reply is None:
+                return self._send(202)
+            self._send(200, reply)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    srv.daemon_threads = True
+    return srv, guard.token
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-agent")
-    ap.add_argument("action", choices=["serve", "tools", "call", "proposals", "apply", "reject"])
+    ap.add_argument("action", choices=["serve", "serve-http", "tools", "call", "proposals", "apply", "reject"])
     ap.add_argument("project", nargs="?")
     ap.add_argument("name", nargs="?", help="a tool (call) or a proposal id (apply, reject)")
     ap.add_argument("--data", default="{}")
     ap.add_argument("--mode", choices=["propose", "apply"], default="propose")
     ap.add_argument("--actor", default="agent")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--allow-host", action="append", default=[], help="the host name a tunnel gives this server (serve-http)")
     a = ap.parse_args(argv)
     try:
         if a.action == "tools":
@@ -511,6 +704,19 @@ def main(argv: list[str]) -> int:
         d = os.path.abspath(a.project)
         if a.action == "serve":
             return serve(d, a.mode, a.actor)
+        if a.action == "serve-http":
+            if a.mode != "propose":
+                raise ToolError("Over HTTP an agent can only make proposals.")
+            if not ACTOR.fullmatch(a.actor):
+                raise ToolError("The agent's name must be plain text of at most 40 characters.")
+            srv, token = make_http_server(d, a.actor if a.actor != "agent" else "agent:web", a.port, None, tuple(a.allow_host))
+            print(json.dumps({"event": "listening", "url": f"http://127.0.0.1:{srv.server_address[1]}/mcp", "token": token,
+                              "note": "Send the token as 'Authorization: Bearer <token>'. It is shown only now. Ctrl+C stops the server."}), file=sys.stderr, flush=True)
+            try:
+                srv.serve_forever()
+            except KeyboardInterrupt:
+                pass
+            return 0
         if a.action == "call":
             data = json.loads(a.data)
             res = call(d, a.name or "", data, a.mode, a.actor)

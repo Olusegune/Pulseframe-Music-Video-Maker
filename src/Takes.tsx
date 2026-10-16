@@ -8,6 +8,13 @@ const isVideo = (p: string) => /\.(mp4|mov|webm|m4v)$/i.test(p);
 const modelName = (j: Job) => j.model.split("/").slice(-1)[0];
 const when = (t: number) => new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
+/** A take's small picture plays, muted, while the pointer (or the keyboard focus) is on its button, like the flagged takes in Review, and goes back to its still when it leaves. */
+export function hoverPlay(button: HTMLElement, on: boolean) {
+  const el = button.querySelector("video");
+  if (!el) return;
+  if (on) { el.currentTime = 0; el.play().catch(() => {}); } else { el.pause(); el.currentTime = 0.3; }
+}
+
 /**
  * Every finished take of a shot, side by side: play any of them and choose the one that goes in the video (and so the timeline).
  * Like the versions strip on the Keyframe tab, but for video.
@@ -44,9 +51,9 @@ export function Takes({ dir, shotId, takes, approved, onUse, onLipSync }: { dir:
       {ordered.length > 1 && (
         <div className="tk-strip" role="listbox" aria-label="Takes">
           {ordered.map((j, i) => (
-            <button key={j.id} role="option" aria-selected={j.id === shown.id} className={`tk-thumb ${j.id === shown.id ? "sel" : ""}`} onClick={() => setSel(j.id)}
+            <button key={j.id} role="option" aria-selected={j.id === shown.id} className={`tk-thumb ${j.id === shown.id ? "sel" : ""}`} onClick={() => setSel(j.id)} onMouseEnter={(e) => hoverPlay(e.currentTarget, true)} onMouseLeave={(e) => hoverPlay(e.currentTarget, false)} onFocus={(e) => hoverPlay(e.currentTarget, true)} onBlur={(e) => hoverPlay(e.currentTarget, false)}
                     title={`${modelName(j)} · take ${ordered.length - i}${j.id === approved ? " (in the video)" : ""}`}>
-              {j.output && isVideo(j.output) ? <video src={`${src(j)}#t=0.3`} muted preload="metadata" playsInline /> : <img src={src(j)} alt="" />}
+              {j.output && isVideo(j.output) ? <video src={`${src(j)}#t=0.3`} muted loop preload="metadata" playsInline /> : <img src={src(j)} alt="" />}
               <span className="tk-n">{ordered.length - i}</span>
               {j.id === approved && <i className="tk-dot" />}
             </button>))}

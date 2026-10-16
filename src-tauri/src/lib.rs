@@ -1695,15 +1695,49 @@ async fn agent(app: AppHandle, dir: String, action: String, id: Option<String>) 
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
-    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.agentapi".into(), action.clone(), d];
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.agentapi".into(), action.clone(), d.clone()];
+    let mut wanted = String::new();
     if action != "proposals" {
         let id = id.unwrap_or_default();
         if id.is_empty() || id.len() > 24 || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
             return Err("That is not a suggestion.".into());
         }
+        wanted = id.clone();
         args.push(id);
     }
-    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "agent", &args, &[])).await.map_err(err)?
+    tauri::async_runtime::spawn_blocking(move || {
+        if action == "apply" {
+            // A request to render spends money, so before it is applied the provider's key must be there (the same check as pressing Render yourself).
+            let listed = run_engine_result(&app, "agent", &["-m".into(), "pulseframe_analysis.agentapi".into(), "proposals".into(), d.clone()], &[])?;
+            let p = listed["proposals"].as_array().and_then(|l| l.iter().find(|p| p["id"] == wanted.as_str())).cloned();
+            if let Some(p) = p.filter(|p| p["tool"] == "render_shots") {
+                let provider = p["args"]["provider"].as_str().unwrap_or("").to_string();
+                let key_ok = provider == "comfyui" || keyring::Entry::new(KEY_SERVICE, &provider).and_then(|e| e.get_password()).is_ok();
+                if !key_ok {
+                    return Err(format!("Add your {provider} key in Settings first; nothing was queued."));
+                }
+            }
+        }
+        let res = run_engine_result(&app, "agent", &args, &[])?;
+        if res["result"]["queued"].as_u64().unwrap_or(0) > 0 {
+            ensure_renderer(app.clone(), d);       // the filmmaker said yes to the price: start the renderer, as Render does
+        }
+        Ok(res)
+    }).await.map_err(err)?
+}
+
+/// What a person needs to connect an AI program to this project: the engine's Python, the project's folder, and ready-made settings. Nothing is changed.
+#[tauri::command]
+fn agent_connect(dir: String) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let py = engine_python().to_string_lossy().to_string();
+    let code = engine_dir().to_string_lossy().to_string();
+    let server = json!({ "command": py, "args": ["-m", "pulseframe_analysis.agentapi", "serve", d, "--actor", "agent:claude"], "env": { "PYTHONPATH": code } });
+    Ok(json!({
+        "python": py, "engine": code, "project": d, "ready": !py.is_empty() && Path::new(&py).exists(),
+        "desktop_config": serde_json::to_string_pretty(&json!({ "mcpServers": { "pulseframe": server.clone() } })).map_err(err)?,
+        "http_command": format!("\"{}\" -m pulseframe_analysis.agentapi serve-http \"{}\" --port 8765", py, d),
+    }))
 }
 
 /// Pacing (pulseframe_analysis.pacing): what each shot's story needs against the time it has. report | focus. Free and local; focusing writes the person's own words for the
@@ -2384,7 +2418,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, pacing, versions, directors_review, sound_lanes, cast_board
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, pacing, versions, directors_review, sound_lanes, cast_board
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

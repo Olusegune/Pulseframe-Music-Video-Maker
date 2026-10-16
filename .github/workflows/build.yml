@@ -110,6 +110,9 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
+      - name: Export validator regression (real ffmpeg: a take longer than its shot must not lose its ending unseen)
+        working-directory: analysis
+        run: python -m pytest -q tests/test_export_validate.py -p no:cacheprovider
       - name: Security scans (code and packages)
         working-directory: analysis
         shell: bash

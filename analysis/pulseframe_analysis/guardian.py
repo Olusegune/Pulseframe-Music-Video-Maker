@@ -178,11 +178,11 @@ def verify(d: str, film: str, duration: float, fps: int, w: int, h: int, shots: 
     allowed = planned_black or []
     for a, b in black:
         if not any(a >= x - 0.5 and b <= y + 0.5 for x, y in allowed):
-            findings.append(_finding("warn", "black_frames", f"Black picture from {a:.1f} s to {b:.1f} s that the plan does not call for.", fix="Check the shot there."))
+            findings.append(_finding("warn", "black_frames", f"Black picture from {a:.1f} s to {b:.1f} s that the plan does not call for.", fix="Check the shot there.", start=a, end=b))
     static = [(s["film_start"], s["film_start"] + s["slot_s"]) for s in shots if not s.get("take_path")]
     for a, b in freeze:
         if not any(a >= x - 0.3 and b <= y + 0.3 for x, y in static):
-            findings.append(_finding("warn", "frozen_picture", f"The picture stands still from {a:.1f} s to {b:.1f} s.", fix="A held last frame? Choose a take window or a longer take."))
+            findings.append(_finding("warn", "frozen_picture", f"The picture stands still from {a:.1f} s to {b:.1f} s.", fix="A held last frame? Choose a take window or a longer take.", start=a, end=b))
     checked = wrong = 0
     for i, s in enumerate(shots):
         if progress:

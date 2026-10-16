@@ -114,7 +114,7 @@ def test_full_render_through_comfyui(server, project, monkeypatch):
     assert g["10"]["inputs"]["image"] == "start.png" and Fake.uploads
     w, h = g["20"]["inputs"]["width"], g["20"]["inputs"]["height"]
     assert w == 1024 and abs(w / h - 2.39) < 0.1 and w % 16 == 0 and h % 16 == 0
-    assert g["20"]["inputs"]["length"] == round(3.5 * 24) + 1  # shot + half-second trim handle, not a whole-second round-up
+    assert g["20"]["inputs"]["length"] == round((3.0 + R.HANDLE_S) * 24)  # the shot plus about one frame (1.38: was a half-second trim handle that no export used), not a whole-second round-up
     assert g["7"]["inputs"]["text"].endswith(", blurry")
 
 

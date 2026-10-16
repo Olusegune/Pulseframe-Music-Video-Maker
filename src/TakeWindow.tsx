@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorText, type FitRow } from "./api";
-import { choiceFor, describeUse, gentleShots, MODE_LABEL, needsAttention, type FitMode } from "./takeWindowMath";
+import { choiceFor, completeness, describeUse, gentleShots, MODE_LABEL, needsAttention, type FitMode } from "./takeWindowMath";
 
 const FIRST = 6;
 
@@ -14,6 +14,7 @@ export function TakeWindowPanel({ dir, rows, onChanged }: { dir: string; rows: F
   const list = all ? videos : attention;
   const shown = all || list.length <= FIRST ? list : list.slice(0, FIRST);
   const gentle = gentleShots(rows);
+  const c = completeness(rows);
 
   const run = async (action: "set" | "clear", shots: string[], fit?: Record<string, unknown>) => {
     if (!shots.length) return;
@@ -24,6 +25,11 @@ export function TakeWindowPanel({ dir, rows, onChanged }: { dir: string; rows: F
 
   return (
     <div className="tw" aria-label="Take window">
+      {c.videos > 0 && <div className="tw-head">
+        <b>{c.whole} of {c.videos} shots show all of their take.</b> {c.partial > 0
+          ? <>The other {c.partial} show one part of a longer clip. For most of them the rest is only spare footage; what matters is the shots where the action builds late. {c.decided} of {c.partial} {c.decided === 1 ? "has" : "have"} a choice of yours. Pick <b>Fit by speed</b> to show a whole clip (a little faster), <b>To the end</b> to keep what the clip builds to, or leave a shot as it is if its best part comes first.</>
+          : "Nothing is left out."}
+      </div>}
       <div className="tw-bulk">
         <button className="btn small" disabled={busy || !attention.length} onClick={() => run("set", attention.map((r) => r.shot), { mode: "tail" })}
                 title="Every shot with leftover footage ends on its take's last picture instead of starting on its first">Use the end of each take</button>

@@ -6,9 +6,12 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), convertFileSrc: (p: st
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 import { CUSTOM_MAX, CUSTOM_MIN, EXPORT_PRESETS, parseSize, presetForAspect } from "../exportPresets";
-import { choiceFor, describeUse, gentleShots, needsAttention, planFit, speedToFit } from "../takeWindowMath";
+import { choiceFor, completeness, describeUse, gentleShots, needsAttention, planFit, speedToFit, windowForBeat } from "../takeWindowMath";
 import { TakeWindowPanel } from "../TakeWindow";
-import type { FitRow } from "../api";
+import type { FitRow, ValidationReport } from "../api";
+import { ValidationResult } from "../Export";
+import { hoverPlay } from "../Takes";
+import { claudeCodeCommand } from "../AgentSheet";
 
 const row = (over: Partial<FitRow> = {}): FitRow => ({
   shot: "S08-05", scene: "A", start: 143.8, end: 146.3, slot_s: 2.5, approved: true, locked: false, fit: null, leftover_s: 1.96, flags: ["unused"],
@@ -147,5 +150,64 @@ import { PacingPanel } from "../Pacing";
 describe("the pacing panel", () => {
   it("shows nothing until it knows (and nothing for a project whose shots fit)", () => {
     expect(renderToStaticMarkup(<PacingPanel dir="/p" />)).toBe("");
+  });
+});
+
+describe("the export validator's summary and the hover preview", () => {
+  const v: ValidationReport = { status: "warn", summary: "Footage left out: 3.0 s is left out of 2 shots.", lost_s: 3, checks: [
+    { id: "duration", title: "Film length against the song", status: "pass", summary: "1920 pictures.", details: [] },
+    { id: "lost", title: "Footage left out", status: "warn", summary: "3.0 s left out, 1 with no decision.", details: [{ shot: "S08-05" }] }] };
+  it("says what needs a look and keeps the detail behind a click", () => {
+    const html = renderToStaticMarkup(<ValidationResult v={v} />);
+    expect(html).toContain("a few things to look at");
+    expect(html).toContain("Show the checks");
+    expect(html).not.toContain("Film length against the song");     // closed: the checks themselves are not listed
+  });
+  it("says plainly when everything matches", () => {
+    expect(renderToStaticMarkup(<ValidationResult v={{ ...v, status: "pass", summary: "All eight checks passed." }} />)).toContain("the film matches the plan");
+  });
+  it("plays a take's picture on hover and puts it back on leave", () => {
+    const calls: string[] = [];
+    const video = { currentTime: 0.3, play: () => { calls.push("play"); return Promise.resolve(); }, pause: () => calls.push("pause") };
+    const button = { querySelector: () => video } as unknown as HTMLElement;
+    hoverPlay(button, true);
+    expect(calls).toEqual(["play"]);
+    hoverPlay(button, false);
+    expect(calls).toEqual(["play", "pause"]);
+    expect(video.currentTime).toBe(0.3);
+  });
+});
+
+describe("getting complete shots", () => {
+  it("shows the part of a take that holds the beat that was kept", () => {
+    expect(windowForBeat(2.5, 4.46, 2, 3)).toEqual({ mode: "tail" });                  // the last beat is the end of the take
+    expect(windowForBeat(2.0, 4.04, 0, 2)).toEqual({ mode: "head" });                  // the first is its start
+    expect(windowForBeat(1.5, 6, 1, 3)).toEqual({ mode: "window", in_s: 2 });         // the middle of three starts a third of the way in
+    expect(windowForBeat(2.0, 3.0, 1, 4)).toEqual({ mode: "window", in_s: 0.75 });
+    expect(windowForBeat(2.0, 0, 1, 2)).toEqual({ mode: "head" });                     // no take to place anything in
+  });
+  it("counts shots that show all of their take, part of it, and what has a choice", () => {
+    const base = { take: { id: "t", output: "x", kind: "video", seconds: 4 } } as const;
+    const rows = [row({ ...base, flags: [] }), row({ ...base, flags: ["unused"] }), row({ ...base, flags: ["unused"], fit: { mode: "tail" } }), row({ take: null, flags: ["no_take"] })];
+    expect(completeness(rows)).toEqual({ videos: 3, whole: 1, partial: 2, decided: 1 });
+  });
+  it("tells the person plainly what the numbers mean", () => {
+    const rows = [row({ flags: ["unused"] })];
+    const html = renderToStaticMarkup(<TakeWindowPanel dir="/p" rows={rows} onChanged={() => {}} />);
+    expect(html).toContain("0 of 1 shots show all of their take");
+    expect(html).toContain("spare footage");
+  });
+});
+
+describe("connecting an AI program", () => {
+  it("names a render, its provider and its price, so the filmmaker knows what Apply spends", () => {
+    const p = { id: "a", tool: "render_shots", args: { shots: ["S08-05"], provider: "fal", model: "x/y" }, reason: "", status: "pending", actor: "agent:web", created: 0, cost: { usd: 0.4, shots: 1, provider: "fal" } } as never;
+    expect(proposalText(p)).toBe("Render S08-05 on fal (x/y): about $0.40");
+  });
+  it("gives one command that adds this project to Claude Code, with the paths quoted", () => {
+    const cmd = claudeCodeCommand({ python: "C:\Py\python.exe", engine: "C:\eng", project: "C:\My Films\Exit Plan", ready: true, desktop_config: "", http_command: "" });
+    expect(cmd).toContain('claude mcp add pulseframe');
+    expect(cmd).toContain('serve "C:\My Films\Exit Plan"');
+    expect(cmd).toContain('"C:\Py\python.exe" -m pulseframe_analysis.agentapi');
   });
 });

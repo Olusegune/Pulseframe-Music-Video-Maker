@@ -74,11 +74,19 @@ def _read(path: str, default=None):
         return default
 
 
+OPENS_THE_SHOT = re.compile(r"\bmatch cut\b|\bestablishing\b", re.I)
+WIDE_FIRST = re.compile(r"^\s*(extreme )?(wide|long|overhead|aerial|master)\b", re.I)
+DETAIL = re.compile(r"\b(close-?up|insert|detail|macro)\b", re.I)
+
+
 def _which(beats: list[str]) -> int:
-    """The beat most worth keeping when only one can stay: a transformation if there is one (the moment the shot exists for), else the last (where the shot lands)."""
+    """The beat most worth keeping when only one can stay: a transformation if there is one (the moment the shot exists for); the first when it is the picture that opens the shot (a match cut, or a
+    wide establishing view followed by a detail); else the last (where the shot lands)."""
     for i, b in enumerate(beats):
         if TRANSFORM.search(b):
             return i
+    if beats and (OPENS_THE_SHOT.search(beats[0]) or (WIDE_FIRST.search(beats[0]) and len(beats) == 2 and DETAIL.search(beats[-1]))):
+        return 0
     return len(beats) - 1
 
 

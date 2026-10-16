@@ -258,6 +258,12 @@ When planning renders, the price sheet says when the model's shortest clip is lo
 
 Before it exports, PULSEFRAME checks the project (free, a few seconds): the song and every take are there and readable, how much footage each shot leaves out or holds, and takes nobody approved. Problems that would make a wrong film (no song, an unreadable take) stop the export; tick **Export anyway** to go on. After the film is made, the check looks at the finished file: the right number of pictures for the song, sound as long as the picture, black or frozen stretches you did not plan, and that every shot shows the part of its take that was planned (it compares small copies of the film's pictures with the take's own). The result appears under the film, and a report is saved next to it (`<film name>.report.json`).
 
+After the check the Export sheet shows the **export validator**: eight checks (length against the song, frames per shot, footage left out and whether anyone decided it, the right picture, unplanned black, frozen picture, missing media, and sound starting with the song). One sentence says how it went; **Show the checks** lists each. The full report is saved as `export_report.json` beside the film. See [docs/EXPORT_VALIDATION.md](EXPORT_VALIDATION.md).
+
+**Which part shows when you have not chosen.** A shot whose last beat resolves (someone leaves, vanishes, dissolves, embraces) shows the end of its take; every other shot shows the start. Your own choice always wins, and `"take_default": "start"` in `project.json` keeps the start for the whole project.
+
+**Getting complete shots.** The footage panel says how many shots show all of their take and how many show one part of a longer clip (for most of those the rest is spare). For a shot that holds more than its time can carry, **Use the suggestion for all N** keeps what each shot builds to, shows that part of the take you have, and asks for it alone in the next take. For a whole clip in a short shot, choose **Fit by speed** (best when it needs at most 1.25x), or give the shot more time.
+
 ### Agent suggestions
 
 An AI agent (anything that speaks the Model Context Protocol, or a script) can work on a project through `python -m pulseframe_analysis.agentapi serve <project folder>`. It sees one project, can read it, and can only **suggest** changes: they wait under **Agent suggestions** (command palette) until you press **Apply**, which is one step you can undo. It cannot spend money or delete anything. See [docs/AGENTS.md](AGENTS.md).

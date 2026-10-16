@@ -265,5 +265,5 @@ def test_a_shot_id_that_is_not_in_the_plan_cannot_make_files(proj, tmp_path, bad
         with pytest.raises(SystemExit) as e:
             fn(proj, bad, str(img))
         assert "isn't in the plan" in str(e.value)
-    assert os.listdir(os.path.join(proj, "media")) == [f"kf{i}.png" for i in (1, 2, 3)]
+    assert sorted(os.listdir(os.path.join(proj, "media"))) == [f"kf{i}.png" for i in (1, 2, 3)]
     assert not os.path.exists(os.path.join(os.path.dirname(proj), "outside"))

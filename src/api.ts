@@ -103,7 +103,8 @@ export type FitPlan = { mode: string; in_s: number; speed: number; used_s: numbe
 export type FitRow = { shot: string; scene: string | null; start: number; end: number; slot_s: number; approved: boolean; locked: boolean; fit: FitChoice | null; plan: FitPlan | null; leftover_s: number; flags: string[];
   take: { id: string; output: string; model?: string; provider?: string; kind: string; seconds: number } | null };
 export type FitSummary = { shots: number; with_take: number; no_take: number; unused_shots: number; unused_s: number; frozen_shots: number; frozen_s: number; not_approved: number; unreadable: number };
-export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number };
+export type AgentConnect = { python: string; engine: string; project: string; ready: boolean; desktop_config: string; http_command: string };
+export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
 export type PacingShot = { shot: string; scene: number | null; start: number; seconds: number; beats: string[]; budget: number; fits: boolean; needs_s: number; take_seconds: number | null; issues: string[];
   advice?: { focus_beat: number; focus_text: string; or_lengthen_to_s: number; message: string } };
 export type PacingReport = { shots: PacingShot[]; summary: { shots: number; too_many_beats: number; clip_longer: number; short: number } };
@@ -121,10 +122,13 @@ export type CastBoard = { scenes: { number: number; heading: string }[]; people:
 export type GuardCheck = { level: GuardLevel; findings: GuardFinding[]; summary: FitSummary; rows: FitRow[] };
 export type GuardReport = { level: GuardLevel; counts: { error: number; warn: number; info: number }; unused_s?: number; frozen_s?: number; unused_shots?: number; checked_shots?: number; wrong_shots?: number; findings: GuardFinding[]; report?: string };
 
+export type ValidationCheck = { id: string; title: string; status: "pass" | "warn" | "fail" | "skip"; summary: string; details: Record<string, unknown>[] };
+export type ValidationReport = { status: "pass" | "warn" | "fail"; summary: string; counts?: Record<string, number>; lost_s?: number; undecided_shots?: string[]; checks: ValidationCheck[]; report?: string };
+
 export type ExportResult = {
   path: string; preset: string; width: number; height: number; fps: number; duration: number;
   shots: number; rendered: number; draft: boolean; loudness?: { lufs: number; range_lu: number | null; true_peak_db: number | null } | null; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string;
-  guardian?: GuardReport };
+  guardian?: GuardReport; validation?: ValidationReport };
 
 /** The sound layers of one shot: the song under it and the take's own sound (whole, or split into voices and effects). Nothing here renders again. */
 export type SoundLayer = { id: "song" | "all" | "voice" | "other"; label: string; on: boolean; gain: number | null; removed: boolean; effective_gain?: number; auto?: boolean; note?: string };
@@ -348,6 +352,7 @@ export const api = {
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
   exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean } = {}) => invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false }),
   agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string) => invoke<T>("agent", { dir, action, id: id ?? null }),
+  agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
   versions: <T = unknown>(dir: string, action: "list" | "save" | "restore" | "diff" | "compare" | "remove", data: Record<string, unknown> = {}) => invoke<T>("versions", { dir, action, data }),
   directorsReview: <T = DirectorsReview>(dir: string, action: "review" | "propose", data: Record<string, unknown> = {}) => invoke<T>("directors_review", { dir, action, data }),

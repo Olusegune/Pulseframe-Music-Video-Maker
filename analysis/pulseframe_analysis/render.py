@@ -702,9 +702,12 @@ def _nearest_aspect(options: list[str] | None, ratio: float) -> str | None:
     return best
 
 
+HANDLE_S = 0.05     # about one frame: a model that can make the shot's own length is asked for that, not for extra the film cannot show (the old half second was never used: a take window now places the shot inside a longer take)
+
+
 def _duration_value(field: dict, need: float):
-    """Smallest allowed duration >= shot length + a short handle for trimming on the beat."""
-    want = need + 0.5
+    """Smallest allowed duration >= shot length + about one frame (so the take never ends a frame short of its shot)."""
+    want = need + HANDLE_S
     if field.get("exact"):  # local renderers (ComfyUI) make exactly what's needed, within what the workflow allows
         return round(min(float(field.get("maximum") or want), max(float(field.get("minimum") or 0), want)), 2)
     if field.get("enum"):
