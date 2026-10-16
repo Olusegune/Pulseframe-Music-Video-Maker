@@ -51,6 +51,7 @@ const SCENES = {
   lanes: ["layerlanes.png", "scene=layerlanes"],
   colourmatch: ["colourmatch.png", "scene=colourmatch"],
   compose: ["compose.png", "scene=compose"],
+  endframe: ["end-frame-flow.png", "scene=compose"],
   motionlib: ["motionlibrary.png", "scene=compose&click=Motion"],
 };
 

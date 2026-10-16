@@ -7,7 +7,7 @@ vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDr
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 import type { LightShot, LightingPlan } from "../api";
-import { END_IDEAS, FramesStage, framesStep } from "../Frames";
+import { END_IDEAS, END_TOO_LONG, FramesStage, endLooksLikeTheWholeShot, framesStep } from "../Frames";
 import { LightStrip, LightingSheet } from "../Lighting";
 import { applySentence, kelvinColour, levelOpacity, lightColour, MOOD_TINT, targets } from "../lightingView";
 import { SHORTCUTS } from "../shortcuts";
@@ -91,5 +91,13 @@ describe("the lighting screen", () => {
     const html = renderToStaticMarkup(<LightingSheet dir="d" onClose={() => {}} />);
     expect(html).toContain("Light the story");
     expect(html).toContain("Reading the mood of each shot");
+  });
+});
+
+describe("the end picture asks only for what is different", () => {
+  it("knows when a description is as long as a whole shot", () => {
+    expect(endLooksLikeTheWholeShot("Young Sege is gone; Sege kneels alone with empty arms.")).toBe(false);
+    expect(endLooksLikeTheWholeShot("x".repeat(END_TOO_LONG + 1))).toBe(true);
+    expect(endLooksLikeTheWholeShot("  ")).toBe(false);
   });
 });

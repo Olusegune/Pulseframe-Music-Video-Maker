@@ -1,4 +1,4 @@
-"""The default take window (1.38): which part of a longer take a shot shows when nobody chose, and the length asked of the video model."""
+"""The default take window (1.39): which part of a longer take a shot shows when nobody chose, and the length asked of the video model."""
 import pytest
 
 from pulseframe_analysis import fit, render

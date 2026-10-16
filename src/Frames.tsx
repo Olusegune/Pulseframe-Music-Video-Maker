@@ -29,6 +29,11 @@ export const END_IDEAS = [
   "the action has just finished and everything is still",
 ];
 
+export type FrameIdeas = { end: { label: string; text: string }[]; move: string };
+/** An end description that is as long as a whole shot prompt would draw the whole action again: the end picture only needs what is different. */
+export const END_TOO_LONG = 320;
+export const endLooksLikeTheWholeShot = (text: string) => text.trim().length > END_TOO_LONG;
+
 /** What the shot needs before it can render start → end, in the order the screen asks for it. Pure. */
 export function framesStep(f: Pick<ShotFrames, "start" | "end" | "end_mode">): { step: "start" | "end" | "ready"; text: string } {
   if (!f.start) return { step: "start", text: "Give the shot a start frame: make a keyframe, bring your own image, or continue from the shot before." };
@@ -44,9 +49,11 @@ function useShotFrames(dir: string, shot: string, onChanged?: () => void, pick?:
   const [sup, setSup] = useState<Support["shots"][string] & { title?: string } | null>(null);
   const [video, setVideo] = useState<Route | null>(null);
   const [state, setState] = useState("");
+  const [ideas, setIdeas] = useState<FrameIdeas | null>(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
 
+  useEffect(() => { let live = true; setIdeas(null); api.frames<FrameIdeas>(dir, "ideas", { shot }).then((r) => live && setIdeas(r)).catch(() => {}); return () => { live = false; }; }, [dir, shot]);
   const load = useCallback(async () => {
     const g = await api.frames<Record<string, ShotFrames>>(dir, "get", { shots: [shot] });
     setF(g[shot]); setState(g[shot].end_state);
@@ -95,7 +102,7 @@ function useShotFrames(dir: string, shot: string, onChanged?: () => void, pick?:
       return jobs;
     });
   };
-  return { f, opts, sup, video, state, setState, busy, err, setErr, load, act, setEnd, saveState, bringEnd, bringStart, makeStills };
+  return { f, opts, sup, video, state, setState, ideas, busy, err, setErr, load, act, setEnd, saveState, bringEnd, bringStart, makeStills };
 }
 
 type ProofCheck = { ok: boolean; reason?: string; verdict?: "landed" | "missed" | "unclear"; start_diff?: number; end_diff?: number; provider?: string; model?: string; proven?: boolean; text?: string };
@@ -234,7 +241,11 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
   dir: string; shot: string; hasKey: boolean; onChanged?: () => void; onQueued?: (jobs: Job[]) => void; onOpenKeyframe?: () => void;
   pick?: ModelPick | null; overrides?: Record<string, unknown>; children?: React.ReactNode;     // the model chosen in the Compose tab, and the prompt settings for this take
 }) {
-  const { f, opts, sup, video, state, setState, busy, err, setErr, act, setEnd, saveState, bringEnd, bringStart, makeStills } = useShotFrames(dir, shot, onChanged, pick);
+  const { f, opts, sup, video, state, setState, ideas, busy, err, setErr, act, setEnd, saveState, bringEnd, bringStart, makeStills } = useShotFrames(dir, shot, onChanged, pick);
+  const useIdea = (t: string) => { setState(t); act("state", () => api.frames(dir, "set", { shot, end_state: t })); };
+  useEffect(() => {   // choosing "my own end frame" starts with a suggestion, so the box is never an empty page
+    if (f?.end_mode === "own" && !state.trim() && !f.end && ideas?.end[0]) setState(ideas.end[0].text);
+  }, [f?.end_mode, f?.end, ideas]); // eslint-disable-line react-hooks/exhaustive-deps
   const startRef = useRef<HTMLDivElement>(null), endRef = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState<"start" | "end" | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -284,7 +295,7 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
       <ol className="fr-steps" aria-label="Steps">
         {(["start", "end", "ready"] as const).map((s, i) => (
           <li key={s} className={step.step === s ? "now" : (["start", "end", "ready"].indexOf(step.step) > i ? "done" : "")}>
-            <i>{["start", "end", "ready"].indexOf(step.step) > i ? <I.Check size={11} /> : i + 1}</i>{s === "start" ? "Start frame" : s === "end" ? "End frame" : "Render"}</li>))}
+            <i>{["start", "end", "ready"].indexOf(step.step) > i ? <I.Check size={11} /> : i + 1}</i>{s === "start" ? "Start picture" : s === "end" ? "End picture" : "The move, then render"}</li>))}
       </ol>
       <p className="fr-guide" role="status">{step.text}</p>
 
@@ -324,26 +335,34 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
         </figure>
       </div>
 
-      {f.end_mode === "own" && <div className="fr-own">
-        <label className="fr-label" htmlFor={`end-${shot}`}>How does this shot end?</label>
-        <textarea id={`end-${shot}`} className="text-input" rows={2} value={state} onChange={(e) => setState(e.target.value)} onBlur={saveState}
-                  placeholder="e.g. the same man, now old, standing where the boy stood" />
-        <details className="fr-ideas-more"><summary>Need an idea?</summary>
+      {f.end_mode === "own" && <div className="fr-own fr-magic">
+        <label className="fr-label" htmlFor={`end-${shot}`}><b>What is different at the end?</b></label>
+        <p className="dim fr-help">Say only what changes from the start picture. PULSEFRAME redraws the start picture with that change and keeps everything else the same: the people, clothes, place and light.</p>
+        <textarea id={`end-${shot}`} className="text-input" rows={3} value={state} onChange={(e) => setState(e.target.value)} onBlur={saveState}
+                  placeholder="e.g. Young Sege is gone; Sege kneels alone with empty arms and golden light on his chest" />
+        {endLooksLikeTheWholeShot(state) && <p className="fr-note warn" role="status">This is as long as the whole shot, so the end picture would repeat the whole action (the child would still be there).
+          {ideas?.end[0] && <> <button className="link" onClick={() => useIdea(ideas.end[0].text)}>Use “{ideas.end[0].label}” instead</button></>}</p>}
+        {!!ideas?.end.length && <div className="fr-ideas" aria-label="Suggestions"><span className="dim">Suggested:</span>
+          {ideas.end.map((i) => <button key={i.label} className="chip" title={i.text} onClick={() => useIdea(i.text)}>{i.label}</button>)}</div>}
+        <details className="fr-ideas-more"><summary>Other ideas</summary>
           <div className="fr-ideas" aria-label="Ideas">
-            {END_IDEAS.map((t) => <button key={t} className="chip" onClick={() => { setState(t); act("state", () => api.frames(dir, "set", { shot, end_state: t })); }}>{t}</button>)}
+            {END_IDEAS.map((t) => <button key={t} className="chip" onClick={() => useIdea(t)}>{t}</button>)}
           </div>
         </details>
         <div className="fr-own-actions">
-          <button className="btn sm" disabled={!!busy} onClick={() => makeStills(2)}>{busy === "stills" ? "Queuing…" : "Make 2 end stills with AI"}</button>
-          <button className="btn ghost sm" disabled={!!busy} onClick={() => bringEnd()}>Use my image…</button>
-          {opts?.active ? <span className="dim"><span className="spin sm" /> {opts.active} rendering</span> : null}
+          <button className="btn primary" disabled={!!busy || !state.trim()} onClick={() => makeStills(2)}>{busy === "stills" ? "Queuing…" : f.end ? "Make 2 new end pictures" : "Make 2 end pictures from the start picture"}</button>
+          <button className="btn ghost sm" disabled={!!busy} onClick={() => bringEnd()}>Use my own image…</button>
+          {opts?.active ? <span className="dim"><span className="spin sm" /> {opts.active} being drawn</span> : null}
         </div>
         <EndOptions dir={dir} shot={shot} opts={opts} act={act} />
+        {!f.end && !!opts?.options.length && <p className="dim">Click the picture you want as the end.</p>}
       </div>}
 
       {note && <p className={`fr-note ${note.cls}`}>{note.text}</p>}
       {f.end && <ProofBox dir={dir} shot={shot} onChanged={onChanged} />}
       {err && <p className="error-text" role="alert">{err}</p>}
+      {f.end && <div className="fr-move"><h4>The move between the two pictures</h4>
+        <p className="dim">The two pictures already show how it looks. Say what <b>happens</b> between them, in order. Below is a suggestion from the shot; use it, change it, or write your own.</p></div>}
       {children}
       <div className="fr-cta">
         <button className="btn primary" disabled={!canRender} onClick={() => setConfirm(true)}

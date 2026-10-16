@@ -1,4 +1,4 @@
-# Export validation (1.38)
+# Export validation (1.39)
 
 After every export, PULSEFRAME checks the finished film against the plan and writes what it found next to it. It never stops or spoils an export; a problem in the check itself is shown as a warning.
 
@@ -30,7 +30,7 @@ Each is **pass**, **warn** or **fail** (a check that cannot run is **skip**, wit
 
 ## Which part of a take a shot shows by default
 
-A shot's take is usually longer than the shot, so something decides which part shows. Until 1.37 that was always the start. From 1.38, when you have not chosen:
+A shot's take is usually longer than the shot, so something decides which part shows. Until 1.37 that was always the start. From 1.39, when you have not chosen:
 
 * A shot whose **last thing that happens** resolves (someone walks away, vanishes, dissolves, hugs, embraces, a lid or door shuts, a change such as turning to light) shows the **end** of its take, so the payoff is the part that stays.
 * Every other shot shows the **start**, as before.

@@ -1,4 +1,4 @@
-"""A running renderer must see what the filmmaker does while it runs (new renders, a cancel), and two renderers must never both send the same render (1.38: a queue sat waiting for hours)."""
+"""A running renderer must see what the filmmaker does while it runs (new renders, a cancel), and two renderers must never both send the same render (1.39: a queue sat waiting for hours)."""
 import json
 import os
 import time

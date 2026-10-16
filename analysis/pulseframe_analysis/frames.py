@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -284,6 +285,63 @@ def use_image(d: str, shot_id: str, path: str) -> dict:
     return _store_end(d, shot_id, rel)
 
 
+# ---------------------------------------------------------------- suggestions for the end picture and for the move between the two pictures
+
+FRAMING_WORDS = re.compile(r"^.{0,40}?\b(close[- ]?up|shot|view|angle|insert|two-shot)\b( of| on| as| from)?\s+", re.I)
+YOUNG = re.compile(r"\b(young|little|child|boy|girl|kid)\b", re.I)
+
+
+def _plain(beat: str) -> str:
+    """A beat with its camera words taken off the front: what is in the picture."""
+    t = FRAMING_WORDS.sub("", (beat or "").strip(), count=1).strip(" .")
+    return (t[:1].upper() + t[1:]) if t else ""
+
+
+def _vanisher(text: str, names: list[str]) -> str | None:
+    """Who disappears in this sentence: the person named just before the word for it, preferring one who is a child (the one who dissolves into light, not the one who holds them)."""
+    from .pacing import TRANSFORM
+    m = TRANSFORM.search(text or "")
+    if not m:
+        return None
+    before = text[: m.start()]
+    named = [(before.lower().rfind(n.lower()), n) for n in names if n.lower() in before.lower()]
+    if not named:
+        return None
+    kids = [x for x in named if YOUNG.search(x[1])]
+    return (kids or sorted(named))[-1][1] if kids else max(named)[1]
+
+
+def ideas(d: str, shot_id: str) -> dict:
+    """Plain suggestions from the shot's own beats, nothing sent anywhere:
+    {"end": [{"label", "text"}]  what could be different in the end picture (short, as a change from the start picture),
+     "move": the words for what happens between the two pictures}."""
+    from .pacing import TRANSFORM
+    from .planio import find_shot, load_plan
+    _name, plan = load_plan(d)
+    sh, _sc = find_shot(plan, shot_id)
+    beats = [str(b) for b in (sh.get("beats") or []) if b]
+    people = [str(p) for p in (sh.get("performers") or []) if p]
+    last = beats[-1] if beats else str(sh.get("visual_prompt") or "")
+    out: list[dict] = []
+    gone = _vanisher(last, people) if TRANSFORM.search(last or "") else None
+    move = ""
+    if gone:
+        stay = [p for p in people if p.lower() != gone.lower()]
+        who = (", ".join(stay[:-1]) + " and " + stay[-1]) if len(stay) > 1 else (stay[0] if stay else "")
+        verb = "stay" if len(stay) > 1 else "stays"
+        out.append({"label": f"{gone} is gone", "text": f"{gone} is gone from the picture, not even faintly: the place where {gone} was is empty." + (f" {who} {verb} exactly as {'they were' if len(stay) > 1 else 'before'}." if who else "") + f" Soft light settles where {gone} stood."})
+        clause = _plain(next((b for b in beats if TRANSFORM.search(b)), last))
+        move = f"{clause}. The camera holds steady. The light fades and {gone} is gone" + (f", leaving {who} calm in the same place" if who else "") + ". One continuous movement from the first picture to the last."
+    if beats:
+        final = _plain(last)
+        if final and not any(final.lower() in (o["text"] or "").lower() for o in out):
+            out.append({"label": "Where the last beat lands", "text": final + "."})
+    if not move:
+        lead = ["", "Then, ", "Then, ", "Finally, "]
+        move = (" ".join(lead[min(i, 3)] + (_plain(b)[:1].lower() + _plain(b)[1:] if i and _plain(b).split(" ")[0].lower() in ("their", "his", "her", "its", "the", "a", "an") else _plain(b)).rstrip(".") + "." for i, b in enumerate(beats[:4])) + " The movement is smooth and continuous from the first picture to the last.") if beats else ""
+    return {"end": out[:3], "move": move}
+
+
 def end_still_prompt(shot: dict, end_state: str) -> dict:
     """The shot as an image prompt for its LAST frame (the keyframe prompt describes the first)."""
     how = (end_state or "").strip()
@@ -366,7 +424,7 @@ def use_start_image(d: str, shot_id: str, path: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-frames")
-    ap.add_argument("action", choices=["get", "set", "start", "chain", "support", "options", "choose", "use_image", "use_start", "extend_info"])
+    ap.add_argument("action", choices=["get", "set", "start", "chain", "support", "options", "choose", "use_image", "use_start", "extend_info", "ideas"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -389,6 +447,8 @@ def main(argv: list[str]) -> int:
             res = choose(d, x["shot"], x["job"])
         elif a.action == "use_start":
             res = use_start_image(d, x["shot"], x["path"])
+        elif a.action == "ideas":
+            res = ideas(d, x["shot"])
         elif a.action == "extend_info":
             from .extend import info
             res = info(d, x["shot"])

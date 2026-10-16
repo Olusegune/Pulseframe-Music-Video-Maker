@@ -90,7 +90,7 @@ def plan(slot_s: float, take_s: float, fit=None) -> dict:
 
 
 # Shots whose action resolves at the END of the take (someone leaves, vanishes, embraces, a reveal lands, a door closes): the default window for them is the end of the take,
-# so the payoff is never the part that is cut away. Everything else starts at the beginning, as every project did before 1.38.
+# so the payoff is never the part that is cut away. Everything else starts at the beginning, as every project did before 1.39.
 RESOLVES_AT_END = re.compile(
     r"\b(walks? (away|out|off)|walking (away|out|off)|walked (away|out|off)|disappear(s|ed|ing)?|vanish(es|ed|ing)?|dissolv(es|ed|ing)|fad(es|ed|ing) (away|out)|"
     r"hugs?|hugg(ed|ing)|embrac(es|ed|ing)|turns? away|steps? (out|through)|(door|lid) (closes|shuts|falls shut)|collaps(es|ed|ing)|leaves? (the|him|her|them|behind|frame|through))\b", re.I)

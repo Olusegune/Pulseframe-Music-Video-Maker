@@ -529,6 +529,14 @@ PULSEFRAME snapshots each project's decisions (plan, keyframe choices, approvals
 
 ## 22. Start and end frames
 
+**Start picture → End picture → The move** (since 1.39). Open a shot's **Start → End** tab and follow the three steps on it:
+
+1. **Start picture.** The shot's keyframe, or your own image.
+2. **End picture: "What is different at the end?"** Choose **My own end frame**. The box holds a suggestion from the shot's own beats (for a vanishing, *"Young Sege is gone from the picture… Amara and Sege stay exactly as they were"*). Edit it, or tap another suggestion. Keep it short: only what changes. Then **Make 2 end pictures from the start picture**: PULSEFRAME redraws the start picture with that change, so the people, clothes, place and light stay the same, and anyone you say is gone is taken out. Click the one you want. (A box as long as the whole shot gets a warning: it would draw the whole action again.)
+3. **The move between the two pictures.** Once there is an end picture, a **Suggested move** appears, written from the shot's beats (*"…The light fades and Young Sege is gone, leaving Amara and Sege calm in the same place."*). **Use it, and let me edit**, or write your own, or use **Write it for me** under *I'll write it*. The model gets the start picture, the end picture and this prompt, and animates between them. **Render start → end** shows the price first.
+
+![Start picture, end picture, and the move between them](img/end-frame-flow.png)
+
 Open a shot and use **Start & end frames** (also in Select & review). The **start** is the shot's keyframe, or the last frame of the previous shot's take. The **end** can be none, the shot's own end frame (describe how it ends and make end stills, or use your own image), or **Flow into** the next shot: it lands exactly on the next shot's start so they play as one continuous move. **Flow selected shots together** in Select & review does a whole run at once.
 
 Models that take an end frame animate between the two. When the chosen model can't, PULSEFRAME switches that shot to the same family's start + end version where one exists, and the confirmation says so with its price. If none exists, it tells you the end frame won't be used before anything is paid.
@@ -854,7 +862,7 @@ Press **Test the planning model** or **Test the vision model** to prove a model 
 
 ![The render queue, with one bar for the whole batch](img/queue.png)
 
-The bar at the top shows how much of the whole batch has finished, and each waiting render says how long it has waited. If renders have been waiting for two minutes and nothing has been sent, the queue says so and offers **Start rendering**: they are only waiting, none has been sent and nothing has been billed. (This happens when the part of PULSEFRAME that sends renders has stopped, for example when the app was updated or closed while it worked.) Since 1.38 a running renderer also picks up renders you queue while it works, never sends one you cancelled, and a stuck one is replaced after two minutes.
+The bar at the top shows how much of the whole batch has finished, and each waiting render says how long it has waited. If renders have been waiting for two minutes and nothing has been sent, the queue says so and offers **Start rendering**: they are only waiting, none has been sent and nothing has been billed. (This happens when the part of PULSEFRAME that sends renders has stopped, for example when the app was updated or closed while it worked.) Since 1.39 a running renderer also picks up renders you queue while it works, never sends one you cancelled, and a stuck one is replaced after two minutes.
 
 ![The queue when nothing has started](img/queue-stalled.png)
 

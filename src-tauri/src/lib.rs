@@ -1423,7 +1423,7 @@ async fn comfy_install(app: AppHandle, action: String, data: Option<Value>) -> R
 /// Start and end frames per shot (pulseframe_analysis.frames): get | set | start | chain | support | options | choose | use_image.
 #[tauri::command]
 async fn frames(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 10] = ["get", "set", "start", "chain", "support", "options", "choose", "use_image", "use_start", "extend_info"];
+    const ACTIONS: [&str; 11] = ["get", "set", "start", "chain", "support", "options", "choose", "use_image", "use_start", "extend_info", "ideas"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown frames action.".into());
     }

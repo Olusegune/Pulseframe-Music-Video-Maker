@@ -62,7 +62,7 @@ def test_a_payoff_in_the_cut_away_part_of_a_take_offers_the_end_of_the_take(tmp_
     d = _project(tmp_path)
     _edit(d, plan=lambda p: p["scenes"][0]["shots"][0].update(beats=["He turns.", "The child vanishes."], end=3.0))             # two beats fit 3 s; the 4 s take runs on past the cut
     proj = os.path.join(d, "project.json")
-    json.dump({**json.load(open(proj, encoding="utf-8")), "take_default": "start"}, open(proj, "w", encoding="utf-8"))          # (1.38 shows the end of the take by default for such a shot, which leaves nothing to warn about; this is the project that keeps the start)
+    json.dump({**json.load(open(proj, encoding="utf-8")), "take_default": "start"}, open(proj, "w", encoding="utf-8"))          # (1.39 shows the end of the take by default for such a shot, which leaves nothing to warn about; this is the project that keeps the start)
     f = next(x for x in R.review(d)["findings"] if x["kind"] == "payoff_cut_away")
     assert f["proposal"]["tool"] == "set_take_window" and f["proposal"]["args"]["fit"] == {"mode": "tail"}
 

@@ -39,6 +39,13 @@ export function PromptPanel({ dir, shot, provider, model, prompt, onPrompt, dire
   const [preview, setPreview] = useState<PromptPreview | null>(null);
   const [showSent, setShowSent] = useState(false);
   const [err, setErr] = useState("");
+  const [suggest, setSuggest] = useState("");
+  useEffect(() => {   // the move PULSEFRAME would suggest, read from the shot's own beats
+    if (!frames) return;
+    let live = true;
+    api.frames<{ move: string }>(dir, "ideas", { shot }).then((r) => live && setSuggest(r.move || "")).catch(() => {});
+    return () => { live = false; };
+  }, [dir, shot, frames]);
   const text = useDebounced(prompt.text, 450);
   const saved = useRef(prompt);
   saved.current = prompt;
@@ -76,6 +83,9 @@ export function PromptPanel({ dir, shot, provider, model, prompt, onPrompt, dire
         <button role="radio" aria-checked={!mine} className={!mine ? "on" : ""} onClick={() => set({ mode: "auto" })}>PULSEFRAME writes it from the shot</button>
         <button role="radio" aria-checked={mine} className={mine ? "on" : ""} onClick={() => set({ mode: "mine" })}>I'll write it</button>
       </div>
+      {frames && !!suggest && !(mine && prompt.text.trim()) && (
+        <div className="pp-suggest" role="note"><b>Suggested move</b><p>{suggest}</p>
+          <button className="btn small primary" onClick={() => use(suggest)}>Use it, and let me edit</button></div>)}
       {!mine && <>
         <label className="fr-label" htmlFor="pp-direction">One line of direction <span className="dim">(optional, added to the prompt)</span></label>
         <textarea id="pp-direction" className="text-input" rows={2} maxLength={600} value={direction} onChange={(e) => onDirection(e.target.value)} placeholder="e.g. a slow push in; she never looks at the camera" />

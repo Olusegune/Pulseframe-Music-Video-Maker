@@ -166,9 +166,11 @@ mockIPC((cmd, a) => {
       if (x.action === "swap_status") return { making: 1, ready: 2, failed: 0, shots_ready: [], reasons: {} };
       return null;
     case "frames":
-      if (x.action === "get") return { "S01-01": { start: "s1.png", start_mode: "keyframe", end: "s2.png", end_mode: "own", end_state: "She turns to face him, the light behind her.", next: "S01-02", prev: null, next_has_start: false } };
+      if (x.action === "get") return { "S01-01": { start: "s1.png", start_mode: "keyframe", end: "s2.png", end_mode: "own", end_state: "Young Sege is gone from the picture: the place where he stood is empty. Amara and Sege stay exactly as they were. Soft light settles where he stood.", next: "S01-02", prev: null, next_has_start: false } };
       if (x.action === "support") return { title: "Seedance 2", shots: { "S01-01": { model: "bytedance/seedance-2", swapped: false, supports_end: true, proven: true, end: "project:s2.png" } } };
-      if (x.action === "options") return { shots: {}, active: 0 };
+      if (x.action === "options") return { "S01-01": { chosen: "s2.png", active: 0, options: [{ job: "o1", image: "s2.png", model: "Nano Banana", rejected: false }, { job: "o2", image: "s3.png", model: "Nano Banana", rejected: false }] } };
+      if (x.action === "ideas") return { end: [{ label: "Young Sege is gone", text: "Young Sege is gone from the picture: the place where he stood is empty. Amara and Sege stay exactly as they were. Soft light settles where he stood." }, { label: "Where the last beat lands", text: "Adult Sege embracing Young Sege as the child dissolves into light." }],
+        move: "Adult Sege embracing Young Sege as the child dissolves into light. The camera holds steady. The light fades and Young Sege is gone, leaving Amara and Sege calm in the same place. One continuous movement from the first picture to the last." };
       return null;
     case "hand_fix": return x.action === "plan" ? { model: { label: "Nano Banana", price_usd: 0.03 }, variants: 1, usd_est: 0.03 } : null;
     case "retry_cheaper": return { can: true, original_usd: 0.9, options: [

@@ -2,6 +2,10 @@
 
 Every shot has a **start frame** and, optionally, an **end frame**. A video model that accepts both animates *between* them, so you decide exactly where a shot begins and where it lands.
 
+## The short way (1.39)
+
+Start picture → **What is different at the end?** → **Make 2 end pictures** → pick one → **Suggested move** → **Render start → end**. The end picture is the start picture redrawn with only the change you describe; the move is the prompt that carries the model from one to the other. See the picture in GETTING_STARTED.md section 22.
+
 ## In the app
 
 Open a shot (double-click it) → **Start & end frames**, or in **Select & review → Keyframes**, open **Start & end frames** under any shot.
