@@ -26,6 +26,10 @@ The user guide is built into the app: **Documentation** on the Home screen, in S
 - **Imports production packages** from PULSEFRAME Producer, generates pictures for assets the package only described, and shows what the Director merged, with a one-click split back.
 - **Supervises**: review findings, lip-sync checks and render problems in one place.
 - **Exports** for YouTube, cinema, vertical and square, with editable **lyric captions** and **on-screen text** (titles, signs, charts) in the fonts you choose, plus a matching subtitles file.
+- **Plans for the time a shot has**: each video prompt says how much of its clip the film keeps, the Director gives every beat room to read, and Export lets you keep the one beat that matters when a shot holds too much.
+- **Shows what the film keeps**: choose which part of a take each shot shows (start, end, from a second, or fit by speed), see it on the timeline, and an Export check says what was left out before and after the film is made.
+- **Reviews the whole cut** (beat, high point, crowded shots, footage left out, continuity), with fixes you accept one by one; keeps **versions** of your choices and compares two cuts side by side; shows the **sound and words** and the **cast's wardrobe** on one board each.
+- **Works with AI agents** through the Model Context Protocol, under rules you control (one project, suggestions only until you apply them, no spending, no deleting): see [docs/AGENTS.md](docs/AGENTS.md).
 - **Sends to Premiere Pro or DaVinci Resolve**: one import file with the finished film and every shot as timelines.
 - **Protects your work**: approved takes are never overwritten, and automatic backups can restore any earlier state.
 

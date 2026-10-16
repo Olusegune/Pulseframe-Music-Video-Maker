@@ -63,7 +63,8 @@ export type Job = {
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" }; title: string };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
   unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number;
-  native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[] };
+  native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[];
+  paid_s?: number; used_s?: number; wasted_s?: number; wasted_pct?: number; wasted_usd?: number; waste_note?: string; longer_than_shot_count?: number };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };
 export type Review = {
   reviewed: boolean; status?: "good" | "minor" | "needs_attention" | "unchecked"; summary?: string; issues?: ReviewIssue[];
@@ -94,9 +95,36 @@ export const AUTO_IMAGE_MODEL: Record<string, string> = {
 export type Style = { id: string; name: string; group: string; description: string; prompt: string; avoid: string; fit?: string };
 export type Look = { style: string; notes?: string; prompt?: string; avoid?: string };
 
+export type GuardFinding = { level: "info" | "warn" | "error"; code: string; shot: string | null; message: string; fix?: string; unused_s?: number; frozen_s?: number };
+export type GuardLevel = "ok" | "info" | "warn" | "error";
+/** How a shot uses its take: from the start (the default), to the end, from a chosen second, or by playing the whole usable part faster or slower. */
+export type FitChoice = { mode: "head" | "tail" | "window" | "speed"; in_s?: number; speed?: number };
+export type FitPlan = { mode: string; in_s: number; speed: number; used_s: number; unused_s: number; frozen_s: number };
+export type FitRow = { shot: string; scene: string | null; start: number; end: number; slot_s: number; approved: boolean; locked: boolean; fit: FitChoice | null; plan: FitPlan | null; leftover_s: number; flags: string[];
+  take: { id: string; output: string; model?: string; provider?: string; kind: string; seconds: number } | null };
+export type FitSummary = { shots: number; with_take: number; no_take: number; unused_shots: number; unused_s: number; frozen_shots: number; frozen_s: number; not_approved: number; unreadable: number };
+export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number };
+export type PacingShot = { shot: string; scene: number | null; start: number; seconds: number; beats: string[]; budget: number; fits: boolean; needs_s: number; take_seconds: number | null; issues: string[];
+  advice?: { focus_beat: number; focus_text: string; or_lengthen_to_s: number; message: string } };
+export type PacingReport = { shots: PacingShot[]; summary: { shots: number; too_many_beats: number; clip_longer: number; short: number } };
+export type VersionInfo = { id: string; name: string; at: number; auto: boolean; files: number };
+export type VersionDiff = { a: string; b: string; count: number; same: boolean; changes: { shot: string | null; what: string; a: string; b: string }[] };
+export type ReviewFinding = { id: string; kind: string; level: "warn" | "info"; title: string; detail: string; shots: string[]; proposal?: { tool: string; args: Record<string, unknown>; label: string } };
+export type DirectorsReview = { findings: ReviewFinding[]; summary: { shots: number; findings: number; with_fix: number; warnings: number } };
+export type SoundLanes = { duration: number; bpm: number | null; wave: number[]; beats: number[]; downbeats: number[]; own_sound_shots: number;
+  sections: { start: number; end: number; label: string | null; energy: number | null }[]; words: { start: number; end: number; text: string }[];
+  shots: { shot: string; start: number; end: number; take: boolean; own_sound: boolean | null; own_gain: number | null }[];
+  layers: { id: string; kind: string; label: string; start: number; end: number; enabled: boolean }[] };
+export type CastCell = { words: string[]; shots: string[]; drift: string[][]; changed: boolean; unknown: boolean };
+export type CastBoard = { scenes: { number: number; heading: string }[]; people: { person: string; cells: Record<string, CastCell> }[];
+  issues: { person: string; scene: number; kind: "drift" | "change"; shots: string[]; detail: string }[]; summary: { people: number; drift: number; changes: number } };
+export type GuardCheck = { level: GuardLevel; findings: GuardFinding[]; summary: FitSummary; rows: FitRow[] };
+export type GuardReport = { level: GuardLevel; counts: { error: number; warn: number; info: number }; unused_s?: number; frozen_s?: number; unused_shots?: number; checked_shots?: number; wrong_shots?: number; findings: GuardFinding[]; report?: string };
+
 export type ExportResult = {
   path: string; preset: string; width: number; height: number; fps: number; duration: number;
-  shots: number; rendered: number; draft: boolean; loudness?: { lufs: number; range_lu: number | null; true_peak_db: number | null } | null; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string };
+  shots: number; rendered: number; draft: boolean; loudness?: { lufs: number; range_lu: number | null; true_peak_db: number | null } | null; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string;
+  guardian?: GuardReport };
 
 /** The sound layers of one shot: the song under it and the take's own sound (whole, or split into voices and effects). Nothing here renders again. */
 export type SoundLayer = { id: "song" | "all" | "voice" | "other"; label: string; on: boolean; gain: number | null; removed: boolean; effective_gain?: number; auto?: boolean; note?: string };
@@ -130,7 +158,7 @@ export type Version = { id: string; n: number; state: string; provider: string; 
 export type BoardShot = { id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
   performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; end_mode?: "none" | "own" | "next"; thumb_src: string | null;
   thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
-  transition?: string; transition_s?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null; keyframe_check?: "fail" | "look" | "pass" | null; keyframe_model?: string | null;
+  transition?: string; transition_s?: number | null; fit?: FitChoice | null; take_seconds?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null; keyframe_check?: "fail" | "look" | "pass" | null; keyframe_model?: string | null;
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
 export type Board = { plan: string; shots: BoardShot[]; library: Library };
 
@@ -318,8 +346,16 @@ export const api = {
   resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
-  exportProject: (dir: string, preset: string) => invoke<ExportResult>("export_project", { dir, preset, window: null }),
-  exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end] }),
+  exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean } = {}) => invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false }),
+  agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string) => invoke<T>("agent", { dir, action, id: id ?? null }),
+  pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
+  versions: <T = unknown>(dir: string, action: "list" | "save" | "restore" | "diff" | "compare" | "remove", data: Record<string, unknown> = {}) => invoke<T>("versions", { dir, action, data }),
+  directorsReview: <T = DirectorsReview>(dir: string, action: "review" | "propose", data: Record<string, unknown> = {}) => invoke<T>("directors_review", { dir, action, data }),
+  castBoard: (dir: string) => invoke<CastBoard>("cast_board", { dir }),
+  soundLanes: (dir: string) => invoke<SoundLanes>("sound_lanes", { dir }),
+  guardian: (dir: string) => invoke<GuardCheck>("guardian", { dir, action: "check" }),
+  fit: <T = unknown>(dir: string, action: "list" | "set" | "clear" | "suggest", data: Record<string, unknown> = {}) => invoke<T>("fit", { dir, action, data }),
+  exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end], size: null, force: false }),
   onEngine: (fn: (e: EngineEvent) => void): Promise<UnlistenFn> => listen<EngineEvent>("engine-progress", (e) => fn(e.payload)),
   mediaUrl: (path: string) => ((typeof window !== "undefined" && (window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__) ? path : convertFileSrc(path)),
 };

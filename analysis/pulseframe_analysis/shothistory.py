@@ -22,6 +22,8 @@ import sys
 import time
 import uuid
 
+from .projectlock import locked
+
 FILE = "undo.json"
 MAX_ENTRIES = 100
 MAX_VALUE_BYTES = 50_000
@@ -111,29 +113,51 @@ def tracked(label: str, ids):
                 shot_ids = [s for s in ids(d, *args, **kw) if isinstance(s, str)]
             except Exception:
                 shot_ids = []
-            before = capture(d, shot_ids)
-            _depth += 1
-            try:
-                res = fn(d, *args, **kw)
-            finally:
-                _depth -= 1
-            try:
-                changes = _diff(before, capture(d, shot_ids))
-                if changes:
-                    j = _journal(d)
-                    j["undo"].append({"id": uuid.uuid4().hex[:10], "at": int(time.time()), "label": _label(label, shot_ids), "changes": changes})
-                    j["redo"] = []                      # a new change ends the redo trail
-                    _write(os.path.join(d, FILE), {"undo": j["undo"][-MAX_ENTRIES:], "redo": []})
-            except OSError:
-                pass                                    # the change is made; failing to note it must never fail it
-            return res
+            with locked(d):                             # the change and its note in the journal are one step, so two at once cannot swallow each other
+                before = capture(d, shot_ids)
+                _depth += 1
+                try:
+                    res = fn(d, *args, **kw)
+                finally:
+                    _depth -= 1
+                try:
+                    changes = _diff(before, capture(d, shot_ids))
+                    if changes:
+                        j = _journal(d)
+                        j["undo"].append({"id": uuid.uuid4().hex[:10], "at": int(time.time()), "label": _label(label, shot_ids), "actor": actor(), "changes": changes})
+                        j["redo"] = []                      # a new change ends the redo trail
+                        _write(os.path.join(d, FILE), {"undo": j["undo"][-MAX_ENTRIES:], "redo": []})
+                except OSError:
+                    pass                                    # the change is made; failing to note it must never fail it
+                return res
         return inner
     return wrap
 
 
+ACTOR_RE = re.compile(r"[A-Za-z0-9_.\-: ]{1,40}")
+
+
+def actor() -> str:
+    """Who is making a change: "user" (the person, in the app) unless a script or an AI agent says otherwise through PULSEFRAME_ACTOR (e.g. "agent:claude")."""
+    who = os.environ.get("PULSEFRAME_ACTOR", "user")
+    return who if ACTOR_RE.fullmatch(who or "") else "user"
+
+
+def undo_actor(d: str, who: str) -> dict:
+    """Undo the newest changes made by `who`, one after another, and stop at the first change made by anyone else, so a person's own work is never undone with an agent's."""
+    undone = []
+    with locked(d):
+        while True:
+            j = _journal(d)
+            if not j["undo"] or str(j["undo"][-1].get("actor", "user")) != who:
+                break
+            undone.append(_step_locked(d, "undo", "redo", "b", "There is nothing to undo.")["label"])
+    return {"undone": undone, **entries(d)}
+
+
 def entries(d: str) -> dict:
     j = _journal(d)
-    view = lambda es: [{"id": str(e.get("id", "")), "at": e.get("at"), "label": str(e.get("label", "Change"))[:120]} for e in reversed(es[-20:])]
+    view = lambda es: [{"id": str(e.get("id", "")), "at": e.get("at"), "label": str(e.get("label", "Change"))[:120], "actor": str(e.get("actor", "user"))[:40]} for e in reversed(es[-20:])]
     return {"undo": view(j["undo"]), "redo": view(j["redo"]), "undo_count": len(j["undo"]), "redo_count": len(j["redo"])}
 
 
@@ -193,6 +217,11 @@ def _apply(d: str, changes: list[dict], side: str) -> None:
 
 
 def _step(d: str, src: str, dst: str, side: str, nothing: str) -> dict:
+    with locked(d):
+        return _step_locked(d, src, dst, side, nothing)
+
+
+def _step_locked(d: str, src: str, dst: str, side: str, nothing: str) -> dict:
     j = _journal(d)
     if not j[src]:
         raise SystemExit(nothing)

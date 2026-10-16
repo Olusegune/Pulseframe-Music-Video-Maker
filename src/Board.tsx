@@ -1,3 +1,4 @@
+import { planFit } from "./takeWindowMath";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { TakeCompare } from "./Compare";
 import { RefGenSheet } from "./RefGen";
@@ -77,6 +78,7 @@ export function StoryCards({ dir, shots, pps, view, selected, thumbs, want, onSe
               {s.keyframe_check === "fail" && <span className="kf-flag fail" title="The keyframe's hands or body look wrong. Open Keyframe tools to see which." aria-label="Keyframe hands or body look wrong">✋</span>}
               {s.keyframe_check === "look" && <span className="kf-flag look" title="The keyframe passed but its hands are worth a look." aria-label="Keyframe hands worth a look">✋</span>}
               {s.versions.length > 1 && w > 70 && <span className="vers num">v{s.versions.length}</span>}</div>
+            {w > 30 && <TakeBar shot={s} />}
             {w > 54 && <div className="card-bot"><i className={`dot-st ${STATUS[s.status].cls}`} />{w > 90 && STATUS[s.status].label}</div>}
           </div>
         );
@@ -84,6 +86,17 @@ export function StoryCards({ dir, shots, pps, view, selected, thumbs, want, onSe
       {hovered && <HoverPreview dir={dir} shot={hovered} x={hover!.x} top={hover!.top} thumb={hovered.thumb_src ? thumbs[hovered.thumb_src] : null} />}
     </>
   );
+}
+
+/** How much of the shot's take the film shows: the bright part is used, the rest is left out. Only drawn when a good part of the take is left out. */
+export function TakeBar({ shot }: { shot: BoardShot }) {
+  const take = shot.take_seconds ?? 0;
+  if (!(take > 0)) return null;
+  const p = planFit(shot.end - shot.start, take, shot.fit);
+  if (p.unused_s < 0.5 && p.frozen_s < 0.5) return null;
+  const left = (p.in_s / take) * 100, width = Math.min(100 - left, (p.used_s / take) * 100);
+  const text = p.frozen_s >= 0.5 ? `Its take is shorter than the shot: the last picture is held for ${p.frozen_s.toFixed(1)} s` : `The film shows ${p.in_s.toFixed(1)}–${(p.in_s + p.used_s).toFixed(1)} s of this ${take.toFixed(1)} s take; ${p.unused_s.toFixed(1)} s is left out`;
+  return <span className={`take-bar ${p.frozen_s >= 0.5 ? "held" : ""}`} role="img" aria-label={text} title={text}><i style={{ left: `${left}%`, width: `${width}%` }} /></span>;
 }
 
 function HoverPreview({ dir, shot, x, top, thumb }: { dir: string; shot: BoardShot; x: number; top: number; thumb?: string | null }) {

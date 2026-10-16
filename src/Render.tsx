@@ -393,6 +393,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
         {est?.native_blocked?.length ? <p className="error-text" role="alert">This model makes no sound, and {est.native_blocked.length === 1 ? "a shot" : `${est.native_blocked.length} shots`} here
           {" "}need{est.native_blocked.length === 1 ? "s" : ""} it: this scene's dialogue is spoken by the video model. Choose a model that makes sound (for example Veo 3.1 or Kling 2.6),
           or turn native dialogue off in the scene's dialogue.</p> : est?.native_note ? <p className="fr-note warn">{est.native_note}</p> : null}
+        {est?.waste_note && <p className="fr-note warn">{est.waste_note}{est.wasted_usd ? ` About $${est.wasted_usd.toFixed(2)} of this price is for footage that will not appear.` : ""}</p>}
         <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. PULSEFRAME sends each shot once and never
           re-sends a render automatically.</p>
         <div className="sheet-actions">

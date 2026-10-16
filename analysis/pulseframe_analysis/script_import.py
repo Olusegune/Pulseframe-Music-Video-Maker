@@ -231,8 +231,8 @@ def time_shots(scenes: list[Scene], song_map: dict) -> None:
             shot.lyrics = [ln["text"] for ln in lines if ln["start"] is not None
                            and ln["start"] < b and ln["end"] > a]
             shot.sync_accents = [x for x in song_map.get("accents", []) if a <= x < b]
-            if (b - a) / len(shot.beats) < 1.0 - 0.05:
-                shot.flags.append("overloaded: under 1s per story beat")
+            if (b - a) / len(shot.beats) < 1.2 - 0.05:
+                shot.flags.append("overloaded: under 1.2s per story beat")
             if b - a < MIN_SHOT - 0.05:
                 shot.flags.append("short: under 2s")
 

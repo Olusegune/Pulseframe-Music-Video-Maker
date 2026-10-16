@@ -1,0 +1,534 @@
+"""The agent layer: the same engine, offered to an AI agent through typed tools, under rules the filmmaker controls.
+
+A person uses PULSEFRAME through the app. An AI agent (any program that speaks MCP, the Model Context Protocol, or a script) uses the tools below instead. Both change the
+same project through the same engine functions, so there is one set of behaviour and one undo history, not two products.
+
+Rules that are built in, not left to the agent's good behaviour:
+  * One project. The agent is given one project folder when it starts and cannot name a path, so it cannot reach anything else.
+  * Risk tiers. `read`: looks, changes nothing. `local`: free and harmless (making a film file, undoing its own changes). `write`: changes the project's settings. Anything that
+    spends money or deletes work is not offered at all in this version.
+  * Proposals. By default (mode "propose") a `write` tool does not change anything: it files a proposal (what, why, and what the settings were when it was thought of) for the
+    filmmaker to apply or reject. In mode "apply" it changes the project at once, as one undoable step marked as the agent's.
+  * No surprises. A proposal made against settings that have since changed is marked stale and not applied. A person's undo history is never undone along with the agent's:
+    "undo my changes" stops at the first change anyone else made.
+  * Everything is written down: agent/log.jsonl records each call, and agent/proposals.json each proposal.
+
+  python -m pulseframe_analysis.agentapi serve <project> [--mode propose|apply] [--actor agent:name]    MCP server on stdin/stdout
+  python -m pulseframe_analysis.agentapi tools                                                          the tools, as JSON
+  python -m pulseframe_analysis.agentapi call <project> <tool> [--data JSON] [--mode ...] [--actor ...] one call
+  python -m pulseframe_analysis.agentapi proposals|apply|reject <project> [id]                          the filmmaker's side
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import uuid
+
+from .projectlock import locked
+
+PROTOCOL = "2024-11-05"
+MAX_ARGS_BYTES = 50_000
+MAX_SHOTS = 200
+MAX_PENDING = 200
+MAX_LINE = 1_000_000                 # the longest message the MCP server will read
+EXPORTS_PER_HOUR = 6               # films an agent may ask for in an hour (each takes minutes and a lot of disk)
+LOG_MAX = 2_000_000
+SHOT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _.\-]{0,31}")
+ACTOR = re.compile(r"[A-Za-z0-9_.\-: ]{1,40}")
+TIERS = ("read", "local", "write")
+
+TOOLS: dict[str, dict] = {}
+
+
+class ToolError(Exception):
+    """A request the tool refuses, in words the agent can act on."""
+
+
+def tool(name: str, description: str, properties: dict | None = None, required: list[str] | None = None, tier: str = "read"):
+    assert tier in TIERS
+    def wrap(fn):
+        TOOLS[name] = {"name": name, "description": f"[{tier}] {description}", "tier": tier, "fn": fn,
+                       "inputSchema": {"type": "object", "properties": properties or {}, "required": required or [], "additionalProperties": False}}
+        return fn
+    return wrap
+
+
+# ---------------------------------------------------------------- checking what an agent sends
+
+def _check(value, schema: dict, where: str = "arguments"):
+    t = schema.get("type")
+    if "enum" in schema and value not in schema["enum"]:
+        raise ToolError(f"{where} must be one of {schema['enum']}.")
+    if t == "object":
+        if not isinstance(value, dict):
+            raise ToolError(f"{where} must be an object.")
+        props = schema.get("properties", {})
+        for k in value:
+            if k not in props:
+                raise ToolError(f"{where} has an unknown field '{k}'. Known fields: {sorted(props)}.")
+        for k in schema.get("required", []):
+            if k not in value:
+                raise ToolError(f"{where} needs '{k}'.")
+        for k, v in value.items():
+            _check(v, props[k], f"'{k}'")
+    elif t == "array":
+        if not isinstance(value, list) or len(value) > schema.get("maxItems", MAX_SHOTS):
+            raise ToolError(f"{where} must be a list of at most {schema.get('maxItems', MAX_SHOTS)}.")
+        for v in value:
+            _check(v, schema.get("items", {}), where)
+    elif t == "string":
+        if not isinstance(value, str) or len(value) > schema.get("maxLength", 400):
+            raise ToolError(f"{where} must be text of at most {schema.get('maxLength', 400)} characters.")
+        if schema.get("format") == "shot" and not SHOT_ID.fullmatch(value):
+            raise ToolError(f"{where} is not a shot name like S01-02.")
+    elif t in ("number", "integer"):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or (t == "integer" and int(value) != value) or value != value:
+            raise ToolError(f"{where} must be a {t}.")
+        if not (schema.get("minimum", -1e9) <= value <= schema.get("maximum", 1e9)):
+            raise ToolError(f"{where} must be between {schema.get('minimum', -1e9)} and {schema.get('maximum', 1e9)}.")
+    elif t == "boolean":
+        if not isinstance(value, bool):
+            raise ToolError(f"{where} must be true or false.")
+
+
+SHOT = {"type": "string", "format": "shot", "description": "A shot name, like S01-02."}
+SHOTS = {"type": "array", "items": SHOT, "maxItems": MAX_SHOTS, "description": "Shot names."}
+FIT = {"type": "object", "description": "Which part of a take the shot shows: mode head (from its start), tail (to its end), window (from in_s seconds) or speed (play it all, faster or slower, to fit).",
+       "properties": {"mode": {"type": "string", "enum": ["head", "tail", "window", "speed"]}, "in_s": {"type": "number", "minimum": 0, "maximum": 3600},
+                      "speed": {"type": "number", "minimum": 0.5, "maximum": 4}}, "required": ["mode"], "additionalProperties": False}
+
+
+def _known(d: str, ids: list[str]) -> list[str]:
+    from .library import _plan_shot_ids
+    have = set(_plan_shot_ids(d))
+    bad = [s for s in ids if s not in have]
+    if bad:
+        raise ToolError(f"No such shot: {', '.join(bad[:5])}.")
+    return ids
+
+
+# ---------------------------------------------------------------- the tools
+
+@tool("project_summary", "The project in a few lines: title, song length, shape, shots, how many have takes, how much footage the film would leave out, and what is waiting for your approval.")
+def _summary(d: str, a: dict) -> dict:
+    from . import fit
+    proj = _read(os.path.join(d, "project.json"), {}) or {}
+    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    s = fit.analyze(d)["summary"]
+    return {"title": proj.get("title"), "artist": proj.get("artist"), "aspect_ratio": proj.get("aspect_ratio"), "song_seconds": sm.get("duration"), "bpm": sm.get("bpm"),
+            "shots": s["shots"], "with_take": s["with_take"], "without_take": s["no_take"], "footage_left_out_s": s["unused_s"], "shots_with_footage_left_out": s["unused_shots"],
+            "pending_proposals": len([p for p in _proposals(d) if p["status"] == "pending"])}
+
+
+@tool("list_shots", "Every shot with its time on the song, what happens in it, whether it has a take, which take is approved, and how the film uses the take.",
+      {"scene": {"type": "integer", "minimum": 0, "maximum": 10000, "description": "Only this scene number."}})
+def _list_shots(d: str, a: dict) -> dict:
+    from . import fit
+    from .library import _plan
+    plan = _plan(d)[1]
+    def said(sh: dict) -> str:
+        b = sh.get("beats") or sh.get("description") or ""
+        return (" ".join(str(x) for x in b) if isinstance(b, list) else str(b))[:240]
+    beats = {sh["id"]: said(sh) for sc in plan.get("scenes", []) for sh in sc.get("shots", [])}
+    scene_of = {sh["id"]: sc.get("number") for sc in plan.get("scenes", []) for sh in sc.get("shots", [])}
+    rows = []
+    for r in fit.analyze(d)["rows"]:
+        if "scene" in a and scene_of.get(r["shot"]) != a["scene"]:
+            continue
+        rows.append({"shot": r["shot"], "scene": scene_of.get(r["shot"]), "start": round(r["start"], 3), "end": round(r["end"], 3), "seconds": r["slot_s"], "what_happens": beats.get(r["shot"], ""),
+                     "has_take": bool(r["take"]), "take_seconds": r["take"]["seconds"] if r["take"] else None, "take_model": (r["take"] or {}).get("model"), "approved": r["approved"],
+                     "locked": r["locked"], "take_window": r["fit"], "footage_left_out_s": r["leftover_s"], "flags": r["flags"]})
+    return {"shots": rows}
+
+
+@tool("get_take_windows", "How the film uses each shot's take, and how much footage each shot leaves out (a take is usually longer than its shot).",
+      {"only_flagged": {"type": "boolean", "description": "Only shots that leave footage out or hold a picture."}})
+def _windows(d: str, a: dict) -> dict:
+    from . import fit
+    res = fit.analyze(d)
+    rows = [r for r in res["rows"] if not a.get("only_flagged") or {"unused", "frozen"} & set(r["flags"])]
+    return {"summary": res["summary"], "shots": rows[:MAX_SHOTS]}
+
+
+@tool("export_check", "The Export Guardian's report before exporting: errors that would stop the film, and warnings (footage left out, held pictures, takes nobody approved).")
+def _check_export(d: str, a: dict) -> dict:
+    from . import guardian
+    r = guardian.check(d)
+    return {"level": r["level"], "summary": r["summary"], "findings": r["findings"][:100], "findings_total": len(r["findings"])}
+
+
+@tool("suggest_take_windows", "For each shot that leaves footage out: what starting at its start, ending at its end, or fitting by speed would show. Nothing is changed.")
+def _suggest(d: str, a: dict) -> dict:
+    from . import fit
+    return fit.suggest(d)
+
+
+@tool("pacing_report", "For every shot: the things that happen in it, how many its length can hold, and what to do when it holds too many (keep one beat, give it more time, or split it).")
+def _pacing(d: str, a: dict) -> dict:
+    from . import pacing
+    r = pacing.report(d)
+    return {"summary": r["summary"], "shots": [s for s in r["shots"] if s["issues"]][:MAX_SHOTS]}
+
+
+@tool("review_cut", "The Director's Review of the whole cut: cuts that miss the beat, a hard cut where the music changes, a climax that is no faster than the rest, shots that hold too much, footage left out, continuity notes. Findings that have a fix say which tool would do it.")
+def _review(d: str, a: dict) -> dict:
+    from . import directors_review
+    r = directors_review.review(d)
+    return {"summary": r["summary"], "findings": r["findings"][:60]}
+
+
+@tool("list_proposals", "The changes proposed so far and what became of them.")
+def _list_proposals(d: str, a: dict) -> dict:
+    return {"proposals": [{k: p[k] for k in ("id", "tool", "args", "reason", "status", "actor", "created")} for p in _proposals(d)[-50:]]}
+
+
+@tool("set_take_window", "Choose which part of a take the shot shows, for one or more shots. Changes the film's picture for those shots; one undo step.",
+      {"shots": SHOTS, "fit": FIT, "reason": {"type": "string", "description": "Why, in a sentence the filmmaker will read."}}, ["shots", "fit"], tier="write")
+def _set_window(d: str, a: dict) -> dict:
+    from . import fit
+    return fit.set_fit(d, _known(d, a["shots"]), a["fit"])
+
+
+@tool("clear_take_window", "Put these shots back to showing their take from its start.", {"shots": SHOTS, "reason": {"type": "string"}}, ["shots"], tier="write")
+def _clear_window(d: str, a: dict) -> dict:
+    from . import fit
+    return fit.clear_fit(d, _known(d, a["shots"]))
+
+
+@tool("approve_take", "Approve a finished take for a shot, so the film uses it. A locked shot cannot be changed.",
+      {"shot": SHOT, "take_id": {"type": "string", "maxLength": 40}, "reason": {"type": "string"}}, ["shot", "take_id"], tier="write")
+def _approve(d: str, a: dict) -> dict:
+    from .library import approve
+    _known(d, [a["shot"]])
+    try:
+        return approve(d, a["shot"], a["take_id"])
+    except SystemExit as e:
+        raise ToolError(str(e))
+
+
+def _tracked_transition():
+    from .shothistory import tracked
+
+    @tracked("Transition", lambda d, shots, *a, **k: list(shots))
+    def go(d: str, shots: list[str], kind: str, seconds) -> dict:
+        from . import media
+        from .library import shot_state
+        st = shot_state(d)
+        free = [s for s in dict.fromkeys(shots) if not st.get(s, {}).get("locked")]
+        res = media.set_transition(d, free, kind, seconds) if free else {"shots": [], "transition": kind, "seconds": None}
+        return {**res, "locked": [s for s in dict.fromkeys(shots) if s not in free]}
+    return go
+
+
+@tool("set_transition", "How these shots enter from the shot before them: a cut, a dissolve, a dip to black or white, a wipe, a slide or a whip. A locked shot is left alone.",
+      {"shots": SHOTS, "kind": {"type": "string", "enum": ["cut", "dissolve", "black", "white", "wipe_right", "wipe_left", "wipe_down", "wipe_up", "slide_left", "slide_right", "slide_up",
+                                                         "slide_down", "whip_left", "whip_right", "zoom_through"]},
+       "seconds": {"type": "number", "minimum": 0.1, "maximum": 2.0, "description": "How long it lasts; leave out for the transition's own length."}, "reason": {"type": "string"}},
+      ["shots", "kind"], tier="write")
+def _set_transition(d: str, a: dict) -> dict:
+    return _tracked_transition()(d, _known(d, a["shots"]), a["kind"], a.get("seconds"))
+
+
+@tool("focus_on_beat","Make one beat the only thing the shot's next take is asked for (the filmmaker's own words for that take). For a shot that holds more than its length can carry. Nothing is rendered.",
+      {"shot": SHOT, "beat": {"type": "integer", "minimum": 0, "maximum": 20, "description": "Which beat, counting from 0, as listed by pacing_report."}, "reason": {"type": "string"}}, ["shot", "beat"], tier="write")
+def _focus(d: str, a: dict) -> dict:
+    from . import pacing
+    _known(d, [a["shot"]])
+    return pacing.focus_beat(d, a["shot"], a["beat"])
+
+
+@tool("export_film","Make the film file from the current project (free: no provider is called). It is checked by the Export Guardian, and the report comes back with the path.",
+      {"format": {"type": "string", "enum": ["youtube", "youtube4k", "vertical", "square", "portrait", "classic", "flat", "cinema", "cinema4k", "ultrawide"]}}, ["format"], tier="local")
+def _export(d: str, a: dict) -> dict:
+    from . import export
+    recent = 0
+    try:
+        with open(os.path.join(d, "agent", "log.jsonl"), encoding="utf-8") as f:
+            for line in f:
+                e = json.loads(line)
+                if e.get("tool") == "export_film" and e.get("outcome") == "ok" and e.get("t", 0) > time.time() - 3600:
+                    recent += 1
+    except (OSError, ValueError):
+        pass
+    if recent >= EXPORTS_PER_HOUR:
+        raise ToolError(f"{recent} films were made in the last hour. Ask the filmmaker before making more.")
+    try:
+        r = export.build(d, a["format"])
+    except SystemExit as e:
+        raise ToolError(str(e))
+    g = r.get("guardian") or {}
+    return {"path": r["path"], "width": r["width"], "height": r["height"], "seconds": r["duration"], "draft": r["draft"], "guardian_level": g.get("level"),
+            "problems": [f["message"] for f in g.get("findings", []) if f["level"] in ("warn", "error")][:20], "report": g.get("report")}
+
+
+@tool("undo_my_changes", "Undo the changes this agent made, newest first, stopping at the first change anyone else made.", tier="local")
+def _undo_mine(d: str, a: dict) -> dict:
+    from .shothistory import undo_actor
+    return undo_actor(d, _actor_name())
+
+
+# ---------------------------------------------------------------- files, proposals, log
+
+def _read(path: str, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write(path: str, data) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + f".{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def _ppath(d: str) -> str:
+    return os.path.join(d, "agent", "proposals.json")
+
+
+def _proposals(d: str) -> list[dict]:
+    v = _read(_ppath(d), [])
+    return [p for p in v if isinstance(p, dict) and p.get("id") and p.get("tool") in TOOLS] if isinstance(v, list) else []
+
+
+def _log(d: str, who: str, name: str, args: dict, outcome: str) -> None:
+    path = os.path.join(d, "agent", "log.jsonl")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path) and os.path.getsize(path) > LOG_MAX:
+            os.replace(path, path + ".1")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": int(time.time()), "actor": who, "tool": name, "args": json.dumps(args)[:600], "outcome": outcome[:300]}, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def _involved(args: dict) -> list[str]:
+    ids = list(args.get("shots") or [])
+    if isinstance(args.get("shot"), str):
+        ids.append(args["shot"])
+    return [i for i in ids if isinstance(i, str)]
+
+
+def _revision(d: str, ids: list[str]) -> str:
+    """A fingerprint of the settings of these shots: a proposal is only applied if it is still the same when the filmmaker says yes."""
+    parts = {}
+    for name in ("shots.json", "compose.json"):             # the settings an agent's tools change
+        st = _read(os.path.join(d, name), {}) or {}
+        parts[name] = {i: st.get(i, {}) for i in sorted(set(ids))} if isinstance(st, dict) else {}
+    return hashlib.sha1(json.dumps(parts, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:16]
+
+
+_current_actor = "agent"
+
+
+def _actor_name() -> str:
+    return _current_actor
+
+
+@contextlib.contextmanager
+def _as(who: str):
+    old = os.environ.get("PULSEFRAME_ACTOR")
+    os.environ["PULSEFRAME_ACTOR"] = who
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop("PULSEFRAME_ACTOR", None)
+        else:
+            os.environ["PULSEFRAME_ACTOR"] = old
+
+
+# ---------------------------------------------------------------- calling a tool
+
+def call(d: str, name: str, args: dict | None, mode: str = "propose", who: str = "agent") -> dict:
+    """Run one tool as `who`. Returns the tool's result; raises ToolError for a refused request."""
+    global _current_actor
+    if mode not in ("propose", "apply"):
+        raise ToolError("Mode must be propose or apply.")
+    if not ACTOR.fullmatch(who or ""):
+        raise ToolError("The agent's name must be plain text of at most 40 characters.")
+    if name not in TOOLS:
+        raise ToolError(f"Unknown tool '{name}'. Tools: {sorted(TOOLS)}.")
+    args = {} if args is None else args
+    if len(json.dumps(args, default=str)) > MAX_ARGS_BYTES:
+        raise ToolError("That request is too large.")
+    t = TOOLS[name]
+    _check(args, t["inputSchema"])
+    _current_actor = who
+    if t["tier"] == "write" and mode == "propose":
+        out = _propose(d, name, args, who)
+        _log(d, who, name, args, f"proposed {out['proposal']}")
+        return out
+    try:
+        with _as(who):
+            with contextlib.redirect_stdout(sys.stderr):        # the engine prints progress as JSON lines; on stdout they would be mistaken for protocol
+                res = t["fn"](d, {k: v for k, v in args.items() if k != "reason"})
+    except ToolError as e:
+        _log(d, who, name, args, f"refused: {e}")
+        raise
+    except SystemExit as e:
+        _log(d, who, name, args, f"refused: {e}")
+        raise ToolError(str(e))
+    _log(d, who, name, args, "ok")
+    return res
+
+
+def _propose(d: str, name: str, args: dict, who: str) -> dict:
+    with locked(d):
+        pend = _proposals(d)
+        if len([p for p in pend if p["status"] == "pending"]) >= MAX_PENDING:
+            raise ToolError("There are too many proposals waiting. Ask the filmmaker to review them first.")
+        ids = _known(d, _involved(args)) if _involved(args) else []
+        p = {"id": uuid.uuid4().hex[:10], "tool": name, "args": args, "reason": str(args.get("reason", ""))[:400], "actor": who, "created": int(time.time()),
+             "status": "pending", "base": _revision(d, ids), "shots": ids}
+        _write(_ppath(d), (pend + [p])[-500:])
+    return {"proposal": p["id"], "status": "pending", "message": "Not applied. The filmmaker must apply this proposal (PULSEFRAME > Agent suggestions, or the apply command)."}
+
+
+def apply_proposal(d: str, pid: str) -> dict:
+    """The filmmaker applies a proposal. It must still be pending and the shots it concerns must be as they were when it was made."""
+    with locked(d):
+        pend = _proposals(d)
+        p = next((x for x in pend if x["id"] == pid), None)
+        if not p:
+            raise ToolError("There is no such proposal.")
+        if p["status"] != "pending":
+            raise ToolError(f"That proposal was already {p['status']}.")
+        if _revision(d, p.get("shots") or []) != p.get("base"):
+            p["status"] = "stale"
+            _write(_ppath(d), pend)
+            raise ToolError("The shots changed after this was proposed, so it was not applied. Ask the agent to look again.")
+        who = p["actor"] if ACTOR.fullmatch(str(p.get("actor", ""))) else "agent"
+        try:
+            with _as(who):
+                res = TOOLS[p["tool"]]["fn"](d, {k: v for k, v in p["args"].items() if k != "reason"})
+        except SystemExit as e:
+            raise ToolError(str(e))
+        p["status"] = "applied"
+        p["applied"] = int(time.time())
+        _write(_ppath(d), pend)
+    _log(d, who, p["tool"], p["args"], f"applied proposal {pid} by the filmmaker")
+    return {"applied": pid, "result": res}
+
+
+def reject_proposal(d: str, pid: str) -> dict:
+    with locked(d):
+        pend = _proposals(d)
+        p = next((x for x in pend if x["id"] == pid), None)
+        if not p or p["status"] != "pending":
+            raise ToolError("That proposal is not waiting.")
+        p["status"] = "rejected"
+        _write(_ppath(d), pend)
+    return {"rejected": pid}
+
+
+# ---------------------------------------------------------------- MCP over stdin/stdout
+
+def tools_list() -> list[dict]:
+    return [{"name": t["name"], "description": t["description"], "inputSchema": t["inputSchema"]} for t in TOOLS.values()]
+
+
+def handle(d: str, msg: dict, mode: str, who: str) -> dict | None:
+    """One MCP message in, the reply out (None for a notification)."""
+    mid, method = msg.get("id"), msg.get("method")
+    ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}
+    err = lambda code, text: {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": text}}
+    if mid is None:
+        return None
+    if method == "initialize":
+        want = (msg.get("params") or {}).get("protocolVersion")
+        return ok({"protocolVersion": want if isinstance(want, str) and want else PROTOCOL, "capabilities": {"tools": {}},
+                   "serverInfo": {"name": "pulseframe", "version": "1"},
+                   "instructions": f"You are working on one PULSEFRAME music-video project as '{who}'. Mode: {mode}. "
+                                   + ("Changes are filed as proposals for the filmmaker to apply." if mode == "propose" else "Changes apply at once and are one undoable step each.")})
+    if method == "ping":
+        return ok({})
+    if method == "tools/list":
+        return ok({"tools": tools_list()})
+    if method == "tools/call":
+        p = msg.get("params") or {}
+        try:
+            res = call(d, p.get("name", ""), p.get("arguments"), mode, who)
+            return ok({"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "isError": False})
+        except ToolError as e:
+            return ok({"content": [{"type": "text", "text": str(e)}], "isError": True})
+        except Exception as e:                                       # noqa: BLE001  a tool's own failure is reported to the agent, never raised through the protocol
+            _log(d, who, str(p.get("name")), {}, f"error: {type(e).__name__}")
+            return ok({"content": [{"type": "text", "text": f"The tool failed: {type(e).__name__}: {e}"}], "isError": True})
+    return err(-32601, f"Method not found: {method}")
+
+
+def serve(d: str, mode: str, who: str, stdin=None, stdout=None) -> int:
+    stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
+    for line in stdin:
+        line = line.strip()
+        if not line:
+            continue
+        if len(line) > MAX_LINE:
+            stdout.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "That message is too large."}}) + "\n")
+            stdout.flush()
+            continue
+        try:
+            msg = json.loads(line)
+            if not isinstance(msg, dict):
+                raise ValueError
+        except ValueError:
+            stdout.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}) + "\n")
+            stdout.flush()
+            continue
+        reply = handle(d, msg, mode, who)
+        if reply is not None:
+            stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
+            stdout.flush()
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="pulseframe-agent")
+    ap.add_argument("action", choices=["serve", "tools", "call", "proposals", "apply", "reject"])
+    ap.add_argument("project", nargs="?")
+    ap.add_argument("name", nargs="?", help="a tool (call) or a proposal id (apply, reject)")
+    ap.add_argument("--data", default="{}")
+    ap.add_argument("--mode", choices=["propose", "apply"], default="propose")
+    ap.add_argument("--actor", default="agent")
+    a = ap.parse_args(argv)
+    try:
+        if a.action == "tools":
+            print(json.dumps({"event": "result", "data": tools_list()}), flush=True)
+            return 0
+        if not a.project or not os.path.isfile(os.path.join(a.project, "project.json")):
+            raise ToolError("Give the project folder (the one with project.json).")
+        d = os.path.abspath(a.project)
+        if a.action == "serve":
+            return serve(d, a.mode, a.actor)
+        if a.action == "call":
+            data = json.loads(a.data)
+            res = call(d, a.name or "", data, a.mode, a.actor)
+        elif a.action == "proposals":
+            res = _list_proposals(d, {})
+        elif a.action == "apply":
+            res = apply_proposal(d, a.name or "")
+        else:
+            res = reject_proposal(d, a.name or "")
+        print(json.dumps({"event": "result", "data": res}), flush=True)
+        return 0
+    except (ToolError, ValueError) as e:
+        print(json.dumps({"event": "error", "message": str(e)}), flush=True)
+        return 1
+    except SystemExit as e:
+        print(json.dumps({"event": "error", "message": str(e)}), flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

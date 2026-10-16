@@ -2,7 +2,7 @@
 
 The master song is the clock. Every shot occupies exactly [start, end) of the song, converted to
 whole frames from absolute times (not by summing durations), so cuts never drift off the beat.
-Each take is trimmed from its head to the shot length and crop-filled to the preset frame. Shots
+Each take is cut to the shot length by its take window (fit.py: from its start unless you chose otherwise) and crop-filled to the preset frame. Shots
 without a finished take become storyboard slates, so a draft cut can be exported at any time.
 The song is muxed untouched (re-encoded once to AAC) and the video is cut to the song's length.
 """
@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-from .safe import sha1 as _sha1
+from .safe import inside, sha1 as _sha1
 from . import transitions
+from . import fit as fitmod
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -23,13 +25,31 @@ FPS = 24
 ENCODING = 2        # raise when how the parts are encoded changes, so parts made earlier are made again (2: all parts carry the same colour labels)
 PRESETS = {
     "youtube": {"label": "YouTube 16:9", "w": 1920, "h": 1080},
+    "youtube4k": {"label": "YouTube 4K 16:9", "w": 3840, "h": 2160},
     "vertical": {"label": "TikTok / Reels 9:16", "w": 1080, "h": 1920},
     "square": {"label": "Square 1:1", "w": 1080, "h": 1080},
+    "portrait": {"label": "Feed portrait 4:5", "w": 1080, "h": 1350},
+    "classic": {"label": "Classic 4:3", "w": 1440, "h": 1080},
+    "flat": {"label": "Cinema flat 1.85:1", "w": 1920, "h": 1038},
     "cinema": {"label": "Cinema 2.39:1", "w": 1920, "h": 804},
+    "cinema4k": {"label": "Cinema 4K 2.39:1", "w": 3840, "h": 1608},
+    "ultrawide": {"label": "Ultra-wide 21:9", "w": 2560, "h": 1080},
     "preview": {"label": "Preview 16:9", "w": 640, "h": 360},          # small and quick, for checking a piece of the film
 }
+CUSTOM_MIN, CUSTOM_MAX = 160, 7680
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
-PRESET_FOR_ASPECT = {"2.39:1": "cinema", "21:9": "cinema", "9:16": "vertical", "1:1": "square"}
+PRESET_FOR_ASPECT = {"2.39:1": "cinema", "21:9": "ultrawide", "9:16": "vertical", "1:1": "square", "4:5": "portrait", "4:3": "classic", "1.85:1": "flat"}
+
+
+def parse_size(text: str) -> tuple[int, int]:
+    """'1920x1080' as (1920, 1080): whole, even numbers a video can have (yuv420p needs even sides), within reason."""
+    m = re.fullmatch(r"\s*(\d{3,4})\s*[xX×]\s*(\d{3,4})\s*", str(text or ""))
+    if not m:
+        raise SystemExit("Give the size as width x height, for example 1920x1080.")
+    w, h = int(m.group(1)), int(m.group(2))
+    if not (CUSTOM_MIN <= w <= CUSTOM_MAX and CUSTOM_MIN <= h <= CUSTOM_MAX):
+        raise SystemExit(f"A film's sides must be between {CUSTOM_MIN} and {CUSTOM_MAX} pixels.")
+    return w - w % 2, h - h % 2
 
 
 def preset_for(aspect: str | None) -> str:
@@ -108,6 +128,7 @@ def slate(path: str, w: int, h: int, shot: dict, scene: dict | None) -> None:
 
 
 FADE_S = 0.3
+ENCODE_WORKERS = max(1, min(3, (os.cpu_count() or 2) // 4))          # pieces of the film encoded at the same time; each uses several cores, so more than two or three stops helping (measured: 24 shots, 27 s -> 20 s)
 
 
 def _fades(tin: str, tout: str, frames: int, tin_s=None, tout_s=None) -> str:
@@ -210,9 +231,13 @@ def native_track(d: str, clips: list[tuple[float, float, str]], duration: float,
     return {"path": out, "with_sound": used, "silent": len(clips) - used}
 
 
-def build(d: str, preset_key: str, window: tuple[float, float] | None = None) -> dict:
-    """The film. `window` (seconds, start and end): only that part, drawn with its layers, captions and the sound for it (a preview)."""
-    preset = PRESETS[preset_key]
+def build(d: str, preset_key: str, window: tuple[float, float] | None = None, size: tuple[int, int] | None = None, force: bool = False, tag: str = "") -> dict:
+    """The film. `window` (seconds, start and end): only that part, drawn with its layers, captions and the sound for it (a preview).
+    `size` (width, height): a size of your own instead of a preset. `force`: export even when the Export Guardian finds something that should stop it.
+    `tag`: a word put in a preview's file name (two previews made in the same minute, such as the two cuts of a comparison, then keep their own files)."""
+    preset = {"label": f"Custom {size[0]}x{size[1]}", "w": size[0], "h": size[1]} if size else PRESETS[preset_key]
+    if size:
+        preset_key = f"custom_{size[0]}x{size[1]}"
     w, h = preset["w"], preset["h"]
     project = _read(os.path.join(d, "project.json"), {})
     song_map = _read(os.path.join(d, "songmap.json"))
@@ -221,8 +246,13 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
     if not song_map or not plan:
         raise SystemExit("This project needs a song map and a shot plan before it can be exported.")
     jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
+    from . import guardian
     from .library import chosen_take, shot_state
-    state = shot_state(d)  # the approved take per shot; otherwise the latest finished take
+    state = shot_state(d)
+    if not window and not force:                   # the Export Guardian's errors (a take that can't be read, no song) stop the film before an hour is spent making it
+        errors = [f for f in guardian.check(d)["findings"] if f["level"] == "error"]
+        if errors:
+            raise SystemExit("The export was stopped: " + " ".join(f["message"] for f in errors[:3]) + (f" (and {len(errors) - 3} more)" if len(errors) > 3 else ""))  # the approved take per shot; otherwise the latest finished take
     takes: dict[str, dict] = {}
     for sid in {j["shot_id"] for j in jobs}:
         t = chosen_take(d, sid, plan_name, jobs, state)
@@ -272,14 +302,15 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
     # every part is labelled the same way (HD colour, studio range): parts labelled differently made players and ffmpeg re-set themselves where one met the next
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"]
     parts, rendered = [], 0
+    verify_items: list[dict] = []                         # where each shot sits on the film and which part of its take it should show: the finished film is checked against this
+    planned_black: list[tuple[float, float]] = []
     mix_items: list[dict] = []                            # each shot's take and where its shot sits on the film: its own sound is mixed from this (Sound layers)
     from .render import native_mode
     native = native_mode(d)
+    pieces: list[dict] = []                               # the pieces that have to be made (the rest are kept from earlier exports), in film order
     for i, (kind, sh, sc, frames) in enumerate(segments):
-        emit(event="progress", stage="assembling", progress=round(i / max(1, len(segments)) * 0.9, 3),
-             detail=sh["id"] if sh else "gap")
         take = takes.get(sh["id"]) if sh else None
-        src = os.path.join(d, take["output"]) if take else None
+        src = inside(d, take["output"]) if take else None            # a take must be a file inside the project (a shared project could name any file on this computer)
         if src and not os.path.exists(src):
             src = None
         tin = transition_of.get(sh["id"], "cut") if sh else "cut"
@@ -290,39 +321,82 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
         from .performance import drift_for
         drift = drift_for(project, sh) if motion is not None else None
         own_clip = bool(take and take.get("provider") == "own" and take.get("media_kind") != "image")
+        tplan = None
+        if src and take.get("media_kind") != "image" and not own_clip:
+            tplan = fitmod.plan(frames / FPS, fitmod.media_seconds(src, d), state.get(sh["id"], {}).get("fit"))
         from . import colormatch
         grade = colormatch.filter_for(d, sh["id"]) if sh else ""        # a colour correction for this shot (Colour match), applied here and never to the take itself
-        key = _sha1(json.dumps([ENCODING, grade, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
+        key = _sha1(json.dumps([ENCODING, grade, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
-            fades = _fades(tin, tout, frames, tin_s, tout_s)
-            if src and take.get("media_kind") == "image":
-                _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(motion, frames, w, h, drift) + (f",{grade}" if grade else "") + fades,
-                      "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
-            elif src:
-                loop = ["-stream_loop", "-1"] if own_clip else []   # your own short clip repeats to fill the shot
-                hold = "" if own_clip else ",tpad=stop_mode=clone:stop=-1"   # a take shorter than its shot holds its last frame
-                _run([*loop, "-i", src, "-vf", vf_fill + (f",{grade}" if grade else "") + hold + fades, "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
-            else:
-                img = out + ".png"
-                if sh:
-                    slate(img, w, h, sh, sc)
-                else:
-                    from PIL import Image
-                    Image.new("RGB", (w, h), (0, 0, 0)).save(img)
-                _run(["-loop", "1", "-framerate", str(FPS), "-i", img, "-vf", f"setsar=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
-                      "-frames:v", str(frames), *enc, out + ".tmp.mp4"])
-                os.remove(img)
-            if tin not in ("cut", "black", "white") and parts:   # dissolve, wipe, slide, whip or zoom from the end of the previous shot
-                _enter(parts[-1], out + ".tmp.mp4", frames, enc, tin, tin_s, w, h)
-            _check_frames(out + ".tmp.mp4", frames)
-            os.replace(out + ".tmp.mp4", out)
+            pieces.append({"i": i, "out": out, "frames": frames, "kind": kind, "sh": sh, "sc": sc, "src": src, "take": take, "tin": tin, "tout": tout, "tin_s": tin_s, "tout_s": tout_s,
+                           "motion": motion, "drift": drift, "own_clip": own_clip, "tplan": tplan, "grade": grade,
+                           "enter_from": parts[-1] if tin not in ("cut", "black", "white") and parts else None})   # a dissolve, wipe, slide, whip or zoom starts from the end of the previous shot
         rendered += 1 if src else 0
         if src and sh and take.get("media_kind") != "image" and take.get("provider") != "own":
             start = (base + sum(s[3] for s in segments[:i])) / FPS      # the shot's place on the whole song, in whole frames like its picture
-            mix_items.append({"shot": sh["id"], "start": start, "end": start + frames / FPS, "take": take})
+            mix_items.append({"shot": sh["id"], "start": start, "end": start + frames / FPS, "take": take, **({"in_s": tplan["in_s"], "speed": tplan["speed"]} if tplan else {})})
+        if sh:
+            at = (base + sum(s[3] for s in segments[:i])) / FPS
+            verify_items.append({"shot": sh["id"], "film_start": at, "slot_s": frames / FPS, "take_path": src if tplan else None, "plan": tplan})
+            if "black" in (tin, tout):
+                planned_black += [(max(0.0, at - 0.5), at + 1.0), (at + frames / FPS - 1.0, at + frames / FPS + 0.5)]
+        else:
+            planned_black.append(((base + sum(s[3] for s in segments[:i])) / FPS, (base + sum(s[3] for s in segments[:i + 1])) / FPS))
         parts.append(out)
+
+    def make(pc: dict) -> None:
+        """One piece of the film, encoded on its own: it needs nothing from the pieces beside it, unless it starts with a transition (done afterwards, in order)."""
+        out, frames, src, take, sh = pc["out"], pc["frames"], pc["src"], pc["take"], pc["sh"]
+        tmp = out + ".tmp.mp4"
+        fades = _fades(pc["tin"], pc["tout"], frames, pc["tin_s"], pc["tout_s"])
+        grade, tplan = pc["grade"], pc["tplan"]
+        if src and take.get("media_kind") == "image":
+            _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(pc["motion"], frames, w, h, pc["drift"]) + (f",{grade}" if grade else "") + fades,
+                  "-frames:v", str(frames), *enc, tmp])
+        elif src:
+            own_clip = pc["own_clip"]
+            loop = ["-stream_loop", "-1"] if own_clip else []   # your own short clip repeats to fill the shot
+            hold = "" if own_clip else ",tpad=stop_mode=clone:stop=-1"   # a take shorter than its shot holds its last frame
+            seek = ["-ss", f"{tplan['in_s']:.4f}"] if tplan and tplan["in_s"] else []          # the take window: where in the take the shot starts
+            retime = f"setpts=(PTS-STARTPTS)/{tplan['speed']:.6f}," if tplan and tplan["speed"] != 1 else ""
+            _run([*loop, *seek, "-i", src, "-vf", retime + vf_fill + (f",{grade}" if grade else "") + hold + fades, "-frames:v", str(frames), *enc, tmp])
+        else:
+            img = out + ".png"
+            if sh:
+                slate(img, w, h, sh, pc["sc"])
+            else:
+                from PIL import Image
+                Image.new("RGB", (w, h), (0, 0, 0)).save(img)
+            _run(["-loop", "1", "-framerate", str(FPS), "-i", img, "-vf", f"setsar=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+                  "-frames:v", str(frames), *enc, tmp])
+            os.remove(img)
+        if not pc["enter_from"]:
+            _check_frames(tmp, frames)
+            os.replace(tmp, out)
+
+    if pieces:
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+        done, lock = [0], threading.Lock()
+
+        def run_piece(pc: dict) -> None:
+            make(pc)
+            with lock:
+                done[0] += 1
+                emit(event="progress", stage="assembling", progress=round(done[0] / len(pieces) * 0.9, 3), detail=pc["sh"]["id"] if pc["sh"] else "gap")
+        emit(event="progress", stage="assembling", progress=0.0, detail=pieces[0]["sh"]["id"] if pieces[0]["sh"] else "gap")
+        workers = max(1, min(ENCODE_WORKERS, len(pieces)))
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            for _ in ex.map(run_piece, pieces):        # pieces that fail raise here, with ffmpeg's own words
+                pass
+        for pc in pieces:                              # transitions that start from the end of the previous shot, in film order, once that shot exists
+            if pc["enter_from"]:
+                tmp = pc["out"] + ".tmp.mp4"
+                _enter(pc["enter_from"], tmp, pc["frames"], enc, pc["tin"], pc["tin_s"], w, h)
+                _check_frames(tmp, pc["frames"])
+                os.replace(tmp, pc["out"])
 
     emit(event="progress", stage="adding the song", progress=0.93)
     listfile = os.path.join(work, "concat.txt")
@@ -334,7 +408,8 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
     status = "" if rendered == sum(1 for s in segments if s[0] == "shot") else " (draft)"
     out_path = os.path.join(d, "exports", f"{title} - {preset['label'].split(' ')[0]} - {stamp}{status}.mp4")
     if win:
-        out_path = os.path.join(d, "exports", "previews", f"preview {win[0]:.1f}-{win[1]:.1f} s {stamp}.mp4")
+        label = ("".join(c for c in tag if c.isalnum() or c in " -_").strip() + " ") if tag else ""
+        out_path = os.path.join(d, "exports", "previews", f"preview {label}{win[0]:.1f}-{win[1]:.1f} s {stamp}.mp4")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     song = os.path.join(d, project.get("song", "song.wav"))
     sound = {}
@@ -364,14 +439,37 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None) ->
                 "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": None, "preview": True, **({"overlay_error": ov["error"]} if ov.get("error") else {})}
     srt = captions.write_srt(d, out_path)
     loud = measure_loudness(out_path)
+    emit(event="progress", stage="checking the film", progress=0.985)
+    report = _guard(d, out_path, duration, w, h, verify_items, planned_black, native)
     emit(event="progress", stage="done", progress=1.0)
     shot_count = sum(1 for s in segments if s[0] == "shot")
-    return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
+    return {"path": out_path, "guardian": report, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
             "duration": duration, "shots": shot_count, "rendered": rendered, "draft": rendered < shot_count, "loudness": loud,
             **({"native_sound": sound["with_sound"], "native_silent": sound["silent"]} if sound and native else {}),
             **({"shot_sound": sound["with_sound"], "sound_layers": sound["layers"]} if sound and not native else {}),
             "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": srt,
             **({"overlay_error": ov["error"]} if ov.get("error") else {})}
+
+
+def _guard(d: str, out_path: str, duration: float, w: int, h: int, items: list[dict], planned_black: list, native: bool) -> dict:
+    """The Export Guardian's look at the finished film. Written beside it as <name>.report.json; a failure of the check itself never fails the export."""
+    from . import guardian
+    try:
+        before = guardian.check(d)
+        rep = guardian.verify(d, out_path, duration, FPS, w, h, items, planned_black)
+        findings = [f for f in before["findings"] if f["level"] != "error"] + rep["findings"]
+        out = {"level": guardian.worst(findings), "counts": {lv: sum(1 for f in findings if f["level"] == lv) for lv in ("error", "warn", "info")},
+               "unused_s": before["summary"].get("unused_s", 0), "frozen_s": before["summary"].get("frozen_s", 0), "unused_shots": before["summary"].get("unused_shots", 0),
+               "checked_shots": rep["checked_shots"], "wrong_shots": rep["wrong_shots"], "findings": findings}
+        base = os.path.splitext(out_path)[0]
+        with open(base + ".report.json", "w", encoding="utf-8") as f:
+            json.dump({"film": os.path.basename(out_path), "made": time.strftime("%Y-%m-%d %H:%M:%S"), **out, "frames": rep["frames"], "expected_frames": rep["expected_frames"],
+                       "shots": before["rows"]}, f, indent=1, ensure_ascii=False)
+        out["report"] = base + ".report.json"
+        return out
+    except Exception as e:                                       # noqa: BLE001
+        return {"level": "warn", "counts": {"error": 0, "warn": 1, "info": 0}, "findings": [{"level": "warn", "code": "check_failed", "shot": None,
+                "message": f"The film was made, but it could not be checked: {type(e).__name__}: {e}"}]}
 
 
 def measure_loudness(path: str) -> dict | None:
@@ -404,12 +502,14 @@ def main(argv: list[str]) -> int:
     p.add_argument("project")
     p.add_argument("--preset", choices=list(PRESETS), default="youtube")
     p.add_argument("--window", help="start,end in seconds: export only that part (a preview)")
+    p.add_argument("--size", help="a size of your own, width x height, instead of a preset")
+    p.add_argument("--force", action="store_true", help="export even if the Export Guardian finds a problem that would stop it")
     a = p.parse_args(argv)
     try:
         win = tuple(float(x) for x in a.window.split(",")) if a.window else None
         if win and len(win) != 2:
             raise SystemExit("Give the preview as start,end in seconds.")
-        emit(event="result", data=build(a.project, "preview" if win and a.preset == "youtube" else a.preset, win))
+        emit(event="result", data=build(a.project, "preview" if win and a.preset == "youtube" else a.preset, win, parse_size(a.size) if a.size else None, a.force))
     except SystemExit as e:
         emit(event="error", message=str(e))
         return 1

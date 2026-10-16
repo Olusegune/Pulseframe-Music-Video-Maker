@@ -71,8 +71,11 @@ You direct one scene at a time from a writer's script. The writer is the creativ
 - Keep the scene's order of beats. You may merge beats into one continuous shot, or drop a beat
   only when there is not enough time to show it clearly; record every drop in dropped_beats and
   explain it in director_note. Prefer dropping repetitive beats over emotionally essential ones.
-- Every shot needs at least ~0.8s per beat it shows and at least 1.5s total; flagged shots in the
+- Every shot needs at least ~1.5s per beat it shows and at least 1.5s total; flagged shots in the
   input are too dense and must be fixed.
+- Pacing: a shot needs about 1.5s for each thing that visibly happens in it, and about 2s for a change such as someone vanishing or turning to light. The video model is
+  asked to finish everything inside the shot, so never put more happening in a shot than its time holds: merge only beats that are one continuous action, give a
+  transformation or a payoff its own shot, and drop a beat (recording it in dropped_beats) before crowding two actions into under 3 seconds.
 - Shot durations must sum to the scene duration. Cuts are placed on beats by the software.
 - Follow the scene's production notes (camera, lighting, performance, audio, VFX, continuity)
   and the character bible (appearance, acting notes). Performance means acting, not dancing.
@@ -210,7 +213,7 @@ def validate(scene: dict, shots: list[dict]) -> list[str]:
             issues.append(f"{s['id']}: unknown source shots {sorted(unknown)}")
         if s["end"] - s["start"] < 1.45:
             issues.append(f"{s['id']}: under 1.5s")
-        if s["beats"] and (s["end"] - s["start"]) / len(s["beats"]) < 0.75:
+        if s["beats"] and (s["end"] - s["start"]) / len(s["beats"]) < 1.2:
             issues.append(f"{s['id']}: overloaded ({len(s['beats'])} beats)")
     covered = [sid for s in shots for sid in s["source_shots"]]
     order = [sid for sh in scene["shots"] for sid in sh["source_shots"]]

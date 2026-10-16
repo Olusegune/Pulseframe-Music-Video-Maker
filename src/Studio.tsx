@@ -1,10 +1,11 @@
 import { SHORTCUTS, GROUPS, find as findShortcut, isTyping } from "./shortcuts";
 import { KeyframeTools } from "./KeyframeTools";
+import { planFit } from "./takeWindowMath";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toggleShotSound } from "./ShotSound";
 import { Palette, type Command } from "./Palette";
 import { PlayerOverlays } from "./PlayerOverlays";
-import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
+import { api, errorText, fmtTime, type BoardShot, type FitChoice, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, RenderPanel } from "./Render";
 import { AUTO_MODEL, type Job, type KeyStatus, type Overlay, type ShotHistory } from "./api";
@@ -14,6 +15,11 @@ import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { needsAttention, ReviewSheet } from "./Review";
 import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
+import { AgentSheet } from "./AgentSheet";
+import { VersionsSheet } from "./Versions";
+import { DirectorsReviewSheet } from "./DirectorsReview";
+import { SoundLanesSheet } from "./SoundLanes";
+import { CastBoardSheet } from "./CastBoard";
 import { readFlag, writeFlag } from "./panelState";
 import { attentionStarts, COMPACT_HEIGHT, HEIGHT_MAX, HEIGHT_MIN, PPS_MAX, PPS_MIN, readLayout, stepAttention, writeLayout } from "./timelineView";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
@@ -100,6 +106,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [reviewing, setReviewing] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [lightOpen, setLightOpen] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [dreviewOpen, setDreviewOpen] = useState(false);
+  const [lanesOpen, setLanesOpen] = useState(false);
+  const [castOpen, setCastOpen] = useState(false);
   useEffect(() => { const h = () => setLightOpen(true); window.addEventListener("pf-open-lighting", h); return () => window.removeEventListener("pf-open-lighting", h); }, []);
   const [batch, setBatch] = useState<{ text: string; failed: number } | null>(null);
   const [commanding, setCommanding] = useState(false);
@@ -561,7 +572,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <StillPreview src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} motion={boardShot.get(shown.id)!.preview_motion} drift={boardShot.get(shown.id)!.preview_drift} playing={playing}
                             duration={shown.end - shown.start} offset={time - shown.start} /> :
              shown && boardShot.get(shown.id)?.preview && /\.(mp4|mov|webm|m4v)$/i.test(boardShot.get(shown.id)!.preview!) ?
-              <Clip src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} offset={time - shown.start} playing={playing} /> :
+              <Clip src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} offset={time - shown.start} slot={shown.end - shown.start} fit={boardShot.get(shown.id)!.fit} playing={playing} /> :
               shown && boardShot.get(shown.id)?.keyframe ? <img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.keyframe}`)} /> : null}
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
                                  hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
@@ -665,6 +676,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                   onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onUndo={async () => { try { await api.undoCommand(project.dir, cmdResult.id!); setCmdResult(null); onReload(); } catch (e) { setError(errorText(e)); } }} />}
       {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); window.dispatchEvent(new Event("pf-media-changed")); }} />}
+      {castOpen && <CastBoardSheet dir={project.dir} onClose={() => setCastOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
+      {lanesOpen && <SoundLanesSheet dir={project.dir} time={time} onSeek={(t) => seek(t)} onClose={() => setLanesOpen(false)} />}
+      {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
+                                            onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
+      {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {agentOpen && <AgentSheet dir={project.dir} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
                                    onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {queueOpen && <RenderQueueSheet dir={project.dir} jobs={jobs} shots={shots} onJob={(j) => mergeJobs([j])} onClose={() => setQueueOpen(false)} onReview={() => setReviewing(true)}
@@ -717,6 +734,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "acting", label: "Acting", run: () => setPerfOpen(true) },
           plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },
           plan && { id: "review", label: "Review", run: () => setReviewing(true) },
+          plan && { id: "cast", label: "Cast board", hint: "Who wears what, scene by scene, and where it drifts or changes", run: () => setCastOpen(true) },
+          plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
+          plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
+          plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
+          plan && { id: "agent", label: "Agent suggestions", hint: "What an AI agent has proposed for this project (nothing changes until you apply it)", run: () => setAgentOpen(true) },
           plan && { id: "lighting", label: "Light the story", hint: "Read each shot's mood and plan the light to match (free)", run: () => setLightOpen(true) },
           { id: "library", label: "Reference library", hint: "Characters, places, props", run: () => setLibraryOpen(true) },
           { id: "directions", label: "Directions", run: () => setDlOpen(true) },
@@ -802,17 +824,21 @@ export function StateChip({ shot }: { shot: Shot }) {
   return <span className="chip planned"><I.Circle size={12} /> Planned</span>;
 }
 
-/** A rendered take, kept in step with the master audio (the song is the clock). */
-function Clip({ src, offset, playing }: { src: string; offset: number; playing: boolean }) {
+/** A rendered take, kept in step with the master audio (the song is the clock). It plays the part of the take the export will use (the shot's take window), at the speed the export will use. */
+function Clip({ src, offset, slot, fit, playing }: { src: string; offset: number; slot: number; fit?: FitChoice | null; playing: boolean }) {
   const v = useRef<HTMLVideoElement>(null);
+  const [len, setLen] = useState(0);
+  const p = planFit(slot, len, fit);
+  const at = p.in_s + Math.max(0, offset) * p.speed;
   useEffect(() => {
     const el = v.current;
     if (!el) return;
-    if (Math.abs(el.currentTime - offset) > 0.15) el.currentTime = Math.max(0, offset);
+    if (el.playbackRate !== p.speed) el.playbackRate = p.speed;
+    if (Math.abs(el.currentTime - at) > 0.15 * Math.max(1, p.speed)) el.currentTime = Math.max(0, at);
     if (playing && el.paused) el.play().catch(() => {});
     if (!playing && !el.paused) el.pause();
-  }, [offset, playing, src]);
-  return <video ref={v} className="clip" src={src} muted playsInline preload="auto" />;
+  }, [at, playing, src, p.speed]);
+  return <video ref={v} className="clip" src={src} muted playsInline preload="auto" onLoadedMetadata={(e) => setLen((e.target as HTMLVideoElement).duration || 0)} />;
 }
 
 function Storyboard({ shot, scene, job, hidden }: { shot: Shot; scene?: Scene; job?: Job; hidden?: boolean }) {

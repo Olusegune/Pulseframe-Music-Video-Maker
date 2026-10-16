@@ -1080,6 +1080,12 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     else:
         blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip or model_sound or (native and "audio" in roles) else " Other performers do not lip-sync." if said else " Performers do not lip-sync.")))
 
+    if "duration" in roles:      # the film keeps only the shot's own length of a longer clip: say so, so the action is finished inside it (pacing.py)
+        from . import pacing
+        slot = shot["end"] - shot["start"]
+        tl = pacing.timing_line(slot, pacing.clip_seconds(_duration_value(fields[roles["duration"]], slot)))
+        if tl and not native:
+            blocks.append((10, tl))
     limit = (fields.get(roles.get("prompt", "prompt")) or {}).get("max_length") or known_prompt_limit(man.get("model", ""))
     keep = set(range(len(blocks)))
     drop_order = sorted(range(len(blocks)), key=lambda i: blocks[i][0])
@@ -2864,6 +2870,27 @@ def remember_kie_cost(model: str, credits: float) -> None:
         pass
 
 
+WASTE_NOTE_S = 1.0     # a shot whose clip runs this much longer than the shot itself is worth telling the person about before they pay
+
+
+def _waste(paid_s: float, used_s: float, over: list[dict], total_usd: float, unknown: int) -> dict:
+    """How much of the footage about to be paid for the film can never show, because the model's shortest clip is longer than the shot. Nothing here changes what is sent."""
+    if paid_s <= 0:
+        return {}
+    wasted = max(0.0, paid_s - used_s)
+    out = {"paid_s": round(paid_s, 1), "used_s": round(used_s, 1), "wasted_s": round(wasted, 1), "wasted_pct": round(100 * wasted / paid_s)}
+    if not unknown and total_usd:
+        out["wasted_usd"] = round(total_usd * wasted / paid_s, 2)
+    if over:
+        worst = sorted(over, key=lambda o: o["paid_s"] - o["slot_s"], reverse=True)
+        out["longer_than_shot"] = worst[:12]
+        out["longer_than_shot_count"] = len(over)
+        if wasted / paid_s >= 0.25:
+            out["waste_note"] = (f"{len(over)} of these shots are shorter than this model's shortest clip, so about {round(100 * wasted / paid_s)}% of the footage you pay for ({wasted:.0f} s) "
+                                 "cannot appear in the film unless you choose which part to keep (Take window). A model with shorter clips, or fewer and longer shots, wastes less.")
+    return out
+
+
 def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video") -> dict:
     project = _read(os.path.join(d, "project.json"), {})
     _, plan = _load_plan(d)
@@ -2874,6 +2901,8 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     lip_shots = 0
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     swapped, no_end, blocked_native, native_shots, crowded_native = [], [], [], 0, []
+    paid_s = used_s = 0.0
+    over: list[dict] = []
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
         sman, srefs = man, refs
@@ -2905,6 +2934,17 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             if e["usd"] is not None and le["usd"] is not None:
                 e = {**e, "usd": round(e["usd"] + le["usd"], 3)}
         per.append({"shot_id": sid, **e})
+        if kind == "video" and "duration" in sman["roles"]:          # what is paid for against what the film can show: the film shows the shot's own length and no more
+            try:
+                paid = float(str(payload.get(sman["roles"]["duration"])).rstrip("s"))
+            except (TypeError, ValueError):
+                paid = 0.0
+            slot = shot["end"] - shot["start"]
+            if paid > 0:
+                paid_s += paid
+                used_s += min(slot, paid)
+                if paid - slot > WASTE_NOTE_S:
+                    over.append({"shot": sid, "slot_s": round(slot, 2), "paid_s": round(paid, 2), "usd": e["usd"]})
         if e["usd"] is None:
             unknown += 1
         else:
@@ -2912,7 +2952,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     out = {"provider": provider, "model": man["model"], "shots": len(shot_ids), "usd": round(total, 2) if not unknown else None,
            "usd_known": round(total, 2), "unknown": unknown, "basis": per[0]["basis"] if per else "",
            "lipsync_shots": lip_shots, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
-           "native_shots": native_shots, "native_crowded": crowded_native,
+           "native_shots": native_shots, "native_crowded": crowded_native, **_waste(paid_s, used_s, over, total, unknown),
            **({"native_note": f"{native_shots} shot(s) are spoken by the model, so they are rendered with sound on. Some models charge more with "
                               "sound on than the listed price: treat this estimate as a minimum."
                               + (f" {len(crowded_native)} of them ({', '.join(crowded_native[:4])}{'…' if len(crowded_native) > 4 else ''}) hold more speech than "

@@ -306,15 +306,33 @@ def _plan(d: str) -> tuple[str, dict]:
     return name, _read(os.path.join(d, f"{name}.json"), {"scenes": []})
 
 
+def _take_seconds(d: str, take: dict | None):
+    """How long the chosen take runs (for the timeline's used/left-over bar); None for a still, your own repeating clip, or no take."""
+    if not take or take.get("media_kind") == "image" or take.get("provider") == "own" or not take.get("output"):
+        return None
+    from .fit import media_seconds
+    from .safe import inside
+    p = inside(d, take["output"])
+    s = media_seconds(p, d) if p else 0.0
+    return round(s, 3) or None
+
+
+def _clean_fit(fit):
+    from .fit import clean       # the take window the film uses for this shot (None: from the start of the take)
+    return clean(fit)
+
+
 def shot_state(d: str) -> dict:
     return _read(os.path.join(d, "shots.json"), {})
 
 
 def set_shot(d: str, shot_id: str, **kw) -> dict:
-    s = shot_state(d)
-    s.setdefault(shot_id, {}).update(kw)
-    _write(os.path.join(d, "shots.json"), s)
-    return s[shot_id]
+    from .projectlock import locked
+    with locked(d):                                  # read, change, write as one step: another process changing a different shot at the same moment is not undone
+        s = shot_state(d)
+        s.setdefault(shot_id, {}).update(kw)
+        _write(os.path.join(d, "shots.json"), s)
+        return s[shot_id]
 
 
 def _plan_shot_ids(d: str) -> list[str]:
@@ -550,6 +568,7 @@ def storyboard(d: str) -> dict:
                 "status": _status(st, takes, images), "locked": bool(st.get("locked")), "approved": st.get("approved"), "end_mode": st.get("end_mode", "none"),
                 "thumb_src": thumb, "thumb_source": source, "preview": chosen["output"] if chosen else None,
                 "keyframe": kf_rel, "keyframe_check": kf_check, "keyframe_model": (kf_job or {}).get("model"), "versions": versions, "transition": st.get("transition", "cut"), "transition_s": st.get("transition_s"),
+                "fit": _clean_fit(st.get("fit")), "take_seconds": _take_seconds(d, chosen),
                 "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,
                 "preview_motion": chosen.get("motion") if chosen else None,
                 "preview_drift": _drift(p, {**sh, "scene": sh.get("scene", sc.get("number"))}) if chosen and chosen.get("media_kind") == "image" else None,

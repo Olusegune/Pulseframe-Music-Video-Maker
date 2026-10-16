@@ -244,7 +244,50 @@ Click **Review** on the left rail to see *"N shots may need attention"*. For eac
 
 ## 8. Export
 
-Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok / Reels 9:16**, **Square 1:1** or **Cinema 2.39:1**. Each take is trimmed to its shot and placed on its exact frame; your song is the soundtrack. Shots not rendered yet appear as storyboard cards, so you can export a draft any time (the file name says *(draft)*). **Show in folder** opens the result.
+Click **Export** on the left rail (`Ctrl+E`). Choose a format: **YouTube 16:9** (or **4K**), **TikTok / Reels 9:16**, **Square 1:1**, **Feed portrait 4:5**, **Classic 4:3**, **Cinema flat 1.85:1**, **Cinema 2.39:1** (or **4K**), **Ultra-wide 21:9**, or **Custom size** (width x height). The format that matches your project's shape is marked *project*. Each shot shows its take from the part you chose (see below), placed on its exact frame; your song is the soundtrack. Shots not rendered yet appear as storyboard cards, so you can export a draft any time (the file name says *(draft)*). **Show in folder** opens the result.
+
+### Which part of a take a shot shows
+
+A video model makes a clip of a fixed length (often 4 seconds or more), and a shot in your film may last only 1.5 or 2 seconds. The film can only show the shot's length, so something has to decide *which part of the clip* that is. By default each shot shows its take **from the start**; whatever comes after is left out.
+
+Before you export, the sheet tells you how much of the footage you generated will not appear (for example "132 s of footage you generated won't appear"). **Choose which part to use** lists the shots that leave footage out, most first. For each: **From the start**, **To the end**, **From…** (a second you type) or **Fit by speed** (the whole take, played faster or slower, to fill the shot). The bar shows the part that is used. Bulk buttons: **Use the end of each take**, **Fit gentle ones by speed** (only shots that need at most 1.25x), and **Back to the start of every take**. The player shows the same part the film will use. A choice is one step you can undo, never changes the take, and a locked shot keeps its choice. A shot whose own sound is switched on keeps its sound in step with the picture; a sped-up shot's own sound is left out so voices are not changed in pitch.
+
+When planning renders, the price sheet says when the model's shortest clip is longer than your shots ("about 60% of the footage you pay for cannot appear"), so you can choose a model with shorter clips or fewer, longer shots before you pay.
+
+### The Export check
+
+Before it exports, PULSEFRAME checks the project (free, a few seconds): the song and every take are there and readable, how much footage each shot leaves out or holds, and takes nobody approved. Problems that would make a wrong film (no song, an unreadable take) stop the export; tick **Export anyway** to go on. After the film is made, the check looks at the finished file: the right number of pictures for the song, sound as long as the picture, black or frozen stretches you did not plan, and that every shot shows the part of its take that was planned (it compares small copies of the film's pictures with the take's own). The result appears under the film, and a report is saved next to it (`<film name>.report.json`).
+
+### Agent suggestions
+
+An AI agent (anything that speaks the Model Context Protocol, or a script) can work on a project through `python -m pulseframe_analysis.agentapi serve <project folder>`. It sees one project, can read it, and can only **suggest** changes: they wait under **Agent suggestions** (command palette) until you press **Apply**, which is one step you can undo. It cannot spend money or delete anything. See [docs/AGENTS.md](AGENTS.md).
+
+### When a shot holds more than its time can carry
+
+A video model spreads everything in the prompt over its whole clip, and the film keeps only the shot's own length. A shot that lists three things in 2.5 seconds gets them paced across 4, and the last lands after the film has cut away (a hug and a child dissolving into light, in one short shot, is the usual case). To prevent that:
+
+- Every video prompt whose clip is longer than its shot now says that only the first N seconds are used and everything must be finished inside them.
+- The Director is told a shot needs about 1.5 seconds for each thing that happens in it and about 2 seconds for a change such as someone vanishing, and to give a payoff its own shot.
+- **Export** lists the shots that hold more than their time can carry. Each beat has an **Only: …** button (the suggested one is highlighted: a transformation if there is one, else the last beat). Pressing it saves your own words for that shot's next take, asking for that one action only. It is one step you can undo (`Ctrl+Shift+U`, undo the last change to a shot), renders nothing and charges nothing; render the shot again to see it.
+- If the one thing is not enough, give the shot more time or split it in the shot list.
+
+The timeline's shot cards carry a thin **take bar**: the bright part is the part of the take the film shows; amber is what is left out, red means the take is shorter than the shot and its last picture is held. Hover for the numbers.
+
+### Director's review
+
+Command palette (`Ctrl+K`) → **Director's review**. A free, offline look at the whole cut: cuts that miss the beat; a hard cut where the music's energy jumps (it suggests a flash of white for a lift, a dissolve for a drop); the high point (the last chorus of equal-strength sections) cut no faster than the rest; four or more shots in a row at the same framing; shots that hold more than their time can carry; a payoff in the cut-away part of a take (it suggests showing the end of the take); the footage the film leaves out; and the continuity rules. A finding that has a fix shows **Suggest: …**; **Suggest all** files every fix as a suggestion in **Agent suggestions**, where you apply or reject each one. Nothing is rendered, charged or changed until you apply one.
+
+### Versions and A/B cuts
+
+Command palette → **Versions and A/B cuts**. **Save this cut** keeps your choices under a name: which take each shot uses, its take window and transition, your own prompts, keyframes, layers, colour and sound choices, captions, and the shot plan. **Go back to this** puts them back, after first keeping the choices you had as "Before restoring …", so going back is itself undoable. **What is different** lists the changes between two cuts shot by shot. **Make both films** makes a short film of the same stretch (you choose where it starts and how long) for each of two cuts and plays them side by side on one clock. Nothing here copies, changes or removes a take or a picture: a version holds settings only. While the two films are made (it takes a minute) please do not change the project; your choices are put back exactly afterwards, even if the program is stopped halfway (the next time you open Versions it finishes putting them back). Up to 40 versions are kept; automatic ones are the first to go.
+
+### Sound and words
+
+Command palette → **Sound and words**. The song's waveform with its beats (the stronger lines are downbeats) and sections, the sung or spoken lines, which shots bring sound of their own (green: yes, grey: none, outlined: not measured yet; open a shot's Sound to measure it), and your text and picture layers, all on one clock. Click to go to that moment.
+
+### Cast board
+
+Command palette → **Cast board**. One row per person, one column per scene: the clothes the shots' wardrobe notes name for them. **Drift** (amber) means two shots of one scene dress the same person very differently, which the model will draw as two outfits; **change** (blue) means different from the last scene they were in (fine if it is a costume change). It reads words only, so it can miss what the words do not say.
 
 ### Lyric captions
 
