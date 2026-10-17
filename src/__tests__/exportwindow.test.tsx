@@ -240,3 +240,66 @@ describe("Fast draft", () => {
     expect(draftNote("kie", "kling-3.0/video", null)).toBe("Quick look: the same model, its usual size.");
   });
 });
+
+import { addSpend, shotSpend, spendLabel, spendTitle } from "../shotCost";
+describe("what a shot has cost", () => {
+  const v = (cost: number | null, unit?: string, kind = "video", extra: Record<string, unknown> = {}) => ({ cost, cost_unit: unit ?? null, kind, state: "ready", estimate_usd: null, ...extra });
+  it("adds dollars and credits apart, never together, and counts takes and pictures", () => {
+    const s = shotSpend([v(0.9), v(0.45), v(32, "credits"), v(16, "credits", "image"), v(null), v(0), v(Number.NaN)]);
+    expect(s).toEqual({ usd: 1.35, credits: 48, videos: 3, pictures: 1, estimated: false });
+    expect(spendLabel(s)).toBe("$1.35 + 48 cr");
+  });
+  it("says nothing when nothing was spent", () => {
+    expect(spendLabel(shotSpend([v(null), v(0)]))).toBeNull();
+    expect(spendTitle(shotSpend([]))).toBe("Nothing has been spent on this shot yet.");
+  });
+  it("shows whole dollars once it is ten or more, credits rounded", () => {
+    expect(spendLabel({ usd: 12.4, credits: 0, videos: 1, pictures: 0, estimated: false })).toBe("$12");
+    expect(spendLabel({ usd: 0, credits: 31.6, videos: 1, pictures: 0, estimated: false })).toBe("32 cr");
+  });
+  it("uses the estimate for a finished take whose provider reports no price, and says it is about", () => {
+    const s = shotSpend([v(null, undefined, "video", { estimate_usd: 0.9 }), v(null, undefined, "video", { estimate_usd: 0.9, state: "failed" }), v(32, "credits")]);
+    expect(s).toMatchObject({ usd: 0.9, credits: 32, videos: 2, estimated: true });                  // a failed take was not billed
+    expect(spendLabel(s)).toBe("≈$0.90 + 32 cr");
+    expect(spendTitle(s)).toContain("≈ marks the estimate");
+  });
+  it("the tooltip names what was bought and the project's total", () => {
+    const s = shotSpend([v(32, "credits"), v(16, "credits", "image")]);
+    const t = spendTitle(s, addSpend(s, shotSpend([v(0.5)])));
+    expect(t).toContain("48 cr (1 video take and 1 picture)");
+    expect(t).toContain("The whole project so far: $0.50 + 48 cr.");
+  });
+});
+
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ requestUserAttention: async () => {} }), UserAttentionType: { Informational: 2 } }));
+import { doneMessage, shouldNotify } from "../notify";
+describe("telling you when renders are done", () => {
+  it("only when it is wanted and you are not looking at the window", () => {
+    expect(shouldNotify({ enabled: true, focused: false, visible: true })).toBe(true);
+    expect(shouldNotify({ enabled: true, focused: true, visible: false })).toBe(true);          // minimised or on another desktop
+    expect(shouldNotify({ enabled: true, focused: true, visible: true })).toBe(false);          // the toast in the window says it
+    expect(shouldNotify({ enabled: false, focused: false, visible: false })).toBe(false);       // switched off
+  });
+  it("says what came out, and where to look when something failed", () => {
+    expect(doneMessage(11, 0)).toEqual({ title: "Renders finished", body: "11 ready. Review shows what needs a second look." });
+    expect(doneMessage(9, 2).title).toBe("Renders finished, with problems");
+    expect(doneMessage(9, 2).body).toBe("9 ready, 2 failed. The failed ones are listed in the Render queue with the reason.");
+    expect(doneMessage(0, 0).body).toBe("Your renders have finished.");
+  });
+});
+
+import { checkSummary, groupItems } from "../Checkup";
+describe("Check my video", () => {
+  const item = (level: "fix" | "look" | "note", id: string) => ({ id, kind: "x", level, title: id, detail: "", shots: [], more: 0 });
+  it("lists what to fix, then what to look at, then notes, and drops empty groups", () => {
+    const g = groupItems([item("note", "n"), item("fix", "f"), item("look", "l1"), item("look", "l2")]);
+    expect(g.map((x) => [x.title, x.items.map((i) => i.id)])).toEqual([["Fix first", ["f"]], ["Worth a look", ["l1", "l2"]], ["For your information", ["n"]]]);
+    expect(groupItems([item("look", "l")]).map((x) => x.level)).toEqual(["look"]);
+    expect(groupItems([])).toEqual([]);
+  });
+  it("says it in one sentence", () => {
+    expect(checkSummary({ clean: false, summary: { fix: 1, look: 3, note: 0 } })).toBe("1 to fix · 3 worth a look");
+    expect(checkSummary({ clean: false, summary: { fix: 0, look: 0, note: 2 } })).toBe("2 for your information");
+    expect(checkSummary({ clean: true, summary: { fix: 0, look: 0, note: 0 } })).toBe("Nothing to fix. Every free check came back clean.");
+  });
+});

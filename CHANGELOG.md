@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.45.0 (2026-10-16)
+
+- **Check my video.** One button (the **Check** button on the left rail, or the command palette) runs every free check at once and lists what to do, worst first: *Fix first*, *Worth a look*, *For your information*. It combines the Export check (missing song, unreadable takes, shots with no take, footage left out, held pictures, takes nobody approved), pacing (shots that hold more than their time can carry), the Director's review (jump cuts, cuts off the beat, a climax cut no faster than the rest, continuity) and the Supervisor's serious findings, without repeating one thing three times: the 12 crowded shots are one item, four jump cuts are one item, each with its shots and a button to the place that deals with it. Nothing is sent, charged or changed; a check that cannot run says so and the rest still run. On Exit Plan it takes about a second. Agents get it as the read-only tool `checkup`.
+- **Tell me when it's done.** When a run of renders settles and PULSEFRAME is not the window you are looking at, you hear two soft notes (rising when all is well, falling when something failed), the taskbar icon flashes, the title says what happened until you come back, and Windows shows a notice where it allows one. The toast in the window is unchanged. One tick box in the Render queue (*Tell me when they finish*) turns it off.
+- **What each shot has cost, on its timeline card.** A small price on each card (dollars, or Kie.ai credits, never added together; **≈** where the provider reports no price afterwards and PULSEFRAME's own estimate is used, as for fal), and the tooltip says what was bought and the project's total so far. Takes that failed before they were billed add nothing.
+
+## 1.44.0 (2026-10-16)
+
+- **A whole-app check.** Security: `bandit` (no findings at medium and above), `pip-audit` (none), `npm audit` (none), `cargo clippy` (one long-standing note); 1885 Python, 459 UI and 11 Rust tests. A new `scripts/audit-ui.mjs` checks every screen at two widths for overflow, clipped text, unnamed controls, pictures without a description, duplicate ids, tiny targets, tiny type and contrast: nothing was unnamed, undescribed or duplicated; what it found is fixed below. A new test checks that every picture and every link in the guide resolves (55 checks).
+- **Easier to hit, easier to read.** Link buttons and chips get a larger hit area without moving anything (a 4 px margin around the link), small chips are at least 24 px, the 10 px labels (*proven*, *major*, *START*, *Layers*…) are 11 px, the direction library's *All* tab is no longer 15 px wide, and the export formats wrap instead of overflowing in a narrow panel.
+- **The guide starts with the golden path:** ten steps from the song to the exported film, each with where it is and what it costs.
+
 ## 1.43.0 (2026-10-16)
 
 - **The start picture of a performed section is caught mid-dance.** In a chorus, bridge or break, a shot's keyframe is now drawn with "caught mid-dance, on the beat, the performers already in motion (not standing still)" and the first move of each person's choreography (with The Family Circus: Beatrice's Mother Stamp, the aunties' Mama Salute), so the video starts moving instead of from a line of people standing. *Never* on a shot in the Acting panel still turns it off.

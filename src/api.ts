@@ -103,6 +103,8 @@ export type FitPlan = { mode: string; in_s: number; speed: number; used_s: numbe
 export type FitRow = { shot: string; scene: string | null; start: number; end: number; slot_s: number; approved: boolean; locked: boolean; fit: FitChoice | null; plan: FitPlan | null; leftover_s: number; flags: string[];
   take: { id: string; output: string; model?: string; provider?: string; kind: string; seconds: number } | null };
 export type FitSummary = { shots: number; with_take: number; no_take: number; unused_shots: number; unused_s: number; frozen_shots: number; frozen_s: number; not_approved: number; unreadable: number };
+export type CheckItem = { id: string; kind: string; level: "fix" | "look" | "note"; title: string; detail: string; shots: string[]; more: number; open?: "export" | "supervisor" | "review" | "review_cut" | "queue" | "project" | "shots"; label?: string };
+export type Checkup = { items: CheckItem[]; summary: { fix: number; look: number; note: number }; ran: { name: string; ok: boolean; found?: number; error?: string }[]; clean: boolean };
 export type AgentConnect = { python: string; engine: string; project: string; ready: boolean; desktop_config: string; http_command: string };
 export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
 export type PacingShot = { shot: string; scene: number | null; start: number; seconds: number; beats: string[]; budget: number; fits: boolean; needs_s: number; take_seconds: number | null; issues: string[];
@@ -157,7 +159,7 @@ export type Library = { items: RefItem[]; assign: { project: string[]; scenes: R
   shots: Record<string, { add?: string[]; remove?: string[] }> } };
 export type ShotStatus = "planned" | "queued" | "generating" | "ready" | "failed" | "needs_review" | "locked";
 export type Version = { id: string; n: number; state: string; provider: string; model: string; output: string | null; kind: string;
-  created: number; error?: string | null; error_kind?: string | null; cost?: number | null; cost_unit?: string | null; approved: boolean;
+  created: number; error?: string | null; error_kind?: string | null; cost?: number | null; cost_unit?: string | null; estimate_usd?: number | null; approved: boolean;
   review?: Job["review"]; media_kind?: "image" | "video" | null; motion?: string | null };
 export type BoardShot = { id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
   performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; end_mode?: "none" | "own" | "next"; thumb_src: string | null;
@@ -352,6 +354,7 @@ export const api = {
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
   exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean } = {}) => invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false }),
   agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string) => invoke<T>("agent", { dir, action, id: id ?? null }),
+  checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
   versions: <T = unknown>(dir: string, action: "list" | "save" | "restore" | "diff" | "compare" | "remove", data: Record<string, unknown> = {}) => invoke<T>("versions", { dir, action, data }),

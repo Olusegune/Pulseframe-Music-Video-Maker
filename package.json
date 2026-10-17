@@ -1,9 +1,11 @@
 {
   "name": "pulseframe",
   "private": true,
-  "version": "1.43.0",
+  "version": "1.45.0",
   "type": "module",
   "scripts": {
+    "audit:ui": "node scripts/audit-ui.mjs",
+    "check:loop": "node scripts/check-no-loop.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",

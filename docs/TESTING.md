@@ -67,6 +67,7 @@ The screen tests have no markers, so the table above is how they are classed.
 ### Checks outside the test suites
 
 - `python -m tests.speech_check` (in `analysis/`, Windows): measures how well the voice/effects split works on synthesized speech with effects and music at known levels, and prints the numbers quoted in the guide. `test_split_speech` guards them.
+- `node scripts/audit-ui.mjs` (with `npm run dev` running) opens every screen of the harness at a wide and a narrow width and reports what overflows or is clipped, controls a screen reader could not name, pictures without a description, duplicate ids, click targets under 20 px, type under 11 px and low contrast; `PF_STRICT=1` makes it exit 1 for the hard findings. (Found in 1.44: link and chip hit areas, 10 px labels, a 15 px "All" tab, and a preset grid that did not wrap.)
 - `node scripts/check-no-loop.mjs` (with `npm run dev` running) opens 15 screens in the screenshot harness and fails if any keeps asking the engine the same question; a screen that flashes "Reading model…" is doing exactly that (found in 1.41.1).
 - `node scripts/docshots.mjs` regenerates the guide's screenshots from the browser preview; `PF_OUT=<folder> node scripts/docshots.mjs export review settings ...` captures other screens for an audit, and prints any error the page logs. `node scripts/probe.mjs <scene> "<expression>"` measures something in the page (sizes, text) after a scene's clicks. The preview is `npm run dev`, then `http://localhost:1420/?mock`.
 

@@ -15,6 +15,7 @@ import { RenderQueueSheet } from "../RenderQueue";
 import { AgentSheet } from "../AgentSheet";
 import { ExportSheet } from "../Export";
 import { FramesDuo } from "../Frames";
+import { CheckupSheet } from "../Checkup";
 import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
@@ -114,6 +115,15 @@ mockIPC((cmd, a) => {
     case "render_catalog": return [["Kling 3.0", "kling-3.0/video", 1], ["Kling V3 Turbo Image to Video", "kling/v3-turbo-image-to-video", 2], ["Kling 3.0 Omni Image To Video", "kling-3.0/omni", 3], ["seedance-2", "bytedance/seedance-2", 4],
       ["Bytedance Seedance 2.5", "bytedance/seedance-2-5", 5], ["MiniMax H3 Image-to-Video", "minimax-h3/image-to-video", 6], ["Wan 3.0 - Video", "alibaba/wan-3.0/image-to-video", 7], ["Bytedance Seedance 2.0 Mini", "bytedance/seedance-2-mini", null], ["HappyHorse-1-1 image-to-video", "happyhorse/image-to-video", 8]]
       .map(([title, model, rec]) => ({ provider: "kie", model, title, category: "video", rec }));
+    case "checkup": return { clean: false, summary: { fix: 1, look: 3, note: 3 }, ran: [{ name: "Export check", ok: true, found: 2 }, { name: "Pacing", ok: true, found: 1 }, { name: "Director's review", ok: true, found: 3 }, { name: "Supervisor", ok: true, found: 1 }],
+      items: [
+        { id: "supervisor", kind: "supervisor", level: "fix", title: "12 serious findings are still open in the Supervisor", detail: "These are things the Supervisor found that would show in the film.", shots: [], more: 0, open: "supervisor", label: "Open the Supervisor" },
+        { id: "footage", kind: "export", level: "look", title: "104 s of footage you generated won't appear", detail: "62 shots have a take longer than the shot and the film shows only part of it. Choose which part to use: the end of a take, a second you pick, or fit by speed.", shots: ["S01-01", "S01-02", "S01-03", "S01-04", "S01-05", "S01-06"], more: 56, open: "export", label: "Choose which part to use" },
+        { id: "crowded", kind: "pacing", level: "look", title: "12 shots hold more than their time can carry", detail: "A shot needs about 1.5 s for each thing in it. The worst is S08-05: 3 things in 2.5 s. Export suggests keeping the one that matters and asks for it alone in the next take.", shots: ["S02-03", "S02-05", "S05-01", "S08-05"], more: 8, open: "export", label: "Use the suggestions" },
+        { id: "jump", kind: "continuity", level: "look", title: "Jump cut in 4 shots", detail: "Two shots in a row show the same framing of the same person, so the cut jumps.", shots: ["S04-03", "S07-07", "S08-04", "S09-10"], more: 0, open: "review_cut", label: "Open the Director's review" },
+        { id: "approve", kind: "export", level: "note", title: "55 shots use the newest take because none was approved", detail: "That is fine if the newest is the one you want. Approve the takes you chose so a later render never replaces them.", shots: [], more: 0, open: "review", label: "Open Review" },
+        { id: "climax", kind: "climax_pace", level: "note", title: "The high point (Final Chorus) is cut no faster than the rest", detail: "A climax usually cuts faster than what leads to it.", shots: ["S09-01", "S09-02", "S09-03"], more: 0, open: "review_cut" },
+        { id: "identity", kind: "continuity", level: "note", title: "A character may look different in 3 shots", detail: "The wardrobe notes of the shots in a scene do not agree.", shots: ["S02-05", "S02-06", "S06-06"], more: 0, open: "review_cut" }] };
     case "render_estimate": return { provider: "kie", model: "bytedance/seedance-2-mini", shots: 1, usd: 0.4, usd_known: 0.4, unknown: 0, basis: "test" };
     case "agent_connect": return { python: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", engine: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine", project: "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", ready: true,
       desktop_config: JSON.stringify({ mcpServers: { pulseframe: { command: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", args: ["-m", "pulseframe_analysis.agentapi", "serve", "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", "--actor", "agent:claude"], env: { PYTHONPATH: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine" } } } }, null, 2),
@@ -232,6 +242,7 @@ const scenes: Record<string, () => ReactNode> = {
   volume: () => <div className="transport" style={{ display: "inline-flex", padding: 16 }}><div className="volume"><button className="icon-btn" aria-label="Mute">🔊</button>
     <input type="range" min={0} max={1} step={0.01} defaultValue={0.45} aria-label="Volume" style={{ ["--v" as string]: "45%" }} /></div></div>,
   videotab: () => <div className="sheet glass" style={{ width: 640 }}><RenderPanel dir={DIR} shot={shots[0]} jobs={[]} director keys={keys} onQueued={noop} onSettings={noop} lookId="x" /></div>,
+  checkup: () => <CheckupSheet dir={DIR} onClose={noop} onOpen={noop} onShot={noop} />,
   frameduo: () => <div className="sheet glass" style={{ width: 760 }}><FramesDuo dir={DIR} shot="S01-01" /></div>,
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,

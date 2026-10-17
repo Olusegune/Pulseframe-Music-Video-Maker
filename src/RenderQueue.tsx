@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type Job, type Shot } from "./api";
+import { notifyEnabled, setNotify } from "./notify";
 import * as I from "./icons";
 import { CheaperRetry } from "./CheaperRetry";
 import { batchProgress, fmtDuration, kindLabel, queueSentence, queueSummary, rowFor, stalledFor, typicalSeconds, type QueueRow, type QueueSummary } from "./queueMath";
@@ -123,6 +124,7 @@ export function RenderQueueSheet({ dir, jobs, shots, onJob, onShow, onReview, on
   const stalled = stalledFor(q, now);
   const [err, setErr] = useState("");
   const [starting, setStarting] = useState(false);
+  const [tell, setTell] = useState(notifyEnabled);
   const start = async () => { setStarting(true); setErr(""); try { await api.ensureRenderer(dir); } catch (e) { setErr(errorText(e)); } finally { setTimeout(() => setStarting(false), 4000); } };
   const name = (id: string) => (shots.some((s) => s.id === id) ? `shot ${id}` : "it");
   const groups: [string, QueueRow[]][] = [["Failed or needs a check", q.failed], ["Rendering and waiting", q.rows], ["Finished in the last 15 minutes", q.done]];
@@ -152,6 +154,7 @@ export function RenderQueueSheet({ dir, jobs, shots, onJob, onShow, onReview, on
         {err && <div className="error-text" role="alert">{err}</div>}
         <div className="rv-foot">
           <span className="dim">Renders keep going if you close this. Times are estimates from this project's earlier takes.</span>
+          <label className="q-tell"><input type="checkbox" checked={tell} onChange={(e) => { setTell(e.target.checked); setNotify(e.target.checked); }} /> Tell me when they finish</label>
           <div style={{ flex: 1 }} />
           <button className="btn" onClick={() => { onClose(); onReview(); }}>Open Review</button>
         </div>

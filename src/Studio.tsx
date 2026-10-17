@@ -16,6 +16,7 @@ import { needsAttention, ReviewSheet } from "./Review";
 import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
 import { AgentSheet } from "./AgentSheet";
+import { CheckupSheet } from "./Checkup";
 import { VersionsSheet } from "./Versions";
 import { DirectorsReviewSheet } from "./DirectorsReview";
 import { SoundLanesSheet } from "./SoundLanes";
@@ -24,6 +25,7 @@ import { readFlag, writeFlag } from "./panelState";
 import { attentionStarts, COMPACT_HEIGHT, HEIGHT_MAX, HEIGHT_MIN, PPS_MAX, PPS_MIN, readLayout, stepAttention, writeLayout } from "./timelineView";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
 import { batchOutcome } from "./queueMath";
+import { tellDone } from "./notify";
 import { KeyframePanel } from "./Keyframe";
 import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
 import { ContinuitySheet, ShotContinuity } from "./Continuity";
@@ -107,6 +109,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [queueOpen, setQueueOpen] = useState(false);
   const [lightOpen, setLightOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [dreviewOpen, setDreviewOpen] = useState(false);
   const [lanesOpen, setLanesOpen] = useState(false);
@@ -285,6 +288,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     if (queue.active === 0 && prevActive.current > 0 && batchSince.current) {
       const o = batchOutcome(jobs, batchSince.current);
       setBatch({ text: o.text, failed: o.failed });
+      void tellDone(o.ready, o.failed);                     // outside the window too, when you are not looking at it
       batchSince.current = 0;
     }
     prevActive.current = queue.active;
@@ -462,6 +466,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Sparkle />} label="AI" onClick={() => setAgentOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
                  badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
         <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
@@ -682,6 +687,10 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
       {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {checkOpen && <CheckupSheet dir={project.dir} onClose={() => setCheckOpen(false)}
+                                  onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
+                                  onOpen={(where) => { if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
+                                    else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else { setSel(null); setInspector(true); } }} />}
       {agentOpen && <AgentSheet dir={project.dir} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
                                    onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
@@ -739,6 +748,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
           plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
           plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
+          plan && { id: "checkup", label: "Check my video", hint: "Every free check in one list: the Export check, pacing, the Director's review and the Supervisor (nothing is sent or charged)", run: () => setCheckOpen(true) },
           plan && { id: "agent", label: "Agent suggestions", hint: "What an AI agent has proposed for this project (nothing changes until you apply it)", run: () => setAgentOpen(true), keys: "" },
           plan && { id: "lighting", label: "Light the story", hint: "Read each shot's mood and plan the light to match (free)", run: () => setLightOpen(true) },
           { id: "library", label: "Reference library", hint: "Characters, places, props", run: () => setLibraryOpen(true) },

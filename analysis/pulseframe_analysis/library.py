@@ -564,7 +564,7 @@ def storyboard(d: str) -> dict:
             versions = [{"id": j["id"], "n": i + 1, "state": j["state"], "provider": j["provider"], "model": j["model"],
                          "output": j.get("output"), "kind": j.get("kind", "video"), "created": j["created"],
                          "error": j.get("error"), "error_kind": j.get("error_kind"), "cost": j.get("cost"),
-                         "cost_unit": j.get("cost_unit"), "approved": st.get("approved") == j["id"],
+                         "cost_unit": j.get("cost_unit"), "estimate_usd": j.get("estimate_usd"), "approved": st.get("approved") == j["id"],
                          "review": j.get("review"), "media_kind": j.get("media_kind"), "motion": j.get("motion")}
                         for i, j in enumerate(takes)]
             shots.append({

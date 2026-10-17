@@ -6,6 +6,25 @@ You stay the director. Nothing is ever charged to your accounts without a confir
 
 ---
 
+## The golden path, in order
+
+The short way from a song to a finished film. Each step says where it is and what it costs; **free** steps cost nothing and can be repeated.
+
+1. **Song and words.** Home → *Create from song* (or *New Project*): the song, its lyrics, a script if you have one. *(free)* → section 2
+2. **Plan.** *Direct my video*: shots on the beat, every shot with something to do. In a chorus the Director has the people dance. *(a few cents of AI)* → sections 3, 25
+3. **Check the video.** The **Check** button (left rail) runs every free check at once and lists what to fix, look at or note. *(free)* → section 8
+4. **References and keyframes.** Character pictures, then one keyframe per shot; approve the ones you like. *(a few cents each)* → section 19
+5. **Try the shot.** On the Video tab, **Fast draft** gives a quick, cheaper look. *(cents)* → section 22
+6. **Make the shot.** **Final quality** and **Render video**. For a shot that must end in a particular way, use **Start and end frames** under the settings. *(the shot's price, shown first)* → sections 5, 22
+7. **Choose the take.** *Takes*: play them (they preview on hover) and press **Use this take in the video**. *(free)* → section 5
+8. **Fix what is not right.** The quality ladder, hand fix, lip-sync, a different part of the take. → sections 14, 16
+9. **Check the film.** Open **Export**: the footage panel says how many shots show their whole take; the crowded shots have one-click suggestions. *(free)* → section 8
+10. **Export.** Press **Export video**. The finished film is checked against the plan by eight checks, shown under it and saved as `export_report.json`. *(free)* → section 8
+
+An AI program (Claude, ChatGPT) can look at the project and suggest changes from the **AI** button on the left rail; every change and every render waits for your Apply. → [docs/AGENTS.md](AGENTS.md)
+
+---
+
 ## 0. First launch
 
 The first time PULSEFRAME opens on a new computer it sets up its engine (the part that listens to songs, times lyrics and talks to the AI renderers). This is automatic, needs an internet connection, and happens only once: about 2 GB, or about 3 GB with an NVIDIA graphics card, which PULSEFRAME then uses to analyse songs faster. The first song you analyse also downloads the lyric-timing model once.
@@ -13,6 +32,16 @@ The first time PULSEFRAME opens on a new computer it sets up its engine (the par
 ---
 
 ![The Home screen: drop a song, or choose Create from song or New Project](img/home.png)
+
+### Check my video
+
+![Check my video: what to fix, what to look at, and notes, each with its shots and the button that deals with it](img/checkup.png)
+
+The **Check** button on the left rail (or *Check my video* in the command palette) runs every free check in one go: the Export check, pacing, the Director's review and the Supervisor. It lists what to do, worst first. Each item names its shots (click one to go to it) and has a button to the place that deals with it (Export, the Supervisor, the Director's review, the Render queue). It sends nothing, charges nothing and changes nothing, and takes about a second.
+
+### When renders finish and what a shot cost
+
+Leave PULSEFRAME while renders run: when they settle you hear two soft notes, the taskbar icon flashes and the title says what happened (switch it off with *Tell me when they finish* in the Render queue). Each shot card on the timeline shows what it has cost so far, in dollars or Kie.ai credits (**≈** marks an estimate, for providers that report no price afterwards); hover for what was bought and the project's total.
 
 ## 1. Connect your accounts (once)
 

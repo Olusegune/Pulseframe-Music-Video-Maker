@@ -19,3 +19,14 @@ button, .btn, .icon-btn, a.btn, input[type="button"], input[type="submit"], inpu
 .transport .volume input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--vol) var(--v, 90%), rgba(244, 247, 250, 0.16) var(--v, 90%)); }
 .transport .volume input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 8px; height: 16px; margin-top: -4px; border-radius: 3px; background: var(--frost); border: 2px solid var(--vol); box-sizing: border-box; }
 .transport .volume input[type=range]:focus-visible { outline: 2px solid var(--vol); outline-offset: 3px; }
+
+/* Touch targets and small type (found by scripts/audit-ui.mjs): a link or chip a person has to click is at least 24 px to hit, without moving anything on the page; type they have to read is at least 11 px */
+button.link, .link { position: relative; }
+button.link::after, .link::after { content: ""; position: absolute; inset: -4px -3px; }
+.sc-chip { min-width: 24px; height: 24px; }
+.lane-eye { width: 24px; height: 24px; }
+.icon-btn { min-width: 24px; }
+.mi-role, .mi-origin, .fr-tag, .sup-sev, .mp-tag, .lane-label { font-size: 11px; }
+.preset-grid { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
+.dl-regions { gap: var(--sp-3); }
+.dl-regions button { padding-inline: var(--sp-2); }

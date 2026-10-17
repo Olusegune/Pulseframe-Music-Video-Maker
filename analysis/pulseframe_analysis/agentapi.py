@@ -187,6 +187,12 @@ def _pacing(d: str, a: dict) -> dict:
     return {"summary": r["summary"], "shots": [s for s in r["shots"] if s["issues"]][:MAX_SHOTS]}
 
 
+@tool("checkup", "Every free check in one list, worst first (fix, look, note): the Export check, pacing, the Director's review and the Supervisor's serious findings. Costs nothing and sends nothing.")
+def _checkup(d: str, a: dict) -> dict:
+    from . import checkup
+    return checkup.run(d)
+
+
 @tool("review_cut", "The Director's Review of the whole cut: cuts that miss the beat, a hard cut where the music changes, a climax that is no faster than the rest, shots that hold too much, footage left out, continuity notes. Findings that have a fix say which tool would do it.")
 def _review(d: str, a: dict) -> dict:
     from . import directors_review

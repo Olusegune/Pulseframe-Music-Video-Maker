@@ -1,5 +1,6 @@
 import { planFit } from "./takeWindowMath";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { addSpend, shotSpend, spendLabel, spendTitle } from "./shotCost";
 import { TakeCompare } from "./Compare";
 import { RefGenSheet } from "./RefGen";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -59,15 +60,17 @@ export function StoryCards({ dir, shots, pps, view, selected, thumbs, want, onSe
   const srcs = visible.map((s) => s.thumb_src).filter((s): s is string => !!s);
   useEffect(() => { want(srcs); }, [srcs.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const hovered = hover && shots.find((s) => s.id === hover.id);
+  const total = useMemo(() => shots.reduce((a, s) => addSpend(a, shotSpend(s.versions)), shotSpend([])), [shots]);
   return (
     <>
       {visible.map((s) => {
+        const spent = shotSpend(s.versions), cost = spendLabel(spent);
         const t = s.thumb_src ? thumbs[s.thumb_src] : null;
         const w = Math.max(8, (s.end - s.start) * pps - 3);
         return (
           <div key={s.id} className={`shot-card story ${selected === s.id ? "sel" : ""} st-${s.status}`}
                style={{ left: s.start * pps + 1, width: w, backgroundImage: t ? `url("${media(dir, t)}")` : undefined }}
-               title={`${s.id} · ${s.framing ?? ""}`}
+               title={`${s.id} · ${s.framing ?? ""}${cost ? ` · ${cost} spent` : ""}`}
                onClick={(e) => { e.stopPropagation(); onSelect(s.id); }}
                onDoubleClick={(e) => { e.stopPropagation(); onOpen(s.id); }}
                onMouseEnter={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -79,7 +82,8 @@ export function StoryCards({ dir, shots, pps, view, selected, thumbs, want, onSe
               {s.keyframe_check === "look" && <span className="kf-flag look" title="The keyframe passed but its hands are worth a look." aria-label="Keyframe hands worth a look">✋</span>}
               {s.versions.length > 1 && w > 70 && <span className="vers num">v{s.versions.length}</span>}</div>
             {w > 30 && <TakeBar shot={s} />}
-            {w > 54 && <div className="card-bot"><i className={`dot-st ${STATUS[s.status].cls}`} />{w > 90 && STATUS[s.status].label}</div>}
+            {w > 54 && <div className="card-bot"><i className={`dot-st ${STATUS[s.status].cls}`} />{w > 90 && STATUS[s.status].label}
+              {cost && w > 120 && <span className="card-cost num" title={spendTitle(spent, total)}>{cost}</span>}</div>}
           </div>
         );
       })}
