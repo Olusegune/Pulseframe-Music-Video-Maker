@@ -81,14 +81,14 @@ def set_lines(d: str, edits: list[dict]) -> dict:
 # ---------------------------------------------------------------- a suggestion from the audio
 
 def _vocals(d: str) -> str | None:
-    base = os.path.join(d, "stems", "htdemucs")
-    try:
-        for name in sorted(os.listdir(base)):
-            p = os.path.join(base, name, "vocals.wav")
-            if os.path.isfile(p):
-                return p
-    except OSError:
-        pass
+    for base in (os.path.join(d, "stems", "htdemucs"), os.path.join(d, "cache", "stems", "htdemucs")):      # where the song analysis and the render engine each keep it
+        try:
+            for name in sorted(os.listdir(base)):
+                p = os.path.join(base, name, "vocals.wav")
+                if os.path.isfile(p):
+                    return p
+        except OSError:
+            continue
     return None
 
 
@@ -104,7 +104,7 @@ def steadiness(y, sr: int) -> dict | None:
         return None
     semis = 12 * np.log2(f0[ok] / 440.0)
     held = float((np.abs(np.diff(semis)) < 0.5).mean())
-    return {"steady": round(held, 2), "voiced": round(float(ok.mean()), 2)}
+    return {"steady": round(held, 2), "voiced": round(float(ok.mean()), 2), "hz": round(float(np.median(f0[ok])), 1)}
 
 
 def classify(s: dict | None) -> dict | None:
@@ -114,6 +114,32 @@ def classify(s: dict | None) -> dict | None:
     x = s["steady"]
     mode = "sung" if x >= 0.72 else "spoken"
     return {"mode": mode, "steady": x, "sure": abs(x - 0.72) >= 0.12}
+
+
+SEPARABLE_SEMITONES = 3.0        # two voices whose usual pitch differs by less than this cannot be told apart from pitch alone
+
+
+def cluster_voices(hz: list[float], k: int = 2) -> dict:
+    """Group lines by the usual pitch of the voice: {separable, semitones, groups: [{id, hz, lines}], of: [group id per input]}. Pure. Group 0 is the lowest voice. Only pitch is used, so
+    it tells a man from a woman, or a deep voice from a high one; two voices in the same range are not told apart (separable is False)."""
+    import numpy as np
+    if len(hz) < 2 or k < 2:
+        return {"separable": False, "semitones": 0.0, "groups": [], "of": [0] * len(hz)}
+    s = 12 * np.log2(np.asarray(hz, dtype=float) / 440.0)
+    centres = np.linspace(s.min(), s.max(), k)
+    for _ in range(25):
+        lab = np.argmin(np.abs(s[:, None] - centres[None, :]), axis=1)
+        new = np.array([s[lab == j].mean() if (lab == j).any() else centres[j] for j in range(k)])
+        if np.allclose(new, centres):
+            break
+        centres = new
+    order = np.argsort(centres)
+    rank = {int(j): i for i, j in enumerate(order)}
+    of = [rank[int(j)] for j in lab]
+    groups = [{"id": i, "hz": round(float(440.0 * 2 ** (centres[j] / 12)), 1), "lines": int(sum(1 for x in of if x == i))} for i, j in enumerate(order)]
+    gap = float(abs(centres[order[-1]] - centres[order[0]]))
+    spread = max(float(s[lab == j].std()) if (lab == j).sum() > 1 else 0.0 for j in range(k))
+    return {"separable": gap >= SEPARABLE_SEMITONES and gap > 1.5 * spread and all(g["lines"] >= 1 for g in groups), "semitones": round(gap, 1), "groups": groups, "of": of}
 
 
 def guess(d: str) -> dict:
@@ -128,18 +154,26 @@ def guess(d: str) -> dict:
     sr = 16000
     y, _ = librosa.load(wav, sr=sr, mono=True)
     n = 0
-    for l in sm["lyrics"]:
+    hz_of: dict[int, float] = {}
+    for i, l in enumerate(sm["lyrics"]):
         if l.get("start") is None or l.get("end") is None:
             continue
         seg = y[int(float(l["start"]) * sr):int(float(l["end"]) * sr)]
-        c = classify(steadiness(seg, sr))
+        st = steadiness(seg, sr)
+        c = classify(st)
         if c:
             l["guess"] = c
+            if st and st.get("hz") and c["mode"] == "sung":
+                hz_of[i] = st["hz"]
             n += 1
         else:
             l.pop("guess", None)
+    voices = cluster_voices(list(hz_of.values())) if len(hz_of) >= 4 else {"separable": False, "semitones": 0.0, "groups": [], "of": []}
+    for i, g in zip(hz_of, voices["of"]):
+        sm["lyrics"][i]["guess"]["voice"] = g
+        sm["lyrics"][i]["guess"]["hz"] = hz_of[i]
     _write_map(d, sm)
-    return {"guessed": n, **listing(d)}
+    return {"guessed": n, "voices": {k: v for k, v in voices.items() if k != "of"}, **listing(d)}
 
 
 # ---------------------------------------------------------------- what is wrong

@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import uuid
@@ -115,6 +116,65 @@ def build_plan(lyrics: str, style: str | list | None = None, avoid: str | list |
             "seconds": round(total / 1000), "warnings": warnings}
 
 
+ACE_SECTION = re.compile(r"^\[(.+?)\]\s*$")
+
+
+def ace_lyrics(lyrics: str) -> str:
+    """Tagged lyrics in the form ACE-Step reads: lowercase section tags without numbers ([Verse 1] becomes [verse]); instrumental when there are none."""
+    out = []
+    for raw in (lyrics or "").splitlines():
+        line = raw.strip()
+        m = ACE_SECTION.match(line)
+        if m:
+            tag = re.sub(r"[\d:()]+|\b(spoken|rap|ad-?lib)\b", "", m.group(1), flags=re.I).strip().lower()
+            out.append(f"[{tag or 'verse'}]")
+        elif line:
+            out.append(line)
+    return "\n".join(out)[:3000]
+
+
+def make_local(mode: str, lyrics: str = "", style: str | list | None = None, prompt: str = "", seconds: float = 90, instrumental: bool = False) -> dict:
+    """The song on this computer, free: ComfyUI's ACE-Step workflow (set up and downloaded in Settings, ComfyUI). No key and no credits; the first song loads the model and takes longer."""
+    import shutil
+    import time
+    import requests
+    from . import comfy
+    from . import voices as V
+    if "pulseframe-audio-acestep" not in {w["model"] for w in comfy.workflows()}:
+        raise SystemExit("The free music model isn't set up yet. In Settings, ComfyUI, press Set up and then Download the music model (about 8 GB), or make the song with ElevenLabs.")
+    tag_words = ", ".join(tags(style)) or "pop"
+    if mode == "describe":
+        tag_words = (tag_words + ", " + " ".join(str(prompt).split())[:300]).strip(", ")
+    text = "" if (instrumental or mode != "lyrics") else ace_lyrics(lyrics)
+    secs = float(min(240, max(10, seconds if mode != "lyrics" else (build_plan(lyrics, style)["seconds"] if lyrics.strip() else seconds))))
+    c = comfy.ComfyUI()
+    emit(event="progress", stage="The free music model is composing the song on this computer (the first one loads the model and takes longer)", progress=0.1)
+    sub = c.submit("pulseframe-audio-acestep", {"tags": tag_words, "lyrics": text or "[instrumental]", "seconds": secs})
+    t0 = time.time()
+    while True:
+        p = c.poll("pulseframe-audio-acestep", sub["id"])
+        if p["state"] == "done":
+            break
+        if p["state"] == "failed":
+            raise SystemExit("ComfyUI couldn't make the song: " + str(p.get("error")))
+        if time.time() - t0 > 1800:
+            raise SystemExit("The song took more than half an hour. Check ComfyUI.")
+        time.sleep(2)
+    os.makedirs(SONGS_DIR, exist_ok=True)
+    out = os.path.join(SONGS_DIR, f"song-{uuid.uuid4().hex[:8]}.mp3")
+    r = requests.get(p["url"], stream=True, timeout=120)
+    r.raise_for_status()
+    with open(out + ".part", "wb") as f:
+        shutil.copyfileobj(r.raw, f)
+    try:
+        length = len(V._decode(out + ".part")) / V.RATE
+    except SystemExit:
+        os.remove(out + ".part")
+        raise SystemExit("ComfyUI sent back something that isn't a song.")
+    os.replace(out + ".part", out)
+    return {"path": out, "seconds": round(length, 1), "asked_seconds": round(secs), "model": "ACE-Step (free, on this computer)", "bytes": os.path.getsize(out)}
+
+
 def make(mode: str, lyrics: str = "", style: str | list | None = None, avoid: str | list | None = None, prompt: str = "", seconds: float = 90,
          instrumental: bool = False, model: str = "music_v2_5") -> dict:
     """Ask ElevenLabs for the song and save it. Takes a minute or more; the reply is the mp3 itself."""
@@ -181,8 +241,11 @@ def main(argv: list[str]) -> int:
             res = build_plan(x.get("lyrics", ""), x.get("style"), x.get("avoid"))
             res = {k: v for k, v in res.items() if k != "plan"}
         else:
-            res = make(x.get("mode", "lyrics"), x.get("lyrics", ""), x.get("style"), x.get("avoid"), x.get("prompt", ""), float(x.get("seconds", 90)),
-                       bool(x.get("instrumental")), x.get("model", "music_v2_5"))
+            if x.get("engine") == "comfy":
+                res = make_local(x.get("mode", "lyrics"), x.get("lyrics", ""), x.get("style"), x.get("prompt", ""), float(x.get("seconds", 90)), bool(x.get("instrumental")))
+            else:
+                res = make(x.get("mode", "lyrics"), x.get("lyrics", ""), x.get("style"), x.get("avoid"), x.get("prompt", ""), float(x.get("seconds", 90)),
+                           bool(x.get("instrumental")), x.get("model", "music_v2_5"))
         emit(event="result", data=res)
         return 0
     except SystemExit as e:

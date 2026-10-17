@@ -375,7 +375,7 @@ def suggest(d: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-fit")
-    ap.add_argument("action", choices=["list", "set", "clear", "suggest", "nudge"])
+    ap.add_argument("action", choices=["list", "set", "clear", "suggest", "nudge", "measure"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -390,6 +390,9 @@ def main(argv: list[str]) -> int:
             res = analyze(a.project)
         elif a.action == "suggest":
             res = suggest(a.project)
+        elif a.action == "measure":
+            from .videomotion import lip_measure
+            res = lip_measure(a.project, str(x.get("shot") or ""))
         elif a.action == "nudge":
             sid = str(x.get("shot") or "")
             res = set_nudge(a.project, sid, x.get("seconds")) if "seconds" in x else {"shot": sid, "seconds": get_nudge(a.project, sid)}

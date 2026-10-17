@@ -25,6 +25,9 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
   const [made, setMade] = useState<(SongMade & { lyrics: string }) | null>(null);   // lyrics: what the song was made from, even if the box is edited later
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
+  const [engine, setEngine] = useState<"eleven" | "comfy">("eleven");
+  const [freeReady, setFreeReady] = useState(false);       // ComfyUI has the free music workflow
+  useEffect(() => { api.providers("status").then((r) => { const ok = "comfyui" in r && r.comfyui.workflows.some((w) => w.model === "pulseframe-audio-acestep"); setFreeReady(ok); if (ok) setEngine("comfy"); }).catch(() => {}); }, []);
   const [presets, setPresets] = useState<SongPreset[]>([]);
   useEffect(() => { api.songgen<{ presets: SongPreset[] }>("presets").then((r) => setPresets(r.presets)).catch(() => {}); }, []);
   const usePreset = (id: string) => {
@@ -33,15 +36,18 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
     setStyle(p.style); setAvoid(p.avoid); if (!prompt.trim()) setPrompt(p.prompt);
   };
 
-  const data = () => ({ mode, lyrics, style, avoid, prompt, seconds, instrumental, model });
+  const data = () => ({ mode, lyrics, style, avoid, prompt, seconds, instrumental, model, engine });
   const preview = async () => {
     setErr(""); setBusy("plan");
     try { setPlan(await api.songgen<SongPlan>("plan", { lyrics, style, avoid })); } catch (e) { setErr(errorText(e)); setPlan(null); } finally { setBusy(""); }
   };
   const make = async () => {
     const asked = mode === "lyrics" ? `about ${plan?.seconds ?? "?"} seconds` : `${seconds} seconds`;
-    if (!await ask(`Make a song (${asked}) with ElevenLabs Music?\n\nThis uses credits from your own ElevenLabs plan (the music API needs a paid plan). `
-      + "PULSEFRAME can't see the price in advance, and it takes a minute or two. You'll hear the result before using it.")) return;
+    const ok = engine === "comfy"
+      ? await ask(`Make a song (${asked}) free on this computer?\n\nIt uses your graphics card, not credits. The first song loads the model and can take several minutes. You'll hear the result before using it.`)
+      : await ask(`Make a song (${asked}) with ElevenLabs Music?\n\nThis uses credits from your own ElevenLabs plan (the music API needs a paid plan). `
+        + "PULSEFRAME can't see the price in advance, and it takes a minute or two. You'll hear the result before using it.");
+    if (!ok) return;
     setErr(""); setBusy("make"); setMade(null);
     const from = mode === "lyrics" ? lyrics : "";
     try { setMade({ ...(await api.songgen<SongMade>("make", data())), lyrics: from }); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
@@ -54,6 +60,12 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
           <button className="icon-btn" disabled={!!busy} onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         <p className="sub">Optional: PULSEFRAME works from any song you bring. This composes one on your ElevenLabs plan, from your lyrics or a description. Listen first; nothing
           is added to a project until you choose it.</p>
+        <div className="seg" role="radiogroup" aria-label="Make it with">
+          <button role="radio" aria-checked={engine === "comfy"} className={engine === "comfy" ? "on" : ""} disabled={!freeReady} onClick={() => setEngine("comfy")}
+                  title={freeReady ? "Free: ACE-Step in your ComfyUI" : "Set up the free music model first: Settings, ComfyUI"}>Free on this computer (ACE-Step)</button>
+          <button role="radio" aria-checked={engine === "eleven"} className={engine === "eleven" ? "on" : ""} onClick={() => setEngine("eleven")}>ElevenLabs (uses your credits)</button>
+        </div>
+        {!freeReady && <p className="dim" style={{ margin: "4px 0 8px", fontSize: 12.5 }}>A free music model can run on this computer: in Settings, ComfyUI, set up and download the music model (about 8 GB). Until then songs use ElevenLabs credits.</p>}
         <div className="seg" role="group" aria-label="How to make it">
           <button className={mode === "lyrics" ? "on" : ""} onClick={() => setMode("lyrics")}>From my lyrics</button>
           <button className={mode === "describe" ? "on" : ""} onClick={() => setMode("describe")}>Describe it</button>

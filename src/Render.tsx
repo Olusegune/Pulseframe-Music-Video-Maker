@@ -3,7 +3,7 @@ import { Takes } from "./Takes";
 import { FramesDuo } from "./Frames";
 import { draftModel, draftNote, draftPinsKey } from "./fastDraft";
 import { RenderProgress } from "./RenderQueue";
-import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, PREMIUM_MODEL, errorText, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
+import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, PREMIUM_MODEL, errorText, type LipMeasure, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { ExtendCard } from "./Extend";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
@@ -79,6 +79,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     else if (route?.video.provider === provider && route.video.model) setModel(route.video.model);
     else setModel(AUTO_MODEL[provider] ?? "");
   }, [director, premium, provider, route?.video.provider, route?.video.model]);
+  const [measured, setMeasured] = useState<{ confident: boolean; suggest: number; note: string } | "busy" | null>(null);
   const [nudge, setNudge] = useState(0);        // lip-sync: seconds the mouth is moved against the song when the film is exported
   useEffect(() => { let live = true; api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id }).then((r) => { if (live) setNudge(r.seconds); }).catch(() => {}); return () => { live = false; }; }, [dir, shot.id]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
@@ -182,7 +183,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
       {(singing || vocalHeard >= 0.5) && <LipSyncNote performer={singing?.performer ?? null} lyrics={singing?.lyrics ?? []} sing={singSetting} vocalHeard={vocalHeard}
                                onSing={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode}
-                               nudge={nudge} onNudge={async (v) => { try { const r = await api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id, seconds: v }); setNudge(r.seconds); } catch (e) { setError(errorText(e)); } }} timing={timing} timingBusy={timingBusy}
+                               measured={measured} onMeasure={async () => { setMeasured("busy"); try { setMeasured(await api.fit<LipMeasure>(dir, "measure", { shot: shot.id })); } catch (e) { setMeasured(null); setError(errorText(e)); } }} nudge={nudge} onNudge={async (v) => { try { const r = await api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id, seconds: v }); setNudge(r.seconds); } catch (e) { setError(errorText(e)); } }} timing={timing} timingBusy={timingBusy}
                                onTiming={async () => { setTimingBusy(true); try { const r = await api.lipsyncCheck<{ rows: { shot: string; verdict: string; detail: string; lag_ms?: number; correlation?: number }[] }>(dir, "timing", { shots: [shot.id] }); setTiming(r.rows[0] ?? "none"); } catch (e) { setError(errorText(e)); } finally { setTimingBusy(false); } }}
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 

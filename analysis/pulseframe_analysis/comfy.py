@@ -5,6 +5,7 @@ from ComfyUI with "Save (API Format)". In the workflow, type these placeholders 
 
   {{prompt}}  {{negative}}  {{image}}  (the start frame / first reference, uploaded for you)
   {{seed}}  {{width}}  {{height}}  {{frames}}  {{fps}}  {{duration}}
+  {{tags}}  {{lyrics}}  {{seconds}}   (a music workflow: style words, the lyrics, the length in seconds)
 
 A workflow without {{prompt}} gets the shot's prompt in its first positive CLIPTextEncode node; without {{image}},
 its first LoadImage node receives the start frame. The first video/image the workflow saves becomes the take.
@@ -22,7 +23,7 @@ import requests
 HOME = os.path.join(os.path.expanduser("~"), ".pulseframe", "comfyui")
 CONFIG = os.path.join(HOME, "config.json")
 FLOWS = os.path.join(HOME, "workflows")
-PH = re.compile(r"\{\{\s*(prompt|negative|image|seed|width|height|frames|fps|duration)\s*\}\}")
+PH = re.compile(r"\{\{\s*(prompt|negative|image|seed|width|height|frames|fps|duration|tags|lyrics|seconds)\s*\}\}")
 ASPECTS = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "2.39:1", "4:5"]
 
 
@@ -109,10 +110,13 @@ def _placeholders(g: dict) -> set[str]:
 
 def _kind(g: dict) -> str:
     types = " ".join(n["class_type"] for n in g.values()).lower()
+    if "saveaudio" in types or "audiolatent" in types:
+        return "audio"
     return "video" if any(k in types for k in ("video", "vhs_", "animatediff", "wan", "ltx", "hunyuan", "frames")) else "image"
 
 
-BUILT_IN_TITLES = {"pulseframe-keyframes": "ComfyUI · SDXL keyframes", "pulseframe-video-wan22": "ComfyUI · Wan 2.2 video"}
+BUILT_IN_TITLES = {"pulseframe-keyframes": "ComfyUI · SDXL keyframes", "pulseframe-video-wan22": "ComfyUI · Wan 2.2 video", "pulseframe-video-ltx": "ComfyUI · LTX-Video",
+                   "pulseframe-audio-acestep": "ComfyUI · ACE-Step music"}
 
 
 def workflows() -> list[dict]:
@@ -193,7 +197,8 @@ def fill(g: dict, payload: dict, image_name: str | None, cfg: dict) -> dict:
     seed = payload.get("seed")
     vals = {"prompt": payload.get("prompt", ""), "negative": payload.get("negative_prompt", ""), "image": image_name or "",
             "seed": int(seed) if seed not in (None, "") else random.randint(0, 2 ** 31 - 1), "width": w, "height": h,
-            "frames": int(round(dur * fps / 4)) * 4 + 1, "fps": fps, "duration": dur}   # 4n+1: what Wan-style models need
+            "frames": int(round(dur * fps / 4)) * 4 + 1, "fps": fps, "duration": dur,   # 4n+1: what Wan-style models need
+            "tags": payload.get("tags", ""), "lyrics": payload.get("lyrics", ""), "seconds": float(payload.get("seconds") or dur)}
     ph = _placeholders(g)
     for n in g.values():
         for k, v in list((n.get("inputs") or {}).items()):
@@ -264,9 +269,9 @@ class ComfyUI:
             return {"state": "failed", "error": friendly(msg) if msg else "The workflow failed in ComfyUI."}
         files = []
         for out in (h.get("outputs") or {}).values():
-            for key in ("videos", "gifs", "images"):
+            for key in ("videos", "gifs", "images", "audio"):
                 files += [(key, f) for f in out.get(key) or [] if f.get("type") == "output"]
-        files.sort(key=lambda x: {"videos": 0, "gifs": 1, "images": 2}[x[0]])
+        files.sort(key=lambda x: {"videos": 0, "gifs": 1, "images": 2, "audio": 3}[x[0]])
         if not files:
             return {"state": "failed", "error": "The workflow finished but saved no image or video. Add a Save node."}
         f = files[0][1]

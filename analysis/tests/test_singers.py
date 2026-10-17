@@ -115,3 +115,34 @@ def test_the_guess_needs_the_separated_voice_and_never_changes_a_mode(proj):
     with pytest.raises(SystemExit, match="separated"):
         S.guess(proj)
     assert S.listing(proj)["has_vocals"] is False and S.listing(proj)["tagged"] == 2
+
+
+# ---------------------------------------------------------------- two voices, from pitch
+
+def test_a_low_and_a_high_voice_are_told_apart_and_two_alike_are_not():
+    hz = [120, 125, 118, 230, 240, 225, 122, 235]
+    r = S.cluster_voices(hz)
+    assert r["separable"] and [g["lines"] for g in r["groups"]] == [4, 4] and r["of"] == [0, 0, 0, 1, 1, 1, 0, 1] and r["groups"][0]["hz"] < r["groups"][1]["hz"]
+    alike = S.cluster_voices([200, 205, 198, 210, 202, 207, 199, 204])
+    assert not alike["separable"]
+    assert not S.cluster_voices([200])["separable"] and S.cluster_voices([])["groups"] == []
+
+
+def test_the_audio_guess_groups_the_lines_by_voice(tmp_path):
+    import soundfile as sf
+    d = tmp_path / "p"
+    (d / "stems" / "htdemucs" / "mix").mkdir(parents=True)
+    sr = 16000
+    lines, audio = [], []
+    for i in range(8):
+        hz = 130.0 if i % 2 == 0 else 260.0
+        t = np.arange(int(sr * 1.6)) / sr
+        audio.append((0.4 * np.sin(2 * np.pi * hz * t)).astype("float32"))
+        lines.append({"section": "V", "text": f"line {i}", "start": i * 1.6, "end": (i + 1) * 1.6})
+    sf.write(str(d / "stems" / "htdemucs" / "mix" / "vocals.wav"), np.concatenate(audio), sr)
+    json.dump({"lyrics": lines, "bpm": 100, "duration": 13}, open(d / "songmap.json", "w"))
+    json.dump({"characters": [{"name": n} for n in CAST], "scenes": []}, open(d / "directed.json", "w"))
+    res = S.guess(str(d))
+    assert res["voices"]["separable"] and [g["lines"] for g in res["voices"]["groups"]] == [4, 4]
+    sm = json.load(open(d / "songmap.json"))
+    assert [l["guess"]["voice"] for l in sm["lyrics"]] == [0, 1] * 4 and all("mode" not in l for l in sm["lyrics"])

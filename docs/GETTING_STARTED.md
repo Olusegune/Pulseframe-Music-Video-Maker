@@ -71,6 +71,10 @@ A singing shot always shows the start of its take, because the recorded voice st
 
 **AI brain** (Settings): PULSEFRAME uses a model running on your computer (Ollama or LM Studio) for planning, directing and reviews when one is running, and tells you so. OpenAI and Google Gemini are choices too; they are paid per use and much more expensive than a local model, and the screen says so. **Plan & budget, New and cheap models** lists the cheapest and newest video models (the latest Wan, LTX and others) with prices, plus the free models installed in your ComfyUI, and **Use for this project** switches to one.
 
+### Free models: pictures, video and music
+
+In **Settings, ComfyUI**, press **Find ComfyUI**, then install what you want with the button on each ready-made workflow: SDXL for pictures, Wan 2.2 5B or LTX-Video for video, and ACE-Step for music. They are free and run on your graphics card; each shows its size. In **Make a song**, *Free on this computer (ACE-Step)* then makes the song with no credits. On a singing shot's **Video** tab, **Measure it for me (free)** suggests the lip-sync nudge, and in **Voices**, *Suggest from the audio* can tell a lower voice from a higher one.
+
 ### Check my video
 
 ![Check my video: what to fix, what to look at, and notes, each with its shots and the button that deals with it](img/checkup.png)

@@ -114,10 +114,12 @@ export type Checkup = { items: CheckItem[]; summary: { fix: number; look: number
 export type DanceTradition = { id: string; name: string; region: string; bpm: [number, number]; feel: string; note: string; moves: number };
 export type DanceMove = { id: string; name: string; tradition: string; bpm: [number, number]; energy: number; counts: string; start_pose: string; motion: string; end_pose: string; note: string; tags: string[];
   confidence: "known" | "draft" | "yours"; restricted: boolean; mode: "solo" | "group" | "both"; custom?: boolean };
-export type VoiceLine = { index: number; section: string; text: string; start: number | null; end: number | null; singers: string[]; mode: string; guess?: { mode: string; steady: number; sure: boolean } | null };
-export type VoiceList = { lines: VoiceLine[]; cast: string[]; modes: string[]; tagged: number; has_vocals: boolean; changed?: number; guessed?: number };
+export type VoiceLine = { index: number; section: string; text: string; start: number | null; end: number | null; singers: string[]; mode: string; guess?: { mode: string; steady: number; sure: boolean; voice?: number; hz?: number } | null };
+export type VoiceGroups = { separable: boolean; semitones: number; groups: { id: number; hz: number; lines: number }[] };
+export type VoiceList = { lines: VoiceLine[]; cast: string[]; modes: string[]; tagged: number; has_vocals: boolean; changed?: number; guessed?: number; voices?: VoiceGroups };
 export type FoundModel = { provider: "kie" | "fal"; model: string; title: string; family: string; label: string; new: boolean; known: boolean; price_usd: number | null; cheap: boolean };
 export type Discovery = { cloud: FoundModel[]; local: { reachable: boolean; installed: { file: string; family: string; ready: boolean }[]; advice: string }; notes: string[]; new: number; cheap: number; checked: number; cheap_usd: number };
+export type LipMeasure = { shot: string; r: number | null; confident: boolean; lag_s: number | null; suggest: number; note: string };
 export type DanceRef = { file: string; note: string; added: number };
 export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
 export type DancePlanResult = { signature: { id: string; name: string }; shots: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
@@ -382,7 +384,7 @@ export const api = {
   castBoard: (dir: string) => invoke<CastBoard>("cast_board", { dir }),
   soundLanes: (dir: string) => invoke<SoundLanes>("sound_lanes", { dir }),
   guardian: (dir: string) => invoke<GuardCheck>("guardian", { dir, action: "check" }),
-  fit: <T = unknown>(dir: string, action: "list" | "set" | "clear" | "suggest" | "nudge", data: Record<string, unknown> = {}) => invoke<T>("fit", { dir, action, data }),
+  fit: <T = unknown>(dir: string, action: "list" | "set" | "clear" | "suggest" | "nudge" | "measure", data: Record<string, unknown> = {}) => invoke<T>("fit", { dir, action, data }),
   exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end], size: null, force: false }),
   onEngine: (fn: (e: EngineEvent) => void): Promise<UnlistenFn> => listen<EngineEvent>("engine-progress", (e) => fn(e.payload)),
   mediaUrl: (path: string) => ((typeof window !== "undefined" && (window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__) ? path : convertFileSrc(path)),

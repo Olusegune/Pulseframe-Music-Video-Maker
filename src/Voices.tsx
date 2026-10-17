@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText, type VoiceLine, type VoiceList } from "./api";
+import { api, errorText, type VoiceGroups, type VoiceLine, type VoiceList } from "./api";
 import * as I from "./icons";
 
 export const MODE_LABEL: Record<string, string> = { sung: "sung", spoken: "spoken", rap: "rapped", adlib: "ad-lib", both: "together" };
@@ -10,6 +10,14 @@ export function guessNote(l: Pick<VoiceLine, "guess" | "mode">): string {
   const word = l.guess.mode === "spoken" ? "spoken" : "sung";
   if (l.mode && l.mode === l.guess.mode) return "";
   return `The audio sounds ${l.guess.sure ? "" : "a little like "}${word}.`;
+}
+
+/** What the pitch of the voices says, in words. Pure. */
+export function voiceGroupsText(v: VoiceGroups | undefined): string {
+  if (!v || v.groups.length < 2) return "";
+  if (!v.separable) return "The voices sound alike in pitch, so they cannot be told apart from the audio. Say who sings each line yourself.";
+  const [lo, hi] = [v.groups[0], v.groups[v.groups.length - 1]];
+  return `Two voices can be told apart: a lower one (about ${Math.round(lo.hz)} Hz, ${lo.lines} ${lo.lines === 1 ? "line" : "lines"}) and a higher one (about ${Math.round(hi.hz)} Hz, ${hi.lines} ${hi.lines === 1 ? "line" : "lines"}).`;
 }
 
 /** What the sheet says about how much is named. Pure. */
@@ -51,6 +59,18 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
     setEdits((e) => ({ ...e, ...Object.fromEntries(sure.map((l) => [l.index, { singers: cur(l).singers, mode: l.guess!.mode }])) }));
     setNote(`${sure.length} confident ${sure.length === 1 ? "suggestion" : "suggestions"} filled in. Press Save to keep them.`);
   };
+  const [who, setWho] = useState<Record<number, string>>({});
+  const applyVoices = () => {
+    if (!data) return;
+    const next: Record<number, { singers: string[]; mode: string }> = {};
+    for (const l of data.lines) {
+      const g = l.guess?.voice;
+      const name = g === undefined ? "" : who[g];
+      if (name && !cur(l).singers.length) next[l.index] = { singers: [name], mode: cur(l).mode };
+    }
+    setEdits((e) => ({ ...e, ...next }));
+    setNote(`${Object.keys(next).length} lines given a singer from their voice. Press Save to keep them.`);
+  };
   const dirty = Object.keys(edits).length > 0;
 
   return (
@@ -66,6 +86,15 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
           <button className="btn" disabled={!!busy || !data?.has_vocals} onClick={listen} title={data?.has_vocals ? "Listen to the singing voice and suggest sung or spoken for each line" : "Needs the song to be listened to with its lyrics first"}>{busy === "guess" ? "Listening…" : "Suggest from the audio"}</button>
           {data?.lines.some((l) => l.guess) && <button className="btn" onClick={accept}>Fill in the confident suggestions</button>}
         </div>
+        {data?.voices && voiceGroupsText(data.voices) && <p className="dim" role="status">{voiceGroupsText(data.voices)}</p>}
+        {data?.voices?.separable && (
+          <div className="vo-voices" role="group" aria-label="Who is each voice">
+            {data.voices.groups.map((g) => (
+              <label key={g.id} className="vo-voice">{g.id === 0 ? "The lower voice is" : "The higher voice is"}
+                <select value={who[g.id] ?? ""} onChange={(e) => setWho({ ...who, [g.id]: e.target.value })}>
+                  <option value="">choose…</option>{data.cast.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>))}
+            <button className="btn small" disabled={!Object.values(who).some(Boolean)} onClick={applyVoices}>Give these lines their singer</button>
+          </div>)}
         {err && <div className="error-text" role="alert">{err}</div>}
         {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
         <div className="vo-list">

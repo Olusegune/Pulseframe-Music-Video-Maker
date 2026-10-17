@@ -649,3 +649,5 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 .nm-list { display: flex; flex-direction: column; gap: var(--sp-2); max-height: 38vh; overflow-y: auto; margin: var(--sp-2) 0 var(--sp-3); }
 .nm-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid rgba(244, 247, 250, 0.1); border-radius: 8px; }
 .nm-tags { display: flex; gap: var(--sp-2); margin-top: 4px; }
+.vo-voices { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin: var(--sp-2) 0; }
+.vo-voice { display: flex; gap: var(--sp-2); align-items: center; font-size: 13px; }

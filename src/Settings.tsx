@@ -81,7 +81,8 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
 type ComfyFound = { running: { url: string; version?: string; device?: string; vram_gb?: number }[];
   installs: { kind: string; path: string; start: string | null }[]; configured_url: string };
 type ComfyHealth = { connected: boolean; device?: string; vram_gb?: number; vram_free_gb?: number; version?: string; running: number; waiting: number; advice: string[] };
-type ComfyTemplate = { id: string; title: string; kind: string; ready: boolean; uses?: string; missing: string[] };
+type ComfyTemplate = { id: string; title: string; kind: string; ready: boolean; uses?: string; missing: string[]; gb?: number };
+const KIND_LABEL: Record<string, string> = { image: "Pictures", video: "Video", audio: "Music" };
 
 function ComfyPanel() {
   const [c, setC] = useState<ProviderStatus["comfyui"] | null>(null);
@@ -99,8 +100,8 @@ function ComfyPanel() {
     const ids = (templates ?? []).filter((t) => !t.ready).map((t) => t.id);
     try { setDl(await api.comfySetup("downloads", { templates: ids, url })); } catch (e) { setErr(errorText(e)); }
   };
-  const runDownload = async () => {
-    const ids = (templates ?? []).filter((t) => !t.ready).map((t) => t.id);
+  const runDownload = async (only?: string) => {
+    const ids = only ? [only] : (templates ?? []).filter((t) => !t.ready).map((t) => t.id);
     setDl(null); setBusy("Starting the download…"); setErr("");
     try { const r = await api.comfySetup<{ templates: ComfyTemplate[] }>("download", { templates: ids, url }); setTemplates(r.templates); await run("status"); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
@@ -191,14 +192,15 @@ function ComfyPanel() {
           <div className="sup-confirm">
             <span>Download <b>{dl.files.length} files, {dl.gb} GB</b> into ComfyUI's model folders{dl.free_gb ? ` (${dl.free_gb} GB free)` : ""}.
               Free, from Hugging Face; can take a while. You can keep working.</span>
-            <button className="btn primary small" onClick={runDownload}>Download</button>
+            <button className="btn primary small" onClick={() => runDownload()}>Download</button>
             <button className="btn ghost small" onClick={() => setDl(null)}>Cancel</button></div>}
       </div>}
       {templates && <div className="comfy-templates">{templates.map((t) => (
         <div key={t.id} className={`diag ${t.ready ? "diag-verified" : "diag-blocked"}`}>
-          <div className="diag-head"><b>{t.title}</b><span className="diag-pill">{t.ready ? "Ready" : "Needs a download"}</span></div>
+          <div className="diag-head"><b>{KIND_LABEL[t.kind] ?? t.kind} · {t.title}</b><span className="diag-pill">{t.ready ? "Ready" : "Needs a download"}</span></div>
           {t.ready ? <div className="dim">Uses {t.uses}. Choose Local First in Plan & budget to render with it.</div>
-            : <div className="dim">In ComfyUI open <b>Manager → Model Manager</b> (or the template browser) and download: {t.missing.join("; ")}. Then press the button above again.</div>}
+            : <div className="dim">Needs: {t.missing.join("; ")}.
+                {t.gb ? <> <button className="btn small" disabled={!!busy} onClick={() => runDownload(t.id)}>Install this one{t.gb ? ` (${t.gb} GB, free)` : ""}</button></> : null}</div>}
         </div>))}</div>}
       <details className="comfy-advanced">
         <summary>Advanced: address and your own workflows</summary>

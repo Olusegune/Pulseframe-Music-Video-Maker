@@ -20,3 +20,13 @@ describe("Voices wording", () => {
     expect(voiceSummary([{ singers: ["Amara"], mode: "" }, { singers: [], mode: "spoken" }, { singers: [], mode: "" }])).toBe("2 of 3 lines say who voices them. The rest are taken to be the lead's.");
   });
 });
+
+import { voiceGroupsText } from "../Voices";
+
+describe("Voices pitch groups", () => {
+  it("says whether two voices could be told apart", () => {
+    expect(voiceGroupsText(undefined)).toBe("");
+    expect(voiceGroupsText({ separable: false, semitones: 1, groups: [{ id: 0, hz: 200, lines: 4 }, { id: 1, hz: 210, lines: 4 }] })).toContain("sound alike");
+    expect(voiceGroupsText({ separable: true, semitones: 12, groups: [{ id: 0, hz: 130, lines: 4 }, { id: 1, hz: 260, lines: 1 }] })).toBe("Two voices can be told apart: a lower one (about 130 Hz, 4 lines) and a higher one (about 260 Hz, 1 line).");
+  });
+});

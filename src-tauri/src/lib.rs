@@ -1672,7 +1672,7 @@ async fn camera(app: AppHandle, dir: String, action: String, data: Value) -> Res
 /// Take window (pulseframe_analysis.fit): which part of a take each shot shows. list | set | clear | suggest. Free and local; setting one is a single undoable step and never touches the take.
 #[tauri::command]
 async fn fit(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 5] = ["list", "set", "clear", "suggest", "nudge"];
+    const ACTIONS: [&str; 6] = ["list", "set", "clear", "suggest", "nudge", "measure"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

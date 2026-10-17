@@ -123,6 +123,17 @@ def _lipsync(d: str) -> list[dict]:
                   ". Set these shots to start at the beginning of the take, or nudge the mouth on the Video tab.", shots, "export", "Choose which part to use")]
 
 
+def _dance_motion(d: str) -> list[dict]:
+    """Dance shots whose take in use hardly moves: the model made a held pose. A measurement of movement, so it says nothing about how good the dance is."""
+    from . import videomotion
+    still = videomotion.dance_motion(d)
+    if not still:
+        return []
+    return [_item("dance_still", "dance", "look", f"{len(still)} dance {_plural(len(still), 'take barely moves', 'takes barely move')}",
+                  "The take is almost a still picture, so nobody danced in it. Render it again (a simpler move, a shorter shot or a different model helps), or use the shot as a held pose.",
+                  [s["shot"] for s in still], "shots", "Show the shots")]
+
+
 def _voices(d: str) -> list[dict]:
     from . import singers
     return [_item(f["id"], "voices", f["level"], f["title"], f["detail"], f["shots"], "voices", "Open Voices") for f in singers.review(d)]
@@ -142,7 +153,7 @@ def _dance(d: str) -> list[dict]:
     return [_item(f["id"], "dance", f["level"], f["title"], f["detail"], f["shots"], "dance", "Open Dance Studio") for f in dance_plan.review(d)]
 
 
-PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Dance", _dance), ("Added frames", _cast), ("Voices", _voices), ("Lip-sync", _lipsync), ("Supervisor", _supervisor))
+PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Dance", _dance), ("Dance takes", _dance_motion), ("Added frames", _cast), ("Voices", _voices), ("Lip-sync", _lipsync), ("Supervisor", _supervisor))
 
 
 def run(d: str) -> dict:
