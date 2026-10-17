@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.47.0 (2026-10-17)
+
+- **The dance is written down: the 8-count sheet.** In Dance Studio, **Write the 8-count sheet** saves `dance_sheet.md` in the project folder: the tempo and the length of one 8-count, then each section's group shape, then each shot with when every move begins, what the body does and the start and end pose, plus any reference clips you attached. It is plain Markdown, so any editor or phone opens it and you can print it for dancers.
+- **The song's hits are in the dance.** The planner now finds where the song's strongest hits land (counts 1 to 8 from the shot's first beat) and tells the move to land an accent there.
+- **Reference clips for moves.** Attach a video, gif or picture to any move (a teacher, a pose). It is copied into the project (`moves_refs`), never changed or moved, shown with the move and listed in the sheet. Removing one deletes only the copy in the project.
+- **Check my video looks at the dance.** When a dance was designed, the check now says if the song's tempo changed since, if chorus shots were added with no move, if dance shots are under two seconds, and if a chorus shot is missing the signature move. Free; the item opens Dance Studio.
+- **Start a song from a genre.** In Make a song, a menu of twelve starting points (Afrobeats, amapiano, neo-soul, highlife, dancehall, hip-hop, Latin pop, Bollywood and bhangra, K-pop, house, funk and disco, kizomba and soukous) fills in the style words, the words to avoid and a description. Your own words are kept and everything stays editable.
+- Not built: separating the song into drums, bass and vocals (stems) to follow the groove more closely, and a vision-model review of finished dance takes; both need models that are not part of the app yet. New tests: 10 Python.
+
 ## 1.46.0 (2026-10-17)
 
 - **Dance Studio and the Move Library.** A new **Dance** button on the left rail (and *Dance Studio* in the command palette) opens a library of 104 dances and steps from 16 traditions: Afrobeats, Nigerian traditional, amapiano and South African street, West African social, Central African (soukous, kuduro, kizomba), East African, neo-soul, hip-hop, dancehall and soca, Latin, South Asian, K-pop, jazz and contemporary, swing, funk and disco, house and club, and Middle Eastern. Each move says where it comes from, the tempo it lives at, how much energy it has, what the body does and the poses it starts and ends in. Search it by a word or a tradition. **Be aware:** the descriptions were written from general knowledge and have not been reviewed by dancers of each tradition; moves described less surely say *draft description*. **Add a move** lets you add your own or correct a built-in one (yours always wins; nothing built in is ever changed).

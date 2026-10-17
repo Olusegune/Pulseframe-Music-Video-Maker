@@ -108,7 +108,12 @@ def _supervisor(d: str) -> list[dict]:
     return [_item("supervisor", "supervisor", "fix", f"{n} serious {_plural(n, 'finding is', 'findings are')} still open in the Supervisor", "These are things the Supervisor found that would show in the film.", [], "supervisor", "Open the Supervisor")]
 
 
-PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Supervisor", _supervisor))
+def _dance(d: str) -> list[dict]:
+    from . import dance_plan
+    return [_item(f["id"], "dance", f["level"], f["title"], f["detail"], f["shots"], "dance", "Open Dance Studio") for f in dance_plan.review(d)]
+
+
+PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Dance", _dance), ("Supervisor", _supervisor))
 
 
 def run(d: str) -> dict:

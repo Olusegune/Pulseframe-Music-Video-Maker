@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, errorText, type DanceMove, type DancePlanResult, type DanceTradition } from "./api";
+import { open as pickFile } from "@tauri-apps/plugin-dialog";
+import { api, errorText, type DanceMove, type DancePlanResult, type DanceRef, type DanceTradition } from "./api";
 import * as I from "./icons";
 
-type Found = { moves: DanceMove[]; traditions: DanceTradition[] };
+type Found = { moves: DanceMove[]; traditions: DanceTradition[]; refs: Record<string, DanceRef[]> };
 
 /** How many of ten energy dots to fill. Pure. */
 export function energyLabel(n: number): string { return n <= 3 ? "gentle" : n <= 6 ? "medium" : n <= 8 ? "lively" : "high energy"; }
@@ -34,6 +35,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [sheet, setSheet] = useState("");
   const [draft, setDraft] = useState({ name: "", motion: "", start_pose: "", end_pose: "", energy: 5 });
 
   const load = useCallback(() => {
@@ -52,6 +54,12 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
   const save = () => {
     setErr("");
     api.moves(dir, "add", draft).then(() => { setAdding(false); setDraft({ name: "", motion: "", start_pose: "", end_pose: "", energy: 5 }); load(); }).catch((e) => setErr(errorText(e)));
+  };
+  const writeSheet = () => { setErr(""); setSheet(""); api.moves<{ file: string; shots: number; moves: number }>(dir, "sheet").then((r) => setSheet(`Saved ${r.file} in the project folder: ${r.moves} moves in ${r.shots} shots.`)).catch((e) => setErr(errorText(e))); };
+  const attach = async (id: string) => {
+    setErr("");
+    const f = await pickFile({ multiple: false, filters: [{ name: "Video or picture", extensions: ["mp4", "mov", "m4v", "webm", "gif", "png", "jpg", "jpeg"] }] });
+    if (typeof f === "string") api.moves(dir, "add_ref", { id, file: f, note: "" }).then(load).catch((e) => setErr(errorText(e)));
   };
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
@@ -106,6 +114,11 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
                 <div className="ds-detail">
                   <p><b>Starts:</b> {m.start_pose}</p><p><b>Moves:</b> {m.motion}</p><p><b>Ends:</b> {m.end_pose}</p>
                   {m.note && <p className="dim">{m.note}</p>}
+                  <div className="ds-refs" aria-label="Reference clips">
+                    {(found?.refs?.[m.id] ?? []).map((r) => (
+                      <span key={r.file} className="chip">{r.file.split("/").pop()}{r.note ? ` · ${r.note}` : ""} <button className="link" aria-label={`Remove ${r.file}`} onClick={() => api.moves(dir, "remove_ref", { id: m.id, file: r.file }).then(load)}>remove</button></span>))}
+                    <button className="btn small" onClick={() => attach(m.id)}>Attach a reference clip</button>
+                  </div>
                   {m.custom && <button className="btn small" onClick={() => api.moves(dir, "remove", { id: m.id }).then(load)}>Remove my version</button>}
                 </div>)}
             </article>))}
@@ -124,9 +137,11 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
             <div className="ds-actions"><button className="btn primary" disabled={!draft.name.trim() || !draft.motion.trim()} onClick={save}>Save move</button><button className="btn" onClick={() => setAdding(false)}>Cancel</button></div>
           </section>) : null}
 
+        {sheet && <div className="status-ok" role="status"><I.Check size={16} /> {sheet}</div>}
         <div className="rv-foot">
           <span className="dim">Descriptions are written from general knowledge, not reviewed by dancers of each tradition. Correct anything you know better.</span>
           <div style={{ flex: 1 }} />
+          <button className="btn" onClick={writeSheet} title="Write the designed dance as a printable 8-count sheet in the project folder">Write the 8-count sheet</button>
           {!adding && <button className="btn" onClick={() => setAdding(true)}>Add a move</button>}
           <button className="btn primary" onClick={onClose}>Close</button>
         </div>

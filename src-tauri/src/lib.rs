@@ -1758,7 +1758,7 @@ async fn checkup(app: AppHandle, dir: String) -> Result<Value, String> {
 /// the prompts already carry (and, with pose_to_pose, end pictures for shots that have none) and renders nothing.
 #[tauri::command]
 async fn moves(app: AppHandle, dir: Option<String>, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 5] = ["traditions", "search", "add", "remove", "plan"];
+    const ACTIONS: [&str; 8] = ["traditions", "search", "add", "remove", "plan", "sheet", "add_ref", "remove_ref"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1783,6 +1783,8 @@ async fn moves(app: AppHandle, dir: Option<String>, action: String, data: Value)
             }
             "add" => args.push(format!("--json={}", data)),
             "remove" => { args.push("--".into()); args.push(text("id")); }
+            "add_ref" => { args.push(format!("--file={}", text("file"))); args.push(format!("--note={}", text("note"))); args.push("--".into()); args.push(text("id")); }
+            "remove_ref" => { args.push(format!("--file={}", text("file"))); args.push("--".into()); args.push(text("id")); }
             _ => {}
         }
     }
@@ -1905,7 +1907,7 @@ async fn refgen(app: AppHandle, dir: String, action: String, data: Value) -> Res
 /// ElevenLabs credits, so the UI confirms first. The key reaches the engine only through the environment.
 #[tauri::command]
 async fn songgen(app: AppHandle, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 2] = ["plan", "make"];
+    const ACTIONS: [&str; 3] = ["plan", "make", "presets"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

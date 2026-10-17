@@ -126,7 +126,8 @@ mockIPC((cmd, a) => {
         ["azonto", "Azonto", "afrobeats", [100, 125], 7, "known", "Hands act out everyday things in time with the beat while the hips sway and the feet shuffle."],
         ["vosho", "Vosho", "amapiano-sa", [108, 118], 6, "draft", "A bounce with the knees while the hips circle and the hands slide from the knees to the thighs."]]
         .map(([id, name, tradition, bpm, energy, confidence, motion]) => ({ id, name, tradition, bpm, energy, confidence, motion, counts: "8", start_pose: "Standing tall, feet under the shoulders", end_pose: "Weight on one foot, one hand pointing forward", note: "", tags: [], restricted: false, mode: "both" }));
-      return x.action === "plan" ? { plan: {}, signature: { id: "shaku-shaku", name: "Shaku Shaku" }, shots: 62, end_poses: 41, moves_used: 14, seconds_per_8_count: 4.44 } : { moves: mv, traditions: tr };
+      if (x.action === "sheet") return { path: "dance_sheet.md", file: "dance_sheet.md", shots: 62, moves: 118 };
+      return x.action === "plan" ? { plan: {}, signature: { id: "shaku-shaku", name: "Shaku Shaku" }, shots: 62, end_poses: 41, moves_used: 14, seconds_per_8_count: 4.44 } : { moves: mv, traditions: tr, refs: { "shaku-shaku": [{ file: "moves_refs/shaku-shaku-1.mp4", note: "from my teacher", added: 1 }] } };
     }
     case "checkup": return { clean: false, summary: { fix: 1, look: 3, note: 3 }, ran: [{ name: "Export check", ok: true, found: 2 }, { name: "Pacing", ok: true, found: 1 }, { name: "Director's review", ok: true, found: 3 }, { name: "Supervisor", ok: true, found: 1 }],
       items: [

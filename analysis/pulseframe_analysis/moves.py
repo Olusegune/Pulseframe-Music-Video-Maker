@@ -20,6 +20,11 @@ import time
 from .moves_data import MOVES, TRADITIONS
 
 CUSTOM = "moves_custom.json"
+REFS = "moves_refs.json"
+REF_DIR = "moves_refs"
+REF_EXT = (".mp4", ".mov", ".m4v", ".webm", ".gif", ".png", ".jpg", ".jpeg")
+MAX_REF_BYTES = 500_000_000
+MAX_REFS_PER_MOVE = 8
 MAX_CUSTOM = 400
 TEXT = {"name": 80, "start_pose": 300, "motion": 600, "end_pose": 300, "note": 300, "counts": 8}
 
@@ -76,6 +81,67 @@ def search(d: str | None, query: str = "", tradition: str = "", bpm: float = 0, 
     return out
 
 
+def refs(d: str | None) -> dict[str, list[dict]]:
+    """Reference clips the filmmaker attached to moves: {move id: [{file, note, added}]}. Files live in the project, so they travel with it."""
+    if not d:
+        return {}
+    try:
+        with open(os.path.join(d, REFS), encoding="utf-8") as f:
+            data = json.load(f)
+        return {k: [r for r in v if isinstance(r, dict) and r.get("file")] for k, v in data.items() if isinstance(v, list)} if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def add_ref(d: str, move_id: str, source: str, note: str = "") -> dict:
+    """Copy a clip or picture of the move (a video of a teacher, a photo of the pose) into the project and attach it to the move. Never moves or changes the original."""
+    import shutil
+    if not get(d, move_id):
+        raise SystemExit("That move is not in the library.")
+    ext = os.path.splitext(source)[1].lower()
+    if ext not in REF_EXT:
+        raise SystemExit("Attach a video (mp4, mov, webm), a gif or a picture.")
+    if not os.path.isfile(source):
+        raise SystemExit("That file can't be found.")
+    if os.path.getsize(source) > MAX_REF_BYTES:
+        raise SystemExit("That file is larger than 500 MB. Trim it first.")
+    cur = refs(d)
+    mine = cur.get(move_id, [])
+    if len(mine) >= MAX_REFS_PER_MOVE:
+        raise SystemExit(f"A move can hold {MAX_REFS_PER_MOVE} reference files.")
+    os.makedirs(os.path.join(d, REF_DIR), exist_ok=True)
+    slug = re.sub(r"[^a-z0-9-]+", "-", move_id.lower()).strip("-")[:60] or "move"
+    n = 1
+    while os.path.exists(os.path.join(d, REF_DIR, f"{slug}-{n}{ext}")):
+        n += 1
+    rel = f"{REF_DIR}/{slug}-{n}{ext}"
+    shutil.copyfile(source, os.path.join(d, rel))
+    mine.append({"file": rel, "note": str(note or "").strip()[:200], "added": int(time.time())})
+    cur[move_id] = mine
+    _write_refs(d, cur)
+    return {"move": move_id, "refs": mine}
+
+
+def remove_ref(d: str, move_id: str, file: str) -> dict:
+    cur = refs(d)
+    mine = cur.get(move_id, [])
+    keep = [r for r in mine if r["file"] != file]
+    if len(keep) != len(mine):
+        target = os.path.normpath(os.path.join(d, file))
+        if os.path.dirname(target) == os.path.normpath(os.path.join(d, REF_DIR)) and os.path.isfile(target):      # only ever a file this feature put there
+            os.remove(target)
+    cur[move_id] = keep
+    _write_refs(d, cur)
+    return {"move": move_id, "refs": keep}
+
+
+def _write_refs(d: str, data: dict) -> None:
+    tmp = os.path.join(d, f"{REFS}.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(d, REFS))
+
+
 def validate(data: dict) -> dict:
     """A move the filmmaker typed, checked and cut to size. Raises SystemExit with a plain sentence when something essential is missing."""
     name = str(data.get("name") or "").strip()
@@ -124,7 +190,7 @@ def remove(d: str, move_id: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-moves")
-    ap.add_argument("action", choices=["traditions", "search", "add", "remove", "plan"])
+    ap.add_argument("action", choices=["traditions", "search", "add", "remove", "plan", "sheet", "add_ref", "remove_ref"])
     ap.add_argument("project", nargs="?")
     ap.add_argument("arg", nargs="?")
     ap.add_argument("--query", default="")
@@ -133,6 +199,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--energy", type=float, default=0)
     ap.add_argument("--restricted", action="store_true")
     ap.add_argument("--json", default="")
+    ap.add_argument("--file", default="")
+    ap.add_argument("--note", default="")
     ap.add_argument("--traditions", default="")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--signature", default="")
@@ -142,10 +210,17 @@ def main(argv: list[str]) -> int:
         if a.action == "traditions":
             res = {"traditions": traditions(), "total": len(MOVES)}
         elif a.action == "search":
-            res = {"moves": search(a.project, a.query, a.tradition, a.bpm, a.energy, a.restricted), "traditions": traditions()}
+            res = {"moves": search(a.project, a.query, a.tradition, a.bpm, a.energy, a.restricted), "traditions": traditions(), "refs": refs(a.project)}
         elif a.action == "plan":
             from . import dance_plan
             res = dance_plan.plan(a.project, [t for t in a.traditions.split(",") if t], a.seed, a.pose_to_pose, a.signature or None)
+        elif a.action == "sheet":
+            from . import dance_sheet
+            res = dance_sheet.write(a.project)
+        elif a.action == "add_ref":
+            res = add_ref(a.project, a.arg or "", a.file, a.note)
+        elif a.action == "remove_ref":
+            res = remove_ref(a.project, a.arg or "", a.file)
         elif a.action == "add":
             res = add(a.project, json.loads(a.json or "{}"))
         else:

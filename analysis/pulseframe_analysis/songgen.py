@@ -44,6 +44,28 @@ def emit(**kw) -> None:
         pass
 
 
+PRESETS = [
+    # id, name, style words, avoid words, a description for "describe the song" mode, tempo
+    ("afrobeats", "Afrobeats", "afrobeats, Lagos, swung percussion, talking drum, warm bass, bright guitar, call and response vocals", "slow ballad, orchestral, heavy metal", "A warm, danceable Afrobeats song with swung log-drum and shaker percussion, a bright guitar line and a catchy sing-along hook.", 104),
+    ("amapiano", "Amapiano", "amapiano, log drum bass, shakers, piano chords, South African house, airy vocals", "heavy metal, country", "A smooth amapiano track with a deep log-drum bass, rolling shakers, jazzy piano chords and an easy hook.", 112),
+    ("neo-soul", "Neo-soul", "neo-soul, warm Rhodes, live drums behind the beat, silky bass, intimate vocals, harmony stacks", "EDM, trap hi-hats, aggressive", "A slow, intimate neo-soul song with warm electric piano, relaxed live drums behind the beat and layered vocal harmonies.", 78),
+    ("highlife", "Highlife", "highlife, West African guitar, horns, congas, joyful, dance band", "dubstep, metal", "A joyful highlife song with interlocking guitars, bright horns and congas.", 108),
+    ("dancehall", "Dancehall", "dancehall, Jamaican riddim, heavy bass, patois-flavoured vocals, sparse drums", "orchestral, folk", "A dancehall song with a heavy bass riddim, sparse drums and a chantable hook.", 96),
+    ("hip-hop", "Hip-hop", "hip-hop, boom bap drums, deep bass, sampled soul chords, confident rap vocals", "country, opera", "A confident hip-hop track with punchy drums, a deep bass and a soulful sample.", 92),
+    ("latin-pop", "Latin pop and reggaeton", "reggaeton, dembow rhythm, Latin guitar, catchy hook, summer", "metal, slow ballad", "A summery reggaeton song with a dembow beat, Latin guitar and a catchy chorus.", 94),
+    ("bollywood", "Bollywood and bhangra", "bhangra, dhol, tumbi, Punjabi, festive, bright strings, big chorus", "dubstep, doom", "A festive bhangra-pop song driven by dhol drums, a tumbi riff and a big chorus.", 106),
+    ("kpop", "K-pop", "K-pop, glossy synths, tight vocal stacks, punchy drops, polished dance-pop", "folk, lo-fi", "A polished K-pop dance track with a punchy drop, tight vocal stacks and a memorable chorus.", 118),
+    ("house", "House and club", "house, four on the floor, rolling bassline, vocal chops, club", "ballad, acoustic", "A club house track with a four-on-the-floor kick, a rolling bassline and vocal chops.", 124),
+    ("funk-disco", "Funk and disco", "funk, disco, slap bass, horn stabs, strings, 70s groove", "dubstep, metal", "A 70s funk-disco groove with slap bass, horn stabs and swirling strings.", 112),
+    ("kizomba-soukous", "Kizomba and soukous", "soukous, kizomba, shimmering guitars, soft bass, romantic, sensual groove", "metal, hard rock", "A romantic Central African groove with shimmering guitars and a soft, steady bass.", 96),
+]
+
+
+def presets() -> list[dict]:
+    """Starting points for the song: style words, words to avoid, a description and a tempo. Everything stays editable; the filmmaker's own words are added to these, never replaced."""
+    return [{"id": i, "name": n, "style": s, "avoid": a, "prompt": p, "bpm": b} for i, n, s, a, p, b in PRESETS]
+
+
 def tags(text: str | list | None) -> list[str]:
     """Style words: split on commas, semicolons and new lines; trimmed, short, no duplicates."""
     raw = text if isinstance(text, list) else str(text or "").replace(";", ",").replace("\n", ",").split(",")
@@ -148,12 +170,14 @@ def make(mode: str, lyrics: str = "", style: str | list | None = None, avoid: st
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-songgen")
-    ap.add_argument("action", choices=["plan", "make"])
+    ap.add_argument("action", choices=["plan", "make", "presets"])
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
-        if a.action == "plan":
+        if a.action == "presets":
+            res = {"presets": presets()}
+        elif a.action == "plan":
             res = build_plan(x.get("lyrics", ""), x.get("style"), x.get("avoid"))
             res = {k: v for k, v in res.items() if k != "plan"}
         else:

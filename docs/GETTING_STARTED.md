@@ -45,6 +45,8 @@ The **Dance** button on the left rail (or *Dance Studio* in the command palette)
 
 Add your own moves, or correct a built-in one, with **Add a move**. Moves from ceremonies are shown for reference only (tick *Show ceremonial moves*) and are never used in a design. The built-in descriptions are written from general knowledge and have not been reviewed by dancers of each tradition: correct anything you know better.
 
+Once a dance is designed, **Write the 8-count sheet** saves it as `dance_sheet.md` in the project folder, for rehearsal or for dancers. Each move can carry reference clips (**Details**, then **Attach a reference clip**): they are copied into the project and listed in the sheet. **Check my video** also looks at the dance (a changed tempo, chorus shots with no move, very short dance shots). In **Make a song**, *Start from a genre* fills in the style words for twelve genres.
+
 ### Check my video
 
 ![Check my video: what to fix, what to look at, and notes, each with its shots and the button that deals with it](img/checkup.png)

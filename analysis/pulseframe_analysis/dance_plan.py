@@ -47,6 +47,20 @@ def _score(m: dict, bpm: float, energy: float, group: bool, rng: random.Random) 
     return s + rng.random() * 0.6
 
 
+def accent_counts(sm: dict, start: float, end: float, bpm: float, limit: int = 3) -> list[int]:
+    """The counts (1 to 8, counted from the shot's first beat) the song's strongest hits land on, so a move can be told to hit them."""
+    step = 60.0 / bpm
+    out: list[int] = []
+    for a in sm.get("accents") or []:
+        if isinstance(a, (int, float)) and start <= a < end:
+            c = int(round((a - start) / step)) % 8 + 1
+            if c not in out:
+                out.append(c)
+        if len(out) >= limit:
+            break
+    return sorted(out)
+
+
 def _pool(d: str, trads: list[str]) -> list[dict]:
     pool = [m for m in lib.all_moves(d) if not m.get("restricted") and (not trads or m["tradition"] in trads)]
     if not pool:
@@ -109,6 +123,9 @@ def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pos
         steps = " then ".join(f"{m['name']} ({m['motion'].rstrip('.')})" for m in phrase)
         where = f"{form_of[name]}, {rel_of[name]}" if group else ""
         motion = f"{steps}{'; ' + where if where else ''}. Each move lasts about {eight:.1f} s (one 8-count at {bpm:.0f} BPM)."
+        hits = accent_counts(sm, shot["start"], shot["end"], bpm)
+        if hits:
+            motion = motion[:-1 if motion.endswith(".") else None] + f". The song's strongest hits land on counts {', '.join(map(str, hits))}: land a clear accent there."
         out_shots[shot["id"]] = {"dancing": True, "pose": first["start_pose"], "motion": motion[:1100], "energy": int(round(e)),
                                  "moves": [m["id"] for m in phrase], "end_pose": last["end_pose"]}
         picks.append((shot, last))
@@ -131,6 +148,40 @@ def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pos
     ptp = _set_end_poses(d, picks) if pose_to_pose else 0
     return {"plan": plan_, "signature": {"id": sig["id"], "name": sig["name"]}, "shots": len(out_shots), "end_poses": ptp,
             "moves_used": len(set(used)), "seconds_per_8_count": round(eight, 2)}
+
+
+def review(d: str) -> list[dict]:
+    """What is wrong with the designed dance, for Check my video: [{id, level, title, detail, shots}]. Free; reads files only. Nothing is reported when no dance was designed here."""
+    c = choreo_get(d)
+    plan_ = c.get("plan") or {}
+    if plan_.get("source") != "library":
+        return []
+    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    _, production = _plan(d)
+    shots = [s for sc in production.get("scenes", []) for s in sc.get("shots", [])]
+    out: list[dict] = []
+    bpm = float(sm.get("bpm") or 0)
+    if bpm and abs(bpm - float(plan_.get("bpm") or bpm)) > 3:
+        out.append({"id": "dance:tempo", "level": "look", "title": "The dance was designed for a different tempo",
+                    "detail": f"It was designed at {plan_.get('bpm')} BPM and the song is now {bpm:.0f} BPM. Design it again so the counts and the end poses fit.", "shots": []})
+    planned = plan_.get("shots") or {}
+    new = [s["id"] for s in shots if s["id"] not in planned and s.get("performers") and len(s.get("performers") or []) > 0 and s["end"] - s["start"] >= 2][:50]
+    secs = numbered_sections(sm) if sm.get("sections") else []
+    new = [i for i in new if (lambda sh: bool(HOOK_SECTION.search((section_at(secs, (sh["start"] + sh["end"]) / 2) or {}).get("base", ""))))(next(s for s in shots if s["id"] == i))]
+    if new:
+        out.append({"id": "dance:new", "level": "look", "title": f"{len(new)} chorus {'shot was' if len(new) == 1 else 'shots were'} added since the dance was designed",
+                    "detail": "They have no move. Design the dance again to include them.", "shots": new})
+    short = [s["id"] for s in shots if s["id"] in planned and s["end"] - s["start"] < 2]
+    if short:
+        out.append({"id": "dance:short", "level": "note", "title": f"{len(short)} dance {'shot is' if len(short) == 1 else 'shots are'} under 2 seconds",
+                    "detail": "A move needs about two seconds to read. Lengthen the shot, or let it be a quick cutaway.", "shots": short})
+    sig = plan_.get("signature")
+    miss = [s["id"] for s in shots if s["id"] in planned and sig and sig not in planned[s["id"]].get("moves", [])
+            and HOOK_SECTION.search((section_at(secs, (s["start"] + s["end"]) / 2) or {}).get("base", ""))]
+    if miss:
+        out.append({"id": "dance:signature", "level": "note", "title": f"{len(miss)} chorus {'shot does' if len(miss) == 1 else 'shots do'} not show the signature move",
+                    "detail": "The chorus is where the audience learns the move. That is fine if the shot is a cutaway.", "shots": miss})
+    return out
 
 
 def _set_end_poses(d: str, picks: list) -> int:

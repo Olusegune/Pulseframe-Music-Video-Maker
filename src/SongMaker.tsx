@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { api, errorText, type SongMade, type SongPlan } from "./api";
+import { useEffect, useState } from "react";
+import { api, errorText, type SongMade, type SongPlan, type SongPreset } from "./api";
 import * as I from "./icons";
 import { ask } from "./ask";
 
@@ -25,6 +25,13 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
   const [made, setMade] = useState<(SongMade & { lyrics: string }) | null>(null);   // lyrics: what the song was made from, even if the box is edited later
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
+  const [presets, setPresets] = useState<SongPreset[]>([]);
+  useEffect(() => { api.songgen<{ presets: SongPreset[] }>("presets").then((r) => setPresets(r.presets)).catch(() => {}); }, []);
+  const usePreset = (id: string) => {
+    const p = presets.find((x) => x.id === id);
+    if (!p) return;
+    setStyle(p.style); setAvoid(p.avoid); if (!prompt.trim()) setPrompt(p.prompt);
+  };
 
   const data = () => ({ mode, lyrics, style, avoid, prompt, seconds, instrumental, model });
   const preview = async () => {
@@ -51,6 +58,12 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
           <button className={mode === "lyrics" ? "on" : ""} onClick={() => setMode("lyrics")}>From my lyrics</button>
           <button className={mode === "describe" ? "on" : ""} onClick={() => setMode("describe")}>Describe it</button>
         </div>
+        {presets.length > 0 && (
+          <label className="field"><span>Start from a genre (optional)</span>
+            <select className="text-input" defaultValue="" aria-label="Start from a genre" onChange={(e) => usePreset(e.target.value)}>
+              <option value="">Choose a genre to fill the style words…</option>
+              {presets.map((p) => <option key={p.id} value={p.id}>{p.name} (about {p.bpm} BPM)</option>)}
+            </select></label>)}
         <label className="field"><span>Title</span><input className="text-input" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
         <label className="field"><span>Style (separate with commas)</span>
           <input className="text-input" value={style} placeholder="Afrobeat, highlife, gospel choir, theatrical" onChange={(e) => setStyle(e.target.value)} /></label>

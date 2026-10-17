@@ -22,7 +22,7 @@ def test_the_list_is_worst_first_and_counts_what_it_found(tmp_path):
     r = checkup.run(d)
     assert [x["level"] for x in r["items"]] == sorted((x["level"] for x in r["items"]), key=checkup.ORDER.get)
     assert r["summary"] == {lv: sum(1 for x in r["items"] if x["level"] == lv) for lv in ("fix", "look", "note")}
-    assert all(p["ok"] for p in r["ran"]) and [p["name"] for p in r["ran"]] == ["Export check", "Pacing", "Director's review", "Supervisor"]
+    assert all(p["ok"] for p in r["ran"]) and [p["name"] for p in r["ran"]] == ["Export check", "Pacing", "Director's review", "Dance", "Supervisor"]
 
 
 def test_footage_left_out_is_one_item_with_the_shots_and_where_to_deal_with_it(tmp_path):
