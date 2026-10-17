@@ -55,6 +55,8 @@ const SCENES = {
   frameduo: ["frames-duo.png", "scene=frameduo"],
   checkup: ["checkup.png", "scene=checkup"],
   dancestudio: ["dance-studio.png", "scene=dancestudio"],
+  voices: ["voices.png", "scene=voices"],
+  newmodels: ["new-models.png", "scene=newmodels"],
   videotab: ["video-tab.png", "scene=videotab"],
   motionlib: ["motionlibrary.png", "scene=compose&click=Motion"],
 };

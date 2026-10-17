@@ -3,7 +3,7 @@ import { Takes } from "./Takes";
 import { FramesDuo } from "./Frames";
 import { draftModel, draftNote, draftPinsKey } from "./fastDraft";
 import { RenderProgress } from "./RenderQueue";
-import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
+import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, PREMIUM_MODEL, errorText, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { ExtendCard } from "./Extend";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
@@ -70,6 +70,17 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     const p = route?.video;
     if (!routed.current && p?.provider) { routed.current = true; setProvider(p.provider); setModel(p.model!); }   // incl. ComfyUI (Hybrid / Local First)
   }, [route]);
+  const [premium, setPremium] = useState(() => { try { return localStorage.getItem(`pf-premium:${dir}`) === "1"; } catch { return false; } });   // Simple Mode: Seedance 2 on request
+  const choosePremium = (on: boolean) => { setPremium(on); try { localStorage.setItem(`pf-premium:${dir}`, on ? "1" : "0"); } catch { /* not kept */ } };
+  useEffect(() => {
+    if (director) return;
+    const m = premium ? PREMIUM_MODEL[provider] : undefined;
+    if (m) setModel(m);
+    else if (route?.video.provider === provider && route.video.model) setModel(route.video.model);
+    else setModel(AUTO_MODEL[provider] ?? "");
+  }, [director, premium, provider, route?.video.provider, route?.video.model]);
+  const [nudge, setNudge] = useState(0);        // lip-sync: seconds the mouth is moved against the song when the film is exported
+  useEffect(() => { let live = true; api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id }).then((r) => { if (live) setNudge(r.seconds); }).catch(() => {}); return () => { live = false; }; }, [dir, shot.id]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [auto, setAuto] = useState<Record<string, unknown>>({});
@@ -170,7 +181,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
       {(singing || vocalHeard >= 0.5) && <LipSyncNote performer={singing?.performer ?? null} lyrics={singing?.lyrics ?? []} sing={singSetting} vocalHeard={vocalHeard}
-                               onSing={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode} timing={timing} timingBusy={timingBusy}
+                               onSing={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode}
+                               nudge={nudge} onNudge={async (v) => { try { const r = await api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id, seconds: v }); setNudge(r.seconds); } catch (e) { setError(errorText(e)); } }} timing={timing} timingBusy={timingBusy}
                                onTiming={async () => { setTimingBusy(true); try { const r = await api.lipsyncCheck<{ rows: { shot: string; verdict: string; detail: string; lag_ms?: number; correlation?: number }[] }>(dir, "timing", { shots: [shot.id] }); setTiming(r.rows[0] ?? "none"); } catch (e) { setError(errorText(e)); } finally { setTimingBusy(false); } }}
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 
@@ -187,7 +199,16 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
           <span className="dim">{draft ? draftNote(provider, chosen, manifest) : "Uses the model and size chosen below."}</span>
         </div>
         {!director ? (
-          <div className="set-line"><I.Sparkle size={14} /> Auto · {PROVIDER_NAME[provider]} {modelTitle} <span className="dim">· change in Director Mode</span></div>
+          <>
+            <div className="set-line"><I.Sparkle size={14} /> Auto · {PROVIDER_NAME[provider]} {modelTitle} <span className="dim">· more choices in Director Mode</span></div>
+            {PREMIUM_MODEL[provider] && (
+              <div className="draft-row" role="radiogroup" aria-label="Video model">
+                <button role="radio" aria-checked={!premium} className={!premium ? "on" : ""} onClick={() => choosePremium(false)}>Standard · Kling</button>
+                <button role="radio" aria-checked={premium} className={premium ? "on" : ""} onClick={() => choosePremium(true)}>Premium · Seedance 2</button>
+                <span className="dim">{premium ? "" : "Close to Seedance 2 at about a third of the price."}</span>
+              </div>)}
+            {premium && PREMIUM_MODEL[provider] && <p className="warn-text" role="note">Seedance 2 is the most capable video model here and also the most expensive: about three times the price of Standard for every shot. The price for this shot is shown before anything is sent.</p>}
+          </>
         ) : (
           <>
             <div className="seg" role="group" aria-label="Provider">

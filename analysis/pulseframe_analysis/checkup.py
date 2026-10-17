@@ -99,6 +99,35 @@ def _review(d: str) -> list[dict]:
     return out
 
 
+def _cast(d: str) -> list[dict]:
+    """Frames you added and asked to be generated that have nobody assigned: with no people and no references the model invents them."""
+    from . import customframe
+    bare = [s["id"] for s in customframe.state(d)["shots"] if s["generated"] and not s["performers"]]
+    if not bare:
+        return []
+    return [_item("bare_frames", "cast", "look", f"{len(bare)} added {_plural(len(bare), 'frame has', 'frames have')} nobody assigned",
+                  "Nobody and nothing is attached, so the video model would invent the people and the place (it may draw a family that is not yours). Open Insert a frame, and under the frame choose Same people and place as its neighbour. If it should show nobody, you can ignore this.",
+                  bare, "frames", "Fix in Insert a frame")]
+
+
+def _lipsync(d: str) -> list[dict]:
+    """Shots whose mouth is synced to the vocal but whose chosen take window shows another part of the take: the mouth would be out of time."""
+    from . import fit
+    bad = fit.lip_issues(d)
+    if not bad:
+        return []
+    shots = [b["shot"] for b in bad]
+    worst = max(bad, key=lambda b: b["offset_s"])
+    return [_item("lip_window", "lipsync", "look", f"{len(bad)} {_plural(len(bad), 'singing shot shows', 'singing shots show')} a part of its take that is out of time with the voice",
+                  f"The recorded voice starts at the start of each take, so showing a later part (or changing the speed) puts the mouth out of time" + (f", by about {worst['offset_s']:.1f} s in {worst['shot']}" if worst["offset_s"] else "") +
+                  ". Set these shots to start at the beginning of the take, or nudge the mouth on the Video tab.", shots, "export", "Choose which part to use")]
+
+
+def _voices(d: str) -> list[dict]:
+    from . import singers
+    return [_item(f["id"], "voices", f["level"], f["title"], f["detail"], f["shots"], "voices", "Open Voices") for f in singers.review(d)]
+
+
 def _supervisor(d: str) -> list[dict]:
     from . import supervisor
     s = (supervisor.listing(d) or {}).get("summary") or {}
@@ -113,7 +142,7 @@ def _dance(d: str) -> list[dict]:
     return [_item(f["id"], "dance", f["level"], f["title"], f["detail"], f["shots"], "dance", "Open Dance Studio") for f in dance_plan.review(d)]
 
 
-PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Dance", _dance), ("Supervisor", _supervisor))
+PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Dance", _dance), ("Added frames", _cast), ("Voices", _voices), ("Lip-sync", _lipsync), ("Supervisor", _supervisor))
 
 
 def run(d: str) -> dict:

@@ -1,0 +1,75 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, errorText, type Discovery, type FoundModel } from "./api";
+import * as I from "./icons";
+
+/** A price in words. Pure. */
+export function priceText(m: Pick<FoundModel, "price_usd">): string {
+  return m.price_usd == null ? "price shown before you render" : `about $${m.price_usd.toFixed(2)} per 5-second shot`;
+}
+
+/** The line at the top. Pure. */
+export function discoverySummary(d: Pick<Discovery, "new" | "cheap" | "cloud">): string {
+  if (!d.cloud.length) return "No Wan, LTX or similar models were found in the providers' lists yet.";
+  const bits = [d.new ? `${d.new} new since the last look` : "", d.cheap ? `${d.cheap} at or under the cheap line` : ""].filter(Boolean);
+  return `${d.cloud.length} budget and open-weight video models found${bits.length ? ": " + bits.join(", ") : ""}.`;
+}
+
+/** New and cheap models: the providers' own lists searched for the families that are cheap to run (Wan, LTX, Hunyuan, Hailuo, Vidu, PixVerse and others), the new ones first, with real prices.
+ *  One click makes a model this project's video model. The free route (video models already installed in your own ComfyUI) is listed too. Looking costs nothing. */
+export function NewModelsSheet({ dir, onClose, onChanged }: { dir: string; onClose: () => void; onChanged?: () => void }) {
+  const [d, setD] = useState<Discovery | null>(null);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
+  const look = useCallback((refresh: boolean) => {
+    setBusy(refresh ? "refresh" : "look"); setErr("");
+    api.discover(refresh).then(setD).catch((e) => setErr(errorText(e))).finally(() => setBusy(""));
+  }, []);
+  useEffect(() => look(false), [look]);
+  const use = (m: FoundModel) => {
+    setErr(""); setNote("");
+    api.routing(dir, "set", { pin: { kind: "video", provider: m.provider, model: m.model } })
+      .then(() => { setNote(`${m.title} is now this project's video model. Change it any time in Plan & budget.`); onChanged?.(); })
+      .catch((e) => setErr(errorText(e)));
+  };
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="sheet glass nm-sheet" role="dialog" aria-label="New and cheap models" onClick={(e) => e.stopPropagation()}>
+        <div className="rv-head">
+          <div><h2>New and cheap models</h2><p className="sub" role="status">{busy ? "Looking…" : d ? discoverySummary(d) : ""}</p></div>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+        </div>
+        <p className="dim">Cheap, free and open models come first. PULSEFRAME reads Kie.ai's and fal.ai's own model lists and finds Wan, LTX and similar families as they appear. Looking costs nothing and sends nothing to be made.</p>
+        {err && <div className="error-text" role="alert">{err}</div>}
+        {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
+
+        <h3 className="perf-h">Free on this computer</h3>
+        {d?.local.installed.length ? (
+          <div className="nm-list">{d.local.installed.map((m) => (
+            <div key={m.file} className="nm-row"><div><b>{m.family}</b><div className="dim">{m.file}</div></div>
+              <span className={`brain-cost ${m.ready ? "cost-free" : "cost-low-cost"}`}>{m.ready ? "Ready in PULSEFRAME" : "Installed; needs a workflow"}</span></div>))}</div>) : null}
+        {d && <p className="dim">{d.local.advice}</p>}
+
+        <h3 className="perf-h">In the cloud, cheapest and newest first</h3>
+        <div className="nm-list">
+          {(d?.cloud ?? []).map((m) => (
+            <div key={`${m.provider}:${m.model}`} className="nm-row">
+              <div><b>{m.title}</b>
+                <div className="dim">{m.provider === "kie" ? "Kie.ai" : "fal.ai"} · {m.label} · {priceText(m)}</div>
+                <div className="nm-tags">{m.new && <span className="brain-cost cost-low-cost">New</span>}{m.cheap && <span className="brain-cost cost-free">Cheap</span>}{!m.known && <span className="brain-cost cost-paid">Not yet proven here</span>}</div></div>
+              <button className="btn small" onClick={() => use(m)}>Use for this project</button>
+            </div>))}
+          {d && d.cloud.length === 0 && <p className="dim">Nothing found. Press Look for new models, or add a Kie.ai or fal.ai key in Settings.</p>}
+        </div>
+        {d?.notes.map((n) => <p key={n} className="dim" role="note">{n}</p>)}
+        <p className="dim">A model marked “Not yet proven here” has not been through a real render in PULSEFRAME: try one shot first. Prices are what the provider lists or what a render of that model cost here; some are only known after a render.</p>
+        <div className="rv-foot">
+          <span className="dim">{d ? `Checked ${new Date(d.checked * 1000).toLocaleTimeString()}.` : ""}</span>
+          <div style={{ flex: 1 }} />
+          <button className="btn" disabled={!!busy} onClick={() => look(true)}>{busy === "refresh" ? "Looking…" : "Look for new models"}</button>
+          <button className="btn primary" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}

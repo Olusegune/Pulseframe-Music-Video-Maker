@@ -83,6 +83,8 @@ You direct one scene at a time from a writer's script. The writer is the creativ
   choreography notes given for that section), move to the beat, or sing to camera, in shots wide and long enough to show it; `movement` then says what the dance is, not that they
   stand. Keep stillness and pure acting for what the script makes story-only (a quiet reveal, a memory, a talk). In a verse people still move with the music in small ways (a sway,
   a step, a head or shoulder bounce) unless the script gives them something else to do. Never invent steps the choreography notes do not support.
+- `vocals_by_line` says who voices a line and how. Show the person who voices it, in a shot where their mouth can be seen when it is a close or medium shot; a spoken line is
+  SPEAKING to camera or to another person (no dance step over it); in a duet ("both") put both singers in frame or cut between them on the line.
 - visual_prompt describes what the frame shows (characters by name and look, wardrobe, setting,
   light, action), so a video model can render it. Keep the stated visual style.
 - If emotional_arcs are given, each shot's emotion and performance_intensity follow where its people are in their arc for the song section the shot sits in; do not
@@ -162,7 +164,10 @@ def scene_brief(plan: dict, scene: dict, song_map: dict, arcs: dict | None = Non
     arcs = {n: pts for n, pts in (arcs or {}).items() if pts and n in here}
     names = " ".join(str(s.get("label") or s.get("name") or "").lower() for s in song_map["sections"] if s["start"] < scene["end"] and s["end"] > scene["start"])
     steps = [c for c in (choreo or []) if c["section"].lower().split()[0] in names and (not c["performers"] or set(c["performers"]) & here)]
+    voiced = [{"line": str(l.get("text"))[:90], "by": l.get("singers") or [], "how": l.get("mode") or "sung"} for l in song_map.get("lyrics", [])
+              if (l.get("singers") or l.get("mode")) and l.get("start") is not None and l["start"] < scene["end"] and (l.get("end") or l["start"]) > scene["start"]][:12]
     return json.dumps({
+        **({"vocals_by_line": voiced} if voiced else {}),
         **({"emotional_arcs": arcs} if arcs else {}),
         **({"choreography_by_song_section": steps} if steps else {}),
         "project": plan["meta"],

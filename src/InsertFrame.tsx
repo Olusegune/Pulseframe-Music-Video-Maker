@@ -29,6 +29,8 @@ export function InsertFrameSheet({ dir, shot, onClose, onDone }: { dir: string; 
   const [c1, setC1] = useState("#101820");
   const [c2, setC2] = useState("#101820");
   const [motion, setMotion] = useState("zoom_in");
+  const [who, setWho] = useState<"same" | "pick" | "none">("same");
+  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -47,12 +49,16 @@ export function InsertFrameSheet({ dir, shot, onClose, onDone }: { dir: string; 
     try {
       const r = await api.customFrame<CustomFrameMade>(dir, "insert", {
         shot: anchor, where, length, mode, prompt: mode === "generate" ? prompt : undefined,
-        file: file || undefined, color: c1, color2: c2, motion,
+        file: file || undefined, color: c1, color2: c2, motion, cast: who === "pick" ? picked : who,
       });
       onDone(r.shot);
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   const added = (st?.shots ?? []).filter((s) => s.custom || s.intro);
+  const same = async (id: string) => {
+    setBusy(true); setErr("");
+    try { await api.customFrame(dir, "cast", { shot: id }); setSt(await api.customFrame(dir, "state")); onDone(""); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
   const remove = async (id: string) => {
     if (!await ask(`Remove the frame ${id}? Time it took from a neighbouring shot goes back to it. Its picture or video files stay until you use Clean up.`, { ok: "Remove the frame", danger: true })) return;
     setBusy(true); setErr("");
@@ -86,6 +92,14 @@ export function InsertFrameSheet({ dir, shot, onClose, onDone }: { dir: string; 
         {mode === "generate" && <>
           <label className="field"><span>What it shows</span>
             <textarea className="text-input" rows={3} maxLength={600} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Golden light drifts across burgundy velvet, slow push-in" /></label>
+          <fieldset className="if-who"><legend>Who and where</legend>
+            <label><input type="radio" name="who" checked={who === "same"} onChange={() => setWho("same")} /> Same people and place as {anchor || "the neighbouring shot"}{a && a.performers.length ? ` (${a.performers.join(", ")})` : ""}</label>
+            <label><input type="radio" name="who" checked={who === "pick"} onChange={() => setWho("pick")} /> Choose the people</label>
+            {who === "pick" && <div className="if-pick">{(st?.cast ?? []).map((n) => (
+              <label key={n} className="chip"><input type="checkbox" checked={picked.includes(n)} onChange={() => setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]))} /> {n}</label>))}</div>}
+            <label><input type="radio" name="who" checked={who === "none"} onChange={() => setWho("none")} /> Nobody (a place, an object, a texture)</label>
+            <p className="dim">Without this the video model has no reference and invents the people. Your cast pictures are sent for the people you choose.</p>
+          </fieldset>
           <div className="if-row"><button className="btn sm ghost" onClick={choose}>{file ? "Change starting picture…" : "Starting picture (optional)…"}</button>
             {file && <span className="dim">{file.split(/[\\/]/).pop()} <button className="link" onClick={() => setFile("")}>clear</button></span>}</div>
           <p className="dim">You choose the model and see the price when you render it, like any shot. A starting picture becomes its approved keyframe.</p></>}
@@ -98,6 +112,7 @@ export function InsertFrameSheet({ dir, shot, onClose, onDone }: { dir: string; 
             <select className="text-input" value={motion} onChange={(e) => setMotion(e.target.value)}>{MOVES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}</div>}
         {added.length > 0 && <div className="if-added"><b>Frames you added</b>
           {added.map((s) => <div key={s.id} className="if-added-row"><span className="num">{s.id}</span><span className="dim">{clock(s.start)} to {clock(s.end)}</span><div style={{ flex: 1 }} />
+            {s.generated && s.performers.length === 0 && <button className="btn small" disabled={busy} onClick={() => same(s.id)} title="Nobody is assigned, so a render would invent the people">Same people as {s.neighbour}</button>}
             <button className="btn small ghost danger" disabled={busy} onClick={() => remove(s.id)}><I.Trash size={13} /> Remove</button></div>)}</div>}
         {err && <p className="error-text" role="alert">{err}</p>}
         <div className="if-actions"><div style={{ flex: 1 }} />

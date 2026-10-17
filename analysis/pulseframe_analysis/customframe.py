@@ -33,10 +33,53 @@ def _ordered(plan: dict) -> list[tuple[dict, dict]]:
     return sorted(out, key=lambda x: float(x[1]["start"]))
 
 
+INHERIT = ("performers", "environment", "wardrobe", "lighting", "continuity")       # what a generated frame takes from its neighbour so the model draws the same people in the same place
+
+
+def _cast(plan: dict) -> list[str]:
+    return [str(c.get("name")) for c in plan.get("characters", []) if c.get("name")]
+
+
 def state(d: str) -> dict:
     _, plan = T._plan(d)
-    shots = [{"id": s["id"], "start": float(s["start"]), "end": float(s["end"]), "intro": bool(s.get("intro")), "custom": bool(s.get("custom"))} for _, s in _ordered(plan)]
-    return {"shots": shots, "min": MIN_LEN, "max": MAX_LEN, "keep": KEEP}
+    order = _ordered(plan)
+    shots = []
+    for i, (_, s) in enumerate(order):
+        near = (s.get("gave") or {}).get("shot") or (order[i - 1][1]["id"] if i else (order[i + 1][1]["id"] if len(order) > 1 else ""))
+        shots.append({"id": s["id"], "start": float(s["start"]), "end": float(s["end"]), "intro": bool(s.get("intro")), "custom": bool(s.get("custom")),
+                      "performers": list(s.get("performers") or []), "neighbour": near, "generated": bool(s.get("custom") and s.get("visual_prompt"))})
+    return {"shots": shots, "min": MIN_LEN, "max": MAX_LEN, "keep": KEEP, "cast": _cast(plan)}
+
+
+def _copy_assignment(d: str, source: str, target: str) -> None:
+    """The set, props and other references turned on for one shot are turned on for the other (the people come through `performers`)."""
+    from . import library
+    p, lib = library.load(d)
+    mine = (lib.get("assign") or {}).get("shots", {}).get(source)
+    if mine and (mine.get("add") or mine.get("remove")):
+        lib["assign"].setdefault("shots", {})[target] = {"add": list(mine.get("add") or []), "remove": list(mine.get("remove") or [])}
+        library.save_library(d, p, lib)
+
+
+def give_cast(d: str, shot_id: str, from_shot: str | None = None) -> dict:
+    """Give an added, generated frame the same people, place, wardrobe, light and references as a neighbouring shot, so a render shows YOUR cast and not people the model made up."""
+    name, plan = T._plan(d)
+    order = _ordered(plan)
+    pos = next((i for i, (_, s) in enumerate(order) if s["id"] == shot_id), None)
+    if pos is None or not order[pos][1].get("custom"):
+        raise SystemExit("Only a frame you added can be given its neighbour's people.")
+    shot = order[pos][1]
+    near = from_shot or (shot.get("gave") or {}).get("shot") or (order[pos - 1][1]["id"] if pos else (order[pos + 1][1]["id"] if len(order) > 1 else ""))
+    src = next((s for _, s in order if s["id"] == near), None)
+    if not src or src is shot:
+        raise SystemExit("There is no neighbouring shot to take the people from.")
+    for k in INHERIT:
+        if src.get(k):
+            shot[k] = src[k]
+    shot["revised"] = int(time.time())
+    T._write(os.path.join(d, f"{name}.json"), plan)
+    _copy_assignment(d, src["id"], shot_id)
+    return {"shot": shot_id, "from": src["id"], "performers": list(shot.get("performers") or [])}
 
 
 def remove(d: str, shot_id: str) -> dict:
@@ -175,6 +218,18 @@ def insert(d: str, spec: dict) -> dict:
             "renderer": "auto", "state": "planned", "revised": int(time.time()), "custom": True}
     if gave:
         shot["gave"] = gave
+    cast = spec.get("cast", "same")
+    if mode == "generate":                  # a generated frame is a picture of somebody somewhere: by default the people and place of the shot it sits next to
+        if isinstance(cast, list):
+            known = {n.lower(): n for n in _cast(plan)}
+            shot["performers"] = [known[str(n).lower()] for n in cast if str(n).lower() in known]
+            for k in INHERIT[1:]:
+                if anchor.get(k):
+                    shot[k] = anchor[k]
+        elif cast != "none":
+            for k in INHERIT:
+                if anchor.get(k):
+                    shot[k] = anchor[k]
     scene["shots"].append(shot)
     scene["shots"].sort(key=lambda s: float(s["start"]))
     scene["start"] = min(float(scene.get("start", start)), start)
@@ -197,24 +252,27 @@ def insert(d: str, spec: dict) -> dict:
         kf = T._read(kp, {}) or {}
         kf.setdefault(name, {})[sid] = keyframe
         T._write(kp, kf)
+    if mode == "generate" and cast != "none":
+        _copy_assignment(d, anchor["id"], sid)
     if mode in ("picture", "clip", "colour"):
         from . import media
         src = os.path.join(d, rel) if rel else file
         motion = "none" if mode == "colour" else (spec.get("motion") or "zoom_in")
         media.import_media(d, sid, src, motion)
     return {"shot": sid, "plan": name, "start": start, "end": end, "trimmed": ({"shot": anchor["id"], "by": trim} if trim else None), "mode": mode,
-            "keyframe": bool(keyframe)}
+            "keyframe": bool(keyframe), "performers": list(shot.get("performers") or [])}
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-customframe")
-    ap.add_argument("action", choices=["state", "insert", "remove"])
+    ap.add_argument("action", choices=["state", "insert", "remove", "cast"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
-        emit(event="result", data=state(a.project) if a.action == "state" else insert(a.project, x) if a.action == "insert" else remove(a.project, str(x.get("shot") or "")))
+        emit(event="result", data=state(a.project) if a.action == "state" else insert(a.project, x) if a.action == "insert"
+             else give_cast(a.project, str(x.get("shot") or ""), x.get("from") or None) if a.action == "cast" else remove(a.project, str(x.get("shot") or "")))
         return 0
     except SystemExit as e:
         emit(event="error", message=str(e))

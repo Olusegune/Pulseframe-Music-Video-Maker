@@ -1,4 +1,5 @@
 import { listPrice } from "./price";
+import { NewModelsSheet } from "./NewModels";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type EngineEvent } from "./api";
 import * as I from "./icons";
@@ -33,6 +34,7 @@ const fmt = (n: number) => `$${n.toFixed(2)}`;
 /** Plan & budget: Local First / Balanced / Premium, the project budget, and what works offline. */
 export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => void }) {
   const { route, reloadRoute } = useRouting(dir);
+  const [newOpen, setNewOpen] = useState(false);
   const [budget, setBudget] = useState("");
   const [err, setErr] = useState("");
   useEffect(() => { if (route) setBudget(route.budget_usd ? String(route.budget_usd) : ""); }, [route?.budget_usd]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -58,8 +60,10 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
         <div className="kv settings-kv route-kv">
           <span className="k">Videos render with</span><span>{pickText(route.video)}</span>
           <span className="k">Keyframes render with</span><span>{pickText(route.image)}</span>
-          <span className="k">AI brain</span><span>{route.brain.local ? "A local model on this computer (free)" : "OpenAI (small cost per plan or check)"}</span>
+          <span className="k">AI brain</span><span>{route.brain.local ? "A local model on this computer (free)" : "A paid cloud model (OpenAI, Gemini or OpenRouter): Settings, AI brain has free local choices"}</span>
         </div>
+        <div className="wiz-row"><button className="btn" onClick={() => setNewOpen(true)}>New and cheap models…</button><span className="dim">Finds the latest Wan, LTX and other cheap or free models as they appear.</span></div>
+        {newOpen && <NewModelsSheet dir={dir} onClose={() => setNewOpen(false)} onChanged={reloadRoute} />}
         <ModelPicker dir={dir} route={route} onChanged={reloadRoute} />
         <AutoRetry dir={dir} route={route} onChanged={reloadRoute} />
         <h3 className="perf-h">Project budget</h3>

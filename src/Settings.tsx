@@ -12,7 +12,7 @@ const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
   { id: "openai", name: "OpenAI", purpose: "Director Engine: treatment, shot planning and direction" },
   { id: "openrouter", name: "OpenRouter", purpose: "One key for hundreds of cheaper AI models for planning, directing and reviews (pick it under AI brain)" },
   { id: "fal", name: "fal.ai", purpose: "Video, images and upscaling" },
-  { id: "google", name: "Google Gemini", purpose: "Veo video and Nano Banana images, direct from Google" },
+  { id: "google", name: "Google Gemini", purpose: "Veo video and Nano Banana images, direct from Google; also an AI brain choice (paid per use)" },
   { id: "elevenlabs", name: "ElevenLabs", purpose: "Voices for spoken scenes, and songs from Eleven Music" },
 ];
 
@@ -66,7 +66,7 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
           </div>
         ))}
         <InterfaceSize />
-        <BrainPanel openaiKey={status.openai} openrouterKey={!!status.openrouter} />
+        <BrainPanel openaiKey={status.openai} openrouterKey={!!status.openrouter} googleKey={!!status.google} />
         <ComfyPanel />
         <ProviderOverview keys={status} />
         <Diagnostics keys={status} />
@@ -281,15 +281,25 @@ function Diagnostics({ keys }: { keys: KeyStatus }) {
   );
 }
 
+/** What the person is told about the price of each brain, in the order they are offered: free first. */
+export const BRAIN_COST: Record<Brain["provider"], { tag: string; warn: string }> = {
+  ollama: { tag: "Free", warn: "" },
+  lmstudio: { tag: "Free", warn: "" },
+  openrouter: { tag: "Low cost", warn: "" },
+  gemini: { tag: "Paid", warn: "Google Gemini charges for every plan, direction and review. It is much more expensive than a model on this computer, so use it when you want its quality." },
+  openai: { tag: "Paid, the dearest", warn: "OpenAI charges for every plan, direction and review and is usually the most expensive way to run PULSEFRAME's AI. A free model on this computer (Ollama or LM Studio) or a cheap one on OpenRouter does the same job for much less." },
+};
+
 const BRAINS: { id: Brain["provider"]; name: string; url: string; blurb: string }[] = [
-  { id: "openai", name: "OpenAI", url: "", blurb: "Cloud. Best plans and reviews; uses your OpenAI key and credits." },
-  { id: "openrouter", name: "OpenRouter", url: "https://openrouter.ai/api/v1", blurb: "Cloud, one key (set it in Connections above). Hundreds of models, many far cheaper than OpenAI: pick one by price. Plans and reviews are only as good as the model you choose." },
-  { id: "lmstudio", name: "LM Studio", url: "http://127.0.0.1:1234/v1", blurb: "Free, on this PC. An app: download a model in its Discover tab, then turn on the local server (Developer tab)." },
   { id: "ollama", name: "Ollama", url: "http://127.0.0.1:11434/v1", blurb: "Free, on this PC. Pick and download models in the Ollama app, then leave it running." },
+  { id: "lmstudio", name: "LM Studio", url: "http://127.0.0.1:1234/v1", blurb: "Free, on this PC. An app: download a model in its Discover tab, then turn on the local server (Developer tab)." },
+  { id: "openai", name: "OpenAI", url: "", blurb: "Cloud. Best plans and reviews; uses your OpenAI key and credits." },
+  { id: "gemini", name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai", blurb: "Cloud, from Google, with your Google Gemini key (Connections above). Its models see pictures, so they can review takes too." },
+  { id: "openrouter", name: "OpenRouter", url: "https://openrouter.ai/api/v1", blurb: "Cloud, one key (set it in Connections above). Hundreds of models, many far cheaper than OpenAI: pick one by price. Plans and reviews are only as good as the model you choose." },
 ];
 
 /** Which AI plans, directs, choreographs and reviews: OpenAI, or a local model via Ollama / LM Studio. */
-function BrainPanel({ openaiKey, openrouterKey }: { openaiKey: boolean; openrouterKey: boolean }) {
+function BrainPanel({ openaiKey, openrouterKey, googleKey = false }: { openaiKey: boolean; openrouterKey: boolean; googleKey?: boolean }) {
   const [b, setB] = useState<Brain | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [vision, setVision] = useState<string[]>([]);
@@ -302,6 +312,7 @@ function BrainPanel({ openaiKey, openrouterKey }: { openaiKey: boolean; openrout
   useEffect(() => { api.aiBrain<Brain>("get").then(setB).catch(() => {}); }, []);
   if (!b) return null;
   const routed = b.provider === "openrouter";
+  const gemini = b.provider === "gemini";
   const local = b.provider !== "openai";
   const pick = (id: Brain["provider"]) => { setB({ ...b, provider: id, base_url: BRAINS.find((x) => x.id === id)!.url, model: id === b.provider ? b.model : "", vision_model: id === b.provider ? b.vision_model : "" });
     setModels([]); setMsg(""); setErr(""); if (id === "openai") save({ ...b, provider: "openai" }); };
@@ -336,16 +347,20 @@ function BrainPanel({ openaiKey, openrouterKey }: { openaiKey: boolean; openrout
       </label>
       <div className="seg" role="radiogroup" aria-label="AI brain" style={{ marginBottom: 8 }}>
         {BRAINS.map((x) => <button key={x.id} role="radio" aria-checked={b.provider === x.id} className={b.provider === x.id ? "on" : ""} onClick={() => pick(x.id)}>
-          {x.name}{x.id === "openai" && !openaiKey && <span className="dim"> · no key</span>}{x.id === "openrouter" && !openrouterKey && <span className="dim"> · no key</span>}</button>)}
+          {x.name} <span className={`brain-cost cost-${BRAIN_COST[x.id].tag.split(",")[0].toLowerCase().replace(" ", "-")}`}>{BRAIN_COST[x.id].tag}</span>{x.id === "openai" && !openaiKey && <span className="dim"> · no key</span>}{x.id === "openrouter" && !openrouterKey && <span className="dim"> · no key</span>}{x.id === "gemini" && !googleKey && <span className="dim"> · no key</span>}</button>)}
       </div>
+      {b.auto && <p className="status-ok" role="status" style={{ margin: "0 0 8px" }}>Chosen for you: {BRAINS.find((x) => x.id === b.provider)!.name} is running on this computer, so PULSEFRAME uses it for free. Pick another brain below any time.</p>}
       <p className="dim" style={{ margin: "0 0 8px", fontSize: 12.5 }}>{BRAINS.find((x) => x.id === b.provider)!.blurb}</p>
+      {BRAIN_COST[b.provider].warn && <p className="warn-text" role="note">{BRAIN_COST[b.provider].warn}</p>}
       {local && <>
         <div className="key-row">
           {routed ? <span className="dim" style={{ flex: 1, alignSelf: "center" }}>Models and prices come from openrouter.ai (public list, no key needed to look).</span>
+            : gemini ? <span className="dim" style={{ flex: 1, alignSelf: "center" }}>Models come from Google, using your Gemini key.</span>
             : <input className="text-input" aria-label="Server address" value={b.base_url} onChange={(e) => setB({ ...b, base_url: e.target.value })} spellCheck={false} />}
           <button className="btn" onClick={find} disabled={!!busy}>{busy === "Looking…" ? busy : routed ? "Find models and prices" : "Find models"}</button>
         </div>
         {routed && !openrouterKey && <p className="mp-warn" role="note">Add your OpenRouter key under Connections above, then press Test.</p>}
+        {gemini && !googleKey && <p className="mp-warn" role="note">Add your Google Gemini key under Connections above, then press Find models.</p>}
         {routed && models.length > 0 && <input className="text-input" aria-label="Search models" placeholder="Search models, for example gemini, deepseek, qwen" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ marginTop: 8 }} />}
         {(models.length > 0 || b.model) && <div className="brain-models">
           <label className="wiz-label" htmlFor="brain-model">Model for planning and direction</label>

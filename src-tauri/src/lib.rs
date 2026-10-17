@@ -1634,7 +1634,7 @@ async fn layer_kit(app: AppHandle, dir: String, action: String, data: Value) -> 
 /// a generated frame is priced and confirmed when you render it like any other shot, and a colour, picture or clip is free.
 #[tauri::command]
 async fn custom_frame(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 3] = ["state", "insert", "remove"];
+    const ACTIONS: [&str; 4] = ["state", "insert", "remove", "cast"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1672,7 +1672,7 @@ async fn camera(app: AppHandle, dir: String, action: String, data: Value) -> Res
 /// Take window (pulseframe_analysis.fit): which part of a take each shot shows. list | set | clear | suggest. Free and local; setting one is a single undoable step and never touches the take.
 #[tauri::command]
 async fn fit(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 4] = ["list", "set", "clear", "suggest"];
+    const ACTIONS: [&str; 5] = ["list", "set", "clear", "suggest", "nudge"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1789,6 +1789,27 @@ async fn moves(app: AppHandle, dir: Option<String>, action: String, data: Value)
         }
     }
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "moves", &args, &[])).await.map_err(err)?
+}
+
+/// Voices (pulseframe_analysis.singers): who sings, speaks or raps each lyric line. list | set | guess | review. Free and local; `set` changes only the lines' singers and mode (never the words or
+/// the timing) and `guess` only writes a suggestion beside each line.
+#[tauri::command]
+async fn singers(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["list", "set", "guess", "review"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.singers".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "singers", &args, &[])).await.map_err(err)?
+}
+
+/// New, cheap and free video models (pulseframe_analysis.discover): scan. Reads the providers' public model lists (and this computer's ComfyUI); sends nothing to be made and costs nothing.
+#[tauri::command]
+async fn discover(app: AppHandle, refresh: Option<bool>) -> Result<Value, String> {
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.discover".into(), "scan".into()];
+    if refresh.unwrap_or(false) { args.push("--refresh".into()); }
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "discover", &args, &provider_env())).await.map_err(err)?
 }
 
 /// Pacing (pulseframe_analysis.pacing): what each shot's story needs against the time it has. report | focus. Free and local; focusing writes the person's own words for the
@@ -2242,6 +2263,15 @@ fn openai_env() -> Result<Vec<(&'static str, String)>, String> {
         }
         return Ok(env);
     }
+    if brain_provider() == "gemini" {
+        let key = keyring::Entry::new(KEY_SERVICE, "google").and_then(|e| e.get_password()).ok().filter(|k| !k.is_empty())
+            .ok_or_else(|| "Add your Google Gemini key in Settings, or choose another AI brain.".to_string())?;
+        let mut env = vec![("GEMINI_API_KEY", key)];
+        if let Ok(k) = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password()) {
+            env.push(("PULSEFRAME_OPENAI_KEY", k));
+        }
+        return Ok(env);
+    }
     let key = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password()).ok();
     if local_brain() {
         return Ok(key.map(|k| vec![("PULSEFRAME_OPENAI_KEY", k)]).unwrap_or_default());
@@ -2255,11 +2285,25 @@ fn brain_provider() -> String {
     dirs_home().map(|h| h.join(".pulseframe").join("llm.json"))
         .and_then(|p| read_json(&p))
         .and_then(|v| v["provider"].as_str().map(String::from))
-        .filter(|p| ["openai", "openrouter", "ollama", "lmstudio"].contains(&p.as_str()))
-        .unwrap_or_else(|| "openai".into())
+        .filter(|p| ["openai", "openrouter", "gemini", "ollama", "lmstudio"].contains(&p.as_str()))
+        .unwrap_or_else(detect_local_server)
 }
 
 /// A model on this computer (Ollama, LM Studio) serves the Director and friends: no key is needed.
+/// Nothing was ever chosen: a model server already running on this computer (Ollama, then LM Studio) is the free choice; otherwise OpenAI, as before.
+/// This only looks for something listening; the engine (llm.py) picks the model and says so plainly if there is none.
+fn detect_local_server() -> String {
+    use std::net::{SocketAddr, TcpStream};
+    use std::time::Duration;
+    for (name, port) in [("ollama", 11434u16), ("lmstudio", 1234u16)] {
+        let addr: SocketAddr = SocketAddr::from(([127, 0, 0, 1], port));
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(250)).is_ok() {
+            return name.to_string();
+        }
+    }
+    "openai".into()
+}
+
 fn local_brain() -> bool {
     matches!(brain_provider().as_str(), "ollama" | "lmstudio")
 }
@@ -2274,7 +2318,7 @@ async fn ai_brain(app: AppHandle, action: String, data: Option<Value>) -> Result
     if !["get", "set", "models", "test"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
-    let env = if action == "test" { openai_env().unwrap_or_default() } else { vec![] };
+    let env = if action == "test" || action == "models" { openai_env().unwrap_or_default() } else { vec![] };
     tauri::async_runtime::spawn_blocking(move || {
         run_engine_result(&app, "brain", &["-m".into(), "pulseframe_analysis.llm".into(), action,
                                            data.unwrap_or_else(|| json!({})).to_string()], &env)
@@ -2469,7 +2513,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, pacing, versions, directors_review, sound_lanes, cast_board
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, pacing, versions, directors_review, sound_lanes, cast_board
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -47,6 +47,30 @@ Add your own moves, or correct a built-in one, with **Add a move**. Moves from c
 
 Once a dance is designed, **Write the 8-count sheet** saves it as `dance_sheet.md` in the project folder, for rehearsal or for dancers. Each move can carry reference clips (**Details**, then **Attach a reference clip**): they are copied into the project and listed in the sheet. **Check my video** also looks at the dance (a changed tempo, chorus shots with no move, very short dance shots). In **Make a song**, *Start from a genre* fills in the style words for twelve genres.
 
+### Voices: who sings or speaks each line
+
+![Voices: each lyric line with who voices it, how, and what the audio suggests](img/voices.png)
+
+The **Voices** button on the left rail (or *Voices* in the command palette) says who sings, speaks or raps each lyric line. Press the names of the people who voice a line and choose *sung*, *spoken*, *rapped*, *ad-lib* or *together*. Lines with no one named are taken to be the lead's, as before. **Suggest from the audio** listens to the singing voice and suggests sung or spoken for each line; **Fill in the confident suggestions** accepts only the sure ones, and nothing is kept until you press **Save**. You can also write it in your lyrics before the song is listened to: `[Chorus: Amara + Sege]`, `[Bridge: spoken]`, `(Sege, spoken) Yes, we know`.
+
+It decides whose mouth moves in a shot, what the Director shows for the line, and that speech is acted and not danced.
+
+### Insert a frame: who and where
+
+When you insert a generated frame, **Who and where** decides who the video model is shown. The default is the same people, place and references as the neighbouring shot, so the cast looks like your cast. Choose *Choose the people* for someone else, or *Nobody* for a place or an object. Frames added with nobody show up in **Check my video**, and the **Frames you added** list has a button to give them their neighbour's people.
+
+### Which video model Simple Mode uses
+
+Simple Mode renders with **Kling**, which is close to Seedance 2 at about a third of the price per shot. On the Video tab, **Premium · Seedance 2** switches the shot (and the rest of this project) to Seedance 2, with a warning that it costs about three times as much. The price of a shot is shown before anything is sent. The setup wizard's *Balanced* is the same Kling choice; *Premium* is Seedance 2.
+
+### Keeping a singing mouth in time
+
+A singing shot always shows the start of its take, because the recorded voice starts there. If a mouth is still a little early or late, use **Mouth too early or too late?** on the Video tab to move it by tenths of a second when you export. **Check my video** lists singing shots whose chosen window puts the mouth out of time.
+
+### Free and cheap AI
+
+**AI brain** (Settings): PULSEFRAME uses a model running on your computer (Ollama or LM Studio) for planning, directing and reviews when one is running, and tells you so. OpenAI and Google Gemini are choices too; they are paid per use and much more expensive than a local model, and the screen says so. **Plan & budget, New and cheap models** lists the cheapest and newest video models (the latest Wan, LTX and others) with prices, plus the free models installed in your ComfyUI, and **Use for this project** switches to one.
+
 ### Check my video
 
 ![Check my video: what to fix, what to look at, and notes, each with its shots and the button that deals with it](img/checkup.png)

@@ -14,6 +14,27 @@ export function TimingLine({ timing }: { timing: Timing }) {
     {timing.verdict === "late" || timing.verdict === "early" ? " A small offset can be fixed when you export; a big one needs another take." : ""}</p>;
 }
 
+export const NUDGES = [-0.3, -0.1, 0.1, 0.3];
+
+/** What a lip-sync nudge means, in words. Pure. */
+export function nudgeText(v: number): string {
+  if (!v) return "No nudge: the mouth follows the song as the model made it.";
+  const s = Math.abs(v).toFixed(2).replace(/0$/, "");
+  return v > 0 ? `The film shows this take ${s} s later, so a mouth that comes late arrives sooner.` : `The first picture is held ${s} s first, so a mouth that comes early arrives later.`;
+}
+
+/** Mouth early or late against the song? Move it by tenths of a second. It is applied when the film is exported and never changes the take. */
+export function NudgeControl({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const clamp = (x: number) => Math.round(Math.max(-0.5, Math.min(0.5, x)) * 100) / 100;
+  return (
+    <div className="ls-nudge" role="group" aria-label="Move the mouth against the song">
+      <span className="dim">Mouth too early or too late?</span>
+      {NUDGES.map((n) => <button key={n} className="btn small ghost" onClick={() => onChange(clamp(value + n))}>{n > 0 ? `+${n}` : n} s</button>)}
+      {value !== 0 && <button className="link" onClick={() => onChange(0)}>reset</button>}
+      <span className="dim ls-nudge-note" role="status">{nudgeText(value)}</span>
+    </div>);
+}
+
 /** Does someone on screen sing this? The app guesses; this is where the person says. A narrator or a voice-over (a man remembering his childhood) is not sung by the child shown. */
 export function SingChoice({ performer, value, onChange }: { performer: string | null; value: SingSetting; onChange: (v: SingSetting) => void }) {
   const who = performer ?? "Someone on screen";
@@ -28,9 +49,9 @@ export function SingChoice({ performer, value, onChange }: { performer: string |
 }
 
 /** What the Video tab says about the mouth of a sung shot, and the one-click way to change how it is made. */
-export function LipSyncNote({ performer, lyrics, lipSync, audioFirst, keyframeBlocksAudio, model, mode = "first_frame", timing = null, timingBusy = false, sing = "auto", vocalHeard = 0, onMode, onTiming, onSing }: {
+export function LipSyncNote({ performer, lyrics, lipSync, audioFirst, keyframeBlocksAudio, model, mode = "first_frame", timing = null, timingBusy = false, sing = "auto", vocalHeard = 0, nudge, onNudge, onMode, onTiming, onSing }: {
   performer: string | null; lyrics: string[]; lipSync: boolean; audioFirst: boolean; keyframeBlocksAudio: boolean; model: string; mode?: LipMode;
-  timing?: Timing | null; timingBusy?: boolean; sing?: SingSetting; vocalHeard?: number; onMode: (m: LipMode) => void; onTiming?: () => void; onSing?: (v: SingSetting) => void;
+  timing?: Timing | null; timingBusy?: boolean; sing?: SingSetting; vocalHeard?: number; nudge?: number; onNudge?: (v: number) => void; onMode: (m: LipMode) => void; onTiming?: () => void; onSing?: (v: SingSetting) => void;
 }) {
   const choice = onSing ? <SingChoice performer={performer} value={sing} onChange={onSing} /> : null;
   if (!performer) {
@@ -41,6 +62,7 @@ export function LipSyncNote({ performer, lyrics, lipSync, audioFirst, keyframeBl
         {choice}
       </div></div>);
   }
+  const nudgeUi = onNudge ? <NudgeControl value={nudge ?? 0} onChange={onNudge} /> : null;
   const check = onTiming && (
     <div className="ls-check">
       <button className="btn small ghost" disabled={timingBusy} onClick={onTiming} title="Compares the sound in the take with the song's vocal on this computer. No AI, nothing is sent anywhere.">{timingBusy ? "Checking…" : "Check this take's sound against the song (free)"}</button>
@@ -54,6 +76,7 @@ export function LipSyncNote({ performer, lyrics, lipSync, audioFirst, keyframeBl
         {audioFirst && mode === "audio_first" && <div className="ls-choice"><button className="link" onClick={() => onMode("first_frame")}>Use the keyframe as the first frame instead</button></div>}
         {audioFirst && mode === "auto" && <div className="ls-choice"><span className="dim">Chosen automatically: this shot shows a mouth. </span><button className="link" onClick={() => onMode("first_frame")}>Always use the keyframe as the first frame instead</button></div>}
         {check}
+        {nudgeUi}
         {choice}
       </div></div>);
   }
@@ -72,8 +95,9 @@ export function LipSyncNote({ performer, lyrics, lipSync, audioFirst, keyframeBl
           {!auto && <button className="link" onClick={() => onMode("auto")}>Or let PULSEFRAME choose shot by shot (close-ups follow the audio)</button>}
         </div>
         {check}
+        {nudgeUi}
         {choice}
       </div></div>);
   }
-  return <div className="note" role="note"><div className="ls-body"><p>{performer} sings here, but this model can't take reference audio, so the mouth follows the words in the prompt only.</p>{check}{choice}</div></div>;
+  return <div className="note" role="note"><div className="ls-body"><p>{performer} sings here, but this model can't take reference audio, so the mouth follows the words in the prompt only.</p>{check}{nudgeUi}{choice}</div></div>;
 }

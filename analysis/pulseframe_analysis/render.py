@@ -33,9 +33,14 @@ CLAIM_S = 600       # a renderer that took a waiting job holds it this long; aft
 
 # Auto routing (Simple Mode): reference-to-video models keep characters consistent.
 AUTO = {
+    "fal": "fal-ai/kling-video/v3/turbo/pro/image-to-video",
+    "kie": "kling-2.6/image-to-video",
+    "google": "veo-3.1-fast-generate-preview",
+}
+# What Simple Mode offers when the person asks for the best: Seedance 2, about three times the price per shot of the default above.
+PREMIUM = {
     "fal": "bytedance/seedance-2.0/reference-to-video",
     "kie": "bytedance/seedance-2",
-    "google": "veo-3.1-fast-generate-preview",
 }
 # Lip-sync pass: re-sync a finished take's mouth to the isolated vocal under the shot.
 AUTO_LIPSYNC = {"fal": "fal-ai/sync-lipsync/v3", "kie": "volcengine/video-to-video-lip-sync"}
@@ -1075,6 +1080,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if shot.get("continues"):
         blocks.append((10, "This clip continues straight on from its first frame, which is the last frame of the clip before it: the same people, clothes, set, light and lens, no cut and no new framing. "
                            "Do not restart the action; carry it forward to its conclusion."))
+    if ANAT.hands_guard(shot, any(r.get("kind") == "prop" for r in image_refs)):
+        blocks.append((9, ANAT.HANDS_NOTE))
     if fix_notes:
         blocks.append((10, "Corrections from review: " + " ".join(n.rstrip(".") + "." for n in fix_notes)))
     if "duration" not in roles:
@@ -1167,8 +1174,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         payload[roles["resolution"]] = _pick_quality(fields[roles["resolution"]], project.get("quality", "standard"))
     if project.get("quality") == "max" and "bitrate_mode" in fields and "high" in (fields["bitrate_mode"].get("enum") or []):
         payload["bitrate_mode"] = "high"
-    if "negative_prompt" in roles and (look["avoid"] or ANAT.guard(shot)):
-        payload[roles["negative_prompt"]] = ANAT.negative(f"{look['avoid']}, text, subtitles, watermark" if look["avoid"] else "text, subtitles, watermark", shot)
+    hands = ANAT.hands_guard(shot, any(r.get("kind") == "prop" for r in image_refs))
+    if "negative_prompt" in roles and (look["avoid"] or ANAT.guard(shot) or hands):
+        base = f"{look['avoid']}, text, subtitles, watermark" if look["avoid"] else "text, subtitles, watermark"
+        payload[roles["negative_prompt"]] = ANAT.negative(f"{base}, {ANAT.NO_INSTRUMENTS}" if hands else base, shot)
     if "audio" in roles:   # the song is the master audio track (PRD §3), unless the model speaks this scene's lines itself
         payload[roles["audio"]] = bool(native)
     for k, v in (overrides or {}).items():  # Director Mode pins always win
@@ -1888,6 +1897,15 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
     chosen = sing_setting(d, shot.get("id"))
     if chosen == "off":
         return None
+    named = [l for l in lines if l.get("singers")]
+    if named:        # the lyrics (or the person, in Voices) say who voices each line: only people on screen who are named move their mouths, and speech is spoken, not sung
+        mine = [l for l in named if set(l["singers"]) & set(shot["performers"])]
+        if not mine:
+            return None                                      # the named singers are not in this shot: someone off screen voices it
+        who = [p for p in shot["performers"] if p in mine[0]["singers"]]
+        mode = mine[0].get("mode") or "sung"
+        return {"performer": " and ".join(who) if mode == "both" and len(who) > 1 else who[0], "lyrics": [l["text"] for l in mine], "spoken": mode == "spoken",
+                "mode": mode, "together": len(who) > 1}
     spoken = [l for l in lines if l.get("performer") in shot["performers"]]
     if spoken:   # a spoken scene: who says each line is known exactly, so the speaker is lip-synced
         return {"performer": spoken[0]["performer"], "lyrics": [l["text"] for l in spoken], "spoken": True}

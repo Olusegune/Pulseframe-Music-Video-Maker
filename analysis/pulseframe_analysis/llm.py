@@ -21,29 +21,62 @@ import sys
 import types
 
 CONFIG = os.path.join(os.path.expanduser("~"), ".pulseframe", "llm.json")
-DEFAULT_URLS = {"ollama": "http://127.0.0.1:11434/v1", "lmstudio": "http://127.0.0.1:1234/v1", "openrouter": "https://openrouter.ai/api/v1"}
-NAMES = {"openai": "OpenAI", "openrouter": "OpenRouter", "ollama": "Ollama", "lmstudio": "LM Studio"}
+DEFAULT_URLS = {"ollama": "http://127.0.0.1:11434/v1", "lmstudio": "http://127.0.0.1:1234/v1", "openrouter": "https://openrouter.ai/api/v1",
+                "gemini": "https://generativelanguage.googleapis.com/v1beta/openai"}
+NAMES = {"openai": "OpenAI", "openrouter": "OpenRouter", "ollama": "Ollama", "lmstudio": "LM Studio", "gemini": "Google Gemini"}
+COST = {"ollama": "free", "lmstudio": "free", "openrouter": "low", "gemini": "paid", "openai": "paid"}     # what the person is told next to each choice
+# a model to start with when a local server is found and nothing was chosen: the first of these installed, else the first model listed
+LOCAL_PREFERENCE = ("qwen3", "qwen2.5", "llama3.3", "llama3.1", "gemma3", "mistral", "phi4", "deepseek-r1")
 LOCAL = ("ollama", "lmstudio")        # run on this computer: free
 MODELS_CACHE = os.path.join(os.path.expanduser("~"), ".pulseframe", "openrouter_models.json")
 
 
+def detect_local() -> dict | None:
+    """A model server already running on this computer (Ollama, then LM Studio) with at least one model: {provider, base_url, model, vision_model}. Never raises."""
+    if os.environ.get("PULSEFRAME_NO_AUTODETECT"):
+        return None
+    import requests
+    for prov in ("ollama", "lmstudio"):
+        try:
+            r = requests.get(DEFAULT_URLS[prov] + "/models", timeout=0.8)
+            ids = sorted(m["id"] for m in r.json().get("data", []) if isinstance(m.get("id"), str))
+        except Exception:                      # noqa: BLE001  nothing is listening there
+            continue
+        ids = [i for i in ids if not re.search(r"embed|rerank|whisper|tts", i, re.I)]
+        if ids:
+            pick = next((i for pref in LOCAL_PREFERENCE for i in ids if i.lower().startswith(pref)), ids[0])
+            vision = next((i for i in ids if re.search(r"llava|vision|-vl|vl-|gemma3|minicpm-v|moondream|pixtral", i, re.I)), "")
+            return {"provider": prov, "base_url": DEFAULT_URLS[prov], "model": pick, "vision_model": vision}
+    return None
+
+
 def config() -> dict:
+    """The chosen brain. When nothing was ever chosen and a model server is running on this computer, that one (free), flagged `auto`; otherwise OpenAI, as before."""
     try:
         with open(CONFIG, encoding="utf-8") as f:
             c = json.load(f)
     except (OSError, ValueError):
+        c = None
+    if c is None:
+        found = detect_local()
+        if found:
+            return {**found, "auto": True}
         c = {}
     prov = c.get("provider") if c.get("provider") in NAMES else "openai"
     return {"provider": prov, "base_url": (c.get("base_url") or DEFAULT_URLS.get(prov, "")).rstrip("/"),
-            "model": c.get("model") or "", "vision_model": c.get("vision_model") or ""}
+            "model": c.get("model") or "", "vision_model": c.get("vision_model") or "", "auto": False}
 
 
 def save(c: dict) -> dict:
     prov = c.get("provider")
     if prov not in NAMES:
-        raise SystemExit("Choose OpenAI, OpenRouter, Ollama or LM Studio.")
+        raise SystemExit("Choose OpenAI, Google Gemini, OpenRouter, Ollama or LM Studio.")
     url = (c.get("base_url") or DEFAULT_URLS.get(prov, "")).strip().rstrip("/")
-    if prov != "openai":
+    if prov == "gemini":
+        url = DEFAULT_URLS["gemini"]            # Google's own address; it is never something else
+        if not (c.get("model") or "").strip():
+            raise SystemExit("Choose which Gemini model to use.")
+    elif prov != "openai":
         if not re.match(r"^https?://[^\s/]+(:\d+)?(/.*)?$", url):
             raise SystemExit("Enter the server address, e.g. http://127.0.0.1:11434/v1")
         if not url.endswith("/v1"):
@@ -76,6 +109,8 @@ def visual_ready() -> bool:
         return bool(os.environ.get("PULSEFRAME_OPENAI_KEY"))
     if cfg["provider"] == "openrouter":
         return bool(os.environ.get("PULSEFRAME_OPENROUTER_KEY")) and bool(cfg["vision_model"])
+    if cfg["provider"] == "gemini":
+        return bool(os.environ.get("GEMINI_API_KEY")) and bool(cfg["vision_model"])
     return True                       # a local brain says plainly in local_model() when no vision model is chosen
 
 
@@ -156,14 +191,28 @@ def _openrouter_key() -> str:
     return key
 
 
+def _gemini_key() -> str:
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        try:
+            import keyring
+            key = keyring.get_password("pulseframe", "google")
+        except Exception:
+            key = None
+    if not key:
+        raise SystemExit("Add your Google Gemini key in Settings, or choose another AI brain.")
+    return key
+
+
 class _Local:
-    """Any chat-completions server behind the same interface: Ollama / LM Studio on this computer, or OpenRouter in the cloud."""
+    """Any chat-completions server behind the same interface: Ollama / LM Studio on this computer, or OpenRouter / Google Gemini in the cloud."""
 
     def __init__(self, cfg: dict):
         from openai import OpenAI
         self.cfg = cfg
         routed = cfg["provider"] == "openrouter"
-        self._oa = OpenAI(base_url=cfg["base_url"], api_key=_openrouter_key() if routed else (os.environ.get("PULSEFRAME_LOCAL_KEY") or "local"),
+        key = _openrouter_key() if routed else _gemini_key() if cfg["provider"] == "gemini" else (os.environ.get("PULSEFRAME_LOCAL_KEY") or "local")
+        self._oa = OpenAI(base_url=cfg["base_url"], api_key=key,
                           default_headers={"HTTP-Referer": "https://github.com/Olusegune/PulseframeCode", "X-Title": "PULSEFRAME"} if routed else None)
         self.responses = _LocalResponses(self._oa.chat)
         self.models = self._oa.models
@@ -262,6 +311,16 @@ def list_models(c: dict) -> dict:
             return openrouter_models()
         except Exception as e:
             raise SystemExit(f"Couldn't reach OpenRouter ({type(e).__name__}). Check your internet connection and try again.")
+    if prov == "gemini":
+        try:
+            r = requests.get(DEFAULT_URLS["gemini"] + "/models", headers={"Authorization": f"Bearer {_gemini_key()}"}, timeout=15)
+            r.raise_for_status()
+            ids = sorted(m["id"].split("/")[-1] for m in r.json().get("data", []) if "gemini" in str(m.get("id", "")).lower())
+        except SystemExit:
+            raise
+        except Exception as e:
+            raise SystemExit(f"Couldn't list Gemini's models ({type(e).__name__}). Check the key in Settings and your internet connection.")
+        return {"base_url": DEFAULT_URLS["gemini"], "models": ids, "vision_capable": ids}       # Gemini models all see pictures
     url = (c.get("base_url") or DEFAULT_URLS.get(prov, "")).rstrip("/")
     if not url.endswith("/v1"):
         url += "/v1"
@@ -288,7 +347,7 @@ def test(c: dict) -> dict:
         from .director import resolve_model
         model = resolve_model(cl, model)
     else:
-        if not cfg["base_url"].endswith("/v1"):
+        if cfg["provider"] != "gemini" and not cfg["base_url"].endswith("/v1"):
             cfg["base_url"] = cfg["base_url"].rstrip("/") + "/v1"
         cl = _Local(cfg)
         model = cfg["model"]

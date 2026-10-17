@@ -322,9 +322,9 @@ def _clean_fit(fit):
     return clean(fit)
 
 
-def _auto_fit(shot: dict, project: dict | None):
-    from .fit import auto_fit    # what the film does when nobody chose: the end of the take for a shot whose action resolves there (the player shows the same part)
-    return auto_fit(shot, project)
+def _auto_fit(shot: dict, project: dict | None, d: str | None = None):
+    from .fit import auto_fit    # what the film does when nobody chose: the end of the take for a shot whose action resolves there (the player shows the same part), never for a synced mouth
+    return auto_fit(shot, project, d)
 
 
 def shot_state(d: str) -> dict:
@@ -573,7 +573,7 @@ def storyboard(d: str) -> dict:
                 "status": _status(st, takes, images), "locked": bool(st.get("locked")), "approved": st.get("approved"), "end_mode": st.get("end_mode", "none"),
                 "thumb_src": thumb, "thumb_source": source, "preview": chosen["output"] if chosen else None,
                 "keyframe": kf_rel, "keyframe_check": kf_check, "keyframe_model": (kf_job or {}).get("model"), "versions": versions, "transition": st.get("transition", "cut"), "transition_s": st.get("transition_s"),
-                "fit": _clean_fit(st.get("fit")) or _auto_fit(sh, p), "take_seconds": _take_seconds(d, chosen),
+                "fit": _clean_fit(st.get("fit")) or _auto_fit(sh, p, d), "take_seconds": _take_seconds(d, chosen),
                 "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,
                 "preview_motion": chosen.get("motion") if chosen else None,
                 "preview_drift": _drift(p, {**sh, "scene": sh.get("scene", sc.get("number"))}) if chosen and chosen.get("media_kind") == "image" else None,

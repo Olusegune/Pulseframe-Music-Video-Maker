@@ -22,13 +22,13 @@ MODES = {
     "cheapest": {"label": "Cheapest", "blurb": "The lowest real price per shot among proven models on Kie and fal (often Hailuo video, Nano Banana stills)."},
     "hybrid": {"label": "Hybrid", "blurb": "Keyframes on Kie (cheap, and they see your characters), videos free on your ComfyUI."},
     "local": {"label": "Local First", "blurb": "Only this computer: ComfyUI, a local AI model, moving stills. Free and works offline."},
-    "balanced": {"label": "Balanced", "blurb": "The cheapest proven cloud models (Wan video, Nano Banana stills)."},
-    "premium": {"label": "Premium", "blurb": "The best proven models (Seedance 2 or Veo video, GPT Image 2.5 stills)."},
+    "balanced": {"label": "Balanced", "blurb": "Close to Premium quality at about a third of the price (Kling video, Nano Banana stills; Wan next)."},
+    "premium": {"label": "Premium", "blurb": "The best proven models (Seedance 2 or Veo video, GPT Image 2.5 stills). Costs about three times as much per shot as Balanced."},
 }
-DEFAULT_MODE = "premium"   # what PULSEFRAME did before modes existed
+DEFAULT_MODE = "balanced"   # until 1.49.0 this was Premium (Seedance 2, about three times the price per shot); Premium is still one choice away
 # family preference per mode and kind; providers tried in the order given
 PREFS = {
-    ("balanced", "video"): [("wan", ["kie", "fal"]), ("hailuo", ["kie", "fal"]), ("kling", ["kie", "fal"])],
+    ("balanced", "video"): [("kling", ["kie", "fal"]), ("wan", ["kie", "fal"]), ("hailuo", ["kie", "fal"])],
     ("balanced", "image"): [("nano-banana", ["kie", "fal", "google"])],
     # Kie.ai is the first choice everywhere it has the model: the lowest prices and the widest list (fal and Google follow, for people who prefer them)
     ("premium", "video"): [("seedance", ["kie", "fal"]), ("veo", ["kie", "google", "fal"]), ("kling", ["kie", "fal"])],
@@ -296,7 +296,9 @@ def set_(d: str, data: dict) -> dict:
         else:
             from .router import FAMILIES
             if not any(f.get(x.get("provider")) == x.get("model") and f.get("kind") == x["kind"] for f in FAMILIES.values()):
-                raise SystemExit("That model isn't in PULSEFRAME's list for this kind.")
+                from .discover import in_catalog           # a model the provider itself lists (found by "New and cheap models") may be used too
+                if not (x.get("provider") in ("kie", "fal") and in_catalog(x["provider"], str(x.get("model")), x["kind"])):
+                    raise SystemExit("That model isn't in PULSEFRAME's list or the provider's own list for this kind.")
             pins[x["kind"]] = {"provider": x["provider"], "model": x["model"]}
         r["pins"] = pins
     if "auto_retry" in data:   # retry failed videos on a cheaper proven model without asking (retrycheap.py)

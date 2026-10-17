@@ -17,6 +17,8 @@ import { ExportSheet } from "../Export";
 import { FramesDuo } from "../Frames";
 import { CheckupSheet } from "../Checkup";
 import { DanceStudio } from "../DanceStudio";
+import { VoicesSheet } from "../Voices";
+import { NewModelsSheet } from "../NewModels";
 import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
@@ -116,6 +118,19 @@ mockIPC((cmd, a) => {
     case "render_catalog": return [["Kling 3.0", "kling-3.0/video", 1], ["Kling V3 Turbo Image to Video", "kling/v3-turbo-image-to-video", 2], ["Kling 3.0 Omni Image To Video", "kling-3.0/omni", 3], ["seedance-2", "bytedance/seedance-2", 4],
       ["Bytedance Seedance 2.5", "bytedance/seedance-2-5", 5], ["MiniMax H3 Image-to-Video", "minimax-h3/image-to-video", 6], ["Wan 3.0 - Video", "alibaba/wan-3.0/image-to-video", 7], ["Bytedance Seedance 2.0 Mini", "bytedance/seedance-2-mini", null], ["HappyHorse-1-1 image-to-video", "happyhorse/image-to-video", 8]]
       .map(([title, model, rec]) => ({ provider: "kie", model, title, category: "video", rec }));
+    case "discover": return { new: 2, cheap: 4, checked: 1760000000, cheap_usd: 0.4, notes: [],
+      local: { reachable: true, installed: [{ file: "wan2.2_ti2v_5B_fp16.safetensors", family: "Wan", ready: true }, { file: "ltx-video-2b-v0.9.5.safetensors", family: "LTX", ready: false }],
+        advice: "These are installed in your ComfyUI. The ones marked ready already work in PULSEFRAME: video renders free on this computer. For the others, add a workflow for them under Settings, ComfyUI." },
+      cloud: [{ provider: "kie", model: "wan/3-5-video", title: "Wan 3.5 Image to Video", family: "wan", label: "Wan", new: true, known: false, price_usd: 0.31, cheap: true },
+        { provider: "fal", model: "fal-ai/ltx-2.5/image-to-video", title: "LTX 2.5 Image to Video", family: "ltx", label: "LTX", new: true, known: false, price_usd: null, cheap: false },
+        { provider: "kie", model: "hailuo/2-3-image-to-video-standard", title: "Hailuo 2.3 Standard", family: "hailuo", label: "Hailuo", new: false, known: true, price_usd: 0.15, cheap: true },
+        { provider: "kie", model: "wan/3-0-video", title: "Wan 3.0 Video", family: "wan", label: "Wan", new: false, known: true, price_usd: 0.35, cheap: true }] };
+    case "singers": return { cast: ["Amara", "Sege", "Ife"], modes: ["sung", "spoken", "rap", "adlib", "both"], tagged: 2, has_vocals: true, lines: [
+      { index: 0, section: "Verse 1", text: "She walks alone through the quiet house", start: 12.1, end: 16.4, singers: ["Amara"], mode: "sung", guess: { mode: "sung", steady: 0.88, sure: true } },
+      { index: 1, section: "Verse 1", text: "Every room remembers her name", start: 16.4, end: 20.2, singers: [], mode: "", guess: { mode: "sung", steady: 0.8, sure: true } },
+      { index: 2, section: "Chorus 1", text: "Come downstairs", start: 20.2, end: 23.0, singers: ["Amara", "Sege"], mode: "both", guess: { mode: "sung", steady: 0.9, sure: true } },
+      { index: 3, section: "Bridge", text: "Yes, we know!", start: 41.0, end: 43.5, singers: [], mode: "", guess: { mode: "spoken", steady: 0.42, sure: true } },
+      { index: 4, section: "Bridge", text: "Mama knows best", start: 43.5, end: 46.0, singers: [], mode: "", guess: { mode: "spoken", steady: 0.66, sure: false } }] };
     case "moves": {
       const tr = [["afrobeats", "Afrobeats (Nigeria and Ghana)", "West Africa", [95, 118], "4/4 with swung, syncopated percussion", "Social dances born at parties and in videos.", 10], ["amapiano-sa", "Amapiano, gqom and South African street", "Southern Africa", [108, 130], "Log-drum bass and shakers", "Urban South African styles.", 8],
         ["neo-soul", "Neo-soul and R&B", "United States and beyond", [60, 100], "Slow to mid tempo, behind the beat", "Small, controlled movement reads as confidence.", 12], ["latin", "Latin social dances and reggaeton", "Latin America and Spain", [80, 190], "Clave-based and dembow", "Partner traditions.", 7]]
@@ -256,6 +271,8 @@ const scenes: Record<string, () => ReactNode> = {
   volume: () => <div className="transport" style={{ display: "inline-flex", padding: 16 }}><div className="volume"><button className="icon-btn" aria-label="Mute">🔊</button>
     <input type="range" min={0} max={1} step={0.01} defaultValue={0.45} aria-label="Volume" style={{ ["--v" as string]: "45%" }} /></div></div>,
   videotab: () => <div className="sheet glass" style={{ width: 640 }}><RenderPanel dir={DIR} shot={shots[0]} jobs={[]} director keys={keys} onQueued={noop} onSettings={noop} lookId="x" /></div>,
+  newmodels: () => <NewModelsSheet dir={DIR} onClose={noop} />,
+  voices: () => <VoicesSheet dir={DIR} onClose={noop} onChanged={noop} />,
   dancestudio: () => <DanceStudio dir={DIR} onClose={noop} />,
   checkup: () => <CheckupSheet dir={DIR} onClose={noop} onOpen={noop} onShot={noop} />,
   frameduo: () => <div className="sheet glass" style={{ width: 760 }}><FramesDuo dir={DIR} shot="S01-01" /></div>,

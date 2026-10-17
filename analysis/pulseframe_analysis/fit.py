@@ -96,10 +96,79 @@ RESOLVES_AT_END = re.compile(
     r"hugs?|hugg(ed|ing)|embrac(es|ed|ing)|turns? away|steps? (out|through)|(door|lid) (closes|shuts|falls shut)|collaps(es|ed|ing)|leaves? (the|him|her|them|behind|frame|through))\b", re.I)
 
 
-def auto_fit(shot: dict | None, project: dict | None = None) -> dict | None:
+_lip_cache: dict[tuple, bool] = {}
+MAX_NUDGE = 0.5            # seconds the mouth can be moved against the song, either way
+LIP_TOLERANCE_S = 0.15     # a window that starts this far into a lip-synced take already puts the mouth out of time
+
+
+def lip_synced(d: str | None, shot: dict | None) -> bool:
+    """Is a mouth in this shot synced to the recorded vocal? Then the take's own start is the song's start under it: any other part of the take shows a mouth out of time."""
+    if not d or not shot:
+        return False
+    try:
+        key = (d, shot.get("id"), os.path.getmtime(os.path.join(d, "songmap.json")), os.path.getmtime(os.path.join(d, "project.json")),
+               os.path.getmtime(os.path.join(d, "directed.json" if os.path.exists(os.path.join(d, "directed.json")) else "production.json")))
+    except OSError:
+        return False
+    if key not in _lip_cache:
+        try:
+            from .render import singing
+            plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
+            plan_ = _read(os.path.join(d, f"{plan_name}.json"), {}) or {}
+            project = _read(os.path.join(d, "project.json"), {}) or {}
+            _lip_cache[key] = bool(project.get("lip_sync", "auto") != "off" and singing(d, shot, plan_))
+        except Exception:                                  # noqa: BLE001  a check that cannot run must not stop a render or an export
+            _lip_cache[key] = False
+    return _lip_cache[key]
+
+
+def get_nudge(d: str, shot_id: str) -> float:
+    from .library import shot_state
+    return round(_num(shot_state(d).get(shot_id, {}).get("lip_nudge", 0), -MAX_NUDGE, MAX_NUDGE, 0.0), 3)
+
+
+@tracked("Lip-sync nudge", lambda d, shot, *a, **k: [shot])
+def set_nudge(d: str, shot: str, seconds) -> dict:
+    """Move a shot's mouth against the song by up to half a second: positive when the mouth comes too late (the film shows the take from a little later), negative when it comes too early (the first picture is held a little first)."""
+    from .library import set_shot, shot_state
+    if shot not in _shot_ids(d):
+        raise SystemExit(f"There is no shot {shot}.")
+    if shot_state(d).get(shot, {}).get("locked"):
+        raise SystemExit(f"{shot} is locked. Unlock it to change its lip-sync.")
+    v = round(_num(seconds, -MAX_NUDGE, MAX_NUDGE, 0.0), 3)
+    set_shot(d, shot, lip_nudge=v)
+    return {"shot": shot, "seconds": v}
+
+
+def with_nudge(tplan: dict | None, nudge) -> dict | None:
+    """A take plan moved by a lip-sync nudge: later in the take (positive) or a held first picture (negative)."""
+    n = round(_num(nudge, -MAX_NUDGE, MAX_NUDGE, 0.0), 3)
+    if not tplan or not n:
+        return tplan
+    return {**tplan, "in_s": round(tplan["in_s"] + max(n, 0.0), 4), "lead_s": round(max(-n, 0.0), 3)}
+
+
+def lip_issues(d: str) -> list[dict]:
+    """Lip-synced shots whose chosen window or speed shows the take from somewhere other than its start: [{shot, offset_s, why}]. Free."""
+    out = []
+    plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
+    by_id = {s["id"]: s for sc in (_read(os.path.join(d, f"{plan_name}.json"), {}) or {}).get("scenes", []) for s in sc.get("shots", [])}
+    for r in analyze(d)["rows"]:
+        sh = by_id.get(r["shot"])
+        pl = r.get("plan")
+        if not pl or not r.get("take") or r["take"]["kind"] != "video" or not lip_synced(d, sh):
+            continue
+        if pl["in_s"] > LIP_TOLERANCE_S:
+            out.append({"shot": r["shot"], "offset_s": round(pl["in_s"], 2), "why": "window"})
+        elif abs(pl["speed"] - 1.0) > 0.03:
+            out.append({"shot": r["shot"], "offset_s": 0.0, "why": "speed"})
+    return out
+
+
+def auto_fit(shot: dict | None, project: dict | None = None, d: str | None = None) -> dict | None:
     """The default take window for a shot nobody has chosen one for: the end of the take when the shot's action resolves at the end, else None (start of the take).
-    A project can opt out with {"take_default": "start"} in project.json."""
-    if not shot or (project or {}).get("take_default") == "start":
+    A shot whose mouth is synced to the vocal always starts at the start of the take (the recorded voice starts there). A project can opt out with {"take_default": "start"}."""
+    if not shot or (project or {}).get("take_default") == "start" or lip_synced(d, shot):
         return None
     from .pacing import TRANSFORM       # the same words the Director's review calls a payoff
     beats = [str(b) for b in (shot.get("beats") or []) if b]
@@ -107,12 +176,12 @@ def auto_fit(shot: dict | None, project: dict | None = None) -> dict | None:
     return {"mode": "tail"} if RESOLVES_AT_END.search(text) or TRANSFORM.search(text) else None
 
 
-def effective_fit(saved, shot: dict | None = None, project: dict | None = None) -> tuple[dict | None, str | None]:
+def effective_fit(saved, shot: dict | None = None, project: dict | None = None, d: str | None = None) -> tuple[dict | None, str | None]:
     """(the window the film uses, who decided it): "chosen" (saved on the shot), "auto_end" (the default above) or None (start of the take, nobody decided)."""
     f = clean(saved)
     if f:
         return f, "chosen"
-    a = auto_fit(shot, project)
+    a = auto_fit(shot, project, d)
     return (a, "auto_end") if a else (None, None)
 
 
@@ -226,8 +295,9 @@ def analyze(d: str, fps: int = FPS) -> dict:
             elif secs <= 0:
                 row["flags"].append("unreadable")
             else:
-                eff, row["decision"] = effective_fit(st.get("fit"), sh, project)
+                eff, row["decision"] = effective_fit(st.get("fit"), sh, project, d)
                 row["plan"] = plan(slot, secs, eff)
+                row["lip_nudge"] = round(_num(st.get("lip_nudge", 0), -MAX_NUDGE, MAX_NUDGE, 0.0), 3)
                 # footage you chose to skip (a start you picked, or the end) is not "left over"; only what no choice covers is
                 pl = row["plan"]
                 row["leftover_s"] = pl["unused_s"] if not eff else round(max(0.0, pl["unused_s"] - pl["in_s"]), 3) if eff["mode"] == "speed" else 0.0
@@ -305,7 +375,7 @@ def suggest(d: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-fit")
-    ap.add_argument("action", choices=["list", "set", "clear", "suggest"])
+    ap.add_argument("action", choices=["list", "set", "clear", "suggest", "nudge"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -320,6 +390,9 @@ def main(argv: list[str]) -> int:
             res = analyze(a.project)
         elif a.action == "suggest":
             res = suggest(a.project)
+        elif a.action == "nudge":
+            sid = str(x.get("shot") or "")
+            res = set_nudge(a.project, sid, x.get("seconds")) if "seconds" in x else {"shot": sid, "seconds": get_nudge(a.project, sid)}
         elif a.action == "set":
             res = set_fit(a.project, shots, x.get("fit"))
         else:

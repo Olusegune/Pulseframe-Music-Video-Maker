@@ -623,3 +623,29 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 .ds-add { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
 @media (max-width: 640px) { .ds-top { flex-direction: column; } .ds-bar { flex-direction: column; } }
 .ds-refs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+.if-who { border: 1px solid rgba(244, 247, 250, 0.12); border-radius: 8px; padding: var(--sp-3) var(--sp-4); margin: var(--sp-3) 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.if-who legend { padding: 0 var(--sp-2); font-size: 12.5px; }
+.if-pick { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-left: var(--sp-5); }
+
+/* ---- Voices ---- */
+.vo-sheet { width: min(900px, 94vw); }
+.vo-list { max-height: 52vh; overflow-y: auto; margin: var(--sp-3) 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.vo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: start; padding: var(--sp-3) var(--sp-4); border: 1px solid rgba(244, 247, 250, 0.1); border-radius: 8px; }
+.vo-text { min-width: 0; } .vo-text b { display: block; overflow-wrap: anywhere; }
+.vo-ctl { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: flex-end; max-width: 440px; }
+.vo-guess { font-size: 12px; margin-top: 2px; }
+@media (max-width: 640px) { .vo-row { grid-template-columns: 1fr; } .vo-ctl { justify-content: flex-start; } }
+.vo-ctl .chip.on { border-color: var(--accent, #7ad7f0); background: rgba(122, 215, 240, 0.18); color: inherit; }
+.warn-text { margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); border: 1px solid rgba(240, 180, 90, 0.5); border-radius: 8px; background: rgba(240, 180, 90, 0.07); color: #f0b45a; font-size: 12.5px; }
+.ls-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
+.ls-nudge-note { flex-basis: 100%; font-size: 12px; }
+.brain-cost { margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 11px; border: 1px solid rgba(244, 247, 250, 0.2); }
+.brain-cost.cost-free { color: #6fd28f; border-color: rgba(111, 210, 143, 0.5); }
+.brain-cost.cost-low-cost { color: #7ad7f0; border-color: rgba(122, 215, 240, 0.5); }
+.brain-cost.cost-paid { color: #f0b45a; border-color: rgba(240, 180, 90, 0.5); }
+
+/* ---- New and cheap models ---- */
+.nm-sheet { width: min(820px, 94vw); }
+.nm-list { display: flex; flex-direction: column; gap: var(--sp-2); max-height: 38vh; overflow-y: auto; margin: var(--sp-2) 0 var(--sp-3); }
+.nm-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid rgba(244, 247, 250, 0.1); border-radius: 8px; }
+.nm-tags { display: flex; gap: var(--sp-2); margin-top: 4px; }

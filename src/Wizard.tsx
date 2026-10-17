@@ -942,8 +942,8 @@ function RenderChoice({ dir }: { dir: string }) {
   const OPTS = [
     { id: "local", label: "Free on my computer", sub: "ComfyUI on your graphics card. No bills; slower, softer video." },
     { id: "cheapest", label: "Cheapest cloud", sub: "Lowest real price per shot (often cents)." },
-    { id: "balanced", label: "Balanced", sub: "Good quality at a modest price." },
-    { id: "premium", label: "Premium", sub: "The best models. Costs the most." },
+    { id: "balanced", label: "Balanced", sub: "Close to Premium quality at about a third of the price. Recommended." },
+    { id: "premium", label: "Premium", sub: "The best models (Seedance 2). About 3× the price per shot." },
   ];
   return (
     <div className="wiz-card wiz-render-choice">

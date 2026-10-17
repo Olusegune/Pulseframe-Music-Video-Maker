@@ -210,8 +210,10 @@ def analyze(path: str) -> SongMap:
 def _apply_lyrics(sm: SongMap, audio: str, lyrics_path: str, work_dir: str) -> None:
     """Replace novelty sections with lyric-bounded ones and attach timed lines."""
     from . import lyrics as L
+    import os
+    from .singers import cast_names
     with open(lyrics_path, encoding="utf-8") as f:
-        secs = L.parse_lyrics(f.read())
+        secs = L.parse_lyrics(f.read(), cast_names(os.path.dirname(os.path.abspath(lyrics_path))))
     emit("vocals", 0.92)
     vocals = L.separate_vocals(audio, work_dir)
     emit("lyrics", 0.95)
@@ -226,7 +228,8 @@ def _apply_lyrics(sm: SongMap, audio: str, lyrics_path: str, work_dir: str) -> N
     sm.sections = out
     sm.lyrics = [{"section": s.tag, "text": ln.text,
                   "start": None if ln.start is None else round(ln.start, 2),
-                  "end": None if ln.end is None else round(ln.end, 2)} for s in secs for ln in s.lines]
+                  "end": None if ln.end is None else round(ln.end, 2),
+                  **({"singers": ln.singers} if ln.singers else {}), **({"mode": ln.mode} if ln.mode else {})} for s in secs for ln in s.lines]
     sm.analyzer = "librosa-baseline+demucs+whisper-align"
     emit("sections", 0.99, sections=[asdict(x) for x in out], lyrics=sm.lyrics)
 

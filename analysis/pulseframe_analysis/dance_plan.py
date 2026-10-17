@@ -23,6 +23,7 @@ import time
 from . import moves as lib
 from .choreo import numbered_sections, section_at, _plan, _read
 from .onboarding import choreo_get, HOOK_SECTION
+from .singers import SPOKEN_SHARE, spoken_share
 
 FORMATIONS = ["in a line facing the camera", "in a V with the lead at the point", "in a circle facing in", "in two staggered rows", "in a diagonal line",
               "spread out in a loose cluster", "in a wide arc"]
@@ -101,6 +102,8 @@ def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pos
     for shot in shots:
         sec = section_at(secs, (shot["start"] + shot["end"]) / 2)
         if not sec:
+            continue
+        if spoken_share(d, shot) >= SPOKEN_SHARE:          # the words under this shot are spoken: it is acted, not danced
             continue
         name, e = sec["name"], en[sec["name"]]
         group = len(shot.get("performers") or []) > 1
