@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.43.0 (2026-10-16)
+
+- **The start picture of a performed section is caught mid-dance.** In a chorus, bridge or break, a shot's keyframe is now drawn with "caught mid-dance, on the beat, the performers already in motion (not standing still)" and the first move of each person's choreography (with The Family Circus: Beatrice's Mother Stamp, the aunties' Mama Salute), so the video starts moving instead of from a line of people standing. *Never* on a shot in the Acting panel still turns it off.
+- **Bridges and breaks are performed like choruses** (when choreography is written for them): the video prompt gets the choreography whatever the shot's words say. Verses are unchanged: there the action wins.
+
+## 1.42.0 (2026-10-16)
+
+- **A music video where people perform.** Looking at The Family Circus: the chorus shot of four women, with a full choreography written for the chorus ("Mother Stamp", "Mama Salute"), came out as four women standing. Two causes. (1) The Director was told "Performance means acting, not dancing" and "Not dance unless scripted", and was never shown the choreography notes, so it wrote standing shots; (2) at render time the notes were held back from any shot whose own words did not describe dancing, leaving only "applies only if this shot's action is dancing". Now: the Director is told this is a music video (in a chorus, pre-chorus or hook people dance, move to the beat or sing to camera, in shots wide and long enough to show it; in a verse they still move with the music in small ways) and is given the choreography notes of the sections in each scene; and a **chorus shot is given the choreography whatever its own words say** (the staging stays, the dance is added to it), with the notes of people who share steps said once ("Auntie Mercy, Auntie Patience and Auntie Blessing (group dance choreography): …"), each cut to its first move, and the beat line. Verses and other sections are unchanged: the action wins there, and **Always / Never** per shot in the Acting panel still has the last word. Singing was already in the prompt ("X sings along to the reference audio"). Shots planned before this keep their wording, but a chorus shot now dances when it is rendered again; to have the Director rewrite the others, direct the scene again.
+- **The model picker is tidier.** Recommended models in a tidy row of buttons, the list and **Refresh list** on one line, the typed model id folded under *Type a model id*.
+
 ## 1.41.1 (2026-10-16)
 
 - **Fixed: "Reading model…" flashing above the Render button (1.41.0).** The Video tab's settings were rebuilt on every reading of the model, which started another reading, about twice a second, for as long as the tab was open. The settings are now compared by what they say, so a reading that finds nothing new ends it. Found by running the Video tab in the screenshot harness: 24 to 36 readings in 12 seconds before, 3 after.

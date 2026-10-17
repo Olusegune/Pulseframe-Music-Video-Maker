@@ -42,36 +42,41 @@ export function ModelPicker({ catalog, value, onChange, onBlur, label, id, onRef
   return (
     <div className="model-picker">
       {rec.length > 0 && (
-        <div className="model-chips" role="group" aria-label="Recommended models">
-          <span className="dim">Recommended</span>
-          {rec.map((c) => (
-            <button key={c.model} type="button" className={`btn sm ${c.model === value ? "primary" : "ghost"}`} aria-pressed={c.model === value}
-                    title={`${c.title} (${c.model})${marks(c) ? " · " + marks(c) : ""}`} onClick={() => onChange(c.model)}>
-              {shortName(c)}{c.fresh && <span className="mp-new" aria-label="new"> NEW</span>}</button>
-          ))}
+        <div className="model-rec">
+          <span className="mp-label">Recommended</span>
+          <div className="model-chips" role="group" aria-label="Recommended models">
+            {rec.map((c) => (
+              <button key={c.model} type="button" className={`btn sm ${c.model === value ? "primary" : "ghost"}`} aria-pressed={c.model === value}
+                      title={`${c.title} (${c.model})${marks(c) ? " · " + marks(c) : ""}`} onClick={() => onChange(c.model)}>
+                {shortName(c)}{c.fresh && <span className="mp-new" aria-label="new"> NEW</span>}</button>
+            ))}
+          </div>
         </div>
       )}
-      {catalog.length > 0 && (
-        <select aria-label={`${label} (list)`} value={known ? value : ""} onChange={(e) => e.target.value && onChange(e.target.value)}>
-          {!known && <option value="">{value ? `Custom: ${value}` : "Choose a model…"}</option>}
-          {ordered.map(([family, items]) => (
-            <optgroup key={family} label={`${family} (${items.length})`}>
-              {items.map((c) => <option key={c.model} value={c.model}>{split(c)[1]}{marks(c) ? `  ·  ${marks(c)}` : ""}</option>)}
-            </optgroup>
-          ))}
-        </select>
-      )}
-      {picked && picked.sees === false && (
-        <p className="mp-warn" role="note">This model only reads words: it cannot see your character sheets or style pictures, so faces and the look can drift. For keyframes, pick an edit or image-to-image model (marked above).</p>
-      )}
-      <div className="mp-tools">
-        {anyText && <label className="mp-check"><input type="checkbox" checked={textOnly} onChange={(e) => setTextOnly(e.target.checked)} /> Only models good at clean text</label>}
+      <div className="mp-row">
+        {catalog.length > 0 && (
+          <select aria-label={`${label} (list)`} value={known ? value : ""} onChange={(e) => e.target.value && onChange(e.target.value)}>
+            {!known && <option value="">{value ? `Custom: ${value}` : "Choose a model…"}</option>}
+            {ordered.map(([family, items]) => (
+              <optgroup key={family} label={`${family} (${items.length})`}>
+                {items.map((c) => <option key={c.model} value={c.model}>{split(c)[1]}{marks(c) ? `  ·  ${marks(c)}` : ""}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        )}
         {onRefresh && <button type="button" className="btn sm ghost" disabled={busy} onClick={async () => { setBusy(true); try { await onRefresh(); } finally { setBusy(false); } }}
                               title="Ask the provider for its current list: shows models added today">{busy ? "Refreshing…" : "Refresh list"}</button>}
       </div>
-      <input id={id} className="text-input" list={listId} value={value} onChange={(e) => onChange(e.target.value)} onBlur={(e) => onBlur?.(e.target.value)}
-             aria-label={label} placeholder="or type a model id" />
-      <datalist id={listId}>{catalog.map((c) => <option key={c.model} value={c.model}>{c.title}</option>)}</datalist>
+      {picked && picked.sees === false && (
+        <p className="mp-warn" role="note">This model only reads words: it cannot see your character sheets or style pictures, so faces and the look can drift. For keyframes, pick an edit or image-to-image model (marked above).</p>
+      )}
+      <details className="mp-more">
+        <summary>{known || !value ? "Type a model id" : `Custom model id: ${value}`}</summary>
+        {anyText && <label className="mp-check"><input type="checkbox" checked={textOnly} onChange={(e) => setTextOnly(e.target.checked)} /> Only models good at clean text</label>}
+        <input id={id} className="text-input" list={listId} value={value} onChange={(e) => onChange(e.target.value)} onBlur={(e) => onBlur?.(e.target.value)}
+               aria-label={label} placeholder="or type a model id" />
+        <datalist id={listId}>{catalog.map((c) => <option key={c.model} value={c.model}>{c.title}</option>)}</datalist>
+      </details>
     </div>
   );
 }

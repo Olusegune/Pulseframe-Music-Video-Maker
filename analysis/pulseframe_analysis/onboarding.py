@@ -194,6 +194,38 @@ def _beat(d: str, shot: dict) -> str:
     return f" {line}" if line else ""
 
 
+HOOK_SECTION = re.compile(r"chorus|hook|refrain|drop|bridge|break", re.I)       # the sections of a song that are performed (a verse is where the story happens)
+_NOTE = re.compile(r"^\[[^\]]*\]\s*(.+?)\s*\(([^)]*)\):\s*(.*)$", re.S)
+
+
+def _short(body: str, limit: int) -> str:
+    """The first move of a long note: cut where a move ends (a full stop, a semicolon, "then") before `limit` characters, else at a word."""
+    if len(body) <= limit:
+        return body
+    cut = max(body.rfind(sep, 0, limit) for sep in (". ", "; ", ", then ", ", In place"))
+    if cut < limit // 3:
+        cut = body.rfind(" ", 0, limit)
+    return body[:cut if cut > 0 else limit].rstrip(" .;,")
+
+
+def _grouped(parts: list[str], per: int = 330, total: int = 800) -> str:
+    """Section notes for several people as one short direction: people given the same steps are named together instead of the steps being repeated for each, and a long note keeps
+    its first move (a shot of a few seconds holds one)."""
+    by_body: dict[str, list[tuple[str, str]]] = {}
+    for p in parts:
+        m = _NOTE.match(p.strip())
+        who, role, body = (m.group(1), m.group(2), m.group(3)) if m else ("", "", p)
+        by_body.setdefault(body.strip().rstrip("."), []).append((who, role))
+    out = []
+    for body, whos in by_body.items():
+        names = [w for w, _ in whos if w]
+        role = next((r for _, r in whos if r), "")
+        who = (", ".join(names[:-1]) + " and " + names[-1]) if len(names) > 1 else (names[0] if names else "")
+        body = _short(body, per)
+        out.append(f"{who}{f' ({role})' if role else ''}: {body}" if who else body)
+    return "; ".join(out)[:total].rstrip(" ;,")
+
+
 def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
     """Choreography for one shot's prompt. kind="image": the starting pose (keyframes); "video": the motion.
     A designed plan (Choreography Engine) wins; otherwise style + cues matching the shot's section."""
@@ -229,13 +261,19 @@ def movement_for(d: str, shot: dict, kind: str = "video") -> str | None:
         parts.append("choreographed to the beat, movement that fits the song's energy")
     if not parts:
         return None
+    hook = bool(HOOK_SECTION.search(sec))
+    if hook and kind == "image" and mode != "on" and not is_dance_shot(shot):    # the start picture of a performed section is caught in the dance, not standing in a line
+        return "Caught mid-dance, on the beat, the performers already in motion (not standing still): " + _grouped(parts, per=170, total=420) + "."
+    if hook and kind == "video" and mode != "on" and not is_dance_shot(shot):       # a chorus is the hook of a music video: the people in it perform it, whatever the shot's own words say; the staging stays, the dance is added to it
+        return ("Choreography (the song's " + sec.strip() + ", performed to the beat): " + _grouped(parts) + ". The performers dance this from the staging described above, in time with the music, "
+                "while the shot's own action still happens." + _beat(d, shot))
     if mode != "on" and _shot_text(shot) and not is_dance_shot(shot):      # a shot with no text at all is not known to be anything else: it keeps the full direction
         # Notes written for a song section reach every shot of it where these people appear, including shots that are about something else (a person unrolling a runner is not
         # doing the entrance step). A keyframe must not start in a dance pose, and a video is told the action it was given always wins.
         if kind == "image":
             return None
         return "Dance direction for this song section applies only if this shot's action is dancing; the action described above always wins."
-    return ("Movement direction: " if kind == "image" else "Choreography: ") + "; ".join(p.rstrip(".") for p in parts) + "." + (_beat(d, shot) if kind == "video" else "")
+    return ("Movement direction: " if kind == "image" else "Choreography: ") + _grouped(parts) + "." + (_beat(d, shot) if kind == "video" else "")
 
 
 DOC_EXT = (".pdf", ".docx", ".txt", ".md", ".fountain")

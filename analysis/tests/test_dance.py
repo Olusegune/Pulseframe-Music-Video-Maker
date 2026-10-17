@@ -55,9 +55,18 @@ def test_a_designed_plan_gets_the_beat_line_too(tmp_path):
 
 
 def test_a_shot_that_is_not_dancing_gets_no_beat_line(tmp_path):
-    d = project(tmp_path, [shot(1, 4.0, 8.0, description="Mercy unrolls the runner.")])
-    v = O.movement_for(d, shot(1, 4.0, 8.0, description="Mercy unrolls the runner."), "video")
+    verse = dict(description="Mercy unrolls the runner.", section="Verse 1")
+    d = project(tmp_path, [shot(1, 4.0, 8.0, **verse)])
+    v = O.movement_for(d, shot(1, 4.0, 8.0, **verse), "video")
     assert "Beat:" not in v and "action described above always wins" in v
+
+
+def test_a_shot_in_the_chorus_that_is_not_about_dancing_still_gets_the_dance_and_the_beat(tmp_path):
+    """1.39: the chorus is the hook of a music video; its people perform it even when the shot's own words only have them standing."""
+    standing = dict(description="Mercy stands by the runner.")                           # (the song map's section here is CHORUS)
+    d = project(tmp_path, [shot(1, 4.0, 8.0, **standing)])
+    v = O.movement_for(d, shot(1, 4.0, 8.0, **standing), "video")
+    assert v.startswith("Choreography (the song's chorus") and "Beat: 8 beats (2 bars) at 120 BPM" in v and "always wins" not in v
 
 
 # ---------------------------------------------------------------- the check

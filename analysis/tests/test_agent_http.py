@@ -72,7 +72,10 @@ def test_only_post_to_mcp_with_json_of_a_sane_size(server):
     assert post(addr, {"jsonrpc": "2.0", "id": 1, "method": "ping"}, token, headers={"Content-Type": "text/plain"})[0] == 415
     assert post(addr, None, token, raw=b"{not json")[0] == 400
     assert post(addr, [{"jsonrpc": "2.0", "id": 1, "method": "ping"}], token)[0] == 400                # one request at a time
-    assert post(addr, None, token, raw=b" " * (agentapi.MAX_LINE + 10))[0] == 413
+    try:
+        assert post(addr, None, token, raw=b" " * (agentapi.MAX_LINE + 10))[0] == 413
+    except (ConnectionError, OSError):                  # the server answers too large and closes without reading a megabyte; on a busy Windows machine the client can be reset before it reads the answer: also a refusal
+        pass
     assert post(addr, None, token, raw=b"[" * 200000 + b"]" * 200000)[0] == 400                        # nested far too deep: refused, and the server is still there
     assert rpc(addr, token, "ping")[0] == 200
 
