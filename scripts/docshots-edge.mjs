@@ -54,6 +54,7 @@ const SCENES = {
   endframe: ["end-frame-flow.png", "scene=compose"],
   frameduo: ["frames-duo.png", "scene=frameduo"],
   checkup: ["checkup.png", "scene=checkup"],
+  dancestudio: ["dance-studio.png", "scene=dancestudio"],
   videotab: ["video-tab.png", "scene=videotab"],
   motionlib: ["motionlibrary.png", "scene=compose&click=Motion"],
 };

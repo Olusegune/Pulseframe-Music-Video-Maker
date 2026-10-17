@@ -1754,6 +1754,41 @@ async fn checkup(app: AppHandle, dir: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "checkup", &args, &[])).await.map_err(err)?
 }
 
+/// The Move Library and the beat-aware dance planner (pulseframe_analysis.moves / dance_plan): traditions | search | add | remove | plan. Free and local; `plan` writes the choreography plan
+/// the prompts already carry (and, with pose_to_pose, end pictures for shots that have none) and renders nothing.
+#[tauri::command]
+async fn moves(app: AppHandle, dir: Option<String>, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 5] = ["traditions", "search", "add", "remove", "plan"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = match dir { Some(x) => Some(project_dir(&x)?.to_string_lossy().to_string()), None => None };
+    let text = |k: &str| data.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.moves".into(), action.clone()];
+    if action != "traditions" { args.push(d.ok_or("Open a project first.")?); }
+    if action == "plan" {
+        let trads: Vec<String> = data.get("traditions").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()).map(String::from).collect()).unwrap_or_default();
+        args.push(format!("--traditions={}", trads.join(",")));
+        args.extend(["--seed".into(), data.get("seed").and_then(|v| v.as_i64()).unwrap_or(1).to_string()]);
+        args.push(format!("--signature={}", text("signature")));
+        if data.get("pose_to_pose").and_then(|v| v.as_bool()).unwrap_or(false) { args.push("--pose-to-pose".into()); }
+    } else {
+        match action.as_str() {
+            "search" => {
+                args.push(format!("--query={}", text("query")));
+                args.push(format!("--tradition={}", text("tradition")));
+                args.extend(["--bpm".into(), data.get("bpm").and_then(|v| v.as_f64()).unwrap_or(0.0).to_string()]);
+                args.extend(["--energy".into(), data.get("energy").and_then(|v| v.as_f64()).unwrap_or(0.0).to_string()]);
+                if data.get("restricted").and_then(|v| v.as_bool()).unwrap_or(false) { args.push("--restricted".into()); }
+            }
+            "add" => args.push(format!("--json={}", data)),
+            "remove" => { args.push("--".into()); args.push(text("id")); }
+            _ => {}
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "moves", &args, &[])).await.map_err(err)?
+}
+
 /// Pacing (pulseframe_analysis.pacing): what each shot's story needs against the time it has. report | focus. Free and local; focusing writes the person's own words for the
 /// shot's next take (one undoable step) and renders nothing.
 #[tauri::command]
@@ -2432,7 +2467,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, pacing, versions, directors_review, sound_lanes, cast_board
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, pacing, versions, directors_review, sound_lanes, cast_board
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

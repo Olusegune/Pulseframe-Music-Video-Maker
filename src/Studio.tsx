@@ -17,6 +17,7 @@ import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
 import { AgentSheet } from "./AgentSheet";
 import { CheckupSheet } from "./Checkup";
+import { DanceStudio } from "./DanceStudio";
 import { VersionsSheet } from "./Versions";
 import { DirectorsReviewSheet } from "./DirectorsReview";
 import { SoundLanesSheet } from "./SoundLanes";
@@ -110,6 +111,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [lightOpen, setLightOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [danceOpen, setDanceOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [dreviewOpen, setDreviewOpen] = useState(false);
   const [lanesOpen, setLanesOpen] = useState(false);
@@ -466,6 +468,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Sparkle />} label="AI" onClick={() => setAgentOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Dance />} label="Dance" onClick={() => setDanceOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
                  badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
@@ -687,6 +690,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
       {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
       {checkOpen && <CheckupSheet dir={project.dir} onClose={() => setCheckOpen(false)}
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
@@ -748,6 +752,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
           plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
           plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
+          plan && { id: "dance", label: "Dance Studio", hint: "Browse dances from around the world and design the choreography for your song from them (free, instant, nothing is sent)", run: () => setDanceOpen(true) },
           plan && { id: "checkup", label: "Check my video", hint: "Every free check in one list: the Export check, pacing, the Director's review and the Supervisor (nothing is sent or charged)", run: () => setCheckOpen(true) },
           plan && { id: "agent", label: "Agent suggestions", hint: "What an AI agent has proposed for this project (nothing changes until you apply it)", run: () => setAgentOpen(true), keys: "" },
           plan && { id: "lighting", label: "Light the story", hint: "Read each shot's mood and plan the light to match (free)", run: () => setLightOpen(true) },

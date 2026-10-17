@@ -16,6 +16,7 @@ import { AgentSheet } from "../AgentSheet";
 import { ExportSheet } from "../Export";
 import { FramesDuo } from "../Frames";
 import { CheckupSheet } from "../Checkup";
+import { DanceStudio } from "../DanceStudio";
 import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
@@ -115,6 +116,18 @@ mockIPC((cmd, a) => {
     case "render_catalog": return [["Kling 3.0", "kling-3.0/video", 1], ["Kling V3 Turbo Image to Video", "kling/v3-turbo-image-to-video", 2], ["Kling 3.0 Omni Image To Video", "kling-3.0/omni", 3], ["seedance-2", "bytedance/seedance-2", 4],
       ["Bytedance Seedance 2.5", "bytedance/seedance-2-5", 5], ["MiniMax H3 Image-to-Video", "minimax-h3/image-to-video", 6], ["Wan 3.0 - Video", "alibaba/wan-3.0/image-to-video", 7], ["Bytedance Seedance 2.0 Mini", "bytedance/seedance-2-mini", null], ["HappyHorse-1-1 image-to-video", "happyhorse/image-to-video", 8]]
       .map(([title, model, rec]) => ({ provider: "kie", model, title, category: "video", rec }));
+    case "moves": {
+      const tr = [["afrobeats", "Afrobeats (Nigeria and Ghana)", "West Africa", [95, 118], "4/4 with swung, syncopated percussion", "Social dances born at parties and in videos.", 10], ["amapiano-sa", "Amapiano, gqom and South African street", "Southern Africa", [108, 130], "Log-drum bass and shakers", "Urban South African styles.", 8],
+        ["neo-soul", "Neo-soul and R&B", "United States and beyond", [60, 100], "Slow to mid tempo, behind the beat", "Small, controlled movement reads as confidence.", 12], ["latin", "Latin social dances and reggaeton", "Latin America and Spain", [80, 190], "Clave-based and dembow", "Partner traditions.", 7]]
+        .map(([id, name, region, bpm, feel, note, moves]) => ({ id, name, region, bpm, feel, note, moves }));
+      const mv = [["shaku-shaku", "Shaku Shaku", "afrobeats", [95, 118], 7, "known", "Quick alternating foot shuffles and small hops with soft knees, the arms bent and swinging side to side, bouncing on every beat."],
+        ["gwara-gwara", "Gwara Gwara", "amapiano-sa", [108, 128], 8, "known", "The arms swing in big alternating arcs across the body while the knees dip and the feet step and twist."],
+        ["neo-shoulder-sway", "Shoulder sway", "neo-soul", [60, 100], 3, "known", "The shoulders sway slowly from side to side as the weight transfers from foot to foot."],
+        ["azonto", "Azonto", "afrobeats", [100, 125], 7, "known", "Hands act out everyday things in time with the beat while the hips sway and the feet shuffle."],
+        ["vosho", "Vosho", "amapiano-sa", [108, 118], 6, "draft", "A bounce with the knees while the hips circle and the hands slide from the knees to the thighs."]]
+        .map(([id, name, tradition, bpm, energy, confidence, motion]) => ({ id, name, tradition, bpm, energy, confidence, motion, counts: "8", start_pose: "Standing tall, feet under the shoulders", end_pose: "Weight on one foot, one hand pointing forward", note: "", tags: [], restricted: false, mode: "both" }));
+      return x.action === "plan" ? { plan: {}, signature: { id: "shaku-shaku", name: "Shaku Shaku" }, shots: 62, end_poses: 41, moves_used: 14, seconds_per_8_count: 4.44 } : { moves: mv, traditions: tr };
+    }
     case "checkup": return { clean: false, summary: { fix: 1, look: 3, note: 3 }, ran: [{ name: "Export check", ok: true, found: 2 }, { name: "Pacing", ok: true, found: 1 }, { name: "Director's review", ok: true, found: 3 }, { name: "Supervisor", ok: true, found: 1 }],
       items: [
         { id: "supervisor", kind: "supervisor", level: "fix", title: "12 serious findings are still open in the Supervisor", detail: "These are things the Supervisor found that would show in the film.", shots: [], more: 0, open: "supervisor", label: "Open the Supervisor" },
@@ -242,6 +255,7 @@ const scenes: Record<string, () => ReactNode> = {
   volume: () => <div className="transport" style={{ display: "inline-flex", padding: 16 }}><div className="volume"><button className="icon-btn" aria-label="Mute">🔊</button>
     <input type="range" min={0} max={1} step={0.01} defaultValue={0.45} aria-label="Volume" style={{ ["--v" as string]: "45%" }} /></div></div>,
   videotab: () => <div className="sheet glass" style={{ width: 640 }}><RenderPanel dir={DIR} shot={shots[0]} jobs={[]} director keys={keys} onQueued={noop} onSettings={noop} lookId="x" /></div>,
+  dancestudio: () => <DanceStudio dir={DIR} onClose={noop} />,
   checkup: () => <CheckupSheet dir={DIR} onClose={noop} onOpen={noop} onShot={noop} />,
   frameduo: () => <div className="sheet glass" style={{ width: 760 }}><FramesDuo dir={DIR} shot="S01-01" /></div>,
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,

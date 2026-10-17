@@ -105,6 +105,10 @@ export type FitRow = { shot: string; scene: string | null; start: number; end: n
 export type FitSummary = { shots: number; with_take: number; no_take: number; unused_shots: number; unused_s: number; frozen_shots: number; frozen_s: number; not_approved: number; unreadable: number };
 export type CheckItem = { id: string; kind: string; level: "fix" | "look" | "note"; title: string; detail: string; shots: string[]; more: number; open?: "export" | "supervisor" | "review" | "review_cut" | "queue" | "project" | "shots"; label?: string };
 export type Checkup = { items: CheckItem[]; summary: { fix: number; look: number; note: number }; ran: { name: string; ok: boolean; found?: number; error?: string }[]; clean: boolean };
+export type DanceTradition = { id: string; name: string; region: string; bpm: [number, number]; feel: string; note: string; moves: number };
+export type DanceMove = { id: string; name: string; tradition: string; bpm: [number, number]; energy: number; counts: string; start_pose: string; motion: string; end_pose: string; note: string; tags: string[];
+  confidence: "known" | "draft" | "yours"; restricted: boolean; mode: "solo" | "group" | "both"; custom?: boolean };
+export type DancePlanResult = { signature: { id: string; name: string }; shots: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
 export type AgentConnect = { python: string; engine: string; project: string; ready: boolean; desktop_config: string; http_command: string };
 export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
 export type PacingShot = { shot: string; scene: number | null; start: number; seconds: number; beats: string[]; budget: number; fits: boolean; needs_s: number; take_seconds: number | null; issues: string[];
@@ -354,6 +358,7 @@ export const api = {
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
   exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean } = {}) => invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false }),
   agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string) => invoke<T>("agent", { dir, action, id: id ?? null }),
+  moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),
   checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),

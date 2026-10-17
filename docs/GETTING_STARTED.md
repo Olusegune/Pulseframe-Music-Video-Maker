@@ -33,6 +33,18 @@ The first time PULSEFRAME opens on a new computer it sets up its engine (the par
 
 ![The Home screen: drop a song, or choose Create from song or New Project](img/home.png)
 
+### Dance Studio
+
+![Dance Studio: choose where the dance comes from, design it for your song, browse the moves](img/dance-studio.png)
+
+The **Dance** button on the left rail (or *Dance Studio* in the command palette) holds the Move Library: 104 dances and steps from 16 traditions around the world (Afrobeats, amapiano, neo-soul, highlife-style West African, Central and East African, hip-hop, dancehall, Latin, bhangra and other South Asian, K-pop, jazz, swing and funk, house, Middle Eastern). Each move gives its tempo, its energy, what the body does and the poses it starts and ends in.
+
+1. **Where should the dance come from?** Choose one or more traditions, or none for everything that fits the song's tempo. Optionally press **Make signature** on a move to choose the chorus move yourself.
+2. **Design the dance for my song.** It is free and instant and calls no AI. It plans every shot from the song's tempo, sections and energy: one signature move in every chorus, gentler moves in verses, a phrase of moves in a long shot, the group's shape and whether they move in unison, mirrored or as a canon. **Try different moves** gives another version. The plan goes into every dance shot's prompt.
+3. **Pose to pose** (on by default) also sets each move's last pose as the shot's end picture, unless the shot already has one. Open the shot's Start and End frames to see and edit it.
+
+Add your own moves, or correct a built-in one, with **Add a move**. Moves from ceremonies are shown for reference only (tick *Show ceremonial moves*) and are never used in a design. The built-in descriptions are written from general knowledge and have not been reviewed by dancers of each tradition: correct anything you know better.
+
 ### Check my video
 
 ![Check my video: what to fix, what to look at, and notes, each with its shots and the button that deals with it](img/checkup.png)
