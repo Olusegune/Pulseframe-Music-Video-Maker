@@ -120,6 +120,10 @@ export type VoiceList = { lines: VoiceLine[]; cast: string[]; modes: string[]; t
 export type FoundModel = { provider: "kie" | "fal"; model: string; title: string; family: string; label: string; new: boolean; known: boolean; price_usd: number | null; cheap: boolean };
 export type Discovery = { cloud: FoundModel[]; local: { reachable: boolean; installed: { file: string; family: string; ready: boolean }[]; advice: string }; notes: string[]; new: number; cheap: number; checked: number; cheap_usd: number };
 export type LipMeasure = { shot: string; r: number | null; confident: boolean; lag_s: number | null; suggest: number; note: string };
+export type GuideTip = { id: "voices" | "dance" | "check"; open: string; label: string; text: string };
+export type FinishMode = { usd: number | null; free: boolean; approx: boolean; label: string; reason: string };
+export type FinishEstimate = { shots: number; keyframes: number; modes: Record<string, FinishMode> };
+export type PrepareResult = { ok: boolean; steps: { step: string; ok: boolean; note: string; skipped?: boolean }[] };
 export type DanceRef = { file: string; note: string; added: number };
 export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
 export type DancePlanResult = { signature: { id: string; name: string }; shots: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
@@ -376,6 +380,8 @@ export const api = {
   moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan" | "sheet" | "add_ref" | "remove_ref", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),
   singers: <T = VoiceList>(dir: string, action: "list" | "set" | "guess" | "review", data: Record<string, unknown> = {}) => invoke<T>("singers", { dir, action, data }),
   discover: (refresh = false) => invoke<Discovery>("discover", { refresh }),
+  guide: <T = unknown>(dir: string, action: "tip" | "finish" | "prepare") => invoke<T>("guide", { dir, action }),
+  makeSample: () => invoke<string>("make_sample"),
   checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),

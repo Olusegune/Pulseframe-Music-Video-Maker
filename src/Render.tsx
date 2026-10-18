@@ -403,6 +403,13 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
 }) {
   const [est, setEst] = useState<Estimate | null>(null);
   const [estErr, setEstErr] = useState(false);
+  const [fixFirst, setFixFirst] = useState<{ title: string; shots: string[] }[]>([]);      // what the free check says must be fixed before money is spent
+  useEffect(() => {
+    if (!dir || kind !== "video") return;
+    let live = true;
+    api.checkup(dir).then((r) => { if (live) setFixFirst(r.items.filter((i) => i.level === "fix").map((i) => ({ title: i.title, shots: i.shots }))); }).catch(() => {});
+    return () => { live = false; };
+  }, [dir, kind]);
   useEffect(() => {
     if (!dir || !shots?.length || kind === "lipsync") return;
     api.renderEstimate(dir, shots, provider, modelId ?? null, kind).then(setEst).catch(() => setEstErr(true));
@@ -432,13 +439,16 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
         {est?.native_blocked?.length ? <p className="error-text" role="alert">This model makes no sound, and {est.native_blocked.length === 1 ? "a shot" : `${est.native_blocked.length} shots`} here
           {" "}need{est.native_blocked.length === 1 ? "s" : ""} it: this scene's dialogue is spoken by the video model. Choose a model that makes sound (for example Veo 3.1 or Kling 2.6),
           or turn native dialogue off in the scene's dialogue.</p> : est?.native_note ? <p className="fr-note warn">{est.native_note}</p> : null}
+        {fixFirst.length > 0 && <div className="fr-note warn" role="alert"><b>The free check found {fixFirst.length === 1 ? "something" : `${fixFirst.length} things`} to fix before you spend:</b>
+          <ul>{fixFirst.map((f) => <li key={f.title}>{f.title}{f.shots.length ? ` (${f.shots.slice(0, 4).join(", ")}${f.shots.length > 4 ? "…" : ""})` : ""}</li>)}</ul>
+          Close this and press <b>Check</b> to see where each is dealt with, or render anyway.</div>}
         {est?.waste_note && <p className="fr-note warn">{est.waste_note}{est.wasted_usd ? ` About $${est.wasted_usd.toFixed(2)} of this price is for footage that will not appear.` : ""}</p>}
         <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. PULSEFRAME sends each shot once and never
           re-sends a render automatically.</p>
         <div className="sheet-actions">
           <button className="btn ghost" onClick={onCancel}>Cancel</button>
           <button className="btn primary" onClick={onConfirm} autoFocus={!big} disabled={!!est?.native_blocked?.length}>
-            {est?.usd != null ? `Render · ≈ $${est.usd.toFixed(2)}` : "Render"}</button>
+            {fixFirst.length > 0 ? "Render anyway" : est?.usd != null ? `Render · ≈ $${est.usd.toFixed(2)}` : "Render"}</button>
         </div>
       </div>
     </div>

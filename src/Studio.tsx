@@ -18,6 +18,7 @@ import { LightingSheet } from "./Lighting";
 import { AgentSheet } from "./AgentSheet";
 import { CheckupSheet } from "./Checkup";
 import { DanceStudio } from "./DanceStudio";
+import type { GuideTip } from "./api";
 import { VoicesSheet } from "./Voices";
 import { VersionsSheet } from "./Versions";
 import { DirectorsReviewSheet } from "./DirectorsReview";
@@ -113,7 +114,16 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [agentOpen, setAgentOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [danceOpen, setDanceOpen] = useState(false);
+  const [prepareFirst, setPrepareFirst] = useState(false);
+  const [guideTip, setGuideTip] = useState<GuideTip | null>(null);
   const [voicesOpen, setVoicesOpen] = useState(false);
+  useEffect(() => {      // the next free step: looked up when the project opens and again after the sheets that can change it close
+    if (!project.directed && !project.production) { setGuideTip(null); return; }
+    if (checkOpen || voicesOpen || danceOpen) return;
+    let live = true;
+    api.guide<{ tip: GuideTip | null }>(project.dir, "tip").then((r) => { if (live) setGuideTip(r.tip); }).catch(() => { if (live) setGuideTip(null); });
+    return () => { live = false; };
+  }, [project.dir, project.directed, project.production, checkOpen, voicesOpen, danceOpen]);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [dreviewOpen, setDreviewOpen] = useState(false);
   const [lanesOpen, setLanesOpen] = useState(false);
@@ -556,7 +566,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)} tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
+          onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }}
           test={pickTestShot(shots.map((x) => ({ id: x.id, start: x.start, end: x.end, framing: x.framing, performers: x.performers, emotion: x.emotion, text: [x.description, x.performance, x.movement].filter(Boolean).join(" ") })),
                              keyframes[planName] ?? {}, new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)), map?.lyrics ?? [])} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
           input={{ hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
@@ -695,7 +706,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
-      {checkOpen && <CheckupSheet dir={project.dir} onClose={() => setCheckOpen(false)}
+      {checkOpen && <CheckupSheet dir={project.dir} prepareFirst={prepareFirst} onClose={() => { setCheckOpen(false); setPrepareFirst(false); }}
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
                                     else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else { setSel(null); setInspector(true); } }} />}
@@ -758,6 +769,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
           plan && { id: "voices", label: "Voices: who sings or speaks each line", hint: "Say who sings, speaks or raps each lyric line (duets, spoken parts); the Director, lip-sync and the dance use it", run: () => setVoicesOpen(true) },
           plan && { id: "dance", label: "Dance Studio", hint: "Browse dances from around the world and design the choreography for your song from them (free, instant, nothing is sent)", run: () => setDanceOpen(true) },
+          plan && { id: "prepare", label: "Prepare my video (free)", hint: "Listens to the voices, designs the dance if there is none and runs every free check in one go (nothing is sent or charged)", run: () => { setPrepareFirst(true); setCheckOpen(true); } },
           plan && { id: "checkup", label: "Check my video", hint: "Every free check in one list: the Export check, pacing, the Director's review and the Supervisor (nothing is sent or charged)", run: () => setCheckOpen(true) },
           plan && { id: "agent", label: "Agent suggestions", hint: "What an AI agent has proposed for this project (nothing changes until you apply it)", run: () => setAgentOpen(true), keys: "" },
           plan && { id: "lighting", label: "Light the story", hint: "Read each shot's mood and plan the light to match (free)", run: () => setLightOpen(true) },

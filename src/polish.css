@@ -651,3 +651,6 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 .nm-tags { display: flex; gap: var(--sp-2); margin-top: 4px; }
 .vo-voices { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; margin: var(--sp-2) 0; }
 .vo-voice { display: flex; gap: var(--sp-2); align-items: center; font-size: 13px; }
+.rm-finish { display: block; margin-top: 6px; font-weight: 600; color: var(--accent, #7ad7f0); }
+.ck-prepared { margin: var(--sp-2) 0 var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid rgba(111, 210, 143, 0.4); border-radius: 8px; }
+.g-tip { border-color: rgba(122, 215, 240, 0.4); }

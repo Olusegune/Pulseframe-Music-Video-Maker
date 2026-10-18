@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText, type CheckItem, type Checkup } from "./api";
+import { api, errorText, type CheckItem, type Checkup, type PrepareResult } from "./api";
 import * as I from "./icons";
 
 export const LEVEL_TITLE: Record<CheckItem["level"], string> = { fix: "Fix first", look: "Worth a look", note: "For your information" };
@@ -18,12 +18,17 @@ export function checkSummary(r: Pick<Checkup, "summary" | "clean">): string {
 
 /** Check my video: every free check in one go (the Export check, pacing, the Director's review, the Supervisor), as one list with the shots each is about and the place to deal with it.
  *  It reads the project and nothing else: nothing is sent anywhere, nothing is charged, nothing is changed. */
-export function CheckupSheet({ dir, onClose, onOpen, onShot }: { dir: string; onClose: () => void; onOpen: (where: NonNullable<CheckItem["open"]>) => void; onShot: (id: string) => void }) {
+export function CheckupSheet({ dir, onClose, onOpen, onShot, prepareFirst = false }: { dir: string; onClose: () => void; onOpen: (where: NonNullable<CheckItem["open"]>) => void; onShot: (id: string) => void; prepareFirst?: boolean }) {
+  const [prepared, setPrepared] = useState<PrepareResult | null>(null);
   const [res, setRes] = useState<Checkup | null>(null);
   const [busy, setBusy] = useState(true);
   const [err, setErr] = useState("");
   const run = useCallback(() => { setBusy(true); setErr(""); api.checkup(dir).then(setRes).catch((e) => setErr(errorText(e))).finally(() => setBusy(false)); }, [dir]);
-  useEffect(run, [run]);
+  const prepare = useCallback(() => {
+    setBusy(true); setErr(""); setPrepared(null);
+    api.guide<PrepareResult>(dir, "prepare").then(setPrepared).catch((e) => setErr(errorText(e))).finally(() => run());
+  }, [dir, run]);
+  useEffect(() => { if (prepareFirst) prepare(); else run(); }, [run, prepare, prepareFirst]);
   const failed = (res?.ran ?? []).filter((r) => !r.ok);
   return (
     <div className="overlay" onClick={onClose}>
@@ -33,6 +38,8 @@ export function CheckupSheet({ dir, onClose, onOpen, onShot }: { dir: string; on
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>
         <p className="dim ck-free">Every free check in one go. Nothing is sent anywhere, nothing is charged and nothing is changed.</p>
+        {prepared && <div className="ck-prepared" role="status"><b>Prepared, free:</b>
+          {prepared.steps.map((s) => <div key={s.step} className="dim"><I.Check size={12} /> {s.step}: {s.note}</div>)}</div>}
         {busy && <div className="q-live"><span className="spin sm" /> Checking the takes, the pacing, the cuts and the Supervisor…</div>}
         {err && <div className="error-text" role="alert">{err}</div>}
         {res && groupItems(res.items).map((g) => (
@@ -50,6 +57,7 @@ export function CheckupSheet({ dir, onClose, onOpen, onShot }: { dir: string; on
         <div className="rv-foot">
           <span className="dim">{res ? `Checked: ${res.ran.filter((r) => r.ok).map((r) => r.name).join(", ")}.` : ""}</span>
           <div style={{ flex: 1 }} />
+          <button className="btn" disabled={busy} onClick={prepare} title="Listens to the voices, designs the dance if there is none and runs every free check. Nothing is sent or charged.">Prepare my video (free)</button>
           <button className="btn" disabled={busy} onClick={run}>{busy ? "Checking…" : "Check again"}</button>
           <button className="btn primary" onClick={onClose}>Close</button>
         </div>

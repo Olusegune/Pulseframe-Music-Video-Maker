@@ -8,18 +8,23 @@ You stay the director. Nothing is ever charged to your accounts without a confir
 
 ## The golden path, in order
 
-The short way from a song to a finished film. Each step says where it is and what it costs; **free** steps cost nothing and can be repeated.
+The short way from a song to a finished film. Each step says where it is and what it costs; **free** steps cost nothing and can be repeated. The cheap, local choice is the default at every step; the expensive one is always one click away and always says what it costs.
 
-1. **Song and words.** Home → *Create from song* (or *New Project*): the song, its lyrics, a script if you have one. *(free)* → section 2
-2. **Plan.** *Direct my video*: shots on the beat, every shot with something to do. In a chorus the Director has the people dance. *(a few cents of AI)* → sections 3, 25
-3. **Check the video.** The **Check** button (left rail) runs every free check at once and lists what to fix, look at or note. *(free)* → section 8
-4. **References and keyframes.** Character pictures, then one keyframe per shot; approve the ones you like. *(a few cents each)* → section 19
-5. **Try the shot.** On the Video tab, **Fast draft** gives a quick, cheaper look. *(cents)* → section 22
-6. **Make the shot.** **Final quality** and **Render video**. For a shot that must end in a particular way, use **Start and end frames** under the settings. *(the shot's price, shown first)* → sections 5, 22
-7. **Choose the take.** *Takes*: play them (they preview on hover) and press **Use this take in the video**. *(free)* → section 5
-8. **Fix what is not right.** The quality ladder, hand fix, lip-sync, a different part of the take. → sections 14, 16
-9. **Check the film.** Open **Export**: the footage panel says how many shots show their whole take; the crowded shots have one-click suggestions. *(free)* → section 8
-10. **Export.** Press **Export video**. The finished film is checked against the plan by eight checks, shown under it and saved as `export_report.json`. *(free)* → section 8
+0. **Once: choose how it runs.** *Settings → AI brain*: a model on your computer (Ollama or LM Studio) is free and is used automatically when one is running; OpenAI and Gemini are paid. *Plan & budget*: **Balanced** (Kling video, about a third of Seedance's price) is the default; **Premium** is Seedance 2. *Settings → ComfyUI*: install free pictures, video and music models with one button each. *(free)* → sections 12, 29, *Free and cheap AI*, *Free models*
+1. **Song and words.** Home → *Create from song* (or *New Project*): the song, its lyrics, a script if you have one. Name who sings what in the lyrics if you like: `[Chorus: Amara + Sege]`, `(Sege, spoken) Yes, we know`. No song yet? *Make a song*: free on your computer (ACE-Step) or with ElevenLabs credits. *(free, or your ElevenLabs credits)* → section 2, *Voices*
+2. **Plan.** *Direct my video*: shots on the beat, every shot with something to do. In a chorus the Director has the people dance, and it knows who voices each line. *(a few cents of AI, or free with a local brain)* → sections 3, 25
+3. **Voices.** Open **Voices**: who sings, speaks or raps each line. *Suggest from the audio* proposes sung or spoken, and a lower or higher voice, for you to accept. Spoken lines are acted and not danced. *(free)* → *Voices*
+4. **Dance.** Open **Dance**: pick traditions, press *Design the dance for my song*. One signature move for the chorus, gentler moves in the verses, the 8-counts and each move's end pose are written into every dance shot. *Write the 8-count sheet* for rehearsal. *(free, instant)* → *Dance Studio*
+5. **Check the video.** The **Check** button (left rail) runs every free check at once: the export check, pacing, the Director's review, the dance (tempo, chorus shots with no move, takes where nobody moved), added frames with nobody assigned, voices, lip-sync windows. It lists what to fix, look at or note. *(free)* → section 8
+6. **References and keyframes.** Character pictures, then one keyframe per shot; approve the ones you like. Frames you insert take your cast and place by default. *(a few cents each, or free with ComfyUI)* → sections 19, *Insert a frame*
+7. **Try the shot.** On the Video tab, **Fast draft** gives a quick, cheaper look. *(cents)* → section 22
+8. **Make the shot.** **Final quality** and **Render video**. Simple Mode uses Kling; **Premium · Seedance 2** is one click with a cost warning. For a shot that must end a particular way, use **Start and end frames**. *(the shot's price, shown first)* → sections 5, 22, *Which video model Simple Mode uses*
+9. **Choose the take.** *Takes*: play them (they preview on hover) and press **Use this take in the video**. *(free)* → section 5
+10. **Fix what is not right.** The quality ladder, hand fix, a different part of the take. A mouth early or late: **Measure it for me (free)** on the Video tab, then **Use** the suggested nudge. → sections 14, 16, *Keeping a singing mouth in time*
+11. **Check the film.** Open **Export**: the footage panel says how many shots show their whole take; the crowded shots have one-click suggestions. Check again with **Check**. *(free)* → section 8
+12. **Export.** Press **Export video**. The finished film is checked against the plan by eight checks, shown under it and saved as `export_report.json`. *(free)* → section 8
+
+**Not sure what to do next?** The line under the golden strip names the next free step. **Prepare my video (free)** does the free preparation in one press (voice suggestions, the dance if there is none, every check). In *Plan & budget*, each mode card shows what finishing would cost. Before any render is paid for, the free check runs and lists anything that must be fixed first. New here? On Home, *try a free sample project first* makes a small project you can play with at no cost.
 
 An AI program (Claude, ChatGPT) can look at the project and suggest changes from the **AI** button on the left rail; every change and every render waits for your Apply. → [docs/AGENTS.md](AGENTS.md)
 

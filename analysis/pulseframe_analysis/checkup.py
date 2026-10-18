@@ -180,7 +180,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("project")
     a = ap.parse_args(argv)
     try:
-        print(json.dumps({"event": "result", "data": run(a.project)}, ensure_ascii=False), flush=True)
+        res = run(a.project)
+        from .guide import record_check
+        record_check(a.project, res["summary"])
+        print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:
         print(json.dumps({"event": "error", "message": str(e)}), flush=True)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.51.0 (2026-10-17)
+
+- **The golden path tells you the next free step.** Under the golden strip a short line now says what is worth doing next, free: *name who sings each line* (when the song has lyrics and two or more people), *design the dance* (when there is a chorus and no dance yet), then *run Check my video*. It goes away when done. It never suggests anything that costs money.
+- **What finishing would cost, before you choose.** Each mode card in *Plan & budget* now says what finishing the video would cost in that mode (Cheapest, Balanced, Premium, and free for the ones on your computer), from the real prices and only for the shots still to render. A price that could not be found is marked "at most"; a mode with no key says why.
+- **Prepare my video (free).** One button (in the next-step line, in *Check my video*, and in the command palette) listens to the voices (suggestions only, nothing changed), designs the dance if there is none (a dance you made is left alone) and runs every free check, then shows what each step did. Nothing is sent or charged.
+- **A free check before you spend.** The render confirmation now runs the free check first. If it finds something that must be fixed (unreadable takes, a missing song), it lists it above the price and the button becomes *Render anyway*. You can still render; it just cannot happen by accident.
+- **A free sample project.** *Or try a free sample project first* on the Home screen makes a 24-second song on your computer, listens to it for real, cuts a shot plan on the bars with no AI, gives two people words to sing and puts a colour card on every shot. Voices, Dance Studio, Check my video, the free moving-still preview and a draft export all work on it; nothing is generated or sent. The pictures are plain colour cards and the song is a loop: it is for learning, not for showing.
+- New tests: 15 Python and 1 UI.
+
 ## 1.50.0 (2026-10-17)
 
 - **Free models for pictures, video and music, installed with a button.** In Settings, ComfyUI, each ready-made workflow now has its own **Install this one (N GB, free)** button (and the old *Download the missing models for me* installs all of them). Besides SDXL pictures and Wan 2.2 5B video there are now **LTX-Video 2B** (video from your keyframe, light on memory, 11 GB) and **ACE-Step** (**music**, a whole song from style words and lyrics, 7.7 GB). The download links were checked to exist; files come from Hugging Face, resume if interrupted and check the disk space first.

@@ -1,7 +1,7 @@
 import { listPrice } from "./price";
 import { NewModelsSheet } from "./NewModels";
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText, type EngineEvent } from "./api";
+import { api, errorText, type EngineEvent, type FinishEstimate } from "./api";
 import * as I from "./icons";
 import { ask } from "./ask";
 
@@ -35,6 +35,8 @@ const fmt = (n: number) => `$${n.toFixed(2)}`;
 export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => void }) {
   const { route, reloadRoute } = useRouting(dir);
   const [newOpen, setNewOpen] = useState(false);
+  const [finish, setFinish] = useState<FinishEstimate | null>(null);
+  useEffect(() => { api.guide<FinishEstimate>(dir, "finish").then(setFinish).catch(() => {}); }, [dir]);
   const [budget, setBudget] = useState("");
   const [err, setErr] = useState("");
   useEffect(() => { if (route) setBudget(route.budget_usd ? String(route.budget_usd) : ""); }, [route?.budget_usd]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -56,7 +58,8 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
         {err && <div className="error-text">{err}</div>}
         <div className="route-modes" role="radiogroup">{route.modes.map((m) => (
           <button key={m.id} role="radio" aria-checked={route.mode === m.id} className={`perf-card ${route.mode === m.id ? "on" : ""}`}
-                  onClick={() => set({ mode: m.id })}><b>{m.label}</b><span>{m.blurb}</span></button>))}</div>
+                  onClick={() => set({ mode: m.id })}><b>{m.label}</b><span>{m.blurb}</span>
+            {finish && finish.shots > 0 && finish.modes[m.id] && <span className="rm-finish">{finishText(finish.modes[m.id], finish.shots)}</span>}</button>))}</div>
         <div className="kv settings-kv route-kv">
           <span className="k">Videos render with</span><span>{pickText(route.video)}</span>
           <span className="k">Keyframes render with</span><span>{pickText(route.image)}</span>
@@ -82,6 +85,13 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
       </div>
     </div>
   );
+}
+
+/** What finishing would cost in a mode, in words. Pure. */
+export function finishText(m: { usd: number | null; free: boolean; approx: boolean; reason: string }, shots: number): string {
+  if (m.free && !m.usd) return `To finish ${shots} ${shots === 1 ? "shot" : "shots"}: free`;
+  if (m.usd == null) return m.reason || "No price yet";
+  return `To finish ${shots} ${shots === 1 ? "shot" : "shots"}: ${m.approx ? "about at most " : "about "}$${m.usd.toFixed(2)}`;
 }
 
 /** Top-bar chip: the mode and spend; opens Plan & budget. */
