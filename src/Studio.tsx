@@ -91,6 +91,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [pinned, setPinned] = useState(false);     // the viewer shows the shot you clicked, until you play or scrub: then it follows the playhead again
   const [volume, setVolume] = useState(() => { try { const v = Number(localStorage.getItem("pf-volume")); return Number.isFinite(v) && localStorage.getItem("pf-volume") !== null ? v : 0.9; } catch { return 0.9; } });
   const [muted, setMuted] = useState(false);
   const [songError, setSongError] = useState("");
@@ -381,8 +382,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     const a = audio.current;
     const c = Math.max(0, Math.min(t, map?.duration ?? 0));
     if (a) a.currentTime = c;
+    setPinned(false);
     setTime(c);
   }, [map]);
+  useEffect(() => { if (playing) setPinned(false); }, [playing]);
+  useEffect(() => { setPinned(true); }, [sel]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -434,7 +438,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   }, [toggle, seek, time, focus, setFocusMode, shots, map, plan, layersOpen, layerSel]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
-  const shown = sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
+  const shown = pinned && sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
   // the player's caption follows your edits (Export > Lyric captions): changed wording, hidden lines
   const [capLines, setCapLines] = useState<{ text: string; start: number; end: number; hidden: boolean }[]>([]);
   useEffect(() => {
@@ -896,7 +900,7 @@ function Clip({ src, offset, slot, fit, playing }: { src: string; offset: number
     if (Math.abs(el.currentTime - at) > 0.15 * Math.max(1, p.speed)) el.currentTime = Math.max(0, at);
     if (playing && el.paused) el.play().catch(() => {});
     if (!playing && !el.paused) el.pause();
-  }, [at, playing, src, p.speed]);
+  }, [at, playing, src, p.speed, len]);
   return <video ref={v} className="clip" src={src} muted playsInline preload="auto" onLoadedMetadata={(e) => setLen((e.target as HTMLVideoElement).duration || 0)} />;
 }
 

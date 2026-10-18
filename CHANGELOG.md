@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.52.1 (2026-10-18)
+
+- **The video follows the playhead again.** After you clicked a shot to change it, playing or scrubbing moved the music but left the picture on the clicked shot. Playing or scrubbing now returns the viewer to whatever is under the playhead; clicking a shot while paused still shows that shot. A clip that was just re-rendered or swapped also re-seeks once it has loaded, so it no longer shows its first frame.
+
 ## 1.52.0 (2026-10-18)
 
 Built from an evidence-based review of a real project (*Exit Plan*). The plan and what was found are in `docs/REMEDIATION_PLAN_2026-10-18.md`; the checks are in `docs/QA_2026-10-18.md`.
