@@ -132,3 +132,17 @@ def test_the_silent_instruction_reaches_the_prompt(tmp_path, monkeypatch):
     out = preview(tmp_path, monkeypatch, sing_shots={"S01-01": "silent"})
     assert "Nobody in this shot sings or speaks" in out["payload"][out["manifest"]["roles"].get("prompt", "prompt")]
     assert not out["lip_sync"]
+
+
+def test_the_sing_line_comes_early_and_says_stillness_is_not_for_the_mouth(tmp_path, monkeypatch):
+    out = preview(tmp_path, monkeypatch, lip_sync_mode="audio_first")
+    text = out["payload"][out["manifest"]["roles"].get("prompt", "prompt")]
+    assert text.index("along to") < 400 and "never to the mouth" in text
+
+
+def test_lip_notes_say_why_a_wide_crowded_shot_may_not_sync():
+    shot = {"framing": "medium", "performers": ["SEGE", "BAND"]}
+    notes = R.lip_notes(shot, {"performer": "SEGE"}, [{"media": "image"}] * 9, "x" * 3500 + " sings along " + "y" * 200)
+    assert len(notes) == 3 and "face is small" in notes[0] and "9 reference pictures" in notes[1] and "characters into" in notes[2]
+    assert R.lip_notes({"framing": "close-up", "performers": ["SEGE"]}, {"performer": "SEGE"}, [{"media": "image"}], "short") == []
+    assert R.lip_notes(shot, None, [], "") == []

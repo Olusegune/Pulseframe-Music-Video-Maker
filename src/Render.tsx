@@ -99,6 +99,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [lipSync, setLipSync] = useState(false);
   const [audioFirst, setAudioFirst] = useState(false);
   const [kfBlocksAudio, setKfBlocksAudio] = useState(false);
+  const [lipNotes, setLipNotes] = useState<string[]>([]);
   const [singSetting, setSingSetting] = useState<"auto" | "on" | "off" | "silent">("auto");
   const [vocalHeard, setVocalHeard] = useState(0);
   const [lipMode, setLipMode] = useState<"first_frame" | "audio_first" | "auto">("first_frame");
@@ -142,7 +143,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     let live = true;
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
-      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setAudioFirst(!!r.audio_first); setSingSetting(r.sing_setting ?? "auto"); setVocalHeard(r.vocal_heard ?? 0); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
+      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setLipNotes(r.lip_notes ?? []); setAudioFirst(!!r.audio_first); setSingSetting(r.sing_setting ?? "auto"); setVocalHeard(r.vocal_heard ?? 0); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
         setSentRefs(r.references ?? []); setInputs(r.inputs ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
@@ -183,6 +184,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
       {!(singing || vocalHeard >= 0.5) && <SingChoice performer={null} value={singSetting} onChange={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
+      {lipNotes.length > 0 && <div className="note warn" role="note"><I.Info size={14} /><div><b>Why the mouth may not sync</b><ul className="ls-why">{lipNotes.map((n) => <li key={n}>{n}</li>)}</ul></div></div>}
       {(singing || vocalHeard >= 0.5) && <LipSyncNote performer={singing?.performer ?? null} lyrics={singing?.lyrics ?? []} sing={singSetting} vocalHeard={vocalHeard}
                                onSing={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode}
                                measured={measured} onMeasure={async (eye = false) => { setMeasured("busy"); try { setMeasured(await api.fit<LipMeasure>(dir, "measure", { shot: shot.id, eye })); } catch (e) { setMeasured(null); setError(errorText(e)); } }} nudge={nudge} onNudge={async (v) => { try { const r = await api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id, seconds: v }); setNudge(r.seconds); } catch (e) { setError(errorText(e)); } }} timing={timing} timingBusy={timingBusy}

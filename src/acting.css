@@ -117,3 +117,6 @@
 .vid-checks > summary { cursor: pointer; font-size: 13px; }
 .vid-checks[open] > summary { margin-bottom: var(--sp-2); }
 .vid-checks > * + * { margin-top: var(--sp-2); }
+
+.ls-why { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; }
+.ls-why li + li { margin-top: 4px; }

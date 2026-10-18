@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.52.5 (2026-10-18)
+
+- **Lip sync: the sing instruction is protected.** The line that tells the model who sings which words now comes near the top of the prompt instead of after the dance, acting and reference notes, and says that any stillness or restraint in the prompt is for the body, never the lips or jaw (a restrained acting profile used to ask for "almost no gesture" and a "set jaw" in the same prompt).
+- **Why the mouth may not sync.** The Video tab lists, in plain words, what is likely to defeat a sung shot: the singer's face is small in a medium or wide frame with others in it, many reference pictures (boards and other people) are sent, the singing instruction is buried in a long prompt, or the acting notes ask for stillness.
+- **Reference pictures are numbered past six.** References beyond the sixth were all called "the sixth reference image"; they now run to the twelfth, so the model can tell them apart.
+
 ## 1.52.4 (2026-10-18)
 
 - **Insert a shot anywhere, with words.** New **+ Shot** button on the timeline (next to + Layer) inserts a shot at the playhead. *At a moment* places a frame at any second of the song: between shots it simply takes the empty stretch; inside a shot it splits that shot (the shot keeps the part before, the frame follows, and what is left, a second or more, becomes its own shot with the same words). Removing the frame puts the shot back together when nothing was made for the second half. *Next to a shot* works as before.

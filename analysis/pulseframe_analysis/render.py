@@ -1049,9 +1049,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if motion_refs and "ref_videos" in roles:
         blocks.append((7, "Motion references: " + "; ".join(r["label"] for r in motion_refs) + "."))
     if image_refs:
-        ordinal = ["first", "second", "third", "fourth", "fifth", "sixth"]
+        ordinal = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"]
         tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {_ref_label(r['label'], shot.get('locked_design'))}" if man.get("ref_syntax")
-                else f"the {ordinal[min(i, 5)]} reference image is the {_ref_label(r['label'], shot.get('locked_design'))}" for i, r in enumerate(image_refs)]
+                else f"the {ordinal[min(i, 11)]} reference image is the {_ref_label(r['label'], shot.get('locked_design'))}" for i, r in enumerate(image_refs)]
         blocks.append((9, "References: " + "; ".join(tags) + ". Match the characters' faces, hair and wardrobe exactly." + stylebible.identity_only(look["id"])))
 
     lip = bool(sung and "ref_audio" in roles and project.get("lip_sync", "auto") != "off")
@@ -1059,8 +1059,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         tag = "@Audio1" if man.get("ref_syntax") == "@Image{n}" else "the reference audio"
         lyric = " / ".join(sung.get("lyrics", []))
         verb = "speaks along to" if sung.get("spoken") or SPEAK_WORDS.search(" ".join(str(shot.get(k, "")) for k in ("beats", "performance", "movement"))) else "sings along to"
-        blocks.append((9, f"{sung['performer']} {verb} {tag}: \"{lyric}\". Mouth shapes, breaths and phrasing "
-                          f"follow the voice exactly; the performance is felt, not mimed."))
+        # early in the prompt, where models weigh it most, and said in a way that stillness and restraint elsewhere in the prompt cannot cancel
+        blocks.insert(1, (10, f"{sung['performer']} {verb} {tag}: \"{lyric}\". The lips and jaw open and close clearly with every word, and breaths and phrasing "
+                              f"follow the voice exactly; any stillness or restraint in this prompt applies to the body, never to the mouth. The performance is felt, not mimed."))
     model_sound = bool(said and not lip and not native and roles.get("audio") and (overrides or {}).get(roles["audio"]) is True)   # the take's sound is switched on
     if said and not lip and not (native and "audio" in roles):
         what = "speaks" if said.get("spoken") else "voices"
@@ -3095,6 +3096,25 @@ def resolve(d: str, job_id: str, action: str) -> dict:
     return j
 
 
+def lip_notes(shot: dict, sung: dict | None, refs: list, prompt: str) -> list[str]:
+    """Plain reasons a sung shot may not sync, read from what the model is given. Pure."""
+    if not sung:
+        return []
+    out = []
+    framing = str(shot.get("framing") or "").lower()
+    if not re.search(r"close|insert|detail|\becu\b|\bcu\b", framing) and (re.search(r"wide|establishing|long", framing) or len(shot.get("performers") or []) > 1):
+        out.append("The singer's face is small in this frame (a medium or wide shot with others in it). Models sync a mouth best in a close or medium close-up of the singer alone: try a closer framing for this shot.")
+    pics = [r for r in refs if r.get("media", "image") == "image" and not r.get("endframe")]
+    if len(pics) > 4:
+        out.append(f"{len(pics)} reference pictures are sent, several of them boards or other people. The model can animate the wrong face: keep only the singer's pictures for this shot.")
+    at = prompt.find("sings along") if "sings along" in prompt else prompt.find("speaks along")
+    if len(prompt) > 3000 and at > len(prompt) * 0.6:
+        out.append(f"The singing instruction comes {at:,} characters into a {len(prompt):,}-character prompt, after the dance and acting notes. Shorten the prompt.")
+    if re.search(r"stillness is the performance|almost no gesture|jaw set|tightening jaw", prompt, re.I) and len(prompt) > 0:
+        out.append("The acting notes ask for stillness and a set jaw, which fights a mouth that must move. PULSEFRAME now says the stillness is for the body, not the lips.")
+    return out
+
+
 def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: dict | None, kind: str = "video") -> dict:
     """Show exactly what would be sent (reference URLs shown as local files). Costs nothing."""
     project = _read(os.path.join(d, "project.json"), {})
@@ -3148,7 +3168,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
-            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "sing_setting": sing_setting(d, shot_id), "vocal_heard": round(_vocal_heard(d, shot), 1), "inputs": model_inputs(refs, payload, man, sung), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
+            "lip_sync": bool(sung), "lip_notes": lip_notes(shot, singing(d, shot, plan), refs, str(payload.get((man.get("roles") or {}).get("prompt", "prompt")) or "")), "singing": singing(d, shot, plan), "sing_setting": sing_setting(d, shot_id), "vocal_heard": round(_vocal_heard(d, shot), 1), "inputs": model_inputs(refs, payload, man, sung), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
             # the song's audio would be followed, but the keyframe is the first frame and this model refuses both: the screen says so and offers the other mode
             "keyframe_blocks_audio": bool(kind == "video" and kf and not sung and not native and "ref_audio" in man["roles"] and _exclusive_model(man) and singing(d, shot, plan)
                                           and project.get("lip_sync", "auto") != "off")}
