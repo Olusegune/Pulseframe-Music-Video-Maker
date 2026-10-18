@@ -1,3 +1,4 @@
+import { FinalPrompt } from "./FinalPrompt";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
 import { FramesDuo } from "./Frames";
@@ -183,7 +184,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
       {(singing || vocalHeard >= 0.5) && <LipSyncNote performer={singing?.performer ?? null} lyrics={singing?.lyrics ?? []} sing={singSetting} vocalHeard={vocalHeard}
                                onSing={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode}
-                               measured={measured} onMeasure={async () => { setMeasured("busy"); try { setMeasured(await api.fit<LipMeasure>(dir, "measure", { shot: shot.id })); } catch (e) { setMeasured(null); setError(errorText(e)); } }} nudge={nudge} onNudge={async (v) => { try { const r = await api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id, seconds: v }); setNudge(r.seconds); } catch (e) { setError(errorText(e)); } }} timing={timing} timingBusy={timingBusy}
+                               measured={measured} onMeasure={async (eye = false) => { setMeasured("busy"); try { setMeasured(await api.fit<LipMeasure>(dir, "measure", { shot: shot.id, eye })); } catch (e) { setMeasured(null); setError(errorText(e)); } }} nudge={nudge} onNudge={async (v) => { try { const r = await api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id, seconds: v }); setNudge(r.seconds); } catch (e) { setError(errorText(e)); } }} timing={timing} timingBusy={timingBusy}
                                onTiming={async () => { setTimingBusy(true); try { const r = await api.lipsyncCheck<{ rows: { shot: string; verdict: string; detail: string; lag_ms?: number; correlation?: number }[] }>(dir, "timing", { shots: [shot.id] }); setTiming(r.rows[0] ?? "none"); } catch (e) { setError(errorText(e)); } finally { setTimingBusy(false); } }}
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 
@@ -191,6 +192,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
       <ChangesSince changes={since} busy={sinceBusy} />
       <GivenToModel dir={dir} inputs={inputs} />
       <PromptBudget blocks={blocks} />
+      <FinalPrompt dir={dir} shot={shot.id} kind="video" provider={provider} model={model} director={director} />
 
       <div className="set-card">
         <div className="set-title"><I.Sliders size={14} /> Settings</div>

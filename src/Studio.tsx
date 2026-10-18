@@ -20,6 +20,11 @@ import { CheckupSheet } from "./Checkup";
 import { DanceStudio } from "./DanceStudio";
 import type { GuideTip } from "./api";
 import { VoicesSheet } from "./Voices";
+import { IntegritySheet } from "./Integrity";
+import { DirectionSheet } from "./Direction";
+import { StyleBibleSheet } from "./StyleBible";
+import { InstrumentsSheet } from "./Instruments";
+import { AdvisorSheet } from "./Advisor";
 import { VersionsSheet } from "./Versions";
 import { DirectorsReviewSheet } from "./DirectorsReview";
 import { SoundLanesSheet } from "./SoundLanes";
@@ -106,6 +111,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [keys, setKeys] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false, elevenlabs: false });
   const [confirmAll, setConfirmAll] = useState(false);
   const [selecting, setSelecting] = useState(false);
+  const [selectAll, setSelectAll] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [lookOpen, setLookOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -117,6 +123,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [prepareFirst, setPrepareFirst] = useState(false);
   const [guideTip, setGuideTip] = useState<GuideTip | null>(null);
   const [voicesOpen, setVoicesOpen] = useState(false);
+  const [integrityOpen, setIntegrityOpen] = useState(false);
+  const [directionOpen, setDirectionOpen] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [instOpen, setInstOpen] = useState(false);
+  const [advisorOpen, setAdvisorOpen] = useState(false);
   useEffect(() => {      // the next free step: looked up when the project opens and again after the sheets that can change it close
     if (!project.directed && !project.production) { setGuideTip(null); return; }
     if (checkOpen || voicesOpen || danceOpen) return;
@@ -480,6 +491,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Sparkle />} label="AI" onClick={() => setAgentOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Sparkle />} label="Model plans" onClick={() => setAdvisorOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Mic />} label="Instruments" onClick={() => setInstOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Wand />} label="Art style" onClick={() => setStyleOpen(true)} />
+        <RailBtn icon={<I.Mask />} label="Direction" onClick={() => setDirectionOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Alert />} label="Integrity" onClick={() => setIntegrityOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Mic />} label="Voices" onClick={() => setVoicesOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Dance />} label="Dance" onClick={() => setDanceOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
@@ -578,7 +594,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             if (step.startsWith("test:")) open(step.slice(5), "video");
             else if (step === "refs") setLibraryOpen(true);
             else if (step === "export") setExporting(true);
-            else if (step === "keyframes") open((shots.find((x) => !(keyframes[planName] ?? {})[x.id]) ?? shots[0])?.id, "keyframe");
+            else if (step === "keyframes") { setSelectAll(true); setSelecting(true); }
             else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
           }} />}
 
@@ -704,11 +720,16 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
       {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {advisorOpen && <AdvisorSheet dir={project.dir} onClose={() => setAdvisorOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {instOpen && <InstrumentsSheet dir={project.dir} onClose={() => setInstOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {styleOpen && <StyleBibleSheet dir={project.dir} onClose={() => setStyleOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onPickLook={() => { setStyleOpen(false); setLookOpen(true); }} />}
+      {directionOpen && <DirectionSheet dir={project.dir} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {integrityOpen && <IntegritySheet dir={project.dir} onClose={() => setIntegrityOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); setIntegrityOpen(false); }} />}
       {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
       {checkOpen && <CheckupSheet dir={project.dir} prepareFirst={prepareFirst} onClose={() => { setCheckOpen(false); setPrepareFirst(false); }}
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
-                                  onOpen={(where) => { if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
+                                  onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
                                     else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else { setSel(null); setInspector(true); } }} />}
       {agentOpen && <AgentSheet dir={project.dir} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
@@ -732,7 +753,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                  rendered={shots.filter((s) => latest.get(s.id)?.state === "ready").length}
                                  onClose={() => setExporting(false)} />}
       {selecting && board && <SelectReview dir={project.dir} shots={board.shots} sections={map?.sections ?? []}
-                                           initial={sel?.kind === "shot" ? [sel.id] : []} onClose={() => { setSelecting(false); reloadBoard(); refreshPendingKf(); }}
+                                           initial={selectAll ? board.shots.filter((x) => !x.locked).map((x) => x.id) : sel?.kind === "shot" ? [sel.id] : []} start={selectAll ? "review" : "select"} look={lookName(styles, look)} onClose={() => { setSelecting(false); setSelectAll(false); reloadBoard(); refreshPendingKf(); }}
                                            onQueued={(js) => { mergeJobs(js); reloadBoard(); }} />}
       {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
                                     model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
@@ -767,6 +788,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
           plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
           plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
+          plan && { id: "model-plans", label: "Model plans: Economy, Balanced, Premium", hint: "The right model for each shot, three ways, with what each costs; nothing is spent", run: () => setAdvisorOpen(true) },
+          plan && { id: "instruments", label: "Instruments: show what the music plays", hint: "Say which instruments the song has and when; shots where one plays get a recommendation to show it being played", run: () => setInstOpen(true) },
+          { id: "art-style", label: "Art style: the look and its rules", hint: "The style of the whole video, its proportions, palette, lighting, materials and animation rules, and a different look for one scene", run: () => setStyleOpen(true) },
+          plan && { id: "direction", label: "Scene direction: how each scene is played", hint: "Naturalistic, restrained, expressive, symbolic dance or full choreography for each scene, read from the screenplay, with the reasons; your choice wins", run: () => setDirectionOpen(true) },
+          plan && { id: "integrity", label: "Shot integrity: will each shot show its actions?", hint: "Free check of every shot's time and actions before you pay for video; repairs by Start and End frames or by splitting the shot", run: () => setIntegrityOpen(true) },
           plan && { id: "voices", label: "Voices: who sings or speaks each line", hint: "Say who sings, speaks or raps each lyric line (duets, spoken parts); the Director, lip-sync and the dance use it", run: () => setVoicesOpen(true) },
           plan && { id: "dance", label: "Dance Studio", hint: "Browse dances from around the world and design the choreography for your song from them (free, instant, nothing is sent)", run: () => setDanceOpen(true) },
           plan && { id: "prepare", label: "Prepare my video (free)", hint: "Listens to the voices, designs the dance if there is none and runs every free check in one go (nothing is sent or charged)", run: () => { setPrepareFirst(true); setCheckOpen(true); } },

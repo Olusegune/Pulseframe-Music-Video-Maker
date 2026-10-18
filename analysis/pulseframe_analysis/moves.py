@@ -188,9 +188,18 @@ def remove(d: str, move_id: str) -> dict:
     return {"removed": any(m["id"] == move_id for m in mine)}
 
 
+def _unfit(d: str) -> dict:
+    """Shots whose designed dance the story does not call for, for the banner in Dance Studio: {shot: why}. Never raises."""
+    try:
+        from . import dance_plan
+        return dance_plan.unfit(d)
+    except Exception:                                  # noqa: BLE001
+        return {}
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-moves")
-    ap.add_argument("action", choices=["traditions", "search", "add", "remove", "plan", "sheet", "add_ref", "remove_ref"])
+    ap.add_argument("action", choices=["traditions", "search", "add", "remove", "plan", "sheet", "add_ref", "remove_ref", "clear_unfit"])
     ap.add_argument("project", nargs="?")
     ap.add_argument("arg", nargs="?")
     ap.add_argument("--query", default="")
@@ -200,6 +209,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--restricted", action="store_true")
     ap.add_argument("--json", default="")
     ap.add_argument("--file", default="")
+    ap.add_argument("--scope", default="story")
     ap.add_argument("--note", default="")
     ap.add_argument("--traditions", default="")
     ap.add_argument("--seed", type=int, default=1)
@@ -210,10 +220,13 @@ def main(argv: list[str]) -> int:
         if a.action == "traditions":
             res = {"traditions": traditions(), "total": len(MOVES)}
         elif a.action == "search":
-            res = {"moves": search(a.project, a.query, a.tradition, a.bpm, a.energy, a.restricted), "traditions": traditions(), "refs": refs(a.project)}
+            res = {"moves": search(a.project, a.query, a.tradition, a.bpm, a.energy, a.restricted), "traditions": traditions(), "refs": refs(a.project), "unfit": _unfit(a.project)}
         elif a.action == "plan":
             from . import dance_plan
-            res = dance_plan.plan(a.project, [t for t in a.traditions.split(",") if t], a.seed, a.pose_to_pose, a.signature or None)
+            res = dance_plan.plan(a.project, [t for t in a.traditions.split(",") if t], a.seed, a.pose_to_pose, a.signature or None, a.scope if a.scope in ("story", "all") else "story")
+        elif a.action == "clear_unfit":
+            from . import dance_plan
+            res = dance_plan.clear_unfit(a.project)
         elif a.action == "sheet":
             from . import dance_sheet
             res = dance_sheet.write(a.project)

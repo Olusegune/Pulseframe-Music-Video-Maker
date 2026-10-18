@@ -1720,3 +1720,6 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 
 .ag-connect h4 { margin: 14px 0 4px; }
 .ag-pre { margin: 4px 0 6px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.06); overflow-x: auto; white-space: pre-wrap; word-break: break-all; font-size: 12px; user-select: all; }
+
+/* ---- The exact prompt (Director Mode) ---- */
+.fp .wiz-row { margin-top: var(--sp-2); gap: var(--sp-2); }

@@ -83,7 +83,7 @@ def test_the_director_is_told_who_voices_what(proj):
 
 
 def test_spoken_words_are_not_danced(proj):
-    res = dance_plan.plan(proj, ["afrobeats"], seed=1)
+    res = dance_plan.plan(proj, ["afrobeats"], seed=1, scope="all")
     assert "S03" not in res["plan"]["shots"] and "S02" in res["plan"]["shots"]
     assert S.spoken_share(proj, {"start": 8, "end": 12}) == 1.0 and S.spoken_share(proj, {"start": 0, "end": 4}) == 0.0
 

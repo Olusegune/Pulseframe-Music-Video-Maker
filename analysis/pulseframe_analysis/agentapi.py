@@ -200,6 +200,65 @@ def _review(d: str, a: dict) -> dict:
     return {"summary": r["summary"], "findings": r["findings"][:60]}
 
 
+@tool("scene_direction", "How each scene is played (naturalistic, restrained, expressive, symbolic dance or full choreography), with the feeling it was read from, the reasons, and whether the filmmaker chose it. Nothing is changed.")
+def _scene_direction(d: str, a: dict) -> dict:
+    from . import direction
+    r = direction.read_scenes(d)
+    return {"profile": r["project"]["profile"], "scenes": [{k: s[k] for k in ("scene", "heading", "mode", "auto_mode", "overridden", "dominant", "secondary", "tension", "vulnerability", "dance", "why")} for s in r["scenes"]]}
+
+
+@tool("render_integrity", "For every shot: seconds intended, in the take, used by the film and left out, plus shots that list more actions than their time can show, with the repairs on offer (Start and End frames, or split by actions). Nothing is changed.")
+def _render_integrity(d: str, a: dict) -> dict:
+    from . import integrity
+    t, c = integrity.table(d), integrity.coverage(d)
+    return {"shots_with_issues": t["with_issues"], "intended_s": t["intended_s"], "flagged": c["shots"][:MAX_SHOTS], "table": t["shots"][:MAX_SHOTS]}
+
+
+@tool("model_plans", "Economy, Balanced and Premium plans for the whole film: the model for each kind of shot, totals, per-scene cost, assumed remakes, shots a plan cannot do properly, and where each price comes from. Nothing is rendered or spent.")
+def _model_plans(d: str, a: dict) -> dict:
+    from . import advisor
+    r = advisor.advise(d)
+    return {"generated_at": r["generated_at"], "budget_usd": r["budget_usd"], "basis": r["basis"],
+            "plans": {k: {x: p[x] for x in ("label", "total_usd", "video_usd", "keyframe_usd", "retries_usd", "per_scene", "image_model", "models_used", "unmet", "over_budget", "notes")} for k, p in r["plans"].items()}}
+
+
+@tool("keyframe_status", "For every shot: whether its keyframe is approved, ready to choose, rendering, failed or not made yet. Nothing is changed.")
+def _keyframe_status(d: str, a: dict) -> dict:
+    from . import library
+    from .planio import load_plan
+    ids = [s["id"] for sc in load_plan(d)[1].get("scenes", []) for s in sc.get("shots", [])][:MAX_SHOTS]
+    opts = library.keyframe_options(d, ids)
+    def state(o):
+        return "rendering" if o["active"] else "approved" if o["chosen"] else "choose" if any(not p["rejected"] for p in o["options"]) else "failed" if o["failed"] else "missing"
+    rows = {sid: state(o) for sid, o in opts.items()}
+    counts: dict[str, int] = {}
+    for v in rows.values():
+        counts[v] = counts.get(v, 0) + 1
+    return {"counts": counts, "shots": rows}
+
+
+@tool("instruments_plan", "The instruments the song plays and when, instruments the screenplay or music suggest, and the shots where one plays but the shot does not show it, with the line that would be added. Nothing is changed.")
+def _instruments_plan(d: str, a: dict) -> dict:
+    from . import instruments
+    return instruments.suggest(d)
+
+
+@tool("art_style", "The project's look, its Style Bible rules, scenes played in their own look, the order of precedence, and how many keyframes and takes were made in another look. Nothing is changed.")
+def _art_style(d: str, a: dict) -> dict:
+    from . import stylebible
+    r = stylebible.read(d)
+    return {k: r[k] for k in ("style", "bible", "scenes", "precedence", "impact")}
+
+
+@tool("shot_prompt", "The exact prompt the model would be given for a shot's keyframe image or its video, the part PULSEFRAME wrote, the filmmaker's own rewrite if there is one, and the negative prompt. Nothing is sent.",
+      {"shot": SHOT, "kind": {"type": "string", "enum": ["image", "video"]}, "provider": {"type": "string", "enum": PROVIDERS}, "model": {"type": "string", "maxLength": 120}}, ["shot", "kind", "provider", "model"])
+def _shot_prompt(d: str, a: dict) -> dict:
+    from . import compose
+    if not _known(d, [a["shot"]]):
+        raise ToolError(f"There is no shot {a['shot']}.")
+    return compose.final_get(d, a["shot"], a["kind"], a["provider"], a["model"])
+
+
 @tool("list_proposals", "The changes proposed so far and what became of them.")
 def _list_proposals(d: str, a: dict) -> dict:
     return {"proposals": [{k: p[k] for k in ("id", "tool", "args", "reason", "status", "actor", "created")} for p in _proposals(d)[-50:]]}

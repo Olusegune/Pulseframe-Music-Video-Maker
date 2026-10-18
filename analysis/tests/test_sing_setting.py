@@ -93,3 +93,24 @@ def test_the_app_accepts_the_two_settings():
     lib = open(os.path.join(os.path.dirname(__file__), "..", "..", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
     assert '"offscreen" } else { "onscreen"' in lib or 'v == "offscreen"' in lib
     assert 'settings["sing_shot"]' in lib and '["auto", "on", "off"]' in lib
+
+
+def test_a_quiet_story_scene_keeps_the_vocal_as_voice_over(tmp_path, monkeypatch):
+    """Exit Plan S06-01: a bedroom conversation 'begins to speak' while the song plays; nobody there sings it."""
+    from pulseframe_analysis import direction
+    monkeypatch.setattr(direction, "quiet_story_scene", lambda d, scene: True)
+    assert sings(tmp_path, ["Sege"], description="He begins to speak, low and slow.") is None
+    r = sings(tmp_path, ["Sege"], description="Sege sings at the microphone.")
+    assert r and r["performer"] == "Sege"
+    monkeypatch.setattr(direction, "quiet_story_scene", lambda d, scene: False)
+    assert sings(tmp_path, ["Sege"], description="He begins to speak, low and slow.")
+
+
+def test_hands_guard_covers_a_band_named_only_in_performers():
+    from pulseframe_analysis import anatomy
+    assert not anatomy.hands_guard({"performers": ["Band Members"], "visual_prompt": "wide"}, False)
+    assert anatomy.INSTRUMENT_WORDS.search("the bassist and a saxophonist")
+
+
+def test_a_band_in_the_shot_is_not_the_singer_when_the_lead_is_elsewhere(tmp_path):
+    assert sings(tmp_path, ["Band Members"], framing="Wide", description="The band plays while the singer finishes the song.") is None

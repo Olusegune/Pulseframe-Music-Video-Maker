@@ -112,6 +112,89 @@ def lip_measure(d: str, shot_id: str) -> dict:
     return out
 
 
+EYE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["mouths"],
+              "properties": {"mouths": {"type": "array", "items": {"type": "string", "enum": ["open", "closed", "hidden"]}}}}
+EYE_SYSTEM = ("You look at frames of a film clip in time order. For each frame say whether the mouth of the person who is singing or speaking is open (lips apart, as when shaping a sound), "
+              "closed (lips together, or resting), or hidden (turned away, too small, covered, or no person). Answer with exactly one word per frame, in the order given.")
+EYE_FRAMES = 12
+
+
+def lag_from_mouths(mouths: list[str], times: list[float], vocal, fps: int = MOTION_FPS, max_s: float = 0.5) -> dict:
+    """How far the mouth trails the voice (positive: LATE) from frames judged open / closed, by trying shifts of a tenth of a second against the vocal loudness. Pure."""
+    import numpy as np
+    seen = [(t, 1.0 if m == "open" else 0.0) for t, m in zip(times, mouths) if m in ("open", "closed")]
+    opens = sum(1 for _, v in seen if v)
+    if len(seen) < 6 or opens < 2 or len(seen) - opens < 2:
+        return {"verdict": "unclear", "detail": "The mouth is hidden, or never opens and closes, in too many of the pictures to tell.", "seen": len(seen)}
+    v = np.asarray(vocal, dtype=float)
+    if v.std() < 1e-9:
+        return {"verdict": "flat", "detail": "Nothing is sung under this shot.", "seen": len(seen)}
+    v = (v - v.mean()) / v.std()
+    mouth = np.array([x for _, x in seen])
+    scores = {}
+    for step in range(-int(max_s * 10), int(max_s * 10) + 1):
+        lag = step / 10
+        env = np.array([v[min(max(int(round((t - lag) * fps)), 0), len(v) - 1)] for t, _ in seen])
+        if env.std() > 1e-9:
+            scores[lag] = float(np.corrcoef(env, mouth)[0, 1])
+    if not scores:
+        return {"verdict": "unclear", "detail": "No shift lined the mouth up with the voice.", "seen": len(seen)}
+    best = max(scores, key=scores.get)
+    r = scores[best]
+    far = [s for k, s in scores.items() if abs(k - best) > 0.2]
+    sharp = r - (float(np.median(far)) if far else 0.0)
+    return {"verdict": "ok" if r >= 0.35 and sharp >= 0.15 else "unclear", "lag_s": round(best, 2), "r": round(r, 2), "sharp": round(sharp, 2), "seen": len(seen)}
+
+
+def lip_measure_vision(d: str, shot_id: str, client=None, model: str | None = None) -> dict:
+    """The same answer as lip_measure, read by looking at the mouth: a vision model says open or closed in a dozen frames of the take, which are lined up against the vocal. For takes the free
+    movement measure cannot read (the face moves little, the camera moves a lot). Costs one vision call; the app shows that first."""
+    from .fit import MAX_NUDGE, lip_synced
+    from .library import chosen_take, shot_state
+    from .lipsync_check import _frame
+    plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
+    doc = json.load(open(os.path.join(d, f"{plan_name}.json"), encoding="utf-8"))
+    shot = next((s for sc in doc.get("scenes", []) for s in sc.get("shots", []) if s["id"] == shot_id), None)
+    if not shot:
+        raise SystemExit(f"There is no shot {shot_id}.")
+    if not lip_synced(d, shot):
+        raise SystemExit("Nobody is synced to the voice in this shot, so there is no mouth to look at.")
+    jobs = (json.load(open(os.path.join(d, "jobs.json"), encoding="utf-8")) or {}).get("jobs", []) if os.path.exists(os.path.join(d, "jobs.json")) else []
+    take = chosen_take(d, shot_id, plan_name, jobs, shot_state(d))
+    if not take or take.get("media_kind") == "image" or not take.get("output"):
+        raise SystemExit("This shot has no video take to look at yet.")
+    path = os.path.join(d, take["output"])
+    slot = float(shot["end"]) - float(shot["start"])
+    n = max(6, min(EYE_FRAMES, int(slot / 0.3)))
+    times = [slot * (i + 0.5) / n for i in range(n)]
+    content, used = [{"type": "input_text", "text": f"{n} frames, in time order. Say open, closed or hidden for each."}], []
+    for t in times:
+        b = _frame(path, t)
+        if b:
+            content += [{"type": "input_image", "image_url": f"data:image/jpeg;base64,{b}"}]
+            used.append(t)
+    if len(used) < 6:
+        raise SystemExit("The take could not be read as video.")
+    if client is None:
+        from .director import DEFAULT_MODEL, resolve_model
+        from .llm import client as brain
+        client = brain()
+        model = resolve_model(client, DEFAULT_MODEL, vision=True)
+    r = client.responses.create(model=model, input=[{"role": "system", "content": EYE_SYSTEM}, {"role": "user", "content": content}],
+                                text={"format": {"type": "json_schema", "name": "mouths", "schema": EYE_SCHEMA, "strict": True}})
+    mouths = (json.loads(r.output_text).get("mouths") or [])[:len(used)]
+    mouths += ["hidden"] * (len(used) - len(mouths))
+    res = lag_from_mouths(mouths, used, _vocal_line(d, float(shot["start"]), slot, int(slot * MOTION_FPS) or 1))
+    out = {"shot": shot_id, "r": res.get("r"), "confident": res["verdict"] == "ok", "lag_s": res.get("lag_s"), "suggest": 0.0, "mouths": mouths, "method": "eye", "model": model}
+    if res["verdict"] != "ok":
+        out["note"] = res.get("detail") or "The mouth could not be lined up with the voice by eye either. Judge it by eye and use the nudge buttons."
+        return out
+    lag = res["lag_s"]
+    out["suggest"] = round(max(-MAX_NUDGE, min(MAX_NUDGE, lag)), 2)
+    out["note"] = ("The mouth is in time." if abs(lag) < 0.1 else f"The mouth is about {abs(lag):.1f} s {'late' if lag > 0 else 'early'}. A nudge of {out['suggest']:+.1f} s fixes it when you export.")
+    return out
+
+
 def motion_level(path: str, seconds: float | None = None) -> dict:
     """How much a take moves: {mean, active} where mean is the average change per frame (0 to 1) and active the share of frames that changed noticeably."""
     import numpy as np

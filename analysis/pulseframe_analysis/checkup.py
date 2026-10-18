@@ -134,6 +134,25 @@ def _dance_motion(d: str) -> list[dict]:
                   [s["shot"] for s in still], "shots", "Show the shots")]
 
 
+def _actions(d: str) -> list[dict]:
+    """Shots that list more actions than their time can show, or whose picture prompt describes only a later moment: the clip would start from the wrong place. Free; reads the plan."""
+    from . import integrity
+    flagged = integrity.coverage(d)["shots"]
+    if not flagged:
+        return []
+    later = [c["shot"] for c in flagged if c["later"]]
+    crowded = [c["shot"] for c in flagged if c["crowded"]]
+    out = []
+    if later:
+        out.append(_item("actions", "integrity", "look", f"{len(later)} {_plural(len(later), 'shot starts', 'shots start')} from the wrong moment",
+                         "The picture prompt describes only the last of the actions the shot lists, so the video model starts there and the first actions never happen. Use the Start and End frames, or split the shot by its actions, before you pay for video.",
+                         later, "integrity", "Open Shot integrity"))
+    if crowded:
+        out.append(_item("crowded_actions", "integrity", "note", f"{len(crowded)} {_plural(len(crowded), 'shot lists', 'shots list')} more actions than {_plural(len(crowded), 'its', 'their')} time can show",
+                         "About one action a second or less. A generated clip can carry two or three; the rest are skipped or rushed. Splitting a shot by its actions keeps all of them.", crowded, "integrity", "Open Shot integrity"))
+    return out
+
+
 def _voices(d: str) -> list[dict]:
     from . import singers
     return [_item(f["id"], "voices", f["level"], f["title"], f["detail"], f["shots"], "voices", "Open Voices") for f in singers.review(d)]
@@ -153,7 +172,7 @@ def _dance(d: str) -> list[dict]:
     return [_item(f["id"], "dance", f["level"], f["title"], f["detail"], f["shots"], "dance", "Open Dance Studio") for f in dance_plan.review(d)]
 
 
-PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Dance", _dance), ("Dance takes", _dance_motion), ("Added frames", _cast), ("Voices", _voices), ("Lip-sync", _lipsync), ("Supervisor", _supervisor))
+PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Dance", _dance), ("Dance takes", _dance_motion), ("Shot actions", _actions), ("Added frames", _cast), ("Voices", _voices), ("Lip-sync", _lipsync), ("Supervisor", _supervisor))
 
 
 def run(d: str) -> dict:

@@ -3,6 +3,8 @@ import { api, errorText, fmtTime, type BoardShot, type Estimate, type Job, type 
 import * as I from "./icons";
 import { FramesPanel } from "./Frames";
 import { ask } from "./ask";
+import { KeyframeBoard } from "./KeyframeBoard";
+import { kfLine, kfSummary, kfToMake } from "./kfBoardLogic";
 
 /** Select → keyframes → review → video: pay for video only where the still is already right.
  *  Nothing is deleted: rejected stills are only hidden from automatic picks, and earlier takes stay in each shot's versions. */
@@ -44,10 +46,14 @@ export function sectionGroups(sections: Section[], shots: { start: number; end: 
     .filter((g) => shots.some((x) => x.start < g.end - 0.01 && x.end > g.start + 0.01));
 }
 
-export function SelectReview({ dir, shots, sections, initial, onClose, onQueued }: {
-  dir: string; shots: BoardShot[]; sections: Section[]; initial: string[]; onClose: () => void; onQueued: (jobs: Job[]) => void;
+export function SelectReview({ dir, shots, sections, initial, onClose, onQueued, start = "select", look = "" }: {
+  dir: string; shots: BoardShot[]; sections: Section[]; initial: string[]; onClose: () => void; onQueued: (jobs: Job[]) => void; start?: "select" | "review"; look?: string;
 }) {
-  const [step, setStep] = useState<Step>("select");
+  const [step, setStep] = useState<Step>(start);
+  const [view, setView] = useState<"sheet" | "list">("sheet");
+  const [big, setBig] = useState<string | null>(null);
+  const [modes, setModes] = useState<Record<number, string>>({});
+  const [lockedNow, setLockedNow] = useState<Record<string, boolean>>({});
   const [sel, setSel] = useState<Set<string>>(new Set(initial));
   const [variants, setVariants] = useState(2);
   const [route, setRoute] = useState<{ image: Route; video: Route } | null>(null);
@@ -60,6 +66,7 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued 
   const ids = useMemo(() => shots.filter((s) => sel.has(s.id)).map((s) => s.id), [shots, sel]);
   const editable = (s: BoardShot) => !s.locked;
 
+  useEffect(() => { api.direction(dir, "read").then((r) => setModes(Object.fromEntries(r.scenes.map((s) => [s.scene, s.mode])))).catch(() => {}); }, [dir]);
   useEffect(() => {
     Promise.all([api.routing<Route>(dir, "pick", { kind: "image" }), api.routing<Route>(dir, "pick", { kind: "video" })])
       .then(([image, video]) => setRoute({ image, video })).catch((e) => setErr(errorText(e)));
@@ -137,6 +144,7 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued 
           <p className="sub">Pick only the shots you want to work on. Stills come first and cost a few cents; video is only made for the keyframes you approve.</p>
           {groups.length > 0 && <div className="sr-sections">
             {groups.map((s, i) => <button key={i} className="chip" onClick={() => pickSection(s)}>{s.label}</button>)}
+            <button className="btn small primary" title="Select every shot and go straight to making their keyframes" onClick={() => { setSel(new Set(shots.filter(editable).map((s) => s.id))); setStep("review"); }}>Generate all keyframes</button>
             <button className="link" onClick={() => setSel(new Set(shots.filter(editable).map((s) => s.id)))}>All</button>
             <button className="link" onClick={() => setSel(new Set())}>None</button>
           </div>}
@@ -158,7 +166,31 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued 
         {step === "review" && <>
           <p className="sub">Click the still you want for each shot; it becomes the first frame of its video. Re-roll one shot with a note, or reject a still.
             Every still is kept.</p>
-          <div className="sr-rows">
+          {(() => {
+            const lockedSet = new Set(shots.filter((s) => lockedNow[s.id] ?? s.locked).map((s) => s.id));
+            const sum = kfSummary(ids, opts, lockedSet);
+            const redo = kfToMake(ids, opts, lockedSet);
+            const failed = kfToMake(ids, opts, lockedSet, true);
+            return (<div className="kb-bar">
+              <div className="kb-prog" role="progressbar" aria-valuemin={0} aria-valuemax={sum.total} aria-valuenow={sum.done} aria-label="Keyframes approved"><i style={{ width: `${sum.total ? Math.round((sum.done / sum.total) * 100) : 0}%` }} /></div>
+              <span className="kb-line" role="status">{kfLine(sum)}</span>
+              <div style={{ flex: 1 }} />
+              {sum.choose > 0 && <button className="btn small" disabled={!!busy} title="Approve the newest keyframe of every shot that has none chosen yet. Approved ones are never replaced."
+                onClick={() => act(() => api.library(dir, "approve_keyframes", { shots: ids }))}>Approve all {sum.choose} ready</button>}
+              {failed.length > 0 && <button className="btn small" disabled={!!busy} onClick={async () => await ask(`Try ${failed.length} failed keyframe${failed.length === 1 ? "" : "s"} again on ${r?.label ?? r?.model}.\n\nCost: ${money(est, r?.provider)}. Start?`) && queue(failed, "image", 1)}>Retry {failed.length} failed</button>}
+              {redo.length > 0 && <button className="btn small primary" disabled={!!busy || !r?.provider} onClick={async () => await ask(`Make ${redo.length * variants} stills (${variants} per shot) for the ${redo.length} shots that have none, on ${r?.label ?? r?.model}.\n\nCost: ${money(est, r?.provider)}. Nothing already approved is touched. Start?`) && queue(redo, "image", variants)}>Make the {redo.length} missing</button>}
+              <div className="kb-view" role="group" aria-label="View">
+                <button className={view === "sheet" ? "on" : ""} aria-pressed={view === "sheet"} onClick={() => setView("sheet")}>Contact sheet</button>
+                <button className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>One by one</button>
+              </div>
+            </div>);
+          })()}
+          {view === "sheet" && <KeyframeBoard dir={dir} shots={shots.filter((s) => sel.has(s.id)).map((s) => ({ ...s, locked: lockedNow[s.id] ?? s.locked }))} opts={opts} thumbs={thumbs} look={look} modes={modes}
+            onChoose={(shot, job) => act(() => api.library(dir, "choose_keyframe", { shot, job }))}
+            onLock={(shot, on) => act(async () => { await api.library(dir, "lock", { shot, on }); setLockedNow((l) => ({ ...l, [shot]: on })); })}
+            onRemake={(shot) => { void queue([shot], "image", 1); }} onOpen={setBig} />}
+          {big && <div className="overlay kb-big" onClick={() => setBig(null)}><img src={media(dir, big)} alt="The keyframe, larger" /></div>}
+          <div className="sr-rows" hidden={view === "sheet"}>
             {ids.map((id) => {
               const o = opts[id];
               return (

@@ -16,7 +16,7 @@ The short way from a song to a finished film. Each step says where it is and wha
 3. **Voices.** Open **Voices**: who sings, speaks or raps each line. *Suggest from the audio* proposes sung or spoken, and a lower or higher voice, for you to accept. Spoken lines are acted and not danced. *(free)* → *Voices*
 4. **Dance.** Open **Dance**: pick traditions, press *Design the dance for my song*. One signature move for the chorus, gentler moves in the verses, the 8-counts and each move's end pose are written into every dance shot. *Write the 8-count sheet* for rehearsal. *(free, instant)* → *Dance Studio*
 5. **Check the video.** The **Check** button (left rail) runs every free check at once: the export check, pacing, the Director's review, the dance (tempo, chorus shots with no move, takes where nobody moved), added frames with nobody assigned, voices, lip-sync windows. It lists what to fix, look at or note. *(free)* → section 8
-6. **References and keyframes.** Character pictures, then one keyframe per shot; approve the ones you like. Frames you insert take your cast and place by default. *(a few cents each, or free with ComfyUI)* → sections 19, *Insert a frame*
+6. **References and keyframes.** Character pictures, then **Generate all keyframes** in the golden strip: every shot without one, the price shown first, then a contact sheet of all of them to approve, retry or lock. Frames you insert take your cast and place by default. *(a few cents each, or free with ComfyUI)* → sections 19, *Insert a frame*
 7. **Try the shot.** On the Video tab, **Fast draft** gives a quick, cheaper look. *(cents)* → section 22
 8. **Make the shot.** **Final quality** and **Render video**. Simple Mode uses Kling; **Premium · Seedance 2** is one click with a cost warning. For a shot that must end a particular way, use **Start and end frames**. *(the shot's price, shown first)* → sections 5, 22, *Which video model Simple Mode uses*
 9. **Choose the take.** *Takes*: play them (they preview on hover) and press **Use this take in the video**. *(free)* → section 5
@@ -79,6 +79,17 @@ A singing shot always shows the start of its take, because the recorded voice st
 ### Free models: pictures, video and music
 
 In **Settings, ComfyUI**, press **Find ComfyUI**, then install what you want with the button on each ready-made workflow: SDXL for pictures, Wan 2.2 5B or LTX-Video for video, and ACE-Step for music. They are free and run on your graphics card; each shows its size. In **Make a song**, *Free on this computer (ACE-Step)* then makes the song with no credits. On a singing shot's **Video** tab, **Measure it for me (free)** suggests the lip-sync nudge, and in **Voices**, *Suggest from the audio* can tell a lower voice from a higher one.
+
+### Scene direction, art style, instruments, model plans
+
+Four free panels on the left rail shape the film before anything is spent.
+
+- **Direction:** how each scene is played (naturalistic, restrained, expressive, symbolic dance, full choreography), read from your screenplay, lyrics and music, with the reasons. Your choice always wins. A quiet scene stays quiet whatever the music does.
+- **Art style:** the look of the whole video, a Style Bible (proportions, palette, lighting, materials, animation rules), a different look for one scene, and what changing the look leaves behind. Reference pictures give identity only in a drawn, modelled or crafted look.
+- **Instruments:** which instruments the song plays and when. Shots where one plays and the shot does not show it get a recommendation you can accept one by one or all at once.
+- **Model plans:** Economy, Balanced and Premium for the whole film, shot by shot, with what each costs and why. Nothing is rendered or spent.
+
+In Director Mode, **The exact prompt** under the keyframe and the video shows every word the model is given and lets you rewrite it. Your version is used exactly as written until you go back to PULSEFRAME's.
 
 ### Check my video
 

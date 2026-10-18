@@ -19,6 +19,11 @@ import { CheckupSheet } from "../Checkup";
 import { DanceStudio } from "../DanceStudio";
 import { VoicesSheet } from "../Voices";
 import { NewModelsSheet } from "../NewModels";
+import { IntegritySheet } from "../Integrity";
+import { DirectionSheet } from "../Direction";
+import { StyleBibleSheet } from "../StyleBible";
+import { InstrumentsSheet } from "../Instruments";
+import { AdvisorSheet } from "../Advisor";
 import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
@@ -118,6 +123,32 @@ mockIPC((cmd, a) => {
     case "render_catalog": return [["Kling 3.0", "kling-3.0/video", 1], ["Kling V3 Turbo Image to Video", "kling/v3-turbo-image-to-video", 2], ["Kling 3.0 Omni Image To Video", "kling-3.0/omni", 3], ["seedance-2", "bytedance/seedance-2", 4],
       ["Bytedance Seedance 2.5", "bytedance/seedance-2-5", 5], ["MiniMax H3 Image-to-Video", "minimax-h3/image-to-video", 6], ["Wan 3.0 - Video", "alibaba/wan-3.0/image-to-video", 7], ["Bytedance Seedance 2.0 Mini", "bytedance/seedance-2-mini", null], ["HappyHorse-1-1 image-to-video", "happyhorse/image-to-video", 8]]
       .map(([title, model, rec]) => ({ provider: "kie", model, title, category: "video", rec }));
+    case "advisor": {
+      const m = (label: string, tier: string, usd: number) => ({ label, provider: "kie", model: label, tier, verified: true, key: true, price_usd: usd, price_basis: "charged" });
+      const plan = (label: string, total: number, model: ReturnType<typeof m>, over = false) => ({ label, video_usd: total * 0.8, keyframe_usd: total * 0.05, retries_usd: total * 0.15, total_usd: total, per_scene: { "1": total / 2, "2": total / 2 },
+        image_model: { label: "Nano Banana", provider: "kie", model: "nb", price_usd: 0.02, price_basis: "charged" }, models_used: { [model.label]: 9 }, unmet: [], reused: 19, keys_missing: [], notes: [], over_budget: over,
+        shots: [{ shot: "S02-03", scene: 2, kinds: ["sung"], model, usd: 1, reused: false, unmet: [], why: "sung; needs follows song" }] });
+      return { generated_at: "2026-10-18 09:00", budget_usd: 50, retry_rate: { economy: 0.4, standard: 0.25, premium: 0.15 }, basis: { charged: "what it cost before", listed: "published", seeded: "starting figure", assumed: "a high guess" },
+        plans: { economy: plan("Economy", 3, m("Hailuo 2.3", "standard", 0.15)), balanced: plan("Balanced", 9, m("Kling", "standard", 0.51)), premium: plan("Premium", 68.7, m("Seedance 2", "premium", 4.59), true) } };
+    }
+    case "instruments": return { declared: [{ name: "piano", from: 12, to: 60 }, { name: "saxophone" }], to_confirm: ["drums"], heard: ["bass"], shots: [
+      { shot: "S02-03", scene: 2, start: 14, end: 18.5, instrument: "piano", cue: "Show the pianist's hands moving on the piano keys: the piano the song is playing here is played on screen.", reason: "", applied: false },
+      { shot: "S04-01", scene: 4, start: 40, end: 46, instrument: "saxophone", cue: "Show the saxophonist playing the saxophone.", reason: "", applied: true }], skipped: [{ shot: "S06-01", why: "A quiet story scene." }] };
+    case "stylebible": return { style: { id: "claymation", name: "Claymation", prompt: "Claymation: hand-sculpted figures with visible thumbprints, warm practical light." }, styles: [
+      { id: "claymation", name: "Claymation", group: "Stop motion & handmade", description: "" }, { id: "live-action", name: "Live action", group: "Live action", description: "" }, { id: "anime", name: "Anime", group: "2D", description: "" }],
+      bible: { proportions: "Big heads, small hands", palette: "Warm ochre, deep indigo", lighting: "", materials: "Thumbprints in the clay", animation: "Stepped on twos", notes: "" },
+      scenes: [{ scene: 1, heading: "THE FLAT", style: null }, { scene: 6, heading: "THE MEMORY", style: "live-action" }], precedence: ["What you wrote or locked in the shot", "The scene's own look", "The project look and Style Bible", "Reference pictures (identity only in a stylised look)", "The model's defaults"],
+      line: "", impact: { style: "claymation", keyframes: 3, takes: 1, shots: ["S01-01", "S01-02", "S02-01"] } };
+    case "direction": return { project: { profile: "restrained" }, scenes: [
+      { scene: 2, heading: "THE BAND", start: 12, end: 36, mode: "restrained", auto_mode: "restrained", overridden: false, dominant: "tension", secondary: "longing", motivation: "", subtext: "Sege does not look at the door.", tension: 7, vulnerability: 3, energy: 4.3, dance: false, intensity: 1, why: ["The scene is built from quiet story moments (6 of them)."] },
+      { scene: 6, heading: "I NO WAN BREAK, I WAN MEND", start: 116.9, end: 142.8, mode: "restrained", auto_mode: "restrained", overridden: false, dominant: "tenderness", secondary: "tension", motivation: "He needs the boy to come to him.", subtext: "Sege does not force contact.", tension: 6, vulnerability: 8, energy: 9, dance: false, intensity: 1, why: ["The screenplay asks for restraint (hold on the embrace, slowly pushes in, no flashy)."] },
+      { scene: 8, heading: "LEARNING TO STAY", start: 170.8, end: 196.7, mode: "expressive", auto_mode: "restrained", overridden: true, dominant: "hope", secondary: "fear", motivation: "", subtext: "", tension: 4, vulnerability: 5, energy: 9, dance: null, intensity: 6, why: ["You chose expressive movement for this scene.", "The scene is built from quiet story moments (3 of them)."] }] };
+    case "integrity": return x.action === "table" ? { with_issues: 3, intended_s: 196.4, shots: [
+      { shot: "S06-02", scene: "Childhood Home", intended_s: 12.96, take_s: 14.04, used_s: 12.96, left_out_s: 1.08, held_s: 0, model: "bytedance/seedance-2-mini", actions: 13, issues: [{ kind: "crowded", text: "13 actions in 13.0 s is about 1.0 s for each: a generated clip cannot show them all." }, { kind: "later", text: "The picture prompt describes only the last moment, so the video starts from there and the first actions never happen." }] },
+      { shot: "S01-01", scene: "City", intended_s: 11.04, take_s: 10.04, used_s: 10.04, left_out_s: 0, held_s: 1.0, model: "kling-2.6/image-to-video", actions: 6, issues: [{ kind: "held", text: "The take is 1.0 s short of the shot, so its last picture is held." }] },
+      { shot: "S04-01", scene: "Apartment", intended_s: 6.5, take_s: null, used_s: null, left_out_s: null, held_s: null, model: null, actions: 6, issues: [{ kind: "no_take", text: "No take yet: the film shows a storyboard card." }] },
+      { shot: "S08-03", scene: "Club", intended_s: 8.9, take_s: 9.04, used_s: 8.9, left_out_s: 0.12, held_s: 0, model: "bytedance/seedance-2-mini", actions: 2, issues: [] }] }
+      : x.action === "coverage" ? { flagged: 1, shots: [{ shot: "S06-02", scene: 6, actions: 13, seconds: 13.0, per_action: 1.0, repairs: ["start_end", "split"], issues: [] }] } : { into: ["S06-02", "S06-02s2", "S06-02s3"] };
     case "guide": return x.action === "tip" ? { tip: { id: "dance", open: "dance", label: "Open Dance Studio", text: "Design the dance for your chorus: free, instant, and it goes into every dance shot's prompt." } }
       : x.action === "finish" ? { shots: 62, keyframes: 8, modes: { cheapest: { usd: 9.4, free: false, approx: false, label: "Hailuo", reason: "" }, balanced: { usd: 21.7, free: false, approx: false, label: "Kling", reason: "" },
         premium: { usd: 64.2, free: false, approx: false, label: "Seedance 2", reason: "" }, hybrid: { usd: 0.4, free: false, approx: false, label: "ComfyUI", reason: "" }, local: { usd: 0, free: true, approx: false, label: "ComfyUI", reason: "" } } }
@@ -275,6 +306,11 @@ const scenes: Record<string, () => ReactNode> = {
   volume: () => <div className="transport" style={{ display: "inline-flex", padding: 16 }}><div className="volume"><button className="icon-btn" aria-label="Mute">🔊</button>
     <input type="range" min={0} max={1} step={0.01} defaultValue={0.45} aria-label="Volume" style={{ ["--v" as string]: "45%" }} /></div></div>,
   videotab: () => <div className="sheet glass" style={{ width: 640 }}><RenderPanel dir={DIR} shot={shots[0]} jobs={[]} director keys={keys} onQueued={noop} onSettings={noop} lookId="x" /></div>,
+  advisor: () => <AdvisorSheet dir={DIR} onClose={noop} />,
+  instruments: () => <InstrumentsSheet dir={DIR} onClose={noop} />,
+  stylebible: () => <StyleBibleSheet dir={DIR} onClose={noop} />,
+  direction: () => <DirectionSheet dir={DIR} onClose={noop} />,
+  integrity: () => <IntegritySheet dir={DIR} onClose={noop} />,
   newmodels: () => <NewModelsSheet dir={DIR} onClose={noop} />,
   voices: () => <VoicesSheet dir={DIR} onClose={noop} onChanged={noop} />,
   dancestudio: () => <DanceStudio dir={DIR} onClose={noop} />,

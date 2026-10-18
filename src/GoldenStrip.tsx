@@ -51,6 +51,7 @@ export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onT
       <div className="g-side">
         {onTour && <button className="g-help" onClick={onTour} title="Show the welcome tour" aria-label="Show the welcome tour">?</button>}
         {next && <span className="g-next"><I.Rocket size={13} /> Next: <b>{next.label.toLowerCase()}</b></span>}
+        {next?.id === "keyframes" && <button className="btn small primary" onClick={() => onGo("keyframes")} title="Make a keyframe for every shot that has none, see the price first, review them on one sheet, then approve">Generate all keyframes</button>}
         {spent !== null && <span className="g-spent num" title="Spent on this project so far">{`$${spent.toFixed(2)}`}{budget ? ` / $${budget.toFixed(0)}` : ""}</span>}
       </div>
     </nav>

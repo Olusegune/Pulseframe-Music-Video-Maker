@@ -391,8 +391,8 @@ def main(argv: list[str]) -> int:
         elif a.action == "suggest":
             res = suggest(a.project)
         elif a.action == "measure":
-            from .videomotion import lip_measure
-            res = lip_measure(a.project, str(x.get("shot") or ""))
+            from .videomotion import lip_measure, lip_measure_vision
+            res = (lip_measure_vision if x.get("eye") else lip_measure)(a.project, str(x.get("shot") or ""))
         elif a.action == "nudge":
             sid = str(x.get("shot") or "")
             res = set_nudge(a.project, sid, x.get("seconds")) if "seconds" in x else {"shot": sid, "seconds": get_nudge(a.project, sid)}

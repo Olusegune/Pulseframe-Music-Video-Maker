@@ -3,7 +3,7 @@ import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type DanceMove, type DancePlanResult, type DanceRef, type DanceTradition } from "./api";
 import * as I from "./icons";
 
-type Found = { moves: DanceMove[]; traditions: DanceTradition[]; refs: Record<string, DanceRef[]> };
+type Found = { moves: DanceMove[]; traditions: DanceTradition[]; refs: Record<string, DanceRef[]>; unfit?: Record<string, string> };
 
 /** How many of ten energy dots to fill. Pure. */
 export function energyLabel(n: number): string { return n <= 3 ? "gentle" : n <= 6 ? "medium" : n <= 8 ? "lively" : "high energy"; }
@@ -16,7 +16,8 @@ export function moveMeta(m: Pick<DanceMove, "bpm" | "energy" | "mode" | "confide
 /** What a finished design says. Pure. */
 export function planSummary(r: DancePlanResult): string {
   const poses = r.end_poses ? ` ${r.end_poses} ${r.end_poses === 1 ? "shot has" : "shots have"} an end pose to move toward.` : "";
-  return `Designed ${r.shots} ${r.shots === 1 ? "shot" : "shots"} with ${r.moves_used} different ${r.moves_used === 1 ? "move" : "moves"}. ${r.signature.name} is the signature move of the chorus.${poses}`;
+  const kept = r.skipped ? ` The story does not call for a dance in ${r.skipped} ${r.skipped === 1 ? "shot" : "shots"}, so they stay acted.` : "";
+  return `Designed ${r.shots} ${r.shots === 1 ? "shot" : "shots"} with ${r.moves_used} different ${r.moves_used === 1 ? "move" : "moves"}. ${r.signature.name} is the signature move of the chorus.${kept}${poses}`;
 }
 
 /** Dance Studio: browse the Move Library by tradition, and design the dance for this song from it. The design is free, local and instant; every prompt for a dance shot then carries the
@@ -29,6 +30,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
   const [picked, setPicked] = useState<string[]>([]);
   const [signature, setSignature] = useState("");
   const [poseToPose, setPoseToPose] = useState(true);
+  const [scope, setScope] = useState<"story" | "all">("story");
   const [seed, setSeed] = useState(1);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<DancePlanResult | null>(null);
@@ -48,7 +50,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
     const s = again ? seed + 1 : seed;
     if (again) setSeed(s);
     setBusy(true); setErr(""); setDone(null);
-    api.moves<{ plan: unknown } & DancePlanResult>(dir, "plan", { traditions: picked, seed: s, signature, pose_to_pose: poseToPose })
+    api.moves<{ plan: unknown } & DancePlanResult>(dir, "plan", { traditions: picked, seed: s, signature, pose_to_pose: poseToPose, scope })
       .then((r) => { setDone(r); onDesigned?.(); }).catch((e) => setErr(errorText(e))).finally(() => setBusy(false));
   };
   const save = () => {
@@ -71,6 +73,12 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>
 
+        {found?.unfit && Object.keys(found.unfit).length > 0 && (
+          <div className="ds-unfit" role="alert">
+            <b>{Object.keys(found.unfit).length} {Object.keys(found.unfit).length === 1 ? "shot has" : "shots have"} a dance the story does not call for.</b>
+            <span className="dim"> They read as quiet moments (for example {Object.entries(found.unfit).slice(0, 2).map(([s, w]) => `${s}: ${w.replace(/\.$/, "")}`).join("; ")}).</span>
+            <button className="btn small" onClick={() => api.moves(dir, "clear_unfit").then(() => { onDesigned?.(); load(); }).catch((e) => setErr(errorText(e)))}>Take the dance off these shots</button>
+          </div>)}
         <section className="ds-design" aria-label="Design the dance for this song">
           <h3 className="perf-h">1. Where should the dance come from?</h3>
           <div className="ds-chips" role="group" aria-label="Traditions to use">
@@ -78,6 +86,10 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
               <button key={t.id} className={`chip ${picked.includes(t.id) ? "on" : ""}`} aria-pressed={picked.includes(t.id)} onClick={() => toggle(t.id)} title={t.feel}>{t.name} <span className="dim">{t.moves}</span></button>))}
           </div>
           <p className="dim ds-hint">{picked.length ? `Using ${picked.length} ${picked.length === 1 ? "tradition" : "traditions"}.` : "Nothing chosen: moves from every tradition that fits the song's tempo."}</p>
+          <div className="seg" role="radiogroup" aria-label="Where should it dance">
+            <button role="radio" aria-checked={scope === "story"} className={scope === "story" ? "on" : ""} onClick={() => setScope("story")} title="Quiet story moments (an embrace, an argument, a memory) stay acted">Where the story calls for it</button>
+            <button role="radio" aria-checked={scope === "all"} className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>Every shot</button>
+          </div>
           <label className="ds-check"><input type="checkbox" checked={poseToPose} onChange={(e) => setPoseToPose(e.target.checked)} /> Also set each move's last pose as the shot's end picture (pose to pose). Shots that already have an end picture are left alone.</label>
           {signature && <p className="dim ds-hint">Signature move: <b>{found?.moves.find((m) => m.id === signature)?.name ?? signature}</b> <button className="link" onClick={() => setSignature("")}>choose automatically</button></p>}
           <div className="ds-actions">

@@ -1,3 +1,4 @@
+import { FinalPrompt } from "./FinalPrompt";
 import { useEffect, useRef, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type Job, type KeyStatus, type Manifest, type Shot } from "./api";
 import { useRouting } from "./Routing";
@@ -37,8 +38,6 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const [auto, setAuto] = useState<Record<string, unknown>>({});
   const [pins, setPins] = useState<Record<string, unknown>>({});
   const [fix, setFix] = useState("");
-  const [told, setTold] = useState("");
-  const [refs, setRefs] = useState<{ label: string; media: string }[]>([]);
   const fixRef = useRef<HTMLDivElement>(null);
   const stills = jobs.filter((j) => j.shot_id === shot.id && j.kind === "image" && j.state !== "dismissed")
     .sort((a, b) => b.created - a.created);
@@ -61,8 +60,8 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   useEffect(() => {
     let live = true;
     api.renderPreview(dir, shot.id, provider, model, settled, "image")
-      .then((r) => { if (live) { setManifest(r.manifest); setAuto(r.payload); setTold(String(r.payload[r.manifest.roles.prompt ?? "prompt"] ?? "")); setRefs(r.references ?? []); } })
-      .catch(() => { if (live) { setManifest(null); setAuto({}); setTold(""); setRefs([]); } });
+      .then((r) => { if (live) { setManifest(r.manifest); setAuto(r.payload); } })
+      .catch(() => { if (live) { setManifest(null); setAuto({}); } });
     return () => { live = false; };
   }, [dir, shot.id, provider, model, settled, frame, quality]);
   const est = useEstimate(dir, [shot.id], provider, model, "image", [frame, quality]);
@@ -154,15 +153,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
         <div className="pr-ideas">{FIXES.map((t) => <button key={t} className="pr-idea" onClick={() => setFix((f) => (f.includes(t) ? f : (f.trim() ? `${f.trim().replace(/[.,]$/, "")}. ` : "") + t))}>{t}</button>)}</div>
         {fix.trim() && <p className="dim kf-fix-hint">Added to the prompt as: “Corrections from review: {fix.trim().replace(/\.$/, "")}.”</p>}
       </div>
-      {told && (
-        <details className="set-card kf-prompt">
-          <summary><I.Doc size={14} /> What the model is told</summary>
-          <pre className="kf-pre">{told}</pre>
-          {refs.length > 0 && <><p className="dim kf-fix-hint">Pictures it is shown for consistency:</p>
-            <ul className="kf-refs">{refs.map((r, i) => <li key={i}>{r.label}</li>)}</ul></>}
-          <p className="dim kf-fix-hint">This is built from the shot, the Production Bible, the library and the camera &amp; lighting choices. To change the shot's wording, edit the shot's details above; to steer this remake, use the box above.</p>
-        </details>
-      )}
+      <FinalPrompt dir={dir} shot={shot.id} kind="image" provider={provider} model={model} director={director} refresh={stills.length} />
       {error && <div className="error-text">{error}</div>}
       <DockSlot tab="keyframe">
         <DockBar chips={<>

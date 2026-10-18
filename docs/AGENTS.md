@@ -6,7 +6,7 @@ PULSEFRAME can be driven by an AI agent through the same engine the app uses. Th
 
 | Tier | What it is | Tools |
 |---|---|---|
-| `read` | looks, changes nothing | `project_summary`, `list_shots`, `get_take_windows`, `export_check`, `suggest_take_windows`, `pacing_report`, `review_cut`, `list_proposals` |
+| `read` | looks, changes nothing | `project_summary`, `list_shots`, `get_take_windows`, `export_check`, `suggest_take_windows`, `pacing_report`, `review_cut`, `scene_direction`, `render_integrity`, `model_plans`, `keyframe_status`, `instruments_plan`, `art_style`, `shot_prompt`, `list_proposals` |
 | `local` | free and harmless | `export_film` (makes a film file; the Export Guardian and the export validator check it, and the result comes back with the validator's status and each check), `undo_my_changes` |
 | `write` | changes the project's settings | `set_take_window`, `clear_take_window`, `approve_take`, `set_transition`, `focus_on_beat` |
 | `spend` | would cost money | `render_shots` (and `estimate_render`, a `read` tool that only prices) |

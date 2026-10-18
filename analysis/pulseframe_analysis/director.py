@@ -79,7 +79,11 @@ You direct one scene at a time from a writer's script. The writer is the creativ
 - Shot durations must sum to the scene duration. Cuts are placed on beats by the software.
 - Follow the scene's production notes (camera, lighting, performance, audio, VFX, continuity)
   and the character bible (appearance, acting notes).
-- This is a MUSIC VIDEO and the song is the point. In a chorus, a pre-chorus, a hook or any other high-energy section, the people on screen PERFORM it: they dance (follow the
+- `emotional_direction.instruments_playing`, when present, lists the instruments the song plays during this scene. In a performance or high-energy shot, show one of them being played (hands on the keys, the bow on the strings) when it is natural; never put an instrument into a quiet story moment.
+- `emotional_direction` is the filmmaker's decision about how this scene is played (naturalistic, restrained, expressive, symbolic dance or full choreography), with its dominant feeling and
+  the subtext held back. It overrides the song: in a naturalistic or restrained scene nobody dances, whatever part of the song it sits in; act the feeling and let the music carry it. Show the
+  subtext in the eyes, the pauses and what a person does not do. Use dance only where the mode allows it.
+- This is a MUSIC VIDEO and the song is the point. Unless `emotional_direction` says the scene is naturalistic or restrained, in a chorus, a pre-chorus, a hook or any other high-energy section, the people on screen PERFORM it: they dance (follow the
   choreography notes given for that section), move to the beat, or sing to camera, in shots wide and long enough to show it; `movement` then says what the dance is, not that they
   stand. Keep stillness and pure acting for what the script makes story-only (a quiet reveal, a memory, a talk). In a verse people still move with the music in small ways (a sway,
   a step, a head or shoulder bounce) unless the script gives them something else to do. Never invent steps the choreography notes do not support.
@@ -158,7 +162,7 @@ def choreo_of(project_dir: str) -> list[dict]:
         return []
 
 
-def scene_brief(plan: dict, scene: dict, song_map: dict, arcs: dict | None = None, choreo: list[dict] | None = None) -> str:
+def scene_brief(plan: dict, scene: dict, song_map: dict, arcs: dict | None = None, choreo: list[dict] | None = None, direction: dict | None = None) -> str:
     lyric_idx = scene.get("sung_lines", [])
     here = {p for sh in scene["shots"] for p in sh.get("performers") or []} | set(scene.get("characters") or [])
     arcs = {n: pts for n, pts in (arcs or {}).items() if pts and n in here}
@@ -167,6 +171,7 @@ def scene_brief(plan: dict, scene: dict, song_map: dict, arcs: dict | None = Non
     voiced = [{"line": str(l.get("text"))[:90], "by": l.get("singers") or [], "how": l.get("mode") or "sung"} for l in song_map.get("lyrics", [])
               if (l.get("singers") or l.get("mode")) and l.get("start") is not None and l["start"] < scene["end"] and (l.get("end") or l["start"]) > scene["start"]][:12]
     return json.dumps({
+        **({"emotional_direction": direction} if direction else {}),
         **({"vocals_by_line": voiced} if voiced else {}),
         **({"emotional_arcs": arcs} if arcs else {}),
         **({"choreography_by_song_section": steps} if steps else {}),
@@ -184,11 +189,11 @@ def scene_brief(plan: dict, scene: dict, song_map: dict, arcs: dict | None = Non
     }, ensure_ascii=False)
 
 
-def direct_scene(client, model: str, plan: dict, scene: dict, song_map: dict, arcs: dict | None = None, choreo: list[dict] | None = None) -> dict:
+def direct_scene(client, model: str, plan: dict, scene: dict, song_map: dict, arcs: dict | None = None, choreo: list[dict] | None = None, direction: dict | None = None) -> dict:
     resp = client.responses.create(
         model=model,
         input=[{"role": "system", "content": SYSTEM},
-               {"role": "user", "content": scene_brief(plan, scene, song_map, arcs, choreo)}],
+               {"role": "user", "content": scene_brief(plan, scene, song_map, arcs, choreo, direction)}],
         text={"format": {"type": "json_schema", "name": "directed_scene", "schema": SCENE_SCHEMA, "strict": True}},
     )
     return json.loads(resp.output_text)
@@ -288,6 +293,8 @@ def main(argv: list[str]) -> int:
     a.model = resolve_model(client, a.model)
     arcs = arcs_of(os.path.dirname(os.path.abspath(a.plan)))
     choreo = choreo_of(os.path.dirname(os.path.abspath(a.plan)))
+    from .direction import direction_of
+    moods = direction_of(os.path.dirname(os.path.abspath(a.plan)))
     out = {"schema_version": 1, "model": a.model, "meta": plan["meta"], "characters": plan["characters"],
            "scenes": []}
     for scene in plan["scenes"]:
@@ -296,7 +303,12 @@ def main(argv: list[str]) -> int:
         print(json.dumps({"event": "progress", "stage": f"directing scene {scene['number']} of {len(plan['scenes'])}"}),
               flush=True)
         try:
-            directed = direct_scene(client, a.model, plan, scene, song_map, arcs, choreo)
+            mood = dict(moods.get(scene["number"]) or {})
+            from .instruments import declared, playing
+            heard = sorted({x["name"] for x in declared(os.path.dirname(os.path.abspath(a.plan))) if playing(x, scene["start"], scene["end"])})
+            if heard:
+                mood["instruments_playing"] = heard
+            directed = direct_scene(client, a.model, plan, scene, song_map, arcs, choreo, mood or None)
         except Exception as e:  # surface a readable reason to the app instead of a traceback
             print(json.dumps({"event": "error", "message": f"Scene {scene['number']}: {openai_error(e)}"}), flush=True)
             return 1

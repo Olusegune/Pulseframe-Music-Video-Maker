@@ -683,11 +683,14 @@ def styles() -> dict[str, dict]:
         return {s["id"]: s for s in json.load(f)["styles"]}
 
 
-def resolve_look(project: dict) -> dict:
-    """Project look -> {'id', 'prompt', 'avoid'}. Custom wording (Director Mode) overrides the library's."""
+def resolve_look(project: dict, scene=None) -> dict:
+    """Project look -> {'id', 'prompt', 'avoid'}. Custom wording (Director Mode) overrides the library's. A scene the filmmaker played in another look (stylebible.py) gets that look's own wording."""
     look = project.get("look") or {"style": "auto"}
     if isinstance(look, str):  # early projects stored free text
         return {"id": "custom", "prompt": look, "avoid": ""}
+    own = (look.get("scenes") or {}).get(str(scene)) if scene is not None else None
+    if own and own in styles():
+        return {"id": own, "prompt": styles()[own]["prompt"], "avoid": styles()[own]["avoid"]}
     base = styles().get(look.get("style", "auto"), styles()["auto"])
     prompt = look.get("prompt") or base["prompt"]
     if look.get("notes"):
@@ -949,7 +952,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     """
     roles, fields = man["roles"], {f["name"]: f for f in man["inputs"]}
     payload: dict = {}
-    look = resolve_look(project)  # the same look wording goes into every shot of the project
+    look = resolve_look(project, (scene or {}).get("number"))  # the same look wording goes into every shot of the project (a scene played in its own look gets that one)
     from . import styleguard as SG   # a stylised look is kept: words that ask for a photograph, from elsewhere in the prompt, are reworded (see styleguard.py)
     style = SG.sanitize(plan.get("meta", {}).get("VISUAL STYLE", ""), project, look["id"])
     blocks: list[tuple[int, str]] = []  # (priority, text); lowest priority is dropped first if too long
@@ -1015,11 +1018,17 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((7, f"Focus: {focus.rstrip('.')}."))
     if shot.get("environment") and not only:
         blocks.append((5, f"Setting: {shot['environment'].rstrip('.')}."))
+    if shot.get("instrument_cue") and not only:
+        blocks.append((8, str(shot["instrument_cue"])))
     if shot.get("lighting") and not only:
         blocks.append((6, f"Lighting: {shot['lighting'].rstrip('.')}."))
     if shot.get("wardrobe") and not only:
         blocks.append((6, f"Wardrobe: {shot['wardrobe'].rstrip('.')}."))
     blocks.append((9, f"Look: {look['prompt']}"))
+    from . import stylebible
+    bible_line = stylebible.bible_line(project)
+    if bible_line:
+        blocks.append((8, bible_line))
     style_lock = SG.lock(project, look)
     if style_lock:
         blocks.append((SG.LOCK_PRIORITY, style_lock))         # dropped last of all, however long the prompt gets
@@ -1041,7 +1050,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         ordinal = ["first", "second", "third", "fourth", "fifth", "sixth"]
         tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {_ref_label(r['label'], shot.get('locked_design'))}" if man.get("ref_syntax")
                 else f"the {ordinal[min(i, 5)]} reference image is the {_ref_label(r['label'], shot.get('locked_design'))}" for i, r in enumerate(image_refs)]
-        blocks.append((9, "References: " + "; ".join(tags) + ". Match the characters' faces, hair and wardrobe exactly."))
+        blocks.append((9, "References: " + "; ".join(tags) + ". Match the characters' faces, hair and wardrobe exactly." + stylebible.identity_only(look["id"])))
 
     lip = bool(sung and "ref_audio" in roles and project.get("lip_sync", "auto") != "off")
     if lip:
@@ -1110,6 +1119,11 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     final = text()
     if trace is not None:
         trace[:] = [{"priority": blocks[i][0], "text": blocks[i][1], "kept": i in keep} for i in range(len(blocks))]
+    edited = str(shot.get("final_prompt_video" if "duration" in roles else "final_prompt_image") or "").strip()
+    if edited:                                                  # the filmmaker rewrote the whole prompt (Director Mode, "Edit the prompt"): it is sent exactly as written
+        final = edited
+        if trace is not None:
+            trace[:] = [{"priority": 10, "text": edited, "kept": True, "edited": True}]
     while limit and len(final.encode("utf-8")) > limit:
         final = final[:-50]
     payload[roles.get("prompt", "prompt")] = final
@@ -1839,6 +1853,9 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- lip-sync audio
 
+# words that say a person is SINGING (as against saying something): in a quiet story scene only these make a mouth sing along to the vocal; "he begins to speak" does not
+SING_ONLY = re.compile(r"\b(sing|sings|singing|sung|vocals?|lip[- ]?sync\w*|lyrics?|mouths? the words|sings? along|project(?:s|ing)? (?:her|his|their) voice|performs? (?:the|his|her|their)? ?(?:song|vocal|chorus|verse)|"
+                       r"at the (?:microphone|mic)|into the (?:microphone|mic))\b", re.I)
 SING_WORDS = re.compile(r"\b(sing|sings|singing|sung|vocal|lip|mouths?|chorus|verse|lyric|calls?|calling|says?|saying|shouts?|shouting|speaks?|speaking|announces?|"
                        r"proclaims?|exclaims?|cries|cry|commands?|orders?|declares?|demands?|project(?:s|ing)? (?:her|his|their) voice|mouth open)", re.I)
 
@@ -1916,9 +1933,14 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
         if ((_read(os.path.join(d, "project.json"), {}) or {}).get("vocalist") == "offscreen"):
             return None
         text = " ".join(str(shot.get(k, "")) for k in ("visual_prompt", "performance", "movement", "description")) + " ".join(shot.get("beats", []))
+        from .direction import quiet_story_scene
+        if quiet_story_scene(d, shot.get("scene")) and not SING_ONLY.search(text):
+            return None                                       # a quiet story scene with the song's vocal over it: the singer is elsewhere (the club, the memory's narrator), so no mouth is synced here
         if lead and lead not in shot["performers"]:
             if not SING_WORDS.search(text):
                 return None                                   # the lead is not in this shot and nothing says anyone here sings
+            if __import__("pulseframe_analysis.anatomy", fromlist=["x"]).INSTRUMENT_WORDS.search(" ".join(shot["performers"])) or re.search(r"(crowd|audience|dancers?|extras?|guests?)", " ".join(shot["performers"]), re.I):
+                return None                                   # a band, a crowd: the words say the singer sings, and the singer is not one of these
         elif not SING_WORDS.search(text) and not _mouth_visible(shot, lines):
             return None
     singer = lead if lead in shot["performers"] else shot["performers"][0]
@@ -2434,6 +2456,20 @@ def _with_movement(d: str, shot: dict) -> dict:
                           ("arc_text", acting.arc_text(d, shot)), ("business_text", acting.business_text(d, shot))):
             if text:
                 extra[key] = text
+    except Exception:
+        pass
+    try:   # an instrument the song is playing here that the filmmaker accepted for this shot (instruments.py)
+        cue = (_read(os.path.join(d, "shots.json"), {}).get(shot.get("id")) or {}).get("instrument_cue")
+        if cue:
+            extra["instrument_cue"] = cue
+    except Exception:
+        pass
+    try:   # the filmmaker's own rewrite of the whole prompt, for the keyframe image and for the video
+        from . import compose
+        fin = (compose._read(compose._path(d), {}) or {}).get(shot.get("id"), {}).get("final") or {}
+        for kind in ("image", "video"):
+            if str(fin.get(kind) or "").strip():
+                extra[f"final_prompt_{kind}"] = str(fin[kind]).strip()
     except Exception:
         pass
     return {**shot, **extra} if extra else shot
@@ -3062,6 +3098,8 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     shot, scene = _shot(plan, shot_id)
     shot = _with_movement(d, shot)
     overrides = dict(overrides or {})                  # the compose tab's private settings: shown here exactly as the render will use them
+    if overrides.pop("_no_edit", False):               # "what PULSEFRAME would write", ignoring the filmmaker's rewrite
+        shot = {k: v for k, v in shot.items() if not k.startswith("final_prompt_")}
     words = str(overrides.pop("_prompt", "") or "").strip()
     only_words = bool(overrides.pop("_prompt_only", False))
     if words:

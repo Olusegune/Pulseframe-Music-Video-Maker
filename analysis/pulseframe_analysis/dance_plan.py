@@ -24,6 +24,7 @@ from . import moves as lib
 from .choreo import numbered_sections, section_at, _plan, _read
 from .onboarding import choreo_get, HOOK_SECTION
 from .singers import SPOKEN_SHARE, spoken_share
+from . import emotion
 
 FORMATIONS = ["in a line facing the camera", "in a V with the lead at the point", "in a circle facing in", "in two staggered rows", "in a diagonal line",
               "spread out in a loose cluster", "in a wide arc"]
@@ -77,7 +78,34 @@ def _pick(pool, bpm, energy, group, rng, avoid):
     return ranked[0]
 
 
-def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pose: bool = False, signature: str | None = None) -> dict:
+def _calls(d: str, shots: list[dict], secs: list[dict], en: dict, production: dict, scope: str = "story") -> dict[str, dict]:
+    """For every shot, whether the story calls for a dance (emotion.dance_call) and why. With scope "all" every shot is given one unless its words are spoken or the filmmaker said no."""
+    from .onboarding import dance_override
+    from .performance import resolve
+    project = _read(os.path.join(d, "project.json"), {}) or {}
+    scene_text = {sc.get("number"): " ".join([str(sc.get("heading") or "")] + [str(v) for v in (sc.get("notes") or {}).values()]) for sc in production.get("scenes", [])}
+    out = {}
+    from . import direction
+    read = {r["scene"]: r for r in direction.read_scenes(d)["scenes"]} if scope != "all" else {}
+    for shot in shots:
+        sec = section_at(secs, (shot["start"] + shot["end"]) / 2)
+        sp = spoken_share(d, shot)
+        if scope == "all":
+            ov = dance_override(d, shot["id"])
+            dance = ov != "off" and sp < SPOKEN_SHARE
+            out[shot["id"]] = {"dance": dance, "why": "Every shot was asked to dance." if dance else ("You marked this shot not to dance." if ov == "off" else "The words under this shot are spoken, so it is acted.")}
+            continue
+        prof, src = resolve(project, shot)
+        scene_read = read.get(shot.get("scene"))
+        if scene_read and src == "project":                  # no acting profile was chosen for this shot, scene or character: the scene's reading decides how it is played
+            prof = direction.MODE_PROFILE[scene_read["mode"]]
+        out[shot["id"]] = emotion.dance_call(shot, profile=prof, override=dance_override(d, shot["id"]), energy=en.get(sec["name"], 5.0) if sec else 5.0,
+                                              section=sec["base"] if sec else "", spoken=sp, scene_text=scene_text.get(shot.get("scene"), ""))
+    return out
+
+
+def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pose: bool = False, signature: str | None = None, scope: str = "story") -> dict:
+    """Design the dance. scope "story" (the default) gives a dance only to the shots the story calls for (see emotion.py) and keeps the reason for every shot; "all" dances every shot that is not spoken."""
     sm = _read(os.path.join(d, "songmap.json"))
     if not sm:
         raise SystemExit("PULSEFRAME needs to listen to the song first.")
@@ -99,11 +127,14 @@ def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pos
     form_of: dict[str, str] = {}
     rel_of: dict[str, str] = {}
     out_shots, used, prev, picks = {}, [], None, []
+    calls = _calls(d, shots, secs, en, production, scope)
+    skipped: dict[str, str] = {}
     for shot in shots:
         sec = section_at(secs, (shot["start"] + shot["end"]) / 2)
         if not sec:
             continue
-        if spoken_share(d, shot) >= SPOKEN_SHARE:          # the words under this shot are spoken: it is acted, not danced
+        if not calls[shot["id"]]["dance"]:                   # the story does not call for it (or the words are spoken): the shot is acted, not danced
+            skipped[shot["id"]] = calls[shot["id"]]["why"]
             continue
         name, e = sec["name"], en[sec["name"]]
         group = len(shot.get("performers") or []) > 1
@@ -130,7 +161,7 @@ def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pos
         if hits:
             motion = motion[:-1 if motion.endswith(".") else None] + f". The song's strongest hits land on counts {', '.join(map(str, hits))}: land a clear accent there."
         out_shots[shot["id"]] = {"dancing": True, "pose": first["start_pose"], "motion": motion[:1100], "energy": int(round(e)),
-                                 "moves": [m["id"] for m in phrase], "end_pose": last["end_pose"]}
+                                 "moves": [m["id"] for m in phrase], "end_pose": last["end_pose"], "why": calls[shot["id"]]["why"]}
         picks.append((shot, last))
 
     dancing = {section_at(secs, (s["start"] + s["end"]) / 2)["name"] for s, _ in picks}
@@ -138,7 +169,7 @@ def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pos
              "dancers": sorted({p for s in shots for p in (s.get("performers") or [])}),
              "sections": [{"name": s["name"], "energy": en[s["name"]], "formation": form_of.get(s["name"], ""), "relation": rel_of.get(s["name"], "")} for s in secs if s["name"] in dancing],
              "shots": out_shots, "bpm": round(bpm, 1), "model": "move library", "made": int(time.time()), "source": "library",
-             "signature": sig["id"], "traditions": traditions or []}
+             "signature": sig["id"], "traditions": traditions or [], "scope": scope, "skipped": skipped}
     c = choreo_get(d)
     c["plan"] = plan_
     if c.get("mode") in (None, "none"):
@@ -149,8 +180,43 @@ def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pos
     os.replace(tmp, os.path.join(d, "choreography.json"))
 
     ptp = _set_end_poses(d, picks) if pose_to_pose else 0
-    return {"plan": plan_, "signature": {"id": sig["id"], "name": sig["name"]}, "shots": len(out_shots), "end_poses": ptp,
+    return {"plan": plan_, "signature": {"id": sig["id"], "name": sig["name"]}, "shots": len(out_shots), "skipped": len(skipped), "end_poses": ptp,
             "moves_used": len(set(used)), "seconds_per_8_count": round(eight, 2)}
+
+
+def unfit(d: str) -> dict[str, str]:
+    """Shots that have a dance in the designed plan but that the story reads as quiet or restrained: {shot id: why}. Only reasons from the story count (a calm part of the song alone does not)."""
+    c = choreo_get(d)
+    planned = (c.get("plan") or {}).get("shots") or {}
+    if not planned:
+        return {}
+    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    _, production = _plan(d)
+    shots = [s for sc in production.get("scenes", []) for s in sc.get("shots", []) if s["id"] in planned]
+    secs = numbered_sections(sm) if sm.get("sections") else []
+    en = dict(zip((s["name"] for s in secs), _energy(secs))) if secs else {}
+    out = {}
+    for sid, call in _calls(d, shots, secs, en, production, "story").items() if secs else []:
+        if not call["dance"] and (call.get("story") or call.get("restrained_by")) and not call.get("asked"):
+            out[sid] = call["why"]
+    return out
+
+
+def clear_unfit(d: str) -> dict:
+    """Take the dance off the shots `unfit` names (the plan is kept for the rest); the moves are never deleted from the library."""
+    bad = unfit(d)
+    if not bad:
+        return {"cleared": 0, "shots": []}
+    c = choreo_get(d)
+    plan_ = c["plan"]
+    for sid in bad:
+        plan_["shots"].pop(sid, None)
+        plan_.setdefault("skipped", {})[sid] = bad[sid]
+    tmp = os.path.join(d, f"choreography.json.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(c, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(d, "choreography.json"))
+    return {"cleared": len(bad), "shots": sorted(bad)}
 
 
 def review(d: str) -> list[dict]:
@@ -168,6 +234,10 @@ def review(d: str) -> list[dict]:
         out.append({"id": "dance:tempo", "level": "look", "title": "The dance was designed for a different tempo",
                     "detail": f"It was designed at {plan_.get('bpm')} BPM and the song is now {bpm:.0f} BPM. Design it again so the counts and the end poses fit.", "shots": []})
     planned = plan_.get("shots") or {}
+    bad = unfit(d)
+    if bad:
+        out.append({"id": "dance:unfit", "level": "fix", "title": f"{len(bad)} {'shot has' if len(bad) == 1 else 'shots have'} a dance that the story does not call for",
+                    "detail": "These read as quiet or restrained story moments (" + "; ".join(sorted(set(w.rstrip('.') for w in bad.values()))[:2]) + "). Open Dance Studio and press Take the dance off these shots.", "shots": sorted(bad)})
     new = [s["id"] for s in shots if s["id"] not in planned and s.get("performers") and len(s.get("performers") or []) > 0 and s["end"] - s["start"] >= 2][:50]
     secs = numbered_sections(sm) if sm.get("sections") else []
     new = [i for i in new if (lambda sh: bool(HOOK_SECTION.search((section_at(secs, (sh["start"] + sh["end"]) / 2) or {}).get("base", ""))))(next(s for s in shots if s["id"] == i))]
@@ -212,9 +282,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--signature", default="")
     ap.add_argument("--pose-to-pose", action="store_true")
+    ap.add_argument("--scope", default="story")
     a = ap.parse_args(argv)
     try:
-        res = plan(a.project, [t for t in a.traditions.split(",") if t], a.seed, a.pose_to_pose, a.signature or None)
+        res = plan(a.project, [t for t in a.traditions.split(",") if t], a.seed, a.pose_to_pose, a.signature or None, a.scope if a.scope in ("story", "all") else "story")
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:

@@ -1331,7 +1331,7 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
 /// take through the same path as every other render (key check, budget, price shown first by the screen) and starts the renderer.
 #[tauri::command]
 async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 19] = ["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_restore", "library_use", "library_tag", "library_export", "library_import","prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"];
+    const ACTIONS: [&str; 21] = ["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_restore", "library_use", "library_tag", "library_export", "library_import","prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview", "final_get", "final_set"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1787,7 +1787,7 @@ async fn checkup(app: AppHandle, dir: String) -> Result<Value, String> {
 /// the prompts already carry (and, with pose_to_pose, end pictures for shots that have none) and renders nothing.
 #[tauri::command]
 async fn moves(app: AppHandle, dir: Option<String>, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 8] = ["traditions", "search", "add", "remove", "plan", "sheet", "add_ref", "remove_ref"];
+    const ACTIONS: [&str; 9] = ["traditions", "search", "add", "remove", "plan", "sheet", "add_ref", "remove_ref", "clear_unfit"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1800,6 +1800,7 @@ async fn moves(app: AppHandle, dir: Option<String>, action: String, data: Value)
         args.push(format!("--traditions={}", trads.join(",")));
         args.extend(["--seed".into(), data.get("seed").and_then(|v| v.as_i64()).unwrap_or(1).to_string()]);
         args.push(format!("--signature={}", text("signature")));
+        args.push(format!("--scope={}", if text("scope") == "all" { "all" } else { "story" }));
         if data.get("pose_to_pose").and_then(|v| v.as_bool()).unwrap_or(false) { args.push("--pose-to-pose".into()); }
     } else {
         match action.as_str() {
@@ -1869,6 +1870,70 @@ async fn make_sample(app: AppHandle) -> Result<String, String> {
     let _ = fs::remove_file(&tmp);
     res?;
     Ok(dir)
+}
+
+/// Render integrity (pulseframe_analysis.integrity): table | coverage | start_end | split | survival. table and coverage are free and read only; start_end and split are one undoable step each and never
+/// touch a take; survival asks the AI brain's vision model (free when it is a local model) and the screen shows that first.
+#[tauri::command]
+async fn integrity(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 5] = ["table", "coverage", "start_end", "split", "survival"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let env = if action == "survival" { openai_env().unwrap_or_default() } else { vec![] };
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.integrity".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "integrity", &args, &env)).await.map_err(err)?
+}
+
+/// Emotional direction (pulseframe_analysis.direction): read | set | apply. Free and local. `set` records how a scene is played (never touching the plan); `apply` uses the scenes' modes as their acting profiles
+/// where none was chosen.
+#[tauri::command]
+async fn direction(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 3] = ["read", "set", "apply"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.direction".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "direction", &args, &[])).await.map_err(err)?
+}
+
+/// Art direction (pulseframe_analysis.stylebible): read | set_bible | set_scene | impact. Free and local. Writes only the look's rules in project.json; no picture or take is touched.
+#[tauri::command]
+async fn stylebible(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["read", "set_bible", "set_scene", "impact"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.stylebible".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "stylebible", &args, &[])).await.map_err(err)?
+}
+
+/// Instruments (pulseframe_analysis.instruments): read | set | apply | clear. Free and local. Records which instruments the song plays and keeps an accepted "show the instrument" line on a shot;
+/// nothing is rendered.
+#[tauri::command]
+async fn instruments(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["read", "set", "apply", "clear"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.instruments".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "instruments", &args, &[])).await.map_err(err)?
+}
+
+/// Model plans (pulseframe_analysis.advisor): advise | apply | shot. `advise` is free and local; `apply` writes only the project's two model pins and advisor.json. Nothing is rendered or spent.
+#[tauri::command]
+async fn advisor(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 3] = ["advise", "apply", "shot"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.advisor".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "advisor", &args, &[])).await.map_err(err)?
 }
 
 /// Pacing (pulseframe_analysis.pacing): what each shot's story needs against the time it has. report | focus. Free and local; focusing writes the person's own words for the
@@ -2572,7 +2637,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, pacing, versions, directors_review, sound_lanes, cast_board
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, instruments, advisor, pacing, versions, directors_review, sound_lanes, cast_board
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

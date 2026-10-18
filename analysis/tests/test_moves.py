@@ -64,7 +64,7 @@ def test_a_broken_custom_file_is_ignored(tmp_path):
 
 
 def test_the_plan_fits_the_song(proj):
-    res = P.plan(proj, ["afrobeats", "neo-soul"], seed=3)
+    res = P.plan(proj, ["afrobeats", "neo-soul"], seed=3, scope="all")
     plan = res["plan"]
     assert set(plan["shots"]) == {"S01-01", "S01-02", "S01-03", "S01-04", "S01-05"} and res["seconds_per_8_count"] == round(8 * 60 / 108, 2)
     sig = res["signature"]["id"]
@@ -77,33 +77,33 @@ def test_the_plan_fits_the_song(proj):
 
 def test_a_ceremonial_move_is_never_planned(proj):
     for seed in range(8):
-        plan = P.plan(proj, ["nigerian-traditional", "amapiano-sa", "east-africa"], seed=seed)["plan"]
+        plan = P.plan(proj, ["nigerian-traditional", "amapiano-sa", "east-africa"], seed=seed, scope="all")["plan"]
         used = {i for s in plan["shots"].values() for i in s["moves"]}
         assert not used & {m["id"] for m in MOVES if m["restricted"]}
 
 
 def test_the_plan_is_in_the_prompt(proj):
-    P.plan(proj, ["afrobeats"], seed=1)
+    P.plan(proj, ["afrobeats"], seed=1, scope="all")
     shot = {"id": "S01-03", "start": 16, "end": 24, "performers": ["Amara", "Sege"]}
     text = O.movement_for(proj, shot, "video")
     assert text and "108 BPM" in text and O.movement_for(proj, shot, "image").startswith("Dance pose")
 
 
 def test_the_same_seed_gives_the_same_plan_and_another_seed_a_different_one(proj):
-    a = P.plan(proj, [], seed=1)["plan"]["shots"]
-    b = P.plan(proj, [], seed=1)["plan"]["shots"]
-    c = [P.plan(proj, [], seed=s)["plan"]["shots"] for s in range(2, 7)]
+    a = P.plan(proj, [], seed=1, scope="all")["plan"]["shots"]
+    b = P.plan(proj, [], seed=1, scope="all")["plan"]["shots"]
+    c = [P.plan(proj, [], seed=s, scope="all")["plan"]["shots"] for s in range(2, 7)]
     assert {k: v["moves"] for k, v in a.items()} == {k: v["moves"] for k, v in b.items()} and any(x != a for x in c)
 
 
 def test_pose_to_pose_sets_end_pictures_but_never_overwrites(proj):
     frames.set_(proj, "S01-03", {"end_mode": "own", "end_state": "she vanishes"})
-    res = P.plan(proj, ["afrobeats"], seed=1, pose_to_pose=True)
+    res = P.plan(proj, ["afrobeats"], seed=1, pose_to_pose=True, scope="all")
     assert res["end_poses"] == 4
     assert frames.get(proj, ["S01-03"])["S01-03"]["end_state"] == "she vanishes"
     st = frames.get(proj, ["S01-04"])["S01-04"]
     assert st["end_mode"] == "own" and "final pose of the move" in st["end_state"]
-    assert P.plan(proj, ["afrobeats"], seed=2, pose_to_pose=True)["end_poses"] == 0              # a second run leaves the first run's pictures alone
+    assert P.plan(proj, ["afrobeats"], seed=2, pose_to_pose=True, scope="all")["end_poses"] == 0              # a second run leaves the first run's pictures alone
 
 
 def test_planning_needs_the_song_and_the_shots(tmp_path):
@@ -115,7 +115,7 @@ def test_planning_needs_the_song_and_the_shots(tmp_path):
 
 
 def test_the_command_line_does_what_the_app_asks(proj, capsys):
-    assert L.main(["plan", proj, "--traditions=afrobeats", "--seed=2", "--pose-to-pose"]) == 0
+    assert L.main(["plan", proj, "--traditions=afrobeats", "--seed=2", "--pose-to-pose", "--scope=all"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["event"] == "result" and out["data"]["shots"] == 5 and out["data"]["end_poses"] >= 1
     assert L.main(["search", proj, "--query=shaku"]) == 0 and json.loads(capsys.readouterr().out)["data"]["moves"][0]["id"] == "shaku-shaku"

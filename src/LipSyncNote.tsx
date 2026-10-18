@@ -24,14 +24,15 @@ export function nudgeText(v: number): string {
 }
 
 /** Mouth early or late against the song? Move it by tenths of a second. It is applied when the film is exported and never changes the take. */
-export function NudgeControl({ value, onChange, onMeasure, measured }: { value: number; onChange: (v: number) => void; onMeasure?: () => void; measured?: { confident: boolean; suggest: number; note: string } | "busy" | null }) {
+export function NudgeControl({ value, onChange, onMeasure, measured }: { value: number; onChange: (v: number) => void; onMeasure?: (eye?: boolean) => void; measured?: { confident: boolean; suggest: number; note: string } | "busy" | null }) {
   const clamp = (x: number) => Math.round(Math.max(-0.5, Math.min(0.5, x)) * 100) / 100;
   return (
     <div className="ls-nudge" role="group" aria-label="Move the mouth against the song">
       <span className="dim">Mouth too early or too late?</span>
       {NUDGES.map((n) => <button key={n} className="btn small ghost" onClick={() => onChange(clamp(value + n))}>{n > 0 ? `+${n}` : n} s</button>)}
       {value !== 0 && <button className="link" onClick={() => onChange(0)}>reset</button>}
-      {onMeasure && <button className="btn small" disabled={measured === "busy"} onClick={onMeasure} title="Compares the movement in this take with the vocal, on this computer. Free.">{measured === "busy" ? "Measuring…" : "Measure it for me (free)"}</button>}
+      {onMeasure && <button className="btn small" disabled={measured === "busy"} onClick={() => onMeasure()} title="Compares the movement in this take with the vocal, on this computer. Free.">{measured === "busy" ? "Measuring…" : "Measure it for me (free)"}</button>}
+      {onMeasure && measured && measured !== "busy" && !measured.confident && <button className="btn small" onClick={() => onMeasure(true)} title="Sends about a dozen pictures of this take to your AI brain, which says whether the mouth is open or closed in each. Uses your AI brain's credit; free with a local one.">Look at the mouth with the AI brain</button>}
       {measured && measured !== "busy" && <span className="ls-nudge-note" role="status">{measured.note}{measured.confident && measured.suggest !== 0 && measured.suggest !== value && <> <button className="link" onClick={() => onChange(measured.suggest)}>Use {measured.suggest > 0 ? "+" : ""}{measured.suggest} s</button></>}</span>}
       <span className="dim ls-nudge-note" role="status">{nudgeText(value)}</span>
     </div>);
@@ -53,7 +54,7 @@ export function SingChoice({ performer, value, onChange }: { performer: string |
 /** What the Video tab says about the mouth of a sung shot, and the one-click way to change how it is made. */
 export function LipSyncNote({ performer, lyrics, lipSync, audioFirst, keyframeBlocksAudio, model, mode = "first_frame", timing = null, timingBusy = false, sing = "auto", vocalHeard = 0, nudge, onNudge, onMeasure, measured, onMode, onTiming, onSing }: {
   performer: string | null; lyrics: string[]; lipSync: boolean; audioFirst: boolean; keyframeBlocksAudio: boolean; model: string; mode?: LipMode;
-  timing?: Timing | null; timingBusy?: boolean; sing?: SingSetting; vocalHeard?: number; nudge?: number; onNudge?: (v: number) => void; onMeasure?: () => void; measured?: { confident: boolean; suggest: number; note: string } | "busy" | null; onMode: (m: LipMode) => void; onTiming?: () => void; onSing?: (v: SingSetting) => void;
+  timing?: Timing | null; timingBusy?: boolean; sing?: SingSetting; vocalHeard?: number; nudge?: number; onNudge?: (v: number) => void; onMeasure?: (eye?: boolean) => void; measured?: { confident: boolean; suggest: number; note: string } | "busy" | null; onMode: (m: LipMode) => void; onTiming?: () => void; onSing?: (v: SingSetting) => void;
 }) {
   const choice = onSing ? <SingChoice performer={performer} value={sing} onChange={onSing} /> : null;
   if (!performer) {

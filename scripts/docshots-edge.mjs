@@ -57,6 +57,11 @@ const SCENES = {
   dancestudio: ["dance-studio.png", "scene=dancestudio"],
   voices: ["voices.png", "scene=voices"],
   newmodels: ["new-models.png", "scene=newmodels"],
+  integrity: ["shot-integrity.png", "scene=integrity"],
+  direction: ["scene-direction.png", "scene=direction"],
+  stylebible: ["art-style.png", "scene=stylebible"],
+  instruments: ["instruments.png", "scene=instruments"],
+  advisor: ["model-plans.png", "scene=advisor"],
   videotab: ["video-tab.png", "scene=videotab"],
   motionlib: ["motionlibrary.png", "scene=compose&click=Motion"],
 };

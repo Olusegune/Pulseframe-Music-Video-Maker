@@ -564,6 +564,41 @@ def prompt_preview(d: str, shot_id: str, provider: str, model: str, data: dict) 
     return {"prompt": text, "chars": len(text.encode("utf-8")), "limit": prompt_limit(d, provider, model), "left_out": [b["text"][:90] for b in blocks if not b.get("kept")]}
 
 
+def final_get(d: str, shot_id: str, kind: str, provider: str, model: str) -> dict:
+    """The whole prompt for a keyframe image (kind image) or a video (kind video), nothing hidden: what PULSEFRAME writes, the filmmaker's own rewrite if there is one, the words
+    that will really be sent, each part of it with whether it fits, and the negative prompt. Free."""
+    from . import render
+    if kind not in ("image", "video"):
+        raise SystemExit("Choose the keyframe image or the video.")
+    auto = render.preview(d, shot_id, provider, model, {"_no_edit": True}, kind)
+    now = render.preview(d, shot_id, provider, model, {}, kind)
+    roles = auto["manifest"].get("roles") or {}
+    key, neg = roles.get("prompt", "prompt"), roles.get("negative_prompt")
+    pick = lambda r, k: str(((r["payload"] or {}).get(k)) or "") if k else ""          # noqa: E731
+    edit = str((((_read(_path(d), {}) or {}).get(shot_id) or {}).get("final") or {}).get(kind) or "")
+    return {"kind": kind, "auto": pick(auto, key), "edited": edit, "sent": pick(now, key), "negative": pick(now, neg), "chars": len(pick(now, key).encode("utf-8")),
+            "limit": prompt_limit(d, provider, model), "blocks": auto.get("prompt_blocks") or [], "model": auto["manifest"].get("title") or model,
+            "references": [r.get("label") for r in (now.get("references") or [])]}
+
+
+@tracked("Rewrite the whole prompt", lambda d, shot_id, *a, **k: [shot_id])
+def final_set(d: str, shot_id: str, kind: str, text) -> dict:
+    """Keep the filmmaker's own prompt for this shot's keyframe image or video (None or empty goes back to PULSEFRAME's). It is used by every later render, exactly as written."""
+    _shot(d, shot_id)
+    if kind not in ("image", "video"):
+        raise SystemExit("Choose the keyframe image or the video.")
+    all_ = _read(_path(d), {}) or {}
+    fin = dict((all_.get(shot_id) or {}).get("final") or {})
+    t = str(text or "").strip()[:PROMPT_MAX]
+    if t:
+        fin[kind] = t
+    else:
+        fin.pop(kind, None)
+    all_.setdefault(shot_id, {})["final"] = fin
+    _save(d, all_)
+    return {"kind": kind, "edited": fin.get(kind, "")}
+
+
 def models(d: str, provider: str, refresh: bool = False) -> dict:
     """The models for each way of composing, for the pickers: end-frame models, reference models, motion models. Kie.ai's lists; cached."""
     from . import render
@@ -601,7 +636,7 @@ def queue_motion(d: str, shot_id: str, provider: str, model: str) -> list[dict]:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-compose")
-    ap.add_argument("action", choices=["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_restore", "library_use", "library_tag", "library_export", "library_import", "prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"])
+    ap.add_argument("action", choices=["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_restore", "library_use", "library_tag", "library_export", "library_import", "prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview", "final_get", "final_set"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -614,7 +649,7 @@ def main(argv: list[str]) -> int:
             lib_export(x.get("path", ""), x.get("ids")) if a.action == "library_export" else lib_import(x.get("path", "")) if a.action == "library_import" else lib_remove(x.get("id", "")) if a.action == "library_remove" else lib_restore(x.get("id", "")) if a.action == "library_restore" else lib_use(a.project, x["shot"], x.get("id", "")) if a.action == "library_use" else \
             prompt_set(a.project, x["shot"], x) if a.action == "prompt_set" else prompt_write(a.project, x["shot"], x.get("intent", ""), x.get("provider", ""), x.get("model", "")) if a.action == "prompt_write" else \
             prompt_lint(a.project, x["shot"], x.get("text", ""), x.get("provider", ""), x.get("model", "")) if a.action == "prompt_lint" else prompt_recipes(a.project, x["shot"]) if a.action == "prompt_recipes" else \
-            prompt_preview(a.project, x["shot"], x["provider"], x["model"], x) if a.action == "prompt_preview" else queue_motion(a.project, x["shot"], x["provider"], x["model"])
+            prompt_preview(a.project, x["shot"], x["provider"], x["model"], x) if a.action == "prompt_preview" else             final_get(a.project, x["shot"], x.get("kind", "video"), x["provider"], x["model"]) if a.action == "final_get" else final_set(a.project, x["shot"], x.get("kind", "video"), x.get("text")) if a.action == "final_set" else queue_motion(a.project, x["shot"], x["provider"], x["model"])
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

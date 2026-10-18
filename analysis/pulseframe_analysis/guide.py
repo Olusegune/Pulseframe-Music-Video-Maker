@@ -57,7 +57,7 @@ def tip(d: str) -> dict | None:
     from .choreo import numbered_sections
     from .onboarding import HOOK_SECTION, choreo_get
     hooks = [s for s in numbered_sections(sm) if HOOK_SECTION.search(s["base"])] if sm.get("sections") else []
-    if hooks and cast and not (choreo_get(d).get("plan") or {}).get("shots"):
+    if hooks and cast and not (choreo_get(d).get("plan") or {}).get("made"):
         return {"id": "dance", "open": "dance", "label": "Open Dance Studio", "text": "Design the dance for your chorus: free, instant, and it goes into every dance shot's prompt."}
     if not os.path.exists(os.path.join(d, "cache", "checkup.json")):
         return {"id": "check", "open": "check", "label": "Run Check", "text": "Run Check my video (free) before you spend anything: it lists what would go wrong."}
@@ -126,10 +126,10 @@ def prepare(d: str) -> dict:
     def dance():
         from . import dance_plan
         from .onboarding import choreo_get
-        if (choreo_get(d).get("plan") or {}).get("shots"):
+        if (choreo_get(d).get("plan") or {}).get("made"):
             return {"ok": True, "skipped": True, "note": "A dance plan already exists, so it was left as it is."}
         r = dance_plan.plan(d, [], 1, False)
-        return {"ok": True, "note": f"Designed {r['shots']} shots with {r['moves_used']} moves; {r['signature']['name']} is the chorus move."}
+        return {"ok": True, "note": f"The story calls for a dance in {r['shots']} shots (with {r['moves_used']} moves; {r['signature']['name']} is the chorus move) and not in {r['skipped']}."}
 
     def check():
         from . import checkup

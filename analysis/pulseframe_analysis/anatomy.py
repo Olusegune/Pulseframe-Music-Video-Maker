@@ -59,7 +59,7 @@ def guard(shot: dict) -> dict | None:
 
 
 # Models draw a microphone, a drum or a guitar into the hands of anyone who sings or dances in a "music video" unless told the hands are empty. Said only when the shot names no such object.
-INSTRUMENT_WORDS = re.compile(r"\b(drums?|drummers?|guitars?|trumpets?|saxophones?|sax|horns?|tambourines?|microphones?|mics?|maracas|shakers?|flutes?|congas?|bongos?|djembes?|pianos?|keyboards?|violins?|cellos?|bells?|"
+INSTRUMENT_WORDS = re.compile(r"\b(pianists?|bassists?|saxophonists?|trumpeters?|guitarists?|violinists?|cellists?|percussionists?|musicians?|band|orchestra|brass|drums?|drummers?|guitars?|trumpets?|saxophones?|sax|horns?|tambourines?|microphones?|mics?|maracas|shakers?|flutes?|congas?|bongos?|djembes?|pianos?|keyboards?|violins?|cellos?|bells?|"
                               r"instruments?|trombones?|xylophones?|banjos?|harps?|accordions?|whistles?|cymbals?|bass|lyres?|kalimba|talking drum|calabash|gourd)\b", re.I)
 HANDS_NOTE = "Hands are empty, or hold only what the shot describes: no musical instruments, no microphones, no drums, no other held objects appear in anyone's hands."
 NO_INSTRUMENTS = "musical instruments, microphone, drums, guitar, held objects"
@@ -70,7 +70,7 @@ def hands_guard(shot: dict, has_prop_refs: bool = False) -> bool:
     called a talking-drum sway names no object anyone holds."""
     if has_prop_refs or not (shot or {}).get("performers"):
         return False
-    text = " ".join(str(shot.get(k, "")) for k in ("visual_prompt", "performance", "description", "note", "purpose")) + " " + " ".join(str(b) for b in shot.get("beats") or [])
+    text = " ".join(str(shot.get(k, "")) for k in ("visual_prompt", "performance", "description", "note", "purpose", "instrument_cue")) + " " + " ".join(str(b) for b in shot.get("beats") or []) + " " + " ".join(str(p) for p in shot.get("performers") or [])
     return not INSTRUMENT_WORDS.search(text)
 
 
