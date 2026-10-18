@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.51.2 (2026-10-17)
+
+- **Scripts are read the way they are written.** *Add a script* said "No scenes or shots were found" for scripts written in Markdown, with `SCENE 2` headings, camera notes or numbered shots on their own lines, because the reader only understood one exact layout (a heading followed by `LOGLINE:` on one line). It now reads scene headings (`INT.`, `EXT.`, `INT./EXT.`, `SCENE n`), numbered shots in any common form (`SHOT 1:`, `SHOT 01 —`, `Shot 7.`, `SHOT #3`, `(SHOT 4)`, `SHOT 2A`, `EP-014:`), camera headings (`CAMERA — BAND WIDE SHOT`) and plain action paragraphs, with Markdown marks ignored. A script the old reader could read is read exactly as before.
+- **Shot fields stay inside their shot.** `CAMERA:`, `FRAMING:`, `PERFORMANCE:`, `EXPRESSION:`, `LIGHTING:` and `LYRIC:` lines belong to the shot above them, are kept on it (the camera note also sets its framing and movement) and never start a scene or a shot.
+- **Information before the first scene is kept, not mistaken for a scene:** the title, logline, genre, notes on the music, the cast (a CHARACTERS section) and the end card.
+- **Scene and shot order are kept,** including repeated locations (the same club heading in three scenes is three scenes) and scene time ranges (`00:12–00:36`); scenes without ranges share the song in proportion to their shots. Very short shots are joined to a neighbour on the song, in order, with every description kept as a beat.
+- **A preview before you confirm.** *Add a script* shows how many scenes and shots were found, how many were numbered, the scenes with their first lines and times, the cast, and how the shots sit on the song, before anything is changed.
+- **A real reason when nothing can be read,** with the counts of what was found (headings, numbered shots, camera notes) and an example layout that works, instead of one generic message.
+- "Close on" now counts as a close-up when the framing is guessed from a shot's words. 17 new tests (short, long, repeated locations, 70 numbered shots in nine forms, the preview, the reasons, the real Exit Plan screenplay when it is on the computer).
+
 ## 1.51.1 (2026-10-17)
 
 - **The Producer manifest now has a published schema.** A plugin that was never given the importer's format wrote its own "provisional" manifest (it started with `manifest_version` and listed assets as one flat list), and the import said only *No production manifest was found*. The format is now written down as three JSON Schema files in `docs/`: what the app **accepts** (`pulseframe_production_manifest.schema.json`), what a plugin **should write** (the `.strict.` one, the rules of the plugin instructions as a checkable schema) and the on-screen text map. `PRODUCER_PLUGIN_INSTRUCTIONS.md` has a new section with a paragraph to paste into the plugin.

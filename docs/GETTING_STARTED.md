@@ -149,7 +149,7 @@ Good to know:
 
 ## 3. Decide what the video is
 
-**If you added a script**, your scenes and shots are already on the timeline, placed on the song.
+**If you added a script**, your scenes and shots are already on the timeline, placed on the song. PULSEFRAME reads scripts the way they are usually written: scene headings (`INT.`, `EXT.`, `INT./EXT.` or `SCENE 1`), numbered shots in any common form (`SHOT 1:`, `SHOT 01 —`, `Shot 7.`, `SHOT #3`, `SHOT 2A`), camera notes (`CAMERA — WIDE SHOT`) and plain action paragraphs, with Markdown marks ignored. Lines inside a shot such as `CAMERA:`, `FRAMING:`, `PERFORMANCE:`, `EXPRESSION:`, `LIGHTING:` and `LYRIC:` belong to that shot and never start a scene. A title, logline, notes on the music and the cast before the first scene are kept as information. A time range beside a scene (`00:12–00:36`) says when it happens; without one, scenes share the song in proportion to their shots. In **Add a script** a preview shows how many scenes and shots were found, how many were numbered and how they will sit on the song, before you confirm; if nothing can be read it says exactly why and shows a layout that works.
 
 **If you didn't**, the Studio asks *"How should this song look?"*:
 

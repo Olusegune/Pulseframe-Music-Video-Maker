@@ -124,6 +124,10 @@ export type GuideTip = { id: "voices" | "dance" | "check"; open: string; label: 
 export type FinishMode = { usd: number | null; free: boolean; approx: boolean; label: string; reason: string };
 export type FinishEstimate = { shots: number; keyframes: number; modes: Record<string, FinishMode> };
 export type PrepareResult = { ok: boolean; steps: { step: string; ok: boolean; note: string; skipped?: boolean }[] };
+export type ScriptPreview = { ok: boolean; format?: "strict" | "flexible"; reason: string; example: string; shots: number; numbered_shots?: number; characters?: string[]; info?: string[];
+  found: { scene_headings: number; sluglines: number; numbered_shots: number; camera_notes: number; time_ranges: number; characters: number };
+  scenes: { number: number; heading: string; shots: number; numbered: number; hint: [number, number] | null; first: string }[];
+  planned: { shots: number; per_scene: number[]; merged: number; starts: number[]; ends: number } | null };
 export type DanceRef = { file: string; note: string; added: number };
 export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
 export type DancePlanResult = { signature: { id: string; name: string }; shots: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
@@ -304,6 +308,7 @@ export const api = {
   writeProjectText: (dir: string, kind: "lyrics" | "script", text: string) => invoke<Record<string, string | null>>("write_project_text", { dir, kind, text }),
   attachScript: (dir: string, path: string) => invoke<{ script: string }>("attach_script", { dir, path }),
   setOnboarding: (dir: string, value: Onboarding) => invoke<void>("set_onboarding", { dir, value }),
+  previewScript: (dir: string, source: { path?: string; text?: string }) => invoke<ScriptPreview>("preview_script", { dir, path: source.path ?? null, text: source.text ?? null }),
   adoptScript: (dir: string, source: { path?: string; text?: string }) =>
     invoke<{ scenes: number; shots: number; archived: string[] }>("adopt_script", { dir, path: source.path ?? null, text: source.text ?? null }),
   parseAction: (dir: string, note: string, selected: string | null, playhead: number | null) =>

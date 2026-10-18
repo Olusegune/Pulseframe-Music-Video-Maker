@@ -1040,6 +1040,35 @@ fn set_onboarding(dir: String, value: Value) -> Result<(), String> {
     update_project(&d, json!({"onboarding": value}))
 }
 
+/// What a script contains and how it would sit on the song, before anything is changed (pulseframe_analysis.script_import preview): scenes, shots, numbered shots, and the exact reason and an
+/// example when nothing could be read. Reads the script from a file or pasted text; writes nothing to the project.
+#[tauri::command]
+async fn preview_script(app: AppHandle, dir: String, path: Option<String>, text: Option<String>) -> Result<Value, String> {
+    let d = project_dir(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (candidate, temp) = if let Some(t) = text.filter(|t| !t.trim().is_empty()) {
+            let c = std::env::temp_dir().join(format!("pulseframe-script-preview-{}.txt", std::process::id()));
+            fs::write(&c, t).map_err(err)?;
+            (c, true)
+        } else if let Some(p) = path {
+            let src = PathBuf::from(&p);
+            let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+            if !["pdf", "txt", "md", "fountain"].contains(&ext.as_str()) {
+                return Err("Use a PDF, TXT, MD or Fountain script.".to_string());
+            }
+            (src, false)
+        } else {
+            return Err("Paste a script or choose a file.".into());
+        };
+        let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.script_import".into(), "preview".into(), candidate.to_string_lossy().to_string()];
+        let sm = d.join("songmap.json");
+        if sm.exists() { args.push(sm.to_string_lossy().to_string()); }
+        let res = run_engine_result(&app, "script", &args, &[]);
+        if temp { let _ = fs::remove_file(&candidate); }
+        res
+    }).await.map_err(err)?
+}
+
 /// Studio: use a screenplay (a file, or pasted text) as the project's plan. The script only becomes the project's
 /// script if its scenes import; the previous plan, takes and keyframes are archived by the engine, never deleted.
 #[tauri::command]
@@ -2543,7 +2572,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, pacing, versions, directors_review, sound_lanes, cast_board
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, pacing, versions, directors_review, sound_lanes, cast_board
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
