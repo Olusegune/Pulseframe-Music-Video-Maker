@@ -1,7 +1,7 @@
 import "./acting.css";
 
 export type Timing = { verdict: string; detail: string; lag_ms?: number; correlation?: number } | "none";
-export type SingSetting = "auto" | "on" | "off";
+export type SingSetting = "auto" | "on" | "off" | "silent";
 export type LipMode = "first_frame" | "audio_first" | "auto";
 
 const TIMING_TONE: Record<string, string> = { in_time: "ok", late: "warn", early: "warn", loose: "warn", own_audio: "warn", no_audio: "", no_vocal: "" };
@@ -47,6 +47,7 @@ export function SingChoice({ performer, value, onChange }: { performer: string |
       <span className="dim">Does {who} sing this on screen?</span>
       {opt("auto", "Let PULSEFRAME decide", "A lead in a medium shot or closer, or words in the shot that say someone sings or speaks")}
       {opt("on", "Yes, sync the mouth", "Always sync a mouth to the vocal in this shot")}
+      {opt("silent", "Silent: no singing or talking", "Nobody in this shot sings or speaks: no mouth is synced, no spoken line is sent, and the prompt asks for closed, resting mouths")}
       {opt("off", "No: a narrator or voice-over", "Never sync a mouth in this shot: the vocal belongs to someone else, or to a memory")}
     </div>);
 }

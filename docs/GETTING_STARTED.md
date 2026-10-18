@@ -72,6 +72,8 @@ Simple Mode renders with **Kling**, which is close to Seedance 2 at about a thir
 
 A singing shot always shows the start of its take, because the recorded voice starts there. If a mouth is still a little early or late, use **Mouth too early or too late?** on the Video tab to move it by tenths of a second when you export. **Check my video** lists singing shots whose chosen window puts the mouth out of time.
 
+Who is taken to sing: in a quiet story scene (see **Direction**) the song is heard as a voice-over and no mouth is synced unless the shot says someone sings ("sings", "at the microphone", "lip-syncs"). A band or a crowd is never the singer when the lead is elsewhere. Under **Does this person sing this on screen?** you can always say yes or no for a shot, or choose **Silent: no singing or talking** for a shot where nobody sings or speaks (no mouth is synced, no spoken line is sent, and the prompt asks for resting mouths). When **Measure it for me (free)** cannot read the take, **Look at the mouth with the AI brain** sends about a dozen frames to your AI brain (free with a local one) and suggests the nudge.
+
 ### Free and cheap AI
 
 **AI brain** (Settings): PULSEFRAME uses a model running on your computer (Ollama or LM Studio) for planning, directing and reviews when one is running, and tells you so. OpenAI and Google Gemini are choices too; they are paid per use and much more expensive than a local model, and the screen says so. **Plan & budget, New and cheap models** lists the cheapest and newest video models (the latest Wan, LTX and others) with prices, plus the free models installed in your ComfyUI, and **Use for this project** switches to one.
@@ -557,6 +559,8 @@ The Supervisor collects everything that needs your attention: review findings, l
 ---
 
 ## 17. Focus mode and the scrub bar
+
+The player follows the playhead: pressing play or moving the scrub bar always shows the shot under it, even if you had clicked another shot to work on it. Clicking a shot while paused shows that shot.
 
 Press `F` for **Focus mode**: every panel hides and the preview goes full screen. `Esc` returns. Drag the **scrub bar** under the preview to move through the video frame by frame.
 

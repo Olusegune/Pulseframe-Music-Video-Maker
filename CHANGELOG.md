@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.52.3 (2026-10-18)
+
+- **Silent shots.** Every shot's Video tab has a new choice, *Silent: no singing or talking*: no mouth is synced to the vocal, no spoken line is sent (even in a scene where the video model speaks the dialogue) and the prompt asks for closed, resting mouths. The choice is shown on every shot, not only where a vocal is heard.
+- Documentation: who is taken to sing, the AI-brain mouth check and the player following the playhead are now in the Getting Started guide.
+
 ## 1.52.2 (2026-10-18)
 
 - **Art style:** the *Choose another style…* button is yellow and stays on one line instead of wrapping into three; the description beside it uses the free width.

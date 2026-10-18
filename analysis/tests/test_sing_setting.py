@@ -92,7 +92,7 @@ def test_the_preview_says_what_was_chosen_and_how_much_vocal_is_heard(tmp_path, 
 def test_the_app_accepts_the_two_settings():
     lib = open(os.path.join(os.path.dirname(__file__), "..", "..", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
     assert '"offscreen" } else { "onscreen"' in lib or 'v == "offscreen"' in lib
-    assert 'settings["sing_shot"]' in lib and '["auto", "on", "off"]' in lib
+    assert 'settings["sing_shot"]' in lib and '["auto", "on", "off", "silent"]' in lib
 
 
 def test_a_quiet_story_scene_keeps_the_vocal_as_voice_over(tmp_path, monkeypatch):
@@ -114,3 +114,21 @@ def test_hands_guard_covers_a_band_named_only_in_performers():
 
 def test_a_band_in_the_shot_is_not_the_singer_when_the_lead_is_elsewhere(tmp_path):
     assert sings(tmp_path, ["Band Members"], framing="Wide", description="The band plays while the singer finishes the song.") is None
+
+
+def test_a_silent_shot_has_no_sync_no_spoken_lines_and_asks_for_resting_mouths(tmp_path):
+    d, shot, plan = project(tmp_path, ["Sege"])
+    assert R.singing(d, shot, plan)
+    p = json.load(open(d + "/project.json"))
+    p["sing_shots"] = {"S02-05": "silent"}
+    json.dump(p, open(d + "/project.json", "w"))
+    assert R.sing_setting(d, "S02-05") == "silent" and R.singing(d, shot, plan) is None
+    json.dump({"native": True}, open(d + "/dialogue.json", "w"))
+    assert R.native_lines(d, shot) == []
+    assert R._with_movement(d, shot)["silent_mouths"] is True
+
+
+def test_the_silent_instruction_reaches_the_prompt(tmp_path, monkeypatch):
+    out = preview(tmp_path, monkeypatch, sing_shots={"S01-01": "silent"})
+    assert "Nobody in this shot sings or speaks" in out["payload"][out["manifest"]["roles"].get("prompt", "prompt")]
+    assert not out["lip_sync"]

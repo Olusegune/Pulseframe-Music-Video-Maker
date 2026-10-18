@@ -1018,6 +1018,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((7, f"Focus: {focus.rstrip('.')}."))
     if shot.get("environment") and not only:
         blocks.append((5, f"Setting: {shot['environment'].rstrip('.')}."))
+    if shot.get("silent_mouths"):
+        blocks.append((10, "Nobody in this shot sings or speaks: every mouth stays closed or at rest, with no lip movement and no mouthing of words."))
     if shot.get("instrument_cue") and not only:
         blocks.append((8, str(shot["instrument_cue"])))
     if shot.get("lighting") and not only:
@@ -1896,7 +1898,7 @@ def sing_setting(d: str, shot_id: str | None) -> str:
         v = ((_read(os.path.join(d, "project.json"), {}) or {}).get("sing_shots") or {}).get(shot_id or "")
     except AttributeError:
         return "auto"
-    return v if v in ("on", "off") else "auto"
+    return v if v in ("on", "off", "silent") else "auto"
 
 
 def singing(d: str, shot: dict, plan: dict) -> dict | None:
@@ -1912,7 +1914,7 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
     if not lines or not shot.get("performers"):
         return None
     chosen = sing_setting(d, shot.get("id"))
-    if chosen == "off":
+    if chosen in ("off", "silent"):
         return None
     named = [l for l in lines if l.get("singers")]
     if named:        # the lyrics (or the person, in Voices) say who voices each line: only people on screen who are named move their mouths, and speech is spoken, not sung
@@ -1957,7 +1959,7 @@ def native_mode(d: str) -> bool:
 
 def native_lines(d: str, shot: dict) -> list[dict]:
     """The spoken lines under this shot in a native-dialogue scene: [{"who", "text"}], in order. Empty for a shot with nobody speaking."""
-    if not native_mode(d):
+    if not native_mode(d) or sing_setting(d, shot.get("id")) == "silent":
         return []
     lyrics = (_read(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics", [])
     emotion = {(x.get("character"), " ".join(str(x.get("text", "")).split())): x.get("emotion")
@@ -2458,6 +2460,8 @@ def _with_movement(d: str, shot: dict) -> dict:
                 extra[key] = text
     except Exception:
         pass
+    if sing_setting(d, shot.get("id")) == "silent":      # "No singing or talking" chosen for this shot
+        extra["silent_mouths"] = True
     try:   # an instrument the song is playing here that the filmmaker accepted for this shot (instruments.py)
         cue = (_read(os.path.join(d, "shots.json"), {}).get(shot.get("id")) or {}).get("instrument_cue")
         if cue:

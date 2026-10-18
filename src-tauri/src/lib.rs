@@ -2239,7 +2239,7 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
     if let Some(o) = settings["sing_shot"].as_object() {
         let id = o.get("id").and_then(|x| x.as_str()).unwrap_or("");
         let v = o.get("value").and_then(|x| x.as_str()).unwrap_or("auto");
-        if id.is_empty() || id.len() > 40 || !["auto", "on", "off"].contains(&v) {
+        if id.is_empty() || id.len() > 40 || !["auto", "on", "off", "silent"].contains(&v) {
             return Err("Choose a shot and whether it sings.".into());
         }
         let mut map = read_json(&d.join("project.json")).and_then(|p| p.get("sing_shots").cloned()).and_then(|m| m.as_object().cloned()).unwrap_or_default();

@@ -2703,7 +2703,7 @@ dependencies = [
 
 [[package]]
 name = "pulseframe"
-version = "1.52.2"
+version = "1.52.3"
 dependencies = [
  "keyring",
  "serde",
