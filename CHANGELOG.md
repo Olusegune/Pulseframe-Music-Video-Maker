@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.52.2 (2026-10-18)
+
+- **Art style:** the *Choose another style…* button is yellow and stays on one line instead of wrapping into three; the description beside it uses the free width.
+
 ## 1.52.1 (2026-10-18)
 
 - **The video follows the playhead again.** After you clicked a shot to change it, playing or scrubbing moved the music but left the picture on the clicked shot. Playing or scrubbing now returns the viewer to whatever is under the playhead; clicking a shot while paused still shows that shot. A clip that was just re-rendered or swapped also re-seeks once it has loaded, so it no longer shows its first frame.
