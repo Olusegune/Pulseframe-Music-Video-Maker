@@ -8,6 +8,20 @@ Paste or attach this to the ChatGPT plugin (its skill / system instructions). It
 
 Produce a folder (zipped, named `<project>.pfproducer`) with: the song, a plain-text lyrics file, **one picture for every character, outfit, prop and place**, a `pulseframe_manifest.json` that carries every rule PULSEFRAME should obey **as short text inside the manifest**, and a shot list in which every shot names its lyric line or song section. PULSEFRAME reads the manifest and the pictures. It does **not** read your `.md` spec files, PDFs, per-shot prompt files, `song_map.json` or `shot_plan.csv` (the text signs in `overlay_map.json` are read: section 8): anything that matters must be in the manifest or be a picture. Never invent timings, tempo or beats: PULSEFRAME analyses the song itself.
 
+## 0.5 The schema (give the plugin these files)
+
+PULSEFRAME reads **only** a manifest whose top level has `schema_version` (`"1.0"`), `project` and `assets`. A manifest in any other shape (for example one that starts with `manifest_version`, `package_type` or a flat `assets` list) is not read: the import says "No production manifest was found" or names what is missing. A plugin that says "the importer schema is not available" and invents a field structure has not been given these files:
+
+| File | What it is |
+|---|---|
+| `docs/pulseframe_production_manifest.schema.json` | What the app **accepts**: anything it will open and use. Validate every manifest against this before handing it over. |
+| `docs/pulseframe_production_manifest.strict.schema.json` | What a plugin **should** write: the rules of this document (pictures only in `files`, safe relative paths, 1 to 2 pictures per asset, short rules, every shot with an action, framing, camera, lighting, performance, expression, and a lyric cue or a song section, a lyrics file, honest `qa`). A manifest that passes this imports as READY with no repair. |
+| `docs/pulseframe_overlay_map.schema.json` | The `overlay_map.json` for on-screen text. |
+
+Paste this into the plugin's instructions:
+
+> PULSEFRAME's importer schema IS available: the three JSON Schema files above. Write `pulseframe_manifest.json` at the root of the package with `schema_version` "1.0", `project`, `song`, `assets` (characters, wardrobe, props, environments, references), `choreography`, `shots`, `continuity` and `qa`, exactly as the strict schema describes. Never invent another top-level structure and never call the manifest provisional: if something is missing (no picture, no lyrics, unverified times) write it in `qa.report` and set `qa.readiness` to `READY WITH WARNINGS` or `NOT READY`. Validate the manifest against the strict schema before you finish; every file path must exist in the package.
+
 ## 1. What goes wrong when these rules are not followed
 
 | Symptom in PULSEFRAME | Cause in the package |

@@ -55,6 +55,17 @@ def _is_manifest(data) -> bool:
 
 
 MAX_PACKAGE_BYTES, MAX_PACKAGE_FILES = 6 * 1024 ** 3, 20_000
+SCHEMA_HELP = "The format is in docs/pulseframe_production_manifest.schema.json and the rules for writing a package are in docs/PRODUCER_PLUGIN_INSTRUCTIONS.md."
+
+
+def _explain(name: str, data) -> str:
+    """Why a JSON file that looks like a manifest is not one PULSEFRAME can read, in words: what it needs and what it has."""
+    if not isinstance(data, dict):
+        return f"{name} is not a manifest: it is not a JSON object. {SCHEMA_HELP}"
+    need = [k for k in ("schema_version", "project", "assets") if k not in data or (k == "project" and not isinstance(data.get(k), dict))]
+    has = ", ".join(list(data)[:6]) or "nothing"
+    return (f"{name} was found, but it is not in the format PULSEFRAME reads. It needs {', '.join(need) or 'a valid schema_version, project and assets'} "
+            f"(a manifest starts with schema_version \"1.0\", then project and assets); this one has: {has}. {SCHEMA_HELP}")
 
 
 def open_package(path: str) -> tuple[str, str, dict]:
@@ -76,7 +87,7 @@ def open_package(path: str) -> tuple[str, str, dict]:
     elif os.path.isfile(path):
         data = _read(path)
         if not _is_manifest(data):
-            raise SystemExit("That file isn't a PULSEFRAME production manifest (schema_version, project and assets).")
+            raise SystemExit(_explain(os.path.basename(path), data))
         return os.path.dirname(path), path, data
     found = []
     for dirpath, _, files in os.walk(root):
@@ -86,7 +97,12 @@ def open_package(path: str) -> tuple[str, str, dict]:
                 if _is_manifest(data):
                     found.append((os.path.join(dirpath, f), data))
     if not found:
-        raise SystemExit("No production manifest was found in that package.")
+        near = [(f, d) for dirpath, _, files in os.walk(root) for f in files if f.lower().endswith(".json") and "manifest" in f.lower() and "schema" not in f.lower()
+                for d in [_read(os.path.join(dirpath, f))] if isinstance(d, dict)]
+        if near:                                           # a file that was meant to be the manifest: say what is wrong with it instead of "not found"
+            near.sort(key=lambda x: ("pulseframe" not in x[0].lower(), len(x[0])))
+            raise SystemExit(_explain(near[0][0], near[0][1]))
+        raise SystemExit("No production manifest was found in that package. " + SCHEMA_HELP)
     found.sort(key=lambda x: (x[0].count(os.sep), "example" in x[0].lower()))   # prefer the top-level, non-example one
     return root, found[0][0], found[0][1]
 

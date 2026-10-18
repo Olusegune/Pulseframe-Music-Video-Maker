@@ -1,5 +1,7 @@
 # Importing a PULSEFRAME Producer package
 
+**The schema** (what the app accepts, and the stricter one a plugin should follow) is in `docs/pulseframe_production_manifest.schema.json` and `docs/pulseframe_production_manifest.strict.schema.json`.
+
 **Writing a package?** The complete instructions for the plugin (what to include, what PULSEFRAME ignores, and a checklist) are in [PRODUCER_PLUGIN_INSTRUCTIONS.md](PRODUCER_PLUGIN_INSTRUCTIONS.md).
 
 **Where:** Home → **Import production package**. It accepts a ZIP, a folder, or a manifest JSON (schema 1.0).

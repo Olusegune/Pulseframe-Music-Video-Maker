@@ -102,7 +102,7 @@ jobs:
         working-directory: analysis
         shell: bash
         run: |
-          pip install pytest
+          pip install pytest jsonschema
           fail=0
           for kind in unit regression security acceptance integration e2e; do
             echo "::group::$kind"

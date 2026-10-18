@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.51.1 (2026-10-17)
+
+- **The Producer manifest now has a published schema.** A plugin that was never given the importer's format wrote its own "provisional" manifest (it started with `manifest_version` and listed assets as one flat list), and the import said only *No production manifest was found*. The format is now written down as three JSON Schema files in `docs/`: what the app **accepts** (`pulseframe_production_manifest.schema.json`), what a plugin **should write** (the `.strict.` one, the rules of the plugin instructions as a checkable schema) and the on-screen text map. `PRODUCER_PLUGIN_INSTRUCTIONS.md` has a new section with a paragraph to paste into the plugin.
+- **A manifest the app cannot read now says why.** The import names the file it found, what it needs (`schema_version`, `project`, `assets`) and what the file has instead, and points to the schema, instead of "not found".
+- 7 new tests check the schemas against the importer, the real plugin's example and the provisional manifest.
+
 ## 1.51.0 (2026-10-17)
 
 - **The golden path tells you the next free step.** Under the golden strip a short line now says what is worth doing next, free: *name who sings each line* (when the song has lyrics and two or more people), *design the dance* (when there is a chorus and no dance yet), then *run Check my video*. It goes away when done. It never suggests anything that costs money.
