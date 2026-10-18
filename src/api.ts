@@ -481,7 +481,7 @@ export type ColourMatchState = { enabled: boolean; strength: number; reference: 
 export type LayerTemplate = { name: string; layers: number; seconds: number; saved: number };
 export type LayerStyle = { name: string; kind: string; saved: number; has_keys: boolean };
 export type CustomFrameState = { shots: { id: string; start: number; end: number; intro: boolean; custom: boolean; performers: string[]; neighbour: string; generated: boolean }[]; min: number; max: number; keep: number; cast: string[] };
-export type CustomFrameMade = { shot: string; plan: string; start: number; end: number; trimmed: { shot: string; by: number } | null; mode: string; keyframe: boolean };
+export type CustomFrameMade = { shot: string; plan: string; start: number; end: number; trimmed: { shot: string; by: number } | null; split?: { from: string; to: string } | null; mode: string; keyframe: boolean };
 export type CleanupItem = { path: string; name: string; kind: "video" | "image" | "audio"; size: number; shot: string | null; model: string | null; created: number; cost: number | null; cost_unit: string | null; what: string };
 export type CleanupScan = { items: CleanupItem[]; bytes: number; kept: number; rendering: number; trash: { batches: number; files: number; bytes: number } };
 import type { Key } from "./overlayKeys";

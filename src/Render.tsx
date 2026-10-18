@@ -189,12 +189,6 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                                onTiming={async () => { setTimingBusy(true); try { const r = await api.lipsyncCheck<{ rows: { shot: string; verdict: string; detail: string; lag_ms?: number; correlation?: number }[] }>(dir, "timing", { shots: [shot.id] }); setTiming(r.rows[0] ?? "none"); } catch (e) { setError(errorText(e)); } finally { setTimingBusy(false); } }}
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 
-      <TrackRecord stats={track} model={model} title={manifest?.title} />
-      <ChangesSince changes={since} busy={sinceBusy} />
-      <GivenToModel dir={dir} inputs={inputs} />
-      <PromptBudget blocks={blocks} />
-      <FinalPrompt dir={dir} shot={shot.id} kind="video" provider={provider} model={model} director={director} />
-
       <div className="set-card">
         <div className="set-title"><I.Sliders size={14} /> Settings</div>
         <div className="draft-row" role="radiogroup" aria-label="Speed">
@@ -233,6 +227,16 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="video"
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
       </div>
+
+      <details className="vid-checks">
+        <summary><b>Before you render</b>
+          <span className="dim"> · {since?.has_take ? (since.same ? "nothing changed since the last take" : `${since.changes.filter((c) => c.kind !== "prompt_more").length} changes since the last take`) : "first take"}{inputs.length ? ` · ${inputs.filter((i) => i.sent).length} of ${inputs.length} pictures and sounds used` : ""}</span></summary>
+        <TrackRecord stats={track} model={model} title={manifest?.title} />
+        <ChangesSince changes={since} busy={sinceBusy} />
+        <GivenToModel dir={dir} inputs={inputs} />
+        <PromptBudget blocks={blocks} />
+      </details>
+      <FinalPrompt dir={dir} shot={shot.id} kind="video" provider={provider} model={model} director={director} />
 
       {director && (
         <details className="adv">

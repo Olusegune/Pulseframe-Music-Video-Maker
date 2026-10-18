@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.52.4 (2026-10-18)
+
+- **Insert a shot anywhere, with words.** New **+ Shot** button on the timeline (next to + Layer) inserts a shot at the playhead. *At a moment* places a frame at any second of the song: between shots it simply takes the empty stretch; inside a shot it splits that shot (the shot keeps the part before, the frame follows, and what is left, a second or more, becomes its own shot with the same words). Removing the frame puts the shot back together when nothing was made for the second half. *Next to a shot* works as before.
+- **Text card.** A new kind of inserted frame: your words (and a smaller line under them) over a colour, a gradient or a picture, with the colour, size and a still or slow zoom. Free, and an ordinary shot afterwards (for example, a card that reads "People get therapy.").
+- **The rail keeps the main path in view.** The left rail had grown to 24 buttons, so Export and Settings were off the bottom of a normal window. Home, Project, Library and Studio stay at the top; Check, Review, Export and Settings are pinned at the bottom; the planning tools (Directions, Scenes, Art style, Acting, Continuity, Voices, Dance, Instruments, Model plans) and the polish tools (Integrity, Supervisor, AI, Layers, Lighting, Colour match, Clean up) fold under **Plan** and **Polish**, and each fold remembers whether it was open. The scene-direction button is now called **Scenes**, so it is not confused with **Directions**, and the tools no longer share icons.
+- **Smaller fixes.** Recent projects sit centred under the Home actions. A long shot description stays inside the picture instead of running off the top and bottom. The project title in the top bar is never squeezed to a letter. The exact-prompt panel no longer fails when the engine leaves a part out.
+
 ## 1.52.3 (2026-10-18)
 
 - **Silent shots.** Every shot's Video tab has a new choice, *Silent: no singing or talking*: no mouth is synced to the vocal, no spoken line is sent (even in a scene where the video model speaks the dialogue) and the prompt asks for closed, resting mouths. The choice is shown on every shot, not only where a vocal is heard.

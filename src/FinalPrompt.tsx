@@ -19,7 +19,7 @@ export function FinalPrompt({ dir, shot, kind, provider, model, director, refres
   const [text, setText] = useState<string | null>(null);        // non-null while editing
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { api.compose<FinalPromptRead>(dir, "final_get", { shot, kind, provider, model }).then((x) => { setR(x); setErr(""); }).catch((e) => setErr(errorText(e))); }, [dir, shot, kind, provider, model]);
+  const load = useCallback(() => { api.compose<FinalPromptRead>(dir, "final_get", { shot, kind, provider, model }).then((x) => { setR({ ...x, blocks: x.blocks ?? [], references: x.references ?? [], negative: x.negative ?? "", sent: x.sent ?? "", auto: x.auto ?? "", edited: x.edited ?? "", chars: x.chars ?? 0, limit: x.limit ?? 0 }); setErr(""); }).catch((e) => setErr(errorText(e))); }, [dir, shot, kind, provider, model]);
   useEffect(() => { setText(null); load(); }, [load, refresh]);
   const save = (t: string) => { setBusy(true); api.compose(dir, "final_set", { shot, kind, text: t }).then(() => { setText(null); load(); }).catch((e) => setErr(errorText(e))).finally(() => setBusy(false)); };
   const what = kind === "image" ? "keyframe image" : "video";

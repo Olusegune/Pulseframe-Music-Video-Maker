@@ -745,3 +745,21 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 .sb-sheet .rv-head .sub { max-width: none; }
 .sb-now .btn { background: #f5c518; color: #1a1400; border-color: #f5c518; font-weight: 600; }
 .sb-now .btn:hover { background: #ffd43b; border-color: #ffd43b; }
+
+/* ---- The rail: the main path always in view, the rest folded ---- */
+.rail { overflow-y: auto; scrollbar-width: none; }
+.rail::-webkit-scrollbar { display: none; }
+.rail-group { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.rail-group .rail-fold { width: 52px; flex-direction: row; justify-content: center; gap: 4px; padding: 4px 0; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--smoke); border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
+.rail-group .rail-fold svg { transition: transform 140ms; transform: rotate(-90deg); }
+.rail-group.open .rail-fold svg { transform: rotate(0deg); }
+.rail-fold-body { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.rail-fold-body[hidden] { display: none; }
+.topbar > div:first-child { min-width: 112px; }
+/* Home: the recent projects sit under the actions, in the same centred column, not in the far corner */
+.recent { width: min(920px, 100%); margin-left: auto; margin-right: auto; }
+.recent-row { justify-content: center; }
+.recent .recent-head { justify-content: center; }
+/* A long shot description stays inside the picture: it is cut with an ellipsis (the whole text is in the Shot tab) instead of running off the top and bottom */
+.viewer .board { justify-content: safe center; overflow: hidden; }
+.viewer .board .desc { display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; font-size: clamp(14px, 1.35vw, 19px); }

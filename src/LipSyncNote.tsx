@@ -41,14 +41,16 @@ export function NudgeControl({ value, onChange, onMeasure, measured }: { value: 
 /** Does someone on screen sing this? The app guesses; this is where the person says. A narrator or a voice-over (a man remembering his childhood) is not sung by the child shown. */
 export function SingChoice({ performer, value, onChange }: { performer: string | null; value: SingSetting; onChange: (v: SingSetting) => void }) {
   const who = performer ?? "Someone on screen";
-  const opt = (v: SingSetting, label: string, title: string) => <button key={v} className="btn small ghost ls-opt" aria-pressed={value === v} title={title} onClick={() => onChange(v)}>{label}</button>;
+  const opt = (v: SingSetting, label: string, title: string) => <button key={v} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} title={title} onClick={() => onChange(v)}>{label}</button>;
   return (
-    <div className="ls-sing" role="group" aria-label={`Does ${who} sing this on screen?`}>
-      <span className="dim">Does {who} sing this on screen?</span>
-      {opt("auto", "Let PULSEFRAME decide", "A lead in a medium shot or closer, or words in the shot that say someone sings or speaks")}
-      {opt("on", "Yes, sync the mouth", "Always sync a mouth to the vocal in this shot")}
-      {opt("silent", "Silent: no singing or talking", "Nobody in this shot sings or speaks: no mouth is synced, no spoken line is sent, and the prompt asks for closed, resting mouths")}
-      {opt("off", "No: a narrator or voice-over", "Never sync a mouth in this shot: the vocal belongs to someone else, or to a memory")}
+    <div className="ls-sing" role="radiogroup" aria-label={`Does ${who} sing this on screen?`}>
+      <span className="dim">Does {who} sing or speak in this shot?</span>
+      <div className="seg ls-seg">
+        {opt("auto", "Auto", "Let PULSEFRAME decide: a lead in a medium shot or closer, or words in the shot that say someone sings or speaks")}
+        {opt("on", "Sync the mouth", "Always sync a mouth to the vocal in this shot")}
+        {opt("silent", "Silent", "Nobody in this shot sings or speaks: no mouth is synced, no spoken line is sent, and the prompt asks for closed, resting mouths")}
+        {opt("off", "Voice-over", "Never sync a mouth in this shot: the vocal belongs to someone else, or to a memory")}
+      </div>
     </div>);
 }
 
@@ -62,7 +64,7 @@ export function LipSyncNote({ performer, lyrics, lipSync, audioFirst, keyframeBl
     // a vocal is heard but nobody on screen is treated as singing it: say so, and say how to change it
     return (
       <div className="note" role="note"><div className="ls-body">
-        <p>{sing === "off" ? "You marked this shot as not sung on screen, so no mouth is synced." : `A vocal is heard under this shot (${vocalHeard.toFixed(1)} s), but nobody on screen is treated as singing it, so no mouth is synced.`} If it is a narrator, a voice-over or a memory, that is right.</p>
+        <p>{sing === "off" ? "You marked this shot as not sung on screen, so no mouth is synced." : `A vocal is heard under this shot (${vocalHeard.toFixed(1)} s) but nobody on screen is treated as singing it, so no mouth is synced.`} Right for a narrator, a voice-over or a memory.</p>
         {choice}
       </div></div>);
   }

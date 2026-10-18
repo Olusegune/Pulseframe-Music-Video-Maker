@@ -60,6 +60,10 @@ The **Voices** button on the left rail (or *Voices* in the command palette) says
 
 It decides whose mouth moves in a shot, what the Director shows for the line, and that speech is acted and not danced.
 
+### Insert a shot anywhere: cards, pictures, clips
+
+**+ Shot** on the timeline (or *Insert a frame* in the media menu) adds a new shot. Choose **At a moment** to put it anywhere in the song, even inside a shot (the shot is split there and put back together if you remove the frame), or **Next to a shot**. Choose what it shows: something generated, a colour card, a **Text card** (your words over a colour, gradient or picture, for example a card that reads *People get therapy.*), your picture or your clip. Everything but a generated shot is free. It is an ordinary shot afterwards.
+
 ### Insert a frame: who and where
 
 When you insert a generated frame, **Who and where** decides who the video model is shown. The default is the same people, place and references as the neighbouring shot, so the cast looks like your cast. Choose *Choose the people* for someone else, or *Nobody* for a place or an object. Frames added with nobody show up in **Check my video**, and the **Frames you added** list has a button to give them their neighbour's people.

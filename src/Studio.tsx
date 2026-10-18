@@ -176,6 +176,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [supOpen, setSupOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
   const [frameOpen, setFrameOpen] = useState(false);
+  const [frameAt, setFrameAt] = useState<number | null>(null);        // the moment a frame is inserted at, when it was opened from the timeline
   const [upscaling, setUpscaling] = useState<UpscaleRequest | null>(null);
   useEffect(() => { const on = (e: Event) => setUpscaling((e as CustomEvent<UpscaleRequest>).detail); window.addEventListener("pf-open-upscale", on); return () => window.removeEventListener("pf-open-upscale", on); }, []);
   const barRef = useRef<HTMLElement | null>(null);
@@ -490,27 +491,31 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Folder />} label="Project" onClick={() => { setSel(null); setInspector(true); }} />
         <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
+        <RailGroup id="plan" label="Plan">
         <RailBtn icon={<I.Mountain />} label="Directions" onClick={() => setDlOpen(true)} />
-        <RailBtn icon={<I.Wand />} label="Supervisor" onClick={() => setSupOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Sparkle />} label="AI" onClick={() => setAgentOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Mask />} label="Scenes" onClick={() => setDirectionOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.ImageIcon />} label="Art style" onClick={() => setStyleOpen(true)} />
         <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Sparkle />} label="Model plans" onClick={() => setAdvisorOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Mic />} label="Instruments" onClick={() => setInstOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Wand />} label="Art style" onClick={() => setStyleOpen(true)} />
-        <RailBtn icon={<I.Mask />} label="Direction" onClick={() => setDirectionOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Alert />} label="Integrity" onClick={() => setIntegrityOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Mic />} label="Voices" onClick={() => setVoicesOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Dance />} label="Dance" onClick={() => setDanceOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
-                 badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
-        <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Wave />} label="Instruments" onClick={() => setInstOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Rocket />} label="Model plans" onClick={() => setAdvisorOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        </RailGroup>
+        <RailGroup id="polish" label="Polish">
+        <RailBtn icon={<I.Alert />} label="Integrity" onClick={() => setIntegrityOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Wand />} label="Supervisor" onClick={() => setSupOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Sparkle />} label="AI" onClick={() => setAgentOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Layers />} label="Layers" onClick={() => setLayersOpen((v) => !v)} active={layersOpen} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Light />} label="Lighting" onClick={() => setLightOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Lens />} label="Colour match" onClick={() => setColourOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Trash />} label="Clean up" onClick={() => setCleanOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        </RailGroup>
         <div className="spacer" />
+        <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
+                 badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
+        <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Gear />} label="Settings" onClick={onSettings} />
       </nav>
 
@@ -692,7 +697,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label="Show the timeline" title="Show the timeline (Ctrl+J)"><I.PanelBottom size={14} /> Show the timeline <span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
-      {timelineOpen && <Timeline key={project.dir} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />}
@@ -764,8 +769,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                     dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
       {colourOpen && <ColourMatchSheet dir={project.dir} onClose={() => setColourOpen(false)} />}
       {previewOpen && <PreviewSheet dir={project.dir} from={time} duration={map?.duration ?? 0} onClose={() => setPreviewOpen(false)} />}
-      {frameOpen && <InsertFrameSheet dir={project.dir} shot={sel?.kind === "shot" ? sel.id : undefined} onClose={() => setFrameOpen(false)}
-                                      onDone={(id) => { setFrameOpen(false); onReload(); if (id) setSel({ kind: "shot", id }); }} />}
+      {frameOpen && <InsertFrameSheet dir={project.dir} shot={sel?.kind === "shot" ? sel.id : undefined} at={frameAt} onClose={() => { setFrameOpen(false); setFrameAt(null); }}
+                                      onDone={(id) => { setFrameOpen(false); setFrameAt(null); onReload(); if (id) setSel({ kind: "shot", id }); }} />}
       {cleanOpen && <CleanupSheet dir={project.dir} onClose={() => setCleanOpen(false)} onChanged={mediaChanged} />}
       {dlOpen && <DirectionLibrarySheet dir={project.dir} onClose={() => setDlOpen(false)} onApplied={onReload} />}
       {supOpen && <SupervisorSheet dir={project.dir} onClose={() => setSupOpen(false)} onChanged={mediaChanged}
@@ -869,6 +874,17 @@ const aspectNum = (r?: string) => {
   return m ? String(Number(m[1]) / Number(m[2])) : String(16 / 9);
 };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A fold in the rail: the tools that are not on the main path stay one press away, and the fold remembers whether it was open. Its buttons stay in the page when folded (hidden), so shortcuts and the palette still reach them. */
+function RailGroup({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(() => readFlag(`pf-rail-${id}`, false));
+  return (
+    <div className={`rail-group ${open ? "open" : ""}`}>
+      <button className="rail-fold" aria-expanded={open} onClick={() => setOpen((v) => { writeFlag(`pf-rail-${id}`, !v); return !v; })} title={`${open ? "Fold" : "Show"} the ${label.toLowerCase()} tools`}>
+        <span>{label}</span><I.Chevron size={10} /></button>
+      <div className="rail-fold-body" hidden={!open}>{children}</div>
+    </div>);
+}
 
 function RailBtn({ icon, label, active, disabled, onClick, badge, why }: {
   icon: React.ReactNode; label: string; active?: boolean; disabled?: boolean; onClick?: () => void; badge?: number; why?: string;
@@ -1117,8 +1133,8 @@ const CARD_MIN = 96;
 const TL_MIN_SAVED = 300;                                   // an older, shorter saved height gave pictures too small to read, so it is not kept
 const defaultTimelineHeight = () => Math.max(340, Math.min(480, Math.round(window.innerHeight * 0.42)));
 
-function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen }: {
-  compact: boolean; onCompact: () => void;
+function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen, onInsertShot }: {
+  compact: boolean; onCompact: () => void; onInsertShot?: () => void;
   map: SongMap | null; time: number; sel: Selection; flagged: number; dir: string; board: BoardShot[];
   thumbs: Record<string, string | null>; want: (srcs: string[]) => void;
   layerSel: string | null; onLayerSelect: (id: string | null) => void; onBoardChanged: () => void;
@@ -1247,6 +1263,7 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
         </div>
         <div style={{ flex: 1 }} />
         {flagged > 0 && <span style={{ color: "var(--warning)", display: "flex", gap: 6, alignItems: "center" }}><I.Alert size={14} /> {flagged} shots may need attention</span>}
+        {onInsertShot && <button className="btn small" onClick={onInsertShot} title="Insert a shot at the playhead: a text card, a picture, a clip or a generated shot">+ Shot</button>}
         <div className="tl-add">
           <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title="Add text, a picture, a shape or an icon at the playhead">+ Layer</button>
           {addMenu && <div className="tl-add-menu" role="menu">
