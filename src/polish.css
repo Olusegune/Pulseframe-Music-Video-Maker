@@ -820,3 +820,40 @@ body:has(.overlay) .tour { visibility: hidden; }
 .rail .rail-flyout button { width: 100%; height: 36px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
 .rail .rail-flyout button span { font-size: 13px; }
 .rail .rail-flyout button:hover { background: rgba(244, 247, 250, 0.07); }
+/* ---------- Home: one clear way in, and a way back to what you were doing ---------- */
+.home-new-title { margin-top: 26px; font: 600 12px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mist); }
+.home.returning .home-hero { flex: none; padding: 8px 0 8px; gap: 18px; }
+.home.returning .dropcard { padding: 22px 24px 20px; }
+.home.returning .dropcard .living-wave, .home.returning .drop-hit canvas { max-height: 64px; }
+.dropcard { width: min(640px, 100%); }
+.drop-hit { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 0 2px; border-radius: 14px; }
+.drop-hit:hover .big { color: var(--gold); }
+.dropcard .hint.warn { color: var(--warning); }
+.home-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 6px; }
+.home-choice { appearance: none; display: grid; justify-items: start; text-align: left; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line-strong); background: rgba(244, 247, 250, 0.03); color: var(--frost); cursor: pointer; transition: border-color 140ms, background 140ms, transform 140ms; }
+.home-choice:hover { background: rgba(244, 247, 250, 0.07); transform: translateY(-1px); }
+.home-choice b { font: 650 15px var(--font); }
+.home-choice > span:last-child { font-size: 12.5px; line-height: 1.45; color: var(--mist); }
+.home-choice .hc-ic { color: var(--mist); margin-bottom: 2px; }
+.home-choice.main { background: linear-gradient(135deg, #ffc04d 0%, var(--ignite) 55%, var(--ignite-deep) 100%); border-color: transparent; color: #1a0f02; box-shadow: 0 10px 34px -12px var(--ignite); }
+.home-choice.main:hover { box-shadow: 0 14px 40px -10px var(--ignite); }
+.home-choice.main .hc-ic { color: #1a0f02; }
+.home-choice.main > span:last-child { color: rgba(26, 15, 2, 0.78); }
+.sample-btn { appearance: none; background: transparent; border: 0; color: var(--mist); font: 500 13px var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; }
+.sample-btn:hover { color: var(--frost); background: rgba(244, 247, 250, 0.05); }
+.home-continue { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 280px) auto; align-items: center; gap: 24px; width: min(920px, 100%); margin: 28px auto 0; padding: 22px 26px; border-radius: 18px; background: var(--carbon); border: 1px solid var(--line-strong); box-shadow: 0 18px 50px -30px rgba(0, 0, 0, 0.8); }
+.hc-eyebrow { font: 600 11px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+.home-continue h2 { margin: 0; font: 600 24px/1.2 var(--font-display); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.hc-meta { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--mist); }
+.hc-next { margin-top: 6px; font-size: 13px; color: var(--smoke); }
+.mini-wave.tall { height: 56px; margin: 0; }
+.status-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--mist); }
+.status-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--smoke); }
+.status-pill.good::before { background: var(--success); } .status-pill.busy::before { background: var(--warning); } .status-pill.setup::before { background: var(--gold); }
+.recent-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.project-card-wrap { min-width: 0; }
+.project-card { width: 100%; min-height: 132px; display: flex; flex-direction: column; }
+.project-card .t { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: 1.3; }
+.project-card .m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; }
+.project-card .mini-wave { margin-top: auto; padding-top: 12px; }
+@media (max-width: 860px) { .home-choices { grid-template-columns: 1fr; } .home-continue { grid-template-columns: 1fr; } .home-continue .mini-wave { display: none; } }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.53.1 (2026-10-19)
+
+- **A Home screen with one clear way in.** *Create from song* and *New project* are now two tiles that say what each one does (the first is the orange one), instead of two near-identical orange buttons and a paragraph. Clicking the *Drop a song here* area opens the file picker, and the *free sample project* is a visible button rather than a small blue link.
+- **Carry on where you left off.** When you have projects, Home opens with the most recent one as a large *Continue* card (its state, when you last worked on it, and the next step), and the rest are under *Earlier projects*. The page is shorter, so the projects are no longer pushed below the fold.
+- **Plainer project cards.** Same height, titles on at most two lines, a coloured status dot, and "Today", "Yesterday" or "3 days ago" instead of a date. A project whose song was never fully listened to says *Song not mapped yet* instead of *Listening…* (it is not necessarily listening).
+
 ## 1.53.0 (2026-10-19)
 
 A polish release, from a review of the whole app for a first-time user. The review and what was done are in `docs/MARKET_READY_AUDIT_2026-10-19.md`.

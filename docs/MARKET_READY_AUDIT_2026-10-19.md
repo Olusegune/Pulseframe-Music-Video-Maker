@@ -187,3 +187,11 @@ The backdrop: the "see-through" dialog in the earlier review was the preview too
 - **More** opens a list beside the rail instead of growing it, so the buttons at the bottom never move; Escape, a click elsewhere or choosing a tool closes it. Every tool is also in the command palette, wherever the rail puts it.
 - Result on the keyframes step: 15 rail items instead of 24, none greyed out. The rail stays the same height with More open.
 - Not done: the rail does not yet let a person pin a favourite tool, and the inspector's four tabs (Shot, Keyframe, Video, Media) are untouched.
+
+## Home screen (done 2026-10-19, 1.53.1; from a screenshot of the installed 1.52.7 app)
+
+What the screenshot showed: two near-identical orange buttons (*Create from song*, *New Project*) needing a paragraph to explain them; three more ways to start in small blue underlined links; recent projects pushed to the fold under a 700 px hero, with uneven cards (titles on up to three lines, a stale "Listening..." state) and no way back to the last project in one click; and a bright white native menu bar (File, View, Direct, Help) across the dark window.
+
+Done: one primary tile and one secondary tile that say what each does; the drop area is a button; the free sample is a visible button; a *Continue where you left off* card for the latest project (state, when, next step); uniform cards with a status dot and "Today / Yesterday / N days ago"; "Song not mapped yet" instead of "Listening...". Tested with a pure module (`homeInfo.ts`, 6 tests) and checked in the browser for a new user and for a user with six projects.
+
+Not done: **the white menu bar.** It is the Windows native menu (muda 0.19, tao 0.35, Tauri 2.11) and does not follow the dark window. Options: (a) try `set_theme(Dark)` at runtime and look at the real window (cheap, uncertain); (b) hide the native bar and put File / View / Direct / Help in the app's own top bar (reliable, a day of work: the shortcuts have to be wired too); (c) leave it. I could not check any of these without seeing the real window.

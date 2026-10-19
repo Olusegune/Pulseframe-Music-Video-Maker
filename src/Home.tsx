@@ -6,14 +6,20 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type ProjectSummary } from "./api";
 import { Gear, Mark, Sparkle } from "./icons";
 import * as I from "./icons";
-import { Cta } from "./Dock";
 import { isProducerPackage } from "./paths";
 import { ProducerImport } from "./ProducerImport";
 import { SongMaker } from "./SongMaker";
 import { ask } from "./ask";
 import { UpdatePill } from "./Updates";
+import { projectStatus, relativeDay } from "./homeInfo";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
+const DEFAULT_HINT = "or click to choose one · MP3, WAV, M4A, FLAC, or a video's soundtrack";
+
+const MiniWave = ({ title, tall }: { title: string; tall?: boolean }) => (
+  <div className={`mini-wave ${tall ? "tall" : ""}`} aria-hidden>{Array.from({ length: tall ? 56 : 36 }, (_, i) =>
+    <i key={i} style={{ height: `${25 + 70 * Math.abs(Math.sin(i * 1.7 + title.length))}%` }} />)}</div>
+);
 
 export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject, onSettings, onHelp, onSample }: {
   onSong: (path: string) => void; onNew: () => void; onProduce: () => void; onOpen: (dir: string) => void; onShow: (dir: string) => void;
@@ -54,8 +60,14 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
     if (typeof f === "string") onSong(f);
   };
 
+  // someone who has projects wants to carry on with the last one; someone new wants to know where to start
+  const byNewest = [...projects].sort((a, b) => b.modified - a.modified);
+  const last = byNewest[0] ?? null;
+  const lastStatus = last ? projectStatus(last) : null;
+  const others = byNewest.slice(1);
+
   return (
-    <div className="home">
+    <div className={`home ${last ? "returning" : ""}`}>
       <div className="home-top">
         <div className="wordmark"><Mark size={24} /> PULSEFRAME</div>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
@@ -65,19 +77,41 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
         </div>
       </div>
 
-      <div className="home-hero">
-        <h1>DIRECT MUSIC<br />INTO MOTION</h1>
-        <div className={`dropcard ${over ? "over" : ""}`}>
-          <LivingWave active={over} />
-          <div className="big">Drop a song here</div>
-          <div className="home-cta-row">
-            <Cta icon={<Sparkle size={18} />} onClick={onProduce} title="The Producer plans the cast, outfits, props, places, movement and every shot from your song">Create from song</Cta>
-            <button className="btn primary" onClick={onNew}>New Project</button>
+      {last && lastStatus && (
+        <section className="home-continue" aria-label="Continue where you left off">
+          <div className="hc-main">
+            <div className="hc-eyebrow">Continue where you left off</div>
+            <h2 title={last.title}>{last.title}</h2>
+            <div className="hc-meta"><span className={`status-pill ${lastStatus.tone}`}>{lastStatus.label}</span><span>{relativeDay(last.modified)}</span></div>
+            <div className="hc-next">{lastStatus.next}</div>
           </div>
-          <div className="home-cta-sub"><b>Create from song</b>: AI plans everything and you approve each step. <b>New Project</b>: you bring the pieces.</div>
-          <button className="link" onClick={choose}>or choose a song file directly</button>
-          {onSample && <button className="link" onClick={onSample} title="A 24-second sample song with a shot plan, two people and a colour card on every shot. Free: nothing is generated or sent.">or try a free sample project first</button>}
-          <div className="hint">{hint || "MP3, WAV, M4A, FLAC · or a video's soundtrack"}</div>
+          <MiniWave title={last.title} tall />
+          <button className="btn hero hc-go" onClick={() => onOpen(last.dir)}>Continue</button>
+        </section>
+      )}
+
+      <div className="home-hero">
+        {last ? <div className="home-new-title">Start something new</div> : <h1>DIRECT MUSIC<br />INTO MOTION</h1>}
+        <div className={`dropcard ${over ? "over" : ""}`}>
+          <button className="drop-hit" onClick={choose} aria-label="Choose a song file, or drop one here" title="Choose a song file">
+            <LivingWave active={over} />
+            <span className="big">Drop a song here</span>
+            <span className={`hint ${hint ? "warn" : ""}`}>{hint || DEFAULT_HINT}</span>
+          </button>
+          <div className="home-choices">
+            <button className="home-choice main" onClick={onProduce} title="The Producer plans the cast, outfits, props, places, movement and every shot from your song">
+              <span className="hc-ic"><Sparkle size={20} /></span>
+              <b>Create from song</b>
+              <span>The AI plans the cast, places and every shot. You approve each step.</span>
+            </button>
+            <button className="home-choice" onClick={onNew}>
+              <span className="hc-ic"><I.Doc size={20} /></span>
+              <b>New project</b>
+              <span>You bring the song, script and pictures; the Director plans from them.</span>
+            </button>
+          </div>
+          {onSample && <button className="sample-btn" onClick={onSample} title="A 24-second sample song with a shot plan, two people and a colour card on every shot. Free: nothing is generated or sent.">
+            <I.Film size={15} /> Try the free sample project <span className="dim">· nothing is sent or billed</span></button>}
         </div>
         <div className="home-secondary">
           <button className="btn ghost chip-btn" data-c="blue" onClick={onChooseProject}><I.Folder size={15} /> Open Project</button>
@@ -101,33 +135,29 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
         {importing && <ProducerImport onClose={() => setImporting(false)} onOpen={(d) => { setImporting(false); onOpen(d); }} />}
       </div>
 
-      {(projects.length > 0 || hiddenN > 0) && (
+      {(others.length > 0 || hiddenN > 0) && (
         <div className="recent">
-          <div className="recent-head"><h2>Recent</h2>
+          <div className="recent-head"><h2>{last ? "Earlier projects" : "Recent"}</h2>
             {projects.length > 0 && <button className="link" onClick={async () => { if (await ask("Clear the Recent list? Your projects stay on disk; open them any time with Open Project.")) recent("clear"); }}>Clear list</button>}
             {hiddenN > 0 && <button className="link" onClick={() => recent("restore")}>Show {hiddenN} hidden</button>}
           </div>
           <div className="recent-row">
-            {projects.map((p) => (
-              <div key={p.dir} className="project-card-wrap">
-              <button className="recent-x" title="Remove from Recent (the project stays on disk)" aria-label={`Remove ${p.title} from Recent`}
-                      onClick={() => recent("remove", p.dir)}>×</button>
-              <button className="project-card" onClick={() => onOpen(p.dir)}>
-                <div className="t">{p.title}</div>
-                <div className="m">{p.onboarding && p.onboarding.stage !== "done" ? <span className="setup-badge">Setup · {SETUP[p.onboarding.stage] ?? "in progress"}</span>
-                  : stateLabel(p.state)} · {new Date(p.modified * 1000).toLocaleDateString()}</div>
-                <div className="mini-wave">{Array.from({ length: 36 }, (_, i) =>
-                  <i key={i} style={{ height: `${25 + 70 * Math.abs(Math.sin(i * 1.7 + p.title.length))}%` }} />)}</div>
-              </button></div>
-            ))}
+            {others.map((p) => {
+              const s = projectStatus(p);
+              return (
+                <div key={p.dir} className="project-card-wrap">
+                  <button className="recent-x" title="Remove from Recent (the project stays on disk)" aria-label={`Remove ${p.title} from Recent`}
+                          onClick={() => recent("remove", p.dir)}>×</button>
+                  <button className="project-card" onClick={() => onOpen(p.dir)} title={`${p.title}\n${s.next}`}>
+                    <div className="t">{p.title}</div>
+                    <div className="m"><span className={`status-pill ${s.tone}`}>{s.label}</span><span>{relativeDay(p.modified)}</span></div>
+                    <MiniWave title={p.title} />
+                  </button>
+                </div>);
+            })}
           </div>
         </div>
       )}
     </div>
   );
 }
-
-export const stateLabel = (s: string) =>
-  ({ new: "New", analyzing: "Listening…", analyzed: "Ready to direct", directed: "Directed" } as Record<string, string>)[s] ?? s;
-
-const SETUP: Record<string, string> = { music: "Music", lyrics: "Lyrics", script: "Script", assets: "References", choreography: "Choreography", review: "Review" };
