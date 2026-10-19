@@ -24,13 +24,36 @@ Every engine test carries one or more markers (`analysis/pytest.ini`, assigned i
 
 The screen has its own tests (`npx vitest run`: the Golden Path strip, dialogs, takes, the keyframe editor, the icon set, the movement and keyframe formulas, the shortcut list, the command palette, the sound panel, the documentation viewer, error wording) and the app shell has Rust tests (`cargo test` in `src-tauri`).
 
+## The screen: four layers (1.53)
+
+The engine has the six kinds above. The screen (the React app in `src/`) has four, from the quickest to the most realistic. Each catches things the one before cannot.
+
+| Layer | What it proves | Tool | Where | Run |
+|---|---|---|---|---|
+| **Unit and markup** | a pure function (price, wording, which tool a step needs) and the markup a component produces, without a browser | Vitest, `renderToStaticMarkup` | `src/__tests__/*.test.ts(x)` | `npx vitest run` |
+| **Component** | a component *behaving*: a click, a key, focus, a dialog opening and closing, a form being filled, with the backend faked | Vitest + jsdom + Testing Library + user-event | `src/__tests__/component/*.dom.test.tsx` | `npm run test:components` |
+| **Browser (end to end)** | whole screens working together in a real browser: Home to Studio, the top bar, the rail, the inspector, dialogs, Settings, the wizard, at 1440 and 1100 px | Playwright (Edge locally, Chromium in CI) | `e2e/*.spec.ts` | `npm run test:e2e` |
+| **Accessibility** | no serious or critical WCAG 2.1 A/AA problem on Home, the Studio, its menus, every Settings tab, Export and the wizard | axe-core through Playwright | `e2e/a11y.spec.ts`, `e2e/wizard.spec.ts` | `npm run test:a11y` |
+
+How they are put together:
+
+- A component test says `// @vitest-environment jsdom` at the top; the other Vitest tests run in plain Node. The backend is faked with `src/__tests__/component/backend.ts` (`fake.on("key_status", () => ...)`; a command nobody answered returns `null`, like an engine with nothing to say). Slow or separate panels are replaced with a stub (`vi.mock("../../Routing", ...)`).
+- The browser tests run against the app's preview (`npm run dev`, opened with `?mock`: sample data, no engine, nothing sent anywhere). Playwright starts the preview itself, or reuses one that is running. Animations are switched off in the tests. The helpers in `e2e/helpers.ts` open the Studio, put a project list in front of the engine's answer, and select a shot. A screen that is loaded on first opening needs a wait for it, not a pause.
+- A browser test does what a person does (`getByRole`, labels, keys), not what the markup happens to be, so the same tests are also a check that the controls have names. An accessibility test that fails prints the rule, the severity and the selector of each element. No rule is switched off; if one ever is, `e2e/a11y.spec.ts` lists it with the reason.
+- axe finds what a machine can find. It does not replace a person using a screen reader and the keyboard; the keyboard behaviour that matters (focus goes in, Tab stays in, Escape closes, focus returns) has its own tests in `sheet.dom.test.tsx` and `dialogs.spec.ts`.
+- What the browser tests cannot see: the native window (its menu bar, the file and folder pickers, drag and drop from Explorer) and anything that needs the engine or a provider. Those are in "What cannot be tested from the command line" below.
+
+CI runs all of it on every push: the `checks` job (types, Vitest including the component tests, Rust, audit) and the `browser` job (`npx playwright install --with-deps chromium`, then `npx playwright test`; the report is kept when it fails). `analysis/tests/test_ci_workflow.py` checks that the workflow file itself is valid YAML, because GitHub refuses a whole workflow for one bad line.
+
+Bugs these layers found when they were added (and which stay fixed): a dialog and one nested in it that open in the same render were stacked the wrong way round (Escape closed the outer one); Home's drop area had an accessible name that did not contain its visible text; the wizard's drop zone was a button containing a button; the Interface size selector had no name; the More list claimed to be a menu without containing menu items; and the CI workflow had an unquoted step name that made the whole file invalid.
+
 ### Where the newest tests sit, by kind
 
 | Kind | Engine (`analysis/tests`) | Screen (`src/__tests__`) |
 |---|---|---|
 | **Unit** | `test_shotsound_unit` (clamping, damaged files, layer rules, the loudness reading, the history file's shape; no ffmpeg) | `shortcuts.test.ts` (keys and modifiers), `palette.test.tsx` (matching and ranking), `errors.test.ts` (wording), `layers.test.tsx` (reduced motion) |
 | **Integration** | `test_shotsound` (layers, levels, mix, preview, native scenes), `test_layer_undo`, `test_split_speech` (the real separator on synthesized speech; Windows only) | `shotsound.test.tsx` (the panel and Shift+M), `help.test.tsx` (pictures and keys in the guide) |
-| **End to end** | `test_e2e_sound` (song, shots, a take with sound, keep, split, trim, preview, layers and undo, loudness; no render repeated) | none: no test drives the real window |
+| **End to end** | `test_e2e_sound` (song, shots, a take with sound, keep, split, trim, preview, layers and undo, loudness; no render repeated) | the browser tests in `e2e/` drive the screens (see "The screen: four layers")|
 | **Regression** | `test_regressions_sound` (the mono 3 dB loss, a pristine shot marked changed, temp names) | `shortcuts.test.ts` (Ctrl+R, Ctrl+A, Ctrl+Z are not letter shortcuts), `help.test.tsx` (a repeated block key), `shotsound.test.tsx` ("Back to how it was" only after a change) |
 | **Acceptance** | `test_acceptance` `ACC13` to `ACC16` (REQ-13 to REQ-16) | the shortcut table in the guide matches the list (`shortcuts.test.ts`) |
 | **Security** | `test_security_sound` (hostile ids and layer names, a settings file or history from another project, nothing written outside the project); the shell/engine checks in `test_security` cover the new `shot_sound` command | none |
