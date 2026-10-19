@@ -181,6 +181,17 @@ const SPLASH_MIN: std::time::Duration = std::time::Duration::from_millis(4500);
 static SPLASH_SKIP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static OPEN_GUIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The window is dark (tauri.conf.json says so) but on Windows the menu bar under the title bar was drawn white. Ask for the dark theme explicitly, then take the menu off and
+/// put it back so the system paints it again. Whether this is enough has to be looked at in the real window: the page preview has no native menu.
+fn dark_chrome(w: &tauri::WebviewWindow) {
+    let _ = w.set_theme(Some(tauri::Theme::Dark));
+    #[cfg(windows)]
+    {
+        let _ = w.hide_menu();
+        let _ = w.show_menu();
+    }
+}
+
 /// Called by the UI after its first paint: keep the splash for its minimum (or until the person closes it), then close it and reveal the fully drawn main window.
 #[tauri::command]
 async fn app_ready(app: AppHandle) {
@@ -190,6 +201,7 @@ async fn app_ready(app: AppHandle) {
         tokio_sleep(std::time::Duration::from_millis(80)).await;
     }
     if let Some(main) = app.get_webview_window("main") {
+        dark_chrome(&main);
         let _ = main.show();
         let _ = main.set_focus();
     }
@@ -2648,6 +2660,7 @@ pub fn run() {
                 std::thread::sleep(std::time::Duration::from_secs(8));
                 if let Some(main) = handle.get_webview_window("main") {
                     if !main.is_visible().unwrap_or(true) {
+                        dark_chrome(&main);
                         let _ = main.show();
                     }
                 }

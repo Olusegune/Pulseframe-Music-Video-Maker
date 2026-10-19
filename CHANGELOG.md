@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.53.2 (2026-10-19)
+
+- **The menu bar under the title bar** (File, View, Direct, Help) was drawn white in the dark window. The window now asks for the dark theme explicitly and the menu is re-attached before the window is shown, so Windows paints it again. This is an attempt: it needs to be looked at in the real window.
+
 ## 1.53.1 (2026-10-19)
 
 - **A Home screen with one clear way in.** *Create from song* and *New project* are now two tiles that say what each one does (the first is the orange one), instead of two near-identical orange buttons and a paragraph. Clicking the *Drop a song here* area opens the file picker, and the *free sample project* is a visible button rather than a small blue link.
