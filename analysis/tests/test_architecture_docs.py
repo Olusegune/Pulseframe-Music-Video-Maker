@@ -92,3 +92,5 @@ def test_the_architecture_and_the_security_review_agree_on_the_spend_gate():
     sec = open(os.path.join(ROOT, "docs", "SECURITY_REVIEW.md"), encoding="utf-8").read()
     assert "S-01" in sec and "UI-only" in sec or "only by the screens" in sec
     assert "R3" in read("04-solution-strategy.md")
+    s01 = next(l for l in sec.splitlines() if l.startswith("| **S-01**"))
+    assert "**fixed**" in s01 and "confirm_spend" in s01 and "confirm_spend" in read("11-risks-and-debt.md")

@@ -1096,6 +1096,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((9, ANAT.HANDS_NOTE))
     if fix_notes:
         blocks.append((10, "Corrections from review: " + " ".join(n.rstrip(".") + "." for n in fix_notes)))
+        retry = SG.retry_line(project, look, fix_notes)          # the review said the look drifted: say so plainly (styleguard.py)
+        if retry:
+            blocks.append((10, retry))
     if "duration" not in roles:
         blocks.append((10, "One single continuous camera frame filling the whole image: not a collage, no panels, no split screen, "
                            "no inset portraits and no reference-sheet layout. If the shot describes several moments, show only its "
@@ -1118,6 +1121,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
 
     # limits are in bytes for some providers: measure UTF-8 so curly quotes and accents can't push it over
     while limit and len(text().encode("utf-8")) > limit and drop_order:
+        nxt = drop_order[0]
+        if style_lock and blocks[nxt][0] == SG.LOCK_PRIORITY and blocks[nxt][1] != SG.lock(project, look, short=True):
+            blocks[nxt] = (SG.LOCK_PRIORITY, SG.lock(project, look, short=True))     # no room for all of it: keep its short form rather than lose it
+            continue
         keep.discard(drop_order.pop(0))
     final = text()
     if trace is not None:
@@ -2364,6 +2371,8 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         kf = start_ref
         if kf:  # the approved keyframe already sets the scene; combined sheets carry titles models copy into frames
             ref_files = [r for r in ref_files if not r.get("sheet")]
+        from . import lookcheck
+        ref_files = lookcheck.prefer_matching(d, project, ref_files, j.get("fix_notes"))     # on a retry for the look, pictures made in this look come first
         ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf)))
     refs = [] if j.get("kind") == "lipsync" else _uploaded(d, p, ref_files)
     if j.get("kind") == "lipsync":

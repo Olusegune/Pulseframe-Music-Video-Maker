@@ -43,8 +43,8 @@ To change a decision, add a new entry that supersedes it; do not edit the old on
 ## ADR-6: Show the price and ask before any spend; Local First means no paid calls at all
 
 **Status:** accepted.
-**Decision.** Every path that can spend shows an estimate with the source of the figure and asks (UI). The engine independently refuses paid work in Local First mode, refuses a batch over a project's budget, and skips blank or locked shots (section 8.2).
-**Consequences.** The person is never surprised by a charge. The weak point is that the confirmation lives in the UI and is not a token the engine checks (R3).
+**Decision.** Every path that can spend shows an estimate with the source of the figure and asks (UI); the confirming click obtains a token that `queue_render` requires. The engine independently refuses paid work in Local First mode, refuses a batch over a project's budget, and skips blank or locked shots (section 8.2).
+**Consequences.** The person is never surprised by a charge. The confirmation is backed by a shell-checked, single-use, batch-bound token and the engine has a hard per-batch ceiling (S-01, R3). The weak point that remains: the token proves the shell was asked, not that a person looked, and engine-started follow-up renders skip it.
 
 ## ADR-7: The engine is installed on first launch, not bundled in the installer
 

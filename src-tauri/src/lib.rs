@@ -14,6 +14,89 @@ use tauri::{AppHandle, Emitter, Manager};
 const KEY_SERVICE: &str = "pulseframe";
 const PROVIDERS: [&str; 6] = ["openai", "fal", "kie", "google", "elevenlabs", "openrouter"];
 
+// ---- S-01: the spend confirmation -------------------------------------------------------------------------------------------------------
+// A billable batch is queued only with a token that the confirmation sheet's Confirm button obtained from `confirm_spend`. A token is
+// random, single-use, short-lived and bound to one batch (project folder, provider, kind and the shots, sorted), so it cannot be reused
+// for a different or bigger batch. It does not prove a human clicked (the UI is trusted code), but a screen that forgets to ask is
+// refused here instead of charging, and a stray `invoke("queue_render")` cannot spend.
+const SPEND_TTL: std::time::Duration = std::time::Duration::from_secs(120);
+const SPEND_MAX_OPEN: usize = 64;
+
+#[derive(Default)]
+struct SpendLedger {
+    open: Vec<(String, String, std::time::Instant)>,   // (token, batch key, issued)
+}
+
+impl SpendLedger {
+    fn prune(&mut self, now: std::time::Instant) {
+        self.open.retain(|(_, _, at)| now.saturating_duration_since(*at) < SPEND_TTL);
+        if self.open.len() > SPEND_MAX_OPEN {
+            let extra = self.open.len() - SPEND_MAX_OPEN;
+            self.open.drain(..extra);
+        }
+    }
+    fn mint(&mut self, token: String, key: String, now: std::time::Instant) -> String {
+        self.prune(now);
+        self.open.push((token.clone(), key, now));
+        token
+    }
+    /// Spends the token (it is gone whether or not the rest of the queueing succeeds) when it exists, is fresh and was issued for this exact batch.
+    fn redeem(&mut self, token: &str, key: &str, now: std::time::Instant) -> bool {
+        self.prune(now);
+        match self.open.iter().position(|(t, _, _)| t == token) {
+            Some(i) => self.open.remove(i).1 == key,
+            None => false,
+        }
+    }
+}
+
+static SPEND: std::sync::Mutex<SpendLedger> = std::sync::Mutex::new(SpendLedger { open: Vec::new() });
+
+/// The batch a token is bound to. The shots are sorted, so the order a screen lists them in does not matter.
+fn spend_key(dir: &str, provider: &str, kind: &str, shots: &[String]) -> String {
+    let mut s: Vec<&str> = shots.iter().map(String::as_str).collect();
+    s.sort_unstable();
+    json!([dir, provider, kind, s]).to_string()
+}
+
+/// Local ComfyUI renders cost nothing, so they need no confirmation.
+fn spend_free(provider: &str) -> bool {
+    provider == "comfyui"
+}
+
+fn new_spend_token() -> Result<String, String> {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b).map_err(|_| "The computer could not make a safe random number, so nothing was queued.".to_string())?;
+    Ok(b.iter().map(|x| format!("{x:02x}")).collect())
+}
+
+fn redeem_spend(token: Option<&str>, dir: &str, provider: &str, kind: &str, shots: &[String]) -> Result<(), String> {
+    if spend_free(provider) {
+        return Ok(());
+    }
+    let key = spend_key(dir, provider, kind, shots);
+    let ok = token.map(|t| SPEND.lock().map(|mut l| l.redeem(t, &key, std::time::Instant::now())).unwrap_or(false)).unwrap_or(false);
+    if ok {
+        Ok(())
+    } else {
+        Err("This render was not confirmed, or the confirmation ran out or was for a different batch. Nothing was queued: open the render sheet, check the price and confirm again.".into())
+    }
+}
+
+/// Called by a confirmation sheet's Confirm button, just before it queues the batch it showed the price of. Returns a one-use token
+/// (empty for free ComfyUI work) that `queue_render` (and applying an agent's render request) requires.
+#[tauri::command]
+fn confirm_spend(dir: String, shots: Vec<String>, provider: String, kind: Option<String>) -> Result<String, String> {
+    let dir = project_dir(&dir)?.to_string_lossy().to_string();
+    if spend_free(&provider) {
+        return Ok(String::new());
+    }
+    let key = spend_key(&dir, &provider, &kind.unwrap_or_else(|| "video".into()), &shots);
+    let token = new_spend_token()?;
+    let mut l = SPEND.lock().map_err(|_| "Could not record the confirmation.".to_string())?;
+    Ok(l.mint(token, key, std::time::Instant::now()))
+}
+
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
@@ -897,7 +980,7 @@ async fn render_preview(app: AppHandle, dir: String, shot: String, provider: Str
 #[allow(clippy::too_many_arguments)]   // the command's arguments are the frontend's call signature
 async fn queue_render(app: AppHandle, dir: String, shots: Vec<String>, provider: String, model: Option<String>,
                       overrides: Value, fix_notes: Option<Vec<String>>, kind: Option<String>,
-                      source_job: Option<String>) -> Result<Value, String> {
+                      source_job: Option<String>, spend_token: Option<String>) -> Result<Value, String> {
     // ComfyUI runs locally with no key; the engine checks that it's reachable.
     let key_ok = provider == "comfyui" || keyring::Entry::new(KEY_SERVICE, &provider).and_then(|e| e.get_password()).is_ok();
     if !key_ok {
@@ -905,6 +988,7 @@ async fn queue_render(app: AppHandle, dir: String, shots: Vec<String>, provider:
         return Err(format!("Add your {name} key in Settings first."));
     }
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
+    redeem_spend(spend_token.as_deref(), &dir, &provider, kind.as_deref().unwrap_or("video"), &shots)?;
     let app2 = app.clone();
     let d2 = dir.clone();
     let made = tauri::async_runtime::spawn_blocking(move || {
@@ -1765,7 +1849,7 @@ async fn guardian(app: AppHandle, dir: String, action: String) -> Result<Value, 
 /// Agent suggestions (pulseframe_analysis.agentapi): what an AI agent has proposed for this project, and the filmmaker's answer. proposals | apply | reject. Nothing an agent
 /// proposes changes the project until it is applied here; applying is one undoable step.
 #[tauri::command]
-async fn agent(app: AppHandle, dir: String, action: String, id: Option<String>) -> Result<Value, String> {
+async fn agent(app: AppHandle, dir: String, action: String, id: Option<String>, spend_token: Option<String>) -> Result<Value, String> {
     const ACTIONS: [&str; 3] = ["proposals", "apply", "reject"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
@@ -1792,6 +1876,8 @@ async fn agent(app: AppHandle, dir: String, action: String, id: Option<String>) 
                 if !key_ok {
                     return Err(format!("Add your {provider} key in Settings first; nothing was queued."));
                 }
+                let shots: Vec<String> = p["args"]["shots"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+                redeem_spend(spend_token.as_deref(), &d, &provider, p["args"]["kind"].as_str().unwrap_or("video"), &shots)?;
             }
         }
         let res = run_engine_result(&app, "agent", &args, &[])?;
@@ -1938,6 +2024,18 @@ async fn direction(app: AppHandle, dir: String, action: String, data: Value) -> 
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.direction".into(), action, d, "--data".into(), data.to_string()];
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "direction", &args, &[])).await.map_err(err)?
+}
+
+/// Do the reference pictures agree with the look (pulseframe_analysis.lookcheck): status | strength. Free and local; `strength` writes only the look's firmness in project.json.
+#[tauri::command]
+async fn lookcheck(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 2] = ["status", "strength"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.lookcheck".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "lookcheck", &args, &[])).await.map_err(err)?
 }
 
 /// Art direction (pulseframe_analysis.stylebible): read | set_bible | set_scene | impact. Free and local. Writes only the look's rules in project.json; no picture or take is touched.
@@ -2701,10 +2799,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             key_status, set_key, delete_key, splash_close, read_text, list_projects, create_project, load_project,
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
-            queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
+            queue_render, confirm_spend, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, instruments, advisor, pacing, versions, directors_review, sound_lanes, cast_board
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, instruments, advisor, pacing, versions, directors_review, sound_lanes, cast_board
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -2732,6 +2830,60 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_spend_token_is_single_use_bound_to_its_batch_and_expires() {
+        use std::time::{Duration, Instant};
+        let t0 = Instant::now();
+        let shots = vec!["s2".to_string(), "s1".to_string()];
+        let key = spend_key("D:/p", "fal", "video", &shots);
+        assert_eq!(key, spend_key("D:/p", "fal", "video", &["s1".to_string(), "s2".to_string()]), "order does not matter");
+        for other in [spend_key("D:/q", "fal", "video", &shots), spend_key("D:/p", "kie", "video", &shots), spend_key("D:/p", "fal", "image", &shots),
+                      spend_key("D:/p", "fal", "video", &["s1".to_string()]), spend_key("D:/p", "fal", "video", &["s1".to_string(), "s2".to_string(), "s3".to_string()])] {
+            let mut l = SpendLedger::default();
+            l.mint("tok".into(), key.clone(), t0);
+            assert!(!l.redeem("tok", &other, t0), "a token for one batch must not pay for another");
+            assert!(!l.redeem("tok", &key, t0), "and a failed try spends it");
+        }
+        let mut l = SpendLedger::default();
+        l.mint("tok".into(), key.clone(), t0);
+        assert!(!l.redeem("nope", &key, t0));
+        assert!(l.redeem("tok", &key, t0 + Duration::from_secs(5)));
+        assert!(!l.redeem("tok", &key, t0 + Duration::from_secs(6)), "single use");
+        l.mint("old".into(), key.clone(), t0);
+        assert!(!l.redeem("old", &key, t0 + SPEND_TTL), "expired");
+    }
+
+    #[test]
+    fn the_ledger_stays_small() {
+        let t0 = std::time::Instant::now();
+        let mut l = SpendLedger::default();
+        for i in 0..(SPEND_MAX_OPEN + 20) {
+            l.mint(format!("t{i}"), "k".into(), t0);
+        }
+        assert!(l.open.len() <= SPEND_MAX_OPEN + 1);
+        assert!(!l.redeem("t0", "k", t0), "the oldest was dropped");
+        assert!(l.redeem(&format!("t{}", SPEND_MAX_OPEN + 19), "k", t0));
+    }
+
+    #[test]
+    fn tokens_are_random_hex_and_only_comfyui_is_exempt() {
+        let (a, b) = (new_spend_token().unwrap(), new_spend_token().unwrap());
+        assert_eq!(a.len(), 32);
+        assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(a, b);
+        assert!(spend_free("comfyui"));
+        for p in ["fal", "kie", "google", "openai", "own", ""] {
+            assert!(!spend_free(p), "{p}");
+        }
+        assert!(redeem_spend(None, "d", "comfyui", "video", &[]).is_ok());
+        assert!(redeem_spend(None, "d", "fal", "video", &["s1".into()]).is_err(), "no token, no spending");
+        assert!(redeem_spend(Some("bogus"), "d", "kie", "image", &["s1".into()]).is_err());
+        let key = spend_key("d", "fal", "video", &["s1".to_string()]);
+        SPEND.lock().unwrap().mint("good-token".into(), key, std::time::Instant::now());
+        assert!(redeem_spend(Some("good-token"), "d", "fal", "video", &["s1".into()]).is_ok());
+        assert!(redeem_spend(Some("good-token"), "d", "fal", "video", &["s1".into()]).is_err(), "single use");
+    }
 
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("pulseframe-test-{}-{}", name, std::process::id()));

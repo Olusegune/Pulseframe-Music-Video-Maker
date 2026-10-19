@@ -310,6 +310,13 @@ Pinned values win over PULSEFRAME's choices for that shot. **Reset** returns a f
 
 The **Look** picker in Director Mode also lets you edit the exact style wording and "avoid" list used for every shot.
 
+**Making a strong look stick.** A picture is followed before words: if your character sheet is a painted portrait, a model shown it will keep painting, whatever the look says. Under the looks, the sheet has two helpers:
+
+- **How strictly**: *Subtle* (the look is a flavour), *Standard* (held in every shot, wording that asks for a photograph is reworded) or *Strict* (the look wins over everything, including the reference pictures; best for strong styles like claymation or pixel art). It applies to the next takes.
+- **Your pictures and this look**: for a drawn, modelled or crafted look, it says which reference pictures were not made in that look and how many takes the Director's review flagged for it. **Try *Claymation* on *your lead*** redraws one character as a cheap draft, so you see the look on your own cast before spending more. **Redraw N pictures** redraws the rest. Both show the price first, use your current picture only for who it is, and change nothing until you press *Use this*.
+
+When the Director's review flags a take for its look, the retry says so plainly, and pictures made in the chosen look are sent first.
+
 ### Director Command
 
 Press **Ctrl+K** (or **Direct…** in the top bar) and give a note in plain words:

@@ -236,6 +236,10 @@ export async function installMock() {
         { role: "audio", label: "The song's vocal under this shot, for Sege to follow", path: null, sent: true }] };
       case "render_catalog": return [{ provider: "fal", model: preview.manifest.model, title: preview.manifest.title, category: "image-to-video" }];
       case "queue_render": return [];
+      case "confirm_spend": return "devmock-token";
+      case "lookcheck": return { look: { id: "claymation", name: "Claymation", family: "stylised" }, strength: "standard", counts: { match: 0, other: 0, unrecorded: 0, yours: 2 },
+        items: [{ id: "c_sege", name: "Sege", kind: "character", picture: "assets/refs/character_sege.png", state: "yours" }], flagged_shots: ["S01-04"], redraw: ["c_sege"], lead: "c_sege",
+        advice: "2 of your reference pictures were not made in the Claymation look (they are yours, or were made before looks were recorded). If they look unlike Claymation, redraw them: a picture is followed before the words. The director's review flagged the look in 1 take." };
       case "list_styles": return fetch(url("styles.json")).then((r) => r.json()).then((j) => j.styles);
       case "set_look": return null;
       case "app_ready": return null;

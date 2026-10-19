@@ -99,7 +99,11 @@ export const AUTO_IMAGE_MODEL: Record<string, string> = {
 };
 
 export type Style = { id: string; name: string; group: string; description: string; prompt: string; avoid: string; fit?: string };
-export type Look = { style: string; notes?: string; prompt?: string; avoid?: string };
+export type LookStrength = "subtle" | "standard" | "strict";
+export type Look = { style: string; notes?: string; prompt?: string; avoid?: string; strength?: LookStrength; [more: string]: unknown };
+export type LookCheck = { look: { id: string; name: string; family: "real" | "unsure" | "stylised" }; strength: LookStrength;
+  items: { id: string; name: string; kind: string; picture: string; state: "match" | "other" | "unrecorded" | "yours" | "free" }[];
+  counts: Record<"match" | "other" | "unrecorded" | "yours", number>; flagged_shots: string[]; redraw: string[]; lead: string | null; advice: string };
 
 export type GuardFinding = { level: "info" | "warn" | "error"; code: string; shot: string | null; message: string; fix?: string; unused_s?: number; frozen_s?: number };
 export type GuardLevel = "ok" | "info" | "warn" | "error";
@@ -145,7 +149,7 @@ export type DanceRef = { file: string; note: string; added: number };
 export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
 export type DancePlanResult = { signature: { id: string; name: string }; shots: number; skipped?: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
 export type AgentConnect = { python: string; engine: string; project: string; ready: boolean; desktop_config: string; http_command: string };
-export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
+export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string; kind?: "video" | "image" }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
 export type PacingShot = { shot: string; scene: number | null; start: number; seconds: number; beats: string[]; budget: number; fits: boolean; needs_s: number; take_seconds: number | null; issues: string[];
   advice?: { focus_beat: number; focus_text: string; or_lengthen_to_s: number; message: string } };
 export type PacingReport = { shots: PacingShot[]; summary: { shots: number; too_many_beats: number; clip_longer: number; short: number } };
@@ -385,9 +389,16 @@ export const api = {
   renderPreview: (dir: string, shot: string, provider: string, model: string | null, overrides: Record<string, unknown>,
                   kind: "video" | "image" = "video") =>
     invoke<{ manifest: Manifest; payload: Record<string, unknown>; problems?: string[]; references?: { label: string; media: string; path?: string }[]; dropped_references?: string[]; audio_first?: boolean; lip_sync_mode?: string; sing_setting?: "auto" | "on" | "off" | "silent"; vocal_heard?: number; inputs?: ModelInput[]; keyframe_blocks_audio?: boolean; prompt_blocks?: { priority: number; text: string; kept: boolean }[]; lip_sync?: boolean; lip_notes?: string[]; singing?: { performer: string; lyrics: string[] } | null }>("render_preview", { dir, shot, provider, model, overrides, kind }),
-  queueRender: (dir: string, shots: string[], provider: string, model: string | null, overrides: Record<string, unknown>,
-                fixNotes: string[] = [], kind: "video" | "image" | "lipsync" = "video", sourceJob: string | null = null) =>
-    invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob }),
+  /** The one-use token the shell requires before it queues paid work (S-01). It is bound to this project, provider, kind and these shots, and runs out after two minutes. Empty for free ComfyUI work. */
+  confirmSpend: (dir: string, shots: string[], provider: string, kind: "video" | "image" | "lipsync" = "video") =>
+    invoke<string>("confirm_spend", { dir, shots, provider, kind }),
+  /** Queue a batch. Call it only from the handler of a confirmation that showed the price (`ask`, a Sheet's Confirm, or a price shown beside the button):
+   *  the token is obtained here, at that click, and the shell refuses the batch without it. A test lists the files allowed to call this (spendgate.test.ts). */
+  queueRender: async (dir: string, shots: string[], provider: string, model: string | null, overrides: Record<string, unknown>,
+                      fixNotes: string[] = [], kind: "video" | "image" | "lipsync" = "video", sourceJob: string | null = null) => {
+    const spendToken = await invoke<string>("confirm_spend", { dir, shots, provider, kind });
+    return invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob, spendToken });
+  },
   renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" = "video") =>
     invoke<Estimate>("render_estimate", { dir, shots, provider, model, kind }),
   resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
@@ -395,13 +406,15 @@ export const api = {
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
   exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean; folder?: string | null; name?: string } = {}) =>
     invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false, folder: opts.folder ?? null, name: opts.name?.trim() || null }),
-  agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string) => invoke<T>("agent", { dir, action, id: id ?? null }),
+  /** `spendToken` (from `confirmSpend`) is needed to apply an agent's request to render; the shell checks it against the request's own shots and provider. */
+  agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string, spendToken?: string | null) => invoke<T>("agent", { dir, action, id: id ?? null, spendToken: spendToken ?? null }),
   moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan" | "sheet" | "add_ref" | "remove_ref" | "clear_unfit", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),
   singers: <T = VoiceList>(dir: string, action: "list" | "set" | "guess" | "review", data: Record<string, unknown> = {}) => invoke<T>("singers", { dir, action, data }),
   discover: (refresh = false) => invoke<Discovery>("discover", { refresh }),
   guide: <T = unknown>(dir: string, action: "tip" | "finish" | "prepare") => invoke<T>("guide", { dir, action }),
   makeSample: () => invoke<string>("make_sample"),
   integrity: <T = unknown>(dir: string, action: "table" | "coverage" | "start_end" | "split" | "survival", data: Record<string, unknown> = {}) => invoke<T>("integrity", { dir, action, data }),
+  lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),
   stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
   advisor: (dir: string, action: "advise" | "apply" | "shot", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),

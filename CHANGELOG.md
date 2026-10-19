@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A strong look now sticks.** Choosing Claymation could still give smooth painterly pictures, because a reference picture is followed before the words. The Look sheet now has **How strictly** (Subtle, Standard, Strict) and **Your pictures and this look**, which says which reference pictures were not made in the look and offers to redraw them (or just your lead, as a cheap draft) in the look, with the price shown first.
+- The style lock now carries the look's full wording and its never-list, not only its name, and keeps a short form when a prompt has no room. A retry after the review flags the look says outright that references are for identity only, and sends pictures made in the look first.
+- Pictures made for a project without a written prompt now carry the chosen look's wording (before, only your notes). Choosing a look no longer wipes the style bible or a scene's own look.
+
+- **Spending needs a confirmation the app can check** (security review S-01). The confirming click now gets a one-use token from the app (random, tied to that project, provider, kind and shots, valid for two minutes), and a paid batch is refused without it, as is applying an agent's request to render. Free ComfyUI work is unaffected. The keyframe re-roll and "remake" buttons in the keyframe review now ask with the price first, like every other render. The engine also refuses a single batch of more than 120 shots or about $250, whatever the budget.
 - **Price checks hold only the key they need.** The cost estimate now starts with the one provider's key instead of all of them (security review S-06, first part).
 - **Security scans run every week** (`weekly-audit.yml`) and Dependabot proposes dependency updates; a test keeps both in place.
 - `CLAUDE.md` tells any Claude session how the project is checked (`/ship-shape`) and which rules matter (money, keys, paths).

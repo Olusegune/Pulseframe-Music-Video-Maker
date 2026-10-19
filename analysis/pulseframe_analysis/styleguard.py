@@ -8,11 +8,15 @@ Look is one sentence among many. The guard does two things for a stylised look (
   * it adds one "style lock" sentence that is the last thing dropped when a prompt is too long, naming the look and what it is not.
 
 The look chosen in the project always has the last word. Switch it off with `look.guard: false` in project.json.
+
+`look.strength` sets how hard the look is held: "subtle" (the look is one line among many: no rewriting, no lock), "standard" (the default: rewriting and a lock that carries the look's
+full wording and its never-list) or "strict" (as standard, and the lock also names the failure to avoid: a clean, smooth, generic render, and demands the material of the look).
 """
 from __future__ import annotations
 
 import re
 
+STRENGTHS = ("subtle", "standard", "strict")
 REAL_LOOKS = {"photoreal-cgi", "live-action"}      # these ask for real-looking pictures: nothing is rewritten
 UNSURE_LOOKS = {"auto", "custom", ""}               # "match the references": the references decide, so nothing is rewritten
 
@@ -39,10 +43,17 @@ def family(look_id: str | None) -> str:
     return "stylised"
 
 
+def strength(project: dict) -> str:
+    """'subtle', 'standard' (the default) or 'strict'. Pure."""
+    look = (project or {}).get("look")
+    s = look.get("strength") if isinstance(look, dict) else None
+    return s if s in STRENGTHS else "standard"
+
+
 def on(project: dict, look_id: str | None) -> bool:
     look = (project or {}).get("look")
     off = isinstance(look, dict) and look.get("guard") is False
-    return family(look_id) == "stylised" and not off
+    return family(look_id) == "stylised" and not off and strength(project) != "subtle"
 
 
 def _tidy(text: str) -> str:
@@ -65,11 +76,39 @@ def sanitize(text: str, project: dict, look_id: str | None) -> str:
     return _tidy(out)
 
 
-def lock(project: dict, look: dict) -> str | None:
-    """The style-lock sentence for a stylised look (the last thing dropped from a prompt), or None."""
+STYLE_NOTE = re.compile(r"\b(look|style|styled|render(?:ed|ing)?|texture|material|plasticine|clay|painterly|painted|smooth|cgi|photo\w*|realistic|semi-realistic|stylis\w+|stylez?\w*)\b", re.I)
+
+
+def flagged_for_look(fix_notes) -> bool:
+    """True when a review's correction is about the look (the rendering style), as opposed to a face, a hand or the framing. Pure."""
+    return any(STYLE_NOTE.search(str(n)) for n in (fix_notes or []))
+
+
+def retry_line(project: dict, look: dict, fix_notes) -> str | None:
+    """On a retry the review flagged for the look: say outright that the reference pictures are for identity only and the look must be drawn in full. None otherwise."""
+    if not on(project, look.get("id")) or not flagged_for_look(fix_notes):
+        return None
+    lead = str(look.get("prompt") or "").split(":")[0].rstrip(".").strip() or "the chosen look"
+    return (f"The last take did not look like {lead}. Redraw everything in that look: faces, skin, hair, clothes, props and the set must all show its material and rendering. "
+            "The reference pictures decide only who and what is shown, never how it is drawn.")
+
+
+def lock(project: dict, look: dict, short: bool = False) -> str | None:
+    """The style-lock sentence for a stylised look (the last thing dropped from a prompt), or None. It carries the look's own wording, not only its name."""
     if not on(project, look.get("id")):
         return None
-    lead = str(look.get("prompt") or "").split(":")[0].rstrip(".").strip()
+    full = str(look.get("prompt") or "").strip()
+    lead = full.split(":")[0].rstrip(".").strip()
+    detail = full.split(":", 1)[1].strip().rstrip(".") if ":" in full else ""
     avoid = str(look.get("avoid") or "").strip().rstrip(".")
     base = f"Style lock: {lead}. This is not a photograph and not live-action footage."
-    return base + (f" Never: {avoid}." if avoid else "")
+    if short:                                   # a prompt with no room left: the look's name, what it is not and its never-list
+        return base + (f" Never: {avoid}." if avoid else "")
+    if detail:
+        base += f" It must look like this: {detail}."
+    if avoid:
+        base += f" Never: {avoid}."
+    if strength(project) == "strict":
+        base += (f" Do not default to a clean, smooth, generic digital render: every surface, face and prop must visibly show the {lead.lower()} look, "
+                 "whatever the reference pictures look like.")
+    return base

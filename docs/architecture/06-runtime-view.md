@@ -66,8 +66,10 @@ sequenceDiagram
   E-->>U: about $X, and where that figure comes from
   U->>P: ask("Render? about $X")
   P->>U: Confirm
-  U->>S: queue_render(shots, provider, model)
-  S->>S: refuse if the provider has no key
+  U->>S: confirm_spend(shots, provider, kind)
+  S-->>U: one-use token, bound to this batch, valid two minutes
+  U->>S: queue_render(shots, provider, model, token)
+  S->>S: refuse if the provider has no key or the token is missing, used, expired or for another batch
   S->>E: spawn the enqueue job
   E->>E: guard: Local First refuses paid work, a project budget refuses a batch that will not fit<br/>skip shots with no description or locked; never queue the same shot on the same model twice
   E->>D: job row: state "submitting" (intent first)

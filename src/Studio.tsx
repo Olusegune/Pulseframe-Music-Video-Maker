@@ -13,6 +13,7 @@ import { AUTO_MODEL, type Job, type KeyStatus, type Overlay, type ShotHistory } 
 import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
+import { RefGenSheet } from "./RefGen";
 import { needsAttention, ReviewSheet } from "./Review";
 import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
@@ -120,6 +121,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [selectAll, setSelectAll] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [lookOpen, setLookOpen] = useState(false);
+  const [redraw, setRedraw] = useState<{ ids: string[]; draft: boolean } | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [lightOpen, setLightOpen] = useState(false);
@@ -769,7 +771,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                  onOpen={(id) => { setReviewing(false); setViewing(id); }}
                                  onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                  onClose={() => setReviewing(false)} />}
-      {lookOpen && <LookPicker value={look} director={director} onCancel={() => setLookOpen(false)} onSave={saveLook} />}
+      {lookOpen && <LookPicker value={look} director={director} dir={project.dir} onCancel={() => setLookOpen(false)} onSave={saveLook}
+        onRedraw={(ids, draft) => { setLookOpen(false); setRedraw({ ids, draft }); }} />}
+      {redraw && <RefGenSheet dir={project.dir} restyle={redraw.ids} draft={redraw.draft} onClose={() => setRedraw(null)} onChanged={() => { reloadBoard(); }} />}
       {exporting && <ExportSheet dir={project.dir} projectAspect={project.project.aspect_ratio} title={project.project.title} duration={project.song_map?.duration} shots={shots.length}
                                  rendered={shots.filter((s) => latest.get(s.id)?.state === "ready").length}
                                  onClose={() => setExporting(false)} />}

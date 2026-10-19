@@ -67,7 +67,7 @@ One file of about 2,600 lines (see section 11) with these parts:
 | Engine setup | download and install the Python environment on first launch (`setup_engine`), with checksums |
 | Keys | `key_status`, `set_key`, `delete_key` against the credential store; keys are read only to put them in the environment of the engine process that needs one |
 | Projects | list, open, create, save-as, `.pulse` pack and unpack, recents, the write-then-rename helper |
-| Renders and export | `queue_render` (checks the provider's key, then asks the engine to enqueue), `render_estimate` (a free price lookup), `export_project` (validates the size, folder and file name it passes on) |
+| Renders and export | `confirm_spend` (a one-use token for a confirmed batch), `queue_render` (checks the provider's key and the token, then asks the engine to enqueue), `render_estimate` (a free price lookup), `export_project` (validates the size, folder and file name it passes on) |
 | Agents | write the agent connection settings; start and stop the local HTTP server |
 | Window | splash window, the native menu, the dark theme for the menu bar, single-instance, `.pulseframe` / `.pulse` / `.pfproducer` file associations |
 | Tests | 12 Rust tests (path checks, argument checks, downloads, the credential round trip) |
@@ -79,7 +79,7 @@ The 110 modules fall into groups. This is a map, not a list; each module's first
 | Group | Modules (examples) | Purpose |
 |---|---|---|
 | Understand | `analyze`, `lyrics`, `onboarding`, `hardware`, `localmodels` | song to a *SongMap*; what this computer can run |
-| Direct | `director`, `llm`, `producer_plan`, `producer_import`, `concepts`, `command`, `performance`, `camera`, `lighting`, `dance`, `acting`, `stylebible`, `script_import` | turn a song, a script or an idea into shot contracts; the AI brain |
+| Direct | `director`, `llm`, `producer_plan`, `producer_import`, `concepts`, `command`, `performance`, `camera`, `lighting`, `dance`, `acting`, `stylebible`, `lookcheck`, `script_import` | turn a song, a script or an idea into shot contracts; the AI brain |
 | Render | `render` (manifests, requests, persistent jobs), `router`, `routing`, `budget`, `comfy`, `comfy_install`, `overnight`, `upscale`, `keyframeset`, `stills`, `refgen` | choose the provider, price, send, poll, download, keep versions |
 | Assemble and check | `export`, `export_validate`, `guardian`, `fit`, `pacing`, `overlays`, `captions`, `transitions`, `shotsound`, `colormatch`, `editor_export` | build the film on the song's clock and prove it matches |
 | Review | `supervisor`, `integrity`, `checkup`, `review`, `directors_review`, `handfix`, `lipsync_check` | find problems and decide what to do about them |

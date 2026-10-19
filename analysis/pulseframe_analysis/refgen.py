@@ -96,11 +96,12 @@ def spec_prompt(d: str, item: dict) -> str | None:
 def _built_prompt(project: dict, item: dict) -> str:
     """When there is no written prompt: a sheet description from the item's own name and rules, in the project's look."""
     from .render import resolve_look
-    look = ""
     try:
-        look = (project.get("look") or {}).get("notes") or ""
-    except AttributeError:
-        pass
+        look = resolve_look(project)["prompt"] if project.get("look") else ""      # the chosen look's own wording, then the person's notes (resolve_look joins them)
+    except (AttributeError, KeyError):
+        look = ""
+    if look and not look.rstrip().endswith((".", "!", "?")):
+        look = look.rstrip() + "."
     name, kind = item["name"], item["kind"]
     facts = "; ".join(item.get("locked_rules") or []) or (item.get("notes") or "")
     what = {"character": f"Character sheet of {name} on a white background: full-body front, three-quarter, side and back views, a close face view and "
@@ -109,6 +110,10 @@ def _built_prompt(project: dict, item: dict) -> str:
             "prop": f"Prop reference sheet: {name}. Front, side and three-quarter views with a simple scale cue.",
             "set": f"Establishing view of the place: {name}, the whole room or location, lit as in the story."}[kind]
     return " ".join(x for x in (look.strip(), what, f"Design, keep exactly: {facts}." if facts else "") if x)
+
+
+def _project(d: str) -> dict:
+    return _read(os.path.join(d, "project.json"), {}) or {}
 
 
 def _clip(text: str) -> str:
@@ -162,9 +167,10 @@ def _sheet_picture(d: str, store, asset_id: str) -> str | None:
     return j["output"] if j and os.path.exists(os.path.join(d, j["output"])) else None
 
 
-def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None) -> list[dict]:
+def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None, restyle: list[str] | tuple = ()) -> list[dict]:
     """What is missing a picture: items with no picture at all, and characters who appear only in a picture shared with others.
-    `redo` names pictures that were made here and are to be made again (with an optional note per picture); your own pictures are never offered."""
+    `redo` names pictures that were made here and are to be made again (with an optional note per picture); your own pictures are never offered.
+    `restyle` names pictures (yours or made here) to be redrawn in the project's look: the current picture is shown only for who or what it is, never for how it is drawn."""
     from .library import load
     from .render import Store
     project, lib = load(d)
@@ -183,6 +189,9 @@ def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None) 
         imgs = _images(d, it)
         shared = kind == "character" and bool(imgs) and all(use_count.get(f, 0) > 1 for f in imgs)
         again = it["id"] in redo and bool(imgs) and not shared and bool(it.get("generated_from_spec"))
+        if it["id"] in restyle and imgs:
+            out.append(_restyle_candidate(d, project, it, imgs[0], notes))
+            continue
         if imgs and not shared and not again:
             continue
         owner = by_ext.get(it.get("owner")) if it.get("owner") else None
@@ -221,6 +230,20 @@ def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None) 
     return sorted(out, key=lambda c: (order[c["kind"]], c["name"]))
 
 
+def _restyle_candidate(d: str, project: dict, it: dict, picture: str, notes: dict | None) -> dict:
+    """The same character, outfit, prop or place drawn again in the project's look, from its current picture (kept only for identity)."""
+    from .render import resolve_look
+    look = resolve_look(project)
+    name = look.get("prompt", "").split(":")[0].strip() or "the chosen look"
+    kind = it["kind"]
+    prompt = _clip(_built_prompt(project, it) + _note(notes, it["id"]) + (f" Draw it entirely as: {look['prompt']}" if look.get("prompt") else "")
+                   + (f" Never: {look['avoid']}." if look.get("avoid") else "") + PLAIN[kind] + NO_TEXT)
+    ref = {"path": picture, "label": f"the current picture of {it['name']}: use it ONLY for who or what this is (face shape, hair, build, skin tone, outfit, proportions of the design); "
+                                     f"do NOT copy how it is drawn, rendered, lit or textured; redraw it completely in the {name} look"}
+    return {"id": it["id"], "name": it["name"], "kind": kind, "reason": "redrawn in this look", "prompt": prompt, "prompt_from": "the chosen look and the item's notes",
+            "refs": [ref], "owner": "", "owner_ready": True, "restyle": True}
+
+
 def _needs_input_image(man: dict) -> bool:
     from .render import MEDIA_NAME
     return any(f.get("required") and MEDIA_NAME.search(f["name"]) for f in man["inputs"])
@@ -257,9 +280,9 @@ def _man_and_aspect(provider: str, model: str, kind: str) -> tuple[dict, str | N
     return man, want
 
 
-def estimate(d: str, ids: list[str], provider: str, model: str, redo: list[str] | tuple = (), notes: dict | None = None) -> dict:
+def estimate(d: str, ids: list[str], provider: str, model: str, redo: list[str] | tuple = (), notes: dict | None = None, restyle: list[str] | tuple = ()) -> dict:
     from . import render as R
-    cands = {c["id"]: c for c in candidates(d, redo, notes)}
+    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle)}
     chosen = [cands[i] for i in ids if i in cands]
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
@@ -316,7 +339,7 @@ def _guard(d: str, provider: str, usd: float | None) -> None:
 
 
 def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = False, redo: list[str] | tuple = (), notes: dict | None = None,
-          draft: bool = False, cap_usd: float | None = None) -> dict:
+          draft: bool = False, cap_usd: float | None = None, restyle: list[str] | tuple = ()) -> dict:
     """Create one image job per picture. Needs confirmed=True (the screen shows the price first). `cap_usd` refuses a batch whose known price is
     above it; `draft` asks for the model's cheaper quality where it has one."""
     from . import render as R
@@ -331,16 +354,17 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
             raise SystemExit("The spend limit is not a valid amount. Nothing was sent.")
     if len(ids) > MAX_BATCH:
         raise SystemExit(f"Make at most {MAX_BATCH} pictures at a time.")
-    cands = {c["id"]: c for c in candidates(d, redo, notes)}
+    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle)}
     chosen = [cands[i] for i in dict.fromkeys(ids) if i in cands]
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
-    est = estimate(d, [c["id"] for c in chosen], provider, model, redo, notes)
+    est = estimate(d, [c["id"] for c in chosen], provider, model, redo, notes, restyle)
     if cap_usd is not None and est.get("usd") is not None and est["usd"] > cap_usd + 1e-9:
         raise SystemExit(f"This would cost about ${est['usd']:.2f}, which is over your limit of ${cap_usd:.2f}. Nothing was sent.")
     _guard(d, provider, est.get("usd"))
     store = R.Store(d)
     made = []
+    look_now = R.resolve_look(_project(d))["id"]
     for c in chosen:
         if any(j.get("kind") == "asset" and j.get("asset_id") == c["id"] and j["state"] in R.ACTIVE for j in store.jobs):
             continue                                                       # never double-queue the same picture
@@ -348,7 +372,7 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
         _, aspect = _man_and_aspect(provider, job_model, c["kind"])
         job = {"id": uuid.uuid4().hex[:12], "shot_id": f"asset:{c['id']}", "plan": "asset", "source_shots": [], "shot_start": 0, "shot_end": 0,
                "provider": provider, "model": job_model, "kind": "asset", "asset_id": c["id"], "asset_kind": c["kind"], "asset_name": c["name"],
-               "asset_prompt": c["prompt"], "asset_refs": c["refs"], "asset_aspect": aspect, "asset_draft": bool(draft), "overrides": {}, "fix_notes": [], "look": None,
+               "asset_prompt": c["prompt"], "asset_refs": c["refs"], "asset_aspect": aspect, "asset_draft": bool(draft), "overrides": {}, "fix_notes": [], "look": look_now,
                "state": "queued", "provider_job_id": None, "attempts": 0, "created": int(time.time()), "updated": int(time.time()),
                "output": None, "error": None, "cost": None}
         store.jobs.append(job)
@@ -391,10 +415,10 @@ def verify_picture(path: str) -> None:
         im.verify()
 
 
-def status(d: str) -> dict:
+def status(d: str, restyle: list[str] | tuple = ()) -> dict:
     from . import render as R
     jobs = [j for j in R.Store(d).jobs if j.get("kind") == "asset" and j["state"] != "dismissed"]
-    return {"candidates": candidates(d), "jobs": [{k: j.get(k) for k in ("id", "asset_id", "asset_name", "asset_kind", "state", "output", "error", "model",
+    return {"candidates": [c for c in candidates(d, restyle=restyle) if c.get("restyle")] if restyle else candidates(d), "jobs": [{k: j.get(k) for k in ("id", "asset_id", "asset_name", "asset_kind", "state", "output", "error", "model",
                                                                         "provider", "cost", "cost_unit", "created", "used", "estimate_usd")}
                                                  for j in sorted(jobs, key=lambda x: x["created"], reverse=True)]}
 
@@ -534,10 +558,10 @@ def main(argv: list[str]) -> int:
         if a.action == "candidates":
             res = candidates(a.project)
         elif a.action == "estimate":
-            res = estimate(a.project, x["ids"], x["provider"], x["model"], x.get("redo") or [], x.get("notes") or {})
+            res = estimate(a.project, x["ids"], x["provider"], x["model"], x.get("redo") or [], x.get("notes") or {}, x.get("restyle") or [])
         elif a.action == "queue":
             res = queue(a.project, x["ids"], x["provider"], x["model"], bool(x.get("confirmed")), x.get("redo") or [], x.get("notes") or {},
-                        bool(x.get("draft")), x.get("cap_usd"))
+                        bool(x.get("draft")), x.get("cap_usd"), x.get("restyle") or [])
         elif a.action == "use":
             res = use(a.project, x["job"])
         elif a.action == "discard":
@@ -547,7 +571,7 @@ def main(argv: list[str]) -> int:
         elif a.action == "own":
             res = own(a.project, str(x["id"]), str(x["file"]))
         else:
-            res = status(a.project)
+            res = status(a.project, x.get("restyle") or [])
         emit(event="result", data=res)
         return 0
     except SystemExit as e:

@@ -102,6 +102,14 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued,
     return () => { live = false; clearTimeout(t); };
   }, [dir, r?.provider, r?.model, kind, target.join(","), perShot]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** One keyframe again: priced on its own and confirmed like any other batch. */
+  const askOne = async (id: string) => {
+    const rr = route?.image;
+    const e = rr?.provider ? await api.renderEstimate(dir, [id], rr.provider, rr.model ?? null, "image").catch(() => null) : null;
+    return ask(`Make a new keyframe for ${id} on ${rr?.label ?? rr?.model}.
+
+Cost: ${money(e, rr?.provider)}. Start?`);
+  };
   const queue = async (shotIds: string[], k: "image" | "video", n: number, fix: string[] = []) => {
     const rr = route?.[k];
     if (!rr?.provider) { setErr(rr?.reason ?? "No renderer is set up for this. Settings → Keys, or ComfyUI."); return false; }
@@ -188,7 +196,7 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued,
           {view === "sheet" && <KeyframeBoard dir={dir} shots={shots.filter((s) => sel.has(s.id)).map((s) => ({ ...s, locked: lockedNow[s.id] ?? s.locked }))} opts={opts} thumbs={thumbs} look={look} modes={modes}
             onChoose={(shot, job) => act(() => api.library(dir, "choose_keyframe", { shot, job }))}
             onLock={(shot, on) => act(async () => { await api.library(dir, "lock", { shot, on }); setLockedNow((l) => ({ ...l, [shot]: on })); })}
-            onRemake={(shot) => { void queue([shot], "image", 1); }} onOpen={setBig} />}
+            onRemake={async (shot) => { if (await askOne(shot)) void queue([shot], "image", 1); }} onOpen={setBig} />}
           {big && <div className="overlay kb-big" onClick={() => setBig(null)}><img src={media(dir, big)} alt="The keyframe, larger" /></div>}
           <div className="sr-rows" hidden={view === "sheet"}>
             {ids.map((id) => {
@@ -202,7 +210,7 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued,
                     <div style={{ flex: 1 }} />
                     <input className="sr-note" placeholder="Note for a re-roll, e.g. closer, warmer light" value={note[id] ?? ""}
                            onChange={(e) => setNote((n) => ({ ...n, [id]: e.target.value }))} aria-label={`Note for ${id}`} />
-                    <button className="btn ghost sm" disabled={!!busy} onClick={() => queue([id], "image", 1, note[id]?.trim() ? [note[id].trim()] : [])}>Re-roll</button>
+                    <button className="btn ghost sm" disabled={!!busy} onClick={async () => await askOne(id) && queue([id], "image", 1, note[id]?.trim() ? [note[id].trim()] : [])}>Re-roll</button>
                   </div>
                   <details className="sr-endframe">
                     <summary>Start &amp; end frames</summary>

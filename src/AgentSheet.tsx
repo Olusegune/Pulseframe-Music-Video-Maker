@@ -70,7 +70,13 @@ export function AgentSheet({ dir, onClose, onChanged }: { dir: string; onClose: 
   };
   const answer = async (p: AgentProposal, action: "apply" | "reject") => {
     setBusy(p.id); setError("");
-    try { await api.agent(dir, action, p.id); if (action === "apply") onChanged?.(); } catch (e) { setError(errorText(e)); } finally { setBusy(""); load(); }
+    try {
+      // applying a request to render is the confirmation of its price: the token is bound to exactly the shots and provider the request names
+      const token = action === "apply" && p.tool === "render_shots"
+        ? await api.confirmSpend(dir, p.args.shots ?? [], p.args.provider ?? "fal", p.args.kind === "image" ? "image" : "video") : null;
+      await api.agent(dir, action, p.id, token);
+      if (action === "apply") onChanged?.();
+    } catch (e) { setError(errorText(e)); } finally { setBusy(""); load(); }
   };
   const pending = (list ?? []).filter((p) => p.status === "pending");
   const past = (list ?? []).filter((p) => p.status !== "pending").slice(-5).reverse();

@@ -27,7 +27,7 @@ Rules:
 
 ## 8.2 Cost control
 
-Spending is controlled in layers (strategy S3): the UI shows a price and asks (`ask()` for questions, the Render confirmation sheet for batches); the engine's routing mode and project budget refuse a batch that is not allowed; blank-prompt and locked shots are skipped; a job is written before the billable call and is never re-sent after an interruption. Prices come from the provider's published price list where there is one, from what a provider actually charged before, from a starting figure, or from a stated assumption, and the screen says which. Provider balances and the project's total spend are shown in the Studio. Everything free (own media, layers, captions, export, checks) runs without a key or a network.
+Spending is controlled in layers (strategy S3): the UI shows a price and asks (`ask()` for questions, the Render confirmation sheet for batches); the shell refuses a paid batch without a one-use confirmation token (`confirm_spend`, bound to the batch, two minutes); the engine's routing mode and project budget refuse a batch that is not allowed, and a hard ceiling (`BATCH_MAX_SHOTS` 120, `BATCH_MAX_USD` $250 in `routing.py`) refuses an oversized one whatever the budget; blank-prompt and locked shots are skipped; a job is written before the billable call and is never re-sent after an interruption. Prices come from the provider's published price list where there is one, from what a provider actually charged before, from a starting figure, or from a stated assumption, and the screen says which. Provider balances and the project's total spend are shown in the Studio. Everything free (own media, layers, captions, export, checks) runs without a key or a network.
 
 ## 8.3 Concurrency and long-running work
 
