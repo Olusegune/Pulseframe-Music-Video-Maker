@@ -197,3 +197,20 @@ Done: one primary tile and one secondary tile that say what each does; the drop 
 Not done: **the white menu bar.** It is the Windows native menu (muda 0.19, tao 0.35, Tauri 2.11) and does not follow the dark window. Options: (a) try `set_theme(Dark)` at runtime and look at the real window (cheap, uncertain); (b) hide the native bar and put File / View / Direct / Help in the app's own top bar (reliable, a day of work: the shortcuts have to be wired too); (c) leave it. I could not check any of these without seeing the real window.
 
 **Update (1.53.2): the menu bar is now dark.** The fix was `dark_chrome` in `src-tauri/src/lib.rs`: before the main window is first shown it asks for the dark theme explicitly and takes the menu off and puts it back, so Windows paints it again. Confirmed in the real window on Windows. Not checked on macOS (the menu lives in the system bar there, so it should not apply).
+
+## The inspector (done 2026-10-19, 1.53.3)
+
+**Looked at, in the running app (mock project, Director Mode on and off):**
+
+| Part | Before | Problem |
+|---|---|---|
+| Project panel (nothing selected) | 1,417 px of content in a 524 px window | a 7-row facts table (one row, "Renderer: Auto", is always the same), the materials checklist, six pickers, "Look" twice, then Story, Cast and Director notes, all open |
+| Shot tab | about 2,160 px, 23 controls | read-only facts, then five Director-only blocks (set and continuity, visual description, dropped beats, script source, scene notes) always open in Director Mode; a constant "Renderer: Auto" chip |
+| Keyframe tab | 928 px | fine: one picture, one docked action |
+| Compose tab | 1,961 px | left alone: it is its own render path with its own docked button |
+| Video tab | 2,700 px | already folds its advanced parts |
+| Media tab | 472 px, one panel | a whole tab for one rarely-used section |
+
+**Done:** a shared `Fold` (remembers open/closed; 2 tests). Project panel: a title and one-line summary, the materials checklist and the look stay visible, *Frame & quality* (hint: shape and quality) and *Story and cast* (one merged section, the duplicate Look text removed) are folded, *Director notes* folded in Director Mode: 1,417 px down to 684 px. Shot tab: the five Director-only blocks are one fold. Media: moved into the Video tab as the fold *Your own picture or clip*, so a shot has four tabs (Shot, Keyframe, Compose, Video). The constant "Renderer" row and chip are gone. Guide text updated.
+
+**Not done:** Compose and Video are still long; merging Compose's start/end frames into Video would put two render buttons in one tab, which needs a redesign of the docked action, not a fold. The Shot tab's camera, acting and "face, eyes, hands, breath" panels are already folded when untouched.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.53.3 (2026-10-19)
+
+- **A calmer right-hand panel.** With nothing selected, the Project panel is a title and a one-line summary, the materials checklist, the look, and folded sections for *Frame & quality* and *Story and cast* (and *Director notes* in Director Mode): about half as tall, with the look no longer shown twice and the constant "Renderer: Auto" gone.
+- **Four tabs for a shot instead of five.** The **Media** tab is now the last section of the **Video** tab (*Your own picture or clip*). In Director Mode, the set, wardrobe, prompt, script source and scene notes are one folded section at the bottom of the **Shot** tab.
+- Folded sections remember whether you left them open.
+
 ## 1.53.2 (2026-10-19)
 
 - **The menu bar under the title bar** (File, View, Direct, Help) was drawn white in the dark window. The window now asks for the dark theme explicitly and the menu is re-attached before the window is shown, so Windows paints it again. This is an attempt: it needs to be looked at in the real window.

@@ -1,5 +1,5 @@
 {
-  "version": "1.53.2",
+  "version": "1.53.3",
   "date": "19 Oct 2026",
-  "notes": ["Tries to make the menu bar dark"]
+  "notes": ["A calmer right-hand panel", "Three folded sections in the Project panel", "Media now lives in the Video tab"]
 }

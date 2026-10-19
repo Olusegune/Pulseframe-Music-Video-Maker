@@ -71,6 +71,7 @@ import { ScriptSheet } from "./ScriptSheet";
 import { ChoreoSheet, ShotChoreo } from "./ChoreoSheet";
 import { Autopilot } from "./Autopilot";
 import { Cta, DockCtx } from "./Dock";
+import { Fold } from "./Fold";
 import { ASPECTS, aspectCss, PROJECT_EVENT, QUALITY, saveFrame } from "./frame";
 import { ask } from "./ask";
 
@@ -1011,34 +1012,32 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
     <>
       <div className="inspector-head"><span className="t">Project</span></div>
       <div className="inspector-body">
-        <div className="insp-section"><div className="kv">
-          <span className="k">Title</span><span className="v">{project.project.title}</span>
-          {map && <><span className="k">Tempo</span><span className="v num">{map.bpm.toFixed(1)} BPM</span>
-            <span className="k">Length</span><span className="v num">{fmtTime(map.duration)}</span>
-            <span className="k">Sections</span><span className="v num">{map.sections.length}</span>
-            {map.lyric_match != null && <><span className="k">Lyrics heard</span><span className="v num">{Math.round(map.lyric_match * 100)}%</span></>}</>}
-          <span className="k">Shots</span><span className="v num">{shots.length}</span>
-          <span className="k">Renderer</span><span className="v">Auto</span>
-        </div></div>
+        <div className="insp-section proj-sum">
+          <div className="proj-title" title={project.project.title}>{project.project.title}</div>
+          <div className="proj-facts num">{[map && `${Math.round(map.bpm)} BPM`, map && fmtTime(map.duration), map && `${map.sections.length} sections`, `${shots.length} shots`].filter(Boolean).join(" · ")}
+            {map?.lyric_match != null ? ` · lyrics heard ${Math.round(map.lyric_match * 100)}%` : ""}</div>
+        </div>
         <MaterialsPanel project={project} hasPlan={!!plan} onChanged={onLibraryChanged} onOpenLibrary={onOpenLibrary} />
-        <ProjectSettingsRow project={project} />
         <div className="insp-section look-row">
           <h4>Look</h4>
           <div className="file-row"><span className="name">{lookLabel}</span><button className="btn ghost small" onClick={onLook}>Change</button></div>
         </div>
-        {plan?.meta?.LOGLINE && <div className="insp-section"><h4>Story</h4><p className="prose">{plan.meta.LOGLINE}</p></div>}
-        {plan?.meta?.["VISUAL STYLE"] && <div className="insp-section"><h4>Look</h4><p className="prose">{plan.meta["VISUAL STYLE"]}</p></div>}
-        {plan?.characters?.length ? <div className="insp-section"><h4>Cast</h4>
-          {plan.characters.map((c) => <p key={c.name} className="prose"><b style={{ color: "var(--frost)" }}>{c.name}</b> — {c.archetype}</p>)}</div> : null}
-        {director && scenes.some((s) => s.director_note) && <div className="insp-section"><h4>Director notes</h4>
-          {scenes.filter((s) => s.director_note).map((s) => <p key={s.number} className="prose" style={{ marginBottom: 8 }}>
-            <b style={{ color: "var(--frost)" }}>Scene {s.number}.</b> {s.director_note}</p>)}</div>}
+        <Fold id="proj-frame" bare title="Frame & quality" hint={`${project.project.aspect_ratio ?? "16:9"} · ${project.project.quality ?? "standard"}`}><ProjectSettingsRow project={project} /></Fold>
+        {(plan?.meta?.LOGLINE || plan?.meta?.["VISUAL STYLE"] || plan?.characters?.length) ? <Fold id="proj-story" title="Story and cast" hint={plan?.characters?.length ? `${plan.characters.length} ${plan.characters.length === 1 ? "person" : "people"}` : undefined}>
+          <div className="insp-section">
+            {plan?.meta?.LOGLINE && <p className="prose"><b style={{ color: "var(--frost)" }}>Story.</b> {plan.meta.LOGLINE}</p>}
+            {plan?.meta?.["VISUAL STYLE"] && <p className="prose"><b style={{ color: "var(--frost)" }}>Visual style.</b> {plan.meta["VISUAL STYLE"]}</p>}
+            {plan?.characters?.map((c) => <p key={c.name} className="prose"><b style={{ color: "var(--frost)" }}>{c.name}</b>: {c.archetype}</p>)}
+          </div></Fold> : null}
+        {director && scenes.some((s) => s.director_note) && <Fold id="proj-notes" title="Director notes" hint={`${scenes.filter((s) => s.director_note).length} scenes`}>
+          <div className="insp-section">{scenes.filter((s) => s.director_note).map((s) => <p key={s.number} className="prose" style={{ marginBottom: 8 }}>
+            <b style={{ color: "var(--frost)" }}>Scene {s.number}.</b> {s.director_note}</p>)}</div></Fold>}
       </div>
     </>
   );
 }
 
-type Tab = "shot" | "keyframe" | "frames" | "video" | "media";
+type Tab = "shot" | "keyframe" | "frames" | "video";
 type Badge = "" | "ok" | "busy" | "bad";
 export type ShotTabs = {
   badges: { keyframe: Badge; frames: Badge; video: Badge; media: Badge };
@@ -1050,7 +1049,6 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "keyframe", label: "Keyframe", icon: <I.ImageIcon size={16} /> },
   { id: "frames", label: "Compose", icon: <I.Wand size={16} /> },
   { id: "video", label: "Video", icon: <I.Clapper size={16} /> },
-  { id: "media", label: "Media", icon: <I.Upload size={16} /> },
 ];
 const TAB_KEY = "pf-inspector-tab";
 const storedTab = (): Tab => { try { const t = localStorage.getItem(TAB_KEY); return TABS.some((x) => x.id === t) ? (t as Tab) : "keyframe"; } catch { return "keyframe"; } };
@@ -1062,7 +1060,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
   const [dockEl, setDockEl] = useState<HTMLElement | null>(null);
   const setTab = (t: Tab) => { setTabState(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* remembering the tab is a convenience only */ } };
   useEffect(() => {   // the Golden Path strip can open a tab for you
-    const h = (e: Event) => { const t = (e as CustomEvent).detail as Tab; if (TABS.some((x) => x.id === t)) setTab(t); };
+    const h = (e: Event) => { const d = (e as CustomEvent).detail as string; const t = (d === "media" ? "video" : d) as Tab; if (TABS.some((x) => x.id === t)) setTab(t); };     // "media" is now a part of the Video tab
     window.addEventListener("pf-open-tab", h);
     return () => window.removeEventListener("pf-open-tab", h);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -1084,7 +1082,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
       <div className="inspector-body">
         <div hidden={tab !== "shot"}>
           <div className="insp-section" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <StateChip shot={s} /><span className="chip">Renderer: Auto</span>
+            <StateChip shot={s} />
           </div>
           {s.flags?.map((f) => <div key={f} className="flag"><I.Alert size={14} /> {f}</div>)}
           <div className="insp-section"><div className="kv">
@@ -1103,7 +1101,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
           <ShotChoreo dir={project.dir} shotId={s.id} />
           {(s.performance || s.expression || s.movement) && <div className="insp-section"><h4>Performance</h4><div className="kv">
             {row("Acting", s.performance)}{row("Expression", s.expression)}{row("Movement", s.movement)}</div></div>}
-          {director && <>
+          {director && <Fold id="shot-director" title="Director's notes and source" hint="set, wardrobe, prompt, scene notes">
             {(s.environment || s.wardrobe || s.continuity) && <div className="insp-section"><h4>Set & continuity</h4><div className="kv">
               {row("Set", s.environment)}{row("Wardrobe", s.wardrobe)}{row("Continuity", s.continuity)}{row("Sync", s.sync_event)}</div></div>}
             {s.visual_prompt && <div className="insp-section"><h4>Visual description</h4><p className="prose">{s.visual_prompt}</p></div>}
@@ -1111,13 +1109,13 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
             <div className="insp-section"><h4>Script source</h4><p className="prose num">{s.source_shots.join(", ")}</p></div>
             {scene && <div className="insp-section"><h4>Scene notes</h4><div className="kv">
               {Object.entries(scene.notes).map(([k, v]) => <Fragment key={k}><span className="k">{k.split("/")[0].toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</span><span className="v">{v}</span></Fragment>)}</div></div>}
-          </>}
+          </Fold>}
           {!director && <p className="prose" style={{ fontSize: 12.5, color: "var(--smoke)" }}>Switch to Director Mode to see the set, wardrobe, continuity and every scene note.</p>}
         </div>
         <div hidden={tab !== "keyframe"}>{tabs.keyframe(setTab)}</div>
         <div hidden={tab !== "frames"}>{tabs.frames(setTab)}</div>
-        <div hidden={tab !== "video"}>{tabs.video(setTab)}</div>
-        <div hidden={tab !== "media"}>{tabs.media}</div>
+        <div hidden={tab !== "video"}>{tabs.video(setTab)}
+          <Fold id="own-media" bare title="Your own picture or clip" hint={tabs.badges.media === "ok" ? "in use" : "instead of generating one"}>{tabs.media}</Fold></div>
       </div>
       <div className="insp-dock" ref={setDockEl} />
     </DockCtx.Provider>
