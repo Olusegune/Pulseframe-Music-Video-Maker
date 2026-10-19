@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 import time
 import zipfile
@@ -124,6 +125,12 @@ def unpack(path: str, root: str) -> dict:
         dest = _unique(root, meta.get("title") or os.path.splitext(os.path.basename(path))[0])
         real = os.path.realpath(dest)
         total = sum(z.getinfo(n).file_size for n in names) or 1
+        try:                                                  # a hostile or damaged file must not be able to fill the drive: say so before writing anything
+            free = shutil.disk_usage(root if os.path.isdir(root) else os.path.dirname(root) or ".").free
+        except OSError:
+            free = None
+        if free is not None and total > free:
+            raise SystemExit(f"There isn't enough free space on this drive to open that project: it needs about {total / 1e9:.1f} GB and {free / 1e9:.1f} GB is free.")
         done = 0
         for n in names:
             target = os.path.realpath(os.path.join(dest, n[len("project/"):]))

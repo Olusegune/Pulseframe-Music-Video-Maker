@@ -1,5 +1,5 @@
 {
-  "version": "1.53.4",
+  "version": "1.53.5",
   "date": "19 Oct 2026",
-  "notes": ["The guide shows the new screens", "Retaken pictures", "Settings and Export explained"]
+  "notes": ["Security fixes on first launch", "Accessibility fixes", "Architecture and security documents"]
 }

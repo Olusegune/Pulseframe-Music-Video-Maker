@@ -29,7 +29,7 @@ def test_every_job_has_a_runner_and_steps_and_every_step_does_something(wf):
 
 def test_the_checks_job_runs_the_type_check_the_unit_and_component_tests_clippy_and_the_audit(wf):
     runs = " ".join(s.get("run", "") for s in wf["jobs"]["checks"]["steps"])
-    for needle in ("tsc --noEmit", "vitest run", "cargo clippy", "cargo test", "npm audit"):
+    for needle in ("tsc --noEmit", "vitest run", "cargo clippy", "cargo test", "npm audit", "cargo audit"):
         assert needle in runs, needle
 
 

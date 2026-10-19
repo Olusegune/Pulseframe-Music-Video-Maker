@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.53.5 (2026-10-19)
+
+A quality and security release: no new features. The review behind it is `docs/SECURITY_REVIEW.md`; the architecture is now written down in `docs/architecture/` (arc42).
+
+- **First launch is safer.** The installer script for pip (`get-pip.py`) is now pinned to one version and checked against its SHA-256 before it runs (it was fetched unchecked), and `curl` and `certutil` are started by their full Windows path instead of being looked up on the search path.
+- **Opening a `.pulse` project checks the free space first**, so a damaged or hostile file cannot fill the drive; it says plainly how much is needed.
+- **Accessibility fixes found by the new automated scans:** Home's drop area, the wizard's drop zone (a button inside a button), the Interface size selector (it had no name) and the More list (a menu role with no menu items).
+- **Dialogs:** a dialog and one opened inside it in the same moment now stack the right way round (Escape closed the outer one first).
+- **Tests:** 30 component tests with a DOM, 34 browser tests (behaviour of the Home, Studio, dialogs, Settings and wizard), and axe accessibility scans of every main screen, all run in CI; the CI workflow file itself is checked (one step name made the whole file invalid YAML).
+- **Documentation:** the architecture in the twelve arc42 sections with diagrams, a test that keeps it true, a security review, and an updated testing guide.
+- **Dependencies:** Vitest 3 to 5 (clears four advisories in test tooling; `npm audit` is clean for everything), `cargo audit` added to CI (no vulnerabilities; eleven maintenance notices from Tauri's own dependencies).
+
 ## 1.53.4 (2026-10-19)
 
 Documentation for everything in 1.53.0 to 1.53.3.

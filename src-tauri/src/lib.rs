@@ -288,7 +288,7 @@ fn mac_python_url() -> String {
     let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" };
     let fallback = format!("https://github.com/astral-sh/python-build-standalone/releases/download/20260924/\
 cpython-3.11.16+20260924-{arch}-apple-darwin-install_only.tar.gz");
-    let out = Command::new("curl").args(["-sL", "--fail", "-H", "User-Agent: PULSEFRAME",
+    let out = Command::new(system_tool("curl")).args(["-sL", "--fail", "-H", "User-Agent: PULSEFRAME",
         "https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest"]).output();
     let Ok(o) = out else { return fallback };
     let Ok(v) = serde_json::from_slice::<Value>(&o.stdout) else { return fallback };
@@ -303,7 +303,24 @@ const PY_EMBED: &str = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-e
 /// SHA-256 of that file. python.org publishes an MD5 for it (6d9aa08531d48fcc261ba667e2df17c4); the file was downloaded over HTTPS on 2026-10-16, its MD5 matched the published one, and
 /// this is its SHA-256. A download that does not match is thrown away and fetched again. Update both lines together when PY_EMBED changes.
 const PY_EMBED_SHA256: &str = "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b";
-const GET_PIP: &str = "https://bootstrap.pypa.io/get-pip.py";
+/// pip's installer script, pinned to one commit of pypa/get-pip and checked against its SHA-256 before it is run (it used to be fetched from bootstrap.pypa.io unchecked, and a script
+/// that is downloaded and run is only as safe as the address it came from). To update: take a newer commit of https://github.com/pypa/get-pip, download public/get-pip.py from it,
+/// and change the commit in the address and the digest together.
+const GET_PIP: &str = "https://raw.githubusercontent.com/pypa/get-pip/f6f644156f23dfe9acc06e7b9ca75eee311f2e37/public/get-pip.py";
+const GET_PIP_SHA256: &str = "fb24e693bab954209a063d90953621412ccad4a500905a726286e038f508ddf6";
+
+/// A tool that comes with the operating system, by its full path on Windows (`System32`), so that a folder earlier on the search path cannot stand in for it.
+fn system_tool(name: &str) -> PathBuf {
+    if cfg!(windows) {
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            let p = PathBuf::from(root).join("System32").join(name);
+            if p.exists() {
+                return p;
+            }
+        }
+    }
+    PathBuf::from(name)
+}
 
 /// The hex digest on the line certutil (Windows) or shasum (macOS, Linux) prints for a file.
 fn parse_digest(out: &str) -> Option<String> {
@@ -315,7 +332,7 @@ fn parse_digest(out: &str) -> Option<String> {
 /// SHA-256 of a file, from the operating system's own tool (so no extra component is needed).
 fn file_sha256(p: &Path) -> Result<String, String> {
     let path = p.to_string_lossy().to_string();
-    let mut cmd = if cfg!(windows) { let mut c = Command::new("certutil"); c.args(["-hashfile", &path, "SHA256"]); c } else { let mut c = Command::new("shasum"); c.args(["-a", "256", &path]); c };
+    let mut cmd = if cfg!(windows) { let mut c = Command::new(system_tool("certutil.exe")); c.args(["-hashfile", &path, "SHA256"]); c } else { let mut c = Command::new("shasum"); c.args(["-a", "256", &path]); c };
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -331,8 +348,9 @@ fn download(url: &str, dest: &Path, sha256: Option<&str>) -> Result<(), String> 
     let part = PathBuf::from(format!("{}.part", dest.to_string_lossy()));
     let p = part.to_string_lossy().to_string();
     let mut last = String::new();
+    let curl = system_tool(if cfg!(windows) { "curl.exe" } else { "curl" }).to_string_lossy().to_string();
     for attempt in 1..=4u64 {
-        let res = run_quiet(if cfg!(windows) { "curl.exe" } else { "curl" },
+        let res = run_quiet(&curl,
                             &["-L", "--fail", "-sS", "--connect-timeout", "30", "--retry", "3", "--retry-delay", "3", "-C", "-", "-o", &p, url], None);
         let complete = match &res {
             Ok(()) => true,
@@ -435,7 +453,7 @@ async fn setup_engine(app: AppHandle) -> Result<Value, String> {
         if cfg!(windows) && !env.join("Scripts").join("pip.exe").exists() {
             setup_step(&app, 2, total, "Installing the package manager");
             let gp = env.join("get-pip.py");
-            download(GET_PIP, &gp, None)?;
+            download(GET_PIP, &gp, Some(GET_PIP_SHA256))?;
             run_quiet(&s(&py), &[&s(&gp), "--no-warn-script-location"], Some(&env))?;
             let _ = fs::remove_file(&gp);
         }
@@ -2719,6 +2737,26 @@ CertUtil: -hashfile command completed successfully.", want)).as_deref(), Some(wa
 ", want.to_uppercase())).as_deref(), Some(want));
         assert!(parse_digest("CertUtil: -hashfile command failed").is_none());
         assert!(parse_digest("").is_none());
+    }
+
+    #[test]
+    fn the_pinned_installer_script_has_a_commit_and_a_full_digest() {
+        assert!(GET_PIP.starts_with("https://raw.githubusercontent.com/pypa/get-pip/") && GET_PIP.ends_with("/public/get-pip.py"), "{GET_PIP}");
+        let commit = GET_PIP.trim_start_matches("https://raw.githubusercontent.com/pypa/get-pip/").trim_end_matches("/public/get-pip.py");
+        assert!(commit.len() == 40 && commit.chars().all(|c| c.is_ascii_hexdigit()), "pinned to one commit, not a branch: {commit}");
+        assert!(GET_PIP_SHA256.len() == 64 && GET_PIP_SHA256.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn a_system_tool_is_found_by_its_full_path_on_windows_and_by_name_elsewhere() {
+        let t = system_tool(if cfg!(windows) { "certutil.exe" } else { "shasum" });
+        if cfg!(windows) {
+            assert!(t.is_absolute() && t.to_string_lossy().to_lowercase().contains("system32"), "{}", t.display());
+            assert!(t.exists());
+        } else {
+            assert_eq!(t, PathBuf::from("shasum"));
+        }
+        assert_eq!(system_tool("no-such-tool-here"), PathBuf::from("no-such-tool-here"), "a tool that is not there falls back to the plain name");
     }
 
     #[test]

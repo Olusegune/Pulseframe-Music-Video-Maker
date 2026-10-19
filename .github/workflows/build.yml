@@ -41,6 +41,10 @@ jobs:
         with: { workspaces: src-tauri }
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-audit }
+      - name: Rust packages (a known vulnerability fails the build; maintenance notices do not)
+        run: cargo audit --file src-tauri/Cargo.lock
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: python -m compileall -q analysis/pulseframe_analysis

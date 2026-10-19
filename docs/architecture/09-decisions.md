@@ -1,0 +1,78 @@
+# 9. Architecture decisions
+
+Each decision: the situation, what was decided, and what follows from it. "Status" is *accepted* when the code does it today. Where the reason is written down elsewhere (the original [PLAN.md](../PLAN.md) or the 1.36 review) it is named; where it is inferred from the code, that is said.
+
+To change a decision, add a new entry that supersedes it; do not edit the old one.
+
+---
+
+## ADR-1: Tauri 2 with a React UI, not a browser-only or Electron app
+
+**Status:** accepted (locked in PLAN.md at the start).
+**Context.** A desktop program for Windows and macOS that needs file access, a native menu, the operating system's credential store and a small download.
+**Decision.** A Rust shell (Tauri 2) that hosts the system web view, with the UI in React and TypeScript.
+**Consequences.** The installer is about 7 MB (the web runtime is the system's, WebView2); the shell can use the credential store and file system directly and safely; the UI and the shell talk only through typed commands, which is what makes the UI testable in a plain browser against a mock (ADR-10). The cost is two toolchains (Rust and Node) and a web view that differs a little between operating systems.
+
+## ADR-2: The engine is Python, run as a separate process per job, speaking JSON lines
+
+**Status:** accepted (the "Python sidecar" in PLAN.md; the process model is as built).
+**Context.** Audio analysis, separation, speech timing and ffmpeg-based assembly have mature Python libraries (librosa, Demucs, faster-whisper); AI provider SDKs are Python-first.
+**Decision.** The film logic is Python modules. The shell starts `python -m pulseframe_analysis.<module>` for each job and reads one JSON object per line from its standard output (`progress`, `result`, `error`).
+**Consequences.** A crashing job cannot take the program down; jobs can be run and tested from a terminal; the protocol is trivial. Costs: a process start per job; arguments and results are text; keys travel in the environment (section 11, R8); the engine's size (ADR-7).
+
+## ADR-3: A project is a folder of JSON files and media, not a database
+
+**Status:** accepted; **supersedes** the SQLite `project.db` in PLAN.md.
+**Context.** PLAN.md chose SQLite in WAL mode. As the product grew (shots, jobs, takes, layers, versions, choices), plain files turned out to be enough, and they could be opened, diffed, copied and repaired by hand.
+**Decision.** `project.json` plus per-concern JSON files and media folders (section 8.1), written atomically and guarded by a per-project lock.
+**Consequences.** Easy to back up, pack (`.pulse`), inspect and test with a temporary folder. Costs: no queries or transactions across files (the lock and write-then-rename stand in for them); very large projects are many files; schema changes are the code's job (readers tolerate missing keys). *This entry records the change; the reason is inferred from the code, not from a written note.*
+
+## ADR-4: Bring your own keys, stored only in the operating system's credential store
+
+**Status:** accepted (PLAN.md: "Secrets: OS keychain only").
+**Context.** No server of ours; paid services are the user's accounts.
+**Decision.** The person pastes keys into Settings; the shell stores them under service `pulseframe` in Credential Manager or Keychain, and reads one only to give it to the engine process that needs it.
+**Consequences.** No account system, no key escrow, nothing to leak from a project file. Costs: the person must obtain keys (the main onboarding hurdle); every render process gets all the provider keys, not only the one it needs (R8).
+
+## ADR-5: Write the job before the billable call; never re-send after an interruption
+
+**Status:** accepted (PLAN.md, "Job persistence rules").
+**Decision.** The job row is saved as `submitting` before the provider is called and the provider's id is saved immediately after. A job found in `submitting` after a crash becomes `uncertain`; the app looks it up or asks. Nothing billable is retried without a person's action.
+**Consequences.** Double billing is avoided at the cost of occasionally asking the person about a render that did go through. Jobs survive closing the app; a worker picks them up on reopening.
+
+## ADR-6: Show the price and ask before any spend; Local First means no paid calls at all
+
+**Status:** accepted.
+**Decision.** Every path that can spend shows an estimate with the source of the figure and asks (UI). The engine independently refuses paid work in Local First mode, refuses a batch over a project's budget, and skips blank or locked shots (section 8.2).
+**Consequences.** The person is never surprised by a charge. The weak point is that the confirmation lives in the UI and is not a token the engine checks (R3).
+
+## ADR-7: The engine is installed on first launch, not bundled in the installer
+
+**Status:** accepted; **supersedes** the per-platform PyInstaller bundle in PLAN.md.
+**Context.** The engine with PyTorch is 2 to 3 GB and differs for CPU and CUDA.
+**Decision.** Ship the engine's Python files with the installer; download an embedded Python and the pinned packages into the app's local data on first launch, with a visible size and progress, resumable and checksummed. Engine code updates with the app; the environment persists.
+**Consequences.** A 7 MB installer and the right PyTorch for the machine. Costs: the first launch needs a network and minutes; it is the biggest point of drop-off for new users and the most likely place for a support request (R2).
+
+## ADR-8: Agents use the same engine through typed tools and propose by default
+
+**Status:** accepted (the 1.36 review chose "a shared engine with a hybrid interface").
+**Decision.** `agentapi.py` offers tools in four tiers (read, local, write, spend) over MCP on standard input and output, or over local HTTP. Writes are proposals the person applies; spending is a request with a price; agents have no keys; one agent works on one project.
+**Consequences.** There is one set of behaviour and one undo history, not a second product. An agent can be useful without being able to harm.
+
+## ADR-9: Screens load on demand and every dialog is one component
+
+**Status:** accepted (1.53).
+**Decision.** `App.tsx` loads every screen except Home with `React.lazy`; all sheets are `Sheet` (modal, focus, Escape); the shared stylesheets are imported once, ahead of the main one, in a fixed order.
+**Consequences.** First paint needs about 300 KB of code instead of 1.25 MB; dialogs behave the same everywhere and a test stops a screen from building its own. Costs: a "Loading..." moment when a screen is first opened; a stylesheet must be imported eagerly if more than one screen relies on it (this was learned the hard way: `wizard.css` also styles the Studio's top bar).
+
+## ADR-10: The UI runs in a browser against a mock of the shell
+
+**Status:** accepted.
+**Decision.** `src/devmock.ts` answers the shell's commands with sample data when the page is opened with `?mock`; the screenshot scripts, the browser tests and the accessibility scans use it.
+**Consequences.** Screens can be developed, photographed and tested without the desktop program, the engine or a provider. It cannot show anything native (the menu bar, folder pickers, drag from Explorer): those are checked by hand.
+
+## ADR-11: The project is tested in layers, and the screen is tested through what a person sees
+
+**Status:** accepted (1.53).
+**Decision.** Engine tests by kind; screen tests as unit/markup, component (jsdom), browser (Playwright) and accessibility (axe); browser tests find controls by role and label, not by markup.
+**Consequences.** A test that finds a control by its accessible name is also a check that the control has one. The suites are slow (the engine's takes about nine minutes), which is why CI runs them in parallel jobs.

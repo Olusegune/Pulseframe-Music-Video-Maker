@@ -12,6 +12,8 @@ Windows 10/11 (64-bit): run `PULSEFRAME_<version>_x64-setup.exe`. On first launc
 
 The user guide is built into the app: **Documentation** on the Home screen, in Settings, or press `F1`. The same guide is at [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md). Importing packages from PULSEFRAME Producer is described in [docs/PRODUCER_IMPORT.md](docs/PRODUCER_IMPORT.md), and the instructions for making one are in [docs/PRODUCER_PLUGIN_INSTRUCTIONS.md](docs/PRODUCER_PLUGIN_INSTRUCTIONS.md).
 
+For developers: the architecture in the twelve [arc42](https://arc42.org) sections is in [docs/architecture](docs/architecture/README.md); the security review is [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md); how the project is tested (engine, components, browser, accessibility) is [docs/TESTING.md](docs/TESTING.md); the requirements the product promises are [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
+
 ## What it does
 
 - **Understands the song**: tempo, beats, sections, energy, vocals and lyric timing.
