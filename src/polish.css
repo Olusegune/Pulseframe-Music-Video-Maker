@@ -77,7 +77,7 @@
 
 .rv-issues-wrap { display: flex; flex-direction: column; gap: var(--sp-2); }
 .rv-issues { margin: 0; gap: var(--sp-2); }
-.rv-issues li { display: grid; grid-template-columns: 8px 1fr; gap: var(--sp-3); align-items: start; font-size: 13px; line-height: 1.55; color: var(--mist); }
+.rv-issues li { display: grid; grid-template-columns: 8px minmax(0, 1fr); overflow-wrap: anywhere; gap: var(--sp-3); align-items: start; font-size: 13px; line-height: 1.55; color: var(--mist); }
 .rv-issues li i { width: 6px; height: 6px; border-radius: 50%; margin-top: 8px; background: rgba(230, 183, 90, 0.5); }
 .rv-issues li.major i { background: var(--warning); }
 .rv-issues li b { font-weight: 600; color: var(--frost); margin-right: var(--sp-1); }
@@ -88,7 +88,7 @@
 .rv-more > summary:hover { color: var(--frost); }
 .rv-more[open] > summary { margin-bottom: var(--sp-2); }
 
-.rv-actions { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
+.rv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
 .rv-actions .btn.ghost { padding: 0 var(--sp-2); }
 .rv-foot { margin-top: var(--sp-5); gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--hairline); }
 .rv-note { margin-top: var(--sp-4); font-size: 12px; color: var(--text-quiet); max-width: 70ch; }

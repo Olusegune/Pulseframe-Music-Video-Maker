@@ -86,3 +86,9 @@ Every screen except Home is now loaded when it is first opened (`React.lazy` in 
 | Guide | in the first chunk | its own 174 KB chunk (64 KB gzip), loaded on F1 / Documentation |
 
 Installer size is unchanged (the 8.5 MB of guide pictures still ship, so the guide works offline). Next candidates: compress or downscale those PNGs (largest is 800 KB), and split `ask-*.js` (212 KB, shared code including React).
+
+## Assets and scripted UI audit (done 2026-10-19)
+
+- Guide screenshots: 9.2 MB to 3.2 MB (2x captures scaled to 1600 px, optimised 256-colour PNGs); the built `dist` went from 11.1 MB to 5.6 MB. Note: regenerating the pictures with `scripts/docshots` writes full-size files again; run a shrink pass afterwards (the script used is not in the repo yet).
+- `npm run audit:ui` (every scene at 1000 and 560 px): one finding, seven overflows in the Review sheet at 560 px (issue text and the action buttons ran past the panel). Fixed in `polish.css` (action row wraps, text may break); the audit now reports nothing.
+- Still to review by eye: Wizard, Export, Settings, Director Mode, keyboard order, contrast.
