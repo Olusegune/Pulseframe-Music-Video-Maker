@@ -168,6 +168,7 @@ function ComfyPanel() {
     setBusy("…"); setErr("");
     try {
       const r = await api.providers(action, data);
+      if (!r) return;                       // the engine sent nothing back: keep what is shown
       const next = "providers" in r ? r.comfyui : r;
       setC(next); setUrl((u) => u || next.url);
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
@@ -287,7 +288,7 @@ function ComfyPanel() {
 /** Which model families each provider carries, and which were confirmed with a real render. */
 function ProviderOverview({ keys }: { keys: KeyStatus }) {
   const [s, setS] = useState<ProviderStatus | null>(null);
-  useEffect(() => { api.providers("status").then((r) => { if ("providers" in r) setS(r); }).catch(() => {}); }, [keys]);
+  useEffect(() => { api.providers("status").then((r) => { if (r && "providers" in r) setS(r); }).catch(() => {}); }, [keys]);
   if (!s) return null;
   return (
     <div className="field">
@@ -315,7 +316,7 @@ function Diagnostics({ keys }: { keys: KeyStatus }) {
   const [d, setD] = useState<Diagnosis[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const run = () => { setBusy(true); setErr(""); api.diagnostics().then((r) => setD(r.providers)).catch((e) => setErr(String(e))).finally(() => setBusy(false)); };
+  const run = () => { setBusy(true); setErr(""); api.diagnostics().then((r) => setD(r?.providers ?? [])).catch((e) => setErr(errorText(e) || "The check could not be made. Try again in a moment.")).finally(() => setBusy(false)); };
   useEffect(run, [keys]);
   return (
     <div className="field">

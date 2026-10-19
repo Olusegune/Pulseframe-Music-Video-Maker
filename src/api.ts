@@ -354,7 +354,7 @@ export const api = {
   onMenu: (fn: (id: string) => void): Promise<UnlistenFn> => listen<string>("menu", (e) => fn(e.payload)),
   onOpenPath: (fn: (path: string) => void): Promise<UnlistenFn> => listen<string>("open-path", (e) => fn(e.payload)),
   keyStatus: () => invoke<KeyStatus>("key_status"),
-  readText: (path: string) => invoke<string>("read_text", { path }),
+  readText: (path: string) => invoke<string | null>("read_text", { path }).then((t) => t ?? ""),
   setKey: (provider: string, key: string) => invoke<void>("set_key", { provider, key }),
   deleteKey: (provider: string) => invoke<void>("delete_key", { provider }),
   frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image" | "use_start" | "extend_info" | "ideas",
@@ -426,12 +426,18 @@ export const fmtTime = (t: number) => {
 };
 
 /** What to show for a failure. The engine's own messages are already written for people. A fault in the program itself (a TypeError and the like) is wrapped in plain words, keeping the technical text for a bug report. */
+/** A fault in the program itself (as opposed to a message from the engine or a provider, which is already in plain words). */
+export const isProgramFault = (e: unknown): e is Error => e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError || e instanceof SyntaxError;
+
 export const errorText = (e: unknown): string => {
-  if (typeof e === "string") return e;
-  if (e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError || e instanceof SyntaxError)
-    return `Something unexpected happened on this screen. Your project is safe. Try again, and if it keeps happening restart PULSEFRAME and include this when you report it: ${e.message}`;
+  if (typeof e === "string") return /^(Type|Range|Reference|Syntax)Error: /.test(e) ? FAULT_TEXT : e;        // an error that was turned into text on its way here
+  if (isProgramFault(e)) {
+    console.error(e);                          // the technical text is for whoever supports the app, not for the screen
+    return FAULT_TEXT;
+  }
   return e instanceof Error ? e.message : "Something went wrong.";
 };
+export const FAULT_TEXT = "Something unexpected happened on this screen. Your project is safe. Try again, and if it keeps happening restart PULSEFRAME and tell us what you were doing.";
 
 export type Diagnosis = {
   provider: string; name: string; status: "verified" | "unverified" | "blocked" | "unavailable";

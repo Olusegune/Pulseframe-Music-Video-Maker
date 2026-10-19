@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, fmtTime, type EditorPackage, type ExportResult, type GuardCheck, type GuardFinding, type ValidationReport } from "./api";
-import { EXPORT_PRESETS, parseSize, presetForAspect } from "./exportPresets";
+import { EXPORT_FPS, EXPORT_PRESETS, estimateSizeMB, exportFileName, parseSize, presetForAspect, sizeText } from "./exportPresets";
 import { TakeWindowPanel } from "./TakeWindow";
 import { PacingPanel } from "./Pacing";
 import { CaptionsPanel } from "./Captions";
@@ -13,8 +13,8 @@ const PRESETS = EXPORT_PRESETS;
 const CUSTOM = "custom";
 
 /** PRD §31: simple presets. The song is the clock; every cut lands on its frame. */
-export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
-  dir: string; projectAspect?: string; shots: number; rendered: number; onClose: () => void;
+export function ExportSheet({ dir, projectAspect, shots, rendered, title, duration, onClose }: {
+  dir: string; projectAspect?: string; shots: number; rendered: number; title?: string; duration?: number; onClose: () => void;
 }) {
   const natural = presetForAspect(projectAspect);
   const [preset, setPreset] = useState(natural);
@@ -100,14 +100,16 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
             <button key={p.id} role="radio" aria-checked={preset === p.id} className={`preset ${preset === p.id ? "on" : ""}`}
                     onClick={() => setPreset(p.id)} disabled={!!progress}>
               <span className="frame" style={{ aspectRatio: String(p.ar) }} />
-              <span className="pl">{p.label}{p.id === natural && <span className="rec"> · project</span>}</span>
+              <span className="pl">{p.label}{p.id === natural && <span className="rec"> · recommended</span>}</span>
               <span className="ps">{p.sub}</span>
+              <span className="pu">{p.use}</span>
             </button>
           ))}
           <button role="radio" aria-checked={preset === CUSTOM} className={`preset ${preset === CUSTOM ? "on" : ""}`} onClick={() => setPreset(CUSTOM)} disabled={!!progress}>
             <span className="frame" style={{ aspectRatio: String(size ? size.w / size.h : 16 / 9) }} />
             <span className="pl">Custom size</span>
             <span className="ps">{size ? `${size.w}×${size.h}` : "width × height"}</span>
+            <span className="pu">Any size from 160 to 7680 pixels</span>
           </button>
         </div>
         {preset === CUSTOM && <div className="custom-size"><label htmlFor="custom-size">Size</label>
@@ -116,6 +118,9 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
         {!progress && <CaptionsPanel dir={dir} />}
         {!progress && <OverlaysPanel dir={dir} />}
         {preset !== natural && preset !== CUSTOM && <p className="dim" style={{ marginTop: 10 }}>Shots are framed for {projectAspect ?? "16:9"}; this format crops them to fill the frame.</p>}
+
+        {!progress && !result && <OutputDetails dir={dir} title={title} duration={duration} draft={draft}
+          preset={preset === CUSTOM ? null : PRESETS.find((p) => p.id === preset) ?? null} size={preset === CUSTOM ? size : null} />}
 
         {progress && (
           <div style={{ marginTop: 18 }}>
@@ -158,6 +163,31 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
           <button className="btn primary" onClick={run} disabled={!!progress || (preset === CUSTOM && !size) || (blocked.length > 0 && !goAnyway)}>{progress ? "Exporting…" : result ? "Export again" : "Export video"}</button>
         </div>
       </Sheet>
+  );
+}
+
+/** What pressing Export will make, before it is made: where it goes, what it is called, how long it is and roughly how big. */
+export function OutputDetails({ dir, title, duration, draft, preset, size }: {
+  dir: string; title?: string; duration?: number; draft: boolean; preset: { label: string; w: number; h: number } | null; size: { w: number; h: number } | null;
+}) {
+  const sep = dir.includes("\\") ? "\\" : "/";
+  const folder = `${dir.replace(/[\\/]+$/, "")}${sep}exports`;
+  const w = preset?.w ?? size?.w, h = preset?.h ?? size?.h;
+  const name = exportFileName(title, preset?.label ?? "YouTube", draft);
+  const show = () => revealItemInDir(folder).catch(() => revealItemInDir(dir)).catch(() => {});     // the folder is made by the first export: until then show the project
+  return (
+    <section className="exp-out" aria-label="What will be made">
+      <dl>
+        <dt>Saved in</dt>
+        <dd><span className="path">{folder}</span> <button className="link" onClick={show}>Show folder</button></dd>
+        <dt>File name</dt>
+        <dd><span className="path">{name}</span><span className="dim"> (date and time are added when it is made)</span></dd>
+        <dt>Length</dt>
+        <dd>{duration ? `${fmtTime(duration).slice(0, -3)} · the length of your song · ${EXPORT_FPS} frames a second` : "The length of your song"}</dd>
+        <dt>Size</dt>
+        <dd>{w && h ? <>{w}×{h} · {duration ? `${sizeText(estimateSizeMB(w, h, duration))} (a rough guess)` : "depends on the length"}</> : "Choose a valid size above"}</dd>
+      </dl>
+    </section>
   );
 }
 
