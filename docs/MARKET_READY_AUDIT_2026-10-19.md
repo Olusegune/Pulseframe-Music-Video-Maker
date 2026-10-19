@@ -61,3 +61,14 @@ What to fix:
 5. Reduce the engine download or make it feature-on-demand.
 6. Add licensing, updater, crash reporting (opt-in), EULA and a signing certificate.
 7. Private beta with 20 to 50 AI filmmakers and indie music-video directors.
+
+## Live review, first pass (dev preview with `?mock`)
+
+Engine suite, full run: 2150 passed, 4 skipped, 0 failed (after the test fix).
+
+Seen in the browser (Home, then the Studio of the mock project "Exit Plan"):
+- **Home is clean and strong.** One headline, one drop zone, two buttons (Create from song, New Project), a sample-project link, secondary actions in a quiet row, recent projects. This is the right shape; the eight entry points are visually ranked, not equal.
+- **Studio has a real path bar** (Song, Plan, References, Keyframes, Video, Export) with a first-run tour and a Simple / Director Mode switch. This is the golden path the audit asked for; it already exists. The work is to make Simple the default view of everything else, not to invent it.
+- **Density is the problem, not structure.** At 1440 wide the top bar carries the project name, mode switch, queue status, "My media", "More", the main action, the path bar, a second action, a help button and a fullscreen button; the right panel and the timeline add Layers, Add layer, + Shot, + Layer, Fit, Compact, and a "7 shots may need attention" notice. Needs a hierarchy pass (one primary action per step; move the rest into menus).
+- **Loading cost.** `Help.tsx` imports the whole 162 KB guide and about 50 PNG screenshots eagerly, and `App.tsx` imports every screen up front, so the first page needs about 170 module requests in dev (the first load took over a minute on this machine) and everything is in the main production chunk. Lazy-load the guide, its images and the heavy screens (Studio, Show, Produce, Wizard).
+- Not yet reviewed: Wizard, Analysis, Export, Settings, Director Mode, narrow widths, keyboard use, contrast. `npm run audit:ui` (scripted, needs the dev server) has not been run.
