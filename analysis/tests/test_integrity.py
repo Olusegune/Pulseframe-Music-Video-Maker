@@ -30,7 +30,7 @@ def proj(tmp_path):
 
 
 def plan(d):
-    return {s["id"]: s for sc in json.load(open(os.path.join(d, "directed.json")))["scenes"] for s in sc["shots"]}
+    return {s["id"]: s for sc in json.load(open(os.path.join(d, "directed.json"), encoding="utf-8"))["scenes"] for s in sc["shots"]}
 
 
 def test_the_actions_of_a_shot_are_counted_without_the_camera_the_music_or_the_place():
@@ -80,12 +80,12 @@ def test_a_split_keeps_every_word_in_order_and_the_clock(proj):
     assert all(b["end"] - b["start"] >= I.MIN_PART_S - 0.01 for b in parts)
     assert " ".join(b["beats"][0] for b in parts) == " ".join(I.sentences(TEXT))                      # every sentence, in order
     assert all(b["split_of"] == "S06-02" and b["revised"] for b in parts)
-    assert [x["id"] for x in json.load(open(os.path.join(proj, "directed.json")))["scenes"][0]["shots"]] == ids + ["S06-03"]       # order of the scene
+    assert [x["id"] for x in json.load(open(os.path.join(proj, "directed.json"), encoding="utf-8"))["scenes"][0]["shots"]] == ids + ["S06-03"]       # order of the scene
     assert I.coverage(proj)["flagged"] == 0 or all("crowded" not in [i["kind"] for i in c["issues"]] or c["per_action"] < I.CROWDED_PER_ACTION_S for c in I.coverage(proj)["shots"])
 
 
 def test_a_short_shot_cannot_be_split(proj):
-    d = json.load(open(os.path.join(proj, "directed.json")))
+    d = json.load(open(os.path.join(proj, "directed.json"), encoding="utf-8"))
     d["scenes"][0]["shots"][1]["end"] = 26.0
     json.dump(d, open(os.path.join(proj, "directed.json"), "w"))
     with pytest.raises(SystemExit, match="too short"):
