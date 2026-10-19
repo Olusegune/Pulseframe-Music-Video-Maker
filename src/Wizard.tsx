@@ -260,8 +260,8 @@ function MusicStage({ dir, initialFile, ob, register, onCreated, onTitle, onErro
 
   return (
     <div className="wiz-col">
-      <div className={`wiz-drop ${over ? "over" : ""}`} onClick={busy ? undefined : choose} role="button" tabIndex={0}
-           onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !busy && choose()} aria-label="Choose your song">
+      {/* A drop target you can also click. It is not itself a button (it holds one: a control inside a control is not valid, and a screen reader would read the button twice); the keyboard uses that button. */}
+      <div className={`wiz-drop ${over ? "over" : ""}`} onClick={busy ? undefined : choose}>
         <div className="wiz-drop-icon"><I.Wave size={40} /></div>
         <div>
           <div className="wiz-drop-title">{probe ? "Drop another file to replace the song" : "Drop your audio file here"}</div>

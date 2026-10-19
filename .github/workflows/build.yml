@@ -45,6 +45,26 @@ jobs:
         with: { python-version: "3.11" }
       - run: python -m compileall -q analysis/pulseframe_analysis
 
+  browser:
+    name: Browser tests (behaviour and accessibility)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Playwright (the real screens, with sample data; axe checks WCAG 2.1 A and AA)
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   macos-compile:
     name: macOS compile check
     if: github.event_name != 'pull_request'

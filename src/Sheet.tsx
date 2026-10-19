@@ -9,11 +9,16 @@ import { useEffect, useRef, type CSSProperties, type FormEventHandler, type Reac
  */
 
 // The open dialogs, oldest first. A dialog made by `ask()` joins the same list, so Escape closes only the one on top.
-const stack: symbol[] = [];
+type Entry = { id: symbol; el: Element | null };
+const stack: Entry[] = [];
+/** `o` is above `me`: later in the page (a dialog inside another one counts as later), or, when either has no element to compare, opened later. */
+const above = (o: Entry, me: Entry) =>
+  o.el && me.el ? !!(me.el.compareDocumentPosition(o.el) & Node.DOCUMENT_POSITION_FOLLOWING) : stack.indexOf(o) > stack.indexOf(me);
 export const modalStack = {
-  push: (id: symbol) => { stack.push(id); },
-  remove: (id: symbol) => { const i = stack.indexOf(id); if (i >= 0) stack.splice(i, 1); },
-  isTop: (id: symbol) => stack.length > 0 && stack[stack.length - 1] === id,
+  // `el` is the dialog's element: with it, "on top" follows the page, so a dialog and one inside it that open in the same render (React mounts the inner one first) still stack correctly.
+  push: (id: symbol, el: Element | null = null) => { stack.push({ id, el }); },
+  remove: (id: symbol) => { const i = stack.findIndex((e) => e.id === id); if (i >= 0) stack.splice(i, 1); },
+  isTop: (id: symbol) => { const me = stack.find((e) => e.id === id); return !!me && !stack.some((o) => o !== me && above(o, me)); },
   size: () => stack.length,
 };
 
@@ -45,8 +50,8 @@ export function Sheet({ onDismiss, label, className, style, overlayClass, role =
   useEffect(() => {
     const id = Symbol("sheet");
     const before = document.activeElement as HTMLElement | null;
-    modalStack.push(id);
     const p = panel.current;
+    modalStack.push(id, p);
     // Focus goes to the dialog itself (announced by its label); the next Tab reaches its first control. A control that asked for focus (autoFocus) keeps it.
     if (p && !p.contains(document.activeElement)) p.focus({ preventScroll: true });
 

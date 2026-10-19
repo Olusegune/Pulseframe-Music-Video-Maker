@@ -93,7 +93,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
       <div className="home-hero">
         {last ? <div className="home-new-title">Start something new</div> : <h1>DIRECT MUSIC<br />INTO MOTION</h1>}
         <div className={`dropcard ${over ? "over" : ""}`}>
-          <button className="drop-hit" onClick={choose} aria-label="Choose a song file, or drop one here" title="Choose a song file">
+          <button className="drop-hit" onClick={choose}>
             <LivingWave active={over} />
             <span className="big">Drop a song here</span>
             <span className={`hint ${hint ? "warn" : ""}`}>{hint || DEFAULT_HINT}</span>

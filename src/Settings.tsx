@@ -496,9 +496,9 @@ function InterfaceSize() {
   const [now, setNow] = useState<number | null>(null);
   return (
     <div className="field">
-      <label>Interface size <span className="dim">(for large screens and TVs)</span></label>
+      <label htmlFor="ui-scale">Interface size <span className="dim">(for large screens and TVs)</span></label>
       <div className="wiz-row">
-        <select className="text-input" style={{ maxWidth: 280 }} value={v}
+        <select id="ui-scale" className="text-input" style={{ maxWidth: 280 }} value={v}
                 onChange={async (e) => { setV(e.target.value); setNow(await setScale(e.target.value)); }}>
           {UI_SCALES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>

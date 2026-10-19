@@ -1,0 +1,131 @@
+import { expect, test } from "@playwright/test";
+import { openStudio, selectShot } from "./helpers";
+
+test.describe("the Studio's top bar", () => {
+  test("has exactly one orange button, and it is the next step", async ({ page }) => {
+    await openStudio(page);
+    const primary = page.locator(".topbar .btn.hero");
+    await expect(primary).toHaveCount(1);
+    await expect(primary).toHaveText(/generate all keyframes/i);
+    // the path strip does not carry a second orange button
+    await expect(page.locator(".golden .btn.primary")).toHaveCount(0);
+  });
+
+  test("the Actions menu holds the rest, and Escape or a click elsewhere closes it", async ({ page }) => {
+    await openStudio(page);
+    const actions = page.getByRole("button", { name: /^Actions/ });
+    await actions.click();
+    const menu = page.locator(".tb-actions");
+    await expect(menu).toBeVisible();
+    for (const name of [/Ask the Director/, /Autopilot/, /Select & review/, /Direct My Video|Direct again/, /Add images and clips/, /Insert a frame/, /Render overnight/]) {
+      await expect(menu.getByRole("menuitem", { name })).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await actions.click();
+    await expect(menu).toBeVisible();
+    await page.locator(".viewer").click({ position: { x: 20, y: 20 } });
+    await expect(menu).toHaveCount(0);
+  });
+
+  test("choosing Select & review from the menu opens that dialog", async ({ page }) => {
+    await openStudio(page);
+    await page.getByRole("button", { name: /^Actions/ }).click();
+    await page.getByRole("menuitem", { name: /Select & review/ }).click();
+    await expect(page.getByRole("dialog", { name: "Select and review" })).toBeVisible();
+  });
+
+  test("never runs over its width, even in the narrowest supported window", async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await openStudio(page);
+    const over = await page.locator(".topbar").evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(over).toBeLessThanOrEqual(1);
+    await expect(page.locator(".topbar .btn.hero")).toBeVisible();
+  });
+});
+
+test.describe("the left rail", () => {
+  test("shows the tools for the step, named, and keeps the rest under More", async ({ page }) => {
+    await openStudio(page);
+    const rail = page.locator(".rail");
+    await expect(rail.locator(".rail-cap")).toHaveText("Keyframes");
+    for (const t of ["Art style", "Scenes", "Acting", "Continuity", "Lighting"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();
+    await expect(rail.getByRole("button", { name: "Supervisor" })).toHaveCount(0);           // a later step's tool is not on the rail yet
+    for (const t of ["Home", "Project", "Library", "Studio", "Check", "Review", "Export", "Settings"]) await expect(rail.getByRole("button", { name: new RegExp(`^${t}`) })).toBeVisible();
+    // nothing on it is greyed out
+    await expect(rail.locator("button:disabled")).toHaveCount(0);
+  });
+
+  test("More opens a list beside the rail without making the rail any taller, and a tool in it works", async ({ page }) => {
+    await openStudio(page);
+    const rail = page.locator(".rail");
+    const before = await rail.evaluate((el) => el.scrollHeight);
+    await rail.getByRole("button", { name: /^More/ }).click();
+    const list = page.locator(".rail-flyout");
+    await expect(list).toBeVisible();
+    expect(await rail.evaluate((el) => el.scrollHeight)).toBe(before);
+    await expect(list.getByRole("button", { name: "Supervisor" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(list).toHaveCount(0);
+    await rail.getByRole("button", { name: /^More/ }).click();
+    await list.getByRole("button", { name: "Supervisor" }).click();
+    await expect(list).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Production Supervisor" })).toBeVisible();
+  });
+});
+
+test.describe("the inspector", () => {
+  test("with nothing selected it is a short Project panel with folded sections", async ({ page }) => {
+    await openStudio(page);
+    const body = page.locator(".inspector-body");
+    await expect(page.locator(".inspector-head")).toContainText("Project");
+    await expect(body.locator(".proj-sum")).toContainText("Exit Plan");
+    await expect(body.getByText("MATERIALS", { exact: false }).first()).toBeVisible();
+    const folds = body.locator(".insp-fold summary");
+    await expect(folds.nth(0)).toContainText("Frame & quality");
+    await expect(folds.nth(1)).toContainText("Story and cast");
+    expect(await body.evaluate((el) => el.scrollHeight)).toBeLessThan(900);                  // it was about 1,400 px
+    await expect(body.getByText("Renderer")).toHaveCount(0);                                 // a row that was always "Auto" is gone
+  });
+
+  test("a fold opens, and stays as you left it after another shot is selected", async ({ page }) => {
+    await openStudio(page);
+    const fold = page.locator(".insp-fold", { hasText: "Story and cast" });
+    await fold.locator("summary").click();
+    await expect(fold).toHaveAttribute("open", "");
+    await selectShot(page, "01-02");
+    await page.locator(".inspector-head .icon-btn").click();                                 // back to the Project
+    await expect(page.locator(".insp-fold", { hasText: "Story and cast" })).toHaveAttribute("open", "");
+  });
+
+  test("a shot has four tabs, and its own media is a part of the Video tab", async ({ page }) => {
+    await openStudio(page);
+    await selectShot(page);
+    const tabs = page.locator(".insp-tabs").getByRole("tab");
+    await expect(tabs).toHaveText(["Shot", "Keyframe", "Compose", "Video"]);
+    await page.locator(".insp-tabs").getByRole("tab", { name: "Video" }).click();
+    const own = page.locator(".insp-fold", { hasText: "Your own picture or clip" });
+    await own.locator("summary").click();
+    await expect(own.getByText("Use my image or clip")).toBeVisible();
+  });
+
+  test("in Director Mode the Shot tab folds the Director's notes into one section", async ({ page }) => {
+    await openStudio(page);
+    await page.getByRole("button", { name: "Director Mode" }).click();
+    await selectShot(page);
+    await page.locator(".insp-tabs").getByRole("tab", { name: "Shot" }).click();
+    const fold = page.locator(".insp-fold", { hasText: "Director's notes and source" });
+    await expect(fold).toHaveCount(1);
+    await fold.locator("summary").click();
+    await expect(fold.getByText("Script source", { exact: false })).toBeVisible();
+  });
+
+  test("the timeline has one Add menu for a shot or a layer", async ({ page }) => {
+    await openStudio(page);
+    await page.locator(".tl-add").getByRole("button", { name: /^\+ Add/ }).click();
+    const menu = page.locator(".tl-add-menu");
+    for (const n of ["Shot…", "Text", "Picture…", "Icon", "Shape", "Colour tint"]) await expect(menu.getByRole("menuitem", { name: n })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  });
+});

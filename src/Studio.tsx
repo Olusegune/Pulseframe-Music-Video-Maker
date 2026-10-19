@@ -904,9 +904,9 @@ function RailMore({ label, title, count, children }: { label: string; title: str
   };
   return (
     <div className={`rail-group ${open ? "open" : ""}`} ref={wrap}>
-      <button ref={btn} className="rail-fold" aria-expanded={open} aria-haspopup="menu" onClick={toggle} title={title}>
+      <button ref={btn} className="rail-fold" aria-expanded={open} aria-haspopup="true" onClick={toggle} title={title}>
         <span>{label}</span><I.Chevron size={10} /></button>
-      {open && pos && <div className="rail-flyout" role="menu" style={pos} onClick={() => setOpen(false)}>{children}</div>}
+      {open && pos && <div className="rail-flyout" role="group" aria-label="More tools" style={pos} onClick={() => setOpen(false)}>{children}</div>}
     </div>);
 }
 

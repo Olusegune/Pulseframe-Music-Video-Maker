@@ -10,10 +10,11 @@ import { modalStack } from "./Sheet";
 export function Dialog({ message, ok, danger, done }: { message: string; ok: string; danger: boolean; done: (v: boolean) => void }) {
   const [title, ...rest] = message.split("\n\n");
   const okRef = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const id = Symbol("ask");
     const before = document.activeElement as HTMLElement | null;
-    modalStack.push(id);                  // a question asked from inside a sheet: Escape answers the question, not the sheet under it
+    modalStack.push(id, root.current);    // a question asked from inside a sheet: Escape answers the question, not the sheet under it
     okRef.current?.focus();
     const k = (e: KeyboardEvent) => { if (e.key === "Escape" && modalStack.isTop(id)) { e.preventDefault(); done(false); } };
     window.addEventListener("keydown", k);
@@ -24,7 +25,7 @@ export function Dialog({ message, ok, danger, done }: { message: string; ok: str
     };
   }, [done]);
   return (
-    <div className="overlay ask-overlay" onClick={() => done(false)}>
+    <div ref={root} className="overlay ask-overlay" onClick={() => done(false)}>
       <div className="sheet glass ask" role="alertdialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className={`ask-ic ${danger ? "danger" : ""}`}>{danger ? <I.Alert size={20} /> : <I.Sparkle size={20} />}</div>
         <div className="ask-body">
