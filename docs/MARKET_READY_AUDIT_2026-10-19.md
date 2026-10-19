@@ -168,3 +168,22 @@ The backdrop: the "see-through" dialog in the earlier review was the preview too
 - Guide text updated for the new names. The Studio screenshot in the guide (`docs/img/studio.png`) still shows the old bar and should be retaken.
 
 **Not done:** the left rail (Plan and Polish groups, nine buttons that are disabled until a plan exists) and the inspector tabs are untouched; both are the next place to simplify.
+
+## A shorter left rail (done 2026-10-19)
+
+**Before:** sixteen tool buttons in two folds (Plan, Polish), nine of them greyed out until a plan existed, plus Check, Review, Export and Settings that were also greyed out. A new project showed about 24 buttons, most of them unusable.
+
+**Now** (`src/railTools.ts`, pure, 7 tests): the rail shows the tools of the step the film is at, and nothing that cannot work yet.
+
+| Step (the golden path's next step) | Shown on the rail | Everything else |
+|---|---|---|
+| no plan yet | Directions, Art style | nothing (the rest need a plan) |
+| plan | Directions, Art style | under More |
+| keyframes | Art style, Scenes, Acting, Continuity, Lighting | under More |
+| video | Integrity, Supervisor, Model plans | under More |
+| export | Supervisor, Layers, Colour match, Clean up | under More |
+
+- A caption above the tools names the step. Voices or Dance move up to the rail when the free-prep guide recommends them. Check, Review and Export appear once there is a plan; Settings is always there.
+- **More** opens a list beside the rail instead of growing it, so the buttons at the bottom never move; Escape, a click elsewhere or choosing a tool closes it. Every tool is also in the command palette, wherever the rail puts it.
+- Result on the keyframes step: 15 rail items instead of 24, none greyed out. The rail stays the same height with More open.
+- Not done: the rail does not yet let a person pin a favourite tool, and the inspector's four tabs (Shot, Keyframe, Video, Media) are untouched.

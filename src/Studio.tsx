@@ -42,6 +42,7 @@ import { PerformanceSheet, ShotPerformance } from "./Performance";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip, goldenSteps } from "./GoldenStrip";
 import { primaryAction } from "./primaryAction";
+import { phaseOf, railLayout, type ToolId } from "./railTools";
 import { useDismiss } from "./useDismiss";
 import { pickTestShot } from "./testShot";
 import { Tour, tourSeen } from "./Tour";
@@ -479,8 +480,29 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     pending: Object.keys(pendingKf).length, exported: false,
     people: (() => { const ppl = (board?.library.items ?? []).filter((i) => i.kind === "character" && !i.sheet); return { total: ppl.length, withPicture: ppl.filter((i) => i.files.length > 0).length }; })(),
   };
+  const nextStep = goldenSteps(goldenIn).next?.id ?? null;
+  // the left rail shows the tools of the step the film is at; the others are under More (the command palette reaches every one)
+  const rail = railLayout({ hasPlan: !!plan, phase: phaseOf(nextStep), promote: guideTip?.open === "voices" ? "voices" : guideTip?.open === "dance" ? "dance" : null });
+  const railTool: Record<ToolId, { icon: React.ReactNode; label: string; onClick: () => void; active?: boolean }> = {
+    directions: { icon: <I.Mountain />, label: "Directions", onClick: () => setDlOpen(true) },
+    art: { icon: <I.ImageIcon />, label: "Art style", onClick: () => setStyleOpen(true) },
+    scenes: { icon: <I.Mask />, label: "Scenes", onClick: () => setDirectionOpen(true) },
+    acting: { icon: <I.User />, label: "Acting", onClick: () => setPerfOpen(true) },
+    continuity: { icon: <I.Film />, label: "Continuity", onClick: () => setContOpen(true) },
+    voices: { icon: <I.Mic />, label: "Voices", onClick: () => setVoicesOpen(true) },
+    dance: { icon: <I.Dance />, label: "Dance", onClick: () => setDanceOpen(true) },
+    instruments: { icon: <I.Wave />, label: "Instruments", onClick: () => setInstOpen(true) },
+    models: { icon: <I.Rocket />, label: "Model plans", onClick: () => setAdvisorOpen(true) },
+    integrity: { icon: <I.Alert />, label: "Integrity", onClick: () => setIntegrityOpen(true) },
+    supervisor: { icon: <I.Wand />, label: "Supervisor", onClick: () => setSupOpen(true) },
+    ai: { icon: <I.Sparkle />, label: "AI", onClick: () => setAgentOpen(true) },
+    layers: { icon: <I.Layers />, label: "Layers", onClick: () => setLayersOpen((v) => !v), active: layersOpen },
+    lighting: { icon: <I.Light />, label: "Lighting", onClick: () => setLightOpen(true) },
+    colour: { icon: <I.Lens />, label: "Colour match", onClick: () => setColourOpen(true) },
+    cleanup: { icon: <I.Trash />, label: "Clean up", onClick: () => setCleanOpen(true) },
+  };
   // the top bar has one orange button: the next step on the way from song to film. Everything else is in the Actions menu.
-  const primary = primaryAction({ hasPlan: !!plan, directed: !!project.directed, described: shots.filter(described).length, next: goldenSteps(goldenIn).next?.id ?? null, canRender: !!(keys.fal || keys.kie), toRender: toRender.length, shots: shots.length });
+  const primary = primaryAction({ hasPlan: !!plan, directed: !!project.directed, described: shots.filter(described).length, next: nextStep, canRender: !!(keys.fal || keys.kie), toRender: toRender.length, shots: shots.length });
   const runPrimary = () => {
     switch (primary?.id) {
       case "direct": directVideo(); break;
@@ -511,31 +533,13 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Folder />} label="Project" onClick={() => { setSel(null); setInspector(true); }} />
         <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
-        <RailGroup id="plan" label="Plan">
-        <RailBtn icon={<I.Mountain />} label="Directions" onClick={() => setDlOpen(true)} />
-        <RailBtn icon={<I.Mask />} label="Scenes" onClick={() => setDirectionOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.ImageIcon />} label="Art style" onClick={() => setStyleOpen(true)} />
-        <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Mic />} label="Voices" onClick={() => setVoicesOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Dance />} label="Dance" onClick={() => setDanceOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Wave />} label="Instruments" onClick={() => setInstOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Rocket />} label="Model plans" onClick={() => setAdvisorOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        </RailGroup>
-        <RailGroup id="polish" label="Polish">
-        <RailBtn icon={<I.Alert />} label="Integrity" onClick={() => setIntegrityOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Wand />} label="Supervisor" onClick={() => setSupOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Sparkle />} label="AI" onClick={() => setAgentOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Layers />} label="Layers" onClick={() => setLayersOpen((v) => !v)} active={layersOpen} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Light />} label="Lighting" onClick={() => setLightOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Lens />} label="Colour match" onClick={() => setColourOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Trash />} label="Clean up" onClick={() => setCleanOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        </RailGroup>
+        {rail.shown.length > 0 && <div className="rail-cap" role="presentation" title="The tools for the step you are on">{rail.caption}</div>}
+        {rail.shown.map((id) => <RailBtn key={id} {...railTool[id]} />)}
+        {rail.more.length > 0 && <RailMore label="More" title="The tools for the other steps" count={rail.more.length}>{rail.more.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailMore>}
         <div className="spacer" />
-        <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
-                 badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
-        <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        {plan && <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} />}
+        {plan && <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />}
+        {plan && <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} />}
         <RailBtn icon={<I.Gear />} label="Settings" onClick={onSettings} />
       </nav>
 
@@ -882,14 +886,26 @@ const aspectNum = (r?: string) => {
 };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** A fold in the rail: the tools that are not on the main path stay one press away, and the fold remembers whether it was open. Its buttons stay in the page when folded (hidden), so shortcuts and the palette still reach them. */
-function RailGroup({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(() => readFlag(`pf-rail-${id}`, false));
+/** "More" in the rail: the tools for the other steps open in a list beside the rail, so the rail itself never grows and Check, Review, Export and Settings stay where they are.
+ *  Escape or a click elsewhere closes it, and so does choosing a tool. */
+function RailMore({ label, title, count, children }: { label: string; title: string; count: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  useDismiss(wrap, open, () => setOpen(false));
+  const toggle = () => {
+    if (!open && btn.current) {
+      const r = btn.current.getBoundingClientRect();
+      setPos({ left: r.right + 8, top: Math.max(8, Math.min(r.top, window.innerHeight - count * 38 - 24)) });
+    }
+    setOpen((v) => !v);
+  };
   return (
-    <div className={`rail-group ${open ? "open" : ""}`}>
-      <button className="rail-fold" aria-expanded={open} onClick={() => setOpen((v) => { writeFlag(`pf-rail-${id}`, !v); return !v; })} title={`${open ? "Fold" : "Show"} the ${label.toLowerCase()} tools`}>
+    <div className={`rail-group ${open ? "open" : ""}`} ref={wrap}>
+      <button ref={btn} className="rail-fold" aria-expanded={open} aria-haspopup="menu" onClick={toggle} title={title}>
         <span>{label}</span><I.Chevron size={10} /></button>
-      <div className="rail-fold-body" hidden={!open}>{children}</div>
+      {open && pos && <div className="rail-flyout" role="menu" style={pos} onClick={() => setOpen(false)}>{children}</div>}
     </div>);
 }
 
