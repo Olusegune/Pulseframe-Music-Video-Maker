@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.52.7 (2026-10-18)
+
+- **A calmer splash screen.** Only the version is written over the picture now (the "New:" line is gone; what is new is in the changelog), the close and guide buttons are smaller and fainter, and the picture is shown whole instead of being cropped to fill the window.
+
 ## 1.52.6 (2026-10-18)
 
 - **Playback follows the playhead.** You can now **drag on the timeline's waveform to scrub** (it only jumped on a click before), and the picture and the song follow the pointer, playing or paused. The shot's video is kept in step with the song several times a second: a seek that was dropped, a play that the player refused, or a take that had not finished loading is put right within a fraction of a second instead of leaving the picture on one frame while the music plays. If the song stops moving (still loading, or waiting for data) the picture waits for it instead of running on alone, and past the end of a take its last picture is held rather than restarted.

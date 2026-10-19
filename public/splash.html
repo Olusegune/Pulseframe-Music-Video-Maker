@@ -7,28 +7,27 @@
   /* One finished picture (the wordmark, the tagline and the five steps) fades in; the version and what is new in it are written over its empty top-left corner.
      ~0.45 s the first time, ~0.2 s for frequent launches, a still frame with reduced motion. The main window replaces this as soon as it is ready. */
   html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; cursor: default; user-select: none; }
-  .art { position: absolute; inset: 0; background: #05070a url("onboarding/splash_pulseframe.webp") center / cover no-repeat; opacity: 0; }
+  .art { position: absolute; inset: 0; background: #05070a url("onboarding/splash_pulseframe.webp") center / contain no-repeat; opacity: 0; }
   .play .art { animation: fade 450ms ease-out forwards; }
   .play.quick .art { animation-duration: 200ms; }
   .still .art { opacity: 1; }
   @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  .ver { position: absolute; left: 7.4%; top: 6.5%; max-width: 42%; display: flex; flex-direction: column; gap: 7px; opacity: 0;
+  .ver { position: absolute; left: 7.6%; top: 7%; display: flex; flex-direction: column; gap: 7px; opacity: 0;
     font: 400 clamp(11px, 1.25vw, 15px)/1.4 "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", -apple-system, sans-serif; color: rgba(244,247,250,.86); text-shadow: 0 1px 10px rgba(0,0,0,.85); }
   .play .ver { animation: rise 380ms cubic-bezier(.2,.8,.2,1) 420ms forwards; }
   .play.quick .ver { animation-duration: 220ms; animation-delay: 120ms; }
   .still .ver { opacity: 1; }
   .ver .pill { align-self: flex-start; padding: 3px 11px; border: 1px solid rgba(232,180,92,.75); border-radius: 999px; background: rgba(5,7,10,.55); color: #f4d28f; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: .86em; backdrop-filter: blur(4px); }
   .ver .pill span { color: rgba(244,247,250,.6); font-weight: 400; letter-spacing: .06em; margin-left: 8px; }
-  .ver .new b { color: #f4f7fa; font-weight: 600; }
   @media (prefers-reduced-motion: reduce) { .play .art, .play .ver { animation: none !important; opacity: 1; } }
   /* Close and guide buttons (softly rounded, like every button in the app), and a hairline that runs down while the splash is up */
   .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: #e8b45c; transform-origin: left; animation: run 4.5s linear forwards; opacity: .75; }
   @keyframes run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
   @media (prefers-reduced-motion: reduce) { .bar { animation: none; transform: scaleX(0); } }
-  .x, .guide { position: absolute; z-index: 5; border: 1px solid rgba(244,247,250,.35); background: rgba(5,7,10,.62); color: #f4f7fa; border-radius: 6px; cursor: pointer; font: 600 12.5px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif; letter-spacing: .04em; backdrop-filter: blur(4px); }
+  .x, .guide { position: absolute; z-index: 5; border: 1px solid rgba(244,247,250,.22); background: rgba(5,7,10,.38); color: rgba(244,247,250,.8); border-radius: 6px; cursor: pointer; font: 600 12.5px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif; letter-spacing: .04em; backdrop-filter: blur(4px); }
   .x { top: 12px; right: 12px; width: 34px; height: 34px; font-size: 16px; }
-  .guide { right: 14px; bottom: 16px; height: 34px; padding: 0 16px; }
+  .guide { right: 14px; bottom: 12px; height: 28px; padding: 0 12px; font-size: 11.5px; }
   .x:hover, .guide:hover { background: rgba(232,180,92,.22); border-color: #e8b45c; }
   .x:focus-visible, .guide:focus-visible { outline: 2px solid #64b7ff; outline-offset: 2px; }
 </style>
@@ -54,12 +53,6 @@
     pill.className = "pill"; pill.textContent = "Version " + v.version;
     if (v.date) { var d = document.createElement("span"); d.textContent = v.date; pill.appendChild(d); }
     box.appendChild(pill);
-    if (v.notes && v.notes.length) {
-      var n = document.createElement("div"); n.className = "new";
-      var b = document.createElement("b"); b.textContent = "New: ";
-      n.appendChild(b); n.appendChild(document.createTextNode(v.notes.slice(0, 3).join(" · ")));
-      box.appendChild(n);
-    }
   }).catch(function () {});
   // The buttons ask the app to close this window (and, for the guide, to open the documentation). Outside the app they do nothing.
   function closeSplash(guide) {

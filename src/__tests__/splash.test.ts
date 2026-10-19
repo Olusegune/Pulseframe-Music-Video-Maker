@@ -64,10 +64,9 @@ describe("the splash shows the current version", () => {
     expect(v.version).toBe(conf.version);
   });
 
-  it("has a few short notes about what is new, and the splash reads and shows them", () => {
-    expect(v.notes.length).toBeGreaterThan(0);
-    expect(v.notes.length).toBeLessThanOrEqual(3);
+  it("the splash reads the version and shows only that over the picture, so it is not crowded", () => {
     expect(html).toContain('fetch("version.json")');
+    expect(html).not.toContain("New: ");
     expect(html).toContain('"Version " + v.version');
   });
 
