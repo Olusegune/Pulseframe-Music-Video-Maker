@@ -888,3 +888,11 @@ body:has(.overlay) .tour { visibility: hidden; }
 .in-cut p { margin: 0 0 6px; }
 .in-cut-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .in-recs { max-height: 46vh; }
+
+/* The empty Layers row is one line, no taller than its lane, so it never covers the shots below */
+.lane-empty { display: flex; align-items: center; gap: 8px; width: auto; max-width: min(560px, 80vw); height: 20px; margin: 1px 0 0 10px; padding: 0 10px; box-sizing: border-box; white-space: nowrap; overflow: hidden; line-height: 18px; }
+.lane-empty .lane-add { position: static; flex: none; margin: 0; height: 18px; line-height: 16px; }
+.lane-empty-text { overflow: hidden; text-overflow: ellipsis; color: var(--text-quiet, var(--smoke)); }
+/* With layers on the timeline, the row's label and "+ Add layer" button sit over the bars: they show only while the pointer is on the row (the + Add menu and Y add layers anyway) */
+.tl-lanes > .lane-label, .tl-lanes > .lane-add { opacity: 0; transition: opacity 120ms; }
+.tl-lanes:hover > .lane-label, .tl-lanes:hover > .lane-add, .tl-lanes:focus-within > .lane-add, .tl-lanes > .lane-add:focus-visible { opacity: 1; }
