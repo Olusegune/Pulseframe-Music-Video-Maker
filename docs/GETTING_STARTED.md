@@ -564,7 +564,7 @@ The Supervisor collects everything that needs your attention: review findings, l
 
 ## 17. Focus mode and the scrub bar
 
-The player follows the playhead: pressing play or moving the scrub bar always shows the shot under it, even if you had clicked another shot to work on it. Clicking a shot while paused shows that shot.
+The player follows the playhead: pressing play, moving the scrub bar or **dragging on the timeline's waveform** always shows the shot under it, even if you had clicked another shot to work on it. Clicking a shot while paused shows that shot.
 
 Press `F` for **Focus mode**: every panel hides and the preview goes full screen. `Esc` returns. Drag the **scrub bar** under the preview to move through the video frame by frame.
 

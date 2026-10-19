@@ -620,7 +620,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <StillPreview src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} motion={boardShot.get(shown.id)!.preview_motion} drift={boardShot.get(shown.id)!.preview_drift} playing={playing}
                             duration={shown.end - shown.start} offset={time - shown.start} /> :
              shown && boardShot.get(shown.id)?.preview && /\.(mp4|mov|webm|m4v)$/i.test(boardShot.get(shown.id)!.preview!) ?
-              <Clip src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} offset={time - shown.start} slot={shown.end - shown.start} fit={boardShot.get(shown.id)!.fit} playing={playing} /> :
+              <Clip key={boardShot.get(shown.id)!.preview!} src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} offset={time - shown.start} slot={shown.end - shown.start} fit={boardShot.get(shown.id)!.fit} playing={playing} /> :
               shown && boardShot.get(shown.id)?.keyframe ? <img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.keyframe}`)} /> : null}
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
                                  hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
@@ -908,16 +908,32 @@ function Clip({ src, offset, slot, fit, playing }: { src: string; offset: number
   const v = useRef<HTMLVideoElement>(null);
   const [len, setLen] = useState(0);
   const p = planFit(slot, len, fit);
-  const at = p.in_s + Math.max(0, offset) * p.speed;
-  useEffect(() => {
+  const want = p.in_s + Math.max(0, offset) * p.speed;
+  const at = len > 0 ? Math.min(want, Math.max(0, len - 0.05)) : want;     // past the end of the take the last picture is held (the film holds it too), never restarted
+  const held = len > 0 && want >= len - 0.05;
+  const seen = useRef({ at: -1, since: 0 });
+  if (seen.current.at !== at) seen.current = { at, since: Date.now() };       // when the song's position last changed
+  const sync = () => {
     const el = v.current;
     if (!el) return;
+    const stalled = playing && Date.now() - seen.current.since > 700;        // the song is the clock: if it is not moving (still loading, or waiting for data) the picture waits for it
     if (el.playbackRate !== p.speed) el.playbackRate = p.speed;
-    if (Math.abs(el.currentTime - at) > 0.15 * Math.max(1, p.speed)) el.currentTime = Math.max(0, at);
-    if (playing && el.paused) el.play().catch(() => {});
-    if (!playing && !el.paused) el.pause();
-  }, [at, playing, src, p.speed, len]);
-  return <video ref={v} className="clip" src={src} muted playsInline preload="auto" onLoadedMetadata={(e) => setLen((e.target as HTMLVideoElement).duration || 0)} />;
+    if (Math.abs(el.currentTime - at) > 0.15 * Math.max(1, p.speed) || (!playing || held) && Math.abs(el.currentTime - at) > 0.04) el.currentTime = Math.max(0, at);
+    if (playing && !held && !stalled && el.paused) el.play().catch(() => {});
+    if ((!playing || held || stalled) && !el.paused) el.pause();
+  };
+  const latest = useRef(sync);
+  latest.current = sync;
+  useEffect(sync, [at, playing, held, src, p.speed, len]);       // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {                                             // while playing, look again several times a second: a seek or a play that was dropped, or a song that stopped, is put right within a fraction of a second
+    if (!playing) return;
+    const id = window.setInterval(() => latest.current(), 250);
+    return () => window.clearInterval(id);
+  }, [playing]);
+  // a picture that was not ready when the playhead moved (a new take, a seek that was dropped, a play that was refused) is brought into step as soon as it can be
+  return <video ref={v} className="clip" src={src} muted playsInline preload="auto"
+                onLoadedMetadata={(e) => { setLen((e.target as HTMLVideoElement).duration || 0); latest.current(); }}
+                onCanPlay={() => latest.current()} onSeeked={() => latest.current()} onPause={() => { if (playing && !held) window.setTimeout(() => latest.current(), 30); }} />;
 }
 
 function Storyboard({ shot, scene, job, hidden }: { shot: Shot; scene?: Scene; job?: Job; hidden?: boolean }) {
@@ -1245,6 +1261,18 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     onSeek((e.clientX - r.left) / pps);
   };
+  /** Drag on the waveform to scrub: the picture and the song follow the pointer. (A plain click still jumps there.) */
+  const scrub = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    const el = e.currentTarget, inner = el.closest(".tl-inner") as HTMLElement | null;
+    if (!inner) return;
+    try { el.setPointerCapture(e.pointerId); } catch { /* the drag still works without capture */ }
+    const at = (ev: { clientX: number }) => onSeek(Math.max(0, (ev.clientX - inner.getBoundingClientRect().left) / pps));
+    at(e);
+    const move = (ev: PointerEvent) => at(ev);
+    const up = (ev: PointerEvent) => { if (ev.type === "pointerup") at(ev); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  };
 
   if (!map) return <section className="timeline"><div className="tl-head">No song map yet.</div></section>;
   const reserve = 28 + Math.min(Math.max(1, laneN), 3) * LANE_H + 18;      // the transition row and up to three layer lanes fit without scrolling; more lanes scroll
@@ -1291,7 +1319,7 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
                 {(s.group && s.group.length > 2 ? s.group : s.label).toUpperCase()}</div>
             ))}
           </div>
-          <canvas className="tl-wave" ref={wave} />
+          <canvas className="tl-wave" ref={wave} onPointerDown={scrub} title="Drag to scrub" />
           <div className="tl-lyrics">
             {map.lyrics.filter((l) => l.start != null && x(l.end ?? l.start!) >= left - 200 && x(l.start!) <= left + width + 200).map((l, i) => (
               <div key={i} className="tl-lyric" title={l.text} style={{ left: x(l.start!), width: Math.max(18, x((l.end ?? l.start!) - l.start!)) }}>{l.text}</div>

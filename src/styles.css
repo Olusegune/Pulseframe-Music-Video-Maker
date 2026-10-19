@@ -1723,3 +1723,5 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 
 /* ---- The exact prompt (Director Mode) ---- */
 .fp .wiz-row { margin-top: var(--sp-2); gap: var(--sp-2); }
+
+.tl-wave { cursor: ew-resize; touch-action: none; }

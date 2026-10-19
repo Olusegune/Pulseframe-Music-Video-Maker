@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.52.6 (2026-10-18)
+
+- **Playback follows the playhead.** You can now **drag on the timeline's waveform to scrub** (it only jumped on a click before), and the picture and the song follow the pointer, playing or paused. The shot's video is kept in step with the song several times a second: a seek that was dropped, a play that the player refused, or a take that had not finished loading is put right within a fraction of a second instead of leaving the picture on one frame while the music plays. If the song stops moving (still loading, or waiting for data) the picture waits for it instead of running on alone, and past the end of a take its last picture is held rather than restarted.
+- **A new splash screen.** The opening picture is now the new Pulseframe artwork, with the version and what is new in it written in its top-left corner. The version comes from `version.json`, and a test keeps it equal to the app's version.
+
 ## 1.52.5 (2026-10-18)
 
 - **Lip sync: the sing instruction is protected.** The line that tells the model who sings which words now comes near the top of the prompt instead of after the dance, acting and reference notes, and says that any stillness or restraint in the prompt is for the body, never the lips or jaw (a restrained acting profile used to ask for "almost no gesture" and a "set jaw" in the same prompt).

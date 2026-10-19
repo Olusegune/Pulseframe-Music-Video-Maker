@@ -31,7 +31,9 @@ export async function installMock() {
   const shots = (production.scenes as { number: number; shots: { id: string; start: number; end: number; framing?: string; description?: string; performers?: string[] }[] }[])
     .flatMap((sc) => sc.shots.map((sh) => ({ id: sh.id, scene: sc.number, start: sh.start, end: sh.end, framing: sh.framing, beat: sh.description ?? "", performers: sh.performers ?? [],
       status: "planned", locked: false, approved: null, thumb_src: null, thumb_source: "placeholder", preview: null, keyframe: null, versions: [], references: [] })));
-  const withKf = shots.map((sh) => sh.id === "S01-04" ? { ...sh, keyframe: "assets/kf.png", status: "ready", approved: "j4",
+  const clips = ["mock/c1.mp4", "mock/c2.mp4", "mock/c3.mp4"];
+  const withClips = shots.map((sh, i) => i < 9 ? { ...sh, status: "ready", preview: clips[i % 3], preview_kind: "video", versions: [{ id: "t" + i, n: 1, state: "ready", provider: "fal", model: "m", output: clips[i % 3], kind: "video", created: now, approved: true, media_kind: "video" }] } : sh);
+  const withKf = withClips.map((sh) => sh.id === "S01-04" ? { ...sh, keyframe: "assets/kf.png", status: "ready", approved: "j4",
     versions: [{ id: "j4", n: 1, state: "ready", provider: "fal", model: preview.manifest.model, output: "x.mp4", kind: "video", created: now, approved: true, media_kind: "video" }] } : sh);
   const TRANS: Record<string, [string, number | null]> = { "01-02": ["dissolve", null], "01-04": ["wipe_right", 0.8], "02-01": ["whip_left", null] };   // a few cuts that are not plain cuts, so the timeline shows handles in use
   const board = { plan: "production", shots: withKf.map((s) => { const t = Object.entries(TRANS).find(([k]) => s.id.endsWith(k)); return t ? { ...s, transition: t[1][0], transition_s: t[1][1] } : s; }), library: { items: [], assign: { project: [], scenes: {}, shots: {} } } };
