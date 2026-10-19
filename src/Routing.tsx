@@ -1,14 +1,17 @@
 import { listPrice } from "./price";
+import { NewModelsSheet } from "./NewModels";
 import { useCallback, useEffect, useState } from "react";
-import { api, errorText, type EngineEvent } from "./api";
+import { api, errorText, type EngineEvent, type FinishEstimate } from "./api";
 import * as I from "./icons";
 import { ask } from "./ask";
 
 export type Pick = { provider: string | null; model?: string; label?: string; free: boolean; mode: string; reason?: string; verified?: boolean; price_usd?: number | null; pinned?: boolean };
-type ModelRow = { label: string; provider: string; model: string; price_usd: number | null; verified: boolean };
+type ModelRow = { label: string; provider: string; model: string; price_usd: number | null; verified: boolean; strength?: string; consider?: string; watch?: string };
 export type RouteStatus = { mode: "cheapest" | "hybrid" | "local" | "balanced" | "premium"; budget_usd: number | null; chosen: boolean; spent_usd: number;
   remaining_usd: number | null; online: boolean; modes: { id: string; label: string; blurb: string }[];
-  video: Pick; image: Pick; brain: { provider: string; local: boolean }; works_offline: string[] };
+  video: Pick; image: Pick; brain: { provider: string; local: boolean }; works_offline: string[];
+  auto_retry?: boolean;
+  consistency?: { image_models: { provider: string; model: string; label: string; count: number }[]; mixed: boolean; pinned: boolean; advice: string } };
 
 const cache = new Map<string, RouteStatus>();
 const listeners = new Set<() => void>();
@@ -31,6 +34,9 @@ const fmt = (n: number) => `$${n.toFixed(2)}`;
 /** Plan & budget: Local First / Balanced / Premium, the project budget, and what works offline. */
 export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => void }) {
   const { route, reloadRoute } = useRouting(dir);
+  const [newOpen, setNewOpen] = useState(false);
+  const [finish, setFinish] = useState<FinishEstimate | null>(null);
+  useEffect(() => { api.guide<FinishEstimate>(dir, "finish").then(setFinish).catch(() => {}); }, [dir]);
   const [budget, setBudget] = useState("");
   const [err, setErr] = useState("");
   useEffect(() => { if (route) setBudget(route.budget_usd ? String(route.budget_usd) : ""); }, [route?.budget_usd]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,13 +58,17 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
         {err && <div className="error-text">{err}</div>}
         <div className="route-modes" role="radiogroup">{route.modes.map((m) => (
           <button key={m.id} role="radio" aria-checked={route.mode === m.id} className={`perf-card ${route.mode === m.id ? "on" : ""}`}
-                  onClick={() => set({ mode: m.id })}><b>{m.label}</b><span>{m.blurb}</span></button>))}</div>
+                  onClick={() => set({ mode: m.id })}><b>{m.label}</b><span>{m.blurb}</span>
+            {finish && finish.shots > 0 && finish.modes[m.id] && <span className="rm-finish">{finishText(finish.modes[m.id], finish.shots)}</span>}</button>))}</div>
         <div className="kv settings-kv route-kv">
           <span className="k">Videos render with</span><span>{pickText(route.video)}</span>
           <span className="k">Keyframes render with</span><span>{pickText(route.image)}</span>
-          <span className="k">AI brain</span><span>{route.brain.local ? "A local model on this computer (free)" : "OpenAI (small cost per plan or check)"}</span>
+          <span className="k">AI brain</span><span>{route.brain.local ? "A local model on this computer (free)" : "A paid cloud model (OpenAI, Gemini or OpenRouter): Settings, AI brain has free local choices"}</span>
         </div>
+        <div className="wiz-row"><button className="btn" onClick={() => setNewOpen(true)}>New and cheap models…</button><span className="dim">Finds the latest Wan, LTX and other cheap or free models as they appear.</span></div>
+        {newOpen && <NewModelsSheet dir={dir} onClose={() => setNewOpen(false)} onChanged={reloadRoute} />}
         <ModelPicker dir={dir} route={route} onChanged={reloadRoute} />
+        <AutoRetry dir={dir} route={route} onChanged={reloadRoute} />
         <h3 className="perf-h">Project budget</h3>
         <div className="wiz-row route-budget">
           <span>$</span>
@@ -75,6 +85,13 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
       </div>
     </div>
   );
+}
+
+/** What finishing would cost in a mode, in words. Pure. */
+export function finishText(m: { usd: number | null; free: boolean; approx: boolean; reason: string }, shots: number): string {
+  if (m.free && !m.usd) return `To finish ${shots} ${shots === 1 ? "shot" : "shots"}: free`;
+  if (m.usd == null) return m.reason || "No price yet";
+  return `To finish ${shots} ${shots === 1 ? "shot" : "shots"}: ${m.approx ? "about at most " : "about "}$${m.usd.toFixed(2)}`;
 }
 
 /** Top-bar chip: the mode and spend; opens Plan & budget. */
@@ -185,6 +202,21 @@ export function LocalModelsPanel() {
   );
 }
 
+/** Off by default. When a video fails during a render, PULSEFRAME can send that shot once to the cheapest proven model that costs less, inside the budget. */
+function AutoRetry({ dir, route, onChanged }: { dir: string; route: RouteStatus; onChanged: () => Promise<void> }) {
+  const [err, setErr] = useState("");
+  if (route.mode === "local") return null;
+  const on = !!route.auto_retry;
+  const set = async (v: boolean) => { setErr(""); try { await api.routing(dir, "set", { auto_retry: v }); await onChanged(); } catch (e) { setErr(errorText(e)); } };
+  return (
+    <div className="mc-auto-retry">
+      <label><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> Retry failed videos on a cheaper model automatically</label>
+      <p className="dim">If a video fails mid-render, retry that shot once on a cheaper proven model. Never for pictures, never past the budget. You can also do it by hand from the Render queue.</p>
+      {err && <p className="error-text" role="alert">{err}</p>}
+    </div>
+  );
+}
+
 /** Every model on your providers with its real price per shot; pin one to use it whatever the mode. */
 function ModelPicker({ dir, route, onChanged }: { dir: string; route: RouteStatus; onChanged: () => Promise<void> }) {
   const [m, setM] = useState<{ video: ModelRow[]; image: ModelRow[] } | null>(null);
@@ -205,7 +237,7 @@ function ModelPicker({ dir, route, onChanged }: { dir: string; route: RouteStatu
         <div className="mp-list">{rows.map((r) => {
           const on = cur.provider === r.provider && cur.model === r.model;
           return (
-            <button key={r.provider + r.model} className={`mp-row ${on ? "on" : ""}`} onClick={() => pin(kind, r)} title={r.model}>
+            <button key={r.provider + r.model} className={`mp-row ${on ? "on" : ""}`} onClick={() => pin(kind, r)} title={[r.model, r.strength, r.consider ? `Consider it: ${r.consider}` : "", r.watch ? `Keep in mind: ${r.watch}` : ""].filter(Boolean).join(" — ")}>
               <span className="mp-name">{r.label} <span className="dim">· {r.provider}</span></span>
               <span className="mp-price">{kind === "video" ? listPrice(r.price_usd) : r.price_usd != null ? `$${r.price_usd.toFixed(r.price_usd < 0.1 ? 3 : 2)}` : "price after first render"}</span>
               <span className={`mp-tag ${r.verified ? "ok" : ""}`}>{r.verified ? "proven" : "untested"}</span>
@@ -215,7 +247,16 @@ function ModelPicker({ dir, route, onChanged }: { dir: string; route: RouteStatu
   };
   return (
     <>
-      <h3 className="perf-h">Models <span className="dim" style={{ textTransform: "none", letterSpacing: 0 }}>price per {""}5-second shot or still · click to use it in this project</span></h3>
+      <div className="perf-head">
+        <h3 className="perf-h">Models <span className="dim">price per 5-second shot or still · click one to use it in this project</span></h3>
+        <button className="btn ghost small" onClick={() => window.dispatchEvent(new Event("pf-open-keyframe-tools"))} title="Check hands in every keyframe, or redo keyframes on one picture model">Keyframe tools…</button>
+      </div>
+      {route.consistency?.mixed && !route.consistency.pinned && <div className="mc-advice" role="status">
+        <b>Your keyframes come from {route.consistency.image_models.length} picture models</b>
+        <span className="dim"> ({route.consistency.image_models.map((x) => `${x.label} ×${x.count}`).join(", ")})</span>
+        <p>Mixing models can make a character look different from shot to shot.</p>
+        <button className="btn small" onClick={() => window.dispatchEvent(new Event("pf-open-keyframe-tools"))}>Keep one model…</button>
+      </div>}
       <div className="mp-grid">{section("video", m.video)}{section("image", m.image)}</div>
       {err && <div className="error-text">{err}</div>}
     </>

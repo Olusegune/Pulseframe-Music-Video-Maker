@@ -6,6 +6,30 @@ You stay the director. Nothing is ever charged to your accounts without a confir
 
 ---
 
+## The golden path, in order
+
+The short way from a song to a finished film. Each step says where it is and what it costs; **free** steps cost nothing and can be repeated. The cheap, local choice is the default at every step; the expensive one is always one click away and always says what it costs.
+
+0. **Once: choose how it runs.** *Settings → AI brain*: a model on your computer (Ollama or LM Studio) is free and is used automatically when one is running; OpenAI and Gemini are paid. *Plan & budget*: **Balanced** (Kling video, about a third of Seedance's price) is the default; **Premium** is Seedance 2. *Settings → ComfyUI*: install free pictures, video and music models with one button each. *(free)* → sections 12, 29, *Free and cheap AI*, *Free models*
+1. **Song and words.** Home → *Create from song* (or *New Project*): the song, its lyrics, a script if you have one. Name who sings what in the lyrics if you like: `[Chorus: Amara + Sege]`, `(Sege, spoken) Yes, we know`. No song yet? *Make a song*: free on your computer (ACE-Step) or with ElevenLabs credits. *(free, or your ElevenLabs credits)* → section 2, *Voices*
+2. **Plan.** *Direct my video*: shots on the beat, every shot with something to do. In a chorus the Director has the people dance, and it knows who voices each line. *(a few cents of AI, or free with a local brain)* → sections 3, 25
+3. **Voices.** Open **Voices**: who sings, speaks or raps each line. *Suggest from the audio* proposes sung or spoken, and a lower or higher voice, for you to accept. Spoken lines are acted and not danced. *(free)* → *Voices*
+4. **Dance.** Open **Dance**: pick traditions, press *Design the dance for my song*. One signature move for the chorus, gentler moves in the verses, the 8-counts and each move's end pose are written into every dance shot. *Write the 8-count sheet* for rehearsal. *(free, instant)* → *Dance Studio*
+5. **Check the video.** The **Check** button (left rail) runs every free check at once: the export check, pacing, the Director's review, the dance (tempo, chorus shots with no move, takes where nobody moved), added frames with nobody assigned, voices, lip-sync windows. It lists what to fix, look at or note. *(free)* → section 8
+6. **References and keyframes.** Character pictures, then **Generate all keyframes** in the golden strip: every shot without one, the price shown first, then a contact sheet of all of them to approve, retry or lock. Frames you insert take your cast and place by default. *(a few cents each, or free with ComfyUI)* → sections 19, *Insert a frame*
+7. **Try the shot.** On the Video tab, **Fast draft** gives a quick, cheaper look. *(cents)* → section 22
+8. **Make the shot.** **Final quality** and **Render video**. Simple Mode uses Kling; **Premium · Seedance 2** is one click with a cost warning. For a shot that must end a particular way, use **Start and end frames**. *(the shot's price, shown first)* → sections 5, 22, *Which video model Simple Mode uses*
+9. **Choose the take.** *Takes*: play them (they preview on hover) and press **Use this take in the video**. *(free)* → section 5
+10. **Fix what is not right.** The quality ladder, hand fix, a different part of the take. A mouth early or late: **Measure it for me (free)** on the Video tab, then **Use** the suggested nudge. → sections 14, 16, *Keeping a singing mouth in time*
+11. **Check the film.** Open **Export**: the footage panel says how many shots show their whole take; the crowded shots have one-click suggestions. Check again with **Check**. *(free)* → section 8
+12. **Export.** Press **Export video**. The finished film is checked against the plan by eight checks, shown under it and saved as `export_report.json`. *(free)* → section 8
+
+**Not sure what to do next?** The line under the golden strip names the next free step. **Prepare my video (free)** does the free preparation in one press (voice suggestions, the dance if there is none, every check). In *Plan & budget*, each mode card shows what finishing would cost. Before any render is paid for, the free check runs and lists anything that must be fixed first. New here? On Home, *try a free sample project first* makes a small project you can play with at no cost.
+
+An AI program (Claude, ChatGPT) can look at the project and suggest changes from the **AI** button on the left rail; every change and every render waits for your Apply. → [docs/AGENTS.md](AGENTS.md)
+
+---
+
 ## 0. First launch
 
 The first time PULSEFRAME opens on a new computer it sets up its engine (the part that listens to songs, times lyrics and talks to the AI renderers). This is automatic, needs an internet connection, and happens only once: about 2 GB, or about 3 GB with an NVIDIA graphics card, which PULSEFRAME then uses to analyse songs faster. The first song you analyse also downloads the lyric-timing model once.
@@ -13,6 +37,75 @@ The first time PULSEFRAME opens on a new computer it sets up its engine (the par
 ---
 
 ![The Home screen: drop a song, or choose Create from song or New Project](img/home.png)
+
+### Dance Studio
+
+![Dance Studio: choose where the dance comes from, design it for your song, browse the moves](img/dance-studio.png)
+
+The **Dance** button on the left rail (or *Dance Studio* in the command palette) holds the Move Library: 104 dances and steps from 16 traditions around the world (Afrobeats, amapiano, neo-soul, highlife-style West African, Central and East African, hip-hop, dancehall, Latin, bhangra and other South Asian, K-pop, jazz, swing and funk, house, Middle Eastern). Each move gives its tempo, its energy, what the body does and the poses it starts and ends in.
+
+1. **Where should the dance come from?** Choose one or more traditions, or none for everything that fits the song's tempo. Optionally press **Make signature** on a move to choose the chorus move yourself.
+2. **Design the dance for my song.** It is free and instant and calls no AI. It plans every shot from the song's tempo, sections and energy: one signature move in every chorus, gentler moves in verses, a phrase of moves in a long shot, the group's shape and whether they move in unison, mirrored or as a canon. **Try different moves** gives another version. The plan goes into every dance shot's prompt.
+3. **Pose to pose** (on by default) also sets each move's last pose as the shot's end picture, unless the shot already has one. Open the shot's Start and End frames to see and edit it.
+
+Add your own moves, or correct a built-in one, with **Add a move**. Moves from ceremonies are shown for reference only (tick *Show ceremonial moves*) and are never used in a design. The built-in descriptions are written from general knowledge and have not been reviewed by dancers of each tradition: correct anything you know better.
+
+Once a dance is designed, **Write the 8-count sheet** saves it as `dance_sheet.md` in the project folder, for rehearsal or for dancers. Each move can carry reference clips (**Details**, then **Attach a reference clip**): they are copied into the project and listed in the sheet. **Check my video** also looks at the dance (a changed tempo, chorus shots with no move, very short dance shots). In **Make a song**, *Start from a genre* fills in the style words for twelve genres.
+
+### Voices: who sings or speaks each line
+
+![Voices: each lyric line with who voices it, how, and what the audio suggests](img/voices.png)
+
+The **Voices** button on the left rail (or *Voices* in the command palette) says who sings, speaks or raps each lyric line. Press the names of the people who voice a line and choose *sung*, *spoken*, *rapped*, *ad-lib* or *together*. Lines with no one named are taken to be the lead's, as before. **Suggest from the audio** listens to the singing voice and suggests sung or spoken for each line; **Fill in the confident suggestions** accepts only the sure ones, and nothing is kept until you press **Save**. You can also write it in your lyrics before the song is listened to: `[Chorus: Amara + Sege]`, `[Bridge: spoken]`, `(Sege, spoken) Yes, we know`.
+
+It decides whose mouth moves in a shot, what the Director shows for the line, and that speech is acted and not danced.
+
+### Insert a shot anywhere: cards, pictures, clips
+
+**+ Shot** on the timeline (or *Insert a frame* in the media menu) adds a new shot. Choose **At a moment** to put it anywhere in the song, even inside a shot (the shot is split there and put back together if you remove the frame), or **Next to a shot**. Choose what it shows: something generated, a colour card, a **Text card** (your words over a colour, gradient or picture, for example a card that reads *People get therapy.*), your picture or your clip. Everything but a generated shot is free. It is an ordinary shot afterwards.
+
+### Insert a frame: who and where
+
+When you insert a generated frame, **Who and where** decides who the video model is shown. The default is the same people, place and references as the neighbouring shot, so the cast looks like your cast. Choose *Choose the people* for someone else, or *Nobody* for a place or an object. Frames added with nobody show up in **Check my video**, and the **Frames you added** list has a button to give them their neighbour's people.
+
+### Which video model Simple Mode uses
+
+Simple Mode renders with **Kling**, which is close to Seedance 2 at about a third of the price per shot. On the Video tab, **Premium · Seedance 2** switches the shot (and the rest of this project) to Seedance 2, with a warning that it costs about three times as much. The price of a shot is shown before anything is sent. The setup wizard's *Balanced* is the same Kling choice; *Premium* is Seedance 2.
+
+### Keeping a singing mouth in time
+
+A singing shot always shows the start of its take, because the recorded voice starts there. If a mouth is still a little early or late, use **Mouth too early or too late?** on the Video tab to move it by tenths of a second when you export. **Check my video** lists singing shots whose chosen window puts the mouth out of time.
+
+Who is taken to sing: in a quiet story scene (see **Direction**) the song is heard as a voice-over and no mouth is synced unless the shot says someone sings ("sings", "at the microphone", "lip-syncs"). A band or a crowd is never the singer when the lead is elsewhere. When a sung shot is likely not to sync, the Video tab says why under **Why the mouth may not sync** (a small face in a wide frame, too many reference pictures, a buried instruction). The best setup is a close or medium close-up of the singer alone with only their pictures as references. Under **Does this person sing this on screen?** you can always say yes or no for a shot, or choose **Silent: no singing or talking** for a shot where nobody sings or speaks (no mouth is synced, no spoken line is sent, and the prompt asks for resting mouths). When **Measure it for me (free)** cannot read the take, **Look at the mouth with the AI brain** sends about a dozen frames to your AI brain (free with a local one) and suggests the nudge.
+
+### Free and cheap AI
+
+**AI brain** (Settings): PULSEFRAME uses a model running on your computer (Ollama or LM Studio) for planning, directing and reviews when one is running, and tells you so. OpenAI and Google Gemini are choices too; they are paid per use and much more expensive than a local model, and the screen says so. **Plan & budget, New and cheap models** lists the cheapest and newest video models (the latest Wan, LTX and others) with prices, plus the free models installed in your ComfyUI, and **Use for this project** switches to one.
+
+### Free models: pictures, video and music
+
+In **Settings, ComfyUI**, press **Find ComfyUI**, then install what you want with the button on each ready-made workflow: SDXL for pictures, Wan 2.2 5B or LTX-Video for video, and ACE-Step for music. They are free and run on your graphics card; each shows its size. In **Make a song**, *Free on this computer (ACE-Step)* then makes the song with no credits. On a singing shot's **Video** tab, **Measure it for me (free)** suggests the lip-sync nudge, and in **Voices**, *Suggest from the audio* can tell a lower voice from a higher one.
+
+### Scene direction, art style, instruments, model plans
+
+Four free panels on the left rail shape the film before anything is spent.
+
+- **Direction:** how each scene is played (naturalistic, restrained, expressive, symbolic dance, full choreography), read from your screenplay, lyrics and music, with the reasons. Your choice always wins. A quiet scene stays quiet whatever the music does.
+- **Art style:** the look of the whole video, a Style Bible (proportions, palette, lighting, materials, animation rules), a different look for one scene, and what changing the look leaves behind. Reference pictures give identity only in a drawn, modelled or crafted look.
+- **Instruments:** which instruments the song plays and when. Shots where one plays and the shot does not show it get a recommendation you can accept one by one or all at once.
+- **Model plans:** Economy, Balanced and Premium for the whole film, shot by shot, with what each costs and why. Nothing is rendered or spent.
+
+In Director Mode, **The exact prompt** under the keyframe and the video shows every word the model is given and lets you rewrite it. Your version is used exactly as written until you go back to PULSEFRAME's.
+
+### Check my video
+
+![Check my video: what to fix, what to look at, and notes, each with its shots and the button that deals with it](img/checkup.png)
+
+The **Check** button on the left rail (or *Check my video* in the command palette) runs every free check in one go: the Export check, pacing, the Director's review and the Supervisor. It lists what to do, worst first. Each item names its shots (click one to go to it) and has a button to the place that deals with it (Export, the Supervisor, the Director's review, the Render queue). It sends nothing, charges nothing and changes nothing, and takes about a second.
+
+### When renders finish and what a shot cost
+
+Leave PULSEFRAME while renders run: when they settle you hear two soft notes, the taskbar icon flashes and the title says what happened (switch it off with *Tell me when they finish* in the Render queue). Each shot card on the timeline shows what it has cost so far, in dollars or Kie.ai credits (**≈** marks an estimate, for providers that report no price afterwards); hover for what was bought and the project's total.
 
 ## 1. Connect your accounts (once)
 
@@ -73,13 +166,15 @@ Good to know:
 
 ## 3. Decide what the video is
 
-**If you added a script**, your scenes and shots are already on the timeline, placed on the song.
+**If you added a script**, your scenes and shots are already on the timeline, placed on the song. PULSEFRAME reads scripts the way they are usually written: scene headings (`INT.`, `EXT.`, `INT./EXT.` or `SCENE 1`), numbered shots in any common form (`SHOT 1:`, `SHOT 01 —`, `Shot 7.`, `SHOT #3`, `SHOT 2A`), camera notes (`CAMERA — WIDE SHOT`) and plain action paragraphs, with Markdown marks ignored. Lines inside a shot such as `CAMERA:`, `FRAMING:`, `PERFORMANCE:`, `EXPRESSION:`, `LIGHTING:` and `LYRIC:` belong to that shot and never start a scene. A title, logline, notes on the music and the cast before the first scene are kept as information. A time range beside a scene (`00:12–00:36`) says when it happens; without one, scenes share the song in proportion to their shots. In **Add a script** a preview shows how many scenes and shots were found, how many were numbered and how they will sit on the song, before you confirm; if nothing can be read it says exactly why and shows a layout that works.
 
 **If you didn't**, the Studio asks *"How should this song look?"*:
 
 1. Optionally type a note (e.g. *"set in Lagos, no dancing, hopeful ending"*).
 2. Click **Show me three directions**. You get three different concepts (performance-led, performance + story, story-led) with premise, mood, performance, camera, world, movement, palette and a suggested look.
 3. Pick one and click **Direct "…"**. PULSEFRAME writes the treatment and plans every shot on the beat.
+
+![Three directions, each shown by its palette](img/directions.png)
 
 Then press **Direct My Video** (top right). The Director Engine gives every shot full direction: purpose, emotion and intensity, acting, expression, blocking, lens and camera move, lighting, wardrobe and continuity, while keeping your story beats.
 
@@ -242,7 +337,64 @@ Click **Review** on the left rail to see *"N shots may need attention"*. For eac
 
 ## 8. Export
 
-Click **Export** on the left rail (`Ctrl+E`). Choose **YouTube 16:9**, **TikTok / Reels 9:16**, **Square 1:1** or **Cinema 2.39:1**. Each take is trimmed to its shot and placed on its exact frame; your song is the soundtrack. Shots not rendered yet appear as storyboard cards, so you can export a draft any time (the file name says *(draft)*). **Show in folder** opens the result.
+Click **Export** on the left rail (`Ctrl+E`). Choose a format: **YouTube 16:9** (or **4K**), **TikTok / Reels 9:16**, **Square 1:1**, **Feed portrait 4:5**, **Classic 4:3**, **Cinema flat 1.85:1**, **Cinema 2.39:1** (or **4K**), **Ultra-wide 21:9**, or **Custom size** (width x height). The format that matches your project's shape is marked *project*. Each shot shows its take from the part you chose (see below), placed on its exact frame; your song is the soundtrack. Shots not rendered yet appear as storyboard cards, so you can export a draft any time (the file name says *(draft)*). **Show in folder** opens the result.
+
+### Which part of a take a shot shows
+
+A video model makes a clip of a fixed length (often 4 seconds or more), and a shot in your film may last only 1.5 or 2 seconds. The film can only show the shot's length, so something has to decide *which part of the clip* that is. By default each shot shows its take **from the start**; whatever comes after is left out.
+
+Before you export, the sheet tells you how much of the footage you generated will not appear (for example "132 s of footage you generated won't appear"). **Choose which part to use** lists the shots that leave footage out, most first. For each: **From the start**, **To the end**, **From…** (a second you type) or **Fit by speed** (the whole take, played faster or slower, to fill the shot). The bar shows the part that is used. Bulk buttons: **Use the end of each take**, **Fit gentle ones by speed** (only shots that need at most 1.25x), and **Back to the start of every take**. The player shows the same part the film will use. A choice is one step you can undo, never changes the take, and a locked shot keeps its choice. A shot whose own sound is switched on keeps its sound in step with the picture; a sped-up shot's own sound is left out so voices are not changed in pitch.
+
+When planning renders, the price sheet says when the model's shortest clip is longer than your shots ("about 60% of the footage you pay for cannot appear"), so you can choose a model with shorter clips or fewer, longer shots before you pay.
+
+### The Export check
+
+Before it exports, PULSEFRAME checks the project (free, a few seconds): the song and every take are there and readable, how much footage each shot leaves out or holds, and takes nobody approved. Problems that would make a wrong film (no song, an unreadable take) stop the export; tick **Export anyway** to go on. After the film is made, the check looks at the finished file: the right number of pictures for the song, sound as long as the picture, black or frozen stretches you did not plan, and that every shot shows the part of its take that was planned (it compares small copies of the film's pictures with the take's own). The result appears under the film, and a report is saved next to it (`<film name>.report.json`).
+
+![Export: how many shots show their whole take, the part each one uses, and one suggestion for the crowded shots](img/export-complete-shots.png)
+
+After the check the Export sheet shows the **export validator**: eight checks (length against the song, frames per shot, footage left out and whether anyone decided it, the right picture, unplanned black, frozen picture, missing media, and sound starting with the song). One sentence says how it went; **Show the checks** lists each. The full report is saved as `export_report.json` beside the film. See [docs/EXPORT_VALIDATION.md](EXPORT_VALIDATION.md).
+
+![After an export: one sentence, and the eight checks behind Show the checks](img/export-validator.png)
+
+**Which part shows when you have not chosen.** A shot whose last beat resolves (someone leaves, vanishes, dissolves, embraces) shows the end of its take; every other shot shows the start. Your own choice always wins, and `"take_default": "start"` in `project.json` keeps the start for the whole project.
+
+**Getting complete shots.** The footage panel says how many shots show all of their take and how many show one part of a longer clip (for most of those the rest is spare). For a shot that holds more than its time can carry, **Use the suggestion for all N** keeps what each shot builds to, shows that part of the take you have, and asks for it alone in the next take. For a whole clip in a short shot, choose **Fit by speed** (best when it needs at most 1.25x), or give the shot more time.
+
+### Agent suggestions and the AI button
+
+The **AI** button on the left rail (the sparkle, under Supervisor; it needs a shot plan first) opens **Agent suggestions**: what an AI program has proposed for this project. Nothing changes until you press **Apply**, and a request to **render** shows its price first (**Show the price**, then **Render (about $…)**) and is the only way an agent can start a render. Open **Connect an AI program** in the same sheet for ready-made settings for Claude Desktop and Claude Code, and for web programs such as ChatGPT (a server that answers only on this computer; see [docs/AGENTS.md](AGENTS.md)).
+
+![Agent suggestions: a change to apply, a render waiting for its price, and how to connect Claude or ChatGPT](img/agents.png)
+
+An AI agent (anything that speaks the Model Context Protocol, or a script) can work on a project through `python -m pulseframe_analysis.agentapi serve <project folder>`. It sees one project, can read it, and can only **suggest** changes: they wait under **Agent suggestions** (command palette) until you press **Apply**, which is one step you can undo. It cannot spend money or delete anything. See [docs/AGENTS.md](AGENTS.md).
+
+### When a shot holds more than its time can carry
+
+A video model spreads everything in the prompt over its whole clip, and the film keeps only the shot's own length. A shot that lists three things in 2.5 seconds gets them paced across 4, and the last lands after the film has cut away (a hug and a child dissolving into light, in one short shot, is the usual case). To prevent that:
+
+- Every video prompt whose clip is longer than its shot now says that only the first N seconds are used and everything must be finished inside them.
+- The Director is told a shot needs about 1.5 seconds for each thing that happens in it and about 2 seconds for a change such as someone vanishing, and to give a payoff its own shot.
+- **Export** lists the shots that hold more than their time can carry. Each beat has an **Only: …** button (the suggested one is highlighted: a transformation if there is one, else the last beat). Pressing it saves your own words for that shot's next take, asking for that one action only. It is one step you can undo (`Ctrl+Shift+U`, undo the last change to a shot), renders nothing and charges nothing; render the shot again to see it.
+- If the one thing is not enough, give the shot more time or split it in the shot list.
+
+The timeline's shot cards carry a thin **take bar**: the bright part is the part of the take the film shows; amber is what is left out, red means the take is shorter than the shot and its last picture is held. Hover for the numbers.
+
+### Director's review
+
+Command palette (`Ctrl+K`) → **Director's review**. A free, offline look at the whole cut: cuts that miss the beat; a hard cut where the music's energy jumps (it suggests a flash of white for a lift, a dissolve for a drop); the high point (the last chorus of equal-strength sections) cut no faster than the rest; four or more shots in a row at the same framing; shots that hold more than their time can carry; a payoff in the cut-away part of a take (it suggests showing the end of the take); the footage the film leaves out; and the continuity rules. A finding that has a fix shows **Suggest: …**; **Suggest all** files every fix as a suggestion in **Agent suggestions**, where you apply or reject each one. Nothing is rendered, charged or changed until you apply one.
+
+### Versions and A/B cuts
+
+Command palette → **Versions and A/B cuts**. **Save this cut** keeps your choices under a name: which take each shot uses, its take window and transition, your own prompts, keyframes, layers, colour and sound choices, captions, and the shot plan. **Go back to this** puts them back, after first keeping the choices you had as "Before restoring …", so going back is itself undoable. **What is different** lists the changes between two cuts shot by shot. **Make both films** makes a short film of the same stretch (you choose where it starts and how long) for each of two cuts and plays them side by side on one clock. Nothing here copies, changes or removes a take or a picture: a version holds settings only. While the two films are made (it takes a minute) please do not change the project; your choices are put back exactly afterwards, even if the program is stopped halfway (the next time you open Versions it finishes putting them back). Up to 40 versions are kept; automatic ones are the first to go.
+
+### Sound and words
+
+Command palette → **Sound and words**. The song's waveform with its beats (the stronger lines are downbeats) and sections, the sung or spoken lines, which shots bring sound of their own (green: yes, grey: none, outlined: not measured yet; open a shot's Sound to measure it), and your text and picture layers, all on one clock. Click to go to that moment.
+
+### Cast board
+
+Command palette → **Cast board**. One row per person, one column per scene: the clothes the shots' wardrobe notes name for them. **Drift** (amber) means two shots of one scene dress the same person very differently, which the model will draw as two outfits; **change** (blue) means different from the last scene they were in (fine if it is a costume change). It reads words only, so it can miss what the words do not say.
 
 ### Lyric captions
 
@@ -412,6 +564,8 @@ The Supervisor collects everything that needs your attention: review findings, l
 
 ## 17. Focus mode and the scrub bar
 
+The player follows the playhead: pressing play, moving the scrub bar or **dragging on the timeline's waveform** always shows the shot under it, even if you had clicked another shot to work on it. Clicking a shot while paused shows that shot.
+
 Press `F` for **Focus mode**: every panel hides and the preview goes full screen. `Esc` returns. Drag the **scrub bar** under the preview to move through the video frame by frame.
 
 ---
@@ -446,7 +600,13 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 2. **Keyframes**: make 1–3 stills per shot (the price is shown first). Click the still you want; it becomes the first frame of that shot's video. **Re-roll** one shot with a note such as *closer, warmer light*, or reject a still with **×** (nothing is deleted; **↺** brings it back).
 3. **Video**: renders only the shots with a chosen keyframe, after one price confirmation.
 
+![Select & review: choose the shots to work on](img/selectreview.png)
+
 To compare takes, open a shot and click **Compare side by side** under Versions, then **Use this one** on the take that should be in the video. Earlier takes are always kept.
+
+![Two takes side by side on one clock, with what differs](img/comparetakes.png)
+
+The two takes play on **one clock**: **Play** and **Pause** work for both, the slider scrubs both, **◂ Frame** and **Frame ▸** step both by one frame, **Speed** (¼×, ½×, 1×, 2×) slows or speeds both, and **Loop** starts them over together. If one take is shorter it holds its last frame until the longer one ends. **⇄ Swap** switches the sides, and *Sound off / Sound on* under a take lets you hear that take's own sound (one side at a time). Under the pictures, a small table shows what differs: the model, the length and the price (and which cost less, when both are in the same unit).
 
 ### Pictures used in a shot
 
@@ -463,6 +623,18 @@ PULSEFRAME snapshots each project's decisions (plan, keyframe choices, approvals
 ---
 
 ## 22. Start and end frames
+
+**Start picture → End picture → The move** (since 1.39). Open a shot's **Start → End** tab and follow the three steps on it:
+
+1. **Start picture.** The shot's keyframe, or your own image.
+2. **End picture: "What is different at the end?"** Choose **My own end frame**. The box holds a suggestion from the shot's own beats (for a vanishing, *"Young Sege is gone from the picture… Amara and Sege stay exactly as they were"*). Edit it, or tap another suggestion. Keep it short: only what changes. Then **Make 2 end pictures from the start picture**: PULSEFRAME redraws the start picture with that change, so the people, clothes, place and light stay the same, and anyone you say is gone is taken out. Click the one you want. (A box as long as the whole shot gets a warning: it would draw the whole action again.)
+3. **The move between the two pictures.** Once there is an end picture, a **Suggested move** appears, written from the shot's beats (*"…The light fades and Young Sege is gone, leaving Amara and Sege calm in the same place."*). **Use it, and let me edit**, or write your own, or use **Write it for me** under *I'll write it*. The model gets the start picture, the end picture and this prompt, and animates between them. **Render start → end** shows the price first.
+
+![Start picture, end picture, and the move between them](img/end-frame-flow.png)
+
+**In the Video tab (1.40).** The same two ends sit side by side under the model settings: your keyframe on the left, the end picture on the right, each with **Upload my own…** and its own words. The end picture's box begins as a **copy of the shot's prompt**: change it to say what is different (for example, take the child out), or tap a suggestion. Press **Create 2 end pictures from the start frame**: the panel shows the price with **Draw them** / **Cancel**, then *Drawing your end pictures…* until the two pictures arrive (about a minute). Click **Use this one** under the better picture, then press **Render video**. *Start again from the shot's prompt* puts the copy back. The three steps at the top (Start picture, End picture, Render) show where you are. A video made between two pictures takes longer than an ordinary one (about 3 to 10 minutes here, depending on the model; the Mini models are the quickest). **Fast draft.** In the Video tab's Settings, switch from **Final quality** to **Fast draft** to look at a shot sooner and for less: the smallest picture size, and on Kie.ai Seedance 2 becomes Seedance 2 Mini (about 2 to 3 minutes here against 4 to 8). The confirmation shows the draft's price; switch back to Final quality for the version you keep. While it renders, the Video tab shows how long it has been going and how long this model usually takes for this kind of render, and whether it is waiting in the provider's queue; you can leave the screen and the finished take appears in Takes.
+
+![Start and end frames side by side, with the end prompt copied from the shot's prompt](img/frames-duo.png)
 
 Open a shot and use **Start & end frames** (also in Select & review). The **start** is the shot's keyframe, or the last frame of the previous shot's take. The **end** can be none, the shot's own end frame (describe how it ends and make end stills, or use your own image), or **Flow into** the next shot: it lands exactly on the next shot's start so they play as one continuous move. **Flow selected shots together** in Select & review does a whole run at once.
 
@@ -682,6 +854,8 @@ What the performers do in a shot reaches the video model as words in its prompt.
 - **Always**: the shot gets the full direction whatever its text says.
 - **Never**: the shot gets none.
 
+**In a chorus, bridge or break, people dance (1.42, 1.43).** These are the performed parts of a song, so such a shot is given the choreography written for it even when its own words only have the performers standing; the staging stays and the dance is added to it. People who share steps are named together, and a long note keeps its first move. The shot's **keyframe** is drawn caught mid-dance (the first move of each person), so the video starts in motion. Other sections work as above (the action wins), and *Always* or *Never* on a shot, in the Acting panel, decides it for that shot. The Director is also told this is a music video and is shown the choreography of each section, so new shot plans put the dance in `movement`. To have shots planned earlier rewritten, direct the scene again.
+
 A choreography plan designed by the Choreography Engine is not affected: it already says, shot by shot, which ones dance.
 
 **People who are not in the shot.** The Production Bible's world, *always*, palette and *never* rules are added to every shot. Naming a person in a prompt is a good way to get them drawn, so for each shot PULSEFRAME leaves out any sentence or clause that names a character who is **not** in that shot (for example "Emmanuel is clean shaven; Mercy has no glasses" is dropped from a close-up of Beatrice, and "Mercy left, Patience center, Blessing right" too). Rules that name nobody (the set, the light, the style) always stay, and so does anything about a person who is in the shot. A name is recognised when it is a capitalised word that belongs to one character only, so a family name that everyone shares, or a word like "Auntie", names nobody in particular. Two things are left as they are on purpose:
@@ -787,15 +961,19 @@ Press **Test the planning model** or **Test the vision model** to prove a model 
 
 **ComfyUI without the worry.** After *Find ComfyUI*, **Check health** shows your card, how much of it is free, what is rendering, and what each ready-made workflow still needs, and **Make a test picture** renders one small keyframe on your own computer. If ComfyUI reports a problem during a real render the message now says what to do (smaller pictures, download the model file, update ComfyUI) instead of showing the raw text.
 
-![The render queue](img/queue.png)
+![The render queue, with one bar for the whole batch](img/queue.png)
+
+The bar at the top shows how much of the whole batch has finished, and each waiting render says how long it has waited. If renders have been waiting for two minutes and nothing has been sent, the queue says so and offers **Start rendering**: they are only waiting, none has been sent and nothing has been billed. (This happens when the part of PULSEFRAME that sends renders has stopped, for example when the app was updated or closed while it worked.) Since 1.39 a running renderer also picks up renders you queue while it works, never sends one you cancelled, and a stuck one is replaced after two minutes.
+
+![The queue when nothing has started](img/queue-stalled.png)
 
 **Seeing renders happen.** While anything is rendering, a chip in the top bar shows how many are rendering and waiting. Press it to open the **Render queue**: every render with its shot, kind, model, a progress bar, the time so far and about how long is left (worked out from this project's earlier takes with the same model, so the first render of a model has no estimate), the cost in flight, and, for a failure, the reason. Press **Try again** or **Dismiss** on a failed one, or **Cancel** on one that has not been sent yet (nothing is billed for it). Closing the queue does not stop anything.
 
-![Review with renders still coming in](img/reviewbanner.png)
+![Review: new versions ready, one issue shown first, the rest behind “more details”](img/review.png)
 
 **Review while renders come in.** A banner at the top of Review says how many shots are still rendering and about how long is left; takes appear in Review, already checked, as they finish. A shot you pressed Fix on shows *Fixing: re-rendering* until the new take is ready; then a **New versions ready** tab appears (see below). When a run settles you get a message ("Renders finished: 4 ready, 1 failed") with buttons to open Review or the queue.
 
-![New versions ready in Review: swap them in](img/reviewbanner.png)
+![Review: swap the new versions in, one at a time or all at once](img/review.png)
 
 **Swapping in fixed shots.** Press **Fix** (or **Fix all**) and wait in Review if you like. Fix keeps the flagged take in your video, so nothing changes under you. When a re-render finishes, and its automatic check and any lip-sync pass are done, the **New versions ready** tab shows the old take and the new one side by side with what the check found. **Use new version** puts it in the video; **Keep the old one** leaves things as they were. The green banner on top does them all at once (**Use all N new versions**), or only the ones the check liked (**Only the N that look good**). Swapping deletes nothing: the old take is still in the shot's takes if you want it back.
 
@@ -821,7 +999,7 @@ For a shot where one thing becomes another (young Sege turning into old Sege), e
 
 **Start and end frames on Kie.ai.** Seedance 2.0 (and Fast, Mini, 2.5) and Kling 3.0 take a start picture and an end picture; the Start → End tab sends both. For Seedance the model's reference pictures are left out of that request (Kie refuses them beside a first frame), so the two frames carry the continuity. These are built from Kie's published descriptions and shown as *not yet proven with a real render*: try one shot and look at where it lands. See `docs/END_FRAMES.md` for every model.
 
-![Compose: Motion](img/compose.png)
+![Compose: Start → End. The two ends, how the shot ends, and what will be sent](img/compose.png)
 
 **Compose: start and end, references, or motion.** Open a shot and press `E`, or its **Compose** tab. A switch at the top chooses how the shot is made, and each way shows only the models that can do it:
 
@@ -845,13 +1023,86 @@ Your words replace what the shot does (its beats and its timed acting, which wou
 
 ![The motion library](img/motionlibrary.png)
 
-**Your motion library.** A motion you will want again (a rehearsal clip, a walk cycle, a dance move) is kept once and used on any shot of any project. In Compose → **Motion**, open **My motion library**: each saved motion shows a picture, its name and its length. **Use for this shot** copies it into the shot. **Add a video to the library…** saves a new one (MP4 or MOV, 3 to 30 seconds, checked first); after you choose a motion for a shot, **Save this shot's motion to the library** keeps it. Click a name to rename it. **Remove** takes a motion out of the library; shots that already use it keep their own copy. The same video saved twice is kept once. The library lives on this computer, in `.pulseframe/motion` in your user folder.
+**Your motion library.** A motion you will want again (a rehearsal clip, a walk cycle, a dance move) is kept once and used on any shot of any project. In Compose → **Motion**, open **My motion library**: each saved motion shows a picture, its name and its length. **Use for this shot** copies it into the shot. **Add a video to the library…** saves a new one (MP4 or MOV, 3 to 30 seconds, checked first); after you choose a motion for a shot, **Save this shot's motion to the library** keeps it. Click a name to rename it. **Remove** takes a motion out of the library; shots that already use it keep their own copy. The same video saved twice is kept once. The library lives on this computer, in `.pulseframe/motion` in your user folder. **Tags and search:** click *Add tags* under a motion (words separated by commas, up to 8) and use the search box or the tag buttons above the list to find one; hover over a motion's picture, or tab to it, and it plays. **Moving the library:** *Export the library…* saves every motion, with its name and tags, in one `.zip`; on another computer, *Import a library…* adds them. A motion you already have is skipped, and any file in the zip that is not a real MP4 or MOV motion video is refused.
 
 **Seamless shots on Seedance.** When one shot flows into the next (*Flow into S01-05*, or the next shot set to *Continue from the previous shot's last frame*), PULSEFRAME asks Kie's Seedance models to hand back their real last frame, keeps it with the take, and starts the next shot on exactly that picture. Nothing to switch on: it happens when the shot after this one needs it. If the provider doesn't send a frame, the last frame is read from the video, as before. This is built from Kie's published description and has not yet been proven with a real render on your account.
 
 ![The timeline put away](img/notimeline.png)
 
 **Hide the timeline.** When you want the whole window for the video, press the timeline button next to the inspector's in the top bar, or `Ctrl+J`. The timeline goes away and a thin bar at the bottom (*Show the timeline*, with the playhead time) brings it back. PULSEFRAME remembers your choice. Playing, pausing, full screen and the inspector all keep working while it is hidden.
+
+**Timeline for each project.** The timeline's zoom, its height and the *Compact* setting (the button next to the zoom, or `Ctrl+Shift+J`: just the song map and the shot cards) are remembered for each project, so a long film and a short one each open the way you left them. To jump between the shots that need a look (the ones the top of the timeline counts as "may need attention"), press `.` for the next and `,` for the previous.
+
+**Proving a video model.** In Compose → Start → End, once a shot with a start and an end picture has a finished take, **Check where the take landed** measures how close the take's last frame is to your end picture compared with your start picture. It is free and sends nothing anywhere. If it landed and the model is not yet proven, **Mark this model as proven** removes the "not yet proven" warning for that model on this computer. The check is made again when you mark, and a take that missed cannot be marked. *Proven models* lists the built-in ones and yours; **Forget** takes one of yours off.
+
+**Undo for shot changes.** Approving a take or keyframes, choosing a keyframe, changing a shot's start or end frame, its motion or its take prompt, and locking or unlocking a shot can all be undone. After one of these, a note at the bottom says what changed and offers **Undo**; `Ctrl+Shift+U` undoes the latest change (again to go further back), `Ctrl+Shift+Y` redoes it, and the command palette shows the next one by name (*Undo: Approve take · S01-04*). Only settings are put back: no picture, video or take is ever deleted, so undoing never loses work. Making a new change ends the redo trail. In the motion library, **Remove** is undone from the note under the list (the last 20 removed motions are kept until then). The layers panel keeps its own `Ctrl+Z`.
+
+**Choose your picture model and your video model.** In the wizard's last step, under *How it renders*, open **Choose your picture model and video model** (optional). Each model shows its price, whether a real render has proved it here, whether a picture model can see your character pictures, a sentence on what it is good for, when to consider it and what to keep in mind. Choosing one fixes it for the whole project; **Let PULSEFRAME choose** follows the cost setting above. Use **one picture model for the whole project**: two models draw people, light and colour differently, so mixing them across keyframes can make a character look different from shot to shot. If your keyframes already come from more than one picture model, Plan & budget says so and suggests pinning one. The same list is in Plan & budget → Models, where hovering a model shows its blurb.
+
+![Choosing the picture model: price, whether it is proved, whether it sees your characters, and what it is good for](img/modelchoice.png)
+
+![Plan & budget: the cost setting, the models, the budget](img/planbudget.png)
+
+**Hands, fingers and other anatomy.** Models get hands wrong more often than anything else, and no setting removes it. PULSEFRAME works on it in three ways. *Prevent:* when people are in a shot, the prompt asks for correct anatomy, and more strongly when hands hold, touch or do something (holding hands, a hug, playing an instrument, a close-up); models that take a negative prompt are told to avoid extra, missing and fused fingers. *Flag:* the keyframe check and the take review (both need an AI brain with vision, a few cents) look at hands and limbs on purpose, counting fingers and looking at places where hands hold each other, and report them as **Hands and body**. A keyframe with clearly wrong hands fails; one with soft but plausible hands passes with **Passed · look at the hands and body** and says what to look at. *Fix:* a keyframe that fails is re-made once, automatically, with a correction that asks for five distinct fingers and one hand clearly in front of the other, before any video is paid for; a take flagged in Review carries the same correction into **Fix**. Without a vision key, nothing is checked for you: look closely at hands in the keyframe before approving it, and if a model keeps drawing hands badly, try another picture model (some do better on hands than others; try one shot first). Choosing **Use only my words** leaves the anatomy line out of that shot's prompt.
+
+**Retry a failed render on a cheaper model.** When a render fails (the model was retired, refused a setting, needed an input PULSEFRAME can't supply, or the provider had an error or timed out), the Render queue shows **Try a cheaper model…** on it. It lists up to three models that PULSEFRAME has proved with a real render, on services you have a key for, that cost less, with the price of each; **Use this** asks first and then queues the shot again. The failed render stays in the list, marked as retried. It is never offered for a content-filter refusal (reword the shot instead), for key or credit problems, or for a render that may already be running or billed. A shot that lands on an end frame only goes to models that take one. For pictures it says that mixing picture models can change how people look, and never skips a model that cannot see your character pictures. In Plan & budget, **Retry failed videos on a cheaper model automatically** (off by default) does this by itself, once per shot, only for videos that fail during the render you are running, only to a model that costs less, and only inside the project's budget; pictures always keep their model.
+
+![A failed render in the Render queue with cheaper models offered](img/queue-retry.png)
+
+**Keyframe tools.** Open them from Plan & budget (*Keyframe tools…*) or from the command palette (*Check hands in all keyframes…*, *Redo keyframes on one picture model…*). Two jobs, both done before any video is paid for:
+
+![Keyframe tools: check the hands, and keep one picture model](img/keyframetools.png)
+
+- **Hands and bodies.** *Check N keyframes* looks closely at every approved keyframe of a shot with people in it, counting fingers and looking at where hands hold each other, and marks the shots on the timeline: a red ✋ on the card for hands that look wrong, an amber one for hands worth a look. It shows the price first (about two cents a picture, with your AI brain's vision model, so it needs one), only looks, and keeps each result with its picture: a new keyframe is never judged by an old result. Shots flagged this way count in "shots may need attention", so `.` and `,` jump to them. **Make new keyframes for the ones that failed** makes them again on the model that made them, with a correction asking for five distinct fingers; your own pictures and locked shots are left alone.
+- **One picture model.** If your keyframes came from different picture models, it says which and how many, lets you choose the model to bring everything to (the one that made most of them, or the one you pinned), shows the price, and makes the others again on it. The model is also chosen for the rest of the project so new keyframes match.
+
+New pictures never replace your keyframes by themselves. They wait beside the old ones, and the sheet shows *N new keyframes are ready to use* with a **Use the new keyframes** button; that is one step in the shot history, so `Ctrl+Shift+U` undoes it. The old keyframes stay in each shot's versions. Videos already made from the old keyframes are not changed: render them again if you want them to match.
+
+**Fix only the bad hand.** When one hand is wrong, redrawing the whole keyframe risks losing everything else that was right. **Fix a hand…** redraws only the part you mark. Open it from a flagged keyframe in *Keyframe tools*, or from a shot's Keyframe tab (next to *Stop using this keyframe*). Drag a box around the hand (both hands, if they hold each other), or press **Find the hands for me** (about two cents; needs the AI brain's vision model) and PULSEFRAME suggests boxes you can adjust; *Adjust with sliders* does the same from the keyboard. Choose 1 to 3 versions and press **Fix this hand**: the price is shown first. A crop of that part, with a little of its surroundings so the skin and light match, goes to a picture model that can see pictures (the one that drew the keyframe, else your chosen one, else the cheapest proven), with one instruction: redraw the hands correctly and change nothing else. The result is blended back into the keyframe through a soft edge and waits as a **new keyframe** beside the old one; *Keyframe tools* shows it as ready, and **Use the new keyframe** swaps it in (one step you can undo with `Ctrl+Shift+U`). The original keyframe is never touched. It can't promise the hand comes out right, so try two or three versions; and it only changes the box you mark, so a hand that spills out of the box is only partly fixed.
+
+![Fix a hand: mark the hand and only that part is redrawn](img/handfix.png)
+
+**A calmer look.** Review, the Render queue, Keyframe tools, Plan & budget and Select & review now share one quieter layout: more room, the same thing said once (counts live in the tabs, not in a bar and a legend and a banner as well), the most serious problem first with the rest behind *more details*, and one warm button per card. Nothing was removed: every action is still there.
+
+**Directions you can see.** The Direction library, the three directions PULSEFRAME proposes and the Look picker now show a direction by its colours instead of a paragraph of words. Each card has a band of its palette (*dusty orange*, *neon pink*, *ink black* and the rest are drawn as the colours they name), its name, where it comes from and a short summary; a small pill marks the ones that fit your song and the one in use. The tabs are the regions of the world, with *Best for this song* first. Pick a card and the panel on the right shows the full palette as swatches and the brief (camera, light, editing, movement, design); *Suits, look and acting* and *What to apply* open when you want them, and **Use this direction** stays in reach at the bottom. Each of the three directions shows its premise, a hero frame, its mood and look, and keeps the rest behind *More about this direction*.
+
+![The Look picker](img/looks.png)
+
+**Light the story, in runs.** Neighbouring shots that get exactly the same light (ten shots of *Calm, golden hour, 5600 K*, say) are one row now: the shot range, the mood and the light, with the reasoning and the exact wording one click away. Tick a row to use the plan for all of its shots, or open it to tick shots one by one.
+
+**Clean up, bigger.** The pictures are large by default, with **Small / Medium / Large** at the top (your choice is remembered). Click a picture to look at it properly: a take plays with its controls, a keyframe fills the frame; the arrow keys move through the list, and you can keep it or move it to the trash right there. The ones you keep are dimmed in the list, so what will go stands out instead of everything glowing at once.
+
+![Clean up with large pictures](img/cleanup.png)
+
+**Compose, with less on it.** The Start → End tab no longer repeats its own heading, and the six ideas for how a shot ends are behind *Need an idea?*. Taking two takes side by side now has one *Sound* control (Off, Left or Right) in the controls instead of a link under each take.
+
+**Layers on the timeline.** Text, pictures, icons and shapes over the film are bars in the **Layers** row above the shots. Move the playhead to where one should appear, then add it: press **+ Layer** (or **Y**), right-click the Layers row at the spot you want, or drop a picture file onto the row. It shows for four seconds from there. Drag the middle of a bar to move it in time and its ends to trim it; drag it **up or down** to bring it in front of, or send it behind, the layers it overlaps (the top lane is the front). With a bar selected, **Up** and **Down** do the same from the keyboard. In the Layers panel, *When it shows* has Start and End boxes and "at the playhead" buttons, and **Show it on the timeline** jumps to a layer you just added.
+
+![Layers: bars on the timeline, front layer on top](img/layerlanes.png)
+
+![The Layers panel: add, order, and set when each shows](img/layers.png)
+
+**Colour match, shorter.** The list shows only the shots that stand out; **Show all** lists the rest.
+
+![Colour match](img/colourmatch.png)
+
+**Bigger shot pictures on the timeline.** The timeline starts taller and its shot cards never shrink below a readable size; drag its top edge to change it.
+
+**Supervisor and Director changes, with pictures.** Every joined shot in *Director changes* shows its picture, the beats it joined as short lines, the cautions as small chips, and the reason behind *Why*; **Split back** undoes a join. Each finding in the list shows its shot beside it.
+
+![Production Supervisor with pictures](img/supervisor.png)
+
+**Acting, simpler.** Choose how big the acting is with five cards (each with a small meter); *Different for one character or scene*, *Emotional arc* and *Signature gestures* open only when you want them.
+
+![Acting: five sizes of performance, with the finer choices folded away until needed](img/acting.png)
+
+**Shrink the timeline.** Drag the top edge of the timeline as short as you like; your height is remembered for the project, and the shot cards shrink with it. **Ctrl+Shift+J** toggles the compact timeline.
+
+**Reference library, as cards.** Characters, sets, props and styles are cards with a real picture; the scene chips sit under the name, and Edit / Remove appear when you point at a card.
+
+![Reference library: a card for each character, set, prop and style](img/library.png)
+
+**Start and end pictures, whole.** In Compose the start, end and motion pictures are shown whole at one size, not cropped to a strip. Takes you choose between are larger, and the Shot and Video tabs have more room between panels.
 
 ## Updates
 
@@ -879,6 +1130,9 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 | Action | Shortcut |
 |---|---|
 | Previous / next shot | `←` / `→` |
+| Previous / next shot that needs attention | `,` / `.` |
+| Undo the last change to a shot (approve, keyframe, end frame, motion, lock) | `Ctrl+Shift+U` |
+| Redo it | `Ctrl+Shift+Y` |
 | Approve this shot's new keyframe or take | `A` |
 | Open this shot's Compose tab (start and end, references, motion) | `E` |
 | Re-render this shot (shows the price first) | `R` |
@@ -888,6 +1142,7 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 | Action | Shortcut |
 |---|---|
 | Show or hide the timeline | `Ctrl+J` |
+| Compact or full-height timeline | `Ctrl+Shift+J` |
 | Open or close the Layers panel | `Y` |
 | Add a text layer at the playhead | `T` |
 | Hide or show the selected layer | `H` |

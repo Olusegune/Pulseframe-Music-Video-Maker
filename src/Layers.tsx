@@ -47,6 +47,22 @@ export const ANIMS: [string, string][] = [["fade", "Fade"], ["rise", "Rise"], ["
   ["zoom_in", "Zoom in and settle"], ["zoom_out", "Settle down"], ["pushin", "Slow push-in"], ["wipe", "Wipe in from the left"], ["typewriter", "Typewriter"],
   ["bounce", "Bounce in"], ["pop", "Pop in"], ["pulse", "Pulse to the beat"], ["accent", "Pulse on the strong hits"]];
 
+/** What a layer is and how to get one on the timeline, in the order a person does it. */
+function HowLayersWork({ onAddText, compact }: { onAddText?: () => void; compact?: boolean }) {
+  return (
+    <div className={`ly-guide ${compact ? "compact" : ""}`}>
+      {!compact && <h4>Put something over your film</h4>}
+      <ol>
+        <li><b>Choose when.</b> Move the playhead (the vertical line) to where it should appear.</li>
+        <li><b>Add it.</b> Press <i>+ Text</i>, <i>+ Picture</i> or <i>+ Shape or icon</i>. It shows for 4 seconds from the playhead.</li>
+        <li><b>Find it.</b> It is the coloured bar in the <i>Layers</i> row above the shots on the timeline, and it is drawn on the player.</li>
+        <li><b>Place it.</b> Drag the bar to move it, or drag its ends to make it longer or shorter. Drag the layer on the player to put it where you want it.</li>
+      </ol>
+      {onAddText && <button className="btn primary small" onClick={onAddText}>Add a title at the playhead</button>}
+    </div>
+  );
+}
+
 /**
  * Layers: everything drawn over the film (text, pictures, signs, colour backdrops) as a stack, top layer first. Show or hide a layer, change its order,
  * duplicate or remove it, and edit it here; the selected layer shows on the player where you can drag it into place. Drawn at export, so it is free.
@@ -63,6 +79,7 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [tplNaming, setTplNaming] = useState(false);
   const [hist, setHist] = useState({ can_undo: false, can_redo: false });
+  const [note, setNote] = useState<{ text: string; at: number } | null>(null);        // what just happened and where to find it, until the next change
   const loadHist = useCallback(() => api.overlays<{ can_undo: boolean; can_redo: boolean }>(dir, "history").then((h) => setHist(h ?? { can_undo: false, can_redo: false })).catch(() => {}), [dir]);
   const load = useCallback(() => api.overlays(dir, "list").then((r) => { setItems(r ?? []); loadHist(); }).catch((e) => setErr(errorText(e))), [dir, loadHist]);
   // Undo and redo of the last change to the layers (buttons here, Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y from the Studio while this panel is open)
@@ -114,7 +131,11 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
   };
   const added = async (data: Record<string, unknown>) => {
     setErr("");
-    try { const r = await api.overlays(dir, "add", data); setItems(r); onSelect(r[r.length - 1]?.id ?? null); changed(); }
+    try {
+      const r = await api.overlays(dir, "add", data); setItems(r); onSelect(r[r.length - 1]?.id ?? null); changed();
+      const mine = r[r.length - 1], at = typeof data.start === "number" ? data.start : mine?.start ?? 0;
+      setNote({ text: `Added “${mine ? label(mine) : "layer"}” at ${clock(at)}. It is the bar in the Layers row above the shots on the timeline.`, at });
+    }
     catch (e) { setErr(errorText(e)); }
   };
   const from = () => Math.max(0, Math.floor(time * 10) / 10);
@@ -141,13 +162,17 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
         <button className="btn small ghost" onClick={() => step("undo")} disabled={!hist.can_undo} title="Undo the last change to the layers (Ctrl+Z)" aria-label="Undo">Undo</button>
         <button className="btn small ghost" onClick={() => step("redo")} disabled={!hist.can_redo} title="Redo it (Ctrl+Shift+Z)" aria-label="Redo">Redo</button>
         <button className="icon-btn" onClick={onClose} aria-label="Close layers"><I.Close size={16} /></button></div>
-      <p className="dim">Text, pictures and backdrops over the film. Pick a layer, then drag it on the player. Free: drawn when you export.</p>
+      <p className="ly-lead">Text, pictures and shapes over the film. Each one is a bar in the <b>Layers row</b> above the shots on the timeline. Free: drawn when you export.</p>
       <div className="ly-add">
-        <button className="btn small" onClick={addText}>+ Text</button>
-        <button className="btn small" onClick={addPicture}>+ Picture…</button>
-        <button className="btn small" onClick={() => setMenu((v) => !v)} aria-expanded={menu}>+ Shape or icon ▾</button>
-        <button className="btn small ghost" onClick={() => setLyrics(true)}>Lyrics as layers…</button>
-        <button className="btn small ghost" onClick={() => setCard(true)}>Intro card…</button></div>
+        <button className="btn small" onClick={addText} title="Adds a title at the playhead for 4 seconds">+ Text</button>
+        <button className="btn small" onClick={addPicture} title="Adds a picture at the playhead for 4 seconds">+ Picture…</button>
+        <button className="btn small" onClick={() => setMenu((v) => !v)} aria-expanded={menu}>+ Shape or icon ▾</button></div>
+      <details className="ly-more-add"><summary>More ways to add</summary>
+        <div className="ly-add">
+          <button className="btn small ghost" onClick={() => setLyrics(true)}>Lyrics as layers…</button>
+          <button className="btn small ghost" onClick={() => setCard(true)}>Intro card…</button></div></details>
+      {note && <div className="ly-note" role="status"><span>{note.text}</span>
+        <button className="link" onClick={() => { window.dispatchEvent(new Event("pf-show-timeline")); window.dispatchEvent(new CustomEvent("pf-seek", { detail: note.at })); }}>Show it on the timeline</button></div>}
       {menu && <div className="ly-menu" role="menu">
         <div className="ly-shapes">{SHAPES.map(([v, n]) => <button key={v} className="btn small ghost" role="menuitem" onClick={() => addShape(v)}>{n}</button>)}</div>
         <div className="ly-icons">{Object.entries(ICON_SET).map(([k, v]) => <button key={k} className="ly-icon" role="menuitem" title={v.label} onClick={() => addIcon(k)}><IconGlyph name={k} /></button>)}</div></div>}
@@ -162,7 +187,8 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
           : <button className="btn small ghost" onClick={() => setTplNaming(true)} title="Keep the ticked layers together, with their timing relative to each other">Save {picked.size} ticked as a template…</button>)}
       </div>
       {err && <p className="error-text" role="alert">{err}</p>}
-      {items && !items.length && <p className="dim">No layers yet.</p>}
+      {items && !items.length && <HowLayersWork onAddText={addText} />}
+      {items && items.length > 0 && <details className="ly-help"><summary>How layers work</summary><HowLayersWork compact /></details>}
       <ul className="ly-list">
         {list.map((o, i) => (
           <li key={o.id} className={`ly-row ${o.id === selected ? "sel" : ""} ${o.enabled ? "" : "off"}`}>
@@ -170,7 +196,7 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
               <label title={o.enabled ? "Shown in the film" : "Hidden"}><input type="checkbox" aria-label={`Show ${label(o)} in the film`} checked={o.enabled} onChange={(e) => call("update", { id: o.id, enabled: e.target.checked })} /></label>
               <label title="Tick to keep with other layers as a template"><input type="checkbox" className="ly-pick" aria-label={`Keep ${label(o)} for a template`} checked={picked.has(o.id)} onChange={() => togglePick(o.id)} /></label>
               <button className="link ly-name" onClick={() => onSelect(o.id === selected ? null : o.id)}>{label(o)}</button>
-              <span className="dim num">{o.placed ? clock(o.start!) : "not placed"}</span>
+              <span className="dim num" title={o.placed ? "When it shows in the film" : "It has no time on the song yet, so it is not on the timeline. Set a start and end below."}>{o.placed ? `${clock(o.start!)} – ${clock(o.end!)}` : "no time yet"}</span>
               <button className="icon-btn" title="Bring forward" disabled={i === 0} onClick={() => call("reorder", { id: o.id, to: "up" })}><span className="ly-arrow">▲</span></button>
               <button className="icon-btn" title="Send back" disabled={i === list.length - 1} onClick={() => call("reorder", { id: o.id, to: "down" })}><span className="ly-arrow">▼</span></button>
               <button className="icon-btn" title="Duplicate" onClick={() => call("duplicate", { id: o.id })}><I.Layers size={14} /></button>
@@ -180,6 +206,16 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
       </ul>
       {sel && <div className="ly-edit" key={sel.id}>
         <b>{label(sel)}</b>
+        <div className="ly-timing">
+          <span className="ly-timing-head">When it shows</span>
+          <div className="ly-two">
+            <label className="field"><span>Start (s)</span><input className="text-input" inputMode="decimal" defaultValue={sel.start ?? ""} key={`s${sel.start}`} onBlur={(e) => call("update", { id: sel.id, start: num(e.target.value) })} /></label>
+            <label className="field"><span>End (s)</span><input className="text-input" inputMode="decimal" defaultValue={sel.end ?? ""} key={`e${sel.end}`} onBlur={(e) => call("update", { id: sel.id, end: num(e.target.value) })} /></label></div>
+          <div className="ly-timing-btns">
+            <button className="btn small ghost" onClick={() => call("update", { id: sel.id, start: from() })} title="Make it start where the playhead is">Start at the playhead</button>
+            <button className="btn small ghost" onClick={() => call("update", { id: sel.id, end: Math.max(from(), (sel.start ?? 0) + 0.1) })} title="Make it end where the playhead is">End at the playhead</button></div>
+          <p className="dim">Or drag its bar on the timeline: the middle moves it, the ends trim it.</p>
+        </div>
         <div className="ly-style">
           <select className="text-input" value="" aria-label="Apply a saved style" onChange={(e) => useStyle(e.target.value)} disabled={!styles.length}>
             <option value="">{styles.length ? "Apply a saved style…" : "No saved styles yet"}</option>{styles.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}</select>
@@ -233,9 +269,6 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
         {sel.kind !== "fill" && !sel.cover && !sel.keys?.length && <label className="field"><span>Movement</span>
           <select className="text-input" value={sel.anim ?? "fade"} onChange={(e) => call("update", { id: sel.id, anim: e.target.value })}>
             {ANIMS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>}
-        <div className="ly-two">
-          <label className="field"><span>Start (s)</span><input className="text-input" inputMode="decimal" defaultValue={sel.start ?? ""} onBlur={(e) => call("update", { id: sel.id, start: num(e.target.value) })} /></label>
-          <label className="field"><span>End (s)</span><input className="text-input" inputMode="decimal" defaultValue={sel.end ?? ""} onBlur={(e) => call("update", { id: sel.id, end: num(e.target.value) })} /></label></div>
         {sel.kind === "text" && <div className="ly-two">
           <label className="field"><span>Size</span><Range min={0.02} max={0.3} step={0.005} value={sel.size} onCommit={(v) => call("update", { id: sel.id, size: v })} /></label>
           <label className="field"><span>Colour</span><Colour value={sel.color} onCommit={(v) => call("update", { id: sel.id, color: v })} /></label></div>}

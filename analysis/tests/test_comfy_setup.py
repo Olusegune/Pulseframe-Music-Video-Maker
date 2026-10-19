@@ -50,7 +50,7 @@ def test_setup_writes_only_ready_templates(tmp_path, monkeypatch):
     monkeypatch.setattr(CS, "_get", lambda url, timeout=2.0: R())
     res = CS.setup("http://127.0.0.1:8000")
     assert [w["model"] for w in res["workflows"]] == ["pulseframe-keyframes"]
-    assert {t["id"]: t["ready"] for t in res["templates"]} == {"pulseframe-keyframes": True, "pulseframe-video-wan22": False}
+    assert {t["id"]: t["ready"] for t in res["templates"]} == {"pulseframe-keyframes": True, "pulseframe-video-wan22": False, "pulseframe-video-ltx": False, "pulseframe-audio-acestep": False}
 
 
 def test_detect_nothing_running_and_start_is_restricted(monkeypatch):

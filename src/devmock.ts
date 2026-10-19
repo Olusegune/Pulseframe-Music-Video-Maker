@@ -31,7 +31,9 @@ export async function installMock() {
   const shots = (production.scenes as { number: number; shots: { id: string; start: number; end: number; framing?: string; description?: string; performers?: string[] }[] }[])
     .flatMap((sc) => sc.shots.map((sh) => ({ id: sh.id, scene: sc.number, start: sh.start, end: sh.end, framing: sh.framing, beat: sh.description ?? "", performers: sh.performers ?? [],
       status: "planned", locked: false, approved: null, thumb_src: null, thumb_source: "placeholder", preview: null, keyframe: null, versions: [], references: [] })));
-  const withKf = shots.map((sh) => sh.id === "S01-04" ? { ...sh, keyframe: "assets/kf.png", status: "ready", approved: "j4",
+  const clips = ["mock/c1.mp4", "mock/c2.mp4", "mock/c3.mp4"];
+  const withClips = shots.map((sh, i) => i < 9 ? { ...sh, status: "ready", preview: clips[i % 3], preview_kind: "video", versions: [{ id: "t" + i, n: 1, state: "ready", provider: "fal", model: "m", output: clips[i % 3], kind: "video", created: now, approved: true, media_kind: "video" }] } : sh);
+  const withKf = withClips.map((sh) => sh.id === "S01-04" ? { ...sh, keyframe: "assets/kf.png", status: "ready", approved: "j4",
     versions: [{ id: "j4", n: 1, state: "ready", provider: "fal", model: preview.manifest.model, output: "x.mp4", kind: "video", created: now, approved: true, media_kind: "video" }] } : sh);
   const TRANS: Record<string, [string, number | null]> = { "01-02": ["dissolve", null], "01-04": ["wipe_right", 0.8], "02-01": ["whip_left", null] };   // a few cuts that are not plain cuts, so the timeline shows handles in use
   const board = { plan: "production", shots: withKf.map((s) => { const t = Object.entries(TRANS).find(([k]) => s.id.endsWith(k)); return t ? { ...s, transition: t[1][0], transition_s: t[1][1] } : s; }), library: { items: [], assign: { project: [], scenes: {}, shots: {} } } };
@@ -146,6 +148,11 @@ export async function installMock() {
         if (a.action === "detect") return { running: [{ url: "http://127.0.0.1:8188", device: "NVIDIA GeForce RTX 3060", vram_gb: 12, version: "0.3.60" }], installs: [], configured_url: "http://127.0.0.1:8188" };
         return { url: "http://127.0.0.1:8188", templates: [], workflows: [] };
       }
+      case "custom_frame": {
+        const act = a.action;
+        if (act === "state") return { shots: shots.slice(0, 12).map((x) => ({ id: x.id, start: x.start, end: x.end, intro: false, custom: false, performers: x.performers ?? [], neighbour: "", generated: false })), min: 0.5, max: 15, keep: 1, cast: ["Sege", "Amara"] };
+        return { shot: "S01-01c1", plan: "production", start: 0, end: 3, trimmed: null, split: null, mode: "colour", keyframe: false };
+      }
       case "compose": {
         if (a.action === "models") { const c = (model: string, title: string, rec: number | null = null) => ({ provider: "kie", model, title, category: "video", sees: true, text: false, rec, fresh: false });
           return { start_end: [c("bytedance/seedance-2", "Bytedance · Seedance 2.0", 0), c("bytedance/seedance-2-fast", "Bytedance · Seedance 2.0 Fast", 1), c("kling-3.0/video", "Kling · Kling 3.0", 2), c("hailuo/02-image-to-video-standard", "Hailuo · 02 Standard")],
@@ -160,6 +167,8 @@ export async function installMock() {
         if (a.action === "prompt_recipes") return [{ id: "absorb", title: "Dissolves into light, absorbed", blurb: "One figure dissolves into a bright light that is drawn into another.", text: "Sege and Older Sege stand close, Sege held in Older Sege's arms. A soft, bright light begins to glow in Older Sege's chest and slowly grows. Sege dissolves into the light, which is drawn gently into Older Sege's chest. The glow fades until only Older Sege remains, still and calm." },
           { id: "age", title: "Ages in front of us", blurb: "The same person, older, with no cut.", text: "Sege stays in place, looking ahead. Slowly and continuously, time passes on Sege's face." }];
         if (a.action === "prompt_write") return { prompt: "Little Sege and Older Sege embrace. A bright light glows in Older Sege's chest and Little Sege dissolves into it, drawn into his heart. The light fades and Older Sege stands calm.", why: "Read as a farewell by absorption: one cause (the light), one effect (Little Sege dissolves into it).", tips: ["Make the shot at least 6 seconds so the light has time to build."], source: "ai", issues: [] };
+        if (a.action === "final_get") { const t = "Two figures embrace in a bare room. Look: stylised 3D animation. No on-screen text."; return { kind: (a.data as { kind?: string }).kind ?? "video", auto: t, edited: "", sent: t, negative: "text, subtitles, watermark", chars: t.length, limit: 2500, blocks: [], model: "Mock model", references: ["Sege (character)"] }; }
+        if (a.action === "final_set") return { kind: "video", edited: String((a.data as { text?: string }).text ?? "") };
         if (a.action === "prompt_preview") return { prompt: String((a.data as { text?: string }).text || "Two figures embrace in a bare room. Characters: Sege; Older Sege. Camera: medium. Look: stylised 3D animation. No on-screen text, no subtitles, no watermark."), chars: 160, limit: 20000, left_out: [] };
         const st = (a.data as { video_path?: string }) ?? {};
         return { shot: "S01-04", shot_seconds: 2, video: st.video_path ? "media/dance.mp4" : null, video_seconds: st.video_path ? 6 : null, image: "assets/kf.png", image_is_start: true, orientation: "video", quality: "pro", background: "video", note: "",

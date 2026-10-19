@@ -6,6 +6,10 @@ start()    launches an installed copy.
 setup()    reads what the running ComfyUI has (nodes and model files) and writes ready-made workflows for it:
              - Keyframes: text-to-image with any image checkpoint (SDXL, SD 1.5, ...)
              - Video: Wan 2.2 5B image-to-video (starts from the approved keyframe; runs on ordinary GPUs)
+             - Video: LTX-Video 2B image-to-video (fast, light on memory)
+             - Music: ACE-Step, a song from style words and lyrics, free on this computer
+           Every workflow is checked against the running ComfyUI's own node list (each node and each input must exist) before it is offered, so a ComfyUI of another version says
+           what does not fit instead of failing in the middle of a render.
            Each template says exactly which model file is missing when it can't be installed yet.
 
   python -m pulseframe_analysis.comfy_setup <detect|start|setup> --data '{...}'
@@ -16,6 +20,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -193,11 +198,99 @@ WAN_FILES = {"unet": "wan2.2_ti2v_5B_fp16.safetensors (diffusion_models)", "clip
              "vae": "wan2.2_vae.safetensors (vae)"}
 
 
+def validate_graph(graph: dict, info: dict) -> list[str]:
+    """What in a workflow this ComfyUI cannot run: a node it does not have, an input a node does not take, an input a node requires that is missing. [] when it fits. Pure."""
+    problems = []
+    for nid, node in graph.items():
+        spec = info.get(node["class_type"])
+        if spec is None:
+            problems.append(f"the node {node['class_type']} is not in this ComfyUI")
+            continue
+        inp = spec.get("input") or {}
+        if not inp:
+            continue                                   # a listing that says nothing about this node's inputs cannot be checked
+        allowed = set((inp.get("required") or {})) | set((inp.get("optional") or {}))
+        have = set(node.get("inputs") or {})
+        for k in sorted(have - allowed):
+            problems.append(f"{node['class_type']} has no input named {k}")
+        for k in sorted(set(inp.get("required") or {}) - have):
+            problems.append(f"{node['class_type']} needs the input {k}")
+    return problems
+
+
+def fit_graph(graph: dict, info: dict) -> dict:
+    """The workflow with the plain values this ComfyUI's version of a node does not take removed (a newer or older node may have gained or lost an optional setting). Links are never removed."""
+    out = json.loads(json.dumps(graph))
+    for node in out.values():
+        spec = (info.get(node["class_type"]) or {}).get("input") or {}
+        allowed = set((spec.get("required") or {})) | set((spec.get("optional") or {}))
+        if allowed:
+            node["inputs"] = {k: v for k, v in node["inputs"].items() if k in allowed or isinstance(v, list)}
+    return out
+
+
+def ltx_template(ckpt: str, clip: str) -> dict:
+    """LTX-Video 2B, image-to-video from the approved keyframe (the layout of ComfyUI's own LTX-Video example)."""
+    return {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": clip, "type": "ltxv", "device": "default"}},
+        "3": {"class_type": "LoadImage", "inputs": {"image": "{{image}}"}},
+        "4": {"class_type": "CLIPTextEncode", "inputs": {"text": "{{prompt}}", "clip": ["2", 0]}},
+        "5": {"class_type": "CLIPTextEncode", "inputs": {"text": "{{negative}}", "clip": ["2", 0]}},
+        "6": {"class_type": "LTXVImgToVideo", "inputs": {"positive": ["4", 0], "negative": ["5", 0], "vae": ["1", 2], "image": ["3", 0], "width": "{{width}}",
+                                                           "height": "{{height}}", "length": "{{frames}}", "batch_size": 1, "strength": 1.0}},
+        "7": {"class_type": "LTXVConditioning", "inputs": {"positive": ["6", 0], "negative": ["6", 1], "frame_rate": "{{fps}}"}},
+        "8": {"class_type": "LTXVScheduler", "inputs": {"steps": 30, "max_shift": 2.05, "base_shift": 0.95, "stretch": True, "terminal": 0.1, "latent": ["6", 2]}},
+        "9": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+        "10": {"class_type": "SamplerCustom", "inputs": {"model": ["1", 0], "add_noise": True, "noise_seed": "{{seed}}", "cfg": 3.0, "positive": ["7", 0], "negative": ["7", 1],
+                                                          "sampler": ["9", 0], "sigmas": ["8", 0], "latent_image": ["6", 2]}},
+        "11": {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": ["1", 2]}},
+        "12": {"class_type": "CreateVideo", "inputs": {"images": ["11", 0], "fps": "{{fps}}"}},
+        "13": {"class_type": "SaveVideo", "inputs": {"video": ["12", 0], "filename_prefix": "pulseframe_video", "format": "auto", "codec": "auto"}},
+    }
+
+
+LTX_FILES = {"ckpt": "ltx-video-2b-v0.9.5.safetensors (checkpoints)", "clip": "t5xxl_fp8_e4m3fn.safetensors (text_encoders)"}
+
+
+def ace_template(ckpt: str, save_node: str = "SaveAudioMP3") -> dict:
+    """ACE-Step music: a song from style words and lyrics (the layout of ComfyUI's own ACE-Step example)."""
+    save = {"audio": ["7", 0], "filename_prefix": "audio/pulseframe_song"}
+    if save_node == "SaveAudioMP3":
+        save["quality"] = "V0"
+    return {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+        "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 5.0}},
+        "3": {"class_type": "TextEncodeAceStepAudio", "inputs": {"clip": ["1", 1], "tags": "{{tags}}", "lyrics": "{{lyrics}}", "lyrics_strength": 0.99}},
+        "4": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["3", 0]}},
+        "5": {"class_type": "EmptyAceStepLatentAudio", "inputs": {"seconds": "{{seconds}}", "batch_size": 1}},
+        "6": {"class_type": "KSampler", "inputs": {"model": ["2", 0], "seed": "{{seed}}", "steps": 50, "cfg": 5.0, "sampler_name": "euler", "scheduler": "simple",
+                                                    "positive": ["3", 0], "negative": ["4", 0], "latent_image": ["5", 0], "denoise": 1.0}},
+        "7": {"class_type": "VAEDecodeAudio", "inputs": {"samples": ["6", 0], "vae": ["1", 2]}},
+        "8": {"class_type": save_node, "inputs": save},
+    }
+
+
+def _checked(item: dict, graph: dict | None, info: dict) -> dict:
+    """Make a template's `ready` mean: its files are there AND this ComfyUI can run its graph. A graph that does not fit says what does not."""
+    if item["ready"] and graph is not None:
+        graph = fit_graph(graph, info)
+        bad = validate_graph(graph, info)
+        if bad:
+            item["ready"] = False
+            item["graph"] = None
+            item["missing"] = ["a ComfyUI this workflow fits (" + "; ".join(bad[:3]) + ("; and more" if len(bad) > 3 else "") + "). Update ComfyUI, or ask for help in PULSEFRAME's issues"]
+        else:
+            item["graph"] = graph
+    return item
+
+
 def plan(info: dict) -> list[dict]:
     """What ready-made workflows this ComfyUI can run, from its node list and model files. Pure: no network."""
     out = []
     ckpts = _options(info, "CheckpointLoaderSimple", "ckpt_name")
-    ck = _pick(ckpts, "xl", "juggernaut", "realvis", "dreamshaper", "sd_xl", "v1-5", "") if ckpts else None
+    pictures = [c for c in ckpts if not re.search(r"ltx|ace[-_ ]?step|wan|hunyuan|mochi|cogvideo", c, re.I)]       # a video or music checkpoint is not a picture model
+    ck = _pick(pictures, "xl", "juggernaut", "realvis", "dreamshaper", "sd_xl", "v1-5", "") if pictures else None
     out.append({"id": "pulseframe-keyframes", "title": "PULSEFRAME keyframes (image)", "kind": "image",
                 "ready": bool(ck), "uses": ck, "graph": still_template(ck) if ck else None,
                 "missing": [] if ck else ["any image checkpoint in models/checkpoints (for example an SDXL model)"]})
@@ -214,7 +307,33 @@ def plan(info: dict) -> list[dict]:
     ready = not missing
     out.append({"id": "pulseframe-video-wan22", "title": "PULSEFRAME video (Wan 2.2 5B, from the keyframe)", "kind": "video",
                 "ready": ready, "uses": ", ".join(x for x in (u, c, v) if x), "graph": wan22_template(u, c, v) if ready else None,
-                "missing": missing})
+                "missing": missing})          # proven on real machines: not re-checked against the node list
+    # LTX-Video 2B: a checkpoint and a text encoder
+    lck = _pick(ckpts, "ltx-video-2b", "ltx-video", "ltxv", "ltx")
+    lclip = _pick(_options(info, "CLIPLoader", "clip_name"), "t5xxl_fp8", "t5xxl")
+    lmiss = []
+    lnodes = [n for n in ("CheckpointLoaderSimple", "CLIPLoader", "LoadImage", "LTXVImgToVideo", "LTXVConditioning", "LTXVScheduler", "KSamplerSelect", "SamplerCustom", "VAEDecode",
+                          "CreateVideo", "SaveVideo") if n not in info]
+    if lnodes:
+        lmiss.append("a newer ComfyUI (update it: missing " + ", ".join(lnodes) + ")")
+    for key, have in (("ckpt", lck), ("clip", lclip)):
+        if not have:
+            lmiss.append(LTX_FILES[key])
+    out.append(_checked({"id": "pulseframe-video-ltx", "title": "PULSEFRAME video (LTX-Video 2B, from the keyframe)", "kind": "video", "ready": not lmiss,
+                         "uses": ", ".join(x for x in (lck, lclip) if x), "graph": None, "missing": lmiss}, ltx_template(lck or "", lclip or "") if not lmiss else None, info))
+    # ACE-Step music
+    ace = _pick(ckpts, "ace_step", "ace-step", "acestep")
+    amiss = []
+    anodes = [n for n in ("CheckpointLoaderSimple", "ModelSamplingSD3", "TextEncodeAceStepAudio", "ConditioningZeroOut", "EmptyAceStepLatentAudio", "KSampler", "VAEDecodeAudio") if n not in info]
+    save_node = "SaveAudioMP3" if "SaveAudioMP3" in info else "SaveAudio" if "SaveAudio" in info else None
+    if anodes or not save_node:
+        amiss.append("a newer ComfyUI (update it: missing " + ", ".join(anodes + ([] if save_node else ["SaveAudio"])) + ")")
+    if not ace:
+        amiss.append("ace_step_v1_3.5b.safetensors (checkpoints)")
+    out.append(_checked({"id": "pulseframe-audio-acestep", "title": "PULSEFRAME music (ACE-Step: a song from style words and lyrics)", "kind": "audio", "ready": not amiss,
+                         "uses": ace or "", "graph": None, "missing": amiss}, ace_template(ace or "", save_node or "SaveAudioMP3") if not amiss else None, info))
+    for it in out:
+        it["gb"] = round(sum(f[3] for f in MODEL_FILES.get(it["id"], [])), 1)
     return out
 
 
@@ -243,6 +362,12 @@ MODEL_FILES = {
          "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors", 6.74),
         ("vae", "wan2.2_vae.safetensors",
          "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors", 1.41)],
+    "pulseframe-video-ltx": [
+        ("checkpoints", "ltx-video-2b-v0.9.5.safetensors", "https://huggingface.co/Lightricks/LTX-Video/resolve/main/ltx-video-2b-v0.9.5.safetensors", 6.34),
+        ("text_encoders", "t5xxl_fp8_e4m3fn.safetensors", "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn.safetensors", 4.89)],
+    "pulseframe-audio-acestep": [
+        ("checkpoints", "ace_step_v1_3.5b.safetensors",
+         "https://huggingface.co/Comfy-Org/ACE-Step_ComfyUI_repackaged/resolve/main/all_in_one/ace_step_v1_3.5b.safetensors", 7.7)],
 }
 
 

@@ -1,8 +1,13 @@
 name: Build
 
-# Manual only: nothing runs by itself. Start it from the repository's Actions tab ("Run workflow"): it runs the checks and engine tests, and builds the installers when
-# "Build Windows and macOS installers" is ticked. To run it on every push again, put back the push and pull_request triggers (see the commit history of this file).
+# Runs by itself on every push to main, on every pull request, and on a version tag (v*): the checks (TypeScript, the UI tests, Rust, the engine compiles), and the engine tests on
+# Windows (and macOS too, except for pull requests, to keep the minutes down). Installers are built on a version tag, or by hand from the Actions tab ("Run workflow", with
+# "Build Windows and macOS installers" ticked). A newer push to the same branch cancels the run before it.
 on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
   workflow_dispatch:
     inputs:
       installers:
@@ -41,6 +46,7 @@ jobs:
 
   macos-compile:
     name: macOS compile check
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +102,7 @@ jobs:
         working-directory: analysis
         shell: bash
         run: |
-          pip install pytest
+          pip install pytest jsonschema
           fail=0
           for kind in unit regression security acceptance integration e2e; do
             echo "::group::$kind"
@@ -104,6 +110,9 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
+      - name: Export validator regression (real ffmpeg: a take longer than its shot must not lose its ending unseen)
+        working-directory: analysis
+        run: python -m pytest -q tests/test_export_validate.py -p no:cacheprovider
       - name: Security scans (code and packages)
         working-directory: analysis
         shell: bash

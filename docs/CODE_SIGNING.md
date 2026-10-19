@@ -14,6 +14,8 @@ Verified on 2026-10-01 with a temporary test certificate: the installer, the ins
 
 Your identity (or company) is verified by the issuer, so allow a few days.
 
+For an open-source project, the SignPath Foundation signs for free: worth checking whether this project qualifies before paying for a certificate.
+
 ## 2. Configure this PC (no secrets go into the repository)
 
 Set environment variables (Windows: **Settings → System → About → Advanced system settings → Environment Variables**, user variables).

@@ -1,8 +1,17 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type LoadedProject } from "./api";
+import { api, errorText, type LoadedProject, type ScriptPreview } from "./api";
 import * as I from "./icons";
 import { ask } from "./ask";
+
+/** What the preview says in one line. Pure. */
+export function previewSummary(p: Pick<ScriptPreview, "scenes" | "shots" | "numbered_shots" | "planned">): string {
+  const sc = p.scenes.length;
+  const numbered = p.numbered_shots ?? 0;
+  const found = `Found ${sc} ${sc === 1 ? "scene" : "scenes"} and ${p.shots} ${p.shots === 1 ? "shot" : "shots"}${numbered ? ` (${numbered} numbered)` : ""}.`;
+  if (!p.planned) return found;
+  return `${found} On the song: ${p.planned.shots} ${p.planned.shots === 1 ? "shot" : "shots"}${p.planned.merged > 0 ? `, ${p.planned.merged} very short ${p.planned.merged === 1 ? "one" : "ones"} joined to a neighbour so each can be seen (nothing is dropped)` : ""}.`;
+}
 
 /** Opens the script sheet from anywhere in the Studio (Creative Directions, Materials). */
 export const openScriptSheet = () => window.dispatchEvent(new Event("pf-open-script"));
@@ -18,6 +27,9 @@ export function ScriptSheet({ project, onClose, onDone }: { project: LoadedProje
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [noScenes, setNoScenes] = useState(false);
+  const [pv, setPv] = useState<ScriptPreview | null>(null);
+  const [pvBusy, setPvBusy] = useState(false);
+  const [pvOpen, setPvOpen] = useState(false);
   const plan = project.directed ?? project.production;
   const shots = plan?.scenes.reduce((n, s) => n + s.shots.length, 0) ?? 0;
   const takes = (project.jobs ?? []).filter((j) => j.state === "ready" && j.kind !== "image").length;
@@ -31,7 +43,18 @@ export function ScriptSheet({ project, onClose, onDone }: { project: LoadedProje
     const f = await open({ filters: [{ name: "Script", extensions: ["pdf", "txt", "md", "fountain"] }] });
     if (typeof f === "string") { setFile(f); setError(""); setNoScenes(false); }
   };
-  const ready = tab === "paste" ? text.trim().length > 20 : !!file;
+  useEffect(() => {      // what will be read, shown before anything is changed: scenes, shots, and how they sit on the song
+    const has = tab === "paste" ? text.trim().length > 20 : !!file;
+    if (!has) { setPv(null); return; }
+    let live = true;
+    setPvBusy(true);
+    const t = setTimeout(() => {
+      api.previewScript(project.dir, tab === "paste" ? { text } : { path: file! })
+        .then((r) => { if (live) setPv(r); }).catch(() => { if (live) setPv(null); }).finally(() => { if (live) setPvBusy(false); });
+    }, tab === "paste" ? 450 : 0);
+    return () => { live = false; clearTimeout(t); };
+  }, [tab, text, file, project.dir]);
+  const ready = (tab === "paste" ? text.trim().length > 20 : !!file) && !pvBusy && pv?.ok !== false;
   const adopt = async () => {
     if (!project.song_map) { setError("PULSEFRAME needs to listen to the song first."); return; }
     if (plan && !await ask(`Replace the current plan (${shots} shots${takes ? `, ${takes} rendered takes` : ""}) with this script?\n\n` +
@@ -65,8 +88,8 @@ export function ScriptSheet({ project, onClose, onDone }: { project: LoadedProje
         {tab === "paste" ? (
           <div className="wiz-editor-wrap">
             <textarea className="wiz-editor mono" autoFocus value={text} onChange={(e) => { setText(e.target.value); setNoScenes(false); }} aria-label="Script"
-                      placeholder={"INT. BEDROOM - NIGHT\nCHARACTER(S): Sege, Amara\nSHOTS: SHOT 1: Close on Sege's eye opening. SHOT 2: …"} />
-            <div className="wiz-editor-foot"><span>Scene headings (INT./EXT. …) and numbered shots (SHOT 1: …)</span><span className="num">{text.length.toLocaleString()} characters</span></div>
+                      placeholder={"INT. THE BLUE HOUR JAZZ CLUB - NIGHT\nSHOT 1: Wide on the stage. A singer steps to the microphone.\nCAMERA: slow push in   PERFORMANCE: calm   LYRIC: \"I no wan break\"\nSHOT 2: Close on the pianist's hands."} />
+            <div className="wiz-editor-foot"><span>Scene headings (INT., EXT., INT./EXT. or SCENE 1) and numbered shots (SHOT 1:, SHOT 01 —)</span><span className="num">{text.length.toLocaleString()} characters</span></div>
           </div>
         ) : (
           <div className="wiz-card">
@@ -80,8 +103,24 @@ export function ScriptSheet({ project, onClose, onDone }: { project: LoadedProje
           dialogue to the line where it's sung; without lyrics they are spread across the song.</p>}
         {plan && <p className="dim" style={{ fontSize: 12.5, marginTop: 10 }}><I.Alert size={12} /> This project already has a plan ({shots} shots{takes ? `, ${takes} rendered takes` : ""}).
           It will be archived, not deleted; the new shots start fresh.</p>}
-        {error && <div className="error-text" role="alert" style={{ marginTop: 10 }}>{error}</div>}
-        {noScenes && <div className="wiz-card wiz-row" style={{ marginTop: 10 }}>
+        {pvBusy && <p className="dim" role="status" style={{ marginTop: 10 }}>Reading the script…</p>}
+        {pv?.ok && !pvBusy && (
+          <div className="sp-preview" role="status">
+            <b>{previewSummary(pv)}</b>
+            <button className="link" onClick={() => setPvOpen((v) => !v)} aria-expanded={pvOpen}>{pvOpen ? "Hide the list" : "Show the scenes"}</button>
+            {pvOpen && <ol className="sp-scenes">{pv.scenes.map((s) => (
+              <li key={s.number}><b>{s.heading}</b> <span className="dim">{s.shots} {s.shots === 1 ? "shot" : "shots"}{s.hint ? ` · ${Math.floor(s.hint[0] / 60)}:${String(Math.floor(s.hint[0] % 60)).padStart(2, "0")} to ${Math.floor(s.hint[1] / 60)}:${String(Math.floor(s.hint[1] % 60)).padStart(2, "0")}` : ""}</span>
+                <div className="dim">{s.first}</div></li>))}</ol>}
+            {pv.characters && pv.characters.length > 0 && <div className="dim">Cast found: {pv.characters.join(", ")}</div>}
+          </div>)}
+        {pv && !pv.ok && !pvBusy && (
+          <div className="error-text sp-reason" role="alert">
+            <b>Nothing could be read as scenes and shots.</b> {pv.reason}
+            <div className="dim">PULSEFRAME reads scene headings (INT., EXT., INT./EXT. or SCENE 1), numbered shots (SHOT 1:, SHOT 01 —), camera notes (CAMERA — WIDE SHOT) and action paragraphs. For example:</div>
+            <pre className="sp-example">{pv.example}</pre>
+          </div>)}
+        {error && !(pv && !pv.ok) && <div className="error-text" role="alert" style={{ marginTop: 10 }}>{error}</div>}
+        {(noScenes || (pv && !pv.ok && tab === "paste")) && <div className="wiz-card wiz-row" style={{ marginTop: 10 }}>
           <span style={{ flex: 1 }}>Use this text as the brief for PULSEFRAME's creative directions instead?</span>
           <button className="btn" onClick={useAsBrief}>Use as brief</button></div>}
         <div className="sheet-actions" style={{ marginTop: 14 }}>

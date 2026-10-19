@@ -2,6 +2,10 @@
 
 Every shot has a **start frame** and, optionally, an **end frame**. A video model that accepts both animates *between* them, so you decide exactly where a shot begins and where it lands.
 
+## The short way (1.39)
+
+Start picture → **What is different at the end?** → **Make 2 end pictures** → pick one → **Suggested move** → **Render start → end**. The end picture is the start picture redrawn with only the change you describe; the move is the prompt that carries the model from one to the other. See the picture in GETTING_STARTED.md section 22.
+
 ## In the app
 
 Open a shot (double-click it) → **Start & end frames**, or in **Select & review → Keyframes**, open **Start & end frames** under any shot.
@@ -12,7 +16,7 @@ Open a shot (double-click it) → **Start & end frames**, or in **Select & revie
 
 **End**
 - **None**: the model decides how the shot ends (the default).
-- **Its own**: describe how the shot ends, then **Make 2 end stills** (priced first; the start frame is used as the main reference so people, wardrobe, set and light stay the same), or **Use an image…** of your own. Choose one; reject (×) or restore (↺) any. Nothing is deleted.
+- **Its own**: the box under it is the end frame's own description, separate from the shot's video prompt. Write only what the last picture shows, and say what is gone, for example: *"Adult Sege kneels alone, arms empty, golden particles on his chest. The boy is gone; no child anywhere in the picture."* The picture is drawn from the start frame (people, clothes, set and light stay the same), and anyone you say has gone is taken out of it. Keep that box short; if it holds the whole video prompt, the picture will repeat the whole action. Then **Make 2 end stills** (priced first; the start frame is used as the main reference so people, wardrobe, set and light stay the same), or **Use an image…** of your own. Choose one; reject (×) or restore (↺) any. Nothing is deleted.
 - **Flow into the next shot**: the shot ends exactly on the next shot's start frame, so the two play as one continuous move. If the next shot's start changes, this end follows it. **Flow selected shots together** in Select & review does this for a whole run of shots.
 
 A shot can't both end on the next shot's start *and* have that next shot continue from its last frame (that would be circular); the app explains and asks you to pick one.
@@ -51,5 +55,7 @@ Hailuo 02 on Kie is proven with a real render (below). **The others are built fr
 | Wan 2.2 Turbo (fal) | 2026-10-01 | 3.3 vs 19.8. $0.10. |
 | Hailuo 02 standard (fal), reached by the automatic switch from Hailuo 2.3 | 2026-10-01 | 2.3 vs 21.3. $0.45. |
 | Vidu Q3 Turbo (fal) | 2026-10-01 | 0.8 vs 20.7. $0.04. |
+
+You can prove a model yourself from a take you already paid for: in the shot's Start → End tab, **Check where the take landed** compares the take's last frame with the end and start pictures (the same numbers as the table above: a small difference to the end picture and a large one to the start). **Mark this model as proven** keeps the result on this computer (`.pulseframe/proven_models.json`) and the warning goes away for that model; a take that did not land cannot be marked.
 
 Models not yet proven show "Not yet proven on this model with a real render: check the result" in the shot panel. 

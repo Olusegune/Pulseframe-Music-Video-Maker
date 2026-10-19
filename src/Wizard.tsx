@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ModelChoice } from "./ModelChoice";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errorText, fmtTime, type Choreography, type EngineEvent, type Library, type Onboarding, type Probe,
@@ -941,8 +942,8 @@ function RenderChoice({ dir }: { dir: string }) {
   const OPTS = [
     { id: "local", label: "Free on my computer", sub: "ComfyUI on your graphics card. No bills; slower, softer video." },
     { id: "cheapest", label: "Cheapest cloud", sub: "Lowest real price per shot (often cents)." },
-    { id: "balanced", label: "Balanced", sub: "Good quality at a modest price." },
-    { id: "premium", label: "Premium", sub: "The best models. Costs the most." },
+    { id: "balanced", label: "Balanced", sub: "Close to Premium quality at about a third of the price. Recommended." },
+    { id: "premium", label: "Premium", sub: "The best models (Seedance 2). About 3× the price per shot." },
   ];
   return (
     <div className="wiz-card wiz-render-choice">
@@ -952,6 +953,14 @@ function RenderChoice({ dir }: { dir: string }) {
       {mode === "local" && <div className="wrc-note">
         {comfy === "looking" ? "Looking for ComfyUI…" : note || "PULSEFRAME will look for ComfyUI on this computer."}
         {comfy !== "looking" && comfy !== "ready" && <button className="link" onClick={find}> Look again</button>}</div>}
+      {mode && mode !== "local" && <details className="wrc-models">
+        <summary>Choose your picture model and video model <span className="dim">(optional)</span></summary>
+        <p className="dim">Each model has its own strengths. Choosing one fixes it for the whole project, which keeps your characters looking the same in every picture. If you are not sure, leave both on <b>Let PULSEFRAME choose</b>.</p>
+        <h4>Pictures</h4>
+        <ModelChoice dir={dir} kind="image" />
+        <h4>Video</h4>
+        <ModelChoice dir={dir} kind="video" />
+      </details>}
       <span className="dim">You can change this any time in the Studio (Plan & budget). Nothing is billed until you confirm a price.</span>
     </div>
   );

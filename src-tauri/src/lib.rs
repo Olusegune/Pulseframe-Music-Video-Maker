@@ -288,7 +288,79 @@ cpython-3.11.16+20260924-{arch}-apple-darwin-install_only.tar.gz");
 }
 
 const PY_EMBED: &str = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip";
+/// SHA-256 of that file. python.org publishes an MD5 for it (6d9aa08531d48fcc261ba667e2df17c4); the file was downloaded over HTTPS on 2026-10-16, its MD5 matched the published one, and
+/// this is its SHA-256. A download that does not match is thrown away and fetched again. Update both lines together when PY_EMBED changes.
+const PY_EMBED_SHA256: &str = "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b";
 const GET_PIP: &str = "https://bootstrap.pypa.io/get-pip.py";
+
+/// The hex digest on the line certutil (Windows) or shasum (macOS, Linux) prints for a file.
+fn parse_digest(out: &str) -> Option<String> {
+    out.lines().map(|l| l.split_whitespace().collect::<String>().to_lowercase())
+        .find(|l| l.len() == 64 && l.chars().all(|c| c.is_ascii_hexdigit()))
+        .or_else(|| out.split_whitespace().map(str::to_lowercase).find(|w| w.len() == 64 && w.chars().all(|c| c.is_ascii_hexdigit())))
+}
+
+/// SHA-256 of a file, from the operating system's own tool (so no extra component is needed).
+fn file_sha256(p: &Path) -> Result<String, String> {
+    let path = p.to_string_lossy().to_string();
+    let mut cmd = if cfg!(windows) { let mut c = Command::new("certutil"); c.args(["-hashfile", &path, "SHA256"]); c } else { let mut c = Command::new("shasum"); c.args(["-a", "256", &path]); c };
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let out = cmd.output().map_err(|e| format!("Couldn't check the download: {e}"))?;
+    parse_digest(&String::from_utf8_lossy(&out.stdout)).ok_or_else(|| "Couldn't check the download.".to_string())
+}
+
+/// Download a file so that a poor connection does not start it over: it is kept as `<name>.part` while it arrives, picks up where it stopped if the connection drops (curl -C -),
+/// is tried again a few times, and is checked against its SHA-256 when one is known. A file that fails the check is discarded and fetched fresh.
+fn download(url: &str, dest: &Path, sha256: Option<&str>) -> Result<(), String> {
+    let part = PathBuf::from(format!("{}.part", dest.to_string_lossy()));
+    let p = part.to_string_lossy().to_string();
+    let mut last = String::new();
+    for attempt in 1..=4u64 {
+        let res = run_quiet(if cfg!(windows) { "curl.exe" } else { "curl" },
+                            &["-L", "--fail", "-sS", "--connect-timeout", "30", "--retry", "3", "--retry-delay", "3", "-C", "-", "-o", &p, url], None);
+        let complete = match &res {
+            Ok(()) => true,
+            // everything may already be on disk (the server answers "nothing more to send"): the check below decides
+            Err(_) => part.exists() && sha256.is_some(),
+        };
+        if complete && part.exists() {
+            match sha256 {
+                Some(want) => match file_sha256(&part) {
+                    Ok(got) if got == want => { fs::rename(&part, dest).map_err(err)?; return Ok(()); }
+                    Ok(_) => { last = "the file that arrived was damaged".into(); let _ = fs::remove_file(&part); }
+                    Err(e) => last = e,
+                },
+                None => { fs::rename(&part, dest).map_err(err)?; return Ok(()); }
+            }
+        } else if let Err(e) = res {
+            last = e;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(if cfg!(test) { 0 } else { attempt * 3 }));
+    }
+    Err(format!("Couldn't download {}: {}. Check your internet connection (and that a firewall or antivirus is not blocking PULSEFRAME), then try again: what already arrived is kept, so it will not start over.",
+                url.rsplit('/').next().unwrap_or(url), last.lines().last().unwrap_or("no answer")))
+}
+
+/// A command that fetches things (pip), tried again if the network drops partway: packages already fetched are kept by pip's own cache, so each try goes further.
+fn run_retry(program: &str, args: &[&str], cwd: Option<&Path>, tries: u32) -> Result<(), String> {
+    let mut last = String::new();
+    for n in 1..=tries {
+        match run_quiet(program, args, cwd) {
+            Ok(()) => return Ok(()),
+            Err(e) => { last = e; if n < tries { std::thread::sleep(std::time::Duration::from_secs(5 * n as u64)); } }
+        }
+    }
+    Err(last)
+}
+
+/// A Python that can start: the unpacked files may be half there if a download or the unpacking was cut off.
+fn python_works(py: &Path) -> bool {
+    py.exists() && run_quiet(&py.to_string_lossy(), &["-c", "import sys"], None).is_ok()
+}
 
 /// How much of the engine is on disk so far, for the first-launch progress line.
 #[tauri::command]
@@ -323,14 +395,22 @@ async fn setup_engine(app: AppHandle) -> Result<Value, String> {
             setup_step(&app, 1, total, "Downloading Python for your Mac (about 20 MB)");
             let url = mac_python_url();
             let tgz = env.join("python.tar.gz");
-            run_quiet("curl", &["-L", "--fail", "-o", &s(&tgz), &url], None)?;
+            download(&url, &tgz, None)?;
             run_quiet("tar", &["-xzf", &s(&tgz)], Some(&env))?; // creates env/python/...
             let _ = fs::remove_file(&tgz);
+        }
+        if cfg!(windows) && py.exists() && !python_works(&py) {      // a cut-off earlier try: unpack again from a fresh copy
+            for e in fs::read_dir(&env).map_err(err)?.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if name.starts_with("python") || name.ends_with("._pth") || name.ends_with("_pth") || name.ends_with(".pyd") || name.ends_with(".dll") || name == "LICENSE.txt" {
+                    let _ = fs::remove_file(e.path());
+                }
+            }
         }
         if cfg!(windows) && !py.exists() {
             setup_step(&app, 1, total, "Downloading Python (about 11 MB)");
             let zip = env.join("python.zip");
-            run_quiet("curl.exe", &["-L", "--fail", "-o", &s(&zip), PY_EMBED], None)?;
+            download(PY_EMBED, &zip, Some(PY_EMBED_SHA256))?;
             run_quiet("tar.exe", &["-xf", &s(&zip)], Some(&env))?;
             let _ = fs::remove_file(&zip);
             // Embedded Python ignores site-packages until `import site` is enabled.
@@ -343,7 +423,7 @@ async fn setup_engine(app: AppHandle) -> Result<Value, String> {
         if cfg!(windows) && !env.join("Scripts").join("pip.exe").exists() {
             setup_step(&app, 2, total, "Installing the package manager");
             let gp = env.join("get-pip.py");
-            run_quiet("curl.exe", &["-L", "--fail", "-o", &s(&gp), GET_PIP], None)?;
+            download(GET_PIP, &gp, None)?;
             run_quiet(&s(&py), &[&s(&gp), "--no-warn-script-location"], Some(&env))?;
             let _ = fs::remove_file(&gp);
         }
@@ -355,11 +435,12 @@ async fn setup_engine(app: AppHandle) -> Result<Value, String> {
         } else if cfg!(windows) {
             torch.extend(["--index-url", "https://download.pytorch.org/whl/cpu"]);
         } // macOS: the default PyPI wheels already include Apple GPU (MPS) support
-        run_quiet(&s(&py), &torch, Some(&env))?;
+        torch.extend(["--retries", "8", "--timeout", "60"]);
+        run_retry(&s(&py), &torch, Some(&env), 3)?;
         setup_step(&app, 4, total, "Installing song analysis, lyrics and rendering components");
-        run_quiet(&s(&py), &["-m", "pip", "install", "--no-warn-script-location", "-r", &s(&reqs)], Some(&env))?;
+        run_retry(&s(&py), &["-m", "pip", "install", "--no-warn-script-location", "--retries", "8", "--timeout", "60", "-r", &s(&reqs)], Some(&env), 3)?;
         if gpu {
-            run_quiet(&s(&py), &["-m", "pip", "install", "--no-warn-script-location", "nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*"], Some(&env))?;
+            run_retry(&s(&py), &["-m", "pip", "install", "--no-warn-script-location", "--retries", "8", "--timeout", "60", "nvidia-cublas-cu12", "nvidia-cudnn-cu12==9.*"], Some(&env), 3)?;
         }
         link_engine_code(&env, &engine_dir());
         setup_step(&app, 5, total, "Checking everything works");
@@ -699,13 +780,19 @@ fn ensure_renderer(app: AppHandle, dir: String) {
     {
         let mut r = RUNNERS.lock().unwrap();
         if r.contains(&dir) {
-            // a renderer is running (maybe just finishing): make it look again before it stops,
-            // so work queued in that moment is never left waiting
-            let mut again = RERUN.lock().unwrap();
-            if !again.contains(&dir) { again.push(dir); }
-            return;
+            // A renderer that is running writes cache/render.lock every few seconds. One that has not for two minutes is stuck (a hung network call, say): it would leave
+            // everything waiting for ever, so start a fresh one beside it (a job a renderer has taken is not sent by the other; the engine sees to that).
+            let age = fs::metadata(Path::new(&dir).join("cache").join("render.lock")).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map(|e| e.as_secs());
+            if age.map(|a| a < 120).unwrap_or(true) {
+                // a renderer is running (maybe just finishing): make it look again before it stops,
+                // so work queued in that moment is never left waiting
+                let mut again = RERUN.lock().unwrap();
+                if !again.contains(&dir) { again.push(dir); }
+                return;
+            }
+        } else {
+            r.push(dir.clone());
         }
-        r.push(dir.clone());
     }
     std::thread::spawn(move || {
         loop {
@@ -951,6 +1038,35 @@ fn set_onboarding(dir: String, value: Value) -> Result<(), String> {
         return Err("Invalid setup state.".into());
     }
     update_project(&d, json!({"onboarding": value}))
+}
+
+/// What a script contains and how it would sit on the song, before anything is changed (pulseframe_analysis.script_import preview): scenes, shots, numbered shots, and the exact reason and an
+/// example when nothing could be read. Reads the script from a file or pasted text; writes nothing to the project.
+#[tauri::command]
+async fn preview_script(app: AppHandle, dir: String, path: Option<String>, text: Option<String>) -> Result<Value, String> {
+    let d = project_dir(&dir)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (candidate, temp) = if let Some(t) = text.filter(|t| !t.trim().is_empty()) {
+            let c = std::env::temp_dir().join(format!("pulseframe-script-preview-{}.txt", std::process::id()));
+            fs::write(&c, t).map_err(err)?;
+            (c, true)
+        } else if let Some(p) = path {
+            let src = PathBuf::from(&p);
+            let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+            if !["pdf", "txt", "md", "fountain"].contains(&ext.as_str()) {
+                return Err("Use a PDF, TXT, MD or Fountain script.".to_string());
+            }
+            (src, false)
+        } else {
+            return Err("Paste a script or choose a file.".into());
+        };
+        let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.script_import".into(), "preview".into(), candidate.to_string_lossy().to_string()];
+        let sm = d.join("songmap.json");
+        if sm.exists() { args.push(sm.to_string_lossy().to_string()); }
+        let res = run_engine_result(&app, "script", &args, &[]);
+        if temp { let _ = fs::remove_file(&candidate); }
+        res
+    }).await.map_err(err)?
 }
 
 /// Studio: use a screenplay (a file, or pasted text) as the project's plan. The script only becomes the project's
@@ -1215,7 +1331,7 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
 /// take through the same path as every other render (key check, budget, price shown first by the screen) and starts the renderer.
 #[tauri::command]
 async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 15] = ["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_use", "prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview"];
+    const ACTIONS: [&str; 21] = ["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_restore", "library_use", "library_tag", "library_export", "library_import","prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview", "final_get", "final_set"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1236,6 +1352,89 @@ async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Re
     Ok(res)
 }
 
+/// Fix only the bad hand (pulseframe_analysis.handfix): plan | queue | locate. `plan` is free; `locate` sends the keyframe to the AI brain's vision model (a few cents, shown first by the screen);
+/// `queue` makes 1 to 3 versions of a crop of the marked part through the same path as every other render (key check, mode, budget) and starts the renderer. The result waits as a new keyframe: nothing
+/// replaces the approved one until it is used (keyframe_set swap_apply, one undoable step).
+#[tauri::command]
+async fn hand_fix(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    if !["plan", "queue", "locate"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.handfix".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "hand_fix", &args, &provider_env())).await.map_err(err)??;
+    if action == "queue" {
+        ensure_renderer(app, d);
+    }
+    Ok(res)
+}
+
+/// Work on the whole set of keyframes (pulseframe_analysis.keyframeset): check_plan | check_run | remake_plan | remake_run | remodel_plan | remodel_run | swap_status | swap_apply. The plans are free.
+/// check_run sends each picture to the AI brain's vision model (a few cents each, shown first by the screen); remake_run and remodel_run queue new pictures through the same path as every other
+/// render (key check, mode, budget) and start the renderer; nothing replaces an approved keyframe until swap_apply, which is one undoable step.
+#[tauri::command]
+async fn keyframe_set(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 8] = ["check_plan", "check_run", "remake_plan", "remake_run", "remodel_plan", "remodel_run", "swap_status", "swap_apply"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.keyframeset".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "keyframe_set", &args, &provider_env())).await.map_err(err)??;
+    if action == "remake_run" || action == "remodel_run" {
+        ensure_renderer(app, d);
+    }
+    Ok(res)
+}
+
+/// Retry a failed render on a cheaper, proven model (pulseframe_analysis.retrycheap): options | retry. `options` is free and sends nothing; `retry` queues the shot again through the same path as
+/// every other render (key check, mode, budget) and starts the renderer. The screen shows the price and asks first.
+#[tauri::command]
+async fn retry_cheaper(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    if !["options", "retry"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    if action == "retry" {
+        let provider = data["provider"].as_str().unwrap_or("").to_string();
+        if provider != "comfyui" && keyring::Entry::new(KEY_SERVICE, &provider).and_then(|e| e.get_password()).is_err() {
+            let name = match provider.as_str() { "fal" => "fal.ai", "kie" => "Kie.ai", "google" => "Google Gemini", "openai" => "OpenAI", _ => "provider" };
+            return Err(format!("Add your {name} key in Settings first."));
+        }
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.retrycheap".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "retry_cheaper", &args, &provider_env())).await.map_err(err)??;
+    if action == "retry" {
+        ensure_renderer(app, d);
+    }
+    Ok(res)
+}
+
+/// Undo and redo for the changes made to a shot (pulseframe_analysis.shothistory): list | undo | redo. Free and local; only small settings are put back, no picture or video is deleted.
+#[tauri::command]
+async fn shot_history(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
+    if !["list", "undo", "redo"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.shothistory".into(), action, d];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "shot_history", &args, &[])).await.map_err(err)?
+}
+
+/// Prove a video model with a take you already have (pulseframe_analysis.proof): check | record | forget | report. All free and local; `record` measures the take again before it remembers anything.
+#[tauri::command]
+async fn proof(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    if !["check", "record", "forget", "report"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.proof".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "proof", &args, &[])).await.map_err(err)?
+}
+
 /// One-click ComfyUI (pulseframe_analysis.comfy_install): plan | install. `plan` reads one web page and downloads nothing; `install` downloads ComfyUI's own official portable build from
 /// its GitHub releases (checked against GitHub's checksum), unpacks it into a folder of its own and registers it so Find ComfyUI can start it. The user presses the button after reading
 /// what, from where and how big.
@@ -1253,7 +1452,7 @@ async fn comfy_install(app: AppHandle, action: String, data: Option<Value>) -> R
 /// Start and end frames per shot (pulseframe_analysis.frames): get | set | start | chain | support | options | choose | use_image.
 #[tauri::command]
 async fn frames(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 10] = ["get", "set", "start", "chain", "support", "options", "choose", "use_image", "use_start", "extend_info"];
+    const ACTIONS: [&str; 11] = ["get", "set", "start", "chain", "support", "options", "choose", "use_image", "use_start", "extend_info", "ideas"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown frames action.".into());
     }
@@ -1464,7 +1663,7 @@ async fn layer_kit(app: AppHandle, dir: String, action: String, data: Value) -> 
 /// a generated frame is priced and confirmed when you render it like any other shot, and a colour, picture or clip is free.
 #[tauri::command]
 async fn custom_frame(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 3] = ["state", "insert", "remove"];
+    const ACTIONS: [&str; 4] = ["state", "insert", "remove", "cast"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1497,6 +1696,299 @@ async fn camera(app: AppHandle, dir: String, action: String, data: Value) -> Res
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.camera".into(), action, d, "--data".into(), data.to_string()];
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "camera", &args, &[])).await.map_err(err)?
+}
+
+/// Take window (pulseframe_analysis.fit): which part of a take each shot shows. list | set | clear | suggest. Free and local; setting one is a single undoable step and never touches the take.
+#[tauri::command]
+async fn fit(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 6] = ["list", "set", "clear", "suggest", "nudge", "measure"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.fit".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "fit", &args, &[])).await.map_err(err)?
+}
+
+/// The Export Guardian (pulseframe_analysis.guardian): check what the film would lose or hold before it is made. Free and local; nothing is written.
+#[tauri::command]
+async fn guardian(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
+    if action != "check" {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.guardian".into(), action, d];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "guardian", &args, &[])).await.map_err(err)?
+}
+
+/// Agent suggestions (pulseframe_analysis.agentapi): what an AI agent has proposed for this project, and the filmmaker's answer. proposals | apply | reject. Nothing an agent
+/// proposes changes the project until it is applied here; applying is one undoable step.
+#[tauri::command]
+async fn agent(app: AppHandle, dir: String, action: String, id: Option<String>) -> Result<Value, String> {
+    const ACTIONS: [&str; 3] = ["proposals", "apply", "reject"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.agentapi".into(), action.clone(), d.clone()];
+    let mut wanted = String::new();
+    if action != "proposals" {
+        let id = id.unwrap_or_default();
+        if id.is_empty() || id.len() > 24 || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err("That is not a suggestion.".into());
+        }
+        wanted = id.clone();
+        args.push(id);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        if action == "apply" {
+            // A request to render spends money, so before it is applied the provider's key must be there (the same check as pressing Render yourself).
+            let listed = run_engine_result(&app, "agent", &["-m".into(), "pulseframe_analysis.agentapi".into(), "proposals".into(), d.clone()], &[])?;
+            let p = listed["proposals"].as_array().and_then(|l| l.iter().find(|p| p["id"] == wanted.as_str())).cloned();
+            if let Some(p) = p.filter(|p| p["tool"] == "render_shots") {
+                let provider = p["args"]["provider"].as_str().unwrap_or("").to_string();
+                let key_ok = provider == "comfyui" || keyring::Entry::new(KEY_SERVICE, &provider).and_then(|e| e.get_password()).is_ok();
+                if !key_ok {
+                    return Err(format!("Add your {provider} key in Settings first; nothing was queued."));
+                }
+            }
+        }
+        let res = run_engine_result(&app, "agent", &args, &[])?;
+        if res["result"]["queued"].as_u64().unwrap_or(0) > 0 {
+            ensure_renderer(app.clone(), d);       // the filmmaker said yes to the price: start the renderer, as Render does
+        }
+        Ok(res)
+    }).await.map_err(err)?
+}
+
+/// What a person needs to connect an AI program to this project: the engine's Python, the project's folder, and ready-made settings. Nothing is changed.
+#[tauri::command]
+fn agent_connect(dir: String) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let py = engine_python().to_string_lossy().to_string();
+    let code = engine_dir().to_string_lossy().to_string();
+    let server = json!({ "command": py, "args": ["-m", "pulseframe_analysis.agentapi", "serve", d, "--actor", "agent:claude"], "env": { "PYTHONPATH": code } });
+    Ok(json!({
+        "python": py, "engine": code, "project": d, "ready": !py.is_empty() && Path::new(&py).exists(),
+        "desktop_config": serde_json::to_string_pretty(&json!({ "mcpServers": { "pulseframe": server.clone() } })).map_err(err)?,
+        "http_command": format!("\"{}\" -m pulseframe_analysis.agentapi serve-http \"{}\" --port 8765", py, d),
+    }))
+}
+
+/// Check my video (pulseframe_analysis.checkup): every free check in one list. Reads only; costs nothing.
+#[tauri::command]
+async fn checkup(app: AppHandle, dir: String) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.checkup".into(), "run".into(), d];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "checkup", &args, &[])).await.map_err(err)?
+}
+
+/// The Move Library and the beat-aware dance planner (pulseframe_analysis.moves / dance_plan): traditions | search | add | remove | plan. Free and local; `plan` writes the choreography plan
+/// the prompts already carry (and, with pose_to_pose, end pictures for shots that have none) and renders nothing.
+#[tauri::command]
+async fn moves(app: AppHandle, dir: Option<String>, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 9] = ["traditions", "search", "add", "remove", "plan", "sheet", "add_ref", "remove_ref", "clear_unfit"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = match dir { Some(x) => Some(project_dir(&x)?.to_string_lossy().to_string()), None => None };
+    let text = |k: &str| data.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.moves".into(), action.clone()];
+    if action != "traditions" { args.push(d.ok_or("Open a project first.")?); }
+    if action == "plan" {
+        let trads: Vec<String> = data.get("traditions").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()).map(String::from).collect()).unwrap_or_default();
+        args.push(format!("--traditions={}", trads.join(",")));
+        args.extend(["--seed".into(), data.get("seed").and_then(|v| v.as_i64()).unwrap_or(1).to_string()]);
+        args.push(format!("--signature={}", text("signature")));
+        args.push(format!("--scope={}", if text("scope") == "all" { "all" } else { "story" }));
+        if data.get("pose_to_pose").and_then(|v| v.as_bool()).unwrap_or(false) { args.push("--pose-to-pose".into()); }
+    } else {
+        match action.as_str() {
+            "search" => {
+                args.push(format!("--query={}", text("query")));
+                args.push(format!("--tradition={}", text("tradition")));
+                args.extend(["--bpm".into(), data.get("bpm").and_then(|v| v.as_f64()).unwrap_or(0.0).to_string()]);
+                args.extend(["--energy".into(), data.get("energy").and_then(|v| v.as_f64()).unwrap_or(0.0).to_string()]);
+                if data.get("restricted").and_then(|v| v.as_bool()).unwrap_or(false) { args.push("--restricted".into()); }
+            }
+            "add" => args.push(format!("--json={}", data)),
+            "remove" => { args.push("--".into()); args.push(text("id")); }
+            "add_ref" => { args.push(format!("--file={}", text("file"))); args.push(format!("--note={}", text("note"))); args.push("--".into()); args.push(text("id")); }
+            "remove_ref" => { args.push(format!("--file={}", text("file"))); args.push("--".into()); args.push(text("id")); }
+            _ => {}
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "moves", &args, &[])).await.map_err(err)?
+}
+
+/// Voices (pulseframe_analysis.singers): who sings, speaks or raps each lyric line. list | set | guess | review. Free and local; `set` changes only the lines' singers and mode (never the words or
+/// the timing) and `guess` only writes a suggestion beside each line.
+#[tauri::command]
+async fn singers(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["list", "set", "guess", "review"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.singers".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "singers", &args, &[])).await.map_err(err)?
+}
+
+/// New, cheap and free video models (pulseframe_analysis.discover): scan. Reads the providers' public model lists (and this computer's ComfyUI); sends nothing to be made and costs nothing.
+#[tauri::command]
+async fn discover(app: AppHandle, refresh: Option<bool>) -> Result<Value, String> {
+    let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.discover".into(), "scan".into()];
+    if refresh.unwrap_or(false) { args.push("--refresh".into()); }
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "discover", &args, &provider_env())).await.map_err(err)?
+}
+
+/// The golden path's helpers (pulseframe_analysis.guide): tip | finish | prepare. Free and local; `prepare` listens to the voices (suggestions only), designs a dance only if none exists and runs the
+/// free checks. Nothing is sent and nothing is charged.
+#[tauri::command]
+async fn guide(app: AppHandle, dir: String, action: String) -> Result<Value, String> {
+    const ACTIONS: [&str; 3] = ["tip", "finish", "prepare"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.guide".into(), action, d];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "guide", &args, &[])).await.map_err(err)?
+}
+
+/// The free sample project (pulseframe_analysis.sample): a 24-second song made on this computer, listened to for real, with a shot plan, two people and a colour card on every shot. Free: nothing is
+/// generated or sent.
+#[tauri::command]
+async fn make_sample(app: AppHandle) -> Result<String, String> {
+    let tmp = std::env::temp_dir().join(format!("pulseframe-sample-{}.wav", std::process::id()));
+    let tmp_s = tmp.to_string_lossy().to_string();
+    let app2 = app.clone();
+    let song = tmp_s.clone();
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "sample", &["-m".into(), "pulseframe_analysis.sample".into(), "song".into(), song], &[])).await.map_err(err)??;
+    let dir = create_project(app.clone(), tmp_s, "Try PULSEFRAME (sample)".into(), None, None, None)?;
+    let d2 = dir.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "sample", &["-m".into(), "pulseframe_analysis.sample".into(), "finish".into(), d2], &[])).await.map_err(err)?;
+    let _ = fs::remove_file(&tmp);
+    res?;
+    Ok(dir)
+}
+
+/// Render integrity (pulseframe_analysis.integrity): table | coverage | start_end | split | survival. table and coverage are free and read only; start_end and split are one undoable step each and never
+/// touch a take; survival asks the AI brain's vision model (free when it is a local model) and the screen shows that first.
+#[tauri::command]
+async fn integrity(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 5] = ["table", "coverage", "start_end", "split", "survival"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let env = if action == "survival" { openai_env().unwrap_or_default() } else { vec![] };
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.integrity".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "integrity", &args, &env)).await.map_err(err)?
+}
+
+/// Emotional direction (pulseframe_analysis.direction): read | set | apply. Free and local. `set` records how a scene is played (never touching the plan); `apply` uses the scenes' modes as their acting profiles
+/// where none was chosen.
+#[tauri::command]
+async fn direction(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 3] = ["read", "set", "apply"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.direction".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "direction", &args, &[])).await.map_err(err)?
+}
+
+/// Art direction (pulseframe_analysis.stylebible): read | set_bible | set_scene | impact. Free and local. Writes only the look's rules in project.json; no picture or take is touched.
+#[tauri::command]
+async fn stylebible(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["read", "set_bible", "set_scene", "impact"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.stylebible".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "stylebible", &args, &[])).await.map_err(err)?
+}
+
+/// Instruments (pulseframe_analysis.instruments): read | set | apply | clear. Free and local. Records which instruments the song plays and keeps an accepted "show the instrument" line on a shot;
+/// nothing is rendered.
+#[tauri::command]
+async fn instruments(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["read", "set", "apply", "clear"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.instruments".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "instruments", &args, &[])).await.map_err(err)?
+}
+
+/// Model plans (pulseframe_analysis.advisor): advise | apply | shot. `advise` is free and local; `apply` writes only the project's two model pins and advisor.json. Nothing is rendered or spent.
+#[tauri::command]
+async fn advisor(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 3] = ["advise", "apply", "shot"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.advisor".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "advisor", &args, &[])).await.map_err(err)?
+}
+
+/// Pacing (pulseframe_analysis.pacing): what each shot's story needs against the time it has. report | focus. Free and local; focusing writes the person's own words for the
+/// shot's next take (one undoable step) and renders nothing.
+#[tauri::command]
+async fn pacing(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 2] = ["report", "focus"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.pacing".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "pacing", &args, &[])).await.map_err(err)?
+}
+
+/// Versions (pulseframe_analysis.versions): named snapshots of the film's choices. list | save | restore | diff | compare | remove. Only the settings are kept and put back; no take or
+/// picture is ever copied, changed or removed. `compare` makes a preview film of the same stretch of two versions.
+#[tauri::command]
+async fn versions(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 6] = ["list", "save", "restore", "diff", "compare", "remove"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.versions".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "versions", &args, &[])).await.map_err(err)?
+}
+
+/// The Director's Review (pulseframe_analysis.directors_review): a free, offline look at the whole cut. review | propose. `propose` files the fixes as suggestions to apply in Agent
+/// suggestions; nothing changes until then.
+#[tauri::command]
+async fn directors_review(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 2] = ["review", "propose"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.directors_review".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "directors_review", &args, &[])).await.map_err(err)?
+}
+
+/// Sound lanes (pulseframe_analysis.soundlanes): the song, its beats and sections, the words, each shot's own sound and the on-screen layers on one clock. Read-only and free.
+#[tauri::command]
+async fn sound_lanes(app: AppHandle, dir: String) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.soundlanes".into(), d];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "sound_lanes", &args, &[])).await.map_err(err)?
+}
+
+/// The cast board (pulseframe_analysis.castboard): who wears what, scene by scene, and where it drifts or changes. Read-only, free, offline.
+#[tauri::command]
+async fn cast_board(app: AppHandle, dir: String) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.castboard".into(), d];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "cast_board", &args, &[])).await.map_err(err)?
 }
 
 /// The Lighting Designer (pulseframe_analysis.lighting): plan | apply | undo | moods. Free and local: it reads the mood of each shot and proposes light; applying writes
@@ -1560,7 +2052,7 @@ async fn refgen(app: AppHandle, dir: String, action: String, data: Value) -> Res
 /// ElevenLabs credits, so the UI confirms first. The key reaches the engine only through the environment.
 #[tauri::command]
 async fn songgen(app: AppHandle, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 2] = ["plan", "make"];
+    const ACTIONS: [&str; 3] = ["plan", "make", "presets"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1747,7 +2239,7 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
     if let Some(o) = settings["sing_shot"].as_object() {
         let id = o.get("id").and_then(|x| x.as_str()).unwrap_or("");
         let v = o.get("value").and_then(|x| x.as_str()).unwrap_or("auto");
-        if id.is_empty() || id.len() > 40 || !["auto", "on", "off"].contains(&v) {
+        if id.is_empty() || id.len() > 40 || !["auto", "on", "off", "silent"].contains(&v) {
             return Err("Choose a shot and whether it sings.".into());
         }
         let mut map = read_json(&d.join("project.json")).and_then(|p| p.get("sing_shots").cloned()).and_then(|m| m.as_object().cloned()).unwrap_or_default();
@@ -1895,6 +2387,15 @@ fn openai_env() -> Result<Vec<(&'static str, String)>, String> {
         }
         return Ok(env);
     }
+    if brain_provider() == "gemini" {
+        let key = keyring::Entry::new(KEY_SERVICE, "google").and_then(|e| e.get_password()).ok().filter(|k| !k.is_empty())
+            .ok_or_else(|| "Add your Google Gemini key in Settings, or choose another AI brain.".to_string())?;
+        let mut env = vec![("GEMINI_API_KEY", key)];
+        if let Ok(k) = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password()) {
+            env.push(("PULSEFRAME_OPENAI_KEY", k));
+        }
+        return Ok(env);
+    }
     let key = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password()).ok();
     if local_brain() {
         return Ok(key.map(|k| vec![("PULSEFRAME_OPENAI_KEY", k)]).unwrap_or_default());
@@ -1908,11 +2409,25 @@ fn brain_provider() -> String {
     dirs_home().map(|h| h.join(".pulseframe").join("llm.json"))
         .and_then(|p| read_json(&p))
         .and_then(|v| v["provider"].as_str().map(String::from))
-        .filter(|p| ["openai", "openrouter", "ollama", "lmstudio"].contains(&p.as_str()))
-        .unwrap_or_else(|| "openai".into())
+        .filter(|p| ["openai", "openrouter", "gemini", "ollama", "lmstudio"].contains(&p.as_str()))
+        .unwrap_or_else(detect_local_server)
 }
 
 /// A model on this computer (Ollama, LM Studio) serves the Director and friends: no key is needed.
+/// Nothing was ever chosen: a model server already running on this computer (Ollama, then LM Studio) is the free choice; otherwise OpenAI, as before.
+/// This only looks for something listening; the engine (llm.py) picks the model and says so plainly if there is none.
+fn detect_local_server() -> String {
+    use std::net::{SocketAddr, TcpStream};
+    use std::time::Duration;
+    for (name, port) in [("ollama", 11434u16), ("lmstudio", 1234u16)] {
+        let addr: SocketAddr = SocketAddr::from(([127, 0, 0, 1], port));
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(250)).is_ok() {
+            return name.to_string();
+        }
+    }
+    "openai".into()
+}
+
 fn local_brain() -> bool {
     matches!(brain_provider().as_str(), "ollama" | "lmstudio")
 }
@@ -1927,7 +2442,7 @@ async fn ai_brain(app: AppHandle, action: String, data: Option<Value>) -> Result
     if !["get", "set", "models", "test"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
-    let env = if action == "test" { openai_env().unwrap_or_default() } else { vec![] };
+    let env = if action == "test" || action == "models" { openai_env().unwrap_or_default() } else { vec![] };
     tauri::async_runtime::spawn_blocking(move || {
         run_engine_result(&app, "brain", &["-m".into(), "pulseframe_analysis.llm".into(), action,
                                            data.unwrap_or_else(|| json!({})).to_string()], &env)
@@ -1987,10 +2502,22 @@ async fn undo_command(app: AppHandle, dir: String, id: String) -> Result<Value, 
 // ---------- export ----------
 
 #[tauri::command]
-async fn export_project(app: AppHandle, dir: String, preset: String, window: Option<Vec<f64>>) -> Result<Value, String> {
+async fn export_project(app: AppHandle, dir: String, preset: String, window: Option<Vec<f64>>, size: Option<String>, force: Option<bool>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
+    if let Some(sz) = &size {      // width x height, digits only: the engine checks the range
+        if sz.len() > 12 || !sz.chars().all(|c| c.is_ascii_digit() || c == 'x' || c == 'X') {
+            return Err("Give the size as width x height, for example 1920x1080.".into());
+        }
+    }
     tauri::async_runtime::spawn_blocking(move || {
         let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.export".into(), dir, "--preset".into(), preset];
+        if let Some(sz) = size {
+            args.push("--size".into());
+            args.push(sz);
+        }
+        if force.unwrap_or(false) {
+            args.push("--force".into());
+        }
         if let Some(w) = window.filter(|w| w.len() == 2 && w.iter().all(|x| x.is_finite())) {   // a preview: only that part of the film
             args.push("--window".into());
             args.push(format!("{},{}", w[0], w[1]));
@@ -2110,7 +2637,7 @@ pub fn run() {
             queue_render, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, instruments, advisor, pacing, versions, directors_review, sound_lanes, cast_board
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -2129,6 +2656,73 @@ fn load_project_data(d: &Path) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("pulseframe-test-{}-{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn file_url(p: &Path) -> String {
+        format!("file:///{}", p.to_string_lossy().replace('\\', "/"))
+    }
+
+    #[test]
+    fn digest_is_read_from_certutil_and_shasum_output() {
+        let want = "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b";
+        assert_eq!(parse_digest(&format!("SHA256 hash of f.zip:
+{}
+CertUtil: -hashfile command completed successfully.", want)).as_deref(), Some(want));
+        let spaced = "00 9d 6b f7 e3 b2 dd ca 3d 78 4f a0 9f d6 c1 d4 f4 6b 1a 33 8b 6c 0c 3e 2d 0a 0a 83 ae 3b 2c 33";
+        assert!(parse_digest(spaced).is_none() || parse_digest(spaced).unwrap().len() == 64);
+        assert_eq!(parse_digest(&format!("{}  f.zip
+", want.to_uppercase())).as_deref(), Some(want));
+        assert!(parse_digest("CertUtil: -hashfile command failed").is_none());
+        assert!(parse_digest("").is_none());
+    }
+
+    #[test]
+    fn a_download_is_checked_and_a_damaged_one_is_refused() {
+        let d = scratch("dl");
+        let src = d.join("src.bin");
+        fs::write(&src, b"the engine, or enough of it for a test").unwrap();
+        let good = file_sha256(&src).unwrap();
+        assert_eq!(good.len(), 64);
+        let dest = d.join("got.bin");
+        download(&file_url(&src), &dest, Some(&good)).unwrap();
+        assert_eq!(fs::read(&dest).unwrap(), fs::read(&src).unwrap());
+        assert!(!d.join("got.bin.part").exists(), "no half-finished file is left behind");
+        let bad = d.join("bad.bin");
+        let e = download(&file_url(&src), &bad, Some(&"0".repeat(64))).unwrap_err();
+        assert!(e.contains("Couldn't download") && e.contains("internet connection"), "{e}");
+        assert!(!bad.exists() && !d.join("bad.bin.part").exists(), "a damaged file is thrown away, never used");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_download_that_was_cut_off_picks_up_where_it_stopped() {
+        let d = scratch("resume");
+        let src = d.join("src.bin");
+        let body: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+        fs::write(&src, &body).unwrap();
+        let want = file_sha256(&src).unwrap();
+        fs::write(d.join("got.bin.part"), &body[..60_000]).unwrap();          // what arrived before the connection dropped
+        let dest = d.join("got.bin");
+        download(&file_url(&src), &dest, Some(&want)).unwrap();
+        assert_eq!(fs::read(&dest).unwrap(), body);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_python_that_cannot_start_is_not_trusted() {
+        let d = scratch("py");
+        let fake = d.join("python.exe");
+        fs::write(&fake, b"half an executable").unwrap();
+        assert!(!python_works(&fake));
+        assert!(!python_works(&d.join("missing.exe")));
+        let _ = fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn keychain_round_trip() {

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pulseframe.local/schemas/overlay-map-1.0.json",
+  "title": "PULSEFRAME overlay_map.json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "text",
+      "section",
+      "file"
+    ],
+    "additionalProperties": true,
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "text": {
+        "type": "string",
+        "description": "Separate the lines of a chart with ' | '."
+      },
+      "section": {
+        "type": "string",
+        "enum": [
+          "intro",
+          "verse1",
+          "verse2",
+          "pre1",
+          "pre2",
+          "chorus1",
+          "chorus2",
+          "bridge",
+          "final",
+          "outro"
+        ]
+      },
+      "file": {
+        "type": "string",
+        "description": "A text-sign SVG (only svg, rect, text and tspan), or a PNG, JPEG or WebP, inside the package; list it in an asset's files too."
+      }
+    }
+  }
+}

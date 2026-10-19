@@ -1,3 +1,4 @@
+import { FinalPrompt } from "./FinalPrompt";
 import { useEffect, useRef, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type Job, type KeyStatus, type Manifest, type Shot } from "./api";
 import { useRouting } from "./Routing";
@@ -8,6 +9,7 @@ import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from
 import { FormatRow } from "./FormatRow";
 import { saveFrame, sentShape } from "./frame";
 import * as I from "./icons";
+import { HandFix } from "./HandFix";
 
 /**
  * Keyframe first: a still of the shot (cheap, fast) that the user approves before paying for video.
@@ -30,13 +32,12 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   }, [route]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [confirm, setConfirm] = useState(false);
+  const [fixHand, setFixHand] = useState(false);              // Fix a hand: redraw only the marked part of the approved keyframe
   const [error, setError] = useState("");
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [auto, setAuto] = useState<Record<string, unknown>>({});
   const [pins, setPins] = useState<Record<string, unknown>>({});
   const [fix, setFix] = useState("");
-  const [told, setTold] = useState("");
-  const [refs, setRefs] = useState<{ label: string; media: string }[]>([]);
   const fixRef = useRef<HTMLDivElement>(null);
   const stills = jobs.filter((j) => j.shot_id === shot.id && j.kind === "image" && j.state !== "dismissed")
     .sort((a, b) => b.created - a.created);
@@ -59,8 +60,8 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   useEffect(() => {
     let live = true;
     api.renderPreview(dir, shot.id, provider, model, settled, "image")
-      .then((r) => { if (live) { setManifest(r.manifest); setAuto(r.payload); setTold(String(r.payload[r.manifest.roles.prompt ?? "prompt"] ?? "")); setRefs(r.references ?? []); } })
-      .catch(() => { if (live) { setManifest(null); setAuto({}); setTold(""); setRefs([]); } });
+      .then((r) => { if (live) { setManifest(r.manifest); setAuto(r.payload); } })
+      .catch(() => { if (live) { setManifest(null); setAuto({}); } });
     return () => { live = false; };
   }, [dir, shot.id, provider, model, settled, frame, quality]);
   const est = useEstimate(dir, [shot.id], provider, model, "image", [frame, quality]);
@@ -91,10 +92,11 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
             {inUse && <span className="kf-badge inuse"><I.Check size={12} /> In use</span>}
             <CheckBadge job={shownJob!} />
           </button>
-          {shownJob!.still_check?.ok === false && <div className="kf-check-detail"><I.Alert size={13} />
-            <span>{(shownJob!.still_check.problems ?? []).map((p) => p.detail).join(" ")}</span></div>}
+          {shownJob!.still_check && checkNotes(shownJob!.still_check).details.length > 0 && <div className="kf-check-detail"><I.Alert size={13} />
+            <span>{checkNotes(shownJob!.still_check).state === "look" ? "Worth a look before animating: " : ""}{checkNotes(shownJob!.still_check).details.join(" ")}</span></div>}
           <div className="kf-hero-actions">
             <span className="dim num kf-meta">{shownJob!.model.split("/").slice(-2).join("/")}</span>
+            {inUse && approved && <button className="link" onClick={() => setFixHand(true)} title="Redraw only a hand, and leave the rest of the picture alone">Fix a hand…</button>}
             {inUse && <button className="link" onClick={() => approve(null)}>Stop using this keyframe</button>}
             {inUse && <button className="link" onClick={() => openUpscale({ kind: "keyframe", shot: shot.id })} title="Make this keyframe sharper and larger (Topaz, Recraft…)">Upscale…</button>}
           </div>
@@ -151,15 +153,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
         <div className="pr-ideas">{FIXES.map((t) => <button key={t} className="pr-idea" onClick={() => setFix((f) => (f.includes(t) ? f : (f.trim() ? `${f.trim().replace(/[.,]$/, "")}. ` : "") + t))}>{t}</button>)}</div>
         {fix.trim() && <p className="dim kf-fix-hint">Added to the prompt as: “Corrections from review: {fix.trim().replace(/\.$/, "")}.”</p>}
       </div>
-      {told && (
-        <details className="set-card kf-prompt">
-          <summary><I.Doc size={14} /> What the model is told</summary>
-          <pre className="kf-pre">{told}</pre>
-          {refs.length > 0 && <><p className="dim kf-fix-hint">Pictures it is shown for consistency:</p>
-            <ul className="kf-refs">{refs.map((r, i) => <li key={i}>{r.label}</li>)}</ul></>}
-          <p className="dim kf-fix-hint">This is built from the shot, the Production Bible, the library and the camera &amp; lighting choices. To change the shot's wording, edit the shot's details above; to steer this remake, use the box above.</p>
-        </details>
-      )}
+      <FinalPrompt dir={dir} shot={shot.id} kind="image" provider={provider} model={model} director={director} refresh={stills.length} />
       {error && <div className="error-text">{error}</div>}
       <DockSlot tab="keyframe">
         <DockBar chips={<>
@@ -192,17 +186,31 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
           </div>
         </div>
       )}
+      {fixHand && approved && <HandFix dir={dir} shot={shot.id} image={approved.replace(/^project:/, "")} onClose={() => setFixHand(false)} />}
       {confirm && <ConfirmRender count={1} seconds={0} provider={provider} model={model} kind="image"
                                  onCancel={() => setConfirm(false)} onConfirm={make} dir={dir} shots={[shot.id]} modelId={model} />}
     </div>
   );
 }
 
+const PROBLEM_NAME: Record<string, string> = { anatomy: "hands and body", collage: "collage", text: "text on the picture", identity: "wrong person", framing: "framing", missing: "missing person", artifact: "artifact", look: "style" };
+
+/** Pure: what the keyframe check says, in words. `look` is a picture that passed but has a minor problem (soft hands) the filmmaker should see. */
+export function checkNotes(c: NonNullable<Job["still_check"]>): { state: "pass" | "fail" | "look" | "unchecked"; label: string; details: string[] } {
+  const problems = c.problems ?? [];
+  if (c.ok === null || c.ok === undefined) return { state: "unchecked", label: "Not checked", details: [] };
+  if (c.ok === false) return { state: "fail", label: [...new Set(problems.map((p) => PROBLEM_NAME[p.kind] ?? p.kind))].join(", ") || "Check failed", details: problems.map((p) => p.detail) };
+  const minor = problems.filter((p) => p.severity === "minor");
+  return minor.length ? { state: "look", label: `Passed · look at the ${[...new Set(minor.map((p) => PROBLEM_NAME[p.kind] ?? p.kind))].join(", ")}`, details: minor.map((p) => p.detail) } : { state: "pass", label: "Check passed", details: [] };
+}
+
 /** Keyframe check result on the preview. */
 function CheckBadge({ job }: { job: Job }) {
   const c = job.still_check;
   if (!c) return null;
-  if (c.ok === true) return <span className="kf-badge pass"><I.Check size={11} /> Check passed</span>;
-  if (c.ok === false) return <span className="kf-badge fail"><I.Alert size={11} /> {[...new Set((c.problems ?? []).map((p) => p.kind))].join(", ") || "Check failed"}</span>;
-  return <span className="kf-badge" title={c.error}>Not checked</span>;
+  const n = checkNotes(c);
+  if (n.state === "pass") return <span className="kf-badge pass"><I.Check size={11} /> {n.label}</span>;
+  if (n.state === "look") return <span className="kf-badge pass"><I.Alert size={11} /> {n.label}</span>;
+  if (n.state === "fail") return <span className="kf-badge fail"><I.Alert size={11} /> {n.label}</span>;
+  return <span className="kf-badge" title={c.error}>{n.label}</span>;
 }

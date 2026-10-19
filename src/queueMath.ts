@@ -12,10 +12,11 @@ export const KIND_LABEL: Record<string, string> = { video: "Video", image: "Keyf
 export const kindLabel = (j: Job) => KIND_LABEL[j.kind ?? "video"] ?? "Render";
 
 /** The usual time a model takes here: the middle one of its finished takes (from sent to ready). Needs at least one finished take; ignores absurd ones. */
-export function typicalSeconds(model: string, kind: string | undefined, jobs: Job[]): number | null {
+export function typicalSeconds(model: string, kind: string | undefined, jobs: Job[], withEnd?: boolean): number | null {
   const k = kind ?? "video";
-  const secs = jobs.filter((j) => j.state === "ready" && j.model === model && (j.kind ?? "video") === k && j.submitted && j.updated > j.submitted)
-    .map((j) => j.updated - j.submitted!).filter((s) => s >= 3 && s <= 3600).sort((a, b) => a - b);
+  const done = jobs.filter((j) => j.state === "ready" && j.model === model && (j.kind ?? "video") === k && j.submitted && j.updated > j.submitted);
+  const like = withEnd === undefined ? done : done.filter((j) => Boolean(j.end_frame) === withEnd);       // a start-and-end video takes longer than a start-only one: compare like with like when there is something to compare with
+  const secs = (like.length ? like : done).map((j) => j.updated - j.submitted!).filter((s) => s >= 3 && s <= 3600).sort((a, b) => a - b);
   if (!secs.length) return null;
   const m = secs.length >> 1;
   return secs.length % 2 ? secs[m] : Math.round((secs[m - 1] + secs[m]) / 2);
@@ -34,18 +35,20 @@ export function phaseOf(j: Job): Phase {
 
 const PHASE_WORDS: Record<Phase, string> = { waiting: "Waiting its turn", sending: "Sending to the provider", rendering: "Rendering", done: "Ready", failed: "Failed", check: "Needs a check" };
 
+const DETAIL_WORDS: Record<string, string> = { waiting: "in the provider's queue", generating: "being generated", queuing: "in the provider's queue", processing: "being generated" };
+
 export function rowFor(j: Job, jobs: Job[], now: number): QueueRow {
   const phase = phaseOf(j);
   const started = phase === "rendering" || phase === "sending" ? (j.submitted ?? j.updated) : null;
   const elapsed = started ? Math.max(0, now - started) : null;
-  const typical = typicalSeconds(j.model, j.kind, jobs);
+  const typical = typicalSeconds(j.model, j.kind, jobs, (j.kind ?? "video") === "video" ? Boolean(j.end_frame) : undefined);
   let fraction: number | null = null, etaS: number | null = null;
   if (phase === "rendering") {
     if (typeof j.progress === "number") fraction = j.progress;
     else if (typical && elapsed != null) fraction = Math.min(0.95, elapsed / typical);       // an honest guess, never "done" before it is
     if (typical && elapsed != null) etaS = Math.max(0, fraction != null && typeof j.progress === "number" && j.progress > 0.02 && elapsed > 5 ? Math.round(elapsed / j.progress - elapsed) : typical - elapsed);
   }
-  const label = j.detail && phase === "rendering" ? `${PHASE_WORDS[phase]} · ${j.detail}` : PHASE_WORDS[phase];
+  const label = j.detail && phase === "rendering" ? `${PHASE_WORDS[phase]} · ${DETAIL_WORDS[j.detail] ?? j.detail}` : PHASE_WORDS[phase];
   return { job: j, phase, elapsed, fraction, etaS, label };
 }
 
@@ -68,6 +71,22 @@ export function queueSummary(all: Job[], now: number): QueueSummary {
   const usd = rows.map((r) => r.job.estimate_usd).filter((x): x is number => typeof x === "number");
   return { rows, waiting, sending: rows.filter((r) => r.phase === "sending").length, rendering: rows.filter((r) => r.phase === "rendering").length, active: rows.length,
     done, failed, etaS, estUsd: usd.length ? Math.round(usd.reduce((a, b) => a + b, 0) * 100) / 100 : null };
+}
+
+/** The whole batch on one bar: what has finished (ready or failed) of everything queued lately, and how much of it is being made right now. */
+export function batchProgress(q: QueueSummary, now: number): { finished: number; total: number; fraction: number; making: number } {
+  const failedLately = q.failed.filter((r) => now - r.job.updated <= RECENT_S).length;
+  const finished = q.done.length + failedLately;
+  const total = finished + q.active;
+  return { finished, total, fraction: total ? finished / total : 0, making: q.rendering + q.sending };
+}
+
+/** Renders are waiting and nothing has been sent for a while: the renderer is probably not running. Returns how many seconds the oldest has waited, or null when all is well. */
+export const STALL_S = 120;
+export function stalledFor(q: QueueSummary, now: number): number | null {
+  if (!q.waiting || q.rendering || q.sending) return null;
+  const oldest = Math.min(...q.rows.filter((r) => r.phase === "waiting").map((r) => r.job.created));
+  return now - oldest >= STALL_S ? now - oldest : null;
 }
 
 export function fmtDuration(s: number): string {

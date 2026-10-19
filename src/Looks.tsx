@@ -62,9 +62,10 @@ export function LookPicker({ value, director, onCancel, onSave }: {
               <div className="look-grid" role="radiogroup" aria-label={g}>
                 {list.map((s) => (
                   <button key={s.id} role="radio" aria-checked={sel === s.id} className={`look-card ${sel === s.id ? "on" : ""}`} onClick={() => pick(s.id)}>
-                    <span className="ln"><Badge icon={lookGlyph(s.id, s.name)} size={16} />{s.name}</span>
+                    <span className="ln"><Badge icon={lookGlyph(s.id, s.name)} size={18} />{s.name}</span>
                     <span className="ld">{s.description}</span>
                     {s.fit && <span className="lf">{s.fit}</span>}
+                    {sel === s.id && <span className="look-on" aria-hidden="true"><I.Check size={12} /></span>}
                   </button>
                 ))}
               </div>

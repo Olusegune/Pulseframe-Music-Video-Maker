@@ -1,3 +1,4 @@
+import { presetForAspect } from "./exportPresets";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorText, type BudgetStatus, type Concept, type EngineEvent, type Estimate, type Job, type LoadedProject } from "./api";
 import { useRouting } from "./Routing";
@@ -27,8 +28,8 @@ const STEPS: { id: StepId; title: string; what: string }[] = [
 const VIDEO_MODELS: Record<string, { label: string; fal?: string; kie?: string }> = {
   hailuo: { label: "Hailuo 2.3 · lowest price", fal: "fal-ai/minimax/hailuo-2.3/standard/image-to-video", kie: "hailuo/2-3-image-to-video-standard" },
   wan: { label: "Wan 3.0 · cheap, good", fal: "alibaba/wan-3.0/image-to-video", kie: "wan/3-0-video" },
-  kling: { label: "Kling · stronger motion", fal: "fal-ai/kling-video/v3/turbo/pro/image-to-video", kie: "kling-2.6/image-to-video" },
-  seedance: { label: "Seedance 2 · best consistency, priciest", fal: "bytedance/seedance-2.0/reference-to-video", kie: "bytedance/seedance-2" },
+  kling: { label: "Kling · close to Seedance, about a third of the price", fal: "fal-ai/kling-video/v3/turbo/pro/image-to-video", kie: "kling-2.6/image-to-video" },
+  seedance: { label: "Seedance 2 · best, about 3× the price", fal: "bytedance/seedance-2.0/reference-to-video", kie: "bytedance/seedance-2" },
 };
 const IMAGE_MODELS: Record<string, string> = { fal: "fal-ai/nano-banana/edit", kie: "google/nano-banana-edit" };
 const ACTIVE = ["queued", "submitting", "submitted"];
@@ -43,11 +44,11 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const [splitPlan, setSplitPlan] = useState<null | { kie: string[]; fal: string[]; kie_credits: number; fal_usd: number | null }>(null);
   const [budget, setBudget] = useState<BudgetStatus | null>(null);
   const [provider, setProvider] = useState<"fal" | "kie">("kie");
-  const [family, setFamily] = useState<keyof typeof VIDEO_MODELS>("wan");
+  const [family, setFamily] = useState<keyof typeof VIDEO_MODELS>("kling");
   const { route } = useRouting(dir);
   useEffect(() => {
     if (route?.mode === "premium" && route.chosen) setFamily("seedance");
-    else if (route?.mode === "balanced") setFamily("wan");
+    else if (route?.mode === "balanced") setFamily("kling");
     else if (route?.mode === "cheapest") {   // the family of whatever the Cheapest mode priced lowest
       const f = (Object.keys(VIDEO_MODELS) as (keyof typeof VIDEO_MODELS)[]).find((k) => Object.values(VIDEO_MODELS[k]).includes(route.video.model ?? ""));
       if (f) setFamily(f);
@@ -148,7 +149,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
       else if (id === "approve") { setBusy("Approving the best keyframes…"); await api.library(dir, "approve_keyframes", {}); }
       else if (id === "export") {
         setBusy("Exporting…");
-        const preset = p.project.aspect_ratio === "2.39:1" || p.project.aspect_ratio === "21:9" ? "cinema" : p.project.aspect_ratio === "9:16" ? "vertical" : p.project.aspect_ratio === "1:1" ? "square" : "youtube";
+        const preset = presetForAspect(p.project.aspect_ratio);
         const r = await api.exportProject(dir, preset);
         try { localStorage.setItem(`pf-autopilot-exported:${dir}`, String(newestTake)); } catch { /* optional */ }
         setBusy(""); setError(""); await refresh(); setDoneFile(r.path); return;
@@ -273,6 +274,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
             {Object.entries(VIDEO_MODELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </div>
+        {family === "seedance" && <p className="warn-text" role="note">Seedance 2 is the most capable video model and about three times the price of Kling for every shot you render. The price is shown before anything is sent.</p>}
 
         <ol className="ap-steps">
           {STEPS.map((s, i) => {

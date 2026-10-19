@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type CatalogItem, type ComposeModels, type ComposeState, type Job, type KeyStatus, type MotionClip, type TakePrompt } from "./api";
 import { PromptPanel, promptOverrides } from "./PromptPanel";
 import { ask } from "./ask";
@@ -45,6 +45,26 @@ export function clipLine(c: Pick<MotionClip, "seconds" | "width" | "height">): s
   return [c.seconds != null ? secs(c.seconds) : "", c.width && c.height ? `${c.width}×${c.height}` : ""].filter(Boolean).join(" · ");
 }
 
+/** Pure: the saved motions that match what was typed (in the name or a tag) and the chosen tag. */
+export function filterClips(clips: MotionClip[], query: string, tag: string | null): MotionClip[] {
+  const q = query.trim().toLowerCase();
+  return clips.filter((c) => (!tag || (c.tags ?? []).includes(tag)) && (!q || c.name.toLowerCase().includes(q) || (c.tags ?? []).some((t) => t.includes(q))));
+}
+
+/** Pure: every tag in use with how many motions carry it, most used first. */
+export function tagCounts(clips: MotionClip[]): [string, number][] {
+  const n = new Map<string, number>();
+  for (const c of clips) for (const t of c.tags ?? []) n.set(t, (n.get(t) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/** Pure: "walk, slow, , Dance" as ["walk", "slow", "dance"] (the engine applies the same limits). */
+export function parseTags(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split(",")) { const t = raw.replace(/\s+/g, " ").trim().toLowerCase().slice(0, 24).trim(); if (t && !out.includes(t)) out.push(t); }
+  return out.slice(0, 8);
+}
+
 /** Motions you want to use more than once, kept on this computer for every project. Use one on this shot, save the shot's own, rename, remove. */
 function MotionLibrary({ dir, shot, hasVideo, onUsed, busy }: { dir: string; shot: string; hasVideo: boolean; onUsed: (s: ComposeState) => void; busy: boolean }) {
   const [clips, setClips] = useState<MotionClip[] | null>(null);
@@ -54,8 +74,14 @@ function MotionLibrary({ dir, shot, hasVideo, onUsed, busy }: { dir: string; sho
   const [note, setNote] = useState("");
   const [work, setWork] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [tag, setTag] = useState<string | null>(null);
+  const [tagging, setTagging] = useState<string | null>(null);
+  const [tagText, setTagText] = useState("");
+  const [removed, setRemoved] = useState<MotionClip | null>(null);       // the motion just removed, until something else happens: Remove can be undone
+  const [peek, setPeek] = useState<string | null>(null);              // the motion whose picture is playing (pointer over it or keyboard focus)
   useEffect(() => { api.compose<MotionClip[]>(dir, "library_list").then((c) => { setClips(c); if (c.length && !hasVideo) setIsOpen(true); }).catch((e) => { setClips([]); setErr(errorText(e)); }); }, [dir]);
-  const run = async (fn: () => Promise<void>) => { setWork(true); setErr(""); setNote(""); try { await fn(); } catch (e) { setErr(errorText(e)); } finally { setWork(false); } };
+  const run = async (fn: () => Promise<void>) => { setWork(true); setErr(""); setNote(""); setRemoved(null); try { await fn(); } catch (e) { setErr(errorText(e)); } finally { setWork(false); } };
   const refresh = async () => setClips(await api.compose<MotionClip[]>(dir, "library_list"));
   const add = () => run(async () => {
     const p = await open({ filters: [{ name: "Video", extensions: ["mp4", "mov"] }] });
@@ -64,9 +90,26 @@ function MotionLibrary({ dir, shot, hasVideo, onUsed, busy }: { dir: string; sho
     setNote(c.already ? `That video is already in the library as “${c.name}”.` : `Saved “${c.name}”.`); await refresh();
   });
   const saveShot = () => run(async () => { const c = await api.compose<MotionClip>(dir, "library_add", { shot }); setNote(c.already ? `Already in the library as “${c.name}”.` : `Saved “${c.name}” to the library.`); await refresh(); });
+  const exportAll = () => run(async () => {
+    const p = await save({ defaultPath: "PULSEFRAME motion library.zip", filters: [{ name: "Motion library", extensions: ["zip"] }] });
+    if (typeof p !== "string") return;
+    const r = await api.compose<{ count: number }>(dir, "library_export", { path: p });
+    setNote(`Saved ${r.count} motion${r.count === 1 ? "" : "s"} to the file.`);
+  });
+  const importPack = () => run(async () => {
+    const p = await open({ filters: [{ name: "Motion library", extensions: ["zip"] }] });
+    if (typeof p !== "string") return;
+    const r = await api.compose<{ added: number; skipped: number; refused: number; items: MotionClip[] }>(dir, "library_import", { path: p });
+    setClips(r.items);
+    setNote(`Added ${r.added}. ${r.skipped ? `${r.skipped} already here. ` : ""}${r.refused ? `${r.refused} could not be used (not a valid motion video).` : ""}`.trim());
+  });
+  const saveTags = (id: string) => run(async () => { setClips(await api.compose<MotionClip[]>(dir, "library_tag", { id, tags: parseTags(tagText) })); setTagging(null); });
+  const shown = filterClips(clips ?? [], query, tag);
+  const tags = tagCounts(clips ?? []);
   const use = (id: string) => run(async () => onUsed(await api.compose<ComposeState>(dir, "library_use", { shot, id })));
   const rename = (id: string) => run(async () => { setClips(await api.compose<MotionClip[]>(dir, "library_rename", { id, name })); setEditing(null); });
-  const remove = (c: MotionClip) => run(async () => { if (await ask(`Remove “${c.name}” from the library? Shots that already use it keep their own copy.`)) setClips(await api.compose<MotionClip[]>(dir, "library_remove", { id: c.id })); });
+  const remove = (c: MotionClip) => run(async () => { if (await ask(`Remove “${c.name}” from the library? Shots that already use it keep their own copy. You can undo this right after.`)) { setClips(await api.compose<MotionClip[]>(dir, "library_remove", { id: c.id })); setRemoved(c); } });
+  const restore = () => run(async () => { if (!removed) return; setClips(await api.compose<MotionClip[]>(dir, "library_restore", { id: removed.id })); setNote(`Brought back “${removed.name}”.`); setRemoved(null); });
   return (
     <details className="cp-lib" open={isOpen} onToggle={(e) => setIsOpen((e.target as HTMLDetailsElement).open)}>
       <summary>My motion library{clips ? ` (${clips.length})` : ""}</summary>
@@ -74,20 +117,35 @@ function MotionLibrary({ dir, shot, hasVideo, onUsed, busy }: { dir: string; sho
       <div className="cp-lib-bar">
         <button className="btn ghost small" disabled={work || busy} onClick={add}>Add a video to the library…</button>
         {hasVideo && <button className="btn ghost small" disabled={work || busy} onClick={saveShot}>Save this shot's motion to the library</button>}
+        <button className="btn ghost small" disabled={work || !clips?.length} onClick={exportAll} title="Save every motion, with its name and tags, in one file to take to another computer">Export the library…</button>
+        <button className="btn ghost small" disabled={work || busy} onClick={importPack} title="Add the motions from a library file saved on another computer">Import a library…</button>
       </div>
+      {clips && clips.length > 0 && <div className="cp-lib-find">
+        <input className="text-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a motion by name or tag" aria-label="Find a motion" maxLength={60} />
+        {tags.length > 0 && <div className="cp-tags" role="group" aria-label="Filter by tag">
+          {tags.map(([t, n]) => <button key={t} className={`cp-tag ${tag === t ? "on" : ""}`} aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>{t} <span className="dim">{n}</span></button>)}
+        </div>}
+      </div>}
       {clips && clips.length === 0 && <p className="dim">Nothing saved yet.</p>}
+      {clips && clips.length > 0 && shown.length === 0 && <p className="dim">No motion matches. <button className="link" onClick={() => { setQuery(""); setTag(null); }}>Show all</button></p>}
       <ul className="cp-clips">
-        {(clips ?? []).map((c) => (
+        {shown.map((c) => (
           <li key={c.id}>
-            <div className="cp-clip-img">{c.thumb ? <img src={c.thumb} alt="" /> : <span className="dim">no picture</span>}</div>
+            <div className="cp-clip-img" onPointerEnter={() => setPeek(c.id)} onPointerLeave={() => setPeek(null)} onFocus={() => setPeek(c.id)} onBlur={() => setPeek(null)} tabIndex={c.path ? 0 : undefined} aria-label={c.path ? `Preview ${c.name}` : undefined}>
+              {peek === c.id && c.path ? <video src={api.mediaUrl(c.path)} muted loop autoPlay playsInline preload="metadata" />
+                : c.thumb ? <img src={c.thumb} alt="" /> : <span className="dim">no picture</span>}</div>
             {editing === c.id
               ? <input className="text-input" autoFocus value={name} maxLength={60} aria-label="Name" onChange={(e) => setName(e.target.value)} onBlur={() => rename(c.id)} onKeyDown={(e) => { if (e.key === "Enter") rename(c.id); if (e.key === "Escape") setEditing(null); }} />
               : <button className="link cp-clip-name" title="Rename" onClick={() => { setEditing(c.id); setName(c.name); }}>{c.name}</button>}
             <span className="dim">{clipLine(c)}</span>
+            {tagging === c.id
+              ? <input className="text-input" autoFocus value={tagText} maxLength={200} aria-label="Tags, separated by commas" placeholder="walk, slow, dance" onChange={(e) => setTagText(e.target.value)} onBlur={() => saveTags(c.id)} onKeyDown={(e) => { if (e.key === "Enter") saveTags(c.id); if (e.key === "Escape") setTagging(null); }} />
+              : <button className="link cp-clip-tags" title="Edit tags" onClick={() => { setTagging(c.id); setTagText((c.tags ?? []).join(", ")); }}>{(c.tags ?? []).length ? (c.tags ?? []).map((t) => `#${t}`).join(" ") : "Add tags"}</button>}
             <div className="cp-clip-actions"><button className="btn small" disabled={work || busy} onClick={() => use(c.id)}>Use for this shot</button>
               <button className="btn ghost small" disabled={work} onClick={() => remove(c)} aria-label={`Remove ${c.name}`}>Remove</button></div>
           </li>))}
       </ul>
+      {removed && <p className="status-ok" role="status">Removed “{removed.name}”. <button className="link" disabled={work} onClick={restore}>Undo</button></p>}
       {note && <p className="status-ok" role="status">{note}</p>}
       {err && <p className="error-text" role="alert">{err}</p>}
     </details>

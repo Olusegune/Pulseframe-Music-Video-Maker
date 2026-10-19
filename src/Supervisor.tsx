@@ -4,6 +4,7 @@ import { DirectorChanges } from "./DirectorChanges";
 import { IntroCardSheet } from "./IntroCard";
 import * as I from "./icons";
 import { useRouting } from "./Routing";
+import { useBoard } from "./Board";
 
 type Item = { id: string; shot: string; source: string; severity: "major" | "minor" | "info"; title: string; detail: string; fix: string;
   kind: "image" | "video" | "lipsync"; render?: { provider: string; model: string } | null; actions: ("accept" | "ignore" | "fix" | "regenerate" | "recheck" | "title" | "card")[]; status: string;
@@ -36,6 +37,12 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
   const [err, setErr] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const { route } = useRouting(dir);
+  const { board, thumbs, want } = useBoard(dir, []);
+  const shotSrc = (id: string) => board?.shots.find((s) => s.id === id)?.thumb_src ?? null;
+  const pictureOf = (id: string) => { const s = shotSrc(id), t = s ? thumbs[s] : null; return t ? api.mediaUrl(`${dir}/${t}`) : null; };
+  const needed = (l?.items ?? []).map((i) => shotSrc(i.shot)).concat((l?.groups ?? []).flatMap((g) => g.shots.map(shotSrc))).filter((x): x is string => !!x);
+  const wantKey = needed.join("|") + "|" + (board?.shots.length ?? 0);
+  useEffect(() => { const srcs = [...(board?.shots ?? []).map((s) => s.thumb_src).filter((x): x is string => !!x)]; if (srcs.length) want(srcs); }, [wantKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const load = useCallback(() => api.supervisor<Listing>(dir, "list").then((r) => setL(normaliseListing(r))).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
 
@@ -109,7 +116,7 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
         <p className="sub">Every quality finding in one place: take reviews, keyframe checks, continuity, failed renders and shots still
           missing. Decide each one. Fix re-renders with the finding's correction; Regenerate re-renders as planned. Both show the price first
           and follow the project's mode and budget. Nothing is ever re-rendered without you.</p>
-        <DirectorChanges dir={dir} onChanged={onChanged} />
+        <DirectorChanges dir={dir} onChanged={onChanged} picture={pictureOf} />
         {l && <div className={`sup-summary ${l.summary.ready ? "ready" : ""}`}>
           {l.summary.ready ? <><I.Check size={16} /> <b>Release ready:</b> no open major findings.</> :
             <><I.Alert size={16} /> <b>{l.summary.major} major</b> finding{l.summary.major === 1 ? "" : "s"} to decide before release.</>}
@@ -144,6 +151,7 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
         {!l ? <div className="dim">Checking the production…</div> : items.length === 0 ? <p className="dim">Nothing here. {show === "open" ? "Every finding has a decision." : ""}</p> :
           <div className="sup-list">{items.map((i) => (
             <div key={i.id} className={`sup-item sev-${i.severity}`}>
+              {pictureOf(i.shot) && <img className="sup-pic" src={pictureOf(i.shot)!} alt={i.shot} />}
               <div className="sup-head">
                 <span className={`sup-sev ${i.severity}`}>{i.severity === "info" ? "note" : i.severity}</span>
                 <button className="link num" onClick={() => { onReview(i.shot); onClose(); }} title="Review this shot">{i.shot}</button>

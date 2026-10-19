@@ -129,8 +129,8 @@ def test_a_finished_keyframe_job_is_fitted_to_a_cinema_project(tmp_path, monkeyp
 
 # ---------------------------------------------------------------- the export that follows
 
-def test_a_21_9_project_exports_as_cinema_by_default():
+def test_each_project_shape_exports_in_its_own_format_by_default():
     from pulseframe_analysis import export
-    for ratio, preset in (("21:9", "cinema"), ("2.39:1", "cinema"), ("16:9", "youtube"), ("9:16", "vertical"), ("1:1", "square"), ("4:3", "youtube"), (None, "youtube")):
+    for ratio, preset in (("21:9", "ultrawide"), ("2.39:1", "cinema"), ("16:9", "youtube"), ("9:16", "vertical"), ("1:1", "square"), ("4:3", "classic"), ("4:5", "portrait"), (None, "youtube")):
         assert export.preset_for(ratio) == preset
     assert export.preset_for("21:9") in export.PRESETS

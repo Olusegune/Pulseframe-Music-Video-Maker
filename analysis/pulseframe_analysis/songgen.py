@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import uuid
@@ -42,6 +43,28 @@ def emit(**kw) -> None:
         print(json.dumps(kw), flush=True)
     except (OSError, ValueError):
         pass
+
+
+PRESETS = [
+    # id, name, style words, avoid words, a description for "describe the song" mode, tempo
+    ("afrobeats", "Afrobeats", "afrobeats, Lagos, swung percussion, talking drum, warm bass, bright guitar, call and response vocals", "slow ballad, orchestral, heavy metal", "A warm, danceable Afrobeats song with swung log-drum and shaker percussion, a bright guitar line and a catchy sing-along hook.", 104),
+    ("amapiano", "Amapiano", "amapiano, log drum bass, shakers, piano chords, South African house, airy vocals", "heavy metal, country", "A smooth amapiano track with a deep log-drum bass, rolling shakers, jazzy piano chords and an easy hook.", 112),
+    ("neo-soul", "Neo-soul", "neo-soul, warm Rhodes, live drums behind the beat, silky bass, intimate vocals, harmony stacks", "EDM, trap hi-hats, aggressive", "A slow, intimate neo-soul song with warm electric piano, relaxed live drums behind the beat and layered vocal harmonies.", 78),
+    ("highlife", "Highlife", "highlife, West African guitar, horns, congas, joyful, dance band", "dubstep, metal", "A joyful highlife song with interlocking guitars, bright horns and congas.", 108),
+    ("dancehall", "Dancehall", "dancehall, Jamaican riddim, heavy bass, patois-flavoured vocals, sparse drums", "orchestral, folk", "A dancehall song with a heavy bass riddim, sparse drums and a chantable hook.", 96),
+    ("hip-hop", "Hip-hop", "hip-hop, boom bap drums, deep bass, sampled soul chords, confident rap vocals", "country, opera", "A confident hip-hop track with punchy drums, a deep bass and a soulful sample.", 92),
+    ("latin-pop", "Latin pop and reggaeton", "reggaeton, dembow rhythm, Latin guitar, catchy hook, summer", "metal, slow ballad", "A summery reggaeton song with a dembow beat, Latin guitar and a catchy chorus.", 94),
+    ("bollywood", "Bollywood and bhangra", "bhangra, dhol, tumbi, Punjabi, festive, bright strings, big chorus", "dubstep, doom", "A festive bhangra-pop song driven by dhol drums, a tumbi riff and a big chorus.", 106),
+    ("kpop", "K-pop", "K-pop, glossy synths, tight vocal stacks, punchy drops, polished dance-pop", "folk, lo-fi", "A polished K-pop dance track with a punchy drop, tight vocal stacks and a memorable chorus.", 118),
+    ("house", "House and club", "house, four on the floor, rolling bassline, vocal chops, club", "ballad, acoustic", "A club house track with a four-on-the-floor kick, a rolling bassline and vocal chops.", 124),
+    ("funk-disco", "Funk and disco", "funk, disco, slap bass, horn stabs, strings, 70s groove", "dubstep, metal", "A 70s funk-disco groove with slap bass, horn stabs and swirling strings.", 112),
+    ("kizomba-soukous", "Kizomba and soukous", "soukous, kizomba, shimmering guitars, soft bass, romantic, sensual groove", "metal, hard rock", "A romantic Central African groove with shimmering guitars and a soft, steady bass.", 96),
+]
+
+
+def presets() -> list[dict]:
+    """Starting points for the song: style words, words to avoid, a description and a tempo. Everything stays editable; the filmmaker's own words are added to these, never replaced."""
+    return [{"id": i, "name": n, "style": s, "avoid": a, "prompt": p, "bpm": b} for i, n, s, a, p, b in PRESETS]
 
 
 def tags(text: str | list | None) -> list[str]:
@@ -91,6 +114,65 @@ def build_plan(lyrics: str, style: str | list | None = None, avoid: str | list |
     plan = {"positive_global_styles": tags(style), "negative_global_styles": tags(avoid), "sections": sections}
     return {"plan": plan, "sections": [{"name": x["section_name"], "lines": len(x["lines"]), "seconds": round(x["duration_ms"] / 1000)} for x in sections],
             "seconds": round(total / 1000), "warnings": warnings}
+
+
+ACE_SECTION = re.compile(r"^\[(.+?)\]\s*$")
+
+
+def ace_lyrics(lyrics: str) -> str:
+    """Tagged lyrics in the form ACE-Step reads: lowercase section tags without numbers ([Verse 1] becomes [verse]); instrumental when there are none."""
+    out = []
+    for raw in (lyrics or "").splitlines():
+        line = raw.strip()
+        m = ACE_SECTION.match(line)
+        if m:
+            tag = re.sub(r"[\d:()]+|\b(spoken|rap|ad-?lib)\b", "", m.group(1), flags=re.I).strip().lower()
+            out.append(f"[{tag or 'verse'}]")
+        elif line:
+            out.append(line)
+    return "\n".join(out)[:3000]
+
+
+def make_local(mode: str, lyrics: str = "", style: str | list | None = None, prompt: str = "", seconds: float = 90, instrumental: bool = False) -> dict:
+    """The song on this computer, free: ComfyUI's ACE-Step workflow (set up and downloaded in Settings, ComfyUI). No key and no credits; the first song loads the model and takes longer."""
+    import shutil
+    import time
+    import requests
+    from . import comfy
+    from . import voices as V
+    if "pulseframe-audio-acestep" not in {w["model"] for w in comfy.workflows()}:
+        raise SystemExit("The free music model isn't set up yet. In Settings, ComfyUI, press Set up and then Download the music model (about 8 GB), or make the song with ElevenLabs.")
+    tag_words = ", ".join(tags(style)) or "pop"
+    if mode == "describe":
+        tag_words = (tag_words + ", " + " ".join(str(prompt).split())[:300]).strip(", ")
+    text = "" if (instrumental or mode != "lyrics") else ace_lyrics(lyrics)
+    secs = float(min(240, max(10, seconds if mode != "lyrics" else (build_plan(lyrics, style)["seconds"] if lyrics.strip() else seconds))))
+    c = comfy.ComfyUI()
+    emit(event="progress", stage="The free music model is composing the song on this computer (the first one loads the model and takes longer)", progress=0.1)
+    sub = c.submit("pulseframe-audio-acestep", {"tags": tag_words, "lyrics": text or "[instrumental]", "seconds": secs})
+    t0 = time.time()
+    while True:
+        p = c.poll("pulseframe-audio-acestep", sub["id"])
+        if p["state"] == "done":
+            break
+        if p["state"] == "failed":
+            raise SystemExit("ComfyUI couldn't make the song: " + str(p.get("error")))
+        if time.time() - t0 > 1800:
+            raise SystemExit("The song took more than half an hour. Check ComfyUI.")
+        time.sleep(2)
+    os.makedirs(SONGS_DIR, exist_ok=True)
+    out = os.path.join(SONGS_DIR, f"song-{uuid.uuid4().hex[:8]}.mp3")
+    r = requests.get(p["url"], stream=True, timeout=120)
+    r.raise_for_status()
+    with open(out + ".part", "wb") as f:
+        shutil.copyfileobj(r.raw, f)
+    try:
+        length = len(V._decode(out + ".part")) / V.RATE
+    except SystemExit:
+        os.remove(out + ".part")
+        raise SystemExit("ComfyUI sent back something that isn't a song.")
+    os.replace(out + ".part", out)
+    return {"path": out, "seconds": round(length, 1), "asked_seconds": round(secs), "model": "ACE-Step (free, on this computer)", "bytes": os.path.getsize(out)}
 
 
 def make(mode: str, lyrics: str = "", style: str | list | None = None, avoid: str | list | None = None, prompt: str = "", seconds: float = 90,
@@ -148,17 +230,22 @@ def make(mode: str, lyrics: str = "", style: str | list | None = None, avoid: st
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-songgen")
-    ap.add_argument("action", choices=["plan", "make"])
+    ap.add_argument("action", choices=["plan", "make", "presets"])
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
-        if a.action == "plan":
+        if a.action == "presets":
+            res = {"presets": presets()}
+        elif a.action == "plan":
             res = build_plan(x.get("lyrics", ""), x.get("style"), x.get("avoid"))
             res = {k: v for k, v in res.items() if k != "plan"}
         else:
-            res = make(x.get("mode", "lyrics"), x.get("lyrics", ""), x.get("style"), x.get("avoid"), x.get("prompt", ""), float(x.get("seconds", 90)),
-                       bool(x.get("instrumental")), x.get("model", "music_v2_5"))
+            if x.get("engine") == "comfy":
+                res = make_local(x.get("mode", "lyrics"), x.get("lyrics", ""), x.get("style"), x.get("prompt", ""), float(x.get("seconds", 90)), bool(x.get("instrumental")))
+            else:
+                res = make(x.get("mode", "lyrics"), x.get("lyrics", ""), x.get("style"), x.get("avoid"), x.get("prompt", ""), float(x.get("seconds", 90)),
+                           bool(x.get("instrumental")), x.get("model", "music_v2_5"))
         emit(event="result", data=res)
         return 0
     except SystemExit as e:

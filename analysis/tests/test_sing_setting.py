@@ -92,4 +92,57 @@ def test_the_preview_says_what_was_chosen_and_how_much_vocal_is_heard(tmp_path, 
 def test_the_app_accepts_the_two_settings():
     lib = open(os.path.join(os.path.dirname(__file__), "..", "..", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
     assert '"offscreen" } else { "onscreen"' in lib or 'v == "offscreen"' in lib
-    assert 'settings["sing_shot"]' in lib and '["auto", "on", "off"]' in lib
+    assert 'settings["sing_shot"]' in lib and '["auto", "on", "off", "silent"]' in lib
+
+
+def test_a_quiet_story_scene_keeps_the_vocal_as_voice_over(tmp_path, monkeypatch):
+    """Exit Plan S06-01: a bedroom conversation 'begins to speak' while the song plays; nobody there sings it."""
+    from pulseframe_analysis import direction
+    monkeypatch.setattr(direction, "quiet_story_scene", lambda d, scene: True)
+    assert sings(tmp_path, ["Sege"], description="He begins to speak, low and slow.") is None
+    r = sings(tmp_path, ["Sege"], description="Sege sings at the microphone.")
+    assert r and r["performer"] == "Sege"
+    monkeypatch.setattr(direction, "quiet_story_scene", lambda d, scene: False)
+    assert sings(tmp_path, ["Sege"], description="He begins to speak, low and slow.")
+
+
+def test_hands_guard_covers_a_band_named_only_in_performers():
+    from pulseframe_analysis import anatomy
+    assert not anatomy.hands_guard({"performers": ["Band Members"], "visual_prompt": "wide"}, False)
+    assert anatomy.INSTRUMENT_WORDS.search("the bassist and a saxophonist")
+
+
+def test_a_band_in_the_shot_is_not_the_singer_when_the_lead_is_elsewhere(tmp_path):
+    assert sings(tmp_path, ["Band Members"], framing="Wide", description="The band plays while the singer finishes the song.") is None
+
+
+def test_a_silent_shot_has_no_sync_no_spoken_lines_and_asks_for_resting_mouths(tmp_path):
+    d, shot, plan = project(tmp_path, ["Sege"])
+    assert R.singing(d, shot, plan)
+    p = json.load(open(d + "/project.json"))
+    p["sing_shots"] = {"S02-05": "silent"}
+    json.dump(p, open(d + "/project.json", "w"))
+    assert R.sing_setting(d, "S02-05") == "silent" and R.singing(d, shot, plan) is None
+    json.dump({"native": True}, open(d + "/dialogue.json", "w"))
+    assert R.native_lines(d, shot) == []
+    assert R._with_movement(d, shot)["silent_mouths"] is True
+
+
+def test_the_silent_instruction_reaches_the_prompt(tmp_path, monkeypatch):
+    out = preview(tmp_path, monkeypatch, sing_shots={"S01-01": "silent"})
+    assert "Nobody in this shot sings or speaks" in out["payload"][out["manifest"]["roles"].get("prompt", "prompt")]
+    assert not out["lip_sync"]
+
+
+def test_the_sing_line_comes_early_and_says_stillness_is_not_for_the_mouth(tmp_path, monkeypatch):
+    out = preview(tmp_path, monkeypatch, lip_sync_mode="audio_first")
+    text = out["payload"][out["manifest"]["roles"].get("prompt", "prompt")]
+    assert text.index("along to") < 400 and "never to the mouth" in text
+
+
+def test_lip_notes_say_why_a_wide_crowded_shot_may_not_sync():
+    shot = {"framing": "medium", "performers": ["SEGE", "BAND"]}
+    notes = R.lip_notes(shot, {"performer": "SEGE"}, [{"media": "image"}] * 9, "x" * 3500 + " sings along " + "y" * 200)
+    assert len(notes) == 3 and "face is small" in notes[0] and "9 reference pictures" in notes[1] and "characters into" in notes[2]
+    assert R.lip_notes({"framing": "close-up", "performers": ["SEGE"]}, {"performer": "SEGE"}, [{"media": "image"}], "short") == []
+    assert R.lip_notes(shot, None, [], "") == []

@@ -17,6 +17,9 @@ export function usePerformance(dir: string) {
   return { perf: p, setPerf: set, reloadPerf: load };
 }
 
+const BIG: Record<string, number> = { restrained: 1, natural: 2, expressive: 3, dramatic: 4, energetic: 5 };   // how big the acting is, for the little meter on each card
+const overrides = (p: PerfData) => Object.values(p.characters).filter((v) => v !== "inherit").length + Object.values(p.scenes).filter((v) => v !== "inherit").length;
+
 /** Acting: the project's performance profile, with overrides per scene and per character. */
 export function PerformanceSheet({ dir, scenes, characters, onClose, onChanged }: {
   dir: string; scenes: { number: number; heading: string }[]; characters: string[]; onClose: () => void; onChanged: () => void;
@@ -30,17 +33,18 @@ export function PerformanceSheet({ dir, scenes, characters, onClose, onChanged }
       <div className="sheet glass perf-sheet" role="dialog" aria-label="Acting" onClick={(e) => e.stopPropagation()}>
         <div className="vs-head"><h2>Acting</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        <p className="sub">How big the performances are, and the small living motion between actions: blinks, breathing, weight shifts,
-          hair and fabric. It goes into every keyframe and video prompt, and moving stills of people gently breathe to match.
-          Free to change; only new renders use it.</p>
+        <p className="sub">How big the performances are, with the small living motion between actions: blinks, breathing, weight shifts. It goes into every new keyframe and video prompt. Free to change.</p>
         {err && <div className="error-text">{err}</div>}
         {!perf ? <div className="dim">Loading…</div> : <>
           <h3 className="perf-h">For the whole video</h3>
           <div className="perf-cards" role="radiogroup">{perf.profiles.map((p) => (
             <button key={p.id} role="radio" aria-checked={perf.set && perf.default === p.id}
                     className={`perf-card ${perf.set && perf.default === p.id ? "on" : ""}`} onClick={() => set({ default: p.id })}>
+              <span className="perf-meter" aria-hidden="true">{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= (BIG[p.id] ?? 2) ? "on" : ""} />)}</span>
               <b>{p.label}</b><span>{p.blurb}</span></button>))}</div>
           {!perf.set && <p className="dim">Not chosen yet: prompts carry each shot's own acting direction, but no blinks, breathing or weight shifts, until you pick one.</p>}
+          <details className="perf-more" open={Object.keys(perf.characters).some((k) => perf.characters[k] !== "inherit") || Object.keys(perf.scenes).some((k) => perf.scenes[k] !== "inherit")}>
+            <summary>Different for one character or scene{overrides(perf) ? <span className="dim"> ({overrides(perf)} set)</span> : null}</summary>
           <div className="perf-grid">
             <div>
               <h3 className="perf-h">By character</h3>
@@ -59,11 +63,11 @@ export function PerformanceSheet({ dir, scenes, characters, onClose, onChanged }
                     {perf.profiles.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></div>))}
             </div>
           </div>
-          <p className="dim">A shot's own choice (in its panel) wins, then the scene, then the character, then the whole video.</p>
-          <h3 className="perf-h">Emotional arc</h3>
-          <ArcSection dir={dir} onChanged={onChanged} />
-          <h3 className="perf-h">Signature gestures</h3>
-          <GesturesSection dir={dir} onChanged={onChanged} />
+          <p className="dim">A shot's own choice (in its panel) wins, then the scene, then the character, then the whole video.</p></details>
+          <details className="perf-more"><summary>Emotional arc <span className="dim">how each character's feeling travels through the song</span></summary>
+            <ArcSection dir={dir} onChanged={onChanged} /></details>
+          <details className="perf-more"><summary>Signature gestures <span className="dim">the small habits that make a character themselves</span></summary>
+            <GesturesSection dir={dir} onChanged={onChanged} /></details>
         </>}
       </div>
     </div>

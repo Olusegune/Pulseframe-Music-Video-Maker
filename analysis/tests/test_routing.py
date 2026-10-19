@@ -17,16 +17,17 @@ def _proj(tmp_path, routing_cfg=None):
     return str(d)
 
 
-def test_default_mode_is_premium_and_unchanged():
+def test_default_mode_is_balanced_since_1_49_0():
     s = routing.settings({})
-    assert s["mode"] == "premium" and s["budget_usd"] is None and not s["chosen"]
+    assert s["mode"] == "balanced" and s["budget_usd"] is None and not s["chosen"]
 
 
 def test_pick_follows_mode(monkeypatch):
     monkeypatch.setenv("KIE_KEY", "k")
     monkeypatch.setenv("FAL_KEY", "k")
     monkeypatch.setenv("PULSEFRAME_OPENAI_KEY", "k")
-    assert routing.pick({"routing": {"mode": "balanced"}}, "video")["model"] == "wan/3-0-video"
+    assert routing.pick({"routing": {"mode": "balanced"}}, "video")["model"] == "kling-2.6/image-to-video"      # close to Premium at about a third of the price
+    assert routing.pick({}, "video")["model"] == "kling-2.6/image-to-video"                                  # and what a project that never chose a mode gets
     assert routing.pick({"routing": {"mode": "balanced"}}, "image")["model"] == "google/nano-banana-edit"
     assert routing.pick({"routing": {"mode": "premium"}}, "video")["model"] == "bytedance/seedance-2"          # Kie.ai first, where both have it
     assert routing.pick({"routing": {"mode": "premium"}}, "image")["provider"] == "kie"

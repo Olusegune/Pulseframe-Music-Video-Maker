@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText, fmtTime, type LightShot, type LightingPlan } from "./api";
 import * as I from "./icons";
-import { applySentence, lightColour, sceneLine, targets } from "./lightingView";
+import { applySentence, groupRuns, lightColour, runName, runTick, sceneLine, targets, type LightRun } from "./lightingView";
 
 /** The strip of light across the film: one block per shot, as wide as the shot is long, coloured by the planned light. */
 export function LightStrip({ shots, onPick }: { shots: LightShot[]; onPick?: (id: string) => void }) {
@@ -13,6 +13,35 @@ export function LightStrip({ shots, onPick }: { shots: LightShot[]; onPick?: (id
                 style={{ flexGrow: Math.max(0.1, s.end - s.start) / total * 1000, background: lightColour(s) }}
                 title={`${s.shot} · ${s.label} · ${s.design.label}, about ${s.design.kelvin} K`} aria-label={`${s.shot}: ${s.label}, ${s.design.label}`} />))}
     </div>
+  );
+}
+
+/** One run of shots that share a light: a single quiet line, with the reasoning and the exact words one click away. */
+function Run({ run, ticked, onToggle, onShow }: { run: LightRun; ticked: ReadonlySet<string>; onToggle: (id: string) => void; onShow: (id: string) => void }) {
+  const f = run.first;
+  const tick = runTick(run, ticked);
+  const toggleAll = () => { const want = tick !== "all"; for (const s of run.shots) if (ticked.has(s.shot) !== want) onToggle(s.shot); };
+  return (
+    <details className={`lt-run ${tick === "none" ? "" : "on"}`} id={`lt-${f.shot}`}>
+      <summary>
+        <input type="checkbox" checked={tick === "all"} ref={(el) => { if (el) el.indeterminate = tick === "some"; }} onChange={toggleAll} onClick={(e) => e.stopPropagation()}
+               aria-label={`Select ${runName(run)}`} />
+        <span className="lt-swatch" style={{ background: lightColour(f) }} aria-hidden="true" />
+        <span className="lt-name"><b className="num">{runName(run)}</b><span className="dim num">{fmtTime(f.start)}{run.shots.length > 1 ? ` · ${run.shots.length} shots` : ""}</span></span>
+        <span className="chip">{f.label}</span>
+        <span className="lt-light">{f.design.label} · {f.design.kelvin} K</span>
+        {run.own && <span className="chip warn" title="You chose this light yourself">your choice</span>}
+        {run.held && <span className="chip" title="Held at the scene's mood so the light doesn't flicker">held steady</span>}
+        <span className="lt-chev" aria-hidden="true" />
+      </summary>
+      <div className="lt-detail">
+        <p className="lt-why">{f.why}</p>
+        <p className="lt-words">{f.design.wording}</p>
+        <ul className="lt-shots">{run.shots.map((s) => (
+          <li key={s.shot}><label><input type="checkbox" checked={ticked.has(s.shot)} onChange={() => onToggle(s.shot)} aria-label={`Select shot ${s.shot}`} /> <b className="num">{s.shot}</b> <span className="dim num">{fmtTime(s.start)}</span></label>
+            <button className="link" onClick={() => onShow(s.shot)}>Show</button></li>))}</ul>
+      </div>
+    </details>
   );
 }
 
@@ -57,8 +86,7 @@ export function LightingSheet({ dir, onClose, onChanged, onSelect }: { dir: stri
         <div className="rv-head">
           <div>
             <h2>Light the story</h2>
-            <p className="sub">The app reads the mood of every shot, from the feeling, the words, the action, the performance and how loud the song is, and plans the light to match.
-              A scene keeps one light unless the mood really turns.</p>
+            <p className="sub">The app reads the mood of every shot and plans the light to match. A scene keeps one light unless the mood really turns.</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>
@@ -66,27 +94,14 @@ export function LightingSheet({ dir, onClose, onChanged, onSelect }: { dir: stri
         {plan && !plan.count && <div className="review-empty">There is no shot plan yet. Press Direct My Video first.</div>}
         {plan && plan.count > 0 && pick && <>
           <LightStrip shots={plan.shots} onPick={(id) => document.getElementById(`lt-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} />
-          <div className="lt-legend dim">Left to right is the film. Each block is coloured by the light and the mood; darker blocks are higher contrast. Click one to jump to its shot.</div>
+          <div className="lt-legend dim">Each block is one shot, coloured by its light and mood. Click one to jump to it.</div>
           <div className="lt-list">
             {byScene.map(([scene, rows]) => {
               const info = plan.scenes.find((x) => x.scene === scene);
               return (
                 <section key={scene} className="lt-scene">
-                  <h3 className="perf-h">Scene {scene} <span className="dim" style={{ textTransform: "none", letterSpacing: 0 }}>{info?.heading}{info ? ` · ${sceneLine(info)}` : ""}</span></h3>
-                  {rows.map((s) => (
-                    <label key={s.shot} id={`lt-${s.shot}`} className={`lt-row ${ticked.has(s.shot) ? "on" : ""}`}>
-                      <input type="checkbox" checked={ticked.has(s.shot)} onChange={() => toggle(s.shot)} aria-label={`Select shot ${s.shot}`} />
-                      <span className="lt-swatch" style={{ background: lightColour(s) }} aria-hidden="true" />
-                      <span className="lt-main">
-                        <span className="lt-top"><b className="num">{s.shot}</b> <span className="dim num">{fmtTime(s.start)}</span> <span className="chip">{s.label}</span>
-                          <span className="lt-light">{s.design.label} · {s.design.kelvin} K</span>
-                          {s.user_set && <span className="chip warn" title="You chose this light yourself">your choice</span>}
-                          {s.held && <span className="chip" title="Held at the scene's mood so the light doesn't flicker">held steady</span>}</span>
-                        <span className="lt-why dim">{s.why}</span>
-                        <span className="lt-words">{s.design.wording}</span>
-                      </span>
-                      <button className="btn ghost small" onClick={(e) => { e.preventDefault(); onSelect?.(s.shot); onClose(); }}>Show</button>
-                    </label>))}
+                  <h3 className="lt-scene-h">Scene {scene}<span className="dim">{[info?.heading, info ? sceneLine(info) : ""].filter(Boolean).join(" · ")}</span></h3>
+                  {groupRuns(rows).map((run) => <Run key={run.first.shot} run={run} ticked={ticked} onToggle={toggle} onShow={(id) => { onSelect?.(id); onClose(); }} />)}
                 </section>);
             })}
           </div>

@@ -128,7 +128,8 @@ export default function App() {
     <>
       {engine && !engine.ready && <EngineSetup gpu={engine.gpu} onReady={() => setEngine({ ...engine, ready: true })} />}
       {(!engine || engine.ready) && view.name === "home" && <Home onSong={(f) => newProject(f)} onNew={() => newProject()} onProduce={() => newProject(null, true)} onOpen={openProject}
-                                                                     onShow={(d) => setView({ name: "show", dir: d })} onChooseProject={chooseProject} onSettings={() => setSettings(true)} onHelp={() => setHelp(true)} />}
+                                                                     onShow={(d) => setView({ name: "show", dir: d })} onChooseProject={chooseProject} onSettings={() => setSettings(true)} onHelp={() => setHelp(true)}
+                                                                     onSample={async () => { setToast("Making the sample project…"); try { const d = await api.makeSample(); setToast(""); await openProject(d); } catch (e) { setToast(""); setError(errorText(e)); } }} />}
       {toast && <div className="toast glass mini" role="status">{toast}</div>}
       {view.name === "analysis" && <Analysis dir={view.dir} title={view.title}
                                              onDone={() => openProject(view.dir)} onBack={() => backFrom(view.dir)} />}

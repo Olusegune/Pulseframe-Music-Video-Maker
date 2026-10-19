@@ -1,0 +1,605 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pulseframe.local/schemas/production-manifest-1.0.json",
+  "title": "PULSEFRAME Production Manifest (schema_version 1.0)",
+  "description": "What PULSEFRAME's Import production package opens. The manifest file can have any name but must contain schema_version, project and assets; it can sit anywhere in the ZIP (the top-level one is preferred). Paths are relative to the manifest.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "project",
+    "assets"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "title"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aspect_ratio": {
+          "type": "string",
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9",
+            "2.39:1",
+            "4:5"
+          ]
+        },
+        "visual_style": {
+          "type": "string"
+        },
+        "producer_mode": {
+          "enum": [
+            "quick_produce",
+            "producer_mode"
+          ]
+        }
+      }
+    },
+    "song": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The audio file in the package (wav, mp3, m4a, flac, aac or ogg). A video is NOT read as audio: extract its sound first. Leave null and the app asks for the song."
+        },
+        "duration_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bpm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timing_confidence": {
+          "enum": [
+            "verified",
+            "approximate",
+            "unknown"
+          ]
+        },
+        "lyrics_file": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Plain text, [Section] tags and lyric lines only."
+        },
+        "song_map_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "characters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/asset"
+          }
+        },
+        "wardrobe": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/asset"
+          }
+        },
+        "props": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/asset"
+          }
+        },
+        "environments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/asset"
+          }
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/asset"
+          }
+        }
+      }
+    },
+    "choreography": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/choreography"
+      }
+    },
+    "shots": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/shot"
+      }
+    },
+    "continuity": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "production_bible": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "known_exceptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "world": {
+          "type": "string"
+        },
+        "always": {
+          "type": "string"
+        },
+        "palette": {
+          "type": "string"
+        },
+        "never_show": {
+          "type": "string"
+        }
+      }
+    },
+    "qa": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "readiness": {
+          "enum": [
+            "READY",
+            "READY WITH WARNINGS",
+            "NOT READY"
+          ]
+        },
+        "report": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "asset": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique across the whole manifest; every shot refers to it."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "How the app labels it; for characters, the name the script and lyrics use."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "character",
+            "wardrobe",
+            "prop",
+            "environment",
+            "set",
+            "style",
+            "lighting",
+            "video",
+            "audio"
+          ],
+          "description": "Optional: the group it is listed under decides it (characters, wardrobe, props, environments, references). 'environment' and 'set' are the same."
+        },
+        "canonical": {
+          "type": "boolean"
+        },
+        "source": {
+          "enum": [
+            "user",
+            "generated",
+            "derived"
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Pictures (PNG, JPEG, WebP), the character sheet first. Written specs (.md, .txt, .pdf, .json) are kept but never sent to a model."
+        },
+        "locked_rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Short statements that never change; placed in full into every prompt that uses the asset."
+        },
+        "flexible_rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": "string"
+        },
+        "owner_character_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "shot": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sequence_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "end_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "song_section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lyric_cue": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "environment_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scene": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "character_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "wardrobe_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "prop_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "action": {
+          "type": "string"
+        },
+        "performance": {
+          "type": "string"
+        },
+        "expression": {
+          "type": "string"
+        },
+        "framing": {
+          "type": "string"
+        },
+        "camera": {
+          "type": "string"
+        },
+        "lighting": {
+          "type": "string"
+        },
+        "choreography_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "continuity_notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reference_assets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "choreography": {
+      "type": "object",
+      "required": [
+        "id",
+        "character_id",
+        "classification"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "character_id": {
+          "type": "string"
+        },
+        "classification": {
+          "type": "string",
+          "description": "A word like dance, choreo, groove or footwork makes it a dance entry; anything else (restrained, subtle, dramatic, energetic, expressive) sets the character's acting profile."
+        },
+        "visual_sheet": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "written_spec": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "moves": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": true,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "song_section": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lyric_cue": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "start_seconds": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "end_seconds": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "timing_confidence": {
+                "enum": [
+                  "verified",
+                  "approximate",
+                  "unknown"
+                ]
+              },
+              "start_pose": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              },
+              "footwork": {
+                "type": "string"
+              },
+              "arms": {
+                "type": "string"
+              },
+              "torso": {
+                "type": "string"
+              },
+              "head_gaze": {
+                "type": "string"
+              },
+              "expression": {
+                "type": "string"
+              },
+              "end_pose": {
+                "type": "string"
+              },
+              "travel": {
+                "type": "string"
+              },
+              "camera_relationship": {
+                "type": "string"
+              },
+              "transition": {
+                "type": "string"
+              },
+              "energy": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 10
+              }
+            }
+          }
+        }
+      }
+    },
+    "move": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "song_section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lyric_cue": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "start_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "end_seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timing_confidence": {
+          "enum": [
+            "verified",
+            "approximate",
+            "unknown"
+          ]
+        },
+        "start_pose": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "footwork": {
+          "type": "string"
+        },
+        "arms": {
+          "type": "string"
+        },
+        "torso": {
+          "type": "string"
+        },
+        "head_gaze": {
+          "type": "string"
+        },
+        "expression": {
+          "type": "string"
+        },
+        "end_pose": {
+          "type": "string"
+        },
+        "travel": {
+          "type": "string"
+        },
+        "camera_relationship": {
+          "type": "string"
+        },
+        "transition": {
+          "type": "string"
+        },
+        "energy": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10
+        }
+      }
+    }
+  }
+}

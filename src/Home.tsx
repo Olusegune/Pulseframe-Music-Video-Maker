@@ -13,9 +13,9 @@ import { UpdatePill } from "./Updates";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 
-export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject, onSettings, onHelp }: {
+export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject, onSettings, onHelp, onSample }: {
   onSong: (path: string) => void; onNew: () => void; onProduce: () => void; onOpen: (dir: string) => void; onShow: (dir: string) => void;
-  onChooseProject: () => void; onSettings: () => void; onHelp: () => void;
+  onChooseProject: () => void; onSettings: () => void; onHelp: () => void; onSample?: () => void;
 }) {
   const [newShow, setNewShow] = useState<string | null>(null);
   const [showErr, setShowErr] = useState("");
@@ -74,6 +74,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
           </div>
           <div className="home-cta-sub"><b>Create from song</b>: AI plans everything and you approve each step. <b>New Project</b>: you bring the pieces.</div>
           <button className="link" onClick={choose}>or choose a song file directly</button>
+          {onSample && <button className="link" onClick={onSample} title="A 24-second sample song with a shot plan, two people and a colour card on every shot. Free: nothing is generated or sent.">or try a free sample project first</button>}
           <div className="hint">{hint || "MP3, WAV, M4A, FLAC · or a video's soundtrack"}</div>
         </div>
         <div className="home-secondary">

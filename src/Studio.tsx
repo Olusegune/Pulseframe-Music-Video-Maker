@@ -1,21 +1,39 @@
 import { SHORTCUTS, GROUPS, find as findShortcut, isTyping } from "./shortcuts";
+import { KeyframeTools } from "./KeyframeTools";
+import { planFit } from "./takeWindowMath";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toggleShotSound } from "./ShotSound";
 import { Palette, type Command } from "./Palette";
 import { PlayerOverlays } from "./PlayerOverlays";
-import { api, errorText, fmtTime, type BoardShot, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
+import { api, errorText, fmtTime, type BoardShot, type FitChoice, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, RenderPanel } from "./Render";
-import { AUTO_MODEL, type Job, type KeyStatus, type Overlay } from "./api";
+import { AUTO_MODEL, type Job, type KeyStatus, type Overlay, type ShotHistory } from "./api";
 import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { needsAttention, ReviewSheet } from "./Review";
 import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
+import { AgentSheet } from "./AgentSheet";
+import { CheckupSheet } from "./Checkup";
+import { DanceStudio } from "./DanceStudio";
+import type { GuideTip } from "./api";
+import { VoicesSheet } from "./Voices";
+import { IntegritySheet } from "./Integrity";
+import { DirectionSheet } from "./Direction";
+import { StyleBibleSheet } from "./StyleBible";
+import { InstrumentsSheet } from "./Instruments";
+import { AdvisorSheet } from "./Advisor";
+import { VersionsSheet } from "./Versions";
+import { DirectorsReviewSheet } from "./DirectorsReview";
+import { SoundLanesSheet } from "./SoundLanes";
+import { CastBoardSheet } from "./CastBoard";
 import { readFlag, writeFlag } from "./panelState";
+import { attentionStarts, COMPACT_HEIGHT, HEIGHT_MAX, HEIGHT_MIN, PPS_MAX, PPS_MIN, readLayout, stepAttention, writeLayout } from "./timelineView";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
 import { batchOutcome } from "./queueMath";
+import { tellDone } from "./notify";
 import { KeyframePanel } from "./Keyframe";
 import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
 import { ContinuitySheet, ShotContinuity } from "./Continuity";
@@ -73,6 +91,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [pinned, setPinned] = useState(false);     // the viewer shows the shot you clicked, until you play or scrub: then it follows the playhead again
   const [volume, setVolume] = useState(() => { try { const v = Number(localStorage.getItem("pf-volume")); return Number.isFinite(v) && localStorage.getItem("pf-volume") !== null ? v : 0.9; } catch { return 0.9; } });
   const [muted, setMuted] = useState(false);
   const [songError, setSongError] = useState("");
@@ -84,17 +103,43 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [inspector, setInspector] = useState(true);
   const [timelineOpen, setTimelineOpenState] = useState(() => readFlag("pf-timeline", true));     // the timeline can be put away to give the video the room; remembered
   const setTimelineOpen = (v: boolean | ((x: boolean) => boolean)) => setTimelineOpenState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-timeline", n); return n; });
+  const needsRef = useRef<ReadonlySet<string>>(new Set());                                  // the shots that need a look, for the key handler
+  const [tlCompact, setTlCompactState] = useState(() => !!readLayout(project.dir).compact);     // compact timeline, remembered for this project
+  const setTlCompact = (v: boolean | ((x: boolean) => boolean)) => setTlCompactState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeLayout(project.dir, { compact: n }); return n; });
   const [job, setJob] = useState<{ title: string; detail: string } | null>(null);
   const [error, setError] = useState("");
   const [jobs, setJobs] = useState<Job[]>(project.jobs ?? []);
   const [keys, setKeys] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false, elevenlabs: false });
   const [confirmAll, setConfirmAll] = useState(false);
   const [selecting, setSelecting] = useState(false);
+  const [selectAll, setSelectAll] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [lookOpen, setLookOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [lightOpen, setLightOpen] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
+  const [danceOpen, setDanceOpen] = useState(false);
+  const [prepareFirst, setPrepareFirst] = useState(false);
+  const [guideTip, setGuideTip] = useState<GuideTip | null>(null);
+  const [voicesOpen, setVoicesOpen] = useState(false);
+  const [integrityOpen, setIntegrityOpen] = useState(false);
+  const [directionOpen, setDirectionOpen] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [instOpen, setInstOpen] = useState(false);
+  const [advisorOpen, setAdvisorOpen] = useState(false);
+  useEffect(() => {      // the next free step: looked up when the project opens and again after the sheets that can change it close
+    if (!project.directed && !project.production) { setGuideTip(null); return; }
+    if (checkOpen || voicesOpen || danceOpen) return;
+    let live = true;
+    api.guide<{ tip: GuideTip | null }>(project.dir, "tip").then((r) => { if (live) setGuideTip(r.tip); }).catch(() => { if (live) setGuideTip(null); });
+    return () => { live = false; };
+  }, [project.dir, project.directed, project.production, checkOpen, voicesOpen, danceOpen]);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [dreviewOpen, setDreviewOpen] = useState(false);
+  const [lanesOpen, setLanesOpen] = useState(false);
+  const [castOpen, setCastOpen] = useState(false);
   useEffect(() => { const h = () => setLightOpen(true); window.addEventListener("pf-open-lighting", h); return () => window.removeEventListener("pf-open-lighting", h); }, []);
   const [batch, setBatch] = useState<{ text: string; failed: number } | null>(null);
   const [commanding, setCommanding] = useState(false);
@@ -120,9 +165,18 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [contOpen, setContOpen] = useState(false);
   const [perfOpen, setPerfOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
+  const [kfTools, setKfTools] = useState(false);                       // Keyframe tools: check hands in every keyframe, redo on one picture model
+  useEffect(() => {                                                    // a panel asks to be shown where a layer is: open the timeline and go there
+    const show = () => setTimelineOpen(true);
+    const go = (e: Event) => { const t = Number((e as CustomEvent<number>).detail); if (Number.isFinite(t)) seek(t); };
+    window.addEventListener("pf-show-timeline", show); window.addEventListener("pf-seek", go);
+    return () => { window.removeEventListener("pf-show-timeline", show); window.removeEventListener("pf-seek", go); };
+  });   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const on = () => setKfTools(true); window.addEventListener("pf-open-keyframe-tools", on); return () => window.removeEventListener("pf-open-keyframe-tools", on); }, []);
   const [supOpen, setSupOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
   const [frameOpen, setFrameOpen] = useState(false);
+  const [frameAt, setFrameAt] = useState<number | null>(null);        // the moment a frame is inserted at, when it was opened from the timeline
   const [upscaling, setUpscaling] = useState<UpscaleRequest | null>(null);
   useEffect(() => { const on = (e: Event) => setUpscaling((e as CustomEvent<UpscaleRequest>).detail); window.addEventListener("pf-open-upscale", on); return () => window.removeEventListener("pf-open-upscale", on); }, []);
   const barRef = useRef<HTMLElement | null>(null);
@@ -140,6 +194,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [night, setNight] = useState<{ active?: boolean; ready?: boolean; shots?: number; with_video?: number; export?: string | null; finished?: number | null; comfy_video?: string } | null>(null);
   const [toastMsg, setToastMsg] = useState("");
   const say = (t: string) => { setToastMsg(t); window.setTimeout(() => setToastMsg(""), 2600); };
+  // Undo for changes to a shot (approve, keyframe, end frame, motion, lock): the engine keeps the journal; this offers it
+  const [hist, setHist] = useState<ShotHistory | null>(null);
+  const [undoOffer, setUndoOffer] = useState<string | null>(null);
+  const [histTick, setHistTick] = useState(0);
+  const seenHist = useRef<Set<string> | null>(null);                                                  // changes already seen, so only a new one is offered
+  const offerTimer = useRef<number | undefined>(undefined);
   const quickApprove = async (id: string) => {   // A: approve this shot's waiting keyframe, or its newest take
     try {
       if (pendingKf[id]) { await api.library(project.dir, "approve_keyframes", { shots: [id] }); say(`Keyframe approved for ${id}`); }
@@ -220,6 +280,29 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     api.loadProject(project.dir).then((p) => { if (p.jobs) mergeJobs(p.jobs); if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {});
     reloadBoard(); refreshPendingKf();
   }, [project.dir, reloadBoard, refreshPendingKf]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const afterHistory = useCallback(() => {
+    reloadBoard(); mediaChanged(); setHistTick((t) => t + 1);
+    api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {});
+    window.dispatchEvent(new Event("pf-media-changed"));
+  }, [project.dir, reloadBoard, mediaChanged]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const loadHist = useCallback((offer: boolean) => {
+    api.shotHistory(project.dir, "list").then((h) => {
+      setHist(h);
+      const seen = seenHist.current;
+      const fresh = seen ? h.undo.filter((e) => !seen.has(e.id)) : [];
+      seenHist.current = new Set([...(seen ?? []), ...h.undo.map((e) => e.id)]);
+      if (offer && fresh.length) {
+        setUndoOffer(fresh[0].label);
+        window.clearTimeout(offerTimer.current);
+        offerTimer.current = window.setTimeout(() => setUndoOffer(null), 8000);
+      }
+    }).catch(() => {});
+  }, [project.dir]);
+  useEffect(() => { seenHist.current = null; loadHist(false); const on = () => loadHist(true); window.addEventListener("pf-shot-changed", on); return () => window.removeEventListener("pf-shot-changed", on); }, [loadHist]);
+  const stepHist = (which: "undo" | "redo") => {
+    setUndoOffer(null);
+    api.shotHistory(project.dir, which).then((h) => { setHist(h); seenHist.current = new Set([...(seenHist.current ?? []), ...h.undo.map((e) => e.id)]); say(`${which === "undo" ? "Undone" : "Redone"}: ${h.label ?? "change"}`); afterHistory(); }).catch((err) => say(errorText(err)));
+  };
   const [mediaNote, setMediaNote] = useState("");
   const [mediaMenu, setMediaMenu] = useState(false);
   const stillable = (board?.shots ?? []).filter((b) => b.keyframe && !b.preview && !b.locked).length;
@@ -232,6 +315,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     if (queue.active === 0 && prevActive.current > 0 && batchSince.current) {
       const o = batchOutcome(jobs, batchSince.current);
       setBatch({ text: o.text, failed: o.failed });
+      void tellDone(o.ready, o.failed);                     // outside the window too, when you are not looking at it
       batchSince.current = 0;
     }
     prevActive.current = queue.active;
@@ -299,8 +383,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     const a = audio.current;
     const c = Math.max(0, Math.min(t, map?.duration ?? 0));
     if (a) a.currentTime = c;
+    setPinned(false);
     setTime(c);
   }, [map]);
+  useEffect(() => { if (playing) setPinned(false); }, [playing]);
+  useEffect(() => { setPinned(true); }, [sel]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -325,6 +412,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "end": seek(map?.duration ?? 0); break;
         case "prev": { const prev = [...starts].reverse().find((t) => t < time - 0.25); seek(prev ?? 0); break; }
         case "next": { const next = starts.find((t) => t > time + 0.05); if (next !== undefined) seek(next); break; }
+        case "prev_flag": case "next_flag": {
+          const t = stepAttention(attentionStarts(shots, needsRef.current), time, hit.id === "next_flag" ? 1 : -1);
+          if (t === null) say(hit.id === "next_flag" ? "No later shot needs attention." : "No earlier shot needs attention."); else seek(t);
+          break;
+        }
+        case "undo_shot": case "redo_shot": stepHist(hit.id === "undo_shot" ? "undo" : "redo"); break;
         case "approve": if (cur) quickApprove(cur.id); break;
         case "frames": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: "frames" })), 50); } break;
         case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
@@ -335,6 +428,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           .then(() => window.dispatchEvent(new Event("pf-overlays-changed"))).catch((err) => say(errorText(err))); break;
         case "keys": setKeysHelp((v) => !v); break;
         case "timeline": setTimelineOpen((v) => !v); break;
+        case "timeline_compact": if (timelineOpen) setTlCompact((v) => !v); break;
         case "palette": setPaletteOpen((v) => !v); break;
         case "undo": case "redo": case "redo_y": if (layersOpen) window.dispatchEvent(new CustomEvent("pf-layers-history", { detail: hit.id === "undo" ? "undo" : "redo" })); else e.preventDefault(); break;
         case "shot_sound": if (cur) toggleShotSound(project.dir, cur.id).then((m) => { say(m); window.dispatchEvent(new Event("pf-media-changed")); }).catch((err) => say(errorText(err))); break;
@@ -345,7 +439,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   }, [toggle, seek, time, focus, setFocusMode, shots, map, plan, layersOpen, layerSel]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
-  const shown = sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
+  const shown = pinned && sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
   // the player's caption follows your edits (Export > Lyric captions): changed wording, hidden lines
   const [capLines, setCapLines] = useState<{ text: string; start: number; end: number; hidden: boolean }[]>([]);
   useEffect(() => {
@@ -370,7 +464,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     finally { un(); setJob(null); }
   };
 
-  const flagged = shots.filter((s) => (s.flags?.length ?? 0) > 0 || needsAttention(latest.get(s.id))).length;
+  const needsLook = new Set(shots.filter((s) => (s.flags?.length ?? 0) > 0 || needsAttention(latest.get(s.id)) || boardShot.get(s.id)?.keyframe_check === "fail").map((s) => s.id));
+  needsRef.current = needsLook;
+  const flagged = needsLook.size;
   // shots cut from the song alone have nothing described to render yet
   const described = (s: Shot) => !!((s as { visual_prompt?: string }).visual_prompt || s.beats?.length || (s as { description?: string }).description);
   const toRender = shots.filter((s) => { const j = latest.get(s.id); return (!j || j.state === "failed") && described(s); });
@@ -395,18 +491,31 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Folder />} label="Project" onClick={() => { setSel(null); setInspector(true); }} />
         <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
+        <RailGroup id="plan" label="Plan">
         <RailBtn icon={<I.Mountain />} label="Directions" onClick={() => setDlOpen(true)} />
-        <RailBtn icon={<I.Wand />} label="Supervisor" onClick={() => setSupOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Mask />} label="Scenes" onClick={() => setDirectionOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.ImageIcon />} label="Art style" onClick={() => setStyleOpen(true)} />
         <RailBtn icon={<I.User />} label="Acting" onClick={() => setPerfOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Film />} label="Continuity" onClick={() => setContOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
-        <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
-                 badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
-        <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Mic />} label="Voices" onClick={() => setVoicesOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Dance />} label="Dance" onClick={() => setDanceOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Wave />} label="Instruments" onClick={() => setInstOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Rocket />} label="Model plans" onClick={() => setAdvisorOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        </RailGroup>
+        <RailGroup id="polish" label="Polish">
+        <RailBtn icon={<I.Alert />} label="Integrity" onClick={() => setIntegrityOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Wand />} label="Supervisor" onClick={() => setSupOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Sparkle />} label="AI" onClick={() => setAgentOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Layers />} label="Layers" onClick={() => setLayersOpen((v) => !v)} active={layersOpen} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Light />} label="Lighting" onClick={() => setLightOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Lens />} label="Colour match" onClick={() => setColourOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Trash />} label="Clean up" onClick={() => setCleanOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        </RailGroup>
         <div className="spacer" />
+        <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
+        <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} disabled={!plan}
+                 badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />
+        <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} disabled={!plan} why="Needs a shot plan first: press Direct My Video." />
         <RailBtn icon={<I.Gear />} label="Settings" onClick={onSettings} />
       </nav>
 
@@ -482,7 +591,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)} tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
+          onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }}
           test={pickTestShot(shots.map((x) => ({ id: x.id, start: x.start, end: x.end, framing: x.framing, performers: x.performers, emotion: x.emotion, text: [x.description, x.performance, x.movement].filter(Boolean).join(" ") })),
                              keyframes[planName] ?? {}, new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)), map?.lyrics ?? [])} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
           input={{ hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
@@ -493,7 +603,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             if (step.startsWith("test:")) open(step.slice(5), "video");
             else if (step === "refs") setLibraryOpen(true);
             else if (step === "export") setExporting(true);
-            else if (step === "keyframes") open((shots.find((x) => !(keyframes[planName] ?? {})[x.id]) ?? shots[0])?.id, "keyframe");
+            else if (step === "keyframes") { setSelectAll(true); setSelecting(true); }
             else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
           }} />}
 
@@ -510,7 +620,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <StillPreview src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} motion={boardShot.get(shown.id)!.preview_motion} drift={boardShot.get(shown.id)!.preview_drift} playing={playing}
                             duration={shown.end - shown.start} offset={time - shown.start} /> :
              shown && boardShot.get(shown.id)?.preview && /\.(mp4|mov|webm|m4v)$/i.test(boardShot.get(shown.id)!.preview!) ?
-              <Clip src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} offset={time - shown.start} playing={playing} /> :
+              <Clip key={boardShot.get(shown.id)!.preview!} src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} offset={time - shown.start} slot={shown.end - shown.start} fit={boardShot.get(shown.id)!.fit} playing={playing} /> :
               shown && boardShot.get(shown.id)?.keyframe ? <img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.keyframe}`)} /> : null}
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
                                  hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
@@ -544,7 +654,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         {inspector && <div className="insp-resize" onPointerDown={dragInspector} title="Drag to resize" role="separator" aria-orientation="vertical" />}
         {layersOpen && <LayersPanel docked dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
         <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
-        <Inspector sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
+        <Inspector key={histTick} sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
                    onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot): ShotTabs => {
@@ -587,7 +697,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label="Show the timeline" title="Show the timeline (Ctrl+J)"><I.PanelBottom size={14} /> Show the timeline <span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
-      {timelineOpen && <Timeline map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />}
@@ -614,6 +724,23 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                   onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onUndo={async () => { try { await api.undoCommand(project.dir, cmdResult.id!); setCmdResult(null); onReload(); } catch (e) { setError(errorText(e)); } }} />}
       {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); window.dispatchEvent(new Event("pf-media-changed")); }} />}
+      {castOpen && <CastBoardSheet dir={project.dir} onClose={() => setCastOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
+      {lanesOpen && <SoundLanesSheet dir={project.dir} time={time} onSeek={(t) => seek(t)} onClose={() => setLanesOpen(false)} />}
+      {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
+                                            onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
+      {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {advisorOpen && <AdvisorSheet dir={project.dir} onClose={() => setAdvisorOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {instOpen && <InstrumentsSheet dir={project.dir} onClose={() => setInstOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {styleOpen && <StyleBibleSheet dir={project.dir} onClose={() => setStyleOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onPickLook={() => { setStyleOpen(false); setLookOpen(true); }} />}
+      {directionOpen && <DirectionSheet dir={project.dir} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {integrityOpen && <IntegritySheet dir={project.dir} onClose={() => setIntegrityOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); setIntegrityOpen(false); }} />}
+      {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
+      {checkOpen && <CheckupSheet dir={project.dir} prepareFirst={prepareFirst} onClose={() => { setCheckOpen(false); setPrepareFirst(false); }}
+                                  onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
+                                  onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
+                                    else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else { setSel(null); setInspector(true); } }} />}
+      {agentOpen && <AgentSheet dir={project.dir} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
                                    onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {queueOpen && <RenderQueueSheet dir={project.dir} jobs={jobs} shots={shots} onJob={(j) => mergeJobs([j])} onClose={() => setQueueOpen(false)} onReview={() => setReviewing(true)}
@@ -635,15 +762,15 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                  rendered={shots.filter((s) => latest.get(s.id)?.state === "ready").length}
                                  onClose={() => setExporting(false)} />}
       {selecting && board && <SelectReview dir={project.dir} shots={board.shots} sections={map?.sections ?? []}
-                                           initial={sel?.kind === "shot" ? [sel.id] : []} onClose={() => { setSelecting(false); reloadBoard(); refreshPendingKf(); }}
+                                           initial={selectAll ? board.shots.filter((x) => !x.locked).map((x) => x.id) : sel?.kind === "shot" ? [sel.id] : []} start={selectAll ? "review" : "select"} look={lookName(styles, look)} onClose={() => { setSelecting(false); setSelectAll(false); reloadBoard(); refreshPendingKf(); }}
                                            onQueued={(js) => { mergeJobs(js); reloadBoard(); }} />}
       {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
                                     model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
                                     dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
       {colourOpen && <ColourMatchSheet dir={project.dir} onClose={() => setColourOpen(false)} />}
       {previewOpen && <PreviewSheet dir={project.dir} from={time} duration={map?.duration ?? 0} onClose={() => setPreviewOpen(false)} />}
-      {frameOpen && <InsertFrameSheet dir={project.dir} shot={sel?.kind === "shot" ? sel.id : undefined} onClose={() => setFrameOpen(false)}
-                                      onDone={(id) => { setFrameOpen(false); onReload(); if (id) setSel({ kind: "shot", id }); }} />}
+      {frameOpen && <InsertFrameSheet dir={project.dir} shot={sel?.kind === "shot" ? sel.id : undefined} at={frameAt} onClose={() => { setFrameOpen(false); setFrameAt(null); }}
+                                      onDone={(id) => { setFrameOpen(false); setFrameAt(null); onReload(); if (id) setSel({ kind: "shot", id }); }} />}
       {cleanOpen && <CleanupSheet dir={project.dir} onClose={() => setCleanOpen(false)} onChanged={mediaChanged} />}
       {dlOpen && <DirectionLibrarySheet dir={project.dir} onClose={() => setDlOpen(false)} onApplied={onReload} />}
       {supOpen && <SupervisorSheet dir={project.dir} onClose={() => setSupOpen(false)} onChanged={mediaChanged}
@@ -666,6 +793,20 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "acting", label: "Acting", run: () => setPerfOpen(true) },
           plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },
           plan && { id: "review", label: "Review", run: () => setReviewing(true) },
+          plan && { id: "cast", label: "Cast board", hint: "Who wears what, scene by scene, and where it drifts or changes", run: () => setCastOpen(true) },
+          plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
+          plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
+          plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
+          plan && { id: "model-plans", label: "Model plans: Economy, Balanced, Premium", hint: "The right model for each shot, three ways, with what each costs; nothing is spent", run: () => setAdvisorOpen(true) },
+          plan && { id: "instruments", label: "Instruments: show what the music plays", hint: "Say which instruments the song has and when; shots where one plays get a recommendation to show it being played", run: () => setInstOpen(true) },
+          { id: "art-style", label: "Art style: the look and its rules", hint: "The style of the whole video, its proportions, palette, lighting, materials and animation rules, and a different look for one scene", run: () => setStyleOpen(true) },
+          plan && { id: "direction", label: "Scene direction: how each scene is played", hint: "Naturalistic, restrained, expressive, symbolic dance or full choreography for each scene, read from the screenplay, with the reasons; your choice wins", run: () => setDirectionOpen(true) },
+          plan && { id: "integrity", label: "Shot integrity: will each shot show its actions?", hint: "Free check of every shot's time and actions before you pay for video; repairs by Start and End frames or by splitting the shot", run: () => setIntegrityOpen(true) },
+          plan && { id: "voices", label: "Voices: who sings or speaks each line", hint: "Say who sings, speaks or raps each lyric line (duets, spoken parts); the Director, lip-sync and the dance use it", run: () => setVoicesOpen(true) },
+          plan && { id: "dance", label: "Dance Studio", hint: "Browse dances from around the world and design the choreography for your song from them (free, instant, nothing is sent)", run: () => setDanceOpen(true) },
+          plan && { id: "prepare", label: "Prepare my video (free)", hint: "Listens to the voices, designs the dance if there is none and runs every free check in one go (nothing is sent or charged)", run: () => { setPrepareFirst(true); setCheckOpen(true); } },
+          plan && { id: "checkup", label: "Check my video", hint: "Every free check in one list: the Export check, pacing, the Director's review and the Supervisor (nothing is sent or charged)", run: () => setCheckOpen(true) },
+          plan && { id: "agent", label: "Agent suggestions", hint: "What an AI agent has proposed for this project (nothing changes until you apply it)", run: () => setAgentOpen(true), keys: "" },
           plan && { id: "lighting", label: "Light the story", hint: "Read each shot's mood and plan the light to match (free)", run: () => setLightOpen(true) },
           { id: "library", label: "Reference library", hint: "Characters, places, props", run: () => setLibraryOpen(true) },
           { id: "directions", label: "Directions", run: () => setDlOpen(true) },
@@ -675,6 +816,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
           { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
           { id: "timeline", label: timelineOpen ? "Hide the timeline" : "Show the timeline", keys: "Ctrl+J", run: () => setTimelineOpen((v) => !v) },
+          ...(timelineOpen ? [{ id: "timeline-compact", label: tlCompact ? "Full-height timeline" : "Compact timeline", keys: "Ctrl+Shift+J", run: () => setTlCompact((v) => !v) }] : []),
+          ...(hist?.undo_count ? [{ id: "undo-shot", label: `Undo: ${hist.undo[0].label}`, keys: "Ctrl+Shift+U", run: () => stepHist("undo") }] : []),
+          ...(hist?.redo_count ? [{ id: "redo-shot", label: `Redo: ${hist.redo[0].label}`, keys: "Ctrl+Shift+Y", run: () => stepHist("redo") }] : []),
+          { id: "check-hands", label: "Check hands in all keyframes…", hint: "Look at every keyframe's hands before any video is made", run: () => setKfTools(true) },
+          { id: "one-model", label: "Redo keyframes on one picture model…", hint: "Keep one look across the cast", run: () => setKfTools(true) },
+          { id: "next-flag", label: "Next shot that needs attention", keys: ".", run: () => { const t = stepAttention(attentionStarts(shots, needsLook), time, 1); if (t !== null) seek(t); else say("No later shot needs attention."); } },
           { id: "simple", label: "Simple mode", keys: "Ctrl+1", run: () => setDirector(false) },
           { id: "director-mode", label: "Director Mode", keys: "Ctrl+2", run: () => setDirector(true) },
           { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", run: () => setKeysHelp(true) },
@@ -687,10 +834,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <dl>{SHORTCUTS.filter((x) => x.group === g).map((x) => <div key={x.id}><dt><kbd>{x.keys}</kbd></dt><dd>{x.label}</dd></div>)}</dl></section>)}</div>
         <div className="sheet-actions"><button className="btn" onClick={() => setKeysHelp(false)}>Close</button></div></div></div>}
       {toastMsg && <div className="toast glass mini" role="status">{toastMsg}</div>}
+      {undoOffer && !toastMsg && <div className="toast glass mini undo-toast" role="status">{undoOffer} <button className="btn small" onClick={() => stepHist("undo")}>Undo</button> <span className="dim">Ctrl+Shift+U</span></div>}
       {night && !night.active && night.finished && night.export && (Date.now() / 1000 - night.finished < 86400) &&
         <div className="toast glass" role="status"><div className="t">Overnight render finished</div><div className="s">{night.export.split(/[\\/]/).pop()}</div>
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}><button className="btn" onClick={() => setNight({ ...night, finished: null })}>OK</button></div></div>}
       {routeOpen && <RoutingSheet dir={project.dir} onClose={() => setRouteOpen(false)} />}
+      {kfTools && <KeyframeTools dir={project.dir} onClose={() => setKfTools(false)} onChanged={() => { reloadBoard(); api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {}); window.dispatchEvent(new Event("pf-shot-changed")); }} />}
       {route && !route.online && <div className="offline-banner" role="status">Offline: cloud renders wait until you are back online. Your own media,
         moving stills, continuity, acting and export all keep working{route.brain.local ? ", and so does the local AI brain" : ""}.</div>}
       {job && (
@@ -726,6 +875,17 @@ const aspectNum = (r?: string) => {
 };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** A fold in the rail: the tools that are not on the main path stay one press away, and the fold remembers whether it was open. Its buttons stay in the page when folded (hidden), so shortcuts and the palette still reach them. */
+function RailGroup({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(() => readFlag(`pf-rail-${id}`, false));
+  return (
+    <div className={`rail-group ${open ? "open" : ""}`}>
+      <button className="rail-fold" aria-expanded={open} onClick={() => setOpen((v) => { writeFlag(`pf-rail-${id}`, !v); return !v; })} title={`${open ? "Fold" : "Show"} the ${label.toLowerCase()} tools`}>
+        <span>{label}</span><I.Chevron size={10} /></button>
+      <div className="rail-fold-body" hidden={!open}>{children}</div>
+    </div>);
+}
+
 function RailBtn({ icon, label, active, disabled, onClick, badge, why }: {
   icon: React.ReactNode; label: string; active?: boolean; disabled?: boolean; onClick?: () => void; badge?: number; why?: string;
 }) {
@@ -743,17 +903,37 @@ export function StateChip({ shot }: { shot: Shot }) {
   return <span className="chip planned"><I.Circle size={12} /> Planned</span>;
 }
 
-/** A rendered take, kept in step with the master audio (the song is the clock). */
-function Clip({ src, offset, playing }: { src: string; offset: number; playing: boolean }) {
+/** A rendered take, kept in step with the master audio (the song is the clock). It plays the part of the take the export will use (the shot's take window), at the speed the export will use. */
+function Clip({ src, offset, slot, fit, playing }: { src: string; offset: number; slot: number; fit?: FitChoice | null; playing: boolean }) {
   const v = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
+  const [len, setLen] = useState(0);
+  const p = planFit(slot, len, fit);
+  const want = p.in_s + Math.max(0, offset) * p.speed;
+  const at = len > 0 ? Math.min(want, Math.max(0, len - 0.05)) : want;     // past the end of the take the last picture is held (the film holds it too), never restarted
+  const held = len > 0 && want >= len - 0.05;
+  const seen = useRef({ at: -1, since: 0 });
+  if (seen.current.at !== at) seen.current = { at, since: Date.now() };       // when the song's position last changed
+  const sync = () => {
     const el = v.current;
     if (!el) return;
-    if (Math.abs(el.currentTime - offset) > 0.15) el.currentTime = Math.max(0, offset);
-    if (playing && el.paused) el.play().catch(() => {});
-    if (!playing && !el.paused) el.pause();
-  }, [offset, playing, src]);
-  return <video ref={v} className="clip" src={src} muted playsInline preload="auto" />;
+    const stalled = playing && Date.now() - seen.current.since > 700;        // the song is the clock: if it is not moving (still loading, or waiting for data) the picture waits for it
+    if (el.playbackRate !== p.speed) el.playbackRate = p.speed;
+    if (Math.abs(el.currentTime - at) > 0.15 * Math.max(1, p.speed) || (!playing || held) && Math.abs(el.currentTime - at) > 0.04) el.currentTime = Math.max(0, at);
+    if (playing && !held && !stalled && el.paused) el.play().catch(() => {});
+    if ((!playing || held || stalled) && !el.paused) el.pause();
+  };
+  const latest = useRef(sync);
+  latest.current = sync;
+  useEffect(sync, [at, playing, held, src, p.speed, len]);       // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {                                             // while playing, look again several times a second: a seek or a play that was dropped, or a song that stopped, is put right within a fraction of a second
+    if (!playing) return;
+    const id = window.setInterval(() => latest.current(), 250);
+    return () => window.clearInterval(id);
+  }, [playing]);
+  // a picture that was not ready when the playhead moved (a new take, a seek that was dropped, a play that was refused) is brought into step as soon as it can be
+  return <video ref={v} className="clip" src={src} muted playsInline preload="auto"
+                onLoadedMetadata={(e) => { setLen((e.target as HTMLVideoElement).duration || 0); latest.current(); }}
+                onCanPlay={() => latest.current()} onSeeked={() => latest.current()} onPause={() => { if (playing && !held) window.setTimeout(() => latest.current(), 30); }} />;
 }
 
 function Storyboard({ shot, scene, job, hidden }: { shot: Shot; scene?: Scene; job?: Job; hidden?: boolean }) {
@@ -964,7 +1144,13 @@ function useNarrow(px: number): boolean {
   return n;
 }
 
-function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen }: {
+/** How tall a shot's picture is on the timeline at the least, and the height the timeline opens at: tall enough to see what each shot is. */
+const CARD_MIN = 96;
+const TL_MIN_SAVED = 300;                                   // an older, shorter saved height gave pictures too small to read, so it is not kept
+const defaultTimelineHeight = () => Math.max(340, Math.min(480, Math.round(window.innerHeight * 0.42)));
+
+function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen, onInsertShot }: {
+  compact: boolean; onCompact: () => void; onInsertShot?: () => void;
   map: SongMap | null; time: number; sel: Selection; flagged: number; dir: string; board: BoardShot[];
   thumbs: Record<string, string | null>; want: (srcs: string[]) => void;
   layerSel: string | null; onLayerSelect: (id: string | null) => void; onBoardChanged: () => void;
@@ -980,7 +1166,8 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
   const dur = map?.duration ?? 0;
   // zoom: pixels per second; capped so the waveform canvas stays within browser limits
   const maxPps = Math.max(12, Math.floor(30000 / Math.max(1, dur * (window.devicePixelRatio || 1))));
-  const [pps, setPps] = useState(() => { try { return Number(localStorage.getItem("pf-zoom")) || 24; } catch { return 24; } });
+  const [pps, setPpsState] = useState(() => readLayout(dir).pps ?? 24);                 // zoom and height are remembered for this project
+  const setPps = (n: number) => { const v = Math.max(PPS_MIN, Math.min(PPS_MAX, n)); setPpsState(v); writeLayout(dir, { pps: v }); };
   const zoom = (f: number, anchorPx?: number) => {
     const s = scroll.current;
     const next = Math.max(6, Math.min(maxPps, Math.round(pps * f)));
@@ -988,10 +1175,11 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
     const ax = anchorPx ?? (s ? s.clientWidth / 2 : 0);
     const t = ((s?.scrollLeft ?? 0) + ax) / pps;
     setPps(next);
-    try { localStorage.setItem("pf-zoom", String(next)); } catch { /* optional */ }
     requestAnimationFrame(() => { if (s) s.scrollLeft = Math.max(0, t * next - ax); });
   };
-  const [height, setHeight] = useState(() => { try { return Number(localStorage.getItem("pf-tl-h")) || 262; } catch { return 262; } });
+  const [sized, setSized] = useState(() => !!readLayout(dir).sized);                 // a height the person chose is kept, however short
+  const [fullHeight, setHeight] = useState(() => { const l = readLayout(dir); return l.height && (l.sized || l.height >= TL_MIN_SAVED) ? l.height : defaultTimelineHeight(); });
+  const height = compact ? COMPACT_HEIGHT : fullHeight;
   // Ctrl + wheel zooms around the pointer (native listener: React's wheel handler can't stop page zoom); plain wheel scrolls sideways
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
@@ -1005,14 +1193,16 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
     el.addEventListener("wheel", on, { passive: false });
     return () => el.removeEventListener("wheel", on);
   }, [map]);
-  const heightRef = useRef(height);
-  heightRef.current = height;
+  const heightRef = useRef(fullHeight);
+  heightRef.current = fullHeight;
   const drag = (e: React.PointerEvent) => {
     const y0 = e.clientY, h0 = height;
-    const move = (ev: PointerEvent) => setHeight(Math.max(150, Math.min(window.innerHeight * 0.6, h0 + (y0 - ev.clientY))));
+    if (compact) onCompact();                                                 // dragging the edge leaves compact mode
+    setSized(true);
+    const move = (ev: PointerEvent) => setHeight(Math.max(HEIGHT_MIN, Math.min(window.innerHeight * 0.6, h0 + (y0 - ev.clientY))));
     const up = () => {
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
-      try { localStorage.setItem("pf-tl-h", String(Math.round(heightRef.current))); } catch { /* optional */ }
+      writeLayout(dir, { height: Math.max(HEIGHT_MIN, Math.min(HEIGHT_MAX, Math.round(heightRef.current))), sized: true });
     };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   };
@@ -1033,7 +1223,7 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
     if (typeof f === "string") await addLayer({ image: f, y: 0.5, width: 0.3, anim: "zoom_in" });
   };
   const room = Math.round(window.innerHeight * 0.45);                          // the timeline never takes more than this, so the player keeps its room on a small window
-  useEffect(() => { if (laneN > 0 && height < Math.min(400, room)) setHeight(Math.min(400, room)); }, [laneN > 0]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!compact && !sized && laneN > 0 && fullHeight < Math.min(400, room)) setHeight(Math.min(400, room)); }, [laneN > 0]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
@@ -1071,14 +1261,27 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     onSeek((e.clientX - r.left) / pps);
   };
+  /** Drag on the waveform to scrub: the picture and the song follow the pointer. (A plain click still jumps there.) */
+  const scrub = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    const el = e.currentTarget, inner = el.closest(".tl-inner") as HTMLElement | null;
+    if (!inner) return;
+    try { el.setPointerCapture(e.pointerId); } catch { /* the drag still works without capture */ }
+    const at = (ev: { clientX: number }) => onSeek(Math.max(0, (ev.clientX - inner.getBoundingClientRect().left) / pps));
+    at(e);
+    const move = (ev: PointerEvent) => at(ev);
+    const up = (ev: PointerEvent) => { if (ev.type === "pointerup") at(ev); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  };
 
   if (!map) return <section className="timeline"><div className="tl-head">No song map yet.</div></section>;
   const reserve = 28 + Math.min(Math.max(1, laneN), 3) * LANE_H + 18;      // the transition row and up to three layer lanes fit without scrolling; more lanes scroll
-  const cardH = Math.max(40, Math.min(height, Math.round(window.innerHeight * 0.55)) - 34 - 136 - reserve);
+  const shown = Math.max(Math.min(height, Math.round(window.innerHeight * 0.6)), compact || sized ? 0 : 34 + 136 + reserve + CARD_MIN);      // unless the person chose a height, never so short that the shot pictures are slivers
+  const cardH = Math.max(compact || sized ? 40 : CARD_MIN, shown - 34 - 136 - reserve);
   // top to bottom: sections, waveform, lyrics, the layer lanes (overlay tracks sit above the video, as in an editor), the shots, the transition handles
   const laneTop = 118, lanesH = Math.max(1, laneN) * LANE_H + 10, shotsTop = laneTop + lanesH, transTop = shotsTop + cardH + 6;
   return (
-    <section className="timeline" aria-label="Timeline" style={{ height: Math.min(height, Math.round(window.innerHeight * 0.55)), ["--card-h" as string]: `${cardH}px` }}>
+    <section className="timeline" aria-label="Timeline" style={{ height: shown, ["--card-h" as string]: `${cardH}px` }}>
       <div className="tl-resize" onPointerDown={drag} title="Drag to resize" />
       <div className="tl-head">
         <span>Song Map</span>
@@ -1088,6 +1291,7 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
         </div>
         <div style={{ flex: 1 }} />
         {flagged > 0 && <span style={{ color: "var(--warning)", display: "flex", gap: 6, alignItems: "center" }}><I.Alert size={14} /> {flagged} shots may need attention</span>}
+        {onInsertShot && <button className="btn small" onClick={onInsertShot} title="Insert a shot at the playhead: a text card, a picture, a clip or a generated shot">+ Shot</button>}
         <div className="tl-add">
           <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title="Add text, a picture, a shape or an icon at the playhead">+ Layer</button>
           {addMenu && <div className="tl-add-menu" role="menu">
@@ -1101,8 +1305,9 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
         </div>
         <div className="zoom" role="group" aria-label="Zoom">
           <button className="icon-btn" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">−</button>
-          <button className="btn ghost small" onClick={() => { const s = scroll.current; if (s && dur) setPps(Math.max(6, Math.floor(s.clientWidth / dur))); }}>Fit</button>
+          <button className="btn ghost small" onClick={() => { const s = scroll.current; if (s && dur) setPps(Math.floor(s.clientWidth / dur)); }}>Fit</button>
           <button className="icon-btn" onClick={() => zoom(1.5)} aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">+</button>
+          <button className={`btn ghost small ${compact ? "on" : ""}`} onClick={onCompact} aria-pressed={compact} title="Compact timeline: just the song map and the shots (Ctrl+Shift+J)">Compact</button>
         </div>
       </div>
       <div className="tl-scroll" ref={scroll} onScroll={(e) => setLeft((e.currentTarget as HTMLElement).scrollLeft)}>
@@ -1114,7 +1319,7 @@ function Timeline({ map, time, sel, flagged, dir, board, thumbs, want, layerSel,
                 {(s.group && s.group.length > 2 ? s.group : s.label).toUpperCase()}</div>
             ))}
           </div>
-          <canvas className="tl-wave" ref={wave} />
+          <canvas className="tl-wave" ref={wave} onPointerDown={scrub} title="Drag to scrub" />
           <div className="tl-lyrics">
             {map.lyrics.filter((l) => l.start != null && x(l.end ?? l.start!) >= left - 200 && x(l.start!) <= left + width + 200).map((l, i) => (
               <div key={i} className="tl-lyric" title={l.text} style={{ left: x(l.start!), width: Math.max(18, x((l.end ?? l.start!) - l.start!)) }}>{l.text}</div>

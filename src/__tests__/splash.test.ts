@@ -53,3 +53,25 @@ describe("the splash screen", () => {
     expect(html).toMatch(/prefers-reduced-motion: reduce\) \{ \.bar \{ animation: none/);
   });
 });
+
+describe("the splash shows the current version", () => {
+  const v = JSON.parse(readFileSync("public/version.json", "utf8"));
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  const conf = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
+
+  it("version.json is in step with the app's version, so the splash never names an old release", () => {
+    expect(v.version).toBe(pkg.version);
+    expect(v.version).toBe(conf.version);
+  });
+
+  it("the splash reads the version and shows only that over the picture, so it is not crowded", () => {
+    expect(html).toContain('fetch("version.json")');
+    expect(html).not.toContain("New: ");
+    expect(html).toContain('"Version " + v.version');
+  });
+
+  it("uses the new picture, which is shipped", () => {
+    expect(html).toContain("onboarding/splash_pulseframe.webp");
+    expect(readFileSync("public/onboarding/splash_pulseframe.webp", "utf8").length).toBeGreaterThan(10000);
+  });
+});

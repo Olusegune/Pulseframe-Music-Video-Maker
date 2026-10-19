@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, type Concept, type EngineEvent, type LoadedProject } from "./api";
 import { lookName, useStyles } from "./Looks";
 import * as I from "./icons";
+import { paletteBand } from "./colorWords";
 import { openScriptSheet } from "./ScriptSheet";
 
 const LEVEL: Record<string, string> = { performance: "Performance-led", hybrid: "Performance + story", narrative: "Story-led" };
@@ -68,20 +69,24 @@ export function CreativeDirections({ project, onPlanned, onSettings }: {
           </div>
           <div className="dir-grid" role="radiogroup" aria-label="Directions">
             {concepts.map((c, i) => (
-              <button key={i} role="radio" aria-checked={pick === i} className={`dir-card ${pick === i ? "on" : ""}`}
-                      onClick={() => setPick(i)} disabled={!!busy}>
-                <span className="dir-level"><Badge icon={directionGlyph(c.title, c.mood, c.environment, c.premise)} size={16} />{LEVEL[c.narrative_level] ?? c.narrative_level}</span>
+              <div key={i} role="radio" aria-checked={pick === i} tabIndex={busy ? -1 : 0} aria-disabled={!!busy} className={`dir-card ${pick === i ? "on" : ""}`}
+                   onClick={() => { if (!busy) setPick(i); }} onKeyDown={(e) => { if (!busy && (e.key === " " || e.key === "Enter")) { e.preventDefault(); setPick(i); } }}>
+                <span className="dir-band" style={{ background: paletteBand(c.palette) }}>
+                  <Badge icon={directionGlyph(c.title, c.mood, c.environment, c.premise)} size={20} />
+                  <span className="dir-pill">{LEVEL[c.narrative_level] ?? c.narrative_level}</span>
+                </span>
                 <span className="dir-title">{c.title}</span>
                 <span className="dir-premise">{c.premise}</span>
                 <span className="dir-hero">“{c.hero_frame}”</span>
-                <span className="dir-row"><b>Mood</b> {c.mood}</span>
-                <span className="dir-row"><b>Performance</b> {c.performance_approach}</span>
-                <span className="dir-row"><b>Camera</b> {c.cinematic_style}</span>
-                <span className="dir-row"><b>World</b> {c.environment}</span>
-                <span className="dir-row"><b>Movement</b> {c.movement}</span>
-                <span className="dir-palette">{c.palette.map((p) => <i key={p}>{p}</i>)}</span>
-                <span className="dir-look">Look: {lookName(styles, { style: c.suggested_look })}</span>
-              </button>
+                <span className="dir-tags"><span>{c.mood}</span><span>Look: {lookName(styles, { style: c.suggested_look })}</span></span>
+                <details className="dir-more" onClick={(e) => e.stopPropagation()}><summary>More about this direction</summary>
+                  <span className="dir-row"><b>Performance</b> {c.performance_approach}</span>
+                  <span className="dir-row"><b>Camera</b> {c.cinematic_style}</span>
+                  <span className="dir-row"><b>World</b> {c.environment}</span>
+                  <span className="dir-row"><b>Movement</b> {c.movement}</span>
+                  <span className="dir-palette">{c.palette.map((p) => <i key={p}>{p}</i>)}</span>
+                </details>
+              </div>
             ))}
           </div>
           <div className="dir-foot">

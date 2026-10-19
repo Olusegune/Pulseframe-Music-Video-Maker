@@ -33,8 +33,8 @@ def proj(tmp_path, monkeypatch):
     ("render the second chorus with Veo", "video", ["S03-01", "S03-02", "S03-03", "S03-04"], "fal-ai/veo3.1/fast/image-to-video"),
     ("keyframes for scene 2", "image", ["S02-01", "S02-02", "S02-03", "S02-04"], "fal-ai/nano-banana/edit"),
     ("re-render S01-02 and 1-03 with wan", "video", ["S01-02", "S01-03"], "alibaba/wan-3.0/image-to-video"),
-    ("render shots 2-3", "video", ["S01-02", "S01-03"], "bytedance/seedance-2.0/reference-to-video"),
-    ("render this shot", "video", ["S02-01"], "bytedance/seedance-2.0/reference-to-video"),
+    ("render shots 2-3", "video", ["S01-02", "S01-03"], "fal-ai/kling-video/v3/turbo/pro/image-to-video"),
+    ("render this shot", "video", ["S02-01"], "fal-ai/kling-video/v3/turbo/pro/image-to-video"),
 ])
 def test_render_actions(proj, note, kind, shots, model):
     r = A.parse(proj, note, selected="S02-01")

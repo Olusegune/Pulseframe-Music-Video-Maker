@@ -1,7 +1,11 @@
 """Test types. Every test carries at least one of: unit, integration, e2e, regression, acceptance, security (see docs/TESTING.md).
 Run one kind with `python -m pytest -m security` (or unit, integration, e2e, regression, acceptance). A module can also mark tests itself (pytestmark or
 @pytest.mark.x); the lists below only add the type for the older modules, by what the module does."""
+import os
+
 import pytest
+
+os.environ.setdefault("PULSEFRAME_NO_AUTODETECT", "1")      # tests never pick up a model server that happens to run on the machine
 
 # several parts together: real ffmpeg, files on disk, fake providers and local servers
 INTEGRATION = {

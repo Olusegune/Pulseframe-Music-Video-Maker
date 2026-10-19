@@ -4,9 +4,23 @@ export type Span = { id: string; start: number; end: number };
 export const MIN_LEN = 0.3;          // a layer is never trimmed shorter than this (seconds)
 export const SNAP_PX = 7;            // a drag snaps to a beat, lyric or shot edge when it is this close on screen
 
-/** Lane numbers for layers (0 = the first lane above the shots). A layer takes the first lane where it does not overlap another, so lanes stay few. Stable: the same input gives the same lanes. */
-export function packLanes(spans: Span[]): Record<string, number> {
+/** Lane numbers for layers (0 = the first lane above the shots). A layer takes the first lane where it does not overlap another, so lanes stay few. Stable: the same input gives the same lanes.
+ *  With `backToFront` (the layers in drawing order, the last drawn on top) the lane IS the stacking order, as in a video editor: the layer in front takes the highest lane (lane 0), and a layer
+ *  that overlaps it in time sits below it. Layers that never overlap share a lane. */
+export function packLanes(spans: Span[], backToFront?: string[]): Record<string, number> {
   const out: Record<string, number> = {};
+  if (backToFront) {
+    const rank = new Map(backToFront.map((id, i) => [id, i]));
+    const lanes: Span[][] = [];
+    const frontFirst = [...spans].sort((a, b) => (rank.get(b.id) ?? -1) - (rank.get(a.id) ?? -1) || a.start - b.start || a.id.localeCompare(b.id));
+    for (const s of frontFirst) {
+      let lane = lanes.findIndex((l) => l.every((o) => o.end <= s.start + 1e-6 || o.start >= s.end - 1e-6));
+      if (lane < 0) { lane = lanes.length; lanes.push([]); }
+      lanes[lane].push(s);
+      out[s.id] = lane;
+    }
+    return out;
+  }
   const ends: number[] = [];
   for (const s of [...spans].sort((a, b) => a.start - b.start || a.end - b.end || a.id.localeCompare(b.id))) {
     let lane = ends.findIndex((e) => e <= s.start + 1e-6);
@@ -15,6 +29,32 @@ export function packLanes(spans: Span[]): Record<string, number> {
     out[s.id] = lane;
   }
   return out;
+}
+
+/** Moving a layer to another lane means a new place in the drawing order: up puts it in front of the layers it overlaps in the lanes it crosses, down puts it behind them.
+ *  Returns the position in the drawing order for the engine's reorder (counted after the layer is taken out), or null when nothing it overlaps is in the way (so the move would change nothing). */
+export function restack(order: string[], spans: Span[], lanes: Record<string, number>, id: string, target: number): number | null {
+  const me = spans.find((s) => s.id === id);
+  const from = lanes[id];
+  const i = order.indexOf(id);
+  if (!me || from === undefined || i < 0 || !Number.isFinite(target) || target === from || target < 0) return null;
+  const overlaps = (o: Span) => o.id !== id && o.start < me.end - 1e-6 && o.end > me.start + 1e-6;
+  const up = target < from;
+  const crossed = spans.filter((o) => overlaps(o) && order.includes(o.id) && lanes[o.id] !== undefined && (up ? lanes[o.id] >= target && lanes[o.id] < from : lanes[o.id] > from && lanes[o.id] <= target));
+  if (!crossed.length) return null;
+  if (up) { const x = Math.max(...crossed.map((o) => order.indexOf(o.id))); return x > i ? x : x + 1; }
+  const x = Math.min(...crossed.map((o) => order.indexOf(o.id)));
+  return x > i ? x - 1 : x;
+}
+
+/** Which lane a vertical position falls in (0 at the top), kept inside the lanes that exist. */
+export function laneAt(y: number, laneHeight: number, count: number): number {
+  return Math.max(0, Math.min(Math.max(0, count - 1), Math.floor(y / Math.max(1, laneHeight))));
+}
+
+/** The time under a horizontal position in the lane row (pixels from its left edge), kept inside the song and rounded to a tenth of a second. */
+export function timeAtX(x: number, pps: number, duration: number): number {
+  return Math.round(Math.max(0, Math.min(Math.max(0, duration - 0.5), x / Math.max(1, pps))) * 10) / 10;
 }
 
 /** The nearest snap point to t within `reach` seconds, or t itself. */

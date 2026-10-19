@@ -142,7 +142,7 @@ def test_enqueue_renders_end_frame_shots_on_the_start_end_version(proj, monkeypa
 def test_end_still_prompt_describes_where_the_shot_lands():
     p = FR.end_still_prompt({"visual_prompt": "She runs to the door"}, "her hand on the handle, looking back")
     assert p["visual_prompt"].startswith("The LAST frame") and "hand on the handle" in p["visual_prompt"]
-    assert "She runs to the door" in p["visual_prompt"]
+    assert "She runs to the door" not in p["visual_prompt"]                          # 1.39: the description of the end is the picture; the first frame (the reference) keeps who and where
 
 
 # ---------------------------------------------------------------- bringing your own start frame (Midjourney, a photograph, anything)
@@ -265,5 +265,37 @@ def test_a_shot_id_that_is_not_in_the_plan_cannot_make_files(proj, tmp_path, bad
         with pytest.raises(SystemExit) as e:
             fn(proj, bad, str(img))
         assert "isn't in the plan" in str(e.value)
-    assert os.listdir(os.path.join(proj, "media")) == [f"kf{i}.png" for i in (1, 2, 3)]
+    assert sorted(os.listdir(os.path.join(proj, "media"))) == [f"kf{i}.png" for i in (1, 2, 3)]
     assert not os.path.exists(os.path.join(os.path.dirname(proj), "outside"))
+
+
+def test_an_end_still_is_the_filmmakers_description_and_not_the_shots_own_text_again():
+    shot = {"id": "S08-05", "visual_prompt": "Adult Sege kneels and embraces Young Sege as the child dissolves into light."}
+    p = FR.end_still_prompt(shot, "Adult Sege kneeling alone, arms empty, golden particles on his chest. The boy is gone.")["visual_prompt"]
+    assert "arms empty" in p and "must not appear" in p and "Young Sege" not in p            # the start of the shot's text would put the boy back
+    q = FR.end_still_prompt(shot, "")["visual_prompt"]
+    assert "Young Sege" in q and "where the action lands" in q                              # with no description of the end, the shot's own text is the guide, as before
+
+
+def _plan_with(proj, beats, performers):
+    p = os.path.join(proj, "production.json")
+    plan = json.load(open(p))
+    sh = plan["scenes"][0]["shots"][0]
+    sh["beats"], sh["performers"] = beats, performers
+    json.dump(plan, open(p, "w"))
+    return sh["id"]
+
+
+def test_ideas_for_a_vanishing_shot_name_who_is_gone_and_who_stays(proj):
+    sid = _plan_with(proj, ["Close-up of Amara's hand.", "Medium shot of adult Sege embracing Young Sege as the child dissolves into light."], ["Amara", "Sege", "Young Sege"])
+    r = FR.ideas(proj, sid)
+    assert r["end"][0]["label"] == "Young Sege is gone" and "Amara and Sege stay exactly as they were" in r["end"][0]["text"]
+    assert "Young Sege is gone" in r["move"] and r["move"].startswith("Adult Sege embracing Young Sege as the child dissolves into light.")      # the camera words are taken off the front
+    assert not any("Medium shot" in e["text"] for e in r["end"])
+
+
+def test_ideas_for_an_ordinary_shot_use_the_beats_in_order(proj):
+    sid = _plan_with(proj, ["Wide shot of the street.", "Close-up of Sege lighting a cigarette."], ["Sege"])
+    r = FR.ideas(proj, sid)
+    assert r["end"] == [{"label": "Where the last beat lands", "text": "Sege lighting a cigarette."}]
+    assert r["move"].startswith("The street. Then, Sege lighting a cigarette.") or "Sege lighting a cigarette" in r["move"]

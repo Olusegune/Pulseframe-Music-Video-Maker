@@ -39,10 +39,10 @@ def test_openrouter_is_only_reached_over_https_and_junk_addresses_are_refused(cf
     assert llm.save({"provider": "openrouter", "model": "m", "base_url": "https://openrouter.ai/api"})["base_url"].endswith("/v1")
 
 
-def test_an_unknown_brain_is_refused_naming_all_four(cfg):
+def test_an_unknown_brain_is_refused_naming_all_five(cfg):
     with pytest.raises(SystemExit) as e:
         llm.save({"provider": "claude-direct", "model": "x"})
-    assert "OpenAI, OpenRouter, Ollama or LM Studio" in str(e.value)
+    assert "OpenAI, Google Gemini, OpenRouter, Ollama or LM Studio" in str(e.value)
 
 
 def test_the_local_brains_and_openai_are_unchanged(cfg):

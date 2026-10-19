@@ -57,13 +57,14 @@ export type Job = {
   output: string | null; error: string | null; cost: number | null; cost_unit?: string | null;
   created: number; updated: number; attempts: number; shot_start: number; shot_end: number; look?: string;
   fix_notes?: string[]; review?: Review; error_kind?: string;
-  extend_of?: string; extension_part?: string; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string;
-  still_check?: { ok: boolean | null; problems?: { kind: string; detail: string }[]; fix?: string; error?: string; model?: string };
+  extend_of?: string; extension_part?: string; end_frame?: string | null; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string; retry_note?: string; retried_as?: string | null; retry_of?: string; auto_retried?: boolean;
+  still_check?: { ok: boolean | null; problems?: { kind: string; severity?: "minor" | "major"; detail: string }[]; fix?: string; error?: string; model?: string };
 };
-export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" }; title: string };
+export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" | "silent" }; title: string };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
   unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number;
-  native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[] };
+  native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[];
+  paid_s?: number; used_s?: number; wasted_s?: number; wasted_pct?: number; wasted_usd?: number; waste_note?: string; longer_than_shot_count?: number };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };
 export type Review = {
   reviewed: boolean; status?: "good" | "minor" | "needs_attention" | "unchecked"; summary?: string; issues?: ReviewIssue[];
@@ -78,10 +79,16 @@ export type Manifest = {
   roles: Record<string, string>; ref_syntax: string | null;
 };
 export type CatalogItem = { provider: string; model: string; title: string; category: string; sees?: boolean; text?: boolean; rec?: number | null; fresh?: boolean };
+/** What Simple Mode renders with unless the person asks for more: Kling, close to Seedance 2 at about a third of the price per shot. */
 export const AUTO_MODEL: Record<string, string> = {
+  fal: "fal-ai/kling-video/v3/turbo/pro/image-to-video",
+  kie: "kling-2.6/image-to-video",
+  google: "veo-3.1-fast-generate-preview",
+};
+/** What Simple Mode offers on request: Seedance 2, the most capable and about three times the price per shot. */
+export const PREMIUM_MODEL: Record<string, string> = {
   fal: "bytedance/seedance-2.0/reference-to-video",
   kie: "bytedance/seedance-2",
-  google: "veo-3.1-fast-generate-preview",
 };
 export const AUTO_LIPSYNC_MODEL: Record<string, string> = { fal: "fal-ai/sync-lipsync/v3", kie: "volcengine/video-to-video-lip-sync" };
 export const AUTO_IMAGE_MODEL: Record<string, string> = {
@@ -94,9 +101,75 @@ export const AUTO_IMAGE_MODEL: Record<string, string> = {
 export type Style = { id: string; name: string; group: string; description: string; prompt: string; avoid: string; fit?: string };
 export type Look = { style: string; notes?: string; prompt?: string; avoid?: string };
 
+export type GuardFinding = { level: "info" | "warn" | "error"; code: string; shot: string | null; message: string; fix?: string; unused_s?: number; frozen_s?: number };
+export type GuardLevel = "ok" | "info" | "warn" | "error";
+/** How a shot uses its take: from the start (the default), to the end, from a chosen second, or by playing the whole usable part faster or slower. */
+export type FitChoice = { mode: "head" | "tail" | "window" | "speed"; in_s?: number; speed?: number };
+export type FitPlan = { mode: string; in_s: number; speed: number; used_s: number; unused_s: number; frozen_s: number };
+export type FitRow = { shot: string; scene: string | null; start: number; end: number; slot_s: number; approved: boolean; locked: boolean; fit: FitChoice | null; plan: FitPlan | null; leftover_s: number; flags: string[];
+  take: { id: string; output: string; model?: string; provider?: string; kind: string; seconds: number } | null };
+export type FitSummary = { shots: number; with_take: number; no_take: number; unused_shots: number; unused_s: number; frozen_shots: number; frozen_s: number; not_approved: number; unreadable: number };
+export type CheckItem = { id: string; kind: string; level: "fix" | "look" | "note"; title: string; detail: string; shots: string[]; more: number; open?: "integrity" | "voices" | "frames" | "dance" | "export" | "supervisor" | "review" | "review_cut" | "queue" | "project" | "shots"; label?: string };
+export type Checkup = { items: CheckItem[]; summary: { fix: number; look: number; note: number }; ran: { name: string; ok: boolean; found?: number; error?: string }[]; clean: boolean };
+export type DanceTradition = { id: string; name: string; region: string; bpm: [number, number]; feel: string; note: string; moves: number };
+export type DanceMove = { id: string; name: string; tradition: string; bpm: [number, number]; energy: number; counts: string; start_pose: string; motion: string; end_pose: string; note: string; tags: string[];
+  confidence: "known" | "draft" | "yours"; restricted: boolean; mode: "solo" | "group" | "both"; custom?: boolean };
+export type VoiceLine = { index: number; section: string; text: string; start: number | null; end: number | null; singers: string[]; mode: string; guess?: { mode: string; steady: number; sure: boolean; voice?: number; hz?: number } | null };
+export type VoiceGroups = { separable: boolean; semitones: number; groups: { id: number; hz: number; lines: number }[] };
+export type VoiceList = { lines: VoiceLine[]; cast: string[]; modes: string[]; tagged: number; has_vocals: boolean; changed?: number; guessed?: number; voices?: VoiceGroups };
+export type FoundModel = { provider: "kie" | "fal"; model: string; title: string; family: string; label: string; new: boolean; known: boolean; price_usd: number | null; cheap: boolean };
+export type Discovery = { cloud: FoundModel[]; local: { reachable: boolean; installed: { file: string; family: string; ready: boolean }[]; advice: string }; notes: string[]; new: number; cheap: number; checked: number; cheap_usd: number };
+export type LipMeasure = { shot: string; r: number | null; confident: boolean; lag_s: number | null; suggest: number; note: string };
+export type GuideTip = { id: "voices" | "dance" | "check"; open: string; label: string; text: string };
+export type FinishMode = { usd: number | null; free: boolean; approx: boolean; label: string; reason: string };
+export type FinishEstimate = { shots: number; keyframes: number; modes: Record<string, FinishMode> };
+export type PrepareResult = { ok: boolean; steps: { step: string; ok: boolean; note: string; skipped?: boolean }[] };
+export type ScriptPreview = { ok: boolean; format?: "strict" | "flexible"; reason: string; example: string; shots: number; numbered_shots?: number; characters?: string[]; info?: string[];
+  found: { scene_headings: number; sluglines: number; numbered_shots: number; camera_notes: number; time_ranges: number; characters: number };
+  scenes: { number: number; heading: string; shots: number; numbered: number; hint: [number, number] | null; first: string }[];
+  planned: { shots: number; per_scene: number[]; merged: number; starts: number[]; ends: number } | null };
+export type IntegrityIssue = { kind: string; text: string };
+export type IntegrityRow = { shot: string; scene: string | null; intended_s: number; take_s: number | null; used_s: number | null; left_out_s: number | null; held_s: number | null; model: string | null; actions: number | null; issues: IntegrityIssue[] };
+export type IntegrityTable = { shots: IntegrityRow[]; with_issues: number; intended_s: number };
+export type IntegrityCoverage = { shots: { shot: string; scene: number | null; actions: number; seconds: number; per_action: number | null; issues: IntegrityIssue[]; repairs: ("start_end" | "split")[] }[]; flagged: number };
+export type StyleBibleRead = { style: { id: string; name: string; prompt: string }; styles: { id: string; name: string; group: string; description: string }[]; bible: Record<string, string>; scenes: { scene: number; heading: string; style: string | null }[]; precedence: string[]; line: string; impact: { style: string; keyframes: number; takes: number; shots: string[] } };
+export type InstrumentsRead = { declared: { name: string; from?: number | null; to?: number | null }[]; to_confirm: string[]; heard: string[]; shots: { shot: string; scene: number; start: number; end: number; instrument: string; cue: string; reason: string; applied: boolean }[]; skipped: { shot: string; why: string }[]; applied_now?: number };
+export type AdvisorModel = { label: string; provider: string; model: string; tier: string; verified: boolean; key: boolean; price_usd: number | null; price_basis: string };
+export type AdvisorRead = { generated_at: string; budget_usd: number | null; retry_rate: Record<string, number>; basis: Record<string, string>; plans: Record<string, {
+  label: string; video_usd: number; keyframe_usd: number; retries_usd: number; total_usd: number; per_scene: Record<string, number>; image_model: { label: string; provider: string; model: string; price_usd: number | null; price_basis: string } | null;
+  models_used: Record<string, number>; unmet: { shot: string; needs: string[]; why: string }[]; reused: number; keys_missing: string[]; notes: string[]; over_budget: boolean;
+  shots: { shot: string; scene: number; kinds: string[]; model: AdvisorModel | null; usd: number; reused: boolean; unmet: string[]; why: string }[] }> };
+export type SceneReading = { scene: number; heading: string; start: number; end: number; mode: string; auto_mode: string; overridden: boolean; dominant: string; secondary: string; motivation: string; subtext: string;
+  tension: number; vulnerability: number; energy: number; dance: boolean | null; intensity: number; why: string[] };
+export type DanceRef = { file: string; note: string; added: number };
+export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
+export type DancePlanResult = { signature: { id: string; name: string }; shots: number; skipped?: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
+export type AgentConnect = { python: string; engine: string; project: string; ready: boolean; desktop_config: string; http_command: string };
+export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
+export type PacingShot = { shot: string; scene: number | null; start: number; seconds: number; beats: string[]; budget: number; fits: boolean; needs_s: number; take_seconds: number | null; issues: string[];
+  advice?: { focus_beat: number; focus_text: string; or_lengthen_to_s: number; message: string } };
+export type PacingReport = { shots: PacingShot[]; summary: { shots: number; too_many_beats: number; clip_longer: number; short: number } };
+export type VersionInfo = { id: string; name: string; at: number; auto: boolean; files: number };
+export type VersionDiff = { a: string; b: string; count: number; same: boolean; changes: { shot: string | null; what: string; a: string; b: string }[] };
+export type ReviewFinding = { id: string; kind: string; level: "warn" | "info"; title: string; detail: string; shots: string[]; proposal?: { tool: string; args: Record<string, unknown>; label: string } };
+export type DirectorsReview = { findings: ReviewFinding[]; summary: { shots: number; findings: number; with_fix: number; warnings: number } };
+export type SoundLanes = { duration: number; bpm: number | null; wave: number[]; beats: number[]; downbeats: number[]; own_sound_shots: number;
+  sections: { start: number; end: number; label: string | null; energy: number | null }[]; words: { start: number; end: number; text: string }[];
+  shots: { shot: string; start: number; end: number; take: boolean; own_sound: boolean | null; own_gain: number | null }[];
+  layers: { id: string; kind: string; label: string; start: number; end: number; enabled: boolean }[] };
+export type CastCell = { words: string[]; shots: string[]; drift: string[][]; changed: boolean; unknown: boolean };
+export type CastBoard = { scenes: { number: number; heading: string }[]; people: { person: string; cells: Record<string, CastCell> }[];
+  issues: { person: string; scene: number; kind: "drift" | "change"; shots: string[]; detail: string }[]; summary: { people: number; drift: number; changes: number } };
+export type GuardCheck = { level: GuardLevel; findings: GuardFinding[]; summary: FitSummary; rows: FitRow[] };
+export type GuardReport = { level: GuardLevel; counts: { error: number; warn: number; info: number }; unused_s?: number; frozen_s?: number; unused_shots?: number; checked_shots?: number; wrong_shots?: number; findings: GuardFinding[]; report?: string };
+
+export type ValidationCheck = { id: string; title: string; status: "pass" | "warn" | "fail" | "skip"; summary: string; details: Record<string, unknown>[] };
+export type ValidationReport = { status: "pass" | "warn" | "fail"; summary: string; counts?: Record<string, number>; lost_s?: number; undecided_shots?: string[]; checks: ValidationCheck[]; report?: string };
+
 export type ExportResult = {
   path: string; preset: string; width: number; height: number; fps: number; duration: number;
-  shots: number; rendered: number; draft: boolean; loudness?: { lufs: number; range_lu: number | null; true_peak_db: number | null } | null; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string };
+  shots: number; rendered: number; draft: boolean; loudness?: { lufs: number; range_lu: number | null; true_peak_db: number | null } | null; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string;
+  guardian?: GuardReport; validation?: ValidationReport };
 
 /** The sound layers of one shot: the song under it and the take's own sound (whole, or split into voices and effects). Nothing here renders again. */
 export type SoundLayer = { id: "song" | "all" | "voice" | "other"; label: string; on: boolean; gain: number | null; removed: boolean; effective_gain?: number; auto?: boolean; note?: string };
@@ -125,12 +198,12 @@ export type Library = { items: RefItem[]; assign: { project: string[]; scenes: R
   shots: Record<string, { add?: string[]; remove?: string[] }> } };
 export type ShotStatus = "planned" | "queued" | "generating" | "ready" | "failed" | "needs_review" | "locked";
 export type Version = { id: string; n: number; state: string; provider: string; model: string; output: string | null; kind: string;
-  created: number; error?: string | null; error_kind?: string | null; cost?: number | null; cost_unit?: string | null; approved: boolean;
+  created: number; error?: string | null; error_kind?: string | null; cost?: number | null; cost_unit?: string | null; estimate_usd?: number | null; approved: boolean;
   review?: Job["review"]; media_kind?: "image" | "video" | null; motion?: string | null };
 export type BoardShot = { id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
   performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; end_mode?: "none" | "own" | "next"; thumb_src: string | null;
   thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
-  transition?: string; transition_s?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null;
+  transition?: string; transition_s?: number | null; fit?: FitChoice | null; take_seconds?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null; keyframe_check?: "fail" | "look" | "pass" | null; keyframe_model?: string | null;
   versions: Version[]; references: { id: string; kind: RefKind; name: string; from: string }[] };
 export type Board = { plan: string; shots: BoardShot[]; library: Library };
 
@@ -150,12 +223,24 @@ export type ChoreoPlan = { concept: string; dancers: string[]; bpm: number; sour
 export type Choreography = { mode: "none" | "upload" | "written" | "style" | "ai" | null; style: string | null; notes: string;
   files: string[]; sections: { section: string; performers: string[]; notes: string }[]; precise: boolean; plan?: ChoreoPlan };
 
-export type Brain = { provider: "openai" | "openrouter" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string };
+export type Brain = { provider: "openai" | "openrouter" | "gemini" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string; auto?: boolean };
 
 export type Balance = { provider: string; amount: number | null; unit: "usd" | "credits" | null; known: boolean; usd?: number };
 export type BudgetStatus = { balances: Record<string, Balance>;
   spent: { fal_usd: number; kie_credits: number; kie_usd: number; total_usd: number; renders: number; openai_images: number } | null;
   fits: Record<string, { fits: boolean | null; short?: number; reason?: string }> };
+
+/** The engine commands that change a shot's settings and can be undone (shothistory.py): after one of them succeeds the Studio is told, so it can offer Undo. */
+const TRACKED: Record<string, string[]> = {
+  library: ["approve", "approve_keyframes", "choose_keyframe", "lock"],
+  frames: ["set", "start", "chain", "choose", "use_image", "use_start"],
+  compose: ["set_motion", "clear_motion", "prompt_set", "library_use"],
+};
+export function isTracked(command: string, action: string): boolean { return TRACKED[command]?.includes(action) ?? false; }
+function noteChange<T>(command: string, action: string, p: Promise<T>): Promise<T> {
+  if (isTracked(command, action)) p.then(() => window.dispatchEvent(new Event("pf-shot-changed")), () => { /* the caller reports the failure */ });
+  return p;
+}
 
 export const api = {
   media: <T = unknown>(dir: string, action: "import" | "fill" | "stills" | "motion" | "transition" | "plan", data: Record<string, unknown> = {}) =>
@@ -166,7 +251,12 @@ export const api = {
   routing: <T = unknown>(dir: string, action: "status" | "set" | "pick" | "models", data: Record<string, unknown> = {}) => invoke<T>("routing", { dir, action, data }),
   localModels: <T = unknown>(action: "status" | "pull" | "delete" | "use" | "start" | "lms_get" | "unload" | "test", data: Record<string, unknown> = {}) => invoke<T>("local_models", { action, data }),
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
-  compose: <T = ComposeState>(dir: string, action: "state" | "set_motion" | "clear_motion" | "models" | "queue_motion" | "library_list" | "library_add" | "library_rename" | "library_remove" | "library_use" | "prompt_set" | "prompt_write" | "prompt_lint" | "prompt_recipes" | "prompt_preview", data: Record<string, unknown> = {}) => invoke<T>("compose", { dir, action, data }),
+  handFix: <T = unknown>(dir: string, action: "plan" | "queue" | "locate", data: Record<string, unknown>) => invoke<T>("hand_fix", { dir, action, data }),
+  keyframeSet: <T = unknown>(dir: string, action: "check_plan" | "check_run" | "remake_plan" | "remake_run" | "remodel_plan" | "remodel_run" | "swap_status" | "swap_apply", data: Record<string, unknown> = {}) => invoke<T>("keyframe_set", { dir, action, data }),
+  retryCheaper: <T = unknown>(dir: string, action: "options" | "retry", data: Record<string, unknown>) => invoke<T>("retry_cheaper", { dir, action, data }),
+  shotHistory: (dir: string, action: "list" | "undo" | "redo") => invoke<ShotHistory>("shot_history", { dir, action }),
+  proof: <T = unknown>(dir: string, action: "check" | "record" | "forget" | "report", data: Record<string, unknown> = {}) => invoke<T>("proof", { dir, action, data }),
+  compose: <T = ComposeState>(dir: string, action: "state" | "set_motion" | "clear_motion" | "models" | "queue_motion" | "library_list" | "library_add" | "library_rename" | "library_remove" | "library_restore" | "library_use" | "library_tag" | "library_export" | "library_import" | "prompt_set" | "prompt_write" | "prompt_lint" | "prompt_recipes" | "prompt_preview" | "final_get" | "final_set", data: Record<string, unknown> = {}) => noteChange("compose", action, invoke<T>("compose", { dir, action, data })),
   comfyInstall: <T = ComfyInstallPlan>(action: "plan" | "install", data: Record<string, unknown> = {}) => invoke<T>("comfy_install", { action, data }),
   comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download" | "health" | "test", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
   overnight: <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) => invoke<T>("overnight", { dir, action, confirmed }),
@@ -184,7 +274,7 @@ export const api = {
   editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve", film?: string) =>
     invoke<T>("editor_export", { dir, action: "package", data: { target, film } }),
   fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
-  songgen: <T = SongMade>(action: "plan" | "make", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
+  songgen: <T = SongMade>(action: "plan" | "make" | "presets", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split" | "changes", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
   upscale: <T = unknown>(dir: string, action: "tools" | "status" | "resume" | "revert" | "run", data: Record<string, unknown> = {}) => invoke<T>("upscale", { dir, action, data }),
@@ -204,6 +294,7 @@ export const api = {
     const [k, b] = await Promise.all([invoke<KeyStatus>("key_status"), invoke<Brain>("ai_brain", { action: "get", data: {} }).catch(() => null)]);
     if (!b || b.provider === "openai") return !!k.openai;                                  // OpenAI: its key
     if (b.provider === "openrouter") return !!k.openrouter && !!b.model;                     // OpenRouter: its key and a model chosen
+    if (b.provider === "gemini") return !!k.google && !!b.model;                              // Gemini: its key and a model chosen
     return !!b.model;                                                                         // Ollama / LM Studio: a model chosen
   },
   probeMedia: (path: string) => invoke<Probe>("onboarding", { action: "probe", target: path }),
@@ -215,7 +306,7 @@ export const api = {
   clearChoreography: (dir: string) => invoke<Choreography>("choreography", { dir, action: "clear", notes: null }),
   titleCard: <T = TitleCardState>(dir: string, action: "state" | "preview" | "make" | "remove" | "intro_shot", data: Record<string, unknown> = {}) => invoke<T>("title_card", { dir, action, data }),
   cleanup: <T = CleanupScan>(dir: string, action: "scan" | "discard" | "restore" | "empty", data: Record<string, unknown> = {}) => invoke<T>("cleanup", { dir, action, data }),
-  customFrame: <T = CustomFrameState>(dir: string, action: "state" | "insert" | "remove", data: Record<string, unknown> = {}) => invoke<T>("custom_frame", { dir, action, data }),
+  customFrame: <T = CustomFrameState>(dir: string, action: "state" | "insert" | "remove" | "cast", data: Record<string, unknown> = {}) => invoke<T>("custom_frame", { dir, action, data }),
   layerKit: <T = { styles: LayerStyle[] }>(dir: string, action: "styles" | "save" | "apply" | "delete_style" | "lyrics" | "lyrics_remove" | "templates" | "template_save" | "template_apply" | "template_delete" | "template_remove", data: Record<string, unknown> = {}) => invoke<T>("layer_kit", { dir, action, data }),
   shotSound: (dir: string, action: "get" | "set" | "delete" | "restore" | "reset" | "split", data: Record<string, unknown>) => invoke<ShotSound>("shot_sound", { dir, action, data }),
   acting: <T = unknown>(dir: string, action: "get" | "beats_get" | "beats_set" | "beats_clear" | "beats_estimate" | "beats_write" | "arc_set" | "arc_clear" | "arc_estimate" | "arc_write" | "business_set",
@@ -230,13 +321,14 @@ export const api = {
   writeProjectText: (dir: string, kind: "lyrics" | "script", text: string) => invoke<Record<string, string | null>>("write_project_text", { dir, kind, text }),
   attachScript: (dir: string, path: string) => invoke<{ script: string }>("attach_script", { dir, path }),
   setOnboarding: (dir: string, value: Onboarding) => invoke<void>("set_onboarding", { dir, value }),
+  previewScript: (dir: string, source: { path?: string; text?: string }) => invoke<ScriptPreview>("preview_script", { dir, path: source.path ?? null, text: source.text ?? null }),
   adoptScript: (dir: string, source: { path?: string; text?: string }) =>
     invoke<{ scenes: number; shots: number; archived: string[] }>("adopt_script", { dir, path: source.path ?? null, text: source.text ?? null }),
   parseAction: (dir: string, note: string, selected: string | null, playhead: number | null) =>
     invoke<ProposedAction>("parse_action", { dir, note, selected, playhead }),
   providers: (action: "status" | "comfy_config" | "comfy_add" | "comfy_remove", data: Record<string, unknown> = {}) =>
     invoke<ProviderStatus | ProviderStatus["comfyui"]>("providers", { action, data }),
-  library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => invoke<T>("library", { dir, action, data }),
+  library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => noteChange("library", action, invoke<T>("library", { dir, action, data })),
   storyboard: (dir: string) => invoke<Board>("library", { dir, action: "storyboard", data: {} }),
   thumbs: (dir: string, srcs: string[]) => invoke<Record<string, string | null>>("library", { dir, action: "thumbs", data: { srcs } }),
   appReady: () => invoke<void>("app_ready"),
@@ -265,8 +357,8 @@ export const api = {
   readText: (path: string) => invoke<string>("read_text", { path }),
   setKey: (provider: string, key: string) => invoke<void>("set_key", { provider, key }),
   deleteKey: (provider: string) => invoke<void>("delete_key", { provider }),
-  frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image" | "use_start" | "extend_info",
-                        data: Record<string, unknown> = {}) => invoke<T>("frames", { dir, action, data }),
+  frames: <T = unknown>(dir: string, action: "get" | "set" | "start" | "chain" | "support" | "options" | "choose" | "use_image" | "use_start" | "extend_info" | "ideas",
+                        data: Record<string, unknown> = {}) => noteChange("frames", action, invoke<T>("frames", { dir, action, data })),
   show: <T = ShowStatus>(action: "create" | "status" | "add_number" | "add_existing" | "add_scene" | "move" | "set_act" | "add_act" | "remove_act" | "attach_song" | "set_costume" | "preview_script" | "import_script" | "add_intermission" | "set_card" | "set_ambience" | "set_budget" |
                          "rename" | "transition" | "remove" | "settings" | "sync" | "export", target: string | null, data: Record<string, unknown> = {}) =>
     invoke<T>("show", { action, target, data }),
@@ -292,7 +384,7 @@ export const api = {
   modelManifest: (provider: string, model: string) => invoke<Manifest>("model_manifest", { provider, model }),
   renderPreview: (dir: string, shot: string, provider: string, model: string | null, overrides: Record<string, unknown>,
                   kind: "video" | "image" = "video") =>
-    invoke<{ manifest: Manifest; payload: Record<string, unknown>; problems?: string[]; references?: { label: string; media: string; path?: string }[]; dropped_references?: string[]; audio_first?: boolean; lip_sync_mode?: string; sing_setting?: "auto" | "on" | "off"; vocal_heard?: number; inputs?: ModelInput[]; keyframe_blocks_audio?: boolean; prompt_blocks?: { priority: number; text: string; kept: boolean }[]; lip_sync?: boolean; singing?: { performer: string; lyrics: string[] } | null }>("render_preview", { dir, shot, provider, model, overrides, kind }),
+    invoke<{ manifest: Manifest; payload: Record<string, unknown>; problems?: string[]; references?: { label: string; media: string; path?: string }[]; dropped_references?: string[]; audio_first?: boolean; lip_sync_mode?: string; sing_setting?: "auto" | "on" | "off" | "silent"; vocal_heard?: number; inputs?: ModelInput[]; keyframe_blocks_audio?: boolean; prompt_blocks?: { priority: number; text: string; kept: boolean }[]; lip_sync?: boolean; lip_notes?: string[]; singing?: { performer: string; lyrics: string[] } | null }>("render_preview", { dir, shot, provider, model, overrides, kind }),
   queueRender: (dir: string, shots: string[], provider: string, model: string | null, overrides: Record<string, unknown>,
                 fixNotes: string[] = [], kind: "video" | "image" | "lipsync" = "video", sourceJob: string | null = null) =>
     invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob }),
@@ -301,10 +393,30 @@ export const api = {
   resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
-  exportProject: (dir: string, preset: string) => invoke<ExportResult>("export_project", { dir, preset, window: null }),
-  exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end] }),
+  exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean } = {}) => invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false }),
+  agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string) => invoke<T>("agent", { dir, action, id: id ?? null }),
+  moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan" | "sheet" | "add_ref" | "remove_ref" | "clear_unfit", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),
+  singers: <T = VoiceList>(dir: string, action: "list" | "set" | "guess" | "review", data: Record<string, unknown> = {}) => invoke<T>("singers", { dir, action, data }),
+  discover: (refresh = false) => invoke<Discovery>("discover", { refresh }),
+  guide: <T = unknown>(dir: string, action: "tip" | "finish" | "prepare") => invoke<T>("guide", { dir, action }),
+  makeSample: () => invoke<string>("make_sample"),
+  integrity: <T = unknown>(dir: string, action: "table" | "coverage" | "start_end" | "split" | "survival", data: Record<string, unknown> = {}) => invoke<T>("integrity", { dir, action, data }),
+  stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
+  instruments: (dir: string, action: "read" | "set" | "apply" | "clear", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
+  advisor: (dir: string, action: "advise" | "apply" | "shot", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
+  direction: <T = { project: { profile: string }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
+  checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
+  agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
+  pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
+  versions: <T = unknown>(dir: string, action: "list" | "save" | "restore" | "diff" | "compare" | "remove", data: Record<string, unknown> = {}) => invoke<T>("versions", { dir, action, data }),
+  directorsReview: <T = DirectorsReview>(dir: string, action: "review" | "propose", data: Record<string, unknown> = {}) => invoke<T>("directors_review", { dir, action, data }),
+  castBoard: (dir: string) => invoke<CastBoard>("cast_board", { dir }),
+  soundLanes: (dir: string) => invoke<SoundLanes>("sound_lanes", { dir }),
+  guardian: (dir: string) => invoke<GuardCheck>("guardian", { dir, action: "check" }),
+  fit: <T = unknown>(dir: string, action: "list" | "set" | "clear" | "suggest" | "nudge" | "measure", data: Record<string, unknown> = {}) => invoke<T>("fit", { dir, action, data }),
+  exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end], size: null, force: false }),
   onEngine: (fn: (e: EngineEvent) => void): Promise<UnlistenFn> => listen<EngineEvent>("engine-progress", (e) => fn(e.payload)),
-  mediaUrl: (path: string) => ((window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__ ? path : convertFileSrc(path)),
+  mediaUrl: (path: string) => ((typeof window !== "undefined" && (window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__) ? path : convertFileSrc(path)),
 };
 
 export const fmtTime = (t: number) => {
@@ -368,8 +480,8 @@ export type ColourMatchState = { enabled: boolean; strength: number; reference: 
   rows: { shot: string; distance: number; bright: number; adjusted: boolean; is_reference: boolean }[] };
 export type LayerTemplate = { name: string; layers: number; seconds: number; saved: number };
 export type LayerStyle = { name: string; kind: string; saved: number; has_keys: boolean };
-export type CustomFrameState = { shots: { id: string; start: number; end: number; intro: boolean; custom: boolean }[]; min: number; max: number; keep: number };
-export type CustomFrameMade = { shot: string; plan: string; start: number; end: number; trimmed: { shot: string; by: number } | null; mode: string; keyframe: boolean };
+export type CustomFrameState = { shots: { id: string; start: number; end: number; intro: boolean; custom: boolean; performers: string[]; neighbour: string; generated: boolean }[]; min: number; max: number; keep: number; cast: string[] };
+export type CustomFrameMade = { shot: string; plan: string; start: number; end: number; trimmed: { shot: string; by: number } | null; split?: { from: string; to: string } | null; mode: string; keyframe: boolean };
 export type CleanupItem = { path: string; name: string; kind: "video" | "image" | "audio"; size: number; shot: string | null; model: string | null; created: number; cost: number | null; cost_unit: string | null; what: string };
 export type CleanupScan = { items: CleanupItem[]; bytes: number; kept: number; rendering: number; trash: { batches: number; files: number; bytes: number } };
 import type { Key } from "./overlayKeys";
@@ -419,4 +531,6 @@ export type PromptWrite = { prompt: string; why: string; tips: string[]; source:
 export type PromptPreview = { prompt: string; chars: number; limit: number; left_out: string[] };
 export type ComposeModels = { start_end: CatalogItem[]; references: CatalogItem[]; motion: CatalogItem[] };
 
-export type MotionClip = { id: string; name: string; seconds: number | null; width: number | null; height: number | null; added: number | null; thumb: string | null; already?: boolean };
+export type HistoryEntry = { id: string; at: number | null; label: string };
+export type ShotHistory = { undo: HistoryEntry[]; redo: HistoryEntry[]; undo_count: number; redo_count: number; label?: string };
+export type MotionClip = { id: string; name: string; seconds: number | null; width: number | null; height: number | null; added: number | null; thumb: string | null; tags?: string[]; path?: string; already?: boolean };

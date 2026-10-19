@@ -21,6 +21,8 @@ class LyricLine:
     text: str
     start: float | None = None
     end: float | None = None
+    singers: list[str] | None = None      # who voices it (cast names), when the lyrics say
+    mode: str = ""                        # sung | spoken | rap | adlib | both, when the lyrics say
 
 
 @dataclass
@@ -28,6 +30,35 @@ class LyricSection:
     tag: str        # as written, e.g. "Verse 1"
     label: str      # normalized: VERSE / PRE-CHORUS / CHORUS / BRIDGE / ...
     lines: list[LyricLine]
+    singers: list[str] | None = None      # from a tag such as [Chorus: Amara + Sege]
+    mode: str = ""                        # from a tag such as [Bridge: spoken] or [Verse 2 (rap)]
+
+
+MODES = {"sung": "sung", "sing": "sung", "singing": "sung", "spoken": "spoken", "speak": "spoken", "speaking": "spoken", "talk": "spoken", "talking": "spoken", "spoken word": "spoken",
+         "rap": "rap", "rapped": "rap", "rapping": "rap", "ad-lib": "adlib", "adlib": "adlib", "ad lib": "adlib", "ad-libs": "adlib", "both": "both", "together": "both", "duet": "both", "harmony": "both"}
+EVERYONE = {"everyone", "all", "everybody", "group", "choir", "crowd"}
+
+
+def _split_who(text: str, names: list[str] | None) -> tuple[list[str], str]:
+    """The singers and the mode named in a piece of tag text such as "Amara + Sege, spoken". A word that is neither a mode nor (when the cast is known) a cast name is ignored,
+    so a lyric such as "(Oh oh)" is never mistaken for a tag. Returns (singers, mode)."""
+    known = {n.lower(): n for n in names or []}
+    who: list[str] = []
+    mode = ""
+    for part in re.split(r"[,+&/]|\band\b", text, flags=re.I):
+        w = " ".join(part.split()).strip(". ")
+        if not w:
+            continue
+        if w.lower() in MODES:
+            mode = MODES[w.lower()]
+        elif w.lower() in EVERYONE:
+            who += [n for n in (names or []) if n not in who]
+            mode = mode or "both"
+        elif w.lower() in known:
+            who.append(known[w.lower()])
+        else:
+            return [], ""                     # something else: not a tag
+    return list(dict.fromkeys(who)), mode
 
 
 def _norm_label(tag: str) -> str:
@@ -39,7 +70,14 @@ def _norm_label(tag: str) -> str:
     return tag.upper()
 
 
-def parse_lyrics(text: str) -> list[LyricSection]:
+LINE_TAG = re.compile(r"^\(([^()]{1,60})\)\s*(.+)$")
+
+
+def parse_lyrics(text: str, names: list[str] | None = None) -> list[LyricSection]:
+    """Tagged lyrics. Optional markup says who voices what, and the song's own words are never changed:
+      [Chorus: Amara + Sege]   a whole section by these singers       [Bridge: spoken]   [Verse 2 (rap)]   [Verse 2: Sege, rap]
+      (Amara) I called you home        (Sege, spoken) Yes, we know        (both) Come downstairs        (ad-lib) hey
+    `names` are the cast's names; without them only the words for a mode (spoken, rap, ad-lib, both) are understood."""
     sections: list[LyricSection] = []
     for raw in text.splitlines():
         line = raw.strip()
@@ -47,11 +85,29 @@ def parse_lyrics(text: str) -> list[LyricSection]:
             continue
         m = TAG.match(line)
         if m:
-            sections.append(LyricSection(m.group(1), _norm_label(m.group(1)), []))
+            tag = m.group(1)
+            who, mode, label = [], "", tag
+            if ":" in tag:
+                label, rest = (x.strip() for x in tag.split(":", 1))
+                who, mode = _split_who(rest, names)
+                if not who and not mode:
+                    label = tag
+            pm = re.match(r"^(.*?)\s*\(([^()]+)\)\s*$", label)
+            if pm:
+                w2, m2 = _split_who(pm.group(2), names)
+                if w2 or m2:
+                    label, who, mode = pm.group(1), who or w2, mode or m2
+            sections.append(LyricSection(label, _norm_label(label), [], who or None, mode))
             continue
         if not sections:
             sections.append(LyricSection("Verse", "VERSE", []))
-        sections[-1].lines.append(LyricLine(len(sections) - 1, line))
+        sec = sections[-1]
+        lm = LINE_TAG.match(line)
+        who, mode = _split_who(lm.group(1), names) if lm else ([], "")
+        if lm and (who or mode):
+            sec.lines.append(LyricLine(len(sections) - 1, lm.group(2).strip(), singers=who or sec.singers, mode=mode or sec.mode))
+        else:
+            sec.lines.append(LyricLine(len(sections) - 1, line, singers=sec.singers, mode=sec.mode))
     return sections
 
 

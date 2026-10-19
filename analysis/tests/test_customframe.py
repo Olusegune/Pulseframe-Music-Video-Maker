@@ -122,3 +122,47 @@ def test_no_time_is_given_back_to_a_neighbour_that_has_moved_since(proj):
     p["scenes"][0]["shots"][0]["end"] = 5.0                                                        # the neighbour was re-timed by hand
     json.dump(p, open(os.path.join(proj, "production.json"), "w"))
     assert CF.remove(proj, r["shot"])["gave_back"] is None and plan(proj)["S01-01"]["end"] == 5.0
+
+
+# ---- at any moment, and a card of words
+
+def test_a_frame_at_a_moment_inside_a_shot_splits_it(proj):
+    r = CF.insert(proj, {"at": 5.0, "length": 2, "mode": "colour", "color": "#101820"})
+    p = plan(proj)
+    assert (r["start"], r["end"]) == (5.0, 7.0) and r["split"] == {"from": "S01-01", "to": "S01-01b1"}
+    assert (p["S01-01"]["start"], p["S01-01"]["end"]) == (3.0, 5.0)
+    assert (p["S01-01b1"]["start"], p["S01-01b1"]["end"]) == (7.0, 8.0) and p["S01-01b1"]["beats"] == ["x"] and p["S01-01b1"]["split_of"] == "S01-01"
+    assert p[r["shot"]]["split"]["to"] == "S01-01b1" and p["S01-02"]["start"] == 8.0                  # nothing after it moves
+
+
+def test_a_moment_near_the_edge_of_a_shot_is_the_same_as_next_to_it(proj):
+    r = CF.insert(proj, {"at": 3.4, "length": 2, "mode": "colour", "color": "#101820"})
+    assert r["split"] is None and (r["start"], r["end"]) == (1.0, 3.0)
+
+
+def test_a_moment_with_less_than_a_second_left_runs_to_the_end_of_the_shot(proj):
+    r = CF.insert(proj, {"at": 5.5, "length": 2, "mode": "colour", "color": "#101820"})
+    p = plan(proj)
+    assert r["split"] is None and (r["start"], r["end"]) == (5.5, 8.0)       # the shot cannot spare the rest, so the card takes it
+    assert (p["S01-01"]["start"], p["S01-01"]["end"]) == (3.0, 5.5)
+
+
+def test_a_moment_in_the_empty_stretch_needs_no_cutting(proj):
+    r = CF.insert(proj, {"at": 20.0, "length": 3, "mode": "colour", "color": "#101820"})
+    assert r["split"] is None and r["trimmed"] is None and (r["start"], r["end"]) == (20.0, 23.0)
+
+
+def test_removing_the_frame_puts_the_split_shot_back_together(proj):
+    r = CF.insert(proj, {"at": 5.0, "length": 2, "mode": "colour", "color": "#101820"})
+    out = CF.remove(proj, r["shot"])
+    p = plan(proj)
+    assert out["rejoined"] == "S01-01" and "S01-01b1" not in p and (p["S01-01"]["start"], p["S01-01"]["end"]) == (3.0, 8.0)
+
+
+def test_a_card_of_words_is_a_free_ordinary_shot_with_its_own_picture(proj):
+    r = CF.insert(proj, {"at": 20.0, "length": 3, "mode": "text", "text": "People get therapy.", "subtitle": "Sege got a song.", "color": "#101820", "color2": "#000000"})
+    p = plan(proj)
+    assert p[r["shot"]]["beats"] == ["A card that reads: People get therapy."]
+    assert os.path.isfile(os.path.join(proj, f"assets/refs/card-{r['shot']}.png"))
+    with pytest.raises(SystemExit):
+        CF.insert(proj, {"at": 20.0, "length": 3, "mode": "text", "text": "  "})

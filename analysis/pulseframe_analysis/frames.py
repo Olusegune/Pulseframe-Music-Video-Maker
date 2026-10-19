@@ -19,9 +19,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import sys
 import time
+
+from .shothistory import tracked
 
 PROJECT = "project:"
 
@@ -46,6 +49,14 @@ PROVEN_END: set[tuple[str, str]] = {
     ("fal", "fal-ai/minimax/hailuo-02/standard/image-to-video"),   # 2026-10-01: via the automatic switch from Hailuo 2.3; 2.3 vs 21.3
     ("fal", "fal-ai/vidu/q3/image-to-video/turbo"),                # 2026-10-01: 0.8 vs 20.7
 }
+
+
+def is_proven(provider: str, model: str) -> bool:
+    """Proven by the built-in list or by you (proof.py)."""
+    from .proof import is_proven as _p
+    return _p(provider, model)
+
+
 END_MODES = ("none", "own", "next")
 START_MODES = ("keyframe", "previous")
 
@@ -145,6 +156,7 @@ def get(d: str, shot_ids: list[str] | None = None) -> dict:
     return out
 
 
+@tracked("Change end frame", lambda d, shot_id, *a, **k: [shot_id])
 def set_(d: str, shot_id: str, data: dict) -> dict:
     """Change a shot's end mode / end description. Locked shots can't change. Nothing is ever deleted."""
     from .library import set_shot, shot_state
@@ -166,12 +178,13 @@ def set_(d: str, shot_id: str, data: dict) -> dict:
                              "so this shot can't also end on it. Use one or the other.")
         kw["end_mode"] = mode
     if "end_state" in data:
-        kw["end_state"] = str(data["end_state"] or "")[:600]
+        kw["end_state"] = str(data["end_state"] or "")[:2000]      # long enough for a copy of the shot's whole prompt, which the filmmaker then edits
     if kw:
         set_shot(d, shot_id, **kw)
     return get(d, [shot_id])[shot_id]
 
 
+@tracked("Change start frame", lambda d, shot_id, *a, **k: [shot_id])
 def set_start(d: str, shot_id: str, mode: str) -> dict:
     """keyframe: the shot starts on its approved keyframe. previous: on the last frame of the previous shot's take (free)."""
     from .continuity import chain, set_shot as cset
@@ -193,6 +206,7 @@ def set_start(d: str, shot_id: str, mode: str) -> dict:
     return get(d, [shot_id])[shot_id]
 
 
+@tracked("Flow shots together", lambda d, shot_ids=(), *a, **k: list(shot_ids or []))
 def chain_shots(d: str, shot_ids: list[str]) -> dict:
     """Flow each selected shot into the next one (end = next shot's start). The last shot of the film is skipped."""
     _, plan = _plan(d)
@@ -238,6 +252,7 @@ def _store_end(d: str, shot_id: str, rel: str) -> dict:
     return get(d, [shot_id])[shot_id]
 
 
+@tracked("Choose end frame", lambda d, shot_id, *a, **k: [shot_id])
 def choose(d: str, shot_id: str, job_id: str) -> dict:
     """Use one of this shot's end stills (or any of its finished stills) as its end frame."""
     jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
@@ -255,6 +270,7 @@ def _known_shot(d: str, shot_id: str) -> str:
     return shot_id
 
 
+@tracked("Use own end picture", lambda d, shot_id, *a, **k: [shot_id])
 def use_image(d: str, shot_id: str, path: str) -> dict:
     """Bring your own end frame: the image is copied into the project (the original is never touched)."""
     _known_shot(d, shot_id)
@@ -269,11 +285,73 @@ def use_image(d: str, shot_id: str, path: str) -> dict:
     return _store_end(d, shot_id, rel)
 
 
+# ---------------------------------------------------------------- suggestions for the end picture and for the move between the two pictures
+
+FRAMING_WORDS = re.compile(r"^.{0,40}?\b(close[- ]?up|shot|view|angle|insert|two-shot)\b( of| on| as| from)?\s+", re.I)
+YOUNG = re.compile(r"\b(young|little|child|boy|girl|kid)\b", re.I)
+
+
+def _plain(beat: str) -> str:
+    """A beat with its camera words taken off the front: what is in the picture."""
+    t = FRAMING_WORDS.sub("", (beat or "").strip(), count=1).strip(" .")
+    return (t[:1].upper() + t[1:]) if t else ""
+
+
+def _vanisher(text: str, names: list[str]) -> str | None:
+    """Who disappears in this sentence: the person named just before the word for it, preferring one who is a child (the one who dissolves into light, not the one who holds them)."""
+    from .pacing import TRANSFORM
+    m = TRANSFORM.search(text or "")
+    if not m:
+        return None
+    before = text[: m.start()]
+    named = [(before.lower().rfind(n.lower()), n) for n in names if n.lower() in before.lower()]
+    if not named:
+        return None
+    kids = [x for x in named if YOUNG.search(x[1])]
+    return (kids or sorted(named))[-1][1] if kids else max(named)[1]
+
+
+def ideas(d: str, shot_id: str) -> dict:
+    """Plain suggestions from the shot's own beats, nothing sent anywhere:
+    {"end": [{"label", "text"}]  what could be different in the end picture (short, as a change from the start picture),
+     "move": the words for what happens between the two pictures}."""
+    from .pacing import TRANSFORM
+    from .planio import find_shot, load_plan
+    _name, plan = load_plan(d)
+    sh, _sc = find_shot(plan, shot_id)
+    beats = [str(b) for b in (sh.get("beats") or []) if b]
+    people = [str(p) for p in (sh.get("performers") or []) if p]
+    last = beats[-1] if beats else str(sh.get("visual_prompt") or "")
+    out: list[dict] = []
+    gone = _vanisher(last, people) if TRANSFORM.search(last or "") else None
+    move = ""
+    if gone:
+        stay = [p for p in people if p.lower() != gone.lower()]
+        who = (", ".join(stay[:-1]) + " and " + stay[-1]) if len(stay) > 1 else (stay[0] if stay else "")
+        verb = "stay" if len(stay) > 1 else "stays"
+        out.append({"label": f"{gone} is gone", "text": f"{gone} is gone from the picture, not even faintly: the place where {gone} was is empty." + (f" {who} {verb} exactly as {'they were' if len(stay) > 1 else 'before'}." if who else "") + f" Soft light settles where {gone} stood."})
+        clause = _plain(next((b for b in beats if TRANSFORM.search(b)), last))
+        move = f"{clause}. The camera holds steady. The light fades and {gone} is gone" + (f", leaving {who} calm in the same place" if who else "") + ". One continuous movement from the first picture to the last."
+    if beats:
+        final = _plain(last)
+        if final and not any(final.lower() in (o["text"] or "").lower() for o in out):
+            out.append({"label": "Where the last beat lands", "text": final + "."})
+    if not move:
+        lead = ["", "Then, ", "Then, ", "Finally, "]
+        move = (" ".join(lead[min(i, 3)] + (_plain(b)[:1].lower() + _plain(b)[1:] if i and _plain(b).split(" ")[0].lower() in ("their", "his", "her", "its", "the", "a", "an") else _plain(b)).rstrip(".") + "." for i, b in enumerate(beats[:4])) + " The movement is smooth and continuous from the first picture to the last.") if beats else ""
+    whole = str(sh.get("visual_prompt") or " ".join(beats) or sh.get("description") or "").strip()[:1900]
+    return {"end": out[:3], "move": move, "prompt": whole}
+
+
 def end_still_prompt(shot: dict, end_state: str) -> dict:
     """The shot as an image prompt for its LAST frame (the keyframe prompt describes the first)."""
-    how = (end_state or "").strip() or "the moment the shot's action completes"
+    how = (end_state or "").strip()
+    if how:    # the filmmaker described the end: that description is the picture. The shot's own text (which may still have a person in it, or the action that leads here) would pull it back to the start.
+        return {**shot, "visual_prompt": f"The LAST frame of this shot, exactly as described: {how}. Keep the first frame's characters, wardrobe, set, lens, framing and light, "
+                                         f"except where this description changes them. Anyone or anything the description says has gone, vanished or left must not appear anywhere in the picture, "
+                                         f"not even faintly: draw the place where they were as empty."}
     body = shot.get("visual_prompt") or " ".join(shot.get("beats", [])) or shot.get("description", "")
-    return {**shot, "visual_prompt": f"The LAST frame of this shot, where the action lands: {how}. Same shot, same moment's "
+    return {**shot, "visual_prompt": f"The LAST frame of this shot, where the action lands: the moment the shot's action completes. Same shot, same moment's "
                                      f"characters, wardrobe, set, lens and light as its first frame. Shot: {body}"}
 
 
@@ -287,14 +365,14 @@ def model_for(provider: str, model: str, wants_end: bool) -> dict:
     try:
         if manifest(provider, model)["caps"].get("last_frame") and (provider, model) not in NO_END_IN_PRACTICE:
             return {"provider": provider, "model": model, "swapped": False, "supports_end": True,
-                    "proven": (provider, model) in PROVEN_END}
+                    "proven": is_proven(provider, model)}
     except BaseException:
         pass
     alt = END_VERSIONS.get((provider, model))
     if alt:
         try:
             if manifest(provider, alt)["caps"].get("last_frame"):
-                return {"provider": provider, "model": alt, "swapped": True, "supports_end": True, "proven": (provider, alt) in PROVEN_END}
+                return {"provider": provider, "model": alt, "swapped": True, "supports_end": True, "proven": is_proven(provider, alt)}
         except BaseException:
             pass
     return {"provider": provider, "model": model, "swapped": False, "supports_end": False}
@@ -320,6 +398,7 @@ def support(d: str, provider: str, model: str, shot_ids: list[str]) -> dict:
     return out
 
 
+@tracked("Use own start picture", lambda d, shot_id, *a, **k: [shot_id])
 def use_start_image(d: str, shot_id: str, path: str) -> dict:
     """Bring your own start frame (a Midjourney picture, a photograph, a painting): copied into the project and made this shot's keyframe. The original is never touched."""
     from .library import shot_state
@@ -346,7 +425,7 @@ def use_start_image(d: str, shot_id: str, path: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-frames")
-    ap.add_argument("action", choices=["get", "set", "start", "chain", "support", "options", "choose", "use_image", "use_start", "extend_info"])
+    ap.add_argument("action", choices=["get", "set", "start", "chain", "support", "options", "choose", "use_image", "use_start", "extend_info", "ideas"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -369,6 +448,8 @@ def main(argv: list[str]) -> int:
             res = choose(d, x["shot"], x["job"])
         elif a.action == "use_start":
             res = use_start_image(d, x["shot"], x["path"])
+        elif a.action == "ideas":
+            res = ideas(d, x["shot"])
         elif a.action == "extend_info":
             from .extend import info
             res = info(d, x["shot"])

@@ -1,0 +1,77 @@
+# Working with an AI agent
+
+PULSEFRAME can be driven by an AI agent through the same engine the app uses. There is one set of behaviour and one undo history, not a second product.
+
+## What an agent can and cannot do
+
+| Tier | What it is | Tools |
+|---|---|---|
+| `read` | looks, changes nothing | `project_summary`, `list_shots`, `get_take_windows`, `export_check`, `suggest_take_windows`, `pacing_report`, `review_cut`, `scene_direction`, `render_integrity`, `model_plans`, `keyframe_status`, `instruments_plan`, `art_style`, `shot_prompt`, `list_proposals` |
+| `local` | free and harmless | `export_film` (makes a film file; the Export Guardian and the export validator check it, and the result comes back with the validator's status and each check), `undo_my_changes` |
+| `write` | changes the project's settings | `set_take_window`, `clear_take_window`, `approve_take`, `set_transition`, `focus_on_beat` |
+| `spend` | would cost money | `render_shots` (and `estimate_render`, a `read` tool that only prices) |
+
+**Rendering is always a request.** `render_shots` files a request that shows its price and changes nothing, in every mode and over every transport. Only your **Apply** in PULSEFRAME (Agent suggestions) queues it, and the app then starts the renderer as if you had pressed Render. An agent has no provider keys (they stay in the app's keychain), so when a price needs a key to look up, the app works it out and shows it (**Show the price**) before the button says **Render (about $…)**. A request over 25 USD, more than 12 shots, or a fourth waiting request is refused. Your budget and Local First rules still apply when it is applied. Nothing that deletes work is offered.
+
+Built in, not left to the agent:
+
+* **One project.** The agent is started on one project folder and cannot name a path.
+* **Proposals.** In the default mode (`propose`) a `write` tool changes nothing; it files a suggestion that you apply in the app (**Agent suggestions**, from the command palette) or with `apply`. In mode `apply` it changes the project at once, as one undoable step marked with the agent's name.
+* **Stale suggestions are refused.** If the shots (their settings, or their own prompt) changed after a suggestion was made, applying it is refused.
+* **The Director's review files suggestions the same way** (as the actor `director`): *Suggest all* in the app, or `python -m pulseframe_analysis.directors_review propose <project>`. They wait for you to apply them.
+* **Your work is safe.** `undo_my_changes` undoes the agent's newest changes and stops at the first change anyone else made. A locked shot cannot be changed by an agent.
+* **Everything is written down:** `agent/log.jsonl` (each call) and `agent/proposals.json` (each suggestion) in the project.
+
+## Connecting an agent (MCP)
+
+In the app: **Agent suggestions** (command palette) → **Connect an AI program**. It shows the exact settings for this computer and project, with Copy buttons, for Claude Desktop, Claude Code and web programs, and a button that checks the engine answers. The same by hand:
+
+Add this to the MCP settings of an agent program that supports local (stdio) servers. Use the engine's Python and the project's folder:
+
+```json
+{
+  "mcpServers": {
+    "pulseframe": {
+      "command": "<PULSEFRAME engine python>",
+      "args": ["-m", "pulseframe_analysis.agentapi", "serve", "<project folder>", "--actor", "agent:claude"],
+      "env": { "PYTHONPATH": "<PULSEFRAME engine folder>" }
+    }
+  }
+}
+```
+
+The engine folder is `%LOCALAPPDATA%\PULSEFRAME\engine` on Windows. Add `"--mode", "apply"` only if you want changes to take effect without your approval.
+
+### Web programs such as ChatGPT (HTTP)
+
+ChatGPT and other web programs cannot start a program on your computer; they connect to an address on the internet. PULSEFRAME can serve the same tools over HTTP, **on this computer only**:
+
+```
+python -m pulseframe_analysis.agentapi serve-http <project folder> --port 8765
+```
+
+It prints the address (`http://127.0.0.1:8765/mcp`) and a secret token to the terminal, once, and stops when you close it. Rules built in:
+
+* **Local only.** It listens on 127.0.0.1. Reaching it from the web means you open a tunnel to it yourself (a tunnel tool is your choice and your responsibility); give the tunnel's host name with `--allow-host name`. While a tunnel is open, anyone who has the token can read this project (its title, shots and prompts). They cannot change it. Close the server when you are done.
+* **Token.** 256 random bits, sent as `Authorization: Bearer <token>`, compared in constant time, never put in a URL or a log. Ten wrong ones in a minute lock the server for a minute.
+* **A web page cannot call it.** Requests with an `Origin` (every browser request) and requests for any other host name are refused, which also defeats DNS rebinding.
+* **Propose only.** Over HTTP an agent can look and suggest; `--mode apply` is refused. Making a film is not offered (it takes minutes and a lot of disk). Renders are requests, as everywhere.
+* **Small and plain.** `POST /mcp` only, JSON up to 1 MB, one request at a time, no batches. Errors say what kind of failure, never a path.
+* **Written down.** Refused attempts and every call are in `agent/log.jsonl`.
+
+Not tested here with a real ChatGPT: it needs a public address, which is yours to provide. The server was exercised with a client written to behave like one (see `analysis/tests/test_agent_http.py`).
+
+## From the command line
+
+```
+python -m pulseframe_analysis.agentapi tools
+python -m pulseframe_analysis.agentapi call <project> project_summary
+python -m pulseframe_analysis.agentapi call <project> set_take_window --data "{\"shots\": [\"S01-01\"], \"fit\": {\"mode\": \"tail\"}}"
+python -m pulseframe_analysis.agentapi proposals <project>
+python -m pulseframe_analysis.agentapi apply <project> <id>
+python -m pulseframe_analysis.agentapi reject <project> <id>
+```
+
+## Take windows without an agent
+
+`python -m pulseframe_analysis.fit list|set|clear <project> --data JSON` and `python -m pulseframe_analysis.guardian check <project>` give the same information as the Export sheet.

@@ -1,23 +1,28 @@
 import { useEffect, useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { api, errorText, fmtTime, type EditorPackage, type ExportResult } from "./api";
+import { api, errorText, fmtTime, type EditorPackage, type ExportResult, type GuardCheck, type GuardFinding, type ValidationReport } from "./api";
+import { EXPORT_PRESETS, parseSize, presetForAspect } from "./exportPresets";
+import { TakeWindowPanel } from "./TakeWindow";
+import { PacingPanel } from "./Pacing";
 import { CaptionsPanel } from "./Captions";
 import { OverlaysPanel } from "./Overlays";
 import * as I from "./icons";
 
-const PRESETS = [
-  { id: "youtube", label: "YouTube", sub: "16:9 · 1920×1080", ar: 16 / 9 },
-  { id: "vertical", label: "TikTok / Reels", sub: "9:16 · 1080×1920", ar: 9 / 16 },
-  { id: "square", label: "Square", sub: "1:1 · 1080×1080", ar: 1 },
-  { id: "cinema", label: "Cinema", sub: "2.39:1 · 1920×804", ar: 2.39 },
-];
+const PRESETS = EXPORT_PRESETS;
+const CUSTOM = "custom";
 
 /** PRD §31: simple presets. The song is the clock; every cut lands on its frame. */
 export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
   dir: string; projectAspect?: string; shots: number; rendered: number; onClose: () => void;
 }) {
-  const natural = projectAspect === "2.39:1" || projectAspect === "21:9" ? "cinema" : "youtube";
+  const natural = presetForAspect(projectAspect);
   const [preset, setPreset] = useState(natural);
+  const [customSize, setCustomSize] = useState("1920x1080");
+  const [check, setCheck] = useState<GuardCheck | null>(null);
+  const [windowOpen, setWindowOpen] = useState(false);
+  const [goAnyway, setGoAnyway] = useState(false);
+  const refreshCheck = () => { api.guardian(dir).then(setCheck).catch(() => {}); };
+  useEffect(refreshCheck, [dir]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [progress, setProgress] = useState<{ stage: string; p: number; detail?: string } | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState("");
@@ -46,18 +51,25 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
   };
   const run = async () => {
     setPkg(null); setError(""); setResult(null); setProgress({ stage: "starting", p: 0 });
-    try { setResult(await api.exportProject(dir, preset)); } catch (e) { setError(errorText(e)); }
+    try {
+      setResult(await api.exportProject(dir, preset === CUSTOM ? "youtube" : preset, { size: preset === CUSTOM ? `${size?.w}x${size?.h}` : undefined, force: goAnyway }));
+      refreshCheck();
+    } catch (e) { setError(errorText(e)); }
     finally { setProgress(null); }
   };
 
-  const draft = rendered < shots;
+  const size = parseSize(customSize);
+  const withTake = check?.summary.with_take ?? rendered;       // a shot counts when it has a take the film can use, not when its latest job happened to succeed
+  const draft = withTake < shots;
+  const blocked = (check?.findings ?? []).filter((f) => f.level === "error");
+  const summary = check?.summary;
   return (
     <div className="overlay" onClick={progress ? undefined : onClose}>
       <div className="sheet glass" role="dialog" aria-label="Export" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
           <div>
             <h2>Export</h2>
-            <p className="sub">{rendered} of {shots} shots rendered.
+            <p className="sub">{withTake} of {shots} shots have a take.
               {draft ? " Shots without a take appear as storyboard cards, so this will be a draft cut." : " Ready for a final export."}</p>
           </div>
           {!progress && <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>}
@@ -71,6 +83,18 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
             <button className="link" onClick={() => { onClose(); window.dispatchEvent(new Event("pf-open-supervisor")); }}>Review in the Supervisor</button> or export as it is.</div>
             : <div>Nothing serious is open{sum.minor ? ` (${sum.minor} minor notes)` : ""}.</div>}
         </div>}
+        {check && !result && !progress && summary && (summary.unused_shots > 0 || summary.frozen_shots > 0 || blocked.length > 0) && (
+          <div className={`guard ${blocked.length ? "error" : "warn"}`}>
+            {blocked.length > 0 && <div><b>This film can't be made yet.</b><ul>{blocked.map((f, i) => <li key={i}>{f.message}</li>)}</ul>
+              <label className="dim"><input type="checkbox" checked={goAnyway} onChange={(e) => setGoAnyway(e.target.checked)} /> Export anyway</label></div>}
+            {summary.unused_shots > 0 && <div>
+              <b>{Math.round(summary.unused_s)} s of footage you generated won't appear.</b> {summary.unused_shots} shot{summary.unused_shots === 1 ? "" : "s"} {summary.unused_shots === 1 ? "has" : "have"} a take longer than the shot,
+              and the film shows each from its first picture. <button className="link" onClick={() => setWindowOpen(!windowOpen)}>{windowOpen ? "Hide" : "Choose which part to use"}</button></div>}
+            {summary.frozen_shots > 0 && <div>{summary.frozen_shots} shot{summary.frozen_shots === 1 ? "" : "s"} {summary.frozen_shots === 1 ? "has" : "have"} a take shorter than the shot, so its last picture is held for {summary.frozen_s.toFixed(1)} s in all.</div>}
+            {windowOpen && <TakeWindowPanel dir={dir} rows={check.rows} onChanged={refreshCheck} />}
+            {summary.not_approved > 0 && <div className="dim">{summary.not_approved} shot{summary.not_approved === 1 ? " uses" : "s use"} the newest take because none was approved.</div>}
+          </div>)}
+        {!result && !progress && <PacingPanel dir={dir} onChanged={refreshCheck} />}
         <div className="preset-grid" role="radiogroup" aria-label="Format">
           {PRESETS.map((p) => (
             <button key={p.id} role="radio" aria-checked={preset === p.id} className={`preset ${preset === p.id ? "on" : ""}`}
@@ -80,10 +104,18 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
               <span className="ps">{p.sub}</span>
             </button>
           ))}
+          <button role="radio" aria-checked={preset === CUSTOM} className={`preset ${preset === CUSTOM ? "on" : ""}`} onClick={() => setPreset(CUSTOM)} disabled={!!progress}>
+            <span className="frame" style={{ aspectRatio: String(size ? size.w / size.h : 16 / 9) }} />
+            <span className="pl">Custom size</span>
+            <span className="ps">{size ? `${size.w}×${size.h}` : "width × height"}</span>
+          </button>
         </div>
+        {preset === CUSTOM && <div className="custom-size"><label htmlFor="custom-size">Size</label>
+          <input id="custom-size" className="text-input" value={customSize} onChange={(e) => setCustomSize(e.target.value)} aria-invalid={!size} placeholder="1920x1080" disabled={!!progress} />
+          <span className="dim">{size ? "Shots are cropped to fill this shape." : "Use width x height, each between 160 and 7680."}</span></div>}
         {!progress && <CaptionsPanel dir={dir} />}
         {!progress && <OverlaysPanel dir={dir} />}
-        {preset !== natural && <p className="dim" style={{ marginTop: 10 }}>Shots are framed for {projectAspect ?? "16:9"}; this format crops them to fill the frame.</p>}
+        {preset !== natural && preset !== CUSTOM && <p className="dim" style={{ marginTop: 10 }}>Shots are framed for {projectAspect ?? "16:9"}; this format crops them to fill the frame.</p>}
 
         {progress && (
           <div style={{ marginTop: 18 }}>
@@ -95,6 +127,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
           <div className="export-done">
             <div className="status-ok"><I.Check size={16} /> Exported {result.draft ? "draft " : ""}— {result.width}×{result.height}, {result.fps} fps, {fmtTime(result.duration)}</div>
             <div className="dim" style={{ wordBreak: "break-all", marginTop: 6 }}>{result.path}</div>
+            {result.validation ? <ValidationResult v={result.validation} /> : result.guardian && <GuardResult g={result.guardian} />}
             {result.loudness && <div className="dim" title="Integrated loudness of the whole film in LUFS, its loudness range in LU, and its highest peak">
               Loudness {result.loudness.lufs} LUFS{result.loudness.true_peak_db != null ? `, peak ${result.loudness.true_peak_db} dB` : ""}.
               {result.loudness.lufs > -11 ? " Louder than most streaming sites play (about -14 LUFS), so they will turn it down." : result.loudness.lufs < -20 ? " Quiet next to most films (streaming sites play at about -14 LUFS)." : " Close to what streaming sites play (about -14 LUFS)."}</div>}
@@ -122,11 +155,48 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
 
         <div className="sheet-actions">
           {result && <button className="btn" onClick={() => revealItemInDir(result.path)}>Show in folder</button>}
-          <button className="btn primary" onClick={run} disabled={!!progress}>{progress ? "Exporting…" : result ? "Export again" : "Export video"}</button>
+          <button className="btn primary" onClick={run} disabled={!!progress || (preset === CUSTOM && !size) || (blocked.length > 0 && !goAnyway)}>{progress ? "Exporting…" : result ? "Export again" : "Export video"}</button>
         </div>
       </div>
     </div>
   );
 }
 
+const MARK = { pass: "✓", warn: "!", fail: "✕", skip: "–" } as const;
+/** The export validator's eight checks: one sentence when all is well, the checks that need a look first, every check's detail behind a click. */
+export function ValidationResult({ v }: { v: ValidationReport }) {
+  const [open, setOpen] = useState(false);
+  const order = { fail: 0, warn: 1, skip: 2, pass: 3 } as const;
+  const checks = [...v.checks].sort((a, b) => order[a.status] - order[b.status]);
+  const bad = v.status !== "pass";
+  return (
+    <div className={`guard ${v.status === "fail" ? "error" : bad ? "warn" : ""}`} role={v.status === "fail" ? "alert" : undefined}>
+      <b>{v.status === "fail" ? "The finished film does not match the plan." : bad ? "The film is made; a few things to look at." : "Checked: the film matches the plan."}</b>
+      <div className="dim">{v.summary}{v.lost_s ? ` ${Math.round(v.lost_s)} s of generated footage is left out.` : ""}</div>
+      <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Hide the checks" : "Show the checks"}</button>
+      {open && <ul className="val-checks">{checks.map((c) => (
+        <li key={c.id} className={`val-${c.status}`}><span aria-label={c.status}>{MARK[c.status]}</span> <b>{c.title}.</b> {c.summary}
+          {c.status !== "pass" && c.details.length > 0 && <div className="dim">{c.details.slice(0, 6).map((d) => String(d.shot ?? "")).filter(Boolean).join(", ")}{c.details.length > 6 ? ` and ${c.details.length - 6} more` : ""}</div>}
+        </li>))}</ul>}
+      {v.report && <div className="dim" style={{ wordBreak: "break-all" }}>Report: {v.report}</div>}
+    </div>
+  );
+}
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const SKIP_IN_RESULT = new Set(["footage_unused", "not_approved", "no_take"]);       // these were shown before exporting
+/** What the Export Guardian found in the finished film. */
+function GuardResult({ g }: { g: NonNullable<ExportResult["guardian"]> }) {
+  const found: GuardFinding[] = g.findings.filter((f) => !SKIP_IN_RESULT.has(f.code) && f.level !== "info");
+  const bad = g.level === "error";
+  return (
+    <div className={`guard ${bad ? "error" : found.length ? "warn" : ""}`} role={bad ? "alert" : undefined}>
+      {bad ? <b>The finished film does not match the plan.</b> : found.length ? <b>The film is made; a few things to look at.</b>
+        : <b>Checked: {g.checked_shots ?? 0} shots show the footage the plan promised, and nothing is missing.</b>}
+      {found.length > 0 && <ul>{found.slice(0, 8).map((f, i) => <li key={i}>{f.message}</li>)}{found.length > 8 && <li>…and {found.length - 8} more in the report.</li>}</ul>}
+      {!!g.unused_s && g.unused_s > 0 && <div className="dim">{Math.round(g.unused_s)} s of generated footage was left out of {g.unused_shots} shot{g.unused_shots === 1 ? "" : "s"}.</div>}
+      {g.report && <div className="dim" style={{ wordBreak: "break-all" }}>Report: {g.report}</div>}
+    </div>
+  );
+}

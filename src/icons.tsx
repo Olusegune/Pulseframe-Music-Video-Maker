@@ -46,6 +46,7 @@ export const User = (p: P) => <S {...p}><circle cx="12" cy="8" r="4" /><path d="
 export const Cube = (p: P) => <S {...p}><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z" /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" /></S>;
 export const Mountain = (p: P) => <S {...p}><path d="m3 20 6-10 4 6 2-3 6 7z" /></S>;
 export const Shirt = (p: P) => <S {...p}><path d="m8 3-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z" /></S>;
+export const Mic = (p: P) => <S {...p}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></S>;
 export const Dance = (p: P) => <S {...p}><circle cx="14" cy="4.5" r="1.8" /><path d="m7 21 4-6 3 2 1 4M11 15l1-5-4-1-3 3M12 10l4 2 4-3" /></S>;
 export const Trash = (p: P) => <S {...p}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></S>;
 export const Film = (p: P) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4" /></S>;

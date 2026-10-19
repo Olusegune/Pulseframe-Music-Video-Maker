@@ -29,12 +29,18 @@ import requests
 UA = {"User-Agent": "PULSEFRAME/0.1"}
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".pulseframe", "manifests")
 ACTIVE = ("queued", "submitting", "submitted")
+CLAIM_S = 600       # a renderer that took a waiting job holds it this long; after that another may take it (the first has stopped)
 
 # Auto routing (Simple Mode): reference-to-video models keep characters consistent.
 AUTO = {
+    "fal": "fal-ai/kling-video/v3/turbo/pro/image-to-video",
+    "kie": "kling-2.6/image-to-video",
+    "google": "veo-3.1-fast-generate-preview",
+}
+# What Simple Mode offers when the person asks for the best: Seedance 2, about three times the price per shot of the default above.
+PREMIUM = {
     "fal": "bytedance/seedance-2.0/reference-to-video",
     "kie": "bytedance/seedance-2",
-    "google": "veo-3.1-fast-generate-preview",
 }
 # Lip-sync pass: re-sync a finished take's mouth to the isolated vocal under the shot.
 AUTO_LIPSYNC = {"fal": "fal-ai/sync-lipsync/v3", "kie": "volcengine/video-to-video-lip-sync"}
@@ -677,11 +683,14 @@ def styles() -> dict[str, dict]:
         return {s["id"]: s for s in json.load(f)["styles"]}
 
 
-def resolve_look(project: dict) -> dict:
-    """Project look -> {'id', 'prompt', 'avoid'}. Custom wording (Director Mode) overrides the library's."""
+def resolve_look(project: dict, scene=None) -> dict:
+    """Project look -> {'id', 'prompt', 'avoid'}. Custom wording (Director Mode) overrides the library's. A scene the filmmaker played in another look (stylebible.py) gets that look's own wording."""
     look = project.get("look") or {"style": "auto"}
     if isinstance(look, str):  # early projects stored free text
         return {"id": "custom", "prompt": look, "avoid": ""}
+    own = (look.get("scenes") or {}).get(str(scene)) if scene is not None else None
+    if own and own in styles():
+        return {"id": own, "prompt": styles()[own]["prompt"], "avoid": styles()[own]["avoid"]}
     base = styles().get(look.get("style", "auto"), styles()["auto"])
     prompt = look.get("prompt") or base["prompt"]
     if look.get("notes"):
@@ -702,9 +711,12 @@ def _nearest_aspect(options: list[str] | None, ratio: float) -> str | None:
     return best
 
 
+HANDLE_S = 0.05     # about one frame: a model that can make the shot's own length is asked for that, not for extra the film cannot show (the old half second was never used: a take window now places the shot inside a longer take)
+
+
 def _duration_value(field: dict, need: float):
-    """Smallest allowed duration >= shot length + a short handle for trimming on the beat."""
-    want = need + 0.5
+    """Smallest allowed duration >= shot length + about one frame (so the take never ends a frame short of its shot)."""
+    want = need + HANDLE_S
     if field.get("exact"):  # local renderers (ComfyUI) make exactly what's needed, within what the workflow allows
         return round(min(float(field.get("maximum") or want), max(float(field.get("minimum") or 0), want)), 2)
     if field.get("enum"):
@@ -940,7 +952,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     """
     roles, fields = man["roles"], {f["name"]: f for f in man["inputs"]}
     payload: dict = {}
-    look = resolve_look(project)  # the same look wording goes into every shot of the project
+    look = resolve_look(project, (scene or {}).get("number"))  # the same look wording goes into every shot of the project (a scene played in its own look gets that one)
     from . import styleguard as SG   # a stylised look is kept: words that ask for a photograph, from elsewhere in the prompt, are reworded (see styleguard.py)
     style = SG.sanitize(plan.get("meta", {}).get("VISUAL STYLE", ""), project, look["id"])
     blocks: list[tuple[int, str]] = []  # (priority, text); lowest priority is dropped first if too long
@@ -1006,11 +1018,19 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((7, f"Focus: {focus.rstrip('.')}."))
     if shot.get("environment") and not only:
         blocks.append((5, f"Setting: {shot['environment'].rstrip('.')}."))
+    if shot.get("silent_mouths"):
+        blocks.append((10, "Nobody in this shot sings or speaks: every mouth stays closed or at rest, with no lip movement and no mouthing of words."))
+    if shot.get("instrument_cue") and not only:
+        blocks.append((8, str(shot["instrument_cue"])))
     if shot.get("lighting") and not only:
         blocks.append((6, f"Lighting: {shot['lighting'].rstrip('.')}."))
     if shot.get("wardrobe") and not only:
         blocks.append((6, f"Wardrobe: {shot['wardrobe'].rstrip('.')}."))
     blocks.append((9, f"Look: {look['prompt']}"))
+    from . import stylebible
+    bible_line = stylebible.bible_line(project)
+    if bible_line:
+        blocks.append((8, bible_line))
     style_lock = SG.lock(project, look)
     if style_lock:
         blocks.append((SG.LOCK_PRIORITY, style_lock))         # dropped last of all, however long the prompt gets
@@ -1029,18 +1049,19 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if motion_refs and "ref_videos" in roles:
         blocks.append((7, "Motion references: " + "; ".join(r["label"] for r in motion_refs) + "."))
     if image_refs:
-        ordinal = ["first", "second", "third", "fourth", "fifth", "sixth"]
+        ordinal = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"]
         tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {_ref_label(r['label'], shot.get('locked_design'))}" if man.get("ref_syntax")
-                else f"the {ordinal[min(i, 5)]} reference image is the {_ref_label(r['label'], shot.get('locked_design'))}" for i, r in enumerate(image_refs)]
-        blocks.append((9, "References: " + "; ".join(tags) + ". Match the characters' faces, hair and wardrobe exactly."))
+                else f"the {ordinal[min(i, 11)]} reference image is the {_ref_label(r['label'], shot.get('locked_design'))}" for i, r in enumerate(image_refs)]
+        blocks.append((9, "References: " + "; ".join(tags) + ". Match the characters' faces, hair and wardrobe exactly." + stylebible.identity_only(look["id"])))
 
     lip = bool(sung and "ref_audio" in roles and project.get("lip_sync", "auto") != "off")
     if lip:
         tag = "@Audio1" if man.get("ref_syntax") == "@Image{n}" else "the reference audio"
         lyric = " / ".join(sung.get("lyrics", []))
         verb = "speaks along to" if sung.get("spoken") or SPEAK_WORDS.search(" ".join(str(shot.get(k, "")) for k in ("beats", "performance", "movement"))) else "sings along to"
-        blocks.append((9, f"{sung['performer']} {verb} {tag}: \"{lyric}\". Mouth shapes, breaths and phrasing "
-                          f"follow the voice exactly; the performance is felt, not mimed."))
+        # early in the prompt, where models weigh it most, and said in a way that stillness and restraint elsewhere in the prompt cannot cancel
+        blocks.insert(1, (10, f"{sung['performer']} {verb} {tag}: \"{lyric}\". The lips and jaw open and close clearly with every word, and breaths and phrasing "
+                              f"follow the voice exactly; any stillness or restraint in this prompt applies to the body, never to the mouth. The performance is felt, not mimed."))
     model_sound = bool(said and not lip and not native and roles.get("audio") and (overrides or {}).get(roles["audio"]) is True)   # the take's sound is switched on
     if said and not lip and not (native and "audio" in roles):
         what = "speaks" if said.get("spoken") else "voices"
@@ -1062,11 +1083,17 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
                            "and no subtitles, captions or written words appear."))
     if look["avoid"] and "negative_prompt" not in roles and not style_lock:      # a style lock already says it, and is never dropped
         blocks.append((4, f"Avoid: {look['avoid']}."))
+    from . import anatomy as ANAT          # people in the shot: ask for correct hands and limbs (a stronger line when hands hold or touch)
+    g = ANAT.guard(shot)
+    if g and not only:
+        blocks.append((g["priority"], g["text"]))
     if shot.get("note"):
         blocks.append((10, "Direction for this take: " + str(shot["note"]).strip().rstrip(".") + "."))
     if shot.get("continues"):
         blocks.append((10, "This clip continues straight on from its first frame, which is the last frame of the clip before it: the same people, clothes, set, light and lens, no cut and no new framing. "
                            "Do not restart the action; carry it forward to its conclusion."))
+    if ANAT.hands_guard(shot, any(r.get("kind") == "prop" for r in image_refs)):
+        blocks.append((9, ANAT.HANDS_NOTE))
     if fix_notes:
         blocks.append((10, "Corrections from review: " + " ".join(n.rstrip(".") + "." for n in fix_notes)))
     if "duration" not in roles:
@@ -1076,6 +1103,12 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     else:
         blocks.append((9, "No on-screen text, no subtitles, no watermark." + ("" if lip or model_sound or (native and "audio" in roles) else " Other performers do not lip-sync." if said else " Performers do not lip-sync.")))
 
+    if "duration" in roles:      # the film keeps only the shot's own length of a longer clip: say so, so the action is finished inside it (pacing.py)
+        from . import pacing
+        slot = shot["end"] - shot["start"]
+        tl = pacing.timing_line(slot, pacing.clip_seconds(_duration_value(fields[roles["duration"]], slot)))
+        if tl and not native:
+            blocks.append((10, tl))
     limit = (fields.get(roles.get("prompt", "prompt")) or {}).get("max_length") or known_prompt_limit(man.get("model", ""))
     keep = set(range(len(blocks)))
     drop_order = sorted(range(len(blocks)), key=lambda i: blocks[i][0])
@@ -1089,6 +1122,11 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     final = text()
     if trace is not None:
         trace[:] = [{"priority": blocks[i][0], "text": blocks[i][1], "kept": i in keep} for i in range(len(blocks))]
+    edited = str(shot.get("final_prompt_video" if "duration" in roles else "final_prompt_image") or "").strip()
+    if edited:                                                  # the filmmaker rewrote the whole prompt (Director Mode, "Edit the prompt"): it is sent exactly as written
+        final = edited
+        if trace is not None:
+            trace[:] = [{"priority": 10, "text": edited, "kept": True, "edited": True}]
     while limit and len(final.encode("utf-8")) > limit:
         final = final[:-50]
     payload[roles.get("prompt", "prompt")] = final
@@ -1153,8 +1191,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         payload[roles["resolution"]] = _pick_quality(fields[roles["resolution"]], project.get("quality", "standard"))
     if project.get("quality") == "max" and "bitrate_mode" in fields and "high" in (fields["bitrate_mode"].get("enum") or []):
         payload["bitrate_mode"] = "high"
-    if look["avoid"] and "negative_prompt" in roles:
-        payload[roles["negative_prompt"]] = f"{look['avoid']}, text, subtitles, watermark"
+    hands = ANAT.hands_guard(shot, any(r.get("kind") == "prop" for r in image_refs))
+    if "negative_prompt" in roles and (look["avoid"] or ANAT.guard(shot) or hands):
+        base = f"{look['avoid']}, text, subtitles, watermark" if look["avoid"] else "text, subtitles, watermark"
+        payload[roles["negative_prompt"]] = ANAT.negative(f"{base}, {ANAT.NO_INSTRUMENTS}" if hands else base, shot)
     if "audio" in roles:   # the song is the master audio track (PRD §3), unless the model speaks this scene's lines itself
         payload[roles["audio"]] = bool(native)
     for k, v in (overrides or {}).items():  # Director Mode pins always win
@@ -1634,6 +1674,41 @@ class Store:
     def save(self) -> None:
         self._merge_save()
 
+    def refresh(self) -> None:
+        """Look at the file again: jobs another process added are picked up (a running renderer used to see them only after its own next write), and a job that is still waiting here but was
+        cancelled, sent or finished by someone else takes the file's state, so a cancelled render is never sent."""
+        disk = _read(self.path, {"schema_version": 1, "jobs": []})
+        mine = {j["id"]: j for j in self.data["jobs"]}
+        for dj in disk.get("jobs", []):
+            mj = mine.get(dj["id"])
+            if mj is None:
+                self.data["jobs"].append(dj)
+            elif mj["state"] == "queued" and dj.get("state") != "queued":
+                mj.clear()
+                mj.update(dj)
+            elif mj["state"] == "queued" and dj.get("claimed"):
+                mj["claimed"] = dj["claimed"]
+
+    def claim(self, job: dict) -> bool:
+        """Take a waiting job before preparing it (uploading pictures takes a while), so that two renderers, such as a stuck one that wakes up and its replacement, never both send it.
+        False when it is no longer waiting or another live renderer took it in the last ten minutes."""
+        with _FileLock(self.path):
+            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            dj = next((x for x in disk["jobs"] if x["id"] == job["id"]), None)
+            if dj is None:
+                return True                                    # not in the file (a test, or a job made in this process): nothing to contend with
+            if dj.get("state") != "queued":
+                job.clear()
+                job.update(dj)
+                return False
+            c = dj.get("claimed") or {}
+            if c.get("pid") not in (None, os.getpid()) and time.time() - c.get("t", 0) < CLAIM_S:
+                job["claimed"] = c
+                return False
+            dj["claimed"] = job["claimed"] = {"pid": os.getpid(), "t": int(time.time())}
+            _write(self.path, disk)
+        return True
+
     def update(self, job: dict, **kw) -> None:
         kw = {**kw, "updated": int(time.time())}
         job.update(kw)
@@ -1781,6 +1856,9 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
 
 # ---------------------------------------------------------------- lip-sync audio
 
+# words that say a person is SINGING (as against saying something): in a quiet story scene only these make a mouth sing along to the vocal; "he begins to speak" does not
+SING_ONLY = re.compile(r"\b(sing|sings|singing|sung|vocals?|lip[- ]?sync\w*|lyrics?|mouths? the words|sings? along|project(?:s|ing)? (?:her|his|their) voice|performs? (?:the|his|her|their)? ?(?:song|vocal|chorus|verse)|"
+                       r"at the (?:microphone|mic)|into the (?:microphone|mic))\b", re.I)
 SING_WORDS = re.compile(r"\b(sing|sings|singing|sung|vocal|lip|mouths?|chorus|verse|lyric|calls?|calling|says?|saying|shouts?|shouting|speaks?|speaking|announces?|"
                        r"proclaims?|exclaims?|cries|cry|commands?|orders?|declares?|demands?|project(?:s|ing)? (?:her|his|their) voice|mouth open)", re.I)
 
@@ -1821,7 +1899,7 @@ def sing_setting(d: str, shot_id: str | None) -> str:
         v = ((_read(os.path.join(d, "project.json"), {}) or {}).get("sing_shots") or {}).get(shot_id or "")
     except AttributeError:
         return "auto"
-    return v if v in ("on", "off") else "auto"
+    return v if v in ("on", "off", "silent") else "auto"
 
 
 def singing(d: str, shot: dict, plan: dict) -> dict | None:
@@ -1837,8 +1915,17 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
     if not lines or not shot.get("performers"):
         return None
     chosen = sing_setting(d, shot.get("id"))
-    if chosen == "off":
+    if chosen in ("off", "silent"):
         return None
+    named = [l for l in lines if l.get("singers")]
+    if named:        # the lyrics (or the person, in Voices) say who voices each line: only people on screen who are named move their mouths, and speech is spoken, not sung
+        mine = [l for l in named if set(l["singers"]) & set(shot["performers"])]
+        if not mine:
+            return None                                      # the named singers are not in this shot: someone off screen voices it
+        who = [p for p in shot["performers"] if p in mine[0]["singers"]]
+        mode = mine[0].get("mode") or "sung"
+        return {"performer": " and ".join(who) if mode == "both" and len(who) > 1 else who[0], "lyrics": [l["text"] for l in mine], "spoken": mode == "spoken",
+                "mode": mode, "together": len(who) > 1}
     spoken = [l for l in lines if l.get("performer") in shot["performers"]]
     if spoken:   # a spoken scene: who says each line is known exactly, so the speaker is lip-synced
         return {"performer": spoken[0]["performer"], "lyrics": [l["text"] for l in spoken], "spoken": True}
@@ -1849,9 +1936,14 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
         if ((_read(os.path.join(d, "project.json"), {}) or {}).get("vocalist") == "offscreen"):
             return None
         text = " ".join(str(shot.get(k, "")) for k in ("visual_prompt", "performance", "movement", "description")) + " ".join(shot.get("beats", []))
+        from .direction import quiet_story_scene
+        if quiet_story_scene(d, shot.get("scene")) and not SING_ONLY.search(text):
+            return None                                       # a quiet story scene with the song's vocal over it: the singer is elsewhere (the club, the memory's narrator), so no mouth is synced here
         if lead and lead not in shot["performers"]:
             if not SING_WORDS.search(text):
                 return None                                   # the lead is not in this shot and nothing says anyone here sings
+            if __import__("pulseframe_analysis.anatomy", fromlist=["x"]).INSTRUMENT_WORDS.search(" ".join(shot["performers"])) or re.search(r"(crowd|audience|dancers?|extras?|guests?)", " ".join(shot["performers"]), re.I):
+                return None                                   # a band, a crowd: the words say the singer sings, and the singer is not one of these
         elif not SING_WORDS.search(text) and not _mouth_visible(shot, lines):
             return None
     singer = lead if lead in shot["performers"] else shot["performers"][0]
@@ -1868,7 +1960,7 @@ def native_mode(d: str) -> bool:
 
 def native_lines(d: str, shot: dict) -> list[dict]:
     """The spoken lines under this shot in a native-dialogue scene: [{"who", "text"}], in order. Empty for a shot with nobody speaking."""
-    if not native_mode(d):
+    if not native_mode(d) or sing_setting(d, shot.get("id")) == "silent":
         return []
     lyrics = (_read(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics", [])
     emotion = {(x.get("character"), " ".join(str(x.get("text", "")).split())): x.get("emotion")
@@ -2000,8 +2092,10 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
     extend_of, extend_s = overrides.pop("_extend_of", None), overrides.pop("_extend_seconds", None)   # extend.py: a continuation from this take's last frame
     variants = max(1, min(4, int(overrides.pop("_variants", 1)))) if kind == "image" else 1   # keyframe options to choose from
     frame_kind = overrides.pop("_frame", "start") if kind == "image" else "start"   # "end": stills for where the shot lands
+    hand_fix = overrides.pop("_hand_fix", None) if kind == "image" else None         # handfix.py: redraw one part of the keyframe (the crop is the only reference)
+    swap_in = overrides.pop("_swap_in", None)                                         # keyframeset.py: a new keyframe that waits beside the old until it is used
     for sid in [s for s in shot_ids for _ in range(variants)]:
-        if sum(1 for j in store.jobs if j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider
+        if not hand_fix and sum(1 for j in store.jobs if j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider
                and j["model"] == man["model"] and j.get("kind", "video") == kind and j.get("frame", "start") == frame_kind
                and j["state"] in ACTIVE) >= variants:
             continue  # never double-queue the same shot on the same model (side-by-side comparisons are fine)
@@ -2050,6 +2144,10 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
                     continue
         if frame_kind == "end":
             extra["frame"] = "end"
+        if hand_fix:
+            extra["hand_fix"] = hand_fix
+        if swap_in:
+            extra["swap_in"] = str(swap_in)[:20]
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
                "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": model_id,
                "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], **({"refs_only": True} if refs_only else {}), **({"note": note} if note else {}), **({"custom_prompt": custom_prompt, "prompt_only": prompt_only} if custom_prompt else {}), "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
@@ -2079,6 +2177,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
             providers[name] = PROVIDERS[name]()
         return providers[name]
 
+    run_started = int(time.time())
     for j in store.jobs:  # crash recovery: a submit that never recorded its id may or may not exist remotely
         if j["state"] == "submitting":
             store.update(j, state="uncertain",
@@ -2088,6 +2187,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
         while True:
             with open(lock, "w") as f:
                 f.write(str(os.getpid()))
+            store.refresh()
             active = [j for j in store.jobs if j["state"] in ACTIVE
                       and not (j["state"] == "queued" and j["provider"] in paused)]
             if not active:
@@ -2098,6 +2198,8 @@ def run(d: str, poll_every: float = 6.0) -> None:
                 try:
                     p = prov(j["provider"])
                     if j["state"] == "queued":
+                        if not store.claim(j):
+                            continue
                         _submit(d, store, project, p, j)
                     elif j["state"] == "submitted":
                         _check(d, store, p, j)
@@ -2145,6 +2247,14 @@ def run(d: str, poll_every: float = 6.0) -> None:
                         store.update(j, state="failed", error=f"{ERROR_KINDS[kind]} Nothing was sent or charged. Provider said: {said}", error_kind=kind)
                     else:
                         store.update(j, state="failed", error=f"Unexpected error: {type(e).__name__}: {e}", error_kind="service", trace=__import__("traceback").format_exc()[-1500:])   # kept in jobs.json so a bug like this can be found
+            from .retrycheap import due
+            for j in due(store.jobs, run_started):
+                try:   # "Retry failed videos on a cheaper model" (off unless the project turned it on): only for renders that failed during this run, once each
+                    from .retrycheap import after_failure
+                    store.update(j, auto_retry_checked=True)
+                    after_failure(d, store, j)
+                except Exception as e:
+                    emit(event="progress", stage=f"cheaper retry skipped: {e}")
             if any(j["state"] == "submitted" for j in store.jobs):
                 time.sleep(poll_every)
     finally:
@@ -2215,6 +2325,9 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
     shot, scene = _shot(plan, j["shot_id"])
     shot = _with_movement(d, shot)
+    hf = j.get("hand_fix") if j.get("kind") == "image" else None
+    if hf:   # redraw one part of a keyframe: the instruction is the whole prompt and the crop is the only picture
+        shot = {"id": shot["id"], "start": shot["start"], "end": shot["end"], "performers": [], "beats": [], "visual_prompt": str(hf.get("instruction") or "")}
     man = manifest(j["provider"], j["model"])
     emit(event="progress", stage=f"preparing {j['shot_id']}")
     if j.get("extend_of"):   # a continuation: it starts where the take ended, and carries the action on from there
@@ -2241,6 +2354,11 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
             if start:   # the same shot's first frame first in line: same people, clothes, set and light
                 ref_files = [{"label": "the FIRST frame of this same shot: keep its characters, wardrobe, set, lens and light exactly",
                               "path": os.path.join(d, start[len(PROJECT_MEDIA):]), "media": "image", "sheet": False}] + ref_files
+    if hf:
+        crop = os.path.join(d, str(hf.get("crop") or "-"))
+        if not os.path.isfile(crop):
+            raise RequestProblem("Not sent (nothing was charged). The part of the picture to fix is missing from the project; mark it again.")
+        ref_files = [{"label": "the picture to fix: keep it exactly as it is except for what is asked", "path": crop, "media": "image", "sheet": False}]
     if j.get("kind") != "lipsync":
         from . import library
         kf = start_ref
@@ -2341,6 +2459,22 @@ def _with_movement(d: str, shot: dict) -> dict:
                           ("arc_text", acting.arc_text(d, shot)), ("business_text", acting.business_text(d, shot))):
             if text:
                 extra[key] = text
+    except Exception:
+        pass
+    if sing_setting(d, shot.get("id")) == "silent":      # "No singing or talking" chosen for this shot
+        extra["silent_mouths"] = True
+    try:   # an instrument the song is playing here that the filmmaker accepted for this shot (instruments.py)
+        cue = (_read(os.path.join(d, "shots.json"), {}).get(shot.get("id")) or {}).get("instrument_cue")
+        if cue:
+            extra["instrument_cue"] = cue
+    except Exception:
+        pass
+    try:   # the filmmaker's own rewrite of the whole prompt, for the keyframe image and for the video
+        from . import compose
+        fin = (compose._read(compose._path(d), {}) or {}).get(shot.get("id"), {}).get("final") or {}
+        for kind in ("image", "video"):
+            if str(fin.get(kind) or "").strip():
+                extra[f"final_prompt_{kind}"] = str(fin[kind]).strip()
     except Exception:
         pass
     return {**shot, **extra} if extra else shot
@@ -2837,6 +2971,27 @@ def remember_kie_cost(model: str, credits: float) -> None:
         pass
 
 
+WASTE_NOTE_S = 1.0     # a shot whose clip runs this much longer than the shot itself is worth telling the person about before they pay
+
+
+def _waste(paid_s: float, used_s: float, over: list[dict], total_usd: float, unknown: int) -> dict:
+    """How much of the footage about to be paid for the film can never show, because the model's shortest clip is longer than the shot. Nothing here changes what is sent."""
+    if paid_s <= 0:
+        return {}
+    wasted = max(0.0, paid_s - used_s)
+    out = {"paid_s": round(paid_s, 1), "used_s": round(used_s, 1), "wasted_s": round(wasted, 1), "wasted_pct": round(100 * wasted / paid_s)}
+    if not unknown and total_usd:
+        out["wasted_usd"] = round(total_usd * wasted / paid_s, 2)
+    if over:
+        worst = sorted(over, key=lambda o: o["paid_s"] - o["slot_s"], reverse=True)
+        out["longer_than_shot"] = worst[:12]
+        out["longer_than_shot_count"] = len(over)
+        if wasted / paid_s >= 0.25:
+            out["waste_note"] = (f"{len(over)} of these shots are shorter than this model's shortest clip, so about {round(100 * wasted / paid_s)}% of the footage you pay for ({wasted:.0f} s) "
+                                 "cannot appear in the film unless you choose which part to keep (Take window). A model with shorter clips, or fewer and longer shots, wastes less.")
+    return out
+
+
 def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video") -> dict:
     project = _read(os.path.join(d, "project.json"), {})
     _, plan = _load_plan(d)
@@ -2847,6 +3002,8 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     lip_shots = 0
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     swapped, no_end, blocked_native, native_shots, crowded_native = [], [], [], 0, []
+    paid_s = used_s = 0.0
+    over: list[dict] = []
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
         sman, srefs = man, refs
@@ -2878,6 +3035,17 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             if e["usd"] is not None and le["usd"] is not None:
                 e = {**e, "usd": round(e["usd"] + le["usd"], 3)}
         per.append({"shot_id": sid, **e})
+        if kind == "video" and "duration" in sman["roles"]:          # what is paid for against what the film can show: the film shows the shot's own length and no more
+            try:
+                paid = float(str(payload.get(sman["roles"]["duration"])).rstrip("s"))
+            except (TypeError, ValueError):
+                paid = 0.0
+            slot = shot["end"] - shot["start"]
+            if paid > 0:
+                paid_s += paid
+                used_s += min(slot, paid)
+                if paid - slot > WASTE_NOTE_S:
+                    over.append({"shot": sid, "slot_s": round(slot, 2), "paid_s": round(paid, 2), "usd": e["usd"]})
         if e["usd"] is None:
             unknown += 1
         else:
@@ -2885,7 +3053,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     out = {"provider": provider, "model": man["model"], "shots": len(shot_ids), "usd": round(total, 2) if not unknown else None,
            "usd_known": round(total, 2), "unknown": unknown, "basis": per[0]["basis"] if per else "",
            "lipsync_shots": lip_shots, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
-           "native_shots": native_shots, "native_crowded": crowded_native,
+           "native_shots": native_shots, "native_crowded": crowded_native, **_waste(paid_s, used_s, over, total, unknown),
            **({"native_note": f"{native_shots} shot(s) are spoken by the model, so they are rendered with sound on. Some models charge more with "
                               "sound on than the listed price: treat this estimate as a minimum."
                               + (f" {len(crowded_native)} of them ({', '.join(crowded_native[:4])}{'…' if len(crowded_native) > 4 else ''}) hold more speech than "
@@ -2928,6 +3096,25 @@ def resolve(d: str, job_id: str, action: str) -> dict:
     return j
 
 
+def lip_notes(shot: dict, sung: dict | None, refs: list, prompt: str) -> list[str]:
+    """Plain reasons a sung shot may not sync, read from what the model is given. Pure."""
+    if not sung:
+        return []
+    out = []
+    framing = str(shot.get("framing") or "").lower()
+    if not re.search(r"close|insert|detail|\becu\b|\bcu\b", framing) and (re.search(r"wide|establishing|long", framing) or len(shot.get("performers") or []) > 1):
+        out.append("The singer's face is small in this frame (a medium or wide shot with others in it). Models sync a mouth best in a close or medium close-up of the singer alone: try a closer framing for this shot.")
+    pics = [r for r in refs if r.get("media", "image") == "image" and not r.get("endframe")]
+    if len(pics) > 4:
+        out.append(f"{len(pics)} reference pictures are sent, several of them boards or other people. The model can animate the wrong face: keep only the singer's pictures for this shot.")
+    at = prompt.find("sings along") if "sings along" in prompt else prompt.find("speaks along")
+    if len(prompt) > 3000 and at > len(prompt) * 0.6:
+        out.append(f"The singing instruction comes {at:,} characters into a {len(prompt):,}-character prompt, after the dance and acting notes. Shorten the prompt.")
+    if re.search(r"stillness is the performance|almost no gesture|jaw set|tightening jaw", prompt, re.I) and len(prompt) > 0:
+        out.append("The acting notes ask for stillness and a set jaw, which fights a mouth that must move. PULSEFRAME now says the stillness is for the body, not the lips.")
+    return out
+
+
 def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: dict | None, kind: str = "video") -> dict:
     """Show exactly what would be sent (reference URLs shown as local files). Costs nothing."""
     project = _read(os.path.join(d, "project.json"), {})
@@ -2935,6 +3122,8 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     shot, scene = _shot(plan, shot_id)
     shot = _with_movement(d, shot)
     overrides = dict(overrides or {})                  # the compose tab's private settings: shown here exactly as the render will use them
+    if overrides.pop("_no_edit", False):               # "what PULSEFRAME would write", ignoring the filmmaker's rewrite
+        shot = {k: v for k, v in shot.items() if not k.startswith("final_prompt_")}
     words = str(overrides.pop("_prompt", "") or "").strip()
     only_words = bool(overrides.pop("_prompt_only", False))
     if words:
@@ -2979,7 +3168,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
-            "lip_sync": bool(sung), "singing": singing(d, shot, plan), "sing_setting": sing_setting(d, shot_id), "vocal_heard": round(_vocal_heard(d, shot), 1), "inputs": model_inputs(refs, payload, man, sung), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
+            "lip_sync": bool(sung), "lip_notes": lip_notes(shot, singing(d, shot, plan), refs, str(payload.get((man.get("roles") or {}).get("prompt", "prompt")) or "")), "singing": singing(d, shot, plan), "sing_setting": sing_setting(d, shot_id), "vocal_heard": round(_vocal_heard(d, shot), 1), "inputs": model_inputs(refs, payload, man, sung), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
             # the song's audio would be followed, but the keyframe is the first frame and this model refuses both: the screen says so and offers the other mode
             "keyframe_blocks_audio": bool(kind == "video" and kf and not sung and not native and "ref_audio" in man["roles"] and _exclusive_model(man) and singing(d, shot, plan)
                                           and project.get("lip_sync", "auto") != "off")}

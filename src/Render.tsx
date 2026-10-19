@@ -1,6 +1,10 @@
+import { FinalPrompt } from "./FinalPrompt";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
-import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
+import { FramesDuo } from "./Frames";
+import { draftModel, draftNote, draftPinsKey } from "./fastDraft";
+import { RenderProgress } from "./RenderQueue";
+import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, PREMIUM_MODEL, errorText, type LipMeasure, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { ExtendCard } from "./Extend";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
@@ -10,7 +14,7 @@ import { MediaInput, mediaKind } from "./Media";
 import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
 import { FormatRow } from "./FormatRow";
 import { PromptBudget } from "./PromptBudget";
-import { LipSyncNote, type Timing } from "./LipSyncNote";
+import { LipSyncNote, SingChoice, type Timing } from "./LipSyncNote";
 import { GivenToModel } from "./GivenToModel";
 import { ChangesSince } from "./ChangesSince";
 import { TrackRecord } from "./TrackRecord";
@@ -60,17 +64,34 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   approvedTake?: string | null; onTakeChosen?: () => void;
 }) {
   const [provider, setProvider] = useState(defaultProvider(keys));
-  const [model, setModel] = useState(AUTO_MODEL[defaultProvider(keys)]);
+  const [chosen, setModel] = useState(AUTO_MODEL[defaultProvider(keys)]);
   const { route } = useRouting(dir);
   const routed = useRef(false);
   useEffect(() => {   // start from what the project's mode picks (once; the user can still change it)
     const p = route?.video;
     if (!routed.current && p?.provider) { routed.current = true; setProvider(p.provider); setModel(p.model!); }   // incl. ComfyUI (Hybrid / Local First)
   }, [route]);
+  const [premium, setPremium] = useState(() => { try { return localStorage.getItem(`pf-premium:${dir}`) === "1"; } catch { return false; } });   // Simple Mode: Seedance 2 on request
+  const choosePremium = (on: boolean) => { setPremium(on); try { localStorage.setItem(`pf-premium:${dir}`, on ? "1" : "0"); } catch { /* not kept */ } };
+  useEffect(() => {
+    if (director) return;
+    const m = premium ? PREMIUM_MODEL[provider] : undefined;
+    if (m) setModel(m);
+    else if (route?.video.provider === provider && route.video.model) setModel(route.video.model);
+    else setModel(AUTO_MODEL[provider] ?? "");
+  }, [director, premium, provider, route?.video.provider, route?.video.model]);
+  const [measured, setMeasured] = useState<{ confident: boolean; suggest: number; note: string } | "busy" | null>(null);
+  const [nudge, setNudge] = useState(0);        // lip-sync: seconds the mouth is moved against the song when the film is exported
+  useEffect(() => { let live = true; api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id }).then((r) => { if (live) setNudge(r.seconds); }).catch(() => {}); return () => { live = false; }; }, [dir, shot.id]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [auto, setAuto] = useState<Record<string, unknown>>({});
   const [pins, setPins] = useState<Record<string, unknown>>({});
+  const [draft, setDraft] = useState(() => { try { return localStorage.getItem("pf-draft") === "1"; } catch { return false; } });   // Fast draft: a quick look (a quicker model and the smallest size)
+  useEffect(() => { try { localStorage.setItem("pf-draft", draft ? "1" : "0"); } catch { /* optional */ } }, [draft]);
+  const model = (draft ? draftModel(provider, chosen) : null) ?? chosen;       // what is really asked for; `chosen` is what the picker shows
+  const draftKey = draftPinsKey(draft, manifest, model);          // a string, so it only changes when the pins really do: a new manifest object on every reading must not look like a change (that made "Reading model…" flash for ever)
+  const effPins = useMemo(() => ({ ...pins, ...(JSON.parse(draftKey) as Record<string, unknown>) }), [pins, draftKey]);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -78,7 +99,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [lipSync, setLipSync] = useState(false);
   const [audioFirst, setAudioFirst] = useState(false);
   const [kfBlocksAudio, setKfBlocksAudio] = useState(false);
-  const [singSetting, setSingSetting] = useState<"auto" | "on" | "off">("auto");
+  const [lipNotes, setLipNotes] = useState<string[]>([]);
+  const [singSetting, setSingSetting] = useState<"auto" | "on" | "off" | "silent">("auto");
   const [vocalHeard, setVocalHeard] = useState(0);
   const [lipMode, setLipMode] = useState<"first_frame" | "audio_first" | "auto">("first_frame");
   const [inputs, setInputs] = useState<ModelInput[]>([]);
@@ -112,8 +134,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
   useEffect(() => { setPins({}); setTiming(null); }, [shot.id]);
   // Settle edits before asking the engine for a fresh preview.
-  const [settled, setSettled] = useState(pins);
-  useEffect(() => { const t = setTimeout(() => setSettled(pins), 500); return () => clearTimeout(t); }, [pins]);
+  const [settled, setSettled] = useState(effPins);
+  useEffect(() => { const t = setTimeout(() => setSettled(effPins), 500); return () => clearTimeout(t); }, [effPins]);
   useEffect(() => { if (director) api.renderCatalog(provider).then(setCatalog).catch(() => setCatalog([])); }, [director, provider]);
 
   // What PULSEFRAME would send (Auto values) — free, uploads nothing.
@@ -121,7 +143,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     let live = true;
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
-      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setAudioFirst(!!r.audio_first); setSingSetting(r.sing_setting ?? "auto"); setVocalHeard(r.vocal_heard ?? 0); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
+      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setLipNotes(r.lip_notes ?? []); setAudioFirst(!!r.audio_first); setSingSetting(r.sing_setting ?? "auto"); setVocalHeard(r.vocal_heard ?? 0); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
         setSentRefs(r.references ?? []); setInputs(r.inputs ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
@@ -142,7 +164,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
   const send = async () => {
     setConfirm(false); setBusy("Queuing…"); setError("");
-    try { onQueued(await api.queueRender(dir, [shot.id], provider, model, pins)); }
+    try { onQueued(await api.queueRender(dir, [shot.id], provider, model, effPins)); }
     catch (e) { setError(errorText(e)); }
     finally { setBusy(""); }
   };
@@ -161,20 +183,32 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         ? <div className="note ok"><I.Check size={14} /> Starts from your approved keyframe.</div>
         : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
+      {!(singing || vocalHeard >= 0.5) && <SingChoice performer={null} value={singSetting} onChange={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
+      {lipNotes.length > 0 && <div className="note warn" role="note"><I.Info size={14} /><div><b>Why the mouth may not sync</b><ul className="ls-why">{lipNotes.map((n) => <li key={n}>{n}</li>)}</ul></div></div>}
       {(singing || vocalHeard >= 0.5) && <LipSyncNote performer={singing?.performer ?? null} lyrics={singing?.lyrics ?? []} sing={singSetting} vocalHeard={vocalHeard}
-                               onSing={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode} timing={timing} timingBusy={timingBusy}
+                               onSing={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode}
+                               measured={measured} onMeasure={async (eye = false) => { setMeasured("busy"); try { setMeasured(await api.fit<LipMeasure>(dir, "measure", { shot: shot.id, eye })); } catch (e) { setMeasured(null); setError(errorText(e)); } }} nudge={nudge} onNudge={async (v) => { try { const r = await api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id, seconds: v }); setNudge(r.seconds); } catch (e) { setError(errorText(e)); } }} timing={timing} timingBusy={timingBusy}
                                onTiming={async () => { setTimingBusy(true); try { const r = await api.lipsyncCheck<{ rows: { shot: string; verdict: string; detail: string; lag_ms?: number; correlation?: number }[] }>(dir, "timing", { shots: [shot.id] }); setTiming(r.rows[0] ?? "none"); } catch (e) { setError(errorText(e)); } finally { setTimingBusy(false); } }}
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 
-      <TrackRecord stats={track} model={model} title={manifest?.title} />
-      <ChangesSince changes={since} busy={sinceBusy} />
-      <GivenToModel dir={dir} inputs={inputs} />
-      <PromptBudget blocks={blocks} />
-
       <div className="set-card">
         <div className="set-title"><I.Sliders size={14} /> Settings</div>
+        <div className="draft-row" role="radiogroup" aria-label="Speed">
+          <button role="radio" aria-checked={!draft} className={!draft ? "on" : ""} onClick={() => setDraft(false)}>Final quality</button>
+          <button role="radio" aria-checked={draft} className={draft ? "on" : ""} onClick={() => setDraft(true)} title="A quick, cheaper look at the shot before you spend on the best version">Fast draft</button>
+          <span className="dim">{draft ? draftNote(provider, chosen, manifest) : "Uses the model and size chosen below."}</span>
+        </div>
         {!director ? (
-          <div className="set-line"><I.Sparkle size={14} /> Auto · {PROVIDER_NAME[provider]} {modelTitle} <span className="dim">· change in Director Mode</span></div>
+          <>
+            <div className="set-line"><I.Sparkle size={14} /> Auto · {PROVIDER_NAME[provider]} {modelTitle} <span className="dim">· more choices in Director Mode</span></div>
+            {PREMIUM_MODEL[provider] && (
+              <div className="draft-row" role="radiogroup" aria-label="Video model">
+                <button role="radio" aria-checked={!premium} className={!premium ? "on" : ""} onClick={() => choosePremium(false)}>Standard · Kling</button>
+                <button role="radio" aria-checked={premium} className={premium ? "on" : ""} onClick={() => choosePremium(true)}>Premium · Seedance 2</button>
+                <span className="dim">{premium ? "" : "Close to Seedance 2 at about a third of the price."}</span>
+              </div>)}
+            {premium && PREMIUM_MODEL[provider] && <p className="warn-text" role="note">Seedance 2 is the most capable video model here and also the most expensive: about three times the price of Standard for every shot. The price for this shot is shown before anything is sent.</p>}
+          </>
         ) : (
           <>
             <div className="seg" role="group" aria-label="Provider">
@@ -186,7 +220,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
               ))}
             </div>
             <label className="mini-label" htmlFor="model">Model</label>
-            <ModelPicker id="model" catalog={catalog} value={model} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
+            <ModelPicker id="model" catalog={catalog} value={chosen} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
                          onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }}  onRefresh={async () => setCatalog(await api.renderCatalog(provider, "video", true))} />
             <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
               : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
@@ -195,6 +229,16 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="video"
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
       </div>
+
+      <details className="vid-checks">
+        <summary><b>Before you render</b>
+          <span className="dim"> · {since?.has_take ? (since.same ? "nothing changed since the last take" : `${since.changes.filter((c) => c.kind !== "prompt_more").length} changes since the last take`) : "first take"}{inputs.length ? ` · ${inputs.filter((i) => i.sent).length} of ${inputs.length} pictures and sounds used` : ""}</span></summary>
+        <TrackRecord stats={track} model={model} title={manifest?.title} />
+        <ChangesSince changes={since} busy={sinceBusy} />
+        <GivenToModel dir={dir} inputs={inputs} />
+        <PromptBudget blocks={blocks} />
+      </details>
+      <FinalPrompt dir={dir} shot={shot.id} kind="video" provider={provider} model={model} director={director} />
 
       {director && (
         <details className="adv">
@@ -216,9 +260,11 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         <ul>{problems.map((p) => <li key={p}>{p.split(":")[0]}</li>)}</ul>
         <span className="dim">Add the missing input in Director Mode, or pick another model.</span></div>}
       {error && <div className="error-text">{error}</div>}
+      {active && <RenderProgress job={active} jobs={jobs} />}
       <DockSlot tab="video">
         <DockBar chips={<>
           <Pill icon={<I.Sparkle size={12} />} title="The video model">{PROVIDER_NAME[provider]} · {modelTitle}</Pill>
+          {draft && <Pill tone="warn" title="A quick look: a quicker model and the smallest size">Fast draft</Pill>}
           {shape && <Pill icon={<I.FrameSize size={12} />} title="The shape that will be asked for">{shape.label}</Pill>}
           {busy && <Pill>{busy}</Pill>}
         </>}>
@@ -227,6 +273,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                    onClick={() => setConfirm(true)}>{active ? "Rendering…" : renderedOnce ? "Render a new take" : "Render video"}</Cta>}
         </DockBar>
       </DockSlot>
+
+      <FramesDuo dir={dir} shot={shot.id} />
 
       <ExtendCard dir={dir} shot={shot} jobs={jobs} onQueued={onQueued} />
 
@@ -364,6 +412,13 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
 }) {
   const [est, setEst] = useState<Estimate | null>(null);
   const [estErr, setEstErr] = useState(false);
+  const [fixFirst, setFixFirst] = useState<{ title: string; shots: string[] }[]>([]);      // what the free check says must be fixed before money is spent
+  useEffect(() => {
+    if (!dir || kind !== "video") return;
+    let live = true;
+    api.checkup(dir).then((r) => { if (live) setFixFirst(r.items.filter((i) => i.level === "fix").map((i) => ({ title: i.title, shots: i.shots }))); }).catch(() => {});
+    return () => { live = false; };
+  }, [dir, kind]);
   useEffect(() => {
     if (!dir || !shots?.length || kind === "lipsync") return;
     api.renderEstimate(dir, shots, provider, modelId ?? null, kind).then(setEst).catch(() => setEstErr(true));
@@ -393,12 +448,16 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
         {est?.native_blocked?.length ? <p className="error-text" role="alert">This model makes no sound, and {est.native_blocked.length === 1 ? "a shot" : `${est.native_blocked.length} shots`} here
           {" "}need{est.native_blocked.length === 1 ? "s" : ""} it: this scene's dialogue is spoken by the video model. Choose a model that makes sound (for example Veo 3.1 or Kling 2.6),
           or turn native dialogue off in the scene's dialogue.</p> : est?.native_note ? <p className="fr-note warn">{est.native_note}</p> : null}
+        {fixFirst.length > 0 && <div className="fr-note warn" role="alert"><b>The free check found {fixFirst.length === 1 ? "something" : `${fixFirst.length} things`} to fix before you spend:</b>
+          <ul>{fixFirst.map((f) => <li key={f.title}>{f.title}{f.shots.length ? ` (${f.shots.slice(0, 4).join(", ")}${f.shots.length > 4 ? "…" : ""})` : ""}</li>)}</ul>
+          Close this and press <b>Check</b> to see where each is dealt with, or render anyway.</div>}
+        {est?.waste_note && <p className="fr-note warn">{est.waste_note}{est.wasted_usd ? ` About $${est.wasted_usd.toFixed(2)} of this price is for footage that will not appear.` : ""}</p>}
         <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. PULSEFRAME sends each shot once and never
           re-sends a render automatically.</p>
         <div className="sheet-actions">
           <button className="btn ghost" onClick={onCancel}>Cancel</button>
           <button className="btn primary" onClick={onConfirm} autoFocus={!big} disabled={!!est?.native_blocked?.length}>
-            {est?.usd != null ? `Render · ≈ $${est.usd.toFixed(2)}` : "Render"}</button>
+            {fixFirst.length > 0 ? "Render anyway" : est?.usd != null ? `Render · ≈ $${est.usd.toFixed(2)}` : "Render"}</button>
         </div>
       </div>
     </div>

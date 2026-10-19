@@ -108,7 +108,7 @@ describe("a layer's bar", () => {
   it("can be reached and moved from the keyboard", () => {
     const html = bar(layer());
     expect(html).toContain('tabindex="0"');
-    expect(html).toContain("arrow keys to nudge");
+    expect(html).toContain("arrow keys nudge");
   });
 });
 
