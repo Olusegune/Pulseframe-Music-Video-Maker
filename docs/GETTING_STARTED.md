@@ -317,6 +317,8 @@ The **Look** picker in Director Mode also lets you edit the exact style wording 
 
 When the Director's review flags a take for its look, the retry says so plainly, and pictures made in the chosen look are sent first.
 
+**Instruments you hear but do not see.** Open **Instruments** (left rail, More) and press **Listen to the song** (free, on this computer, a minute or two the first time). PULSEFRAME then knows where the drums, bass, guitar and piano play, shot by shot. Where one plays and nobody is shown playing it, the shot is recommended with two fixes: **Add to this shot** (a line in its prompt) or, better, **Add the close-up**: a short cutaway of a cast member's hands playing the instrument, put right after the shot as a normal frame. It chooses the player from your cast (whoever's notes say they play it, otherwise one person for the whole video; you can pick another), suggests only a few per instrument, and makes nothing and charges nothing until you make the frame yourself. If something else plays (a saxophone, say) PULSEFRAME asks you to name it, offering what your screenplay mentions first.
+
 ### Director Command
 
 Press **Ctrl+K** (or **Direct…** in the top bar) and give a note in plain words:

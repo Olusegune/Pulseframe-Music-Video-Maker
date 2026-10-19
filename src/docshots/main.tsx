@@ -131,9 +131,12 @@ mockIPC((cmd, a) => {
       return { generated_at: "2026-10-18 09:00", budget_usd: 50, retry_rate: { economy: 0.4, standard: 0.25, premium: 0.15 }, basis: { charged: "what it cost before", listed: "published", seeded: "starting figure", assumed: "a high guess" },
         plans: { economy: plan("Economy", 3, m("Hailuo 2.3", "standard", 0.15)), balanced: plan("Balanced", 9, m("Kling", "standard", 0.51)), premium: plan("Premium", 68.7, m("Seedance 2", "premium", 4.59), true) } };
     }
-    case "instruments": return { declared: [{ name: "piano", from: 12, to: 60 }, { name: "saxophone" }], to_confirm: ["drums"], heard: ["bass"], shots: [
-      { shot: "S02-03", scene: 2, start: 14, end: 18.5, instrument: "piano", cue: "Show the pianist's hands moving on the piano keys: the piano the song is playing here is played on screen.", reason: "", applied: false },
-      { shot: "S04-01", scene: 4, start: 40, end: 46, instrument: "saxophone", cue: "Show the saxophonist playing the saxophone.", reason: "", applied: true }], skipped: [{ shot: "S06-01", why: "A quiet story scene." }] };
+    case "instruments": return { declared: [{ name: "saxophone" }], to_confirm: ["saxophone"], heard: ["bass", "drums"], listened: true, name_candidates: ["saxophone", "trumpet", "flute"], unnamed: [],
+      skipped: [{ shot: "S06-01", why: "A quiet story scene." }], shots: [
+      { shot: "S02-03", scene: 2, start: 14, end: 22.5, instrument: "bass", cue: "Show the bassist's fingers on the bass guitar strings.", reason: "The bass is clearly playing here, and nobody in the shot is shown playing it.", applied: false, source: "heard", level: 0.9,
+        insert: { state: "suggested", player: "Marcus", players: ["Marcus", "Amara", "Sege"], length: 2.5, prompt: "Extreme close-up of Marcus's hands playing the bass: fingers on the bass guitar strings. Only the hands and the instrument are in the frame, no face.", frame: null } },
+      { shot: "S04-01", scene: 4, start: 40, end: 46, instrument: "saxophone", cue: "Show the saxophonist playing the saxophone.", reason: "The saxophone is playing under this shot and the shot does not show it.", applied: false, source: "declared", level: 0.7,
+        insert: { state: "added", player: "Amara", players: ["Marcus", "Amara", "Sege"], length: 2.5, prompt: "", frame: "S04-01c1" } }] };
     case "stylebible": return { style: { id: "claymation", name: "Claymation", prompt: "Claymation: hand-sculpted figures with visible thumbprints, warm practical light." }, styles: [
       { id: "claymation", name: "Claymation", group: "Stop motion & handmade", description: "" }, { id: "live-action", name: "Live action", group: "Live action", description: "" }, { id: "anime", name: "Anime", group: "2D", description: "" }],
       bible: { proportions: "Big heads, small hands", palette: "Warm ochre, deep indigo", lighting: "", materials: "Thumbprints in the clay", animation: "Stepped on twos", notes: "" },

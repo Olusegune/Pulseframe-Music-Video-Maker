@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Instruments are heard, not only listed.** The old check read stems that were never made (the separator only produced vocals), so it found nothing. The song can now be listened to (**Instruments, Listen to the song**: free, on this computer, a minute or two): drums, bass, guitar and piano are measured shot by shot, so a shot is recommended only where its instrument is really playing, and an instrument you did not list is found.
+- **A cutaway instead of a prompt line.** Where the bass, saxophone or another instrument plays and nobody is shown playing it, PULSEFRAME suggests a short close-up of a cast member's hands playing it, placed next to the shot as an ordinary frame. It picks the cast member whose notes say they play it, else one person for the whole video (you can change who); a few per instrument, spread through the song. **Add the close-up** only creates the frame (made later like any frame, with the price shown first); **Not this one** is remembered.
+- **Something else is playing.** When a sound that is not drums, bass, guitar or piano carries a shot, PULSEFRAME says so and asks which instrument it is, offering the ones your screenplay mentions first. It does not guess between a saxophone and a trumpet.
+
 - **A strong look now sticks.** Choosing Claymation could still give smooth painterly pictures, because a reference picture is followed before the words. The Look sheet now has **How strictly** (Subtle, Standard, Strict) and **Your pictures and this look**, which says which reference pictures were not made in the look and offers to redraw them (or just your lead, as a cheap draft) in the look, with the price shown first.
 - The style lock now carries the look's full wording and its never-list, not only its name, and keeps a short form when a prompt has no room. A retry after the review flags the look says outright that references are for identity only, and sends pictures made in the look first.
 - Pictures made for a project without a written prompt now carry the chosen look's wording (before, only your notes). Choosing a look no longer wipes the style bible or a scene's own look.

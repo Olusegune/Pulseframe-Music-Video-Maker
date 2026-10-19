@@ -287,6 +287,7 @@ def insert(d: str, spec: dict) -> dict:
     if not (MIN_LEN <= need <= MAX_LEN):
         raise SystemExit(f"A frame lasts between {MIN_LEN:g} and {MAX_LEN:g} seconds.")
     prompt = T._text(spec.get("prompt"), T.MAX_PROMPT)
+    tag = spec.get("instrument_insert") if isinstance(spec.get("instrument_insert"), dict) else None      # a cutaway the instrument check suggested (instruments.py)
     if mode == "generate" and not prompt:
         raise SystemExit("Describe what the frame should show.")
     words = T._text(spec.get("text"), T.MAX_TITLE)
@@ -323,11 +324,13 @@ def insert(d: str, spec: dict) -> dict:
     sid = _new_id(existing, anchor["id"])
     what = {"generate": prompt, "colour": "A plain colour card.", "text": f"A card that reads: {words}", "picture": "Your own picture.", "clip": "Your own clip."}[mode]
     shot = {"id": sid, "scene": scene.get("number", 1), "number": 0, "start": start, "end": end, "duration_seconds": round(end - start, 3),
-            "source_shots": [], "beats": [what], "dropped_beats": [], "purpose": "A frame added by you", "performers": [], "emotion": "",
-            "performance_intensity": 3, "performance": "", "expression": "", "movement": "", "framing": "Wide", "lens": "", "camera_movement": "",
+            "source_shots": [], "beats": [what], "dropped_beats": [], "purpose": ("A cutaway to the instrument being played" if tag else "A frame added by you"), "performers": [], "emotion": "",
+            "performance_intensity": 3, "performance": "", "expression": "", "movement": "", "framing": ("Extreme close-up" if tag else "Wide"), "lens": "", "camera_movement": "",
             "camera_energy": "gentle", "lighting": "", "environment": "", "wardrobe": "", "continuity": "", "sync_event": "",
             "visual_prompt": (prompt.rstrip(". ") + ". No text, no letters, no logos.") if mode == "generate" else "",
             "renderer": "auto", "state": "planned", "revised": int(time.time()), "custom": True}
+    if tag:
+        shot["instrument_insert"] = {"instrument": str(tag.get("instrument") or "")[:40], "for_shot": str(tag.get("for_shot") or "")[:60]}
     if gave:
         shot["gave"] = gave
     if split:

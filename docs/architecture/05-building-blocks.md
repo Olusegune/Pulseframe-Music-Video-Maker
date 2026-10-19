@@ -79,7 +79,7 @@ The 110 modules fall into groups. This is a map, not a list; each module's first
 | Group | Modules (examples) | Purpose |
 |---|---|---|
 | Understand | `analyze`, `lyrics`, `onboarding`, `hardware`, `localmodels` | song to a *SongMap*; what this computer can run |
-| Direct | `director`, `llm`, `producer_plan`, `producer_import`, `concepts`, `command`, `performance`, `camera`, `lighting`, `dance`, `acting`, `stylebible`, `lookcheck`, `script_import` | turn a song, a script or an idea into shot contracts; the AI brain |
+| Direct | `director`, `llm`, `producer_plan`, `producer_import`, `concepts`, `command`, `performance`, `camera`, `lighting`, `dance`, `acting`, `stylebible`, `lookcheck`, `instruments`, `instrument_ear`, `script_import` | turn a song, a script or an idea into shot contracts; the AI brain |
 | Render | `render` (manifests, requests, persistent jobs), `router`, `routing`, `budget`, `comfy`, `comfy_install`, `overnight`, `upscale`, `keyframeset`, `stills`, `refgen` | choose the provider, price, send, poll, download, keep versions |
 | Assemble and check | `export`, `export_validate`, `guardian`, `fit`, `pacing`, `overlays`, `captions`, `transitions`, `shotsound`, `colormatch`, `editor_export` | build the film on the song's clock and prove it matches |
 | Review | `supervisor`, `integrity`, `checkup`, `review`, `directors_review`, `handfix`, `lipsync_check` | find problems and decide what to do about them |

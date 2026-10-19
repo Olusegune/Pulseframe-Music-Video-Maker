@@ -2054,7 +2054,7 @@ async fn stylebible(app: AppHandle, dir: String, action: String, data: Value) ->
 /// nothing is rendered.
 #[tauri::command]
 async fn instruments(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 4] = ["read", "set", "apply", "clear"];
+    const ACTIONS: [&str; 9] = ["read", "set", "apply", "clear", "listen", "insert_add", "insert_reject", "insert_undo", "insert_remove"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
