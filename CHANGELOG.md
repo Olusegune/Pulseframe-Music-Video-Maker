@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.53.0 (2026-10-19)
+
+A polish release, from a review of the whole app for a first-time user. The review and what was done are in `docs/MARKET_READY_AUDIT_2026-10-19.md`.
+
+- **A calmer Studio.** The top bar has one orange button, always in the same place: the next step (Direct My Video, Generate all keyframes, Render N shots, Export video). Everything else (Ask the Director, Autopilot, Select & review, Approve keyframes, Render, Direct again, your own media, the overnight render) is in one **Actions** menu. The timeline has one **+ Add** menu instead of + Shot and + Layer. The bar no longer overflows at the narrowest window.
+- **A shorter left rail.** It shows the tools of the step you are on (named above them) and nothing that cannot work yet; the others are under **More**, a list beside the rail. Every tool is still in the command palette.
+- **Settings in four tabs** (Accounts, AI brain, This computer, Updates), renamed from Connections, with a short "How many keys do you need?" guide and a live line for what your keys already cover.
+- **Export shows what it will make** (folder, file name, length, a rough size, and what each format is for), and you can **choose the folder** and **name the file**. A name that is already taken gets a number: an export never replaces a file.
+- **One dialog.** Every sheet now closes with Escape, keeps Tab inside, and returns focus to where you were; the first-run tour no longer covers a dialog.
+- **Wizard.** The three ways to start stay in view at the bottom of the review; the render-mode cards show the chosen and the recommended one.
+- **Faster start.** The first screen loads about 300 KB of code instead of 1.25 MB; the Studio, the guide and its pictures load when first opened. The guide's screenshots are a third of their size.
+- **Plain errors.** A fault in the program now says so in plain words and keeps the technical text out of the way; the provider health check no longer prints a raw error.
+- **Fixed:** a test that read project files with the wrong text encoding on Windows; clippy now runs in the build checks.
+
 ## 1.52.7 (2026-10-18)
 
 - **A calmer splash screen.** Only the version is written over the picture now (the "New:" line is gone; what is new is in the changelog), the close and guide buttons are smaller and fainter, and the picture is shown whole instead of being cropped to fill the window.
