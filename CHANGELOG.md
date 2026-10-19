@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Price checks hold only the key they need.** The cost estimate now starts with the one provider's key instead of all of them (security review S-06, first part).
+- **Security scans run every week** (`weekly-audit.yml`) and Dependabot proposes dependency updates; a test keeps both in place.
+- `CLAUDE.md` tells any Claude session how the project is checked (`/ship-shape`) and which rules matter (money, keys, paths).
+
 ## 1.53.5 (2026-10-19)
 
 A quality and security release: no new features. The review behind it is `docs/SECURITY_REVIEW.md`; the architecture is now written down in `docs/architecture/` (arc42).

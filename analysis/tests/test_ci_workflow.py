@@ -44,3 +44,15 @@ def test_the_browser_job_runs_the_playwright_tests_and_keeps_the_report_when_the
 def test_nothing_in_the_workflow_prints_a_secret_by_echoing_it(wf):
     text = open(WORKFLOW, encoding="utf-8").read()
     assert "echo ${{ secrets." not in text and 'echo "${{ secrets.' not in text
+
+
+def test_a_weekly_audit_and_dependency_updates_exist_so_new_advisories_are_seen_without_a_push():
+    root = os.path.join(os.path.dirname(__file__), "..", "..", ".github")
+    with open(os.path.join(root, "workflows", "weekly-audit.yml"), encoding="utf-8") as f:
+        weekly = yaml.safe_load(f)
+    assert "schedule" in weekly[True]                      # YAML reads the key on as the boolean True
+    text = open(os.path.join(root, "workflows", "weekly-audit.yml"), encoding="utf-8").read()
+    for needle in ("npm audit", "cargo audit", "pip_audit", "bandit"):
+        assert needle in text, needle
+    with open(os.path.join(root, "dependabot.yml"), encoding="utf-8") as f:
+        assert {u["package-ecosystem"] for u in yaml.safe_load(f)["updates"]} >= {"npm", "cargo", "pip"}

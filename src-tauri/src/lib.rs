@@ -793,6 +793,15 @@ fn provider_env() -> Vec<(&'static str, String)> {
     env
 }
 
+/// Only the key for one provider, for a call that talks to that provider alone (a price check): the process never holds the others.
+fn provider_env_only(provider: &str) -> Vec<(&'static str, String)> {
+    provider_env().into_iter().filter(|(var, _)| env_var_provider(var) == provider).collect()
+}
+
+fn env_var_provider(var: &str) -> &'static str {
+    match var { "FAL_KEY" => "fal", "KIE_KEY" => "kie", "PULSEFRAME_OPENAI_KEY" => "openai", "GEMINI_API_KEY" => "google", "ELEVENLABS_KEY" => "elevenlabs", _ => "" }
+}
+
 fn render_args(sub: &str, rest: &[String]) -> Vec<String> {
     let mut a = vec!["-m".to_string(), "pulseframe_analysis.render".into(), sub.into()];
     a.extend_from_slice(rest);
@@ -918,13 +927,14 @@ async fn render_estimate(app: AppHandle, dir: String, shots: Vec<String>, provid
                          kind: Option<String>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
     tauri::async_runtime::spawn_blocking(move || {
+        let provider_for_env = provider.clone();
         let mut args = vec![dir, "--shots".into(), shots.join(","), "--provider".into(), provider,
                             "--kind".into(), kind.unwrap_or_else(|| "video".into())];
         if let Some(m) = model.filter(|m| !m.is_empty()) {
             args.push("--model".into());
             args.push(m);
         }
-        run_engine_result(&app, "estimate", &render_args("estimate", &args), &provider_env())
+        run_engine_result(&app, "estimate", &render_args("estimate", &args), &provider_env_only(&provider_for_env))
     }).await.map_err(err)?
 }
 
@@ -2712,6 +2722,15 @@ fn load_project_data(d: &Path) -> Option<Value> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn each_key_variable_maps_back_to_its_provider_and_unknown_ones_to_none() {
+        for (var, p) in [("FAL_KEY", "fal"), ("KIE_KEY", "kie"), ("PULSEFRAME_OPENAI_KEY", "openai"), ("GEMINI_API_KEY", "google"), ("ELEVENLABS_KEY", "elevenlabs")] {
+            assert_eq!(env_var_provider(var), p);
+        }
+        assert_eq!(env_var_provider("PATH"), "");
+        assert!(provider_env_only("no-such-provider").is_empty());
+    }
+
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
