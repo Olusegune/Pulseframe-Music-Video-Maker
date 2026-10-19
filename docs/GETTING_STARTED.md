@@ -16,7 +16,7 @@ The short way from a song to a finished film. Each step says where it is and wha
 3. **Voices.** Open **Voices**: who sings, speaks or raps each line. *Suggest from the audio* proposes sung or spoken, and a lower or higher voice, for you to accept. Spoken lines are acted and not danced. *(free)* → *Voices*
 4. **Dance.** Open **Dance**: pick traditions, press *Design the dance for my song*. One signature move for the chorus, gentler moves in the verses, the 8-counts and each move's end pose are written into every dance shot. *Write the 8-count sheet* for rehearsal. *(free, instant)* → *Dance Studio*
 5. **Check the video.** The **Check** button (left rail) runs every free check at once: the export check, pacing, the Director's review, the dance (tempo, chorus shots with no move, takes where nobody moved), added frames with nobody assigned, voices, lip-sync windows. It lists what to fix, look at or note. *(free)* → section 8
-6. **References and keyframes.** Character pictures, then **Generate all keyframes** in the golden strip: every shot without one, the price shown first, then a contact sheet of all of them to approve, retry or lock. Frames you insert take your cast and place by default. *(a few cents each, or free with ComfyUI)* → sections 19, *Insert a frame*
+6. **References and keyframes.** Character pictures, then **Generate all keyframes** (the orange button at the top right while keyframes are the next step): every shot without one, the price shown first, then a contact sheet of all of them to approve, retry or lock. Frames you insert take your cast and place by default. *(a few cents each, or free with ComfyUI)* → sections 19, *Insert a frame*
 7. **Try the shot.** On the Video tab, **Fast draft** gives a quick, cheaper look. *(cents)* → section 22
 8. **Make the shot.** **Final quality** and **Render video**. Simple Mode uses Kling; **Premium · Seedance 2** is one click with a cost warning. For a shot that must end a particular way, use **Start and end frames**. *(the shot's price, shown first)* → sections 5, 22, *Which video model Simple Mode uses*
 9. **Choose the take.** *Takes*: play them (they preview on hover) and press **Use this take in the video**. *(free)* → section 5
@@ -62,7 +62,7 @@ It decides whose mouth moves in a shot, what the Director shows for the line, an
 
 ### Insert a shot anywhere: cards, pictures, clips
 
-**+ Shot** on the timeline (or *Insert a frame* in the media menu) adds a new shot. Choose **At a moment** to put it anywhere in the song, even inside a shot (the shot is split there and put back together if you remove the frame), or **Next to a shot**. Choose what it shows: something generated, a colour card, a **Text card** (your words over a colour, gradient or picture, for example a card that reads *People get therapy.*), your picture or your clip. Everything but a generated shot is free. It is an ordinary shot afterwards.
+**+ Add → Shot…** on the timeline (or *Insert a frame* in the Actions menu) adds a new shot. Choose **At a moment** to put it anywhere in the song, even inside a shot (the shot is split there and put back together if you remove the frame), or **Next to a shot**. Choose what it shows: something generated, a colour card, a **Text card** (your words over a colour, gradient or picture, for example a card that reads *People get therapy.*), your picture or your clip. Everything but a generated shot is free. It is an ordinary shot afterwards.
 
 ### Insert a frame: who and where
 
@@ -183,6 +183,7 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 ## 4. The Studio at a glance
 
 - **Viewer** (centre): the current shot at your project's frame, with the lyric as a subtitle. Rendered takes play in sync with the song.
+- **Top bar** (above the viewer): one orange button, always in the same place, that says the next thing to do. It reads *Direct My Video* until the shots are planned, then *Generate all keyframes*, *Render N shots* (or *Connect a renderer* if no key is set), and finally *Export video*. Everything else is in the **Actions** menu: Ask the Director, Autopilot, Select & review, Approve keyframes, Render, Direct again, adding your own media, and the overnight render. `Esc` or a click elsewhere closes the menu.
 - **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
 ![The Studio: the shots on the song's timeline, the player, and the inspector for the selected shot](img/studio.png)
 
@@ -241,14 +242,14 @@ Every render of a shot is kept as a numbered **version**. Double-click a shot to
 You can use footage you made elsewhere (a render from another tool, a phone clip, a still) instead of, or beside, a rendered take. Nothing here costs money, and your files are never sent to an AI service or checked by one.
 
 - **One shot.** Select the shot in the Studio. In the **Your own media** panel, click **Use my image or clip** to make it a take of that shot and use it in the film right away. Click **Use my image as keyframe** instead if you want AI video to start from your picture (the keyframe must be an image).
-- **Many at once.** In the Studio top bar, click **My media**, then **Add images and clips…** and choose the files. They are placed one per empty shot, in the order you chose, starting from the selected shot (or the first shot with no take). Shots that already have a take or are locked are skipped, and anything left over is reported as not placed.
+- **Many at once.** In the Studio top bar, open **Actions**, then **Add images and clips…** and choose the files. They are placed one per empty shot, in the order you chose, starting from the selected shot (or the first shot with no take). Shots that already have a take or are locked are skipped, and anything left over is reported as not placed.
 - **What you can use.** Video: MP4, MOV, WebM, M4V, MKV. Pictures: PNG, JPG, WebP.
 - **A picture** gets a slow camera move (zoom or pan; change it under **Camera move**). **Moving still from keyframe** does the same with a shot's own approved keyframe.
 - **Length.** The shot's length on the timeline decides how much of your clip is used. A clip longer than the shot is cut at the shot's end (it starts from the beginning of the clip), and a shorter one repeats to fill the shot. Trim the clip first if you need a different part. Your clip's own sound is not used; the song is the soundtrack.
 - **Transitions.** **Into this shot** sets how the shot begins: cut, dissolve, dip to black or flash of white.
 - **Like any take.** Your clip is a numbered take of the shot, so you can compare it with rendered takes, choose which one the film uses, and it exports and cleans up the same way. A locked shot refuses a new take until you unlock it.
 
-**Insert a frame.** To add something that is not one of the planned shots (a card, a held picture, a logo, an extra generated moment), use **My media > Insert a frame…**. Choose **before** or **after** a shot, a length (0.5 to 15 seconds), and what it shows: **Generate it** (describe it, optionally start from your picture; you choose the model and see the price when you render it, like any shot), **Colour card** (a colour or gradient), **My picture** (with a camera move) or **My clip**. The new shot takes time the song already has: the empty stretch beside that shot first, and only what is still missing is cut from that shot (it keeps at least a second; a locked shot is never shortened). Nothing after it moves, so the film stays in sync. Afterwards it is an ordinary shot: edit its prompt, camera and model, render takes, add title text over it, and review it. To undo it, open **Insert a frame…** again: the frames you added are listed at the bottom with **Remove**. Removing a frame gives back any time it took from a neighbouring shot (if that shot has not been re-timed since); its picture or video files stay in the project until you use **Clean up**. Planned shots cannot be removed this way.
+**Insert a frame.** To add something that is not one of the planned shots (a card, a held picture, a logo, an extra generated moment), use **Actions > Insert a frame…**. Choose **before** or **after** a shot, a length (0.5 to 15 seconds), and what it shows: **Generate it** (describe it, optionally start from your picture; you choose the model and see the price when you render it, like any shot), **Colour card** (a colour or gradient), **My picture** (with a camera move) or **My clip**. The new shot takes time the song already has: the empty stretch beside that shot first, and only what is still missing is cut from that shot (it keeps at least a second; a locked shot is never shortened). Nothing after it moves, so the film stays in sync. Afterwards it is an ordinary shot: edit its prompt, camera and model, render takes, add title text over it, and review it. To undo it, open **Insert a frame…** again: the frames you added are listed at the bottom with **Remove**. Removing a frame gives back any time it took from a neighbouring shot (if that shot has not been re-timed since); its picture or video files stay in the project until you use **Clean up**. Planned shots cannot be removed this way.
 
 This places clips into shots. It is not a free-form timeline: to change where a clip starts or ends in the film, change that shot's timing or cut the clip before adding it.
 
@@ -519,7 +520,7 @@ Local video clips are capped at 5 seconds; a longer shot holds its last frame in
 
 ## 13. Render overnight
 
-**My Media → Render overnight** queues a keyframe for every described shot, approves the best one, renders every video on ComfyUI, and exports the finished cut, while you sleep. In Local First it is completely free. In Hybrid the keyframes are made on Kie, and the price is shown for confirmation first. Leave PULSEFRAME and ComfyUI running; a chip in the Studio shows progress.
+**Actions → Render overnight on ComfyUI** queues a keyframe for every described shot, approves the best one, renders every video on ComfyUI, and exports the finished cut, while you sleep. In Local First it is completely free. In Hybrid the keyframes are made on Kie, and the price is shown for confirmation first. Leave PULSEFRAME and ComfyUI running; a chip in the Studio shows progress.
 
 ---
 
@@ -596,7 +597,7 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 
 ## 19. Select & review: pay for video only where it's right
 
-**Select & review** in the Studio's top bar is the careful alternative to rendering everything:
+**Select & review** (in the top bar's **Actions** menu) is the careful alternative to rendering everything:
 
 1. **Select shots**: click shots, or a song section (Verse, Chorus…) to take all of its shots.
 2. **Keyframes**: make 1–3 stills per shot (the price is shown first). Click the still you want; it becomes the first frame of that shot's video. **Re-roll** one shot with a note such as *closer, warmer light*, or reject a still with **×** (nothing is deleted; **↺** brings it back).
@@ -833,7 +834,7 @@ Each layer has a **tick box** (in the film or not), a **volume** (0 to 150%), an
 - A spoken scene (native dialogue, section 5) works as before: the film's sound is each take's own sound and the song is not played. Here you can still delete or split a shot's layers, or turn a whole shot's sound off.
 
 **Limits.**
-- Only takes from a video model have sound to work with. A keyframe picture or one of your own clips (**My media**) has none here.
+- Only takes from a video model have sound to work with. A keyframe picture or one of your own clips (**Actions → Add images and clips**) has none here.
 - A take has sound only if the model made some. Many models make none unless their sound option is on when the shot is rendered: if **Sound** says the take has no audible sound, render the shot again with the model's own sound option switched on (in Director Mode, in the shot's model settings, if the model has one), and the layers appear.
 - Split quality depends on the take. Check the result by playing the preview before relying on it.
 
@@ -902,7 +903,7 @@ Nothing already rendered changes: render the shot again to see it.
 ![Layers as lanes above the shots, with a handle at every cut](img/lanes.png)
 
 **Layer lanes.** Every text, picture, icon, shape and colour layer is a bar in a lane above the shots, like the overlay tracks of a video editor. Layers that do not overlap share a lane; overlapping ones get new lanes (three show at once; more scroll).
-- **Add** with **+ Layer** above the timeline (text, picture, icon, shape or colour tint, placed at the playhead and 4 seconds long), or press `T` for a text layer.
+- **Add** with **+ Add** above the timeline (text, picture, icon, shape or colour tint, placed at the playhead and 4 seconds long), or press `T` for a text layer.
 - **Move** a layer by dragging its bar; **trim** by dragging either edge. Both snap to a beat, a lyric, a shot edge or the playhead when close; hold `Alt` to turn snapping off. A moved layer keeps its keyframes (they are relative to its start). From the keyboard, focus a bar and press `←` / `→` to nudge it 0.1 s (`Shift` for 1 s).
 - **Hide** a layer with the small dot on its bar (or select it and press `H`): it is dashed and dimmed on the timeline and left out of the preview and the export, but kept. Click the dot again to bring it back.
 - **Select** a bar to edit it in the Layers panel (text, font, colour, animation, keyframes), where the player shows it for dragging into place. The timeline and the panel are the same layers; changes in one appear in the other and `Undo` covers both.
@@ -1078,7 +1079,7 @@ New pictures never replace your keyframes by themselves. They wait beside the ol
 
 **Compose, with less on it.** The Start → End tab no longer repeats its own heading, and the six ideas for how a shot ends are behind *Need an idea?*. Taking two takes side by side now has one *Sound* control (Off, Left or Right) in the controls instead of a link under each take.
 
-**Layers on the timeline.** Text, pictures, icons and shapes over the film are bars in the **Layers** row above the shots. Move the playhead to where one should appear, then add it: press **+ Layer** (or **Y**), right-click the Layers row at the spot you want, or drop a picture file onto the row. It shows for four seconds from there. Drag the middle of a bar to move it in time and its ends to trim it; drag it **up or down** to bring it in front of, or send it behind, the layers it overlaps (the top lane is the front). With a bar selected, **Up** and **Down** do the same from the keyboard. In the Layers panel, *When it shows* has Start and End boxes and "at the playhead" buttons, and **Show it on the timeline** jumps to a layer you just added.
+**Layers on the timeline.** Text, pictures, icons and shapes over the film are bars in the **Layers** row above the shots. Move the playhead to where one should appear, then add it: press **+ Add** (or **Y**), right-click the Layers row at the spot you want, or drop a picture file onto the row. It shows for four seconds from there. Drag the middle of a bar to move it in time and its ends to trim it; drag it **up or down** to bring it in front of, or send it behind, the layers it overlaps (the top lane is the front). With a bar selected, **Up** and **Down** do the same from the keyboard. In the Layers panel, *When it shows* has Start and End boxes and "at the playhead" buttons, and **Show it on the timeline** jumps to a layer you just added.
 
 ![Layers: bars on the timeline, front layer on top](img/layerlanes.png)
 

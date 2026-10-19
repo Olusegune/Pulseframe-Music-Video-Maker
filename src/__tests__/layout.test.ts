@@ -16,12 +16,12 @@ describe("layout regressions", () => {
     expect(wizardCss).toMatch(/\.focus-exit:focus-visible \{ opacity: 1; \}/);    // reachable from the keyboard
   });
 
-  it("on a narrow window the inspector slims down, the title leaves the top bar and the secondary buttons fold into More", () => {
+  it("on a narrow window the inspector slims down, the title leaves the top bar and the secondary buttons live in the Actions menu", () => {
     const rule = stylesCss.slice(stylesCss.indexOf("@media (max-width: 1320px) {\n  .inspector"));
     expect(rule).toContain(".inspector { width: 340px; }");
     expect(rule).toContain(".topbar > div:first-child { display: none; }");
     expect(studio).toContain("useNarrow(1320)");
-    expect(studio).toContain(">More ▾<");
+    expect(studio).toContain(">Actions ▾<");
   });
 
   it("the timeline never takes more than about 60% of the window, so the player keeps its room, and never so short that shot pictures are slivers", () => {

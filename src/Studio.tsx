@@ -40,7 +40,9 @@ import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
 import { ContinuitySheet, ShotContinuity } from "./Continuity";
 import { PerformanceSheet, ShotPerformance } from "./Performance";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
-import { GoldenStrip } from "./GoldenStrip";
+import { GoldenStrip, goldenSteps } from "./GoldenStrip";
+import { primaryAction } from "./primaryAction";
+import { useDismiss } from "./useDismiss";
 import { pickTestShot } from "./testShot";
 import { Tour, tourSeen } from "./Tour";
 import { ShotRefs } from "./ShotRefs";
@@ -182,7 +184,6 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   useEffect(() => { const on = (e: Event) => setUpscaling((e as CustomEvent<UpscaleRequest>).detail); window.addEventListener("pf-open-upscale", on); return () => window.removeEventListener("pf-open-upscale", on); }, []);
   const barRef = useRef<HTMLElement | null>(null);
   const narrowWindow = useNarrow(1320);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   useEffect(() => { if (layersOpen) setInspector(true); }, [layersOpen]);   // the panel lives in the inspector column, so open it
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -473,6 +474,24 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const toRender = shots.filter((s) => { const j = latest.get(s.id); return (!j || j.state === "failed") && described(s); });
   const folded = useBarFold(barRef, [director, !!night?.active, Object.keys(pendingKf).length, shots.length, !!plan, project.directed, keys.fal, keys.kie, inspector, toRender.length]);
   const narrowBar = narrowWindow || folded;
+  const goldenIn = {
+    hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
+    pending: Object.keys(pendingKf).length, exported: false,
+    people: (() => { const ppl = (board?.library.items ?? []).filter((i) => i.kind === "character" && !i.sheet); return { total: ppl.length, withPicture: ppl.filter((i) => i.files.length > 0).length }; })(),
+  };
+  // the top bar has one orange button: the next step on the way from song to film. Everything else is in the Actions menu.
+  const primary = primaryAction({ hasPlan: !!plan, directed: !!project.directed, described: shots.filter(described).length, next: goldenSteps(goldenIn).next?.id ?? null, canRender: !!(keys.fal || keys.kie), toRender: toRender.length, shots: shots.length });
+  const runPrimary = () => {
+    switch (primary?.id) {
+      case "direct": directVideo(); break;
+      case "keyframes": setSelectAll(true); setSelecting(true); break;
+      case "render": setConfirmAll(true); break;
+      case "setup": onSettings(); break;
+      case "export": setExporting(true); break;
+    }
+  };
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useDismiss(actionsRef, mediaMenu, () => setMediaMenu(false));
   const renderAll = async () => {
     setConfirmAll(false);
     // the project's mode decides Auto (Local First: ComfyUI; Balanced: cheapest; Premium: best)
@@ -536,17 +555,31 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
           <QueueChip q={queue} onOpen={() => setQueueOpen(true)} />
           <RouteChip dir={project.dir} onOpen={() => setRouteOpen(true)} sig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
-          {plan && <div className="menu-wrap">
-            <button className="btn ghost" onClick={() => setMediaMenu((v) => !v)} aria-expanded={mediaMenu}>My media ▾</button>
-            {mediaMenu && <div className="menu glass" role="menu" onMouseLeave={() => setMediaMenu(false)}>
-              <button role="menuitem" onClick={async () => { setMediaMenu(false);
+          {plan && <div className="menu-wrap" ref={actionsRef}>
+            <button className="btn ghost" onClick={() => setMediaMenu((v) => !v)} aria-expanded={mediaMenu} aria-haspopup="menu" title="Everything else you can do with this film">Actions ▾</button>
+            {mediaMenu && <div className="menu glass tb-actions" role="menu" onClick={() => setMediaMenu(false)}>
+              <button role="menuitem" onClick={() => setCommanding(true)}><b>Ask the Director…</b><span>Tell it what to change, in plain words. <kbd>Ctrl K</kbd></span></button>
+              <div className="menu-h" role="presentation">Make the film</div>
+              <button role="menuitem" onClick={() => setAutopilot(true)}><b>Autopilot…</b><span>Song to finished video, stopping only for your decisions.</span></button>
+              {board && <button role="menuitem" onClick={() => setSelecting(true)}><b>Select &amp; review…</b><span>Choose shots, approve their keyframes, then pay for video only where the still is right.</span></button>}
+              {Object.keys(pendingKf).length > 0 && <button role="menuitem" onClick={() => setApprovingKf(true)}><b>Approve {Object.keys(pendingKf).length} keyframe{Object.keys(pendingKf).length === 1 ? "" : "s"}…</b><span>The newest keyframe for every shot that has none approved.</span></button>}
+              {(keys.fal || keys.kie) && toRender.length > 0 && <button role="menuitem" onClick={() => setConfirmAll(true)}><b>Render {toRender.length === shots.length ? "all" : toRender.length} shots…</b><span>Shows the price first.</span></button>}
+              <button role="menuitem" disabled={!!job} onClick={directVideo}><b>{project.directed ? "Direct again…" : "Direct My Video…"}</b>
+                <span>{project.directed ? "Plan the shots again from the song. Your edits to the plan are asked about first." : "Let the Director plan every shot on the beat of the song (free)."}</span></button>
+              <div className="menu-h" role="presentation">Your own media</div>
+              <button role="menuitem" onClick={async () => {
                 try { const r = await addMediaToTimeline(project.dir, sel?.kind === "shot" ? sel.id : undefined); if (r) { mediaChanged();
                   setMediaNote(`Placed ${r.placed.length} file${r.placed.length === 1 ? "" : "s"}${r.skipped.length ? `; ${r.skipped.length} not placed (${r.skipped[0].reason})` : ""}.`); } }
                 catch (e) { setMediaNote(errorText(e)); } }}>
                 <b>Add images and clips…</b><span>One per empty shot, in order{sel?.kind === "shot" ? `, from ${sel.id}` : ""}. Free.</span></button>
-              <button role="menuitem" onClick={() => { setMediaMenu(false); setFrameOpen(true); }}>
+              <button role="menuitem" onClick={() => setFrameOpen(true)}>
                 <b>Insert a frame…</b><span>A card, picture, clip or generated shot of your own length{sel?.kind === "shot" ? `, next to ${sel.id}` : ""}.</span></button>
-              <button role="menuitem" disabled={!night?.ready || !!night?.active} onClick={async () => { setMediaMenu(false);
+              <button role="menuitem" disabled={stillable === 0} onClick={async () => {
+                try { const r = await api.media<{ made: string[] }>(project.dir, "stills"); mediaChanged();
+                  setMediaNote(`${r.made.length} moving stills made. Export any time; render video later only where you want it.`); } catch (e) { setMediaNote(errorText(e)); } }}>
+                <b>Moving stills from keyframes ({stillable})</b><span>Shots with a keyframe but no video get a slow camera move. Free.</span></button>
+              <div className="menu-h" role="presentation">While you sleep</div>
+              <button role="menuitem" disabled={!night?.ready || !!night?.active} onClick={async () => {
                 try {
                   let r = await api.overnight<{ keyframes_queued?: number; needs_confirm?: boolean; keyframes?: number; label?: string; provider?: string; usd?: number }>(project.dir, "start");
                   if (r.needs_confirm) {
@@ -556,38 +589,13 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                   setNight(await api.overnight(project.dir, "status"));
                   setMediaNote(`Overnight started: ${r.keyframes_queued ?? 0} keyframes first, then videos on ComfyUI, then an export. Leave PULSEFRAME and ComfyUI running.`); }
                 catch (e) { setMediaNote(errorText(e)); } }}>
-                <b>Render overnight on ComfyUI</b><span>{!night?.ready ? "Needs ComfyUI with a video workflow (Settings → Find ComfyUI)."
+                <b>Render overnight on ComfyUI</b><span>{!night?.ready ? "Needs ComfyUI with a video workflow (Settings → This computer → Find ComfyUI)."
                   : (night as { keyframes_from?: string }).keyframes_from === "comfyui" ? "Keyframes, videos and the final cut on your own computer, while you sleep. Free."
                   : "Hybrid: keyframes on Kie (price shown first), videos free on ComfyUI, then the final cut."}</span></button>
-              <button role="menuitem" disabled={stillable === 0} onClick={async () => { setMediaMenu(false);
-                try { const r = await api.media<{ made: string[] }>(project.dir, "stills"); mediaChanged();
-                  setMediaNote(`${r.made.length} moving stills made. Export any time; render video later only where you want it.`); } catch (e) { setMediaNote(errorText(e)); } }}>
-                <b>Moving stills from keyframes ({stillable})</b><span>Shots with a keyframe but no video get a slow camera move. Free.</span></button>
             </div>}
           </div>}
           {plan && <button className="btn ghost cmd-btn" onClick={() => setCommanding(true)} title="Tell the Director what to change, in plain words (Ctrl+K)">Ask the Director <kbd>Ctrl K</kbd></button>}
-          {narrowBar ? <div className="menu-wrap"><button className="btn ghost" onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen} aria-haspopup="menu">More ▾</button>
-            {moreOpen && <div className="menu glass tb-more" role="menu" onClick={() => setMoreOpen(false)} onMouseLeave={() => setMoreOpen(false)}>
-          <button className="btn" role="menuitem" onClick={() => setAutopilot(true)} title="Song to finished video, stopping only for your decisions">Autopilot</button>
-          {Object.keys(pendingKf).length > 0 && <button className="btn" onClick={() => setApprovingKf(true)}
-                      title="Approve the newest keyframe for every shot without one">Approve {Object.keys(pendingKf).length} keyframes</button>}
-          {plan && board && <button className="btn" onClick={() => setSelecting(true)}
-                  title="Choose shots, approve their keyframes, then pay for video only where the still is right">Select &amp; review</button>}
-          {plan && (keys.fal || keys.kie) && toRender.length > 0 && <button className={`btn ${project.directed ? "hero" : ""}`} onClick={() => setConfirmAll(true)}
-                                   disabled={toRender.length === 0}>Render {toRender.length === shots.length ? "all" : toRender.length} shots</button>}
-            </div>}</div>
-            : <>
-          <button className="btn" onClick={() => setAutopilot(true)} title="Song to finished video, stopping only for your decisions">Autopilot</button>
-          {Object.keys(pendingKf).length > 0 && <button className="btn" onClick={() => setApprovingKf(true)}
-                      title="Approve the newest keyframe for every shot without one">Approve {Object.keys(pendingKf).length} keyframes</button>}
-          {plan && board && <button className="btn" onClick={() => setSelecting(true)}
-                  title="Choose shots, approve their keyframes, then pay for video only where the still is right">Select &amp; review</button>}
-          {plan && (keys.fal || keys.kie) && toRender.length > 0 && <button className={`btn ${project.directed ? "hero" : ""}`} onClick={() => setConfirmAll(true)}
-                                   disabled={toRender.length === 0}>Render {toRender.length === shots.length ? "all" : toRender.length} shots</button>}
-            </>}
-          {plan && <button className={`btn ${project.directed && (keys.fal || keys.kie) && toRender.length > 0 ? "ghost" : "hero"}`} onClick={directVideo} disabled={!!job}
-                           title={project.directed ? "Plan the shots again from the song (your edits to the plan are asked about first)" : "Plan every shot on the beat of the song (free)"}>
-            {project.directed ? "Direct Again" : "Direct My Video"}</button>}
+          {primary && <button className="btn hero" onClick={runPrimary} disabled={primary.id === "direct" && !!job} title={primary.title} data-primary={primary.id}>{primary.label}</button>}
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
@@ -596,9 +604,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }}
           test={pickTestShot(shots.map((x) => ({ id: x.id, start: x.start, end: x.end, framing: x.framing, performers: x.performers, emotion: x.emotion, text: [x.description, x.performance, x.movement].filter(Boolean).join(" ") })),
                              keyframes[planName] ?? {}, new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)), map?.lyrics ?? [])} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
-          input={{ hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
-                   pending: Object.keys(pendingKf).length, exported: false,
-                   people: (() => { const ppl = (board?.library.items ?? []).filter((i) => i.kind === "character" && !i.sheet); return { total: ppl.length, withPicture: ppl.filter((i) => i.files.length > 0).length }; })() }}
+          input={goldenIn}
           onGo={(step) => {
             const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
             if (step.startsWith("test:")) open(step.slice(5), "video");
@@ -1159,6 +1165,8 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
 }) {
   const [laneN, setLaneN] = useState(0);
   const [addMenu, setAddMenu] = useState(false);
+  const addRef = useRef<HTMLDivElement>(null);
+  useDismiss(addRef, addMenu, () => setAddMenu(false));
   const [addErr, setAddErr] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
   const wave = useRef<HTMLCanvasElement>(null);
@@ -1285,17 +1293,14 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
     <section className="timeline" aria-label="Timeline" style={{ height: shown, ["--card-h" as string]: `${cardH}px` }}>
       <div className="tl-resize" onPointerDown={drag} title="Drag to resize" />
       <div className="tl-head">
-        <span>Song Map</span>
-        <div className="legend">
-          <span><i className="dot" style={{ background: "var(--gold)" }} /> Music</span>
-          <span><i className="dot" style={{ background: "var(--signal)" }} /> Playhead</span>
-        </div>
+        <span title="The song's sections, its waveform and the lyrics, with your shots under them. Gold is the music, blue is the playhead.">Song Map</span>
         <div style={{ flex: 1 }} />
         {flagged > 0 && <span style={{ color: "var(--warning)", display: "flex", gap: 6, alignItems: "center" }}><I.Alert size={14} /> {flagged} shots may need attention</span>}
-        {onInsertShot && <button className="btn small" onClick={onInsertShot} title="Insert a shot at the playhead: a text card, a picture, a clip or a generated shot">+ Shot</button>}
-        <div className="tl-add">
-          <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title="Add text, a picture, a shape or an icon at the playhead">+ Layer</button>
+        <div className="tl-add" ref={addRef}>
+          <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title="Add something at the playhead: a shot, text, a picture, an icon or a shape">+ Add ▾</button>
           {addMenu && <div className="tl-add-menu" role="menu">
+            {onInsertShot && <button role="menuitem" onClick={() => { setAddMenu(false); onInsertShot(); }} title="A text card, a picture, a clip or a generated shot">Shot…</button>}
+            <div className="menu-h" role="presentation">On top of the video</div>
             <button role="menuitem" onClick={() => addLayer({ kind: "text", text: "Your text", y: 0.5, anim: "rise" })}>Text</button>
             <button role="menuitem" onClick={addPicture}>Picture…</button>
             <button role="menuitem" onClick={() => addLayer({ kind: "icon", icon: "star", x: 0.5, y: 0.5, width: 0.12, color: "#ffd166", anim: "zoom_in" })}>Icon</button>

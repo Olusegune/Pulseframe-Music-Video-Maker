@@ -145,3 +145,26 @@ The backdrop: the "see-through" dialog in the earlier review was the preview too
 - **Every format says what it is for** ("Best for TikTok, Reels and Shorts"...), and the one that matches the project's shape is marked recommended.
 - **Choosing the folder and the file name (done afterwards):** `export.py` takes `--folder` (a full path) and `--name`; the Tauri command passes them on after checking them; Export has a **Choose...** button (remembered per project, with a way back to the project's folder) and a file-name box that shows what the name will become. A typed name is cleaned (letters, numbers, spaces, - _ ( ); no path, no reserved Windows names, no .mp4 doubling), and a name already taken gets ` (2)`, ` (3)`: an export never replaces a file. 25 engine tests (including a real ffmpeg export into another folder), a Rust test for the argument check and a screen test sharing the same cases keep the three in step.
 - **Friendly errors:** a fault in the program (TypeError, ReferenceError...) now reaches the screen only as "Something unexpected happened on this screen. Your project is safe. Try again..."; the technical text goes to the console. The same holds for a fault that was turned into text on its way (`String(e)`). The Provider health check showed a raw "TypeError: Cannot read properties of null (reading 'providers')" when the engine answered with nothing; it now shows an empty list or a plain message, and the two other places that read the same kind of answer, and the lyrics file reader, tolerate an empty answer.
+
+## A calmer Studio top bar and timeline (proposal and what was built, 2026-10-19)
+
+**The problem.** At 1440 px the top bar showed up to ten controls at once (mode switch, overnight chip, queue chip, route chip, My media, Ask the Director, Autopilot, Approve keyframes, Select & review, Render N shots, Direct My Video, three icon toggles), with a second orange button in the path strip underneath. Which one was "the" next step was a guess, and on a narrow window a measuring hook folded some of them into a More menu at unpredictable moments. The timeline header had two add buttons, a legend, a notice and four view controls.
+
+**The rule.** One orange button, always in the same place, that is the next step on the golden path; everything else in one menu.
+
+| State | The orange button |
+|---|---|
+| shots are only the song's own cut | Direct My Video |
+| next step: keyframes | Generate all keyframes |
+| next step: video, key connected | Render N shots (or "all") |
+| next step: video, no key | Connect a renderer (opens Settings) |
+| everything rendered or rendering | Export video |
+
+**Built.**
+- `src/primaryAction.ts` (pure, 7 tests) picks the button from the golden path's next step; `Studio.tsx` uses it. The path strip no longer has its own "Generate all keyframes" button, so there is one orange button on screen.
+- **Actions menu** replaces My media and More and holds, in groups: Ask the Director; Make the film (Autopilot, Select & review, Approve N keyframes, Render N shots, Direct again); Your own media (Add images and clips, Insert a frame, Moving stills); While you sleep (Render overnight). Each item says what it does in one line. It closes with Escape or a click elsewhere (it used to close when the mouse left it).
+- **Top bar now:** title, Simple / Director Mode, the render-queue chip when something is rendering, the route and spend chip, Actions, the orange button, three icon toggles. The fold-into-More behaviour is gone because nothing needs folding; at the narrowest window (1100 px) the label type tightens and the full-screen icon hides (F still works) and the bar no longer overflows.
+- **Timeline header:** one "+ Add" menu (Shot, then Text, Picture, Icon, Shape, Colour tint) instead of + Shot and + Layer; the colour legend moved into the title's tooltip. Zoom and Compact stay.
+- Guide text updated for the new names. The Studio screenshot in the guide (`docs/img/studio.png`) still shows the old bar and should be retaken.
+
+**Not done:** the left rail (Plan and Polish groups, nine buttons that are disabled until a plan exists) and the inspector tabs are untouched; both are the next place to simplify.
