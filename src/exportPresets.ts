@@ -44,6 +44,16 @@ export function exportFileName(title: string | undefined, presetLabel: string, d
   return `${clean} - ${kind} - date time${draft ? " (draft)" : ""}.mp4`;
 }
 
+const RESERVED = new Set(["CON", "PRN", "AUX", "NUL", ...Array.from({ length: 9 }, (_, i) => `COM${i + 1}`), ...Array.from({ length: 9 }, (_, i) => `LPT${i + 1}`)]);
+
+/** What the engine will make of a file name someone typed (export.py safe_name): letters, digits, spaces, - _ ( ) only; no .mp4, no dots at the ends, not a name Windows refuses. */
+export function cleanFileName(text: string, limit = 120): string {
+  let t = text.trim();
+  if (t.toLowerCase().endsWith(".mp4")) t = t.slice(0, -4);
+  t = t.replace(/[^\p{L}\p{N} _()-]/gu, "").replace(/^[ .\-_]+|[ .\-_]+$/g, "").slice(0, limit).trim();
+  return RESERVED.has(t.toUpperCase()) ? `${t}_` : t;
+}
+
 /**
  * A rough size for a film: H.264 at the quality the engine uses is about 0.06 to 0.15 bits per pixel per frame depending on how busy the picture is,
  * plus the song's audio (about 0.2 Mbit/s). Returned in megabytes as a low and a high figure.

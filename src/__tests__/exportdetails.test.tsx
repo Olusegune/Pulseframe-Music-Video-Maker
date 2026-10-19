@@ -6,7 +6,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), convertFileSrc: (p: st
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn(), openUrl: vi.fn() }));
 
-import { EXPORT_FPS, EXPORT_PRESETS, estimateSizeMB, exportFileName, sizeText } from "../exportPresets";
+import { EXPORT_FPS, EXPORT_PRESETS, cleanFileName, estimateSizeMB, exportFileName, sizeText } from "../exportPresets";
 import { OutputDetails } from "../Export";
 
 describe("export output details", () => {
@@ -15,7 +15,7 @@ describe("export output details", () => {
   });
 
   it("names the file the way the engine does: title, the first word of the format, the moment, (draft)", () => {
-    expect(exportSource).toContain(`f"{title} - {preset['label'].split(' ')[0]} - {stamp}{status}.mp4"`);
+    expect(exportSource).toContain(`f"{title} - {preset_label.split(' ')[0]} - {stamp}{status}"`);
     expect(exportFileName("Exit Plan", "YouTube", false)).toBe("Exit Plan - YouTube - date time.mp4");
     expect(exportFileName("Exit Plan", "TikTok / Reels", true)).toBe("Exit Plan - TikTok - date time (draft).mp4");
     expect(exportFileName("Feed portrait", "Feed portrait", false)).toBe("Feed portrait - Feed - date time.mp4");
@@ -61,5 +61,38 @@ describe("export output details", () => {
     const html = renderToStaticMarkup(<OutputDetails dir="/p/x.pulseframe" title="X" duration={60} draft={false} preset={null} size={null} />);
     expect(html).toContain("/p/x.pulseframe/exports");
     expect(html).toContain("Choose a valid size above");
+  });
+});
+
+describe("choosing the folder and the file name", () => {
+  // the same cases as analysis/tests/test_export_output.py: the screen says what the engine will do
+  const cases: [string, string][] = [
+    ["My film", "My film"], ["My film.mp4", "My film"], ["MY FILM.MP4", "MY FILM"], ["Été 2026 (v2)", "Été 2026 (v2)"], ["  spaced  ", "spaced"],
+    ["a/b\\c", "abc"], ["..\\..\\evil", "evil"], ["../../etc/passwd", "etcpasswd"], ["film:?*<>|\"x", "filmx"], ["...", ""], ["???", ""], ["", ""],
+    ["CON", "CON_"], ["nul", "nul_"], ["COM1.mp4", "COM1_"], ["trailing dot.", "trailing dot"],
+  ];
+  it.each(cases)("cleans %j to %j like the engine", (typed, clean) => { expect(cleanFileName(typed)).toBe(clean); });
+  it("keeps a name to 120 characters", () => { expect(cleanFileName("x".repeat(500))).toHaveLength(120); });
+
+  it("the engine takes --folder and --name", () => {
+    expect(exportSource).toContain('"--folder"');
+    expect(exportSource).toContain('"--name"');
+    expect(exportSource).toContain("def safe_name(");
+    expect(exportSource).toContain('_RESERVED = {"CON", "PRN", "AUX", "NUL"');
+  });
+
+  it("offers Choose and a name box, and says what the name becomes", () => {
+    const base = { dir: "/p/x.pulseframe", title: "X", duration: 60, draft: false, preset: { label: "YouTube", w: 1920, h: 1080 }, size: null };
+    const empty = renderToStaticMarkup(<OutputDetails {...base} onFolder={() => {}} onName={() => {}} />);
+    expect(empty).toContain("Choose…");
+    expect(empty).toContain('id="export-name"');
+    expect(empty).toContain("Usually: X - YouTube - date time.mp4");
+    expect(empty).not.toContain("Use the project&#x27;s folder");
+    const chosen = renderToStaticMarkup(<OutputDetails {...base} folder="/home/me/Videos" name="Final: cut?" onFolder={() => {}} onName={() => {}} />);
+    expect(chosen).toContain("/home/me/Videos");
+    expect(chosen).toContain("Use the project&#x27;s folder");
+    expect(chosen).toContain("Saved as Final cut.mp4");
+    expect(chosen).toContain("nothing is replaced");
+    expect(renderToStaticMarkup(<OutputDetails {...base} name="???" onName={() => {}} />)).toContain("Nothing usable here");
   });
 });

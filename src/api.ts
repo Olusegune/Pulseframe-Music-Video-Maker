@@ -393,7 +393,8 @@ export const api = {
   resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
-  exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean } = {}) => invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false }),
+  exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean; folder?: string | null; name?: string } = {}) =>
+    invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false, folder: opts.folder ?? null, name: opts.name?.trim() || null }),
   agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string) => invoke<T>("agent", { dir, action, id: id ?? null }),
   moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan" | "sheet" | "add_ref" | "remove_ref" | "clear_unfit", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),
   singers: <T = VoiceList>(dir: string, action: "list" | "set" | "guess" | "review", data: Record<string, unknown> = {}) => invoke<T>("singers", { dir, action, data }),
@@ -414,7 +415,7 @@ export const api = {
   soundLanes: (dir: string) => invoke<SoundLanes>("sound_lanes", { dir }),
   guardian: (dir: string) => invoke<GuardCheck>("guardian", { dir, action: "check" }),
   fit: <T = unknown>(dir: string, action: "list" | "set" | "clear" | "suggest" | "nudge" | "measure", data: Record<string, unknown> = {}) => invoke<T>("fit", { dir, action, data }),
-  exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end], size: null, force: false }),
+  exportPreview: (dir: string, start: number, end: number) => invoke<ExportResult>("export_project", { dir, preset: "preview", window: [start, end], size: null, force: false, folder: null, name: null }),
   onEngine: (fn: (e: EngineEvent) => void): Promise<UnlistenFn> => listen<EngineEvent>("engine-progress", (e) => fn(e.payload)),
   mediaUrl: (path: string) => ((typeof window !== "undefined" && (window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__) ? path : convertFileSrc(path)),
 };

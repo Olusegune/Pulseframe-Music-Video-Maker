@@ -231,7 +231,45 @@ def native_track(d: str, clips: list[tuple[float, float, str]], duration: float,
     return {"path": out, "with_sound": used, "silent": len(clips) - used}
 
 
-def build(d: str, preset_key: str, window: tuple[float, float] | None = None, size: tuple[int, int] | None = None, force: bool = False, tag: str = "") -> dict:
+_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}     # names Windows will not let a file have
+
+
+def safe_name(text: str | None, limit: int = 120) -> str:
+    """A file name (without its extension) a person typed, made safe: letters, digits, spaces, - _ ( ) only, no path, no dots at the ends, not a reserved Windows name.
+    A trailing .mp4 is dropped. Empty when nothing usable is left (the caller then uses the default name)."""
+    t = (text or "").strip()
+    if t.lower().endswith(".mp4"):
+        t = t[:-4]
+    t = "".join(c for c in t if c.isalnum() or c in " -_()").strip(" .-_")[:limit].strip()
+    return t + "_" if t.upper() in _RESERVED else t
+
+
+def output_path(d: str, title: str, preset_label: str, stamp: str, status: str, folder: str | None = None, name: str | None = None) -> str:
+    """Where the finished film goes. By default <project>/exports/<title> - <format> - <stamp><status>.mp4. `folder`: any folder (made if it is not there); `name`: the file's name.
+    A name that is already taken gets " (2)", " (3)"...: an export never overwrites a file it did not make."""
+    if folder is not None:
+        if not os.path.isabs(folder) or "\0" in folder:
+            raise SystemExit("Choose a folder by its full path.")
+        out_dir = os.path.normpath(folder)
+        if os.path.isfile(out_dir):
+            raise SystemExit("That folder is a file. Choose another place for the film.")
+    else:
+        out_dir = os.path.join(d, "exports")
+    clean = safe_name(name)
+    if name and not clean:
+        raise SystemExit("That file name has nothing usable in it. Use letters, numbers, spaces, - _ ( ).")
+    stem = clean or f"{title} - {preset_label.split(' ')[0]} - {stamp}{status}"
+    path = os.path.join(out_dir, stem + ".mp4")
+    if clean:                                  # a name the person chose is theirs: keep it, and never replace what is there
+        n = 2
+        while os.path.exists(path):
+            path = os.path.join(out_dir, f"{stem} ({n}).mp4")
+            n += 1
+    return path
+
+
+def build(d: str, preset_key: str, window: tuple[float, float] | None = None, size: tuple[int, int] | None = None, force: bool = False, tag: str = "",
+          folder: str | None = None, name: str | None = None) -> dict:
     """The film. `window` (seconds, start and end): only that part, drawn with its layers, captions and the sound for it (a preview).
     `size` (width, height): a size of your own instead of a preset. `force`: export even when the Export Guardian finds something that should stop it.
     `tag`: a word put in a preview's file name (two previews made in the same minute, such as the two cuts of a comparison, then keep their own files)."""
@@ -412,7 +450,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     title = "".join(c for c in project.get("title", "PULSEFRAME") if c.isalnum() or c in " -_").strip() or "PULSEFRAME"
     stamp = time.strftime("%Y-%m-%d %H%M")
     status = "" if rendered == sum(1 for s in segments if s[0] == "shot") else " (draft)"
-    out_path = os.path.join(d, "exports", f"{title} - {preset['label'].split(' ')[0]} - {stamp}{status}.mp4")
+    out_path = output_path(d, title, preset["label"], stamp, status, folder, name)
     if win:
         label = ("".join(c for c in tag if c.isalnum() or c in " -_").strip() + " ") if tag else ""
         out_path = os.path.join(d, "exports", "previews", f"preview {label}{win[0]:.1f}-{win[1]:.1f} s {stamp}.mp4")
@@ -521,12 +559,14 @@ def main(argv: list[str]) -> int:
     p.add_argument("--window", help="start,end in seconds: export only that part (a preview)")
     p.add_argument("--size", help="a size of your own, width x height, instead of a preset")
     p.add_argument("--force", action="store_true", help="export even if the Export Guardian finds a problem that would stop it")
+    p.add_argument("--folder", help="the folder the film is written to (full path); by default <project>/exports")
+    p.add_argument("--name", help="the file's name, without .mp4; by default '<title> - <format> - <date and time>'")
     a = p.parse_args(argv)
     try:
         win = tuple(float(x) for x in a.window.split(",")) if a.window else None
         if win and len(win) != 2:
             raise SystemExit("Give the preview as start,end in seconds.")
-        emit(event="result", data=build(a.project, "preview" if win and a.preset == "youtube" else a.preset, win, parse_size(a.size) if a.size else None, a.force))
+        emit(event="result", data=build(a.project, "preview" if win and a.preset == "youtube" else a.preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name))
     except SystemExit as e:
         emit(event="error", message=str(e))
         return 1

@@ -2503,15 +2503,19 @@ async fn undo_command(app: AppHandle, dir: String, id: String) -> Result<Value, 
 // ---------- export ----------
 
 #[tauri::command]
-async fn export_project(app: AppHandle, dir: String, preset: String, window: Option<Vec<f64>>, size: Option<String>, force: Option<bool>) -> Result<Value, String> {
+#[allow(clippy::too_many_arguments)]   // the command's arguments are the frontend's call signature
+async fn export_project(app: AppHandle, dir: String, preset: String, window: Option<Vec<f64>>, size: Option<String>, force: Option<bool>,
+                        folder: Option<String>, name: Option<String>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
     if let Some(sz) = &size {      // width x height, digits only: the engine checks the range
         if sz.len() > 12 || !sz.chars().all(|c| c.is_ascii_digit() || c == 'x' || c == 'X') {
             return Err("Give the size as width x height, for example 1920x1080.".into());
         }
     }
+    let target = export_target_args(folder.as_deref(), name.as_deref())?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.export".into(), dir, "--preset".into(), preset];
+        args.extend(target);
         if let Some(sz) = size {
             args.push("--size".into());
             args.push(sz);
@@ -2525,6 +2529,27 @@ async fn export_project(app: AppHandle, dir: String, preset: String, window: Opt
         }
         run_engine_result(&app, "export", &args, &[])
     }).await.map_err(err)?
+}
+
+/// The folder and file name the person chose for an export, as engine arguments. Empty or missing values mean "the default". The folder must be a full path with no control
+/// characters; the name is a plain file name (the engine strips anything unsafe, but a path or an absurd length is refused here, before a process is started).
+fn export_target_args(folder: Option<&str>, name: Option<&str>) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    if let Some(f) = folder.map(str::trim).filter(|f| !f.is_empty()) {
+        if f.len() > 1024 || f.chars().any(|c| c.is_control()) || !Path::new(f).is_absolute() {
+            return Err("Choose the folder from the list, or give its full path.".into());
+        }
+        out.push("--folder".into());
+        out.push(f.into());
+    }
+    if let Some(n) = name.map(str::trim).filter(|n| !n.is_empty()) {
+        if n.len() > 300 || n.chars().any(|c| c.is_control()) {
+            return Err("That file name is too long or has odd characters in it.".into());
+        }
+        out.push("--name".into());
+        out.push(n.into());
+    }
+    Ok(out)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -2681,6 +2706,19 @@ CertUtil: -hashfile command completed successfully.", want)).as_deref(), Some(wa
 ", want.to_uppercase())).as_deref(), Some(want));
         assert!(parse_digest("CertUtil: -hashfile command failed").is_none());
         assert!(parse_digest("").is_none());
+    }
+
+    #[test]
+    fn an_export_target_passes_a_full_folder_and_a_plain_name_and_refuses_the_rest() {
+        let tmp = std::env::temp_dir().to_string_lossy().to_string();
+        assert_eq!(export_target_args(None, None).unwrap(), Vec::<String>::new());
+        assert_eq!(export_target_args(Some(""), Some("  ")).unwrap(), Vec::<String>::new(), "empty means the default");
+        assert_eq!(export_target_args(Some(&tmp), Some(" My film ")).unwrap(), vec!["--folder".to_string(), tmp.clone(), "--name".to_string(), "My film".to_string()]);
+        assert!(export_target_args(Some("relative/place"), None).is_err(), "a folder must be a full path");
+        assert!(export_target_args(Some(&format!("{tmp}\u{0}x")), None).is_err());
+        assert!(export_target_args(Some(&"x".repeat(2000)), None).is_err());
+        assert!(export_target_args(None, Some(&"n".repeat(400))).is_err());
+        assert!(export_target_args(None, Some("a\nb")).is_err());
     }
 
     #[test]

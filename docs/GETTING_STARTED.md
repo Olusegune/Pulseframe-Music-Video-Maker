@@ -339,6 +339,8 @@ Click **Review** on the left rail to see *"N shots may need attention"*. For eac
 
 Click **Export** on the left rail (`Ctrl+E`). Choose a format: **YouTube 16:9** (or **4K**), **TikTok / Reels 9:16**, **Square 1:1**, **Feed portrait 4:5**, **Classic 4:3**, **Cinema flat 1.85:1**, **Cinema 2.39:1** (or **4K**), **Ultra-wide 21:9**, or **Custom size** (width x height). The format that matches your project's shape is marked *project*. Each shot shows its take from the part you chose (see below), placed on its exact frame; your song is the soundtrack. Shots not rendered yet appear as storyboard cards, so you can export a draft any time (the file name says *(draft)*). **Show in folder** opens the result.
 
+Under the formats, **Export** says what it will make before you press the button: the folder (the project's `exports` folder unless you press **Choose…**, which remembers your pick for the project), the file name (type your own, or leave it empty for `Title - Format - date time`; a name that is already taken gets a number, so an export never replaces a file), the length and a rough file size. The film's report files are saved beside it.
+
 ### Which part of a take a shot shows
 
 A video model makes a clip of a fixed length (often 4 seconds or more), and a shot in your film may last only 1.5 or 2 seconds. The film can only show the shot's length, so something has to decide *which part of the clip* that is. By default each shot shows its take **from the start**; whatever comes after is left out.

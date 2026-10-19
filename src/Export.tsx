@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, fmtTime, type EditorPackage, type ExportResult, type GuardCheck, type GuardFinding, type ValidationReport } from "./api";
-import { EXPORT_FPS, EXPORT_PRESETS, estimateSizeMB, exportFileName, parseSize, presetForAspect, sizeText } from "./exportPresets";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { EXPORT_FPS, EXPORT_PRESETS, cleanFileName, estimateSizeMB, exportFileName, parseSize, presetForAspect, sizeText } from "./exportPresets";
 import { TakeWindowPanel } from "./TakeWindow";
 import { PacingPanel } from "./Pacing";
 import { CaptionsPanel } from "./Captions";
@@ -27,6 +28,9 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const [progress, setProgress] = useState<{ stage: string; p: number; detail?: string } | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState("");
+  const [folder, setFolderState] = useState<string | null>(savedFolder(dir));      // null: the project's own exports folder
+  const [fileName, setFileName] = useState("");                                    // empty: the engine's own name
+  const setFolder = (f: string | null) => { setFolderState(f); rememberFolder(dir, f); };
   const [pkg, setPkg] = useState<EditorPackage | null>(null);
   const [sending, setSending] = useState("");
   const [sum, setSum] = useState<null | { video: number; still: number; none: number; stale: number; major: number; minor: number }>(null);
@@ -53,7 +57,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const run = async () => {
     setPkg(null); setError(""); setResult(null); setProgress({ stage: "starting", p: 0 });
     try {
-      setResult(await api.exportProject(dir, preset === CUSTOM ? "youtube" : preset, { size: preset === CUSTOM ? `${size?.w}x${size?.h}` : undefined, force: goAnyway }));
+      setResult(await api.exportProject(dir, preset === CUSTOM ? "youtube" : preset, { size: preset === CUSTOM ? `${size?.w}x${size?.h}` : undefined, force: goAnyway, folder, name: fileName }));
       refreshCheck();
     } catch (e) { setError(errorText(e)); }
     finally { setProgress(null); }
@@ -120,7 +124,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
         {preset !== natural && preset !== CUSTOM && <p className="dim" style={{ marginTop: 10 }}>Shots are framed for {projectAspect ?? "16:9"}; this format crops them to fill the frame.</p>}
 
         {!progress && !result && <OutputDetails dir={dir} title={title} duration={duration} draft={draft}
-          preset={preset === CUSTOM ? null : PRESETS.find((p) => p.id === preset) ?? null} size={preset === CUSTOM ? size : null} />}
+          preset={preset === CUSTOM ? null : PRESETS.find((p) => p.id === preset) ?? null} size={preset === CUSTOM ? size : null}
+          folder={folder} onFolder={setFolder} name={fileName} onName={setFileName} />}
 
         {progress && (
           <div style={{ marginTop: 18 }}>
@@ -166,22 +171,47 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   );
 }
 
-/** What pressing Export will make, before it is made: where it goes, what it is called, how long it is and roughly how big. */
-export function OutputDetails({ dir, title, duration, draft, preset, size }: {
+const FOLDER_KEY = (dir: string) => `pf-export-folder:${dir}`;
+const savedFolder = (dir: string): string | null => { try { return localStorage.getItem(FOLDER_KEY(dir)) || null; } catch { return null; } };
+const rememberFolder = (dir: string, f: string | null) => { try { if (f) localStorage.setItem(FOLDER_KEY(dir), f); else localStorage.removeItem(FOLDER_KEY(dir)); } catch { /* a convenience only */ } };
+
+/** What pressing Export will make, before it is made: where it goes (and a way to choose), what it is called (and a way to name it), how long it is and roughly how big. */
+export function OutputDetails({ dir, title, duration, draft, preset, size, folder = null, onFolder, name = "", onName, disabled }: {
   dir: string; title?: string; duration?: number; draft: boolean; preset: { label: string; w: number; h: number } | null; size: { w: number; h: number } | null;
+  folder?: string | null; onFolder?: (f: string | null) => void; name?: string; onName?: (n: string) => void; disabled?: boolean;
 }) {
-  const sep = dir.includes("\\") ? "\\" : "/";
-  const folder = `${dir.replace(/[\\/]+$/, "")}${sep}exports`;
+  const sep = (folder ?? dir).includes("\\") ? "\\" : "/";
+  const defaultFolder = `${dir.replace(/[\\/]+$/, "")}${sep}exports`;
+  const where = folder ?? defaultFolder;
   const w = preset?.w ?? size?.w, h = preset?.h ?? size?.h;
-  const name = exportFileName(title, preset?.label ?? "YouTube", draft);
-  const show = () => revealItemInDir(folder).catch(() => revealItemInDir(dir)).catch(() => {});     // the folder is made by the first export: until then show the project
+  const defaultName = exportFileName(title, preset?.label ?? "YouTube", draft);
+  const clean = cleanFileName(name);
+  const show = () => revealItemInDir(where).catch(() => revealItemInDir(dir)).catch(() => {});     // the folder is made by the first export: until then show the project
+  const choose = async () => {
+    try {
+      const f = await openDialog({ directory: true, multiple: false, defaultPath: folder ?? undefined, title: "Where should the film be saved?" });
+      if (typeof f === "string" && f) onFolder?.(f);
+    } catch { /* the dialog was closed or could not open: the folder stays as it was */ }
+  };
   return (
     <section className="exp-out" aria-label="What will be made">
       <dl>
         <dt>Saved in</dt>
-        <dd><span className="path">{folder}</span> <button className="link" onClick={show}>Show folder</button></dd>
-        <dt>File name</dt>
-        <dd><span className="path">{name}</span><span className="dim"> (date and time are added when it is made)</span></dd>
+        <dd><span className="path">{where}</span>
+          {onFolder && <> <button className="btn small" onClick={choose} disabled={disabled}>Choose…</button></>}
+          {folder && onFolder && <> <button className="link" onClick={() => onFolder(null)} disabled={disabled}>Use the project's folder</button></>}
+          {" "}<button className="link" onClick={show}>Show folder</button></dd>
+        <dt><label htmlFor="export-name">File name</label></dt>
+        <dd>{onName
+          ? <>
+              <span className="name-row"><input id="export-name" className="text-input" value={name} maxLength={120} spellCheck={false} disabled={disabled}
+                onChange={(e) => onName(e.target.value)} placeholder="Leave empty for the usual name" aria-describedby="export-name-hint" /><span className="dim">.mp4</span></span>
+              <span id="export-name-hint" className="dim name-hint">{name.trim()
+                ? (clean ? (clean !== name.trim().replace(/\.mp4$/i, "") ? `Saved as ${clean}.mp4 (some characters are not allowed in file names). ` : "") + "If a file with this name is already there, a number is added; nothing is replaced."
+                  : "Nothing usable here: use letters, numbers, spaces, - _ ( )")
+                : `Usually: ${defaultName} (date and time are added when it is made)`}</span>
+            </>
+          : <><span className="path">{defaultName}</span><span className="dim"> (date and time are added when it is made)</span></>}</dd>
         <dt>Length</dt>
         <dd>{duration ? `${fmtTime(duration).slice(0, -3)} · the length of your song · ${EXPORT_FPS} frames a second` : "The length of your song"}</dd>
         <dt>Size</dt>
