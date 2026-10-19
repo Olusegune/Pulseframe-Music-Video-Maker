@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.53.6 (2026-10-19)
 
 - **Instruments are heard, not only listed.** The old check read stems that were never made (the separator only produced vocals), so it found nothing. The song can now be listened to (**Instruments, Listen to the song**: free, on this computer, a minute or two): drums, bass, guitar and piano are measured shot by shot, so a shot is recommended only where its instrument is really playing, and an instrument you did not list is found.
 - **A cutaway instead of a prompt line.** Where the bass, saxophone or another instrument plays and nobody is shown playing it, PULSEFRAME suggests a short close-up of a cast member's hands playing it, placed next to the shot as an ordinary frame. It picks the cast member whose notes say they play it, else one person for the whole video (you can change who); a few per instrument, spread through the song. **Add the close-up** only creates the frame (made later like any frame, with the price shown first); **Not this one** is remembered.
