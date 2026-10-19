@@ -92,3 +92,29 @@ Installer size is unchanged (the 8.5 MB of guide pictures still ship, so the gui
 - Guide screenshots: 9.2 MB to 3.2 MB (2x captures scaled to 1600 px, optimised 256-colour PNGs); the built `dist` went from 11.1 MB to 5.6 MB. Note: regenerating the pictures with `scripts/docshots` writes full-size files again; run a shrink pass afterwards (the script used is not in the repo yet).
 - `npm run audit:ui` (every scene at 1000 and 560 px): one finding, seven overflows in the Review sheet at 560 px (issue text and the action buttons ran past the panel). Fixed in `polish.css` (action row wraps, text may break); the audit now reports nothing.
 - Still to review by eye: Wizard, Export, Settings, Director Mode, keyboard order, contrast.
+
+## Live review: Wizard, Settings, Export, Director Mode, keyboard, contrast (2026-10-19)
+
+Method: the app in the browser preview with mock data at 1440x900, clicking through each screen, plus measurements run in the page. The Wizard needed a few backend answers stubbed from the browser console (file picker, audio probe, lyrics file), so Wizard checks are of the screens, not of real analysis.
+
+### What is already good
+- **Wizard:** six numbered steps with a progress dot row, Back, Skip this step, "Quick start", the song step shows the waveform and a project title, and a Production Review summarises everything before the work starts. Copy is plain and the pictures are strong.
+- **Export:** one grid of 11 format presets with sizes, a clear draft warning ("2 of 70 shots have a take"), one primary button.
+- **Keyboard:** 128 focusable controls in the Studio, none unnamed, no positive tabindex, and `focus.css` gives every control a visible ring unless it sets its own.
+- **Contrast:** 163 text elements measured, none fail except two false alarms (dark text on the orange gradient buttons, which my check cannot see).
+- **Crash handling:** when a mock answer was missing, the app showed "Something went wrong... your project is safe" with Reload and Copy details instead of a blank screen.
+
+### Fix list, most valuable first
+1. **Every dialog is hand-built (about 50 copies of `<div class="sheet" role="dialog">`).** Only one has `aria-modal`; about 14 files handle Escape; none trap or return focus. Observed: the Export dialog does not close on Escape, and focus stays on the page behind it. Build one `Sheet` component (Escape, focus trap, focus return, `aria-modal`, labelled title, backdrop click) and move the sheets onto it. Biggest quality and accessibility win in the app.
+2. **First-run tour hint floats over dialogs.** The "This bar is your path" tooltip stays on top of the Export dialog and covers the presets. Hide the tour while any dialog is open (or show it only on the main screen).
+3. **Director Mode squeezes the queue chip.** At 1440 wide the "2 rendering, 1 waiting" chip is 76 px wide and 90 px tall, with its text stacked over five lines. Give the chip a minimum width / `white-space: nowrap`, or collapse it to a count when the bar is full.
+4. **Wizard review: the three ways to start are below the fold.** "Direct my video", "Create the production with AI" and "Open Director Mode" sit at 968 to 1166 px on a 900 px window, under nine summary cards and the render-mode row. The decision the whole wizard leads to needs a pinned footer (or move the summary into a collapsible).
+5. **Render-mode cards do not show which is selected.** Free / Cheapest / Balanced / Premium are buttons with no pressed state, so neither sighted nor screen-reader users can tell the current choice; "Recommended" is only in the paragraph. Use radio semantics, a visible selected style and a "Recommended" badge.
+6. **Settings is one 2,200 px modal titled "Connections"** holding six API keys, interface size, AI brain, ComfyUI, provider health, local models, model downloads and updates. Split into tabs (Accounts, AI brain, This computer, Updates), say how many keys a beginner needs ("one is enough: ..."), and rename the dialog "Settings". Also, the dialog background is translucent enough that the Home screen shows through behind it; raise the opacity or blur.
+7. **Raw error text reaches users.** Provider health showed "TypeError: Cannot read properties of null (reading 'providers')" when the answer was empty (the mock caused it, but a real empty answer would too). Guard the result and show a friendly "could not check, try again". Same family: `Wizard.tsx` assumes file text is never null.
+8. **Export has no output details.** No destination folder, file name, duration or estimated size before pressing Export; 11 presets with no "recommended for" labels (YouTube, TikTok...) beyond the names.
+9. **Small type.** 41 of 163 text elements are 10 to 11 px (labels, chips, timeline). Raise the floor to 12 px and let the 100% to 250% interface scale do the rest.
+10. **No skip link / landmarks.** The 10 rail buttons come first in tab order, before the top bar and the picture. Add a "Skip to the video" link and `main`/`nav` landmarks.
+11. **Smaller:** `.wiz-back:focus-visible { outline: none }` (check it has another visible style); inline styles (317) and `!important`-style overrides across 11 CSS files should move to tokens; the Wizard review "Edit" links are underlined text rather than buttons.
+
+Not reviewed: Show view, Produce (Create from song), Analysis, the many Studio sheets (most are covered by `audit:ui` for overflow and unnamed controls), real-device scaling above 100%.
