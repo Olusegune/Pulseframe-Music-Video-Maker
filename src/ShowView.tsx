@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, fmtTime, type ScriptPlan, type ShowItem, type ShowStatus } from "./api";
@@ -190,11 +191,9 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
       {making !== null && <SongMaker onClose={() => setMaking(null)}
         onUse={(s) => { const a = making; setMaking(null);
           act("add", () => api.show("add_number", dir, { song: s.path, title: s.title, lyrics: s.lyrics || undefined, act: a })); }} />}
-      {adding && <div className="overlay" onClick={() => setAdding(null)}>
-        <form className="sheet glass" onClick={(e) => e.stopPropagation()} style={{ width: "min(520px, calc(100vw - 48px))" }}
-              onSubmit={(e) => { e.preventDefault(); const x = adding; setAdding(null);
+      {adding && <Sheet onDismiss={() => setAdding(null)} label="Add to the show" onSubmit={(e) => { e.preventDefault(); const x = adding; setAdding(null);
                 act("add", () => x.kind === "number" ? api.show("add_number", dir, { song: x.song, title: x.title.trim() || "Untitled", act: x.act })
-                  : api.show("add_scene", dir, { title: x.title.trim() || "Scene", setting: x.setting, act: x.act })); }}>
+                  : api.show("add_scene", dir, { title: x.title.trim() || "Scene", setting: x.setting, act: x.act })); }} style={{ width: "min(520px, calc(100vw - 48px))" }}>
           <h2>{adding.kind === "number" ? "Add a song" : "Add a spoken scene"}</h2>
           {adding.song && <p className="dim">{adding.song.split(/[\\/]/).pop()}</p>}
           <label className="field"><span>Title</span><input className="text-input" autoFocus value={adding.title} onChange={(e) => setAdding({ ...adding, title: e.target.value })} /></label>
@@ -203,10 +202,8 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
                       onChange={(e) => setAdding({ ...adding, setting: e.target.value })} /></label>}
           <div className="sheet-actions"><button type="button" className="btn ghost" onClick={() => setAdding(null)}>Cancel</button>
             <button className="btn primary" type="submit">Add</button></div>
-        </form>
-      </div>}
-      {script && <div className="overlay" onClick={() => setScript(null)}>
-        <div className="sheet glass" onClick={(e) => e.stopPropagation()} style={{ width: "min(620px, calc(100vw - 48px))", maxHeight: "80vh", overflow: "auto" }}>
+        </Sheet>}
+      {script && <Sheet onDismiss={() => setScript(null)} label="Import a script" style={{ width: "min(620px, calc(100vw - 48px))", maxHeight: "80vh", overflow: "auto" }}>
           <h2>Import a script</h2>
           <p className="dim">{script.file.split(/[\\/]/).pop()}</p>
           {script.err && <p className="error-text" role="alert">{script.err}</p>}
@@ -229,8 +226,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
             <button className="btn ghost" onClick={chooseSongsFolder} disabled={!script.plan}>{script.songs ? "Change songs folder…" : "Match songs from a folder…"}</button>
             <button className="btn primary" disabled={!script.plan} onClick={importScript}>Import</button>
           </div>
-        </div>
-      </div>}
+        </Sheet>}
       {costumeAct !== null && st.acts[costumeAct] && <CostumeSheet dir={dir} act={st.acts[costumeAct]} characters={Array.from(new Set(st.characters))}
                                                                  onClose={() => { setCostumeAct(null); load(); }} />}
       {card && <CardSheet dir={dir} act={card.act} item={card.item} onClose={(changed) => { setCard(null); if (changed) load(); }} />}
@@ -263,8 +259,7 @@ function CostumeSheet({ dir, act, characters, onClose }: { dir: string; act: Sho
     if (typeof f === "string") await call(who, { image: f, note: notes[who] ?? "" });
   };
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass" onClick={(e) => e.stopPropagation()} style={{ width: "min(620px, calc(100vw - 48px))", maxHeight: "80vh", overflow: "auto" }}>
+    <Sheet onDismiss={onClose} label="Costumes" style={{ width: "min(620px, calc(100vw - 48px))", maxHeight: "80vh", overflow: "auto" }}>
         <h2>Costumes: {act.name}</h2>
         <p className="dim">A costume replaces the character's cast image, and adds your note, for every number and scene in this act. The cast itself is not changed.</p>
         {err && <p className="error-text" role="alert">{err}</p>}
@@ -279,7 +274,6 @@ function CostumeSheet({ dir, act, characters, onClose }: { dir: string; act: Sho
           </div>
         ))}
         <div className="sheet-actions"><button className="btn primary" onClick={onClose}>Done</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

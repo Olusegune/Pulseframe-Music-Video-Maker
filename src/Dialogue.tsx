@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type ShowItem, type ShowStatus, type VoiceEntry } from "./api";
 import * as I from "./icons";
@@ -89,8 +90,7 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
   const voiced = !!d.timings?.length && !d.stale && !dirty;
   const audio = api.mediaUrl(`${item.path}/song.wav`) + `?v=${d.timings?.length ?? 0}-${d.lines.length}`;
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass dlg-sheet" role="dialog" aria-label={`Dialogue for ${item.title}`} onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label={`Dialogue for ${item.title}`} className="dlg-sheet">
         <div className="vs-head"><h2>{item.title}: dialogue</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={async () => { if (dirty) await save().catch(() => {}); onClose(); }} aria-label="Close"><I.Close size={18} /></button></div>
         <label className="field"><span>Where and when</span>
@@ -143,8 +143,7 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
           <button className="btn primary" disabled={!!busy || !voiced} title={voiced ? "Analyse the scene, then direct and render it like a song" : "Voice the scene first"}
                   onClick={() => onOpen(item.path)}>Open in the Studio</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }
 
@@ -181,8 +180,7 @@ export function VoicesSheet({ show, characters, onClose }: { show: string; chara
   };
   if (!info) return null;
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass" role="dialog" aria-label="Voices" onClick={(e) => e.stopPropagation()} style={{ width: "min(720px, calc(100vw - 48px))" }}>
+    <Sheet onDismiss={onClose} label="Voices" style={{ width: "min(720px, calc(100vw - 48px))" }}>
         <div className="vs-head"><h2>Voices</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         <p className="sub">One voice per character, used in every spoken scene of the show: a MiniMax preset voice (on fal) or any voice from your ElevenLabs library.
@@ -250,7 +248,6 @@ export function VoicesSheet({ show, characters, onClose }: { show: string; chara
           <button className="btn ghost sm" type="submit">Add</button>
         </form>
         {err && <p className="error-text" role="alert">{err}</p>}
-      </div>
-    </div>
+      </Sheet>
   );
 }

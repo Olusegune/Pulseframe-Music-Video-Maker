@@ -1,4 +1,5 @@
 import { FinalPrompt } from "./FinalPrompt";
+import { Sheet } from "./Sheet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
 import { FramesDuo } from "./Frames";
@@ -425,8 +426,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
   }, [dir, shots, provider, modelId, kind]);
   const big = (est?.usd ?? 0) >= 25;
   return (
-    <div className="overlay" onClick={onCancel}>
-      <div className="sheet glass" role="dialog" aria-label="Confirm render" onClick={(e) => e.stopPropagation()} style={{ width: "min(500px, calc(100vw - 32px))" }}>
+    <Sheet onDismiss={onCancel} label="Confirm render" style={{ width: "min(500px, calc(100vw - 32px))" }}>
         <h2>{kind === "lipsync" ? "Lip-sync this take?" : kind === "image" ? "Make a keyframe?" : `Render ${count === 1 ? "this shot" : `${count} shots`}?`}</h2>
         <p className="sub">
           {PROVIDER_NAME[provider]} · {model}<br />
@@ -459,7 +459,6 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
           <button className="btn primary" onClick={onConfirm} autoFocus={!big} disabled={!!est?.native_blocked?.length}>
             {fixFirst.length > 0 ? "Render anyway" : est?.usd != null ? `Render · ≈ $${est.usd.toFixed(2)}` : "Render"}</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

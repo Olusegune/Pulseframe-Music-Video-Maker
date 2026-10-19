@@ -1,4 +1,5 @@
 import { LivingWave } from "./LivingWave";
+import { Sheet } from "./Sheet";
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -84,19 +85,16 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
           <button className="btn ghost chip-btn" data-c="pink" onClick={() => setMaking(true)} title="Optional: compose a song with ElevenLabs Music, from your lyrics or a description"><I.Wave size={15} /> Make a song</button>
           <button className="btn ghost chip-btn" data-c="teal" onClick={() => setNewShow("")} title="A musical or multi-song production: numbers and spoken scenes with one cast"><I.Mask size={15} /> New show</button>
         </div>
-        {newShow !== null && <div className="overlay" onClick={() => setNewShow(null)}>
-          <form className="sheet glass" onClick={(e) => e.stopPropagation()} style={{ width: "min(520px, calc(100vw - 48px))" }}
-                onSubmit={async (e) => { e.preventDefault(); setShowErr("");
+        {newShow !== null && <Sheet onDismiss={() => setNewShow(null)} label="New show" onSubmit={async (e) => { e.preventDefault(); setShowErr("");
                   try { const r = await api.show<{ dir: string }>("create", null, { title: newShow.trim() || "My Show" }); setNewShow(null); onShow(r.dir); }
-                  catch (x) { setShowErr(errorText(x)); } }}>
+                  catch (x) { setShowErr(errorText(x)); } }} style={{ width: "min(520px, calc(100vw - 48px))" }}>
             <h2>New show</h2>
             <p className="sub">A musical, a visual album or a stage show: songs and spoken scenes in acts, with one cast and one look, exported as one film.</p>
             <label className="field"><span>Title</span><input className="text-input" autoFocus value={newShow} onChange={(e) => setNewShow(e.target.value)} placeholder="My Musical" /></label>
             {showErr && <p className="error-text">{showErr}</p>}
             <div className="sheet-actions"><button type="button" className="btn ghost" onClick={() => setNewShow(null)}>Cancel</button>
               <button className="btn primary" type="submit">Create show</button></div>
-          </form>
-        </div>}
+          </Sheet>}
         {making && <SongMaker onClose={() => setMaking(false)}
           onUse={async (s) => { try { const d = await api.createProject(s.path, s.title, s.lyrics.trim() || null, null, null); setMaking(false); onOpen(d); }
                                 catch (x) { setHint(errorText(x)); setMaking(false); } }} />}

@@ -1,4 +1,5 @@
 import { presetForAspect } from "./exportPresets";
+import { Sheet } from "./Sheet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorText, type BudgetStatus, type Concept, type EngineEvent, type Estimate, type Job, type LoadedProject } from "./api";
 import { useRouting } from "./Routing";
@@ -254,8 +255,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const spent = budget?.spent;
   const fit = gate && !gate.pricing ? budget?.fits[gate.provider] : null;
   return (
-    <div className="overlay" onClick={() => !busy && onClose()}>
-      <div className="sheet glass autopilot" role="dialog" aria-label="Autopilot" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={() => !busy && onClose()} label="Autopilot" className="autopilot">
         <div className="vs-head"><h2>Make my video</h2><span className="chip gold">Autopilot</span><div style={{ flex: 1 }} />
           {spent && <span className="dim num" title={`fal ≈ $${spent.fal_usd} · Kie ${spent.kie_credits} credits ≈ $${spent.kie_usd}`}>Spent ≈ ${spent.total_usd.toFixed(2)}</span>}
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
@@ -339,8 +339,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
           {running && !doneFile && <button className="btn ghost" onClick={() => setRunning(false)}>Pause</button>}
           <button className="btn ghost" onClick={onClose}>Close</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 
   function detail(id: StepId) {

@@ -763,3 +763,6 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 /* A long shot description stays inside the picture: it is cut with an ellipsis (the whole text is in the Shot tab) instead of running off the top and bottom */
 .viewer .board { justify-content: safe center; overflow: hidden; }
 .viewer .board .desc { display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; font-size: clamp(14px, 1.35vw, 19px); }
+
+/* The first-run tour sits above everything; while a dialog is open it must not cover it. */
+body:has(.overlay) .tour { visibility: hidden; }

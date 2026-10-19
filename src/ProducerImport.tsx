@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText } from "./api";
 import * as I from "./icons";
@@ -43,8 +44,7 @@ export function ProducerImport({ onClose, onOpen, initial }: { onClose: () => vo
     } catch (e) { setErr(errorText(e)); setBusy(""); }
   };
   return (
-    <div className="overlay" onClick={() => !busy && onClose()}>
-      <div className="sheet glass pi-sheet" role="dialog" aria-label="Import a production package" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={() => !busy && onClose()} label="Import a production package" className="pi-sheet">
         <div className="vs-head"><h2>Import a production package</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close" disabled={!!busy}><I.Close size={18} /></button></div>
         <p className="sub">From PULSEFRAME Producer (the ChatGPT plugin): a ZIP, a folder or a manifest. Characters, wardrobe, props and
@@ -84,7 +84,6 @@ export function ProducerImport({ onClose, onOpen, initial }: { onClose: () => vo
         </div>}
         {busy && !info && <div className="dim">{busy}</div>}
         {err && <div className="error-text">{err}</div>}
-      </div>
-    </div>
+      </Sheet>
   );
 }

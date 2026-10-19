@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Sheet } from "./Sheet";
 import { ModelChoice } from "./ModelChoice";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -626,8 +627,7 @@ function AssetsStage({ dir, register, onError, producer, onSkipToEnd }: { dir: s
       <p className="dim wiz-note">Drop images onto a card, or use its button. Assign references to particular scenes or shots in the Studio's Library once the song is mapped.</p>
 
       {draft && (
-        <div className="overlay" onClick={() => setDraft(null)}>
-          <div className="sheet glass" role="dialog" aria-label="Name the reference" onClick={(e) => e.stopPropagation()} style={{ width: "min(520px, calc(100vw - 32px))" }}>
+        <Sheet onDismiss={() => setDraft(null)} label="Name the reference" style={{ width: "min(520px, calc(100vw - 32px))" }}>
             <h2 style={{ fontSize: 20 }}>{draft.files.length} image{draft.files.length > 1 ? "s" : ""} · {CATS.find((c) => c.kind === draft.kind)!.title}</h2>
             <div className="wiz-draft-thumbs">{draft.files.map((f) => <img key={f} src={media(dir, f)} alt="" />)}</div>
             {draft.files.length > 1 && (
@@ -642,8 +642,7 @@ function AssetsStage({ dir, register, onError, producer, onSkipToEnd }: { dir: s
             {!draft.together && draft.files.length > 1 && <p className="dim">Each image becomes its own {draft.kind === "set" ? "environment" : draft.kind}, named after its file. Rename them any time.</p>}
             <div className="sheet-actions"><button className="btn ghost" onClick={() => setDraft(null)}>Cancel</button>
               <button className="btn primary" onClick={saveDraft}>Add</button></div>
-          </div>
-        </div>
+          </Sheet>
       )}
       {open_ && lib && <AssetManager dir={dir} kind={open_} items={items(open_)} thumbs={thumbs} onClose={() => setOpen(null)} onChanged={load} onAdd={() => pick(open_)} />}
     </div>
@@ -662,8 +661,7 @@ function AssetManager({ dir, kind, items, thumbs, onClose, onChanged, onAdd }: {
     setEdit((x) => { const n = { ...x }; delete n[it.id]; return n; }); onChanged();
   };
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass" role="dialog" aria-label={cat.title} onClick={(e) => e.stopPropagation()} style={{ width: "min(760px, calc(100vw - 32px))" }}>
+    <Sheet onDismiss={onClose} label={cat.title} style={{ width: "min(760px, calc(100vw - 32px))" }}>
         <div className="vs-head"><h2 style={{ fontSize: 22 }}>{cat.title}</h2><div style={{ flex: 1 }} />
           <button className="btn" onClick={onAdd}>+ {cat.add}</button><button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         {items.map((it) => {
@@ -688,8 +686,7 @@ function AssetManager({ dir, kind, items, thumbs, onClose, onChanged, onAdd }: {
           );
         })}
         {!items.length && <p className="dim">Nothing here yet.</p>}
-      </div>
-    </div>
+      </Sheet>
   );
 }
 
@@ -849,7 +846,8 @@ function ReviewStage({ dir, ob, onEdit, onStart, onProduce, produce, onError }: 
       <div className="wiz-review-head">
         <div className="wiz-review-eyebrow">Production review</div>
         <h1>{p.project.title}</h1>
-        <p className="dim">Everything PULSEFRAME will direct from. Change anything before you start; all of it can also be changed later in the Studio.</p>
+        <p className="dim">Everything PULSEFRAME will direct from. Change anything before you start; all of it can also be changed later in the Studio.
+          PULSEFRAME first listens to the song (free, on this computer); nothing is rendered or billed until you confirm a price.</p>
       </div>
       <div className="wiz-review-grid">
         <ReviewCard title="Music" required onEdit={() => onEdit("music")}>
@@ -901,9 +899,6 @@ function ReviewStage({ dir, ob, onEdit, onStart, onProduce, produce, onError }: 
                 <span className="wiz-path-ic">{o.icon}</span><span className="wiz-path-t"><b>{o.title}</b><small>{o.text}</small></span><I.ArrowRight size={16} /></button>; })}
           </div>;
         })()}
-        <p className="dim">{produce ? "The Producer plans your cast, outfits, props, places, movement and every shot, and you approve each step. "
-          : "All three open this same project. Create the production plans the whole cast, props, places and shots for you, step by step. Director Mode shows every model setting and reference. "}
-          PULSEFRAME first listens to the song (free, on this computer); nothing is rendered or billed until you confirm a price.</p>
       </div>
     </div>
   );
@@ -942,14 +937,17 @@ function RenderChoice({ dir }: { dir: string }) {
   const OPTS = [
     { id: "local", label: "Free on my computer", sub: "ComfyUI on your graphics card. No bills; slower, softer video." },
     { id: "cheapest", label: "Cheapest cloud", sub: "Lowest real price per shot (often cents)." },
-    { id: "balanced", label: "Balanced", sub: "Close to Premium quality at about a third of the price. Recommended." },
+    { id: "balanced", label: "Balanced", sub: "Close to Premium quality at about a third of the price." },
     { id: "premium", label: "Premium", sub: "The best models (Seedance 2). About 3× the price per shot." },
   ];
   return (
     <div className="wiz-card wiz-render-choice">
       <div className="wiz-label">How it renders</div>
-      <div className="wrc-grid">{OPTS.map((o) => (
-        <button key={o.id} className={`wrc ${mode === o.id ? "on" : ""}`} onClick={() => set(o.id)}><b>{o.label}</b><span>{o.sub}</span></button>))}</div>
+      <div className="wrc-grid" role="group" aria-label="How it renders">{OPTS.map((o) => (
+        <button key={o.id} className={`wrc ${mode === o.id ? "on" : ""}`} aria-pressed={mode === o.id} onClick={() => set(o.id)}>
+          <b>{o.label}{o.id === "balanced" && <i className="wrc-rec">Recommended</i>}</b><span>{o.sub}</span>
+          {mode === o.id && <em className="wrc-check"><I.Check size={13} /> Chosen</em>}</button>))}</div>
+      {!mode && <span className="dim">Nothing chosen yet. Balanced is the one to pick if you are not sure.</span>}
       {mode === "local" && <div className="wrc-note">
         {comfy === "looking" ? "Looking for ComfyUI…" : note || "PULSEFRAME will look for ComfyUI on this computer."}
         {comfy !== "looking" && comfy !== "ready" && <button className="link" onClick={find}> Look again</button>}</div>}

@@ -1,4 +1,5 @@
 import { UpdateRow } from "./Updates";
+import { Sheet } from "./Sheet";
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Diagnosis, errorText, type Brain, type KeyStatus, type ProviderStatus } from "./api";
@@ -36,8 +37,7 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
   const remove = async (id: string) => { await api.deleteKey(id); refresh(); };
 
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass" role="dialog" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Settings">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
           <div>
             <h2>Connections</h2>
@@ -72,8 +72,7 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
         <Diagnostics keys={status} />
         <LocalModelsPanel />
         <UpdateRow />
-      </div>
-    </div>
+      </Sheet>
   );
 }
 

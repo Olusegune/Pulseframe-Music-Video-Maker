@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type StyleBibleRead } from "./api";
 import * as I from "./icons";
 
@@ -33,8 +34,7 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
   const save = () => { setErr(""); api.stylebible(dir, "set_bible", draft).then((x) => { setR(x); setDraft(x.bible); setSaved(true); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   const scene = (n: number, style: string) => { setErr(""); api.stylebible(dir, "set_scene", { scene: n, style: style || null }).then((x) => { setR(x); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass sb-sheet" role="dialog" aria-label="Art style" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Art style" className="sb-sheet">
         <div className="rv-head">
           <div><h2>Art style</h2><p className="sub">The look of the whole video, and the rules that keep it the same in every shot.</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
@@ -66,7 +66,6 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
           <button className="btn" onClick={save} disabled={!dirty}>Save the rules</button>
           <button className="btn primary" onClick={onClose}>Close</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

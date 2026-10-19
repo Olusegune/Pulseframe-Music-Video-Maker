@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText } from "./api";
 import * as I from "./icons";
 import { ask } from "./ask";
@@ -19,8 +20,7 @@ export function BackupsSheet({ dir, onClose, onRestored }: { dir: string; onClos
     try { await api.backups(dir, "restore", b.name); onRestored(); } catch (e) { setErr(errorText(e)); setBusy(""); }
   };
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass" role="dialog" aria-label="Restore from backup" onClick={(e) => e.stopPropagation()} style={{ width: "min(560px, calc(100vw - 48px))" }}>
+    <Sheet onDismiss={onClose} label="Restore from backup" style={{ width: "min(560px, calc(100vw - 48px))" }}>
         <div className="vs-head"><h2>Restore from backup</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         <p className="sub">PULSEFRAME keeps the last 20 versions of this project's decisions: when you open it, every 10 minutes if something changed,
@@ -35,7 +35,6 @@ export function BackupsSheet({ dir, onClose, onRestored }: { dir: string; onClos
             </li>))}
         </ul>
         {err && <div className="error-text" role="alert">{err}</div>}
-      </div>
-    </div>
+      </Sheet>
   );
 }

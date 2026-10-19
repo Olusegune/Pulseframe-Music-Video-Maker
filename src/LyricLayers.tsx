@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type LayerStyle, type Overlay } from "./api";
 import * as I from "./icons";
 
@@ -40,8 +41,7 @@ export function LyricLayersSheet({ dir, moves, selected, styles, hasGroup, onClo
   };
 
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass lyric-layers" role="dialog" aria-label="Lyrics as layers" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Lyrics as layers" className="lyric-layers">
         <div className="vs-head"><h2>Lyrics as layers</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         <p className="sub">One text layer for every timed lyric line, each on screen for its line. Free: drawn when you export. They are ordinary layers afterwards, so you can restyle, move or delete any of them.</p>
@@ -67,7 +67,6 @@ export function LyricLayersSheet({ dir, moves, selected, styles, hasGroup, onClo
           <div style={{ flex: 1 }} />
           <button className="btn ghost" onClick={onClose}>Close</button>
           <button className="btn primary" disabled={!!busy} onClick={make}>{busy === "make" ? "Making…" : hasGroup ? "Make them again" : "Make the layers"}</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

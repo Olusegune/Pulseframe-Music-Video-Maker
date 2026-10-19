@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type CastBoard } from "./api";
 
 /** One cell of the grid: the clothes named for this person in this scene, and whether they drift within the scene or change from the last one. */
@@ -20,8 +21,7 @@ export function CastBoardSheet({ dir, onClose, onSelectShot }: { dir: string; on
   const [error, setError] = useState("");
   useEffect(() => { api.castBoard(dir).then(setB).catch((e) => setError(errorText(e))); }, [dir]);
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass wide" role="dialog" aria-label="Cast board" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Cast board" className="wide">
         <h2>Cast board</h2>
         <p className="sub">Who wears what, scene by scene, read from the shots' wardrobe notes. <b>Drifts</b> means two shots of one scene dress the same person very differently; <b>changes</b> means different from the last scene they were in (fine if it is a costume change). It reads words only, so it can miss what the words do not say.</p>
         {!b && !error && <p className="dim">Reading the wardrobe notes…</p>}
@@ -35,7 +35,6 @@ export function CastBoardSheet({ dir, onClose, onSelectShot }: { dir: string; on
           </table></div>)}
         {error && <div className="error-text">{error}</div>}
         <div className="sheet-actions"><button className="btn" onClick={onClose}>Close</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

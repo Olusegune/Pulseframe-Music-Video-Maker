@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type VoiceGroups, type VoiceLine, type VoiceList } from "./api";
 import * as I from "./icons";
 
@@ -74,8 +75,7 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
   const dirty = Object.keys(edits).length > 0;
 
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass vo-sheet" role="dialog" aria-label="Voices" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Voices" className="vo-sheet">
         <div className="rv-head">
           <div><h2>Voices</h2><p className="sub" role="status">{data ? voiceSummary(data.lines) : "Loading…"}</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
@@ -119,7 +119,6 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
           <button className="btn primary" disabled={!dirty || !!busy} onClick={save}>{busy === "save" ? "Saving…" : dirty ? "Save" : "Saved"}</button>
           <button className="btn" onClick={onClose}>Close</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

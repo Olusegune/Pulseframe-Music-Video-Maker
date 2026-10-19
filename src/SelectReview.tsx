@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, fmtTime, type BoardShot, type Estimate, type Job, type Section } from "./api";
 import * as I from "./icons";
 import { FramesPanel } from "./Frames";
@@ -127,8 +128,7 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued,
   const chosenN = ids.filter((id) => opts[id]?.chosen).length;
 
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass sr-sheet" role="dialog" aria-label="Select and review" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Select and review" className="sr-sheet">
         <div className="vs-head">
           <h2>Select &amp; review</h2>
           <ol className="sr-steps" aria-label="Steps">
@@ -266,7 +266,6 @@ Cost: ${money(est, r?.provider)}${r?.provider === "comfyui" ? " (runs on your co
         </>}
         {!route?.[kind]?.provider && route && <p className="error-text">{route[kind].reason ?? "No renderer is set up."}</p>}
         {err && <div className="error-text" role="alert">{err}</div>}
-      </div>
-    </div>
+      </Sheet>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Choreography, type DanceCheck, type EngineEvent, type LoadedProject } from "./api";
 import * as I from "./icons";
@@ -75,8 +76,7 @@ export function ChoreoSheet({ project, onClose, onChanged }: { project: LoadedPr
   const dancingShots = p ? Object.entries(p.shots) : [];
 
   return (
-    <div className="overlay" onClick={() => !busy && onClose()}>
-      <div className="sheet glass choreo-sheet" role="dialog" aria-label="Choreography" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={() => !busy && onClose()} label="Choreography" className="choreo-sheet">
         <div className="vs-head"><h2>Choreography</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close" disabled={!!busy}><I.Close size={18} /></button></div>
         <p className="sub">For characters who dance. The Choreography Engine designs movement from the song's tempo, sections and energy,
@@ -136,8 +136,7 @@ export function ChoreoSheet({ project, onClose, onChanged }: { project: LoadedPr
           <p className="dim" style={{ fontSize: 12 }}>New keyframes and renders of these shots use this movement. Existing takes don't change until you re-render them.
             Video models follow it as direction: style, energy and key moves, not every step exactly.</p>
         </div>}
-      </div>
-    </div>
+      </Sheet>
   );
 }
 

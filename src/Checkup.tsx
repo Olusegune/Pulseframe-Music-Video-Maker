@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type CheckItem, type Checkup, type PrepareResult } from "./api";
 import * as I from "./icons";
 
@@ -31,8 +32,7 @@ export function CheckupSheet({ dir, onClose, onOpen, onShot, prepareFirst = fals
   useEffect(() => { if (prepareFirst) prepare(); else run(); }, [run, prepare, prepareFirst]);
   const failed = (res?.ran ?? []).filter((r) => !r.ok);
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass ck-sheet" role="dialog" aria-label="Check my video" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Check my video" className="ck-sheet">
         <div className="rv-head">
           <div><h2>Check my video</h2><p className="sub" role="status">{busy ? "Looking at everything…" : res ? checkSummary(res) : ""}</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
@@ -61,7 +61,6 @@ export function CheckupSheet({ dir, onClose, onOpen, onShot, prepareFirst = fals
           <button className="btn" disabled={busy} onClick={run}>{busy ? "Checking…" : "Check again"}</button>
           <button className="btn primary" onClick={onClose}>Close</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

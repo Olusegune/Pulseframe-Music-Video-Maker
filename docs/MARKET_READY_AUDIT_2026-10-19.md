@@ -80,7 +80,7 @@ Every screen except Home is now loaded when it is first opened (`React.lazy` in 
 | | Before | After |
 |---|---|---|
 | JavaScript needed at startup | one 1,254 KB chunk (381 KB gzip) | about 300 KB (entry 44 KB + shared 212 KB + small chunks) |
-| CSS needed at startup | 242 KB | 178 KB (Studio, Wizard and Board styles load with their screens) |
+| CSS needed at startup | 242 KB | 243 KB (all of it, see the correction below) |
 | Dev-server requests on first load | about 170 | 49 |
 | Studio | in the first chunk | its own 450 KB chunk (126 KB gzip), loaded on opening a project |
 | Guide | in the first chunk | its own 174 KB chunk (64 KB gzip), loaded on F1 / Documentation |
@@ -118,3 +118,15 @@ Method: the app in the browser preview with mock data at 1440x900, clicking thro
 11. **Smaller:** `.wiz-back:focus-visible { outline: none }` (check it has another visible style); inline styles (317) and `!important`-style overrides across 11 CSS files should move to tokens; the Wizard review "Edit" links are underlined text rather than buttons.
 
 Not reviewed: Show view, Produce (Create from song), Analysis, the many Studio sheets (most are covered by `audit:ui` for overflow and unnamed controls), real-device scaling above 100%.
+
+Correction to the startup table: the first lazy-loading pass let `wizard.css` and four other shared stylesheets load only with the screen that imported them. `wizard.css` also styles the Studio's top bar, so the Studio's queue chip lost its `nowrap` (this was the "squeezed chip" seen in the Director Mode review: a regression from the lazy loading, not an original bug). The five stylesheets are now imported in `App.tsx`, ahead of `styles.css`, in the order the app always had; the JavaScript split is unchanged.
+
+## Fixes done from the review list (2026-10-19)
+
+1. **One dialog component.** `src/Sheet.tsx`: `aria-modal`, a label, Escape and backdrop click dismiss only the topmost dialog, Tab stays inside, focus goes to the dialog on opening and returns to the control that opened it, a form variant, and a `dismiss` that can be withheld while something is busy. 57 sheets across 38 files moved onto it (the Export, Settings, Help, Render and every Studio sheet), and `ask()` questions join the same stack so Escape answers the question and not the sheet under it. A test fails if a screen builds its own `sheet glass` panel again. Verified in the browser: 20 Tabs stayed inside Export, Escape closed it and focus went back to the Export button. Left as they were on purpose: the command palette and Director command (own arrow-key handling), the intro tour, picture lightboxes.
+2. **Tour hint over dialogs:** hidden while any dialog is open (`polish.css`).
+3. **Queue chip squeezed in Director Mode:** fixed by the stylesheet correction above (167 x 32 px now).
+4. **Wizard review:** the three ways to start are pinned at the bottom in a row, visible without scrolling (top edge at 679 px on a 900 px window); the explanation moved into the header.
+5. **Render-mode cards:** pressed state for assistive tech, a "Chosen" marker, a "Recommended" badge on Balanced, and a line when nothing is chosen yet.
+
+Cosmetic follow-up: the bodies of the migrated sheets are indented two spaces deeper than needed.

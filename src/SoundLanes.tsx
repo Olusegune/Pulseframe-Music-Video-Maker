@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, fmtTime, type SoundLanes } from "./api";
 
 const W = 1000;
@@ -40,8 +41,7 @@ export function SoundLanesSheet({ dir, time, onSeek, onClose }: { dir: string; t
   const [error, setError] = useState("");
   useEffect(() => { api.soundLanes(dir).then(setData).catch((e) => setError(errorText(e))); }, [dir]);
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass wide" role="dialog" aria-label="Sound lanes" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Sound lanes" className="wide">
         <h2>Sound and words</h2>
         <p className="sub">The song with its beats and sections, the words, which shots bring their own sound, and your text and picture layers, on one clock. Click to go to a moment.</p>
         {!data && !error && <p className="dim">Reading the project…</p>}
@@ -51,7 +51,6 @@ export function SoundLanesSheet({ dir, time, onSeek, onClose }: { dir: string; t
             <span className="sl-key"> Shot sound: <i className="on" /> has its own sound <i className="off" /> none <i className="unk" /> not measured (open a shot's Sound to measure it)</span></p></>}
         {error && <div className="error-text">{error}</div>}
         <div className="sheet-actions"><button className="btn" onClick={onClose}>Close</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

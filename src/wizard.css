@@ -702,3 +702,13 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .fit-great { color: #5fd49a; } .fit-slow { color: #e8b45c; } .fit-too_big { color: #ff8f85; }
 .comfy-health { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12.5px; }
 .comfy-health ul { margin: 4px 0 0 18px; padding: 0; }
+
+/* The three ways to start stay in view at the bottom of the review, whatever the window height (they used to sit under nine cards, out of sight on a 900 px window). */
+.wiz-review-actions { position: sticky; bottom: 0; z-index: 4; max-width: none; margin: 18px 0 0; padding: 16px 0 10px; background: linear-gradient(to top, var(--obsidian, #090b0f) 70%, transparent); }
+.wiz-review-actions .wiz-paths { flex-direction: row; width: 100%; }
+.wiz-review-actions .wiz-path { flex: 1 1 0; min-width: 0; align-items: start; }
+.wiz-review-actions .wiz-path-t small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 900px) { .wiz-review-actions .wiz-paths { flex-direction: column; } }
+.wrc b { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wrc-rec { font: 600 10.5px var(--font); font-style: normal; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; color: var(--gold); background: rgba(240, 180, 60, 0.12); border: 1px solid rgba(240, 180, 60, 0.35); }
+.wrc-check { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font: 600 12px var(--font); font-style: normal; color: var(--signal); }

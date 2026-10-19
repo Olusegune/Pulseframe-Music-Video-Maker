@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Sheet } from "./Sheet";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type DanceMove, type DancePlanResult, type DanceRef, type DanceTradition } from "./api";
 import * as I from "./icons";
@@ -66,8 +67,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass ds-sheet" role="dialog" aria-label="Dance Studio" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Dance Studio" className="ds-sheet">
         <div className="rv-head">
           <div><h2>Dance Studio</h2><p className="sub">{found ? `${found.moves.length} moves shown` : "Loading the Move Library…"} · pick where the dance comes from, then design it for your song.</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
@@ -157,7 +157,6 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
           {!adding && <button className="btn" onClick={() => setAdding(true)}>Add a move</button>}
           <button className="btn primary" onClick={onClose}>Close</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

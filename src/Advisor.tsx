@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type AdvisorRead } from "./api";
 import * as I from "./icons";
 
@@ -24,8 +25,7 @@ export function AdvisorSheet({ dir, onClose, onChanged }: { dir: string; onClose
   useEffect(() => { api.advisor(dir, "advise").then((x) => setA(x as AdvisorRead)).catch((e) => setErr(errorText(e))); }, [dir]);
   const apply = (plan: string) => { setErr(""); api.advisor(dir, "apply", { plan }).then(() => { setNote(`The ${plan} plan's models are now this project's picture and video models.`); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass ad-sheet" role="dialog" aria-label="Model plans" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Model plans" className="ad-sheet">
         <div className="rv-head">
           <div><h2>Model plans</h2><p className="sub">The right model for each shot, three ways. Nothing is rendered or spent here.</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
@@ -55,7 +55,6 @@ export function AdvisorSheet({ dir, onClose, onChanged }: { dir: string; onClose
           <p className="dim ad-line">Generated {a.generated_at}. Prices: {Object.entries(a.basis).map(([k, v]) => `${k} = ${v}`).join("; ")}. Remakes are an assumption ({Object.entries(a.retry_rate).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(", ")}).</p>
         </>}
         <div className="rv-foot"><div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>Close</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

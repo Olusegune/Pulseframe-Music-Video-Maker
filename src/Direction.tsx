@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type SceneReading } from "./api";
 import * as I from "./icons";
 
@@ -28,8 +29,7 @@ export function DirectionSheet({ dir, onClose, onChanged }: { dir: string; onClo
   const set = (scene: number, mode: string | null) => { setErr(""); api.direction(dir, "set", { scene, mode }).then((x) => { setR(x); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   const apply = () => { setErr(""); setNote(""); api.direction<{ applied: Record<string, string>; kept: number[] }>(dir, "apply").then((x) => { setNote(`The acting of ${Object.keys(x.applied).length} scenes now follows their mode.${x.kept.length ? ` ${x.kept.length} scenes keep the acting you chose.` : ""}`); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass dr-sheet" role="dialog" aria-label="Scene direction" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Scene direction" className="dr-sheet">
         <div className="rv-head">
           <div><h2>Scene direction</h2><p className="sub">How each scene is played, read from your screenplay, lyrics and music. Your choice always wins.</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
@@ -56,7 +56,6 @@ export function DirectionSheet({ dir, onClose, onChanged }: { dir: string; onClo
           <button className="btn" onClick={apply} title="Use each scene's mode as its acting profile in every prompt (scenes where you chose an acting profile are left alone)">Use these in the acting</button>
           <button className="btn primary" onClick={onClose}>Close</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

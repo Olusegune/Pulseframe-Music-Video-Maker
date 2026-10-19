@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type SongMade, type SongPlan, type SongPreset } from "./api";
 import * as I from "./icons";
 import { ask } from "./ask";
@@ -54,8 +55,7 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
   };
 
   return (
-    <div className="overlay" onClick={() => !busy && onClose()}>
-      <div className="sheet glass" role="dialog" aria-label="Make a song" onClick={(e) => e.stopPropagation()} style={{ width: "min(640px, calc(100vw - 48px))", maxHeight: "86vh", overflow: "auto" }}>
+    <Sheet onDismiss={() => !busy && onClose()} label="Make a song" style={{ width: "min(640px, calc(100vw - 48px))", maxHeight: "86vh", overflow: "auto" }}>
         <div className="vs-head"><h2>Make a song with ElevenLabs Music</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" disabled={!!busy} onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         <p className="sub">Optional: PULSEFRAME works from any song you bring. This composes one on your ElevenLabs plan, from your lyrics or a description. Listen first; nothing
@@ -109,7 +109,6 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
           <button className="btn" disabled={!!busy || (mode === "lyrics" ? !lyrics.trim() : !prompt.trim() && !style.trim())} onClick={make}>{made ? "Make another" : "Make the song…"}</button>
           {made && <button className="btn primary" disabled={!!busy} onClick={() => onUse({ path: made.path, title: title.trim() || "My song", lyrics: made.lyrics })}>Use this song</button>}
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

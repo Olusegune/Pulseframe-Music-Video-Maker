@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type AgentConnect, type AgentProposal } from "./api";
 import { MODE_LABEL, type FitMode } from "./takeWindowMath";
 
@@ -74,8 +75,7 @@ export function AgentSheet({ dir, onClose, onChanged }: { dir: string; onClose: 
   const pending = (list ?? []).filter((p) => p.status === "pending");
   const past = (list ?? []).filter((p) => p.status !== "pending").slice(-5).reverse();
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass" role="dialog" aria-label="Agent suggestions" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Agent suggestions">
         <h2>Agent suggestions</h2>
         <p className="sub">An AI agent working on this project can only suggest. Nothing changes until you apply it, and applying is one step you can undo.</p>
         {list && !pending.length && <p className="dim">Nothing is waiting for you.</p>}
@@ -92,7 +92,6 @@ export function AgentSheet({ dir, onClose, onChanged }: { dir: string; onClose: 
           {past.map((p) => <div key={p.id} className="dim">{proposalText(p)}: {p.status === "stale" ? "not applied, the shot had changed" : p.status}</div>)}</details>}
         {error && <div className="error-text">{error}</div>}
         <div className="sheet-actions"><button className="btn" onClick={onClose}>Close</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

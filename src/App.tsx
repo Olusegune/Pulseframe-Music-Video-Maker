@@ -15,6 +15,13 @@ const ShowView = lazy(() => import("./ShowView").then((m) => ({ default: m.ShowV
 const BackupsSheet = lazy(() => import("./Backups").then((m) => ({ default: m.BackupsSheet })));
 const ProducerImport = lazy(() => import("./ProducerImport").then((m) => ({ default: m.ProducerImport })));
 const Produce = lazy(() => import("./Produce").then((m) => ({ default: m.Produce })));
+// The screens' own stylesheets are loaded here, ahead of styles.css, in the order the app always had: wizard.css also styles the Studio's top bar and the others are shared
+// between screens, so they must not wait for the screen that happens to import them.
+import "./wizard.css";
+import "./acting.css";
+import "./lanes.css";
+import "./sound.css";
+import "./palette.css";
 import "./styles.css";
 import "./motion.css";
 

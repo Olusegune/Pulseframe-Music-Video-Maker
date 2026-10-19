@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type Estimate } from "./api";
 import { DirectorChanges } from "./DirectorChanges";
 import { IntroCardSheet } from "./IntroCard";
@@ -108,8 +109,8 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
   const items = (l?.items ?? []).filter((i) => (show === "all" || ["open", "failed"].includes(i.status)) && (sev === "all" || i.severity === sev));
   const cost = (e: Estimate | null, i_kind: string) => i_kind === "lipsync" ? "priced by the second of video (about $0.13 per second on fal)" : !e ? "Price unknown" : e.usd != null ? `≈ $${e.usd.toFixed(2)}` : e.kie_credits_est ? `≈ ${e.kie_credits_est} Kie credits` : `price not published (the budget counts it as $${i_kind === "image" ? "0.25" : "1.00"})`;
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass sup-sheet" role="dialog" aria-label="Production Supervisor" onClick={(e) => e.stopPropagation()}>
+    <>
+      <Sheet onDismiss={onClose} label="Production Supervisor" className="sup-sheet">
         <div className="vs-head"><h2>Production Supervisor</h2><div style={{ flex: 1 }} />
           <button className="btn ghost small" onClick={load}>Refresh</button>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
@@ -176,8 +177,8 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
                             onClick={() => a === "fix" || a === "regenerate" ? price(i, a) : a === "card" ? setCard(true) : decide(i, a)}>{ACTION_LABEL[a]}</button>))}
                 </div>)}
             </div>))}</div>}
-      </div>
+      </Sheet>
       {card && <IntroCardSheet dir={dir} onClose={() => setCard(false)} onChanged={() => { onChanged(); load(); }} />}
-    </div>
+    </>
   );
 }

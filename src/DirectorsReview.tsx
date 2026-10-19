@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type DirectorsReview, type ReviewFinding } from "./api";
 
 /** The kinds of finding, in the words a filmmaker would use. */
@@ -25,8 +26,7 @@ export function DirectorsReviewSheet({ dir, onClose, onSelectShot, onOpenSuggest
   };
   const withFix = (rev?.findings ?? []).filter((f) => f.proposal && !filed.has(f.id));
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass wide" role="dialog" aria-label="Director's review" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Director's review" className="wide">
         <h2>Director's review</h2>
         <p className="sub">A look at the whole cut as a viewer would see it: the beat, the music's changes, the pace of the high point, shots asked to do too much, footage left out. Free and offline. Fixes become suggestions you accept one by one.</p>
         {!rev && !error && <p className="dim">Looking at your cut…</p>}
@@ -46,7 +46,6 @@ export function DirectorsReviewSheet({ dir, onClose, onSelectShot, onOpenSuggest
           </div>))}
         {error && <div className="error-text">{error}</div>}
         <div className="sheet-actions"><button className="btn" onClick={onClose}>Close</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

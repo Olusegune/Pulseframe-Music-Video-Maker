@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, fmtTime, type VersionDiff, type VersionInfo } from "./api";
 
 const when = (t: number) => new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -57,8 +58,7 @@ export function VersionsSheet({ dir, playhead, onClose, onChanged }: { dir: stri
   });
   const shown = (list ?? []);
   return (
-    <div className="overlay" onClick={busy ? undefined : onClose}>
-      <div className="sheet glass wide" role="dialog" aria-label="Versions" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={busy ? undefined : onClose} label="Versions" className="wide">
         <h2>Versions</h2>
         <p className="sub">Keep the cut you have, try something else, and compare the two. A version holds your choices only; no take or picture is ever copied, changed or removed.</p>
         <div className="vs-save">
@@ -94,7 +94,6 @@ export function VersionsSheet({ dir, playhead, onClose, onChanged }: { dir: stri
         {note && <p className="status-ok">{note}</p>}
         {error && <div className="error-text">{error}</div>}
         <div className="sheet-actions"><button className="btn" disabled={!!busy} onClick={onClose}>Close</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type IntegrityCoverage, type IntegrityTable } from "./api";
 import { ask } from "./ask";
 import * as I from "./icons";
@@ -49,8 +50,7 @@ export function IntegritySheet({ dir, onClose, onChanged, onShot }: { dir: strin
   const flagged = new Map((c?.shots ?? []).map((s) => [s.shot, s]));
   const rows = (t?.shots ?? []).filter((r) => all || r.issues.length > 0);
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass ig-sheet" role="dialog" aria-label="Shot integrity" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Shot integrity" className="ig-sheet">
         <div className="rv-head">
           <div><h2>Shot integrity</h2><p className="sub" role="status">{t && c ? integritySummary(t, c) : "Looking at every shot…"}</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
@@ -82,7 +82,6 @@ export function IntegritySheet({ dir, onClose, onChanged, onShot }: { dir: strin
           {t && rows.length === 0 && <p className="dim">Nothing to look at.</p>}
         </div>
         <div className="rv-foot"><span className="dim">Every repair is one undoable step and never changes a take.</span><div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>Close</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

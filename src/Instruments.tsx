@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type InstrumentsRead } from "./api";
 import * as I from "./icons";
 
@@ -25,8 +26,7 @@ export function InstrumentsSheet({ dir, onClose, onChanged }: { dir: string; onC
   const save = (list: InstrumentsRead["declared"]) => run(api.instruments(dir, "set", { instruments: list }));
   const num = (s: string) => (s.trim() === "" ? null : Number(s));
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass in-sheet" role="dialog" aria-label="Instruments" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="Instruments" className="in-sheet">
         <div className="rv-head">
           <div><h2>Instruments</h2><p className="sub">So the picture follows the music: where the piano plays, a shot can show the piano being played.</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
@@ -60,7 +60,6 @@ export function InstrumentsSheet({ dir, onClose, onChanged }: { dir: string; onC
         <div className="rv-foot"><div style={{ flex: 1 }} />
           {r && r.shots.some((s) => !s.applied) && <button className="btn" onClick={() => run(api.instruments(dir, "apply", {}))}>Add to all recommended shots</button>}
           <button className="btn primary" onClick={onClose}>Close</button></div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

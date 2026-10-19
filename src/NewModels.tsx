@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { api, errorText, type Discovery, type FoundModel } from "./api";
 import * as I from "./icons";
 
@@ -33,8 +34,7 @@ export function NewModelsSheet({ dir, onClose, onChanged }: { dir: string; onClo
       .catch((e) => setErr(errorText(e)));
   };
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="sheet glass nm-sheet" role="dialog" aria-label="New and cheap models" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={onClose} label="New and cheap models" className="nm-sheet">
         <div className="rv-head">
           <div><h2>New and cheap models</h2><p className="sub" role="status">{busy ? "Looking…" : d ? discoverySummary(d) : ""}</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
@@ -69,7 +69,6 @@ export function NewModelsSheet({ dir, onClose, onChanged }: { dir: string; onClo
           <button className="btn" disabled={!!busy} onClick={() => look(true)}>{busy === "refresh" ? "Looking…" : "Look for new models"}</button>
           <button className="btn primary" onClick={onClose}>Close</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

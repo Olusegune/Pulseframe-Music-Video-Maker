@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Sheet } from "./Sheet";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, fmtTime, type EditorPackage, type ExportResult, type GuardCheck, type GuardFinding, type ValidationReport } from "./api";
 import { EXPORT_PRESETS, parseSize, presetForAspect } from "./exportPresets";
@@ -64,8 +65,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
   const blocked = (check?.findings ?? []).filter((f) => f.level === "error");
   const summary = check?.summary;
   return (
-    <div className="overlay" onClick={progress ? undefined : onClose}>
-      <div className="sheet glass" role="dialog" aria-label="Export" onClick={(e) => e.stopPropagation()}>
+    <Sheet onDismiss={progress ? undefined : onClose} label="Export">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
           <div>
             <h2>Export</h2>
@@ -157,8 +157,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, onClose }: {
           {result && <button className="btn" onClick={() => revealItemInDir(result.path)}>Show in folder</button>}
           <button className="btn primary" onClick={run} disabled={!!progress || (preset === CUSTOM && !size) || (blocked.length > 0 && !goAnyway)}>{progress ? "Exporting…" : result ? "Export again" : "Export video"}</button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }
 
