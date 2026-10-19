@@ -109,7 +109,7 @@ Leave PULSEFRAME while renders run: when they settle you hear two soft notes, th
 
 ## 1. Connect your accounts (once)
 
-Open **Settings** (the gear icon, or **File → Settings…**, `Ctrl+,`) and paste the keys you have. Keys are stored by Windows' secure credential store, never inside your projects.
+Open **Settings** (the gear icon, or **File → Settings…**, `Ctrl+,`). It has four tabs: **Accounts** (your keys), **AI brain**, **This computer** (ComfyUI, models on this computer, interface size) and **Updates**. On **Accounts**, paste the keys you have. Most people need two: one to make pictures and video (Kie.ai is the usual first choice) and one for the AI that plans the film (OpenRouter costs little, OpenAI costs the most); one Google Gemini key can do both, and with ComfyUI and a free AI on your computer you need none. Keys are stored by your computer's secure credential store, never inside your projects.
 
 | Key | What it's for | Needed? |
 |---|---|---|
@@ -157,7 +157,7 @@ Good to know:
 - **Dance sheets** (eight numbered poses with motion arrows) are made for each dancer and, once approved, join the project's choreography as direction for the video model.
 - *Make missing pictures* in the Library still works and shows the same pictures.
 - **Plan it all for me.** On the first step this button designs the cast and world and plans every shot in one go. You still review the cast and approve each section of shots.
-- **Free pictures on ComfyUI.** In the Pictures step choose **ComfyUI · free** (it needs an image workflow, Settings → ComfyUI). Nothing is billed and the spend limit doesn't apply; the pictures are made one after another on your computer, so you can start them and leave PULSEFRAME and ComfyUI running overnight.
+- **Free pictures on ComfyUI.** In the Pictures step choose **ComfyUI · free** (it needs an image workflow, Settings → This computer → ComfyUI). Nothing is billed and the spend limit doesn't apply; the pictures are made one after another on your computer, so you can start them and leave PULSEFRAME and ComfyUI running overnight.
 - **Change one card.** In Cast & world, open **Edit** on a person, place or prop and use **Ask the Producer to change…**: only that card changes; every other card stays exactly as it was.
 - **Export.** **Export** (top right, once built) saves the production with all its pictures as a `.pfproducer` file. Open it later, or on another computer, with *Import production package* on Home.
 - **Come back any time.** Reopening the project returns you to the step you were on; pictures you approved stay approved.
@@ -317,7 +317,7 @@ Notes that aren't actions (“make the chorus warmer”) re-direct the shots as 
 
 ### ComfyUI: render on your own GPU
 
-Settings → **ComfyUI**: start ComfyUI, enter its address (usually `http://127.0.0.1:8188`) and click **Connect**. Add workflows exported with
+Settings → **This computer → ComfyUI**: start ComfyUI, enter its address (usually `http://127.0.0.1:8188`) and click **Connect**. Add workflows exported with
 **Export (API)**. Put `{{prompt}}`, `{{image}}`, `{{seed}}`, `{{width}}`, `{{height}}` or `{{frames}}` in any field PULSEFRAME should fill; without
 them the prompt goes to the positive text node and the start frame to the first Load Image node. Then pick **ComfyUI** in Director Mode, or say
 “render this shot locally”. No provider is charged.
@@ -507,7 +507,7 @@ The **route chip** at the top of the Studio shows how this project renders. Clic
 If you have an NVIDIA graphics card, PULSEFRAME can render on **ComfyUI** for free, without you ever touching its node graphs.
 
 1. Install ComfyUI (ComfyUI Desktop or Stability Matrix both work) and start it.
-2. **Settings → ComfyUI → Find ComfyUI.** PULSEFRAME finds a running server or an installed copy it can start.
+2. **Settings → This computer → ComfyUI → Find ComfyUI.** PULSEFRAME finds a running server or an installed copy it can start.
 3. If models are missing it lists exactly which files, their size, and offers **Download** (resumable, checks disk space first).
 4. Ready-made workflows appear: **keyframes** (SDXL, about 20 s each on a mid-range card) and **video** (Wan 2.2 5B, several minutes per 5-second clip).
 
@@ -575,7 +575,7 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 - **"Not sent (nothing was charged)"**: the request was refused before it reached the provider. The message says why (e.g. the model's duration or prompt limit).
 - **A render looks stuck after closing the app**: reopen the project; PULSEFRAME rechecks jobs that were in progress, and the Supervisor offers **Recheck**.
 - **ComfyUI not found**: make sure it is running, then press **Find ComfyUI** again. ComfyUI Desktop usually uses port 8000 or 8188.
-- **The interface is too large or small**: **Settings → Interface size**.
+- **The interface is too large or small**: **Settings → This computer → Interface size**.
 - **Subtitles or chapters are missing from the film**: the separate `.srt` and `chapters.txt` files are written next to it; a player may need you to turn the subtitle track on. Numbers only get subtitles if they have lyrics (add them when you add the song, or in the script).
 - **"The show can't be exported yet"**: the message lists every item that is missing its song or its voiced dialogue. Fix those and export again (section 23).
 - **"No SONG or SCENE found"** when importing a script: start each number with `SONG: Title` and each scene with `SCENE: Title` on its own line (section 23).
@@ -945,7 +945,7 @@ Tools (upscalers, background removal, segment maps) are no longer in the keyfram
 
 ![OpenRouter as the AI brain, with prices](img/openrouter.png)
 
-**OpenRouter as the AI brain.** Settings → Connections: paste your OpenRouter key. Under **AI brain** choose OpenRouter, press **Find models and prices** (the list is public), search it, and pick one for planning and one that sees images for take review. Each is shown with its price per million tokens, and the sheet works out what a whole plan costs on it (a cheap model: a few cents). Models that may not return clean JSON are marked; **Test** tells you before you spend anything real. AI steps that show a price (acting beats, arcs) use the real price of the model you chose. The key lives in your system's keychain, never in a project or a settings file.
+**OpenRouter as the AI brain.** Settings → Accounts: paste your OpenRouter key. On the **AI brain** tab choose OpenRouter, press **Find models and prices** (the list is public), search it, and pick one for planning and one that sees images for take review. Each is shown with its price per million tokens, and the sheet works out what a whole plan costs on it (a cheap model: a few cents). Models that may not return clean JSON are marked; **Test** tells you before you spend anything real. AI steps that show a price (acting beats, arcs) use the real price of the model you chose. The key lives in your system's keychain, never in a project or a settings file.
 
 **Review → Fix.** A take the reviewer flags is often the lip-synced version of a video, and "Fix" tried to render it again with the lip-sync model, which cannot draw a shot: it was queued, failed, and looked like nothing had happened. Now Fix re-renders the video under the flagged take with the reviewer's corrections, on the model that drew it (or on one you choose under **Fix with**, now led by the Kie.ai models), and the sheet says how many were queued. The engine also refuses to send a shot to a lip-sync model, in plain words.
 
@@ -955,7 +955,7 @@ Tools (upscalers, background removal, segment maps) are no longer in the keyfram
 
 ![Models on this computer: hardware, fit marks, tests](img/localai.png)
 
-**Local AI that tells you what will work.** Settings → **Models on this computer** begins with a line about your computer (graphics card and its memory, system memory, free disk). Every model in the lists carries a mark: **Runs fast** (fits in the card's memory), **Runs slowly** (it will work, but part of it spills to the processor) or **Too big**. The *Recommended for this computer* list is sorted for you and Download is switched off for models that cannot fit. Before a download starts PULSEFRAME checks the disk.
+**Local AI that tells you what will work.** Settings → **This computer** (Models on this computer) begins with a line about your computer (graphics card and its memory, system memory, free disk). Every model in the lists carries a mark: **Runs fast** (fits in the card's memory), **Runs slowly** (it will work, but part of it spills to the processor) or **Too big**. The *Recommended for this computer* list is sorted for you and Download is switched off for models that cannot fit. Before a download starts PULSEFRAME checks the disk.
 
 Press **Test the planning model** or **Test the vision model** to prove a model works before you rely on it; the vision test shows it a small red-and-blue picture and checks that it names the colours. Nothing is charged. If an Ollama model is sitting in memory, **Free memory** releases it, so ComfyUI has room to render.
 
@@ -995,7 +995,7 @@ For a shot where one thing becomes another (young Sege turning into old Sege), e
 
 ![One-click ComfyUI](img/comfyinstall.png)
 
-**Install ComfyUI with one button (Windows).** Settings → ComfyUI → **Install it for me** (it also appears after *Find ComfyUI* finds nothing). It tells you first: the official portable build of ComfyUI for your graphics card, from ComfyUI's own GitHub releases; about 2 GB to download and about 13 GB of room; the folder it goes in; and that deleting the folder removes it, because it keeps its own Python and changes nothing else. **Install ComfyUI** downloads it (if the connection drops, press it again and it carries on), checks it against GitHub's checksum, unpacks it, and starts it. Then press *Download the missing models for me* and make a test picture. If no suitable card is found, or the disk is too full, it says so instead of starting.
+**Install ComfyUI with one button (Windows).** Settings → This computer → ComfyUI → **Install it for me** (it also appears after *Find ComfyUI* finds nothing). It tells you first: the official portable build of ComfyUI for your graphics card, from ComfyUI's own GitHub releases; about 2 GB to download and about 13 GB of room; the folder it goes in; and that deleting the folder removes it, because it keeps its own Python and changes nothing else. **Install ComfyUI** downloads it (if the connection drops, press it again and it carries on), checks it against GitHub's checksum, unpacks it, and starts it. Then press *Download the missing models for me* and make a test picture. If no suitable card is found, or the disk is too full, it says so instead of starting.
 
 **Start and end frames on Kie.ai.** Seedance 2.0 (and Fast, Mini, 2.5) and Kling 3.0 take a start picture and an end picture; the Start → End tab sends both. For Seedance the model's reference pictures are left out of that request (Kie refuses them beside a first frame), so the two frames carry the continuity. These are built from Kie's published descriptions and shown as *not yet proven with a real render*: try one shot and look at where it lands. See `docs/END_FRAMES.md` for every model.
 

@@ -766,3 +766,20 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 
 /* The first-run tour sits above everything; while a dialog is open it must not cover it. */
 body:has(.overlay) .tour { visibility: hidden; }
+/* Settings: tabs, the "how many keys" guide, and a backdrop that hides the screen behind it. */
+.overlay.settings-overlay { background: rgba(4, 5, 8, 0.9); backdrop-filter: blur(14px); }
+.sheet.settings-sheet { width: min(760px, calc(100vw - 32px)); min-height: min(640px, calc(100vh - 64px)); background: rgb(23, 27, 34); }
+.settings-tabs { display: flex; gap: 4px; margin: var(--sp-3) 0 var(--sp-5); border-bottom: 1px solid var(--line); }
+.settings-tabs button { appearance: none; background: transparent; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 10px 14px; color: var(--mist); font: 600 13.5px var(--font); cursor: pointer; border-radius: 8px 8px 0 0; }
+.settings-tabs button:hover { color: var(--frost); background: rgba(244, 247, 250, 0.04); }
+.settings-tabs button.on { color: var(--frost); border-bottom-color: var(--ignite); }
+.key-guide { padding: var(--sp-4); border-radius: 12px; background: rgba(100, 183, 255, 0.07); border: 1px solid rgba(100, 183, 255, 0.22); margin-bottom: var(--sp-3); }
+.key-guide p { margin: 6px 0 8px; font-size: 13px; line-height: 1.55; color: var(--mist); }
+.key-need { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--mist); }
+.key-need li { display: flex; align-items: center; gap: 8px; }
+.key-need li.ok { color: var(--success); }
+.key-need .dot { width: 6px; height: 6px; margin: 0 4px; border-radius: 50%; background: var(--smoke); }
+.key-store { font-size: 12px; margin: 0 0 var(--sp-3); }
+.key-group { margin: var(--sp-4) 0; }
+.key-group h3 { margin: 0 0 var(--sp-2); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-quiet, var(--mist)); }
+.key-group h3 .dim { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }

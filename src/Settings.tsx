@@ -1,6 +1,6 @@
 import { UpdateRow } from "./Updates";
 import { Sheet } from "./Sheet";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type Diagnosis, errorText, type Brain, type KeyStatus, type ProviderStatus } from "./api";
 import { LocalModelsPanel } from "./Routing";
@@ -36,44 +36,103 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
   };
   const remove = async (id: string) => { await api.deleteKey(id); refresh(); };
 
+  const [tab, setTab] = useState<SettingsTab>("accounts");   // always opens on Accounts: that is where "add your key in Settings" leads
+  const pick = (t: SettingsTab) => setTab(t);
+  const onTabKey = (e: ReactKeyboardEvent) => {
+    const i = SETTINGS_TABS.findIndex((t) => t.id === tab);
+    const to = e.key === "ArrowRight" ? (i + 1) % SETTINGS_TABS.length : e.key === "ArrowLeft" ? (i + SETTINGS_TABS.length - 1) % SETTINGS_TABS.length
+      : e.key === "Home" ? 0 : e.key === "End" ? SETTINGS_TABS.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault(); pick(SETTINGS_TABS[to].id);
+    document.getElementById(`settings-tab-${SETTINGS_TABS[to].id}`)?.focus();
+  };
+  const keyField = (p: (typeof PROVIDERS)[number]) => (
+    <div className="field" key={p.id}>
+      <label htmlFor={`k-${p.id}`} style={{ display: "flex", justifyContent: "space-between" }}>
+        <span>{p.name} <span className="opt">{p.purpose}</span></span>
+        {status[p.id] ? <span className="status-ok"><Check size={14} /> Connected</span> : <span className="status-missing">Not connected</span>}
+      </label>
+      <div className="key-row">
+        <input id={`k-${p.id}`} type="password" autoComplete="off" spellCheck={false} className="text-input"
+               placeholder={status[p.id] ? "Replace key…" : "Paste your API key"}
+               value={draft[p.id] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))}
+               onKeyDown={(e) => e.key === "Enter" && save(p.id)} />
+        <button className="btn primary" onClick={() => save(p.id)} disabled={!(draft[p.id] ?? "").trim()}>Save</button>
+        {status[p.id] && <button className="btn ghost" onClick={() => remove(p.id)}>Remove</button>}
+      </div>
+      {msg[p.id] && <div className="error-text">{msg[p.id]}</div>}
+    </div>
+  );
+  const need = keyNeeds(status);
+
   return (
-    <Sheet onDismiss={onClose} label="Settings">
+    <Sheet onDismiss={onClose} label="Settings" overlayClass="settings-overlay" className="settings-sheet">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
           <div>
-            <h2>Connections</h2>
-            <p className="sub">Keys are stored securely by Windows, never in your projects.</p>
+            <h2>Settings</h2>
+            <p className="sub">Your accounts, the AI that plans your film, this computer and updates.</p>
           </div>
           <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
             {onHelp && <button className="btn ghost sm" onClick={onHelp} title="The user guide (F1)">Documentation</button>}
             <button className="icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
           </div>
         </div>
-        {PROVIDERS.map((p) => (
-          <div className="field" key={p.id}>
-            <label htmlFor={`k-${p.id}`} style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>{p.name} <span className="opt">{p.purpose}</span></span>
-              {status[p.id] ? <span className="status-ok"><Check size={14} /> Connected</span> : <span className="status-missing">Not connected</span>}
-            </label>
-            <div className="key-row">
-              <input id={`k-${p.id}`} type="password" autoComplete="off" spellCheck={false} className="text-input"
-                     placeholder={status[p.id] ? "Replace key…" : "Paste your API key"}
-                     value={draft[p.id] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))}
-                     onKeyDown={(e) => e.key === "Enter" && save(p.id)} />
-              <button className="btn primary" onClick={() => save(p.id)} disabled={!(draft[p.id] ?? "").trim()}>Save</button>
-              {status[p.id] && <button className="btn ghost" onClick={() => remove(p.id)}>Remove</button>}
+        <div className="settings-tabs" role="tablist" aria-label="Settings sections" onKeyDown={onTabKey}>
+          {SETTINGS_TABS.map((t) => (
+            <button key={t.id} id={`settings-tab-${t.id}`} role="tab" aria-selected={tab === t.id} aria-controls={`settings-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1}
+                    className={tab === t.id ? "on" : ""} onClick={() => pick(t.id)}>{t.label}</button>))}
+        </div>
+        <div id={`settings-panel-${tab}`} role="tabpanel" aria-labelledby={`settings-tab-${tab}`} className="settings-panel">
+          {tab === "accounts" && <>
+            <div className="key-guide" role="note">
+              <b>How many keys do you need?</b>
+              <p>{KEY_GUIDE}</p>
+              <ul className="key-need">
+                <li className={need.render.length ? "ok" : ""}>{need.render.length ? <Check size={14} /> : <span className="dot" />} Pictures and video: {need.render.length ? `${need.render.join(", ")} connected` : "no key yet"}</li>
+                <li className={need.plan.length ? "ok" : ""}>{need.plan.length ? <Check size={14} /> : <span className="dot" />} Planning your film: {need.plan.length ? `${need.plan.join(", ")} connected` : "no key yet, or use a free AI on this computer"}</li>
+              </ul>
             </div>
-            {msg[p.id] && <div className="error-text">{msg[p.id]}</div>}
-          </div>
-        ))}
-        <InterfaceSize />
-        <BrainPanel openaiKey={status.openai} openrouterKey={!!status.openrouter} googleKey={!!status.google} />
-        <ComfyPanel />
-        <ProviderOverview keys={status} />
-        <Diagnostics keys={status} />
-        <LocalModelsPanel />
-        <UpdateRow />
+            <p className="dim key-store">Keys are kept in your computer's credential store (Windows Credential Manager, macOS Keychain), never in your projects.</p>
+            {KEY_GROUPS.map((g) => (
+              <section key={g.title} className="key-group" aria-label={g.title}>
+                <h3>{g.title} <span className="dim">{g.note}</span></h3>
+                {PROVIDERS.filter((p) => g.ids.includes(p.id)).map(keyField)}
+              </section>))}
+            <ProviderOverview keys={status} />
+            <Diagnostics keys={status} />
+          </>}
+          {tab === "brain" && <BrainPanel openaiKey={status.openai} openrouterKey={!!status.openrouter} googleKey={!!status.google} />}
+          {tab === "computer" && <>
+            <InterfaceSize />
+            <ComfyPanel />
+            <LocalModelsPanel />
+          </>}
+          {tab === "updates" && <UpdateRow />}
+        </div>
       </Sheet>
   );
+}
+
+export type SettingsTab = "accounts" | "brain" | "computer" | "updates";
+export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
+  { id: "accounts", label: "Accounts" }, { id: "brain", label: "AI brain" }, { id: "computer", label: "This computer" }, { id: "updates", label: "Updates" },
+];
+
+/** The keys, in the order a beginner needs them: something to make pictures and video, something to plan the film, then the optional extras. */
+export const KEY_GROUPS: { title: string; note: string; ids: (keyof KeyStatus)[] }[] = [
+  { title: "To make pictures and video", note: "at least one", ids: ["kie", "fal", "google"] },
+  { title: "To plan and direct your film", note: "at least one, unless a free AI runs on this computer", ids: ["openai", "openrouter"] },
+  { title: "Optional", note: "only for voices and songs", ids: ["elevenlabs"] },
+];
+
+export const KEY_GUIDE = "Most people need two keys: one to make the pictures and video (Kie.ai is the usual first choice) and one for the AI that plans the film (OpenRouter costs little, OpenAI costs the most). "
+  + "A single Google Gemini key can do both. ElevenLabs is only for voices and songs. If you run ComfyUI and a free AI on this computer you need none (see the AI brain and This computer tabs). "
+  + "Nothing is charged without showing you the price first.";
+
+/** Which of the keys that matter for a first film are connected: what makes pictures and video, and what plans the film (Google does both). */
+export function keyNeeds(s: KeyStatus): { render: string[]; plan: string[] } {
+  const names = (ids: (keyof KeyStatus)[]) => ids.filter((i) => s[i]).map((i) => PROVIDERS.find((p) => p.id === i)!.name);
+  return { render: names(["kie", "fal", "google"]), plan: names(["openai", "openrouter", "google"]) };
 }
 
 /** Local rendering with your own ComfyUI workflows: no key, no per-render charge. */
@@ -295,8 +354,8 @@ const BRAINS: { id: Brain["provider"]; name: string; url: string; blurb: string 
   { id: "ollama", name: "Ollama", url: "http://127.0.0.1:11434/v1", blurb: "Free, on this PC. Pick and download models in the Ollama app, then leave it running." },
   { id: "lmstudio", name: "LM Studio", url: "http://127.0.0.1:1234/v1", blurb: "Free, on this PC. An app: download a model in its Discover tab, then turn on the local server (Developer tab)." },
   { id: "openai", name: "OpenAI", url: "", blurb: "Cloud. Best plans and reviews; uses your OpenAI key and credits." },
-  { id: "gemini", name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai", blurb: "Cloud, from Google, with your Google Gemini key (Connections above). Its models see pictures, so they can review takes too." },
-  { id: "openrouter", name: "OpenRouter", url: "https://openrouter.ai/api/v1", blurb: "Cloud, one key (set it in Connections above). Hundreds of models, many far cheaper than OpenAI: pick one by price. Plans and reviews are only as good as the model you choose." },
+  { id: "gemini", name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai", blurb: "Cloud, from Google, with your Google Gemini key (Accounts tab). Its models see pictures, so they can review takes too." },
+  { id: "openrouter", name: "OpenRouter", url: "https://openrouter.ai/api/v1", blurb: "Cloud, one key (add it on the Accounts tab). Hundreds of models, many far cheaper than OpenAI: pick one by price. Plans and reviews are only as good as the model you choose." },
 ];
 
 /** Which AI plans, directs, choreographs and reviews: OpenAI, or a local model via Ollama / LM Studio. */
@@ -360,8 +419,8 @@ function BrainPanel({ openaiKey, openrouterKey, googleKey = false }: { openaiKey
             : <input className="text-input" aria-label="Server address" value={b.base_url} onChange={(e) => setB({ ...b, base_url: e.target.value })} spellCheck={false} />}
           <button className="btn" onClick={find} disabled={!!busy}>{busy === "Looking…" ? busy : routed ? "Find models and prices" : "Find models"}</button>
         </div>
-        {routed && !openrouterKey && <p className="mp-warn" role="note">Add your OpenRouter key under Connections above, then press Test.</p>}
-        {gemini && !googleKey && <p className="mp-warn" role="note">Add your Google Gemini key under Connections above, then press Find models.</p>}
+        {routed && !openrouterKey && <p className="mp-warn" role="note">Add your OpenRouter key on the Accounts tab, then press Test.</p>}
+        {gemini && !googleKey && <p className="mp-warn" role="note">Add your Google Gemini key on the Accounts tab, then press Find models.</p>}
         {routed && models.length > 0 && <input className="text-input" aria-label="Search models" placeholder="Search models, for example gemini, deepseek, qwen" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ marginTop: 8 }} />}
         {(models.length > 0 || b.model) && <div className="brain-models">
           <label className="wiz-label" htmlFor="brain-model">Model for planning and direction</label>

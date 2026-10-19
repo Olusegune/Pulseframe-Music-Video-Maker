@@ -130,3 +130,11 @@ Correction to the startup table: the first lazy-loading pass let `wizard.css` an
 5. **Render-mode cards:** pressed state for assistive tech, a "Chosen" marker, a "Recommended" badge on Balanced, and a line when nothing is chosen yet.
 
 Cosmetic follow-up: the bodies of the migrated sheets are indented two spaces deeper than needed.
+
+## Settings (done 2026-10-19)
+
+Settings is now four tabs: **Accounts** (keys, grouped as "to make pictures and video / to plan and direct your film / optional", with a "How many keys do you need?" note and two live lines showing what is covered), **AI brain**, **This computer** (interface size, ComfyUI, models on this computer) and **Updates**. The dialog is called Settings (it was "Connections"), always opens on Accounts, and the tabs work with the arrow keys. The tallest tab is 1,400 px instead of one 2,234 px column; the AI brain and Updates tabs fit without scrolling.
+
+Beginner guidance, as written in the app: most people need two keys, one for pictures and video (Kie.ai is the usual first choice) and one for the AI that plans the film (OpenRouter costs little, OpenAI costs the most); one Google Gemini key can do both; ElevenLabs is only for voices and songs; with ComfyUI and a free AI on this computer you need none.
+
+The backdrop: the "see-through" dialog in the earlier review was the preview tool pausing the fade-in animation; the panel was already 97% opaque. Settings now uses a darker backdrop (90%, more blur) and a fully opaque panel anyway. The guide (`GETTING_STARTED.md`) and the AI-brain hints that said "Connections above" now point to the tabs.
