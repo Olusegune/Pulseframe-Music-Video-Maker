@@ -11,7 +11,7 @@ const LABEL: Record<string, string> = { characters: "characters", wardrobe: "war
   references: "style references", choreography: "choreography", shots: "shots" };
 
 /** A Producer package opened from Explorer, dropped on the window, or handed over by the Producer plugin. */
-export const isProducerPackage = (p: string) => /\.(pfproducer|zip)$|[\\/]manifest\.json$/i.test(p);
+export { isProducerPackage } from "./paths";
 
 /** Import a PULSEFRAME Producer package → review → a normal project (listening, then the Studio). */
 export function ProducerImport({ onClose, onOpen, initial }: { onClose: () => void; onOpen: (dir: string) => void; initial?: string }) {

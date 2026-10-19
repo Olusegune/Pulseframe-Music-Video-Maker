@@ -72,3 +72,17 @@ Seen in the browser (Home, then the Studio of the mock project "Exit Plan"):
 - **Density is the problem, not structure.** At 1440 wide the top bar carries the project name, mode switch, queue status, "My media", "More", the main action, the path bar, a second action, a help button and a fullscreen button; the right panel and the timeline add Layers, Add layer, + Shot, + Layer, Fit, Compact, and a "7 shots may need attention" notice. Needs a hierarchy pass (one primary action per step; move the rest into menus).
 - **Loading cost.** `Help.tsx` imports the whole 162 KB guide and about 50 PNG screenshots eagerly, and `App.tsx` imports every screen up front, so the first page needs about 170 module requests in dev (the first load took over a minute on this machine) and everything is in the main production chunk. Lazy-load the guide, its images and the heavy screens (Studio, Show, Produce, Wizard).
 - Not yet reviewed: Wizard, Analysis, Export, Settings, Director Mode, narrow widths, keyboard use, contrast. `npm run audit:ui` (scripted, needs the dev server) has not been run.
+
+## Startup bundle (done 2026-10-19)
+
+Every screen except Home is now loaded when it is first opened (`React.lazy` in `App.tsx`), and the guide with its 52 pictures loads only when Help is opened. The two path helpers the shell needs (`showDirOf`, `isProducerPackage`) moved to `src/paths.ts` and are re-exported from their old files.
+
+| | Before | After |
+|---|---|---|
+| JavaScript needed at startup | one 1,254 KB chunk (381 KB gzip) | about 300 KB (entry 44 KB + shared 212 KB + small chunks) |
+| CSS needed at startup | 242 KB | 178 KB (Studio, Wizard and Board styles load with their screens) |
+| Dev-server requests on first load | about 170 | 49 |
+| Studio | in the first chunk | its own 450 KB chunk (126 KB gzip), loaded on opening a project |
+| Guide | in the first chunk | its own 174 KB chunk (64 KB gzip), loaded on F1 / Documentation |
+
+Installer size is unchanged (the 8.5 MB of guide pictures still ship, so the guide works offline). Next candidates: compress or downscale those PNGs (largest is 800 KB), and split `ask-*.js` (212 KB, shared code including React).

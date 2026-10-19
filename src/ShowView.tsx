@@ -245,13 +245,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
   );
 }
 
-/** The show folder an item belongs to (items live in <show>/items/<item>), or null for a path that can't be one. */
-export function showDirOf(dir: string): string | null {
-  const parts = dir.replace(/[\\/]+$/, "").split(/[\\/]/);
-  if (parts.length < 3 || parts[parts.length - 2].toLowerCase() !== "items") return null;
-  const sep = dir.includes("\\") ? "\\" : "/";
-  return parts.slice(0, -2).join(sep);
-}
+export { showDirOf } from "./paths";
 
 /** What each character wears in one act: an image and a note that stand in for the cast image in every item of the act. */
 function CostumeSheet({ dir, act, characters, onClose }: { dir: string; act: ShowStatus["acts"][number]; characters: string[]; onClose: () => void }) {

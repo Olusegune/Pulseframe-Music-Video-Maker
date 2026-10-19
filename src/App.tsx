@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, type LoadedProject } from "./api";
 import { Home } from "./Home";
-import { Wizard } from "./Wizard";
-import { Analysis } from "./Analysis";
-import { Studio } from "./Studio";
-import { Settings } from "./Settings";
-import { HelpSheet } from "./Help";
-import { ShowView, showDirOf } from "./ShowView";
-import { BackupsSheet } from "./Backups";
-import { ProducerImport, isProducerPackage } from "./ProducerImport";
+import { showDirOf, isProducerPackage } from "./paths";
 import { EngineSetup } from "./EngineSetup";
-import { Produce } from "./Produce";
+// Every screen except Home loads when it is first opened, so the first paint does not wait for the Studio, the guide and their pictures.
+const Wizard = lazy(() => import("./Wizard").then((m) => ({ default: m.Wizard })));
+const Analysis = lazy(() => import("./Analysis").then((m) => ({ default: m.Analysis })));
+const Studio = lazy(() => import("./Studio").then((m) => ({ default: m.Studio })));
+const Settings = lazy(() => import("./Settings").then((m) => ({ default: m.Settings })));
+const HelpSheet = lazy(() => import("./Help").then((m) => ({ default: m.HelpSheet })));
+const ShowView = lazy(() => import("./ShowView").then((m) => ({ default: m.ShowView })));
+const BackupsSheet = lazy(() => import("./Backups").then((m) => ({ default: m.BackupsSheet })));
+const ProducerImport = lazy(() => import("./ProducerImport").then((m) => ({ default: m.ProducerImport })));
+const Produce = lazy(() => import("./Produce").then((m) => ({ default: m.Produce })));
 import "./styles.css";
 import "./motion.css";
 
@@ -125,7 +127,7 @@ export default function App() {
   }, [current, chooseProject, openProject, say, newProject]);
 
   return (
-    <>
+    <Suspense fallback={<div className="toast glass mini" role="status">Loading…</div>}>
       {engine && !engine.ready && <EngineSetup gpu={engine.gpu} onReady={() => setEngine({ ...engine, ready: true })} />}
       {(!engine || engine.ready) && view.name === "home" && <Home onSong={(f) => newProject(f)} onNew={() => newProject()} onProduce={() => newProject(null, true)} onOpen={openProject}
                                                                      onShow={(d) => setView({ name: "show", dir: d })} onChooseProject={chooseProject} onSettings={() => setSettings(true)} onHelp={() => setHelp(true)}
@@ -162,6 +164,6 @@ export default function App() {
                                              onRestored={() => { setRestoring(false); openProject(current.dir); say("Restored. The state before is kept as a backup."); }} />}
       {error && <div className="toast glass" role="alert"><div className="t" style={{ color: "var(--error)" }}>Could not open</div>
         <div className="s">{error}</div><div style={{ textAlign: "right", marginTop: 10 }}><button className="btn" onClick={() => setError("")}>OK</button></div></div>}
-    </>
+    </Suspense>
   );
 }
