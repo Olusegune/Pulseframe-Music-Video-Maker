@@ -24,22 +24,40 @@ const BROWSERS = [
 // ---- what each screenshot needs done first (runs inside the page) -------------------------------------------------------------------------------
 const wait = (ms) => `await new Promise((r) => setTimeout(r, ${ms}));`;
 const click = (sel, text) => `{ const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => ${text ? `e.textContent.trim() === ${JSON.stringify(text)}` : "true"}); if (!el) throw new Error("not found: " + ${JSON.stringify(sel + " " + (text || ""))}); el.click(); } ${wait(700)}`;
-const openStudio = `${wait(2500)} { const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent === "Exit Plan"); if (!el) throw new Error("sample project not found"); el.click(); } ${wait(3500)}
+const openStudio = `${wait(2500)} { const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent === "Exit Plan"); if (!el) throw new Error("sample project not found"); (el.closest("button") || document.querySelector(".home-continue button") || el).click(); } ${wait(3500)}
   [...document.querySelectorAll("button")].find((b) => b.textContent === "Skip")?.click(); ${wait(500)}`;
 const pickShot = (n) => `{ const c = [...document.querySelectorAll(".shot-card")].find((e) => e.textContent.includes(${JSON.stringify(n)})); if (!c) throw new Error("shot not found"); c.click(); } ${wait(1200)}`;
-const rail = (label) => `{ const b = [...document.querySelectorAll(".rail button")].find((x) => x.textContent.trim().startsWith(${JSON.stringify(label)})); if (!b) throw new Error("rail button not found: ${label}"); b.click(); } ${wait(1500)}`;
+const rail = (label) => `{ const find = () => [...document.querySelectorAll(".rail button, .rail-flyout button")].find((x) => x.textContent.trim().startsWith(${JSON.stringify(label)}));
+  let b = find(); if (!b) { document.querySelector(".rail-fold")?.click(); await new Promise((r) => setTimeout(r, 300)); b = find(); }
+  if (!b) throw new Error("rail button not found: ${label}"); b.click(); } ${wait(1200)}`;
 const home = (text) => `${wait(2500)} { const b = [...document.querySelectorAll("button, a")].find((x) => x.textContent.trim().includes(${JSON.stringify(text)})); if (!b) throw new Error("not found: ${text}"); b.click(); } ${wait(2500)}`;
 const tab = (t) => `${click("[role=tab]", t)}`;
+// what the Home screen lists: the page asks the engine for it once when it opens, so put a list in front of that question and go to Home again
+const stubProjects = (listExpr) => `{ const ti = window.__TAURI_INTERNALS__; const orig = ti.invoke.bind(ti); ti.invoke = async (c, a, o) => c === "list_projects" ? (${listExpr}) : orig(c, a, o); }`;
+const SAMPLE_LIST = `(() => { const d = 86400, n = Math.floor(Date.now() / 1000); return [
+  { title: "Midnight Drive", dir: "C:\\p\\1", modified: n - 3600, state: "directed", song: "a.wav" },
+  { title: "Neon Rain: the lyric video", dir: "C:\\p\\2", modified: n - d, state: "analyzed", song: "b.wav" },
+  { title: "Summer Anthem (first draft, with the long title that wraps)", dir: "C:\\p\\3", modified: n - 3 * d, state: "analyzing", song: "c.wav" },
+  { title: "Dust and Gold", dir: "C:\\p\\4", modified: n - 5 * d, state: "new", song: "d.wav", onboarding: { stage: "lyrics" } },
+  { title: "City Lights: a show", dir: "C:\\p\\5", modified: n - 9 * d, state: "Show · 6 items", song: "" },
+  { title: "Slow Dance", dir: "C:\\p\\6", modified: n - 14 * d, state: "directed", song: "f.wav" }]; })()`;
+const actionsMenu = `{ const b = [...document.querySelectorAll(".topbar button")].find((x) => x.textContent.trim().startsWith("Actions")); if (!b) throw new Error("no Actions menu"); b.click(); } ${wait(600)}`;
 const scrollTo = (sel) => `document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: "center" }); ${wait(500)}`;
 
 export const SHOTS = {
-  home: { steps: `${wait(2500)}`, alt: "The Home screen" },
+  home: { steps: `${openStudio} ${stubProjects("[]")} ${rail("Home")} ${wait(1500)}`, alt: "The Home screen on a first visit: drop a song, or choose Create from song or New project" },
+  "home-returning": { steps: `${openStudio} ${stubProjects(SAMPLE_LIST)} ${rail("Home")} ${wait(1500)}`, alt: "The Home screen with projects: carry on with the last one, start something new, or open an earlier one" },
+  actions: { steps: `${openStudio} ${actionsMenu}`, clip: ".topbar, .menu.tb-actions", alt: "The Studio's Actions menu" },
+  "rail-more": { steps: `${openStudio} document.querySelector(".rail-fold").click(); ${wait(600)}`, alt: "The left rail: the tools for the current step, and the rest under More" },
+  project: { steps: `${openStudio} { document.querySelector('[aria-label="Hide the timeline"]').click(); } ${wait(900)}`, clip: ".inspector", alt: "The Project panel: a summary, the materials checklist, the look, and folded sections" },
+  "inspector-shot": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Shot")}`, clip: ".inspector", alt: "A shot's four tabs: Shot, Keyframe, Compose and Video" },
   studio: { steps: `${openStudio} ${pickShot("01-04")}`, alt: "The Studio: player, shots on the song's timeline, and the inspector" },
   shortcuts: { steps: `${openStudio} window.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true })); ${wait(700)}`, alt: "The keyboard shortcuts list (press ?)" },
   // screens that are not in the guide yet; used by the audit (PF_OUT=... node scripts/docshots.mjs export review ...)
   export: { steps: `${openStudio} ${rail("Export")}`, alt: "The Export sheet" },
   review: { steps: `${openStudio} ${rail("Review")}`, alt: "Production review" },
-  settings: { steps: `${openStudio} ${rail("Settings")}`, alt: "Settings" },
+  settings: { steps: `${openStudio} ${rail("Settings")}`, clip: ".sheet", alt: "Settings, Accounts tab: how many keys you need, and the keys grouped by what they are for" },
+  "settings-computer": { steps: `${openStudio} ${rail("Settings")} ${tab("This computer")} ${wait(900)}`, clip: ".sheet", alt: "Settings, This computer tab: interface size, ComfyUI and the models on this computer" },
   library: { steps: `${openStudio} ${rail("Library")}`, alt: "The reference library" },
   supervisor: { steps: `${openStudio} ${rail("Supervisor")}`, alt: "The Supervisor" },
   acting: { steps: `${openStudio} ${rail("Acting")}`, alt: "Acting" },
@@ -47,7 +65,7 @@ export const SHOTS = {
   colour: { steps: `${openStudio} ${rail("Colour")}`, alt: "Colour match" },
   clean: { steps: `${openStudio} ${rail("Clean")}`, alt: "Clean up" },
   directions: { steps: `${openStudio} ${rail("Directions")}`, alt: "Directions" },
-  select: { steps: `${openStudio} ${click("button", "Select & review")}`, alt: "Select and review" },
+  select: { steps: `${openStudio} ${actionsMenu} { const b = [...document.querySelectorAll(".tb-actions [role=menuitem]")].find((x) => x.textContent.includes("Select & review")); if (!b) throw new Error("no Select & review item"); b.click(); } ${wait(900)}`, alt: "Select and review" },
   wizard: { steps: home("New Project"), alt: "The new-project wizard" },
   produce: { steps: home("Create from song"), alt: "Create from song" },
   show: { steps: home("New show"), alt: "New show" },
@@ -64,18 +82,18 @@ export const SHOTS = {
   compose: { steps: `${openStudio} ${pickShot("01-04")} { const b = document.querySelector('[role=tab][data-tab="frames"]'); if (!b) throw new Error("no compose tab"); b.click(); } ${wait(900)} { const m = [...document.querySelectorAll(".cp-modes button")].find((x) => x.textContent.includes("Motion")); if (!m) throw new Error("no motion mode"); m.click(); } ${wait(1200)}`, clip: ".inspector-body", alt: "Compose, Motion: a video of the movement and a picture of your character, with the model, direction and quality choices" },
   frames: { steps: `${openStudio} ${pickShot("01-04")} { const b = document.querySelector('[role=tab][data-tab="frames"]'); if (!b) throw new Error("no frames tab"); b.click(); } ${wait(1500)}`, clip: ".inspector-body", alt: "Compose, Start to End: two big slots, drop a picture from Midjourney on either side, then render start to end" },
   lighting: { steps: `${openStudio} ${rail("Lighting")} ${wait(1200)}`, clip: ".lighting-sheet", alt: "Light the story: the mood read in every shot and the light planned for it, with a strip of the whole film, apply and undo" },
-  comfyinstall: { query: "nocomfy", steps: `${openStudio} ${rail("Settings")} { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("Install it for me")); if (!b) throw new Error("no install link"); b.click(); } ${wait(900)} ${scrollTo(".comfy-install")}`, clip: ".comfy-install", alt: "One-click ComfyUI: what is installed, from where, how big, where, and how to remove it, before anything is downloaded" },
+  comfyinstall: { query: "nocomfy", steps: `${openStudio} ${rail("Settings")} ${tab("This computer")} ${wait(600)} { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("Install it for me")); if (!b) throw new Error("no install link"); b.click(); } ${wait(900)} ${scrollTo(".comfy-install")}`, clip: ".comfy-install", alt: "One-click ComfyUI: what is installed, from where, how big, where, and how to remove it, before anything is downloaded" },
   prompt: { steps: `${openStudio} ${pickShot("01-04")} { const b = document.querySelector('[role=tab][data-tab="frames"]'); b.click(); } ${wait(900)} { const m = [...document.querySelectorAll(".pp-choice button")].find((x) => x.textContent.includes("I'll write")); if (!m) throw new Error("no prompt choice"); m.click(); } ${wait(500)} { const h = [...document.querySelectorAll(".pp-tools button")].find((x) => x.textContent.includes("Write it for me")); h.click(); } ${wait(400)} { const ta = document.querySelector("#pp-intent"); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set; set.call(ta, "little Sege is hugging older Sege, then a bright light comes out of older Sege's chest and little Sege disappears"); ta.dispatchEvent(new Event("input", { bubbles: true })); } ${wait(300)} { [...document.querySelectorAll(".pp-helper button")].find((x) => x.textContent.includes("Write the prompt")).click(); } ${wait(1500)} { const s = document.querySelector(".pp-sent summary"); s.click(); } ${wait(1200)} ${scrollTo("#pp-intent")}`, clip: ".inspector-body", alt: "The prompt for a take: write it yourself, get it written from plain words, use a recipe, see what could go wrong, and see exactly what will be sent" },
   motionlibrary: { steps: `${openStudio} ${pickShot("01-04")} { document.querySelector('[role=tab][data-tab="frames"]').click(); } ${wait(900)} { [...document.querySelectorAll(".cp-modes button")].find((x) => x.textContent.includes("Motion")).click(); } ${wait(1000)} ${wait(900)} { const l = document.querySelector(".cp-lib"); if (!l.open) l.querySelector("summary").click(); } ${wait(700)} ${scrollTo(".cp-lib")}`, clip: ".inspector-body", alt: "The motion library: saved motions with a picture, a name and a length, used on any shot of any project" },
   notimeline: { steps: `${openStudio} { document.querySelector('[aria-label="Hide the timeline"]').click(); } ${wait(900)}`, alt: "The timeline put away: the video gets the room, and a thin bar brings the timeline back (Ctrl+J)" },
-  localai: { steps: `${openStudio} ${rail("Settings")} ${scrollTo(".local-models")}`, clip: ".local-models", alt: "Models on this computer: what your hardware can run, a fit mark on every model, and one-press tests" },
-  openrouter: { steps: `${openStudio} ${rail("Settings")} { const r = [...document.querySelectorAll("[role=radio]")].find((x) => x.textContent.includes("OpenRouter")); if (!r) throw new Error("no OpenRouter choice"); r.click(); } ${wait(500)} { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("Find models and prices")); if (!b) throw new Error("no find button"); b.click(); } ${wait(900)} ${scrollTo(".brain-panel")}`, clip: ".brain-panel", alt: "OpenRouter as the AI brain: models with their prices, and what a whole plan costs" },
+  localai: { steps: `${openStudio} ${rail("Settings")} ${tab("This computer")} ${wait(900)} ${scrollTo(".local-models")}`, clip: ".local-models", alt: "Models on this computer: what your hardware can run, a fit mark on every model, and one-press tests" },
+  openrouter: { steps: `${openStudio} ${rail("Settings")} ${tab("AI brain")} ${wait(600)} { const r = [...document.querySelectorAll("[role=radio]")].find((x) => x.textContent.includes("OpenRouter")); if (!r) throw new Error("no OpenRouter choice"); r.click(); } ${wait(500)} { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("Find models and prices")); if (!b) throw new Error("no find button"); b.click(); } ${wait(900)} ${scrollTo(".brain-panel")}`, clip: ".brain-panel", alt: "OpenRouter as the AI brain: models with their prices, and what a whole plan costs" },
   upscale: { steps: `${openStudio} window.dispatchEvent(new CustomEvent("pf-open-upscale", { detail: { kind: "keyframe", shot: "S01-04" } })); ${wait(1200)}`, clip: ".up-sheet", alt: "Upscale a keyframe: Topaz or Recraft, 2x or 4x" },
   lanes: { steps: `${openStudio} ${pickShot("01-04")} ${wait(800)}`, clip: ".timeline", alt: "Layers as lanes above the shots on the timeline, with a handle at every cut for its transition" },
   transitions: { steps: `${openStudio} ${wait(800)} { const h = [...document.querySelectorAll(".tr-handle.set")][1]; if (!h) throw new Error("no transition handle"); h.click(); } ${wait(700)}`, clip: ".tr-pop", alt: "Choosing a transition for a cut, and how long it takes" },
-  tour: { steps: `${wait(2500)} { const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent === "Exit Plan"); if (!el) throw new Error("sample project not found"); el.click(); } ${wait(3500)}`, alt: "The welcome card on the first visit to the Studio" },
+  tour: { steps: `${wait(2500)} { const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent === "Exit Plan"); if (!el) throw new Error("sample project not found"); (el.closest("button") || document.querySelector(".home-continue button") || el).click(); } ${wait(3500)}`, alt: "The welcome card on the first visit to the Studio" },
   palette: { steps: `${openStudio} window.dispatchEvent(new KeyboardEvent("keydown", { key: "P", ctrlKey: true, shiftKey: true })); ${wait(500)} { const i = document.querySelector(".palette input"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(i, "lay"); i.dispatchEvent(new Event("input", { bubbles: true })); } ${wait(500)}`, alt: "The command palette (Ctrl+Shift+P), searching for an action" },
-  layers: { steps: `${openStudio} ${click("button", "Layers")}`, alt: "The Layers panel with a text layer and a line" },
+  layers: { steps: `${openStudio} ${rail("Layers")}`, alt: "The Layers panel with a text layer and a line" },
   sound: { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${scrollTo(".shot-sound")} ${click(".shot-sound input[type=checkbox]:not(:checked)")}`, clip: ".inspector, aside.inspector, .shot-sound", alt: "The Sound section of a take: the song and the model's own sound as layers" },
   "sound-split": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${scrollTo(".shot-sound")} ${click(".shot-sound button", "Split voices from effects")}`, clip: ".shot-sound", alt: "After Split: voices and sound effects as separate layers" },
 };
@@ -115,7 +133,8 @@ async function main() {
     for (const name of names) {
       const s = SHOTS[name];
       // a fresh page each time: the sample project, its welcome tour and the in-memory sound layers all start from scratch
-      await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 2, mobile: false });
+      const vh = s.viewport?.[1] ?? 900;       // a screen taller than the window (the whole Project panel, say) says so
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: vh, deviceScaleFactor: 2, mobile: false });
       await cdp.send("Page.navigate", { url: s.query ? `${URL}&${s.query}` : URL });
       await new Promise((r) => setTimeout(r, 1500));
       const hook = "window.__errs = []; { const oe = console.error; console.error = (...a) => { window.__errs.push(a.map(String).join(' ').slice(0, 300)); oe(...a); }; window.addEventListener('error', (e) => window.__errs.push(String(e.message))); }";
@@ -125,7 +144,7 @@ async function main() {
       if (s.clip) {
         const box = await cdp.send("Runtime.evaluate", { returnByValue: true, expression: `(() => { const sels = ${JSON.stringify(s.clip.split(", "))}; const el = sels.map((q) => document.querySelector(q)).find(Boolean); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; })()` });
         const b = box.result.value;
-        if (b) { const pad = 12; clip = { x: Math.max(0, b.x - pad), y: Math.max(0, b.y - pad), width: Math.min(1440, b.width + pad * 2), height: Math.min(900, b.height + pad * 2), scale: 1 }; }
+        if (b) { const pad = 12; clip = { x: Math.max(0, b.x - pad), y: Math.max(0, b.y - pad), width: Math.min(1440, b.width + pad * 2), height: Math.min(vh, b.height + pad * 2), scale: 1 }; }
       }
       const shot = await cdp.send("Page.captureScreenshot", { format: "png", ...(clip ? { clip } : {}) });
       writeFileSync(join(OUT, `${name}.png`), Buffer.from(shot.data, "base64"));

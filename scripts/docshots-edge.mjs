@@ -29,6 +29,7 @@ const SCENES = {
   queue: ["queue.png", "scene=queue"],
   stalled: ["queue-stalled.png", "scene=queuestalled"],
   agents: ["agents.png", "scene=agents&click=Connect an AI"],
+  exportoutput: ["export-output.png", "scene=exportsheet"],
   validator: ["export-validator.png", "scene=exportsheet&click=Export video&click=Show the checks"],
   completeshots: ["export-complete-shots.png", "scene=exportsheet&click=Choose which part"],
   volume: ["volume.png", "scene=volume"],

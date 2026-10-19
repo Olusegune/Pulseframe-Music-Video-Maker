@@ -302,7 +302,7 @@ const scenes: Record<string, () => ReactNode> = {
   queue: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   queuestalled: () => <RenderQueueSheet dir={DIR} jobs={stalledJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   agents: () => <AgentSheet dir={DIR} onClose={noop} />,
-  exportsheet: () => <ExportSheet dir={DIR} projectAspect="2.39:1" shots={76} rendered={76} onClose={noop} />,
+  exportsheet: () => <ExportSheet dir={DIR} projectAspect="2.39:1" shots={76} rendered={76} title="Exit Plan" duration={191.44} onClose={noop} />,
   volume: () => <div className="transport" style={{ display: "inline-flex", padding: 16 }}><div className="volume"><button className="icon-btn" aria-label="Mute">🔊</button>
     <input type="range" min={0} max={1} step={0.01} defaultValue={0.45} aria-label="Volume" style={{ ["--v" as string]: "45%" }} /></div></div>,
   videotab: () => <div className="sheet glass" style={{ width: 640 }}><RenderPanel dir={DIR} shot={shots[0]} jobs={[]} director keys={keys} onQueued={noop} onSettings={noop} lookId="x" /></div>,

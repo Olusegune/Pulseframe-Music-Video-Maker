@@ -214,3 +214,11 @@ Not done: **the white menu bar.** It is the Windows native menu (muda 0.19, tao 
 **Done:** a shared `Fold` (remembers open/closed; 2 tests). Project panel: a title and one-line summary, the materials checklist and the look stay visible, *Frame & quality* (hint: shape and quality) and *Story and cast* (one merged section, the duplicate Look text removed) are folded, *Director notes* folded in Director Mode: 1,417 px down to 684 px. Shot tab: the five Director-only blocks are one fold. Media: moved into the Video tab as the fold *Your own picture or clip*, so a shot has four tabs (Shot, Keyframe, Compose, Video). The constant "Renderer" row and chip are gone. Guide text updated.
 
 **Not done:** Compose and Video are still long; merging Compose's start/end frames into Video would put two render buttons in one tab, which needs a redesign of the docked action, not a fold. The Shot tab's camera, acting and "face, eyes, hands, breath" panels are already folded when untouched.
+
+## Documentation (done 2026-10-19, 1.53.4)
+
+The guide (`docs/GETTING_STARTED.md`, also shown inside the app) and its pictures now match 1.53.3. Retaken from the app with sample data (`scripts/docshots.mjs`): home (first visit), studio, palette, shortcuts, notimeline, lanes, layers, openrouter, localai, comfyinstall. New: home-returning, settings, settings-computer, actions, rail-more, project, inspector-shot, and export-output (from the tall harness scene, so the whole Export sheet shows). The Export pictures export-validator and export-complete-shots were retaken from the harness scene, which now passes the project title and length.
+
+Text added or changed: Home (first visit, and with projects), the Settings tabs and the key guide, the Studio's top bar, Actions menu, rail, More and inspector, Export's folder and file name, and the places that said "Media tab", "My media", "Select & review in the top bar" and "Settings ? ComfyUI".
+
+The picture scripts needed three fixes because the layout moved: the rail helper opens More when a tool is not on the rail for the current step; the project is opened through the nearest button (the Continue card); and the Settings recipes click the right tab first. Remaining known gaps: the Wizard review and Settings AI brain tab have no picture of their own, and some older pictures were not retaken because nothing in them changed.

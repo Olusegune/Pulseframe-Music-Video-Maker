@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.53.4 (2026-10-19)
+
+Documentation for everything in 1.53.0 to 1.53.3.
+
+- **The guide shows the new screens.** New pictures of the Home screen (a first visit, and with projects), Settings (Accounts and This computer), the Actions menu, the left rail with More open, the Project panel, a shot's four tabs, and Export with its folder, file name, length and size. The pictures of the Studio, the command palette, the shortcuts, the hidden timeline, Layers, the layers lanes, and the AI brain, local models and ComfyUI install parts of Settings were retaken so they match.
+- **The guide says how the new parts work:** Home, the Settings tabs and the key guide, the top bar's one orange button and Actions menu, the rail and More, the inspector and its folds, and choosing the export folder and file name.
+- The screenshot scripts (`scripts/docshots.mjs`, `scripts/docshots-edge.mjs`) follow the new layout: a tool that is under More is found there, and the Home screen can be photographed on a first visit and with projects. The new and retaken pictures are saved at about a third of their size.
+
 ## 1.53.3 (2026-10-19)
 
 - **A calmer right-hand panel.** With nothing selected, the Project panel is a title and a one-line summary, the materials checklist, the look, and folded sections for *Frame & quality* and *Story and cast* (and *Director notes* in Director Mode): about half as tall, with the look no longer shown twice and the constant "Renderer: Auto" gone.

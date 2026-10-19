@@ -36,7 +36,13 @@ The first time PULSEFRAME opens on a new computer it sets up its engine (the par
 
 ---
 
-![The Home screen: drop a song, or choose Create from song or New Project](img/home.png)
+![The Home screen on a first visit: drop a song, or choose Create from song or New project](img/home.png)
+
+On a first visit Home asks one question: **Create from song** (the AI plans the cast, places and every shot, and you approve each step) or **New project** (you bring the song, script and pictures, and the Director plans from them). Click the *Drop a song here* area to choose a file instead of dropping one. **Try the free sample project** costs nothing: nothing is generated, sent or billed.
+
+![The Home screen once you have projects: carry on with the last one, start something new, or open an earlier one](img/home-returning.png)
+
+Once you have projects, Home opens with **Continue where you left off**: your latest project, where it stands and the next step. Under *Start something new* come the same two choices, and under *Earlier projects* the rest, each with a coloured status dot and when you last worked on it (*Today*, *Yesterday*, *3 days ago*). A project whose song was never fully listened to says *Song not mapped yet*: open it to carry on. Hover a card to see its full title; the **×** on a card removes it from the list (the project stays on disk).
 
 ### Dance Studio
 
@@ -110,6 +116,12 @@ Leave PULSEFRAME while renders run: when they settle you hear two soft notes, th
 ## 1. Connect your accounts (once)
 
 Open **Settings** (the gear icon, or **File → Settings…**, `Ctrl+,`). It has four tabs: **Accounts** (your keys), **AI brain**, **This computer** (ComfyUI, models on this computer, interface size) and **Updates**. On **Accounts**, paste the keys you have. Most people need two: one to make pictures and video (Kie.ai is the usual first choice) and one for the AI that plans the film (OpenRouter costs little, OpenAI costs the most); one Google Gemini key can do both, and with ComfyUI and a free AI on your computer you need none. Keys are stored by your computer's secure credential store, never inside your projects.
+
+![Settings, Accounts tab: how many keys you need, what is already covered, and the keys grouped by what they are for](img/settings.png)
+
+The **This computer** tab holds what belongs to this machine: the interface size, ComfyUI (free renders on your own graphics card) and the AI models that run on it.
+
+![Settings, This computer tab: interface size, ComfyUI and the models on this computer](img/settings-computer.png)
 
 | Key | What it's for | Needed? |
 |---|---|---|
@@ -188,6 +200,22 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 - **Inspector** (right): with nothing selected it is the **Project**: its title and a one-line summary, the materials checklist, the look, and two folded sections (*Frame & quality* and *Story and cast*; a third, *Director notes*, in Director Mode). With a shot selected it has four tabs: **Shot** (what happens, the camera, the acting, continuity; the Director's notes and the script source are folded at the bottom), **Keyframe**, **Compose** and **Video** (which ends with *Your own picture or clip*). A folded section remembers whether you left it open.
 - **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
 ![The Studio: the shots on the song's timeline, the player, and the inspector for the selected shot](img/studio.png)
+
+The **Actions** menu in the top bar, with Ask the Director first and the rest grouped under *Make the film*, *Your own media* and *While you sleep*:
+
+![The Studio's Actions menu](img/actions.png)
+
+The left rail shows the tools for the step you are on; **More** opens the others in a list beside it:
+
+![The left rail: the tools for the current step, and the rest under More](img/rail-more.png)
+
+With nothing selected, the inspector is the **Project**: a summary, the materials checklist, the look, and folded sections for the frame and quality settings and for the story and cast.
+
+![The Project panel: a summary, the materials checklist, the look, and folded sections](img/project.png)
+
+Select a shot and the inspector has four tabs:
+
+![A shot's four tabs: Shot, Keyframe, Compose and Video](img/inspector-shot.png)
 
 **Find anything with `Ctrl+Shift+P`.** The command palette is one search box for every action in the Studio and every shot: type *layers*, *export*, *colour*, or a shot number such as *01-04*; `↑` and `↓` choose, `Enter` does it, `Esc` closes. The key for each action is shown beside it, so it is also a way to learn the shortcuts.
 
@@ -343,6 +371,8 @@ Click **Review** on the left rail to see *"N shots may need attention"*. For eac
 Click **Export** on the left rail (`Ctrl+E`). Choose a format: **YouTube 16:9** (or **4K**), **TikTok / Reels 9:16**, **Square 1:1**, **Feed portrait 4:5**, **Classic 4:3**, **Cinema flat 1.85:1**, **Cinema 2.39:1** (or **4K**), **Ultra-wide 21:9**, or **Custom size** (width x height). The format that matches your project's shape is marked *project*. Each shot shows its take from the part you chose (see below), placed on its exact frame; your song is the soundtrack. Shots not rendered yet appear as storyboard cards, so you can export a draft any time (the file name says *(draft)*). **Show in folder** opens the result.
 
 Under the formats, **Export** says what it will make before you press the button: the folder (the project's `exports` folder unless you press **Choose…**, which remembers your pick for the project), the file name (type your own, or leave it empty for `Title - Format - date time`; a name that is already taken gets a number, so an export never replaces a file), the length and a rough file size. The film's report files are saved beside it.
+
+![Export: the formats and what each is for, and below them where the film will be saved, what it will be called, how long it is and roughly how big](img/export-output.png)
 
 ### Which part of a take a shot shows
 
