@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.53.7 (2026-10-19)
+
+- **The timeline's Layers row is tidy.** With no layers the row is one line that fits its lane; before, a two-line hint and its button spilled over the first shots. With layers, the row's label and **+ Add layer** button show only while the pointer is on the row, so they no longer sit on top of the bars. (The + Add menu and **Y** still add layers.)
+
 ## 1.53.6 (2026-10-19)
 
 - **Instruments are heard, not only listed.** The old check read stems that were never made (the separator only produced vocals), so it found nothing. The song can now be listened to (**Instruments, Listen to the song**: free, on this computer, a minute or two): drums, bass, guitar and piano are measured shot by shot, so a shot is recommended only where its instrument is really playing, and an instrument you did not list is found.

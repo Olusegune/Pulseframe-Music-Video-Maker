@@ -131,6 +131,10 @@ mockIPC((cmd, a) => {
       return { generated_at: "2026-10-18 09:00", budget_usd: 50, retry_rate: { economy: 0.4, standard: 0.25, premium: 0.15 }, basis: { charged: "what it cost before", listed: "published", seeded: "starting figure", assumed: "a high guess" },
         plans: { economy: plan("Economy", 3, m("Hailuo 2.3", "standard", 0.15)), balanced: plan("Balanced", 9, m("Kling", "standard", 0.51)), premium: plan("Premium", 68.7, m("Seedance 2", "premium", 4.59), true) } };
     }
+    case "lookcheck": return { look: { id: "claymation", name: "Claymation", family: "stylised" }, strength: "standard", counts: { match: 0, other: 1, unrecorded: 0, yours: 1 },
+      items: [{ id: "c_sege", name: "Sege", kind: "character", picture: "assets/refs/character_sege.png", state: "other" }, { id: "c_amara", name: "Amara", kind: "character", picture: "assets/refs/character_amara.png", state: "yours" }],
+      flagged_shots: ["S01-04", "S02-02"], redraw: ["c_sege", "c_amara"], lead: "c_sege",
+      advice: "1 of your reference pictures was made in another look. A picture is followed before the words, so shots keep coming out like it: redraw it in Claymation. The director's review flagged the look in 2 takes." };
     case "instruments": return { declared: [{ name: "saxophone" }], to_confirm: ["saxophone"], heard: ["bass", "drums"], listened: true, name_candidates: ["saxophone", "trumpet", "flute"], unnamed: [],
       skipped: [{ shot: "S06-01", why: "A quiet story scene." }], shots: [
       { shot: "S02-03", scene: 2, start: 14, end: 22.5, instrument: "bass", cue: "Show the bassist's fingers on the bass guitar strings.", reason: "The bass is clearly playing here, and nobody in the shot is shown playing it.", applied: false, source: "heard", level: 0.9,
@@ -328,7 +332,7 @@ const scenes: Record<string, () => ReactNode> = {
   compare: () => <div className="sheet glass viewer-sheet" style={{ width: 920 }}><div className="vs-head"><h2 className="num">Shot S01-03</h2></div><CompareLazy /></div>,
   directionlibrary: () => <DirectionLibrarySheet dir={DIR} onClose={noop} onApplied={noop} />,
   directions: () => <div style={{ maxWidth: 1180, margin: "0 auto", padding: 24 }}><CreativeDirections project={project} onPlanned={noop} onSettings={noop} /></div>,
-  looks: () => <LookPicker value={{ style: "auto" }} director={false} onCancel={noop} onSave={noop} />,
+  looks: () => <LookPicker value={{ style: "claymation" }} director={false} dir={DIR} onCancel={noop} onSave={noop} onRedraw={noop} />,
   lighting: () => <LightingSheet dir={DIR} onClose={noop} />,
   cleanup: () => <CleanupSheet dir={DIR} onClose={noop} onChanged={noop} />,
   modelchoice: () => card(<><h2>Choose your picture model</h2><p className="sub">Choosing one fixes it for the whole project, which keeps your characters looking the same in every picture.</p><ModelChoice dir={DIR} kind="image" /></>, 560),

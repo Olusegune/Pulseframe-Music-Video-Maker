@@ -317,7 +317,11 @@ The **Look** picker in Director Mode also lets you edit the exact style wording 
 
 When the Director's review flags a take for its look, the retry says so plainly, and pictures made in the chosen look are sent first.
 
+![The Look sheet with How strictly and Your pictures and this look](img/looks.png)
+
 **Instruments you hear but do not see.** Open **Instruments** (left rail, More) and press **Listen to the song** (free, on this computer, a minute or two the first time). PULSEFRAME then knows where the drums, bass, guitar and piano play, shot by shot. Where one plays and nobody is shown playing it, the shot is recommended with two fixes: **Add to this shot** (a line in its prompt) or, better, **Add the close-up**: a short cutaway of a cast member's hands playing the instrument, put right after the shot as a normal frame. It chooses the player from your cast (whoever's notes say they play it, otherwise one person for the whole video; you can pick another), suggests only a few per instrument, and makes nothing and charges nothing until you make the frame yourself. If something else plays (a saxophone, say) PULSEFRAME asks you to name it, offering what your screenplay mentions first.
+
+![Instruments: listened to the song, a suggested cutaway of the bassist's hands, and an added close-up](img/instruments.png)
 
 ### Director Command
 
@@ -1120,7 +1124,7 @@ New pictures never replace your keyframes by themselves. They wait beside the ol
 
 **Compose, with less on it.** The Start → End tab no longer repeats its own heading, and the six ideas for how a shot ends are behind *Need an idea?*. Taking two takes side by side now has one *Sound* control (Off, Left or Right) in the controls instead of a link under each take.
 
-**Layers on the timeline.** Text, pictures, icons and shapes over the film are bars in the **Layers** row above the shots. Move the playhead to where one should appear, then add it: press **+ Add** (or **Y**), right-click the Layers row at the spot you want, or drop a picture file onto the row. It shows for four seconds from there. Drag the middle of a bar to move it in time and its ends to trim it; drag it **up or down** to bring it in front of, or send it behind, the layers it overlaps (the top lane is the front). With a bar selected, **Up** and **Down** do the same from the keyboard. In the Layers panel, *When it shows* has Start and End boxes and "at the playhead" buttons, and **Show it on the timeline** jumps to a layer you just added.
+**Layers on the timeline.** Text, pictures, icons and shapes over the film are bars in the **Layers** row above the shots. Move the playhead to where one should appear, then add it: press **+ Add** (or **Y**), right-click the Layers row at the spot you want, or drop a picture file onto the row. With no layers yet the row is a single line (*Layers, + Add layer, ...*) that never covers the shots; once there are layers, the row's **Layers** label and **+ Add layer** button appear only while the pointer is on the row, so they never sit over a bar. It shows for four seconds from there. Drag the middle of a bar to move it in time and its ends to trim it; drag it **up or down** to bring it in front of, or send it behind, the layers it overlaps (the top lane is the front). With a bar selected, **Up** and **Down** do the same from the keyboard. In the Layers panel, *When it shows* has Start and End boxes and "at the playhead" buttons, and **Show it on the timeline** jumps to a layer you just added.
 
 ![Layers: bars on the timeline, front layer on top](img/layerlanes.png)
 

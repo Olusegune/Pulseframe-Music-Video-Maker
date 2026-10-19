@@ -41,7 +41,7 @@ const SCENES = {
   compare: ["comparetakes.png", "scene=compare"],
   dirlib: ["directionlib.png", "scene=directionlibrary&clickcss=.dl-card:nth-child(2)"],
   directions: ["directions.png", "scene=directions"],
-  looks: ["looks.png", "scene=looks"],
+  looks: ["looks.png", "scene=looks", { width: 1000, height: 1400 }],     // a sheet with its own scrolling list: shown at a real window size, not stretched to its full length
   lighting: ["lighting.png", "scene=lighting&clickcss=.lt-run:nth-of-type(3) > summary"],
   cleanup: ["cleanup.png", "scene=cleanup"],
   models: ["modelchoice.png", "scene=modelchoice"],
@@ -97,14 +97,14 @@ await send("Page.enable");
 for (const name of names) {
   const spec = SCENES[name];
   if (!spec) { console.error(`unknown scene: ${name} (try: ${Object.keys(SCENES).join(", ")})`); continue; }
-  const [file, query] = spec;
+  const [file, query, fixed] = spec;
   try {
     await send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 2400, deviceScaleFactor: 1, mobile: false });
     await send("Page.navigate", { url: `${BASE}?${query.replace(/ /g, "%20")}` });
     let size = null;
     for (let i = 0; i < 80 && !size; i++) { await sleep(250); const t = await evalJs("document.title"); if (/^\d+,\d+$/.test(t ?? "")) size = t.split(",").map(Number); }
     if (!size) { console.error(`${name}: the screen never reported its size`); continue; }
-    const [w, h] = [Math.min(1500, size[0]), Math.min(3400, size[1])];
+    const [w, h] = fixed ? [fixed.width, fixed.height] : [Math.min(1500, size[0]), Math.min(3400, size[1])];
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await sleep(700);
     const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
