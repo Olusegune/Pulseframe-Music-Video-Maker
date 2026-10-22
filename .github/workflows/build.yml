@@ -45,7 +45,7 @@ jobs:
         with: { tool: cargo-audit }
       - name: Rust packages (a known vulnerability fails the build; maintenance notices do not)
         run: cargo audit --file src-tauri/Cargo.lock
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.11" }
       - run: python -m compileall -q analysis/pulseframe_analysis
 
@@ -111,7 +111,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.11" }
       - name: Install PyTorch (CPU on Windows; default wheels on macOS)
         shell: bash
