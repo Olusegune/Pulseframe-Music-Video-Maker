@@ -1,7 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
+import { Fold } from "./Fold";
 import { api, errorText, type ColourMatchState } from "./api";
 import * as I from "./icons";
+
+/** The film-wide colour cast (yellow, orange…) the shots share, an option to take it out at export, and a mild denoise. Free and local; the takes are never changed. */
+export function CastPanel({ st, busy, onSet }: { st: ColourMatchState; busy: boolean; onSet: (data: Record<string, unknown>) => void }) {
+  const found = !!st.cast_found && !!st.cast;
+  return (
+    <Fold id="colour-cast" title="Colour cast and noise" hint={found ? `${st.cast!.name} cast found` : "no cast found"} defaultOpen={found}>
+      <p className={found ? "error-text cm-cast" : "cm-ok"} role={found ? "alert" : undefined}>
+        {found ? `The whole film leans ${st.cast!.name} (${Math.round(st.cast!.amount * 100)}% off neutral). AI image models, GPT Image above all, tend to do this.`
+          : "The film's colours sit close to neutral. No overall tint was found."}</p>
+      <label className="ly-check"><input type="checkbox" checked={!!st.neutralise} disabled={busy} onChange={(e) => onSet({ neutralise: e.target.checked })} /> Neutralise colour cast when exporting</label>
+      <label className="field"><span>Smooth noise and grain when exporting</span>
+        <select className="text-input" value={st.denoise ?? "off"} disabled={busy} onChange={(e) => onSet({ denoise: e.target.value })}>
+          <option value="off">Off</option><option value="light">Light</option><option value="medium">Medium (can soften detail)</option></select></label>
+      <p className="dim">Measured against neutral grey over the whole film, so one deliberately coloured scene does not count. Applied only when the film is put together.</p>
+    </Fold>
+  );
+}
 
 /**
  * Colour match: shots made by AI can differ in brightness and colour from one to the next. Look at the shots, see which are off, and have the export nudge them towards the
@@ -37,6 +55,7 @@ export function ColourMatchSheet({ dir, onClose }: { dir: string; onClose: () =>
           <label className="field"><span>Match to</span>
             <select className="text-input" value={st!.reference ?? ""} onChange={(e) => run("ref", "set", { reference: e.target.value })}>
               <option value="">The typical shot</option>{st!.rows.map((r) => <option key={r.shot} value={r.shot}>{r.shot}</option>)}</select></label></div>}
+        {looked && <CastPanel st={st!} busy={!!busy} onSet={(data) => run("cast", "set", data)} />}
         {err && <p className="error-text" role="alert">{err}</p>}
         {looked && !st!.rows.some((r) => r.adjusted) && <p className="cm-ok">Your shots already match well. Nothing needs nudging.</p>}
         {looked && <ul className="cm-list">

@@ -1083,6 +1083,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
                            "and no subtitles, captions or written words appear."))
     if look["avoid"] and "negative_prompt" not in roles and not style_lock:      # a style lock already says it, and is never dropped
         blocks.append((4, f"Avoid: {look['avoid']}."))
+    from . import cleanimage as CLEAN       # no colour cast, waxy skin or heavy noise (a negative prompt where the model has one; this line always, it is short)
+    clean_line = CLEAN.positive(project, look)
+    if clean_line:
+        blocks.append((8, clean_line))
     from . import anatomy as ANAT          # people in the shot: ask for correct hands and limbs (a stronger line when hands hold or touch)
     g = ANAT.guard(shot)
     if g and not only:
@@ -1199,9 +1203,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if project.get("quality") == "max" and "bitrate_mode" in fields and "high" in (fields["bitrate_mode"].get("enum") or []):
         payload["bitrate_mode"] = "high"
     hands = ANAT.hands_guard(shot, any(r.get("kind") == "prop" for r in image_refs))
-    if "negative_prompt" in roles and (look["avoid"] or ANAT.guard(shot) or hands):
+    if "negative_prompt" in roles and (look["avoid"] or ANAT.guard(shot) or hands or CLEAN.negative_terms(project, look)):
         base = f"{look['avoid']}, text, subtitles, watermark" if look["avoid"] else "text, subtitles, watermark"
-        payload[roles["negative_prompt"]] = ANAT.negative(f"{base}, {ANAT.NO_INSTRUMENTS}" if hands else base, shot)
+        payload[roles["negative_prompt"]] = CLEAN.merge_negative(ANAT.negative(f"{base}, {ANAT.NO_INSTRUMENTS}" if hands else base, shot), project, look)
     if "audio" in roles:   # the song is the master audio track (PRD §3), unless the model speaks this scene's lines itself
         payload[roles["audio"]] = bool(native)
     for k, v in (overrides or {}).items():  # Director Mode pins always win

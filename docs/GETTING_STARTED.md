@@ -1134,6 +1134,8 @@ New pictures never replace your keyframes by themselves. They wait beside the ol
 
 ![Colour match](img/colourmatch.png)
 
+**Colour cast and noise.** AI models, GPT Image above all, tend to give pictures a yellow or golden tint, waxy skin and grain. Every request now asks for neutral colour, natural skin and clean pictures. In *Colour match*, open **Colour cast and noise** after *Look at the shots*: it says if the whole film leans yellow (or another tint) and, if so, **Neutralise colour cast when exporting** is on; you can switch it off, and add a light or medium noise smoothing. Your takes are never changed. A look that wants warmth or grain (sepia, vintage, film grain) is left alone.
+
 **Bigger shot pictures on the timeline.** The timeline starts taller and its shot cards never shrink below a readable size; drag its top edge to change it.
 
 **Supervisor and Director changes, with pictures.** Every joined shot in *Director changes* shows its picture, the beats it joined as short lines, the cautions as small chips, and the reason behind *Why*; **Split back** undoes a join. Each finding in the list shows its shot beside it.

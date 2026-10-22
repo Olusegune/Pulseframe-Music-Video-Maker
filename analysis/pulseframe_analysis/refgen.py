@@ -387,7 +387,13 @@ def build_payload(d: str, p, j: dict, man: dict) -> dict:
     """The request for one picture job: the prompt, the reference pictures it is to be consistent with, and a fitting shape."""
     from . import render as R
     roles = man["roles"]
-    payload: dict = {roles.get("prompt", "prompt"): j["asset_prompt"]}
+    from . import cleanimage as CLEAN
+    project = _project(d)
+    look = R.resolve_look(project) if project.get("look") else {}
+    clean = CLEAN.positive(project, look)
+    payload: dict = {roles.get("prompt", "prompt"): f"{j['asset_prompt']} {clean}" if clean else j["asset_prompt"]}
+    if "negative_prompt" in roles and CLEAN.negative_terms(project, look):
+        payload[roles["negative_prompt"]] = CLEAN.negative_terms(project, look)
     refs = []
     for r in j.get("asset_refs") or []:
         path = os.path.join(d, r["path"])

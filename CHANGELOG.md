@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Yellow, waxy and noisy pictures are now guarded against.** Every picture and video request carries a short clean-image line (neutral white balance, no yellow, golden or sepia cast, natural skin with visible pores and no beauty-filter smoothing, no heavy grain or noise), as a negative prompt where the model has one and as plain words where it does not (OpenAI's models, for one). Warm light is still allowed in the light itself, and the guard steps aside on its own for looks that want warmth or grain (sepia, vintage, nostalgia, film stock, live-action keeps its film grain) and leaves stylised looks' skin alone. A project can turn it off or keep warmth or grain with `clean_image` in its project settings.
+- **Colour match now checks for a colour cast against neutral, not only between shots.** *Colour match, Colour cast and noise* reports a tint the whole film shares (a yellow film stays yellow when every shot matches the others) and, when it finds one, switches on **Neutralise colour cast when exporting** by default. It takes the cast out of every shot while the film is put together; your takes are never changed. An optional **Smooth noise and grain** (Light or Medium) is off by default. Measured on the shots' average colour, so it is a good guide rather than proof; checked on test footage only, not against real provider output.
+
 ## 1.53.7 (2026-10-19)
 
 - **The timeline's Layers row is tidy.** With no layers the row is one line that fits its lane; before, a two-line hint and its button spilled over the first shots. With layers, the row's label and **+ Add layer** button show only while the pointer is on the row, so they no longer sit on top of the bars. (The + Add menu and **Y** still add layers.)

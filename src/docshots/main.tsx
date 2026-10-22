@@ -104,7 +104,8 @@ const project: LoadedProject = { dir: DIR, project: { title: "Exit Plan", state:
 
 const layer = (id: string, kind: string, text: string, start: number | null, end: number | null, over: Record<string, unknown> = {}) => ({ id, kind, text, source: "own", start, end, x: 0.5, y: 0.5, size: 0.08, width: 0.6, color: "#ffffff", fade: 0.3, enabled: true, placed: start !== null, reason: "", explicit: true, explicit_end: true, ...over });
 const layerList = [layer("l1", "text", "Exit Plan", 2, 7), layer("l2", "icon", "Heart", 4, 9, { icon: "heart" }), layer("l3", "fill", "Warm tint", 0, 30, { color: "#e8b45c", opacity: 0.18 }), layer("l4", "text", "Lagos, 2019", 12, 16)];
-const colourState = { enabled: true, strength: 0.7, reference: null, analysed: 12, adjusted: 2, rows: ids.map((id, i) => ({ shot: id, distance: i === 2 ? 0.34 : i === 5 ? 0.22 : 0.05 + (i % 3) * 0.02, bright: i === 2 ? 0.3 : -0.2, adjusted: i === 2 || i === 5, is_reference: false })) };
+const colourState = { enabled: true, strength: 0.7, reference: null, analysed: 12, adjusted: 2, rows: ids.map((id, i) => ({ shot: id, distance: i === 2 ? 0.34 : i === 5 ? 0.22 : 0.05 + (i % 3) * 0.02, bright: i === 2 ? 0.3 : -0.2, adjusted: i === 2 || i === 5, is_reference: false })),
+  cast: { du: -21, dv: 9, amount: 0.103, name: "yellow" }, cast_found: true, neutralise: true, denoise: "off" };
 
 const stalledJobs: Job[] = ["S01-03", "S02-07", "S06-02", "S08-05", "S01-08", "S02-03"].map((s, i) => mk("w" + i, s, i, { state: "queued", output: null, model: i % 2 ? "bytedance/seedance-2-mini" : "minimax-h3/image-to-video", created: now - 900 + i * 20, updated: now - 900 + i * 20, attempts: 0 }));
 

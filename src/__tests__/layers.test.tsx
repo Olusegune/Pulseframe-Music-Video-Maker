@@ -9,7 +9,7 @@ import type { Overlay } from "../api";
 import { KeysEditor } from "../KeysEditor";
 import { LayerStrip } from "../LayerStrip";
 import { PreviewSheet } from "../PreviewSheet";
-import { ColourMatchSheet } from "../ColourMatch";
+import { CastPanel, ColourMatchSheet } from "../ColourMatch";
 import icons from "../shapeIcons.json";
 
 const layer = (over: Partial<Overlay> = {}): Overlay => ({ id: "ov_1", kind: "text", text: "Hello", source: "manual", start: 2, end: 8, x: 0.5, y: 0.5, size: 0.08, width: 0.5, color: "#ffffff",
@@ -86,6 +86,22 @@ describe("preview and colour match windows", () => {
     const html = renderToStaticMarkup(<ColourMatchSheet dir="/p" onClose={() => {}} />);
     expect(html).toContain("Look at the shots");
     expect(html).toContain("Your takes are never changed");
+  });
+});
+
+describe("colour cast panel", () => {
+  const base = { enabled: false, strength: 0.7, reference: null, analysed: 1, adjusted: 0, rows: [], cast: { du: -24, dv: 10, amount: 0.11, name: "yellow" }, cast_found: true, neutralise: true, denoise: "off" as const };
+  it("names a film-wide cast, offers to neutralise it and to smooth noise", () => {
+    const html = renderToStaticMarkup(<CastPanel st={base} busy={false} onSet={() => {}} />);
+    expect(html).toContain("The whole film leans yellow (11% off neutral)");
+    expect(html).toContain("Neutralise colour cast when exporting");
+    expect(html).toMatch(/checked=""/);
+    expect(html).toContain("Smooth noise and grain");
+  });
+  it("says so plainly when the colours are fine", () => {
+    const html = renderToStaticMarkup(<CastPanel st={{ ...base, cast: { du: 0, dv: 0, amount: 0, name: "neutral" }, cast_found: false, neutralise: false }} busy={false} onSet={() => {}} />);
+    expect(html).toContain("No overall tint was found");
+    expect(html).not.toContain("leans");
   });
 });
 

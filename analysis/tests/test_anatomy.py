@@ -86,7 +86,7 @@ def test_a_model_with_a_negative_prompt_is_told_what_to_avoid_even_without_a_loo
     p = build(shot, video_model(negative=True), project={"look": "A watercolour film."})
     assert "fused fingers" in p["negative_prompt"]
     p2 = build({"performers": [], "beats": ["The sea."]}, video_model(negative=True), project={"look": "A watercolour film."})
-    assert "negative_prompt" not in p2
+    assert "fused fingers" not in p2["negative_prompt"] and "yellow cast" in p2["negative_prompt"]      # no people: no anatomy terms, but the clean-image guard is still there
 
 
 # ---------------------------------------------------------------- the checkers

@@ -4,6 +4,10 @@ sent anywhere, and the takes themselves are never changed: the correction is onl
 
 The correction is a straight-line adjustment of brightness (Y) and the two colour channels (U, V), strong enough to move a shot towards the reference by `strength` (0 to 1).
 
+Separately, "Neutralise colour cast" measures how far the whole film sits from neutral grey (a grey-world check on U and V, the median over the shots so one coloured scene does not
+count) and, when it is switched on, takes that cast out of every shot at assembly. AI models, GPT Image above all, tend to give a film-wide yellow. An optional light denoise (hqdn3d)
+can be added. Both are applied only at export, like the matching.
+
   python -m pulseframe_analysis.colormatch <state|analyze|set|clear> <project> --data '{...}'
 """
 from __future__ import annotations
@@ -20,6 +24,10 @@ GRADE = "grade.json"
 MIN_GAIN, MAX_GAIN = 0.75, 1.35          # a correction never stretches or squeezes a channel more than this
 IGNORE_BELOW = 0.06                      # shots already this close to the reference (as a fraction of the range) are left alone
 SAMPLES = (0.2, 0.5, 0.8)
+CAST_FLAG = 0.05                         # a film-wide cast (fraction of the studio chroma range) at or above this is reported and neutralised by default
+MAX_SHIFT = 24.0                         # the most a chroma channel is ever shifted to neutralise a cast (studio-range units)
+NEUTRAL_STRENGTH = 0.85
+DENOISE = {"off": "", "light": "hqdn3d=1.5:1.2:4:3", "medium": "hqdn3d=3:2.5:6:5"}
 
 
 def emit(**kw) -> None:
@@ -54,7 +62,48 @@ def _write(path: str, data) -> None:
 def load(d: str) -> dict:
     g = _read(os.path.join(d, GRADE), {}) or {}
     return {"enabled": bool(g.get("enabled", False)), "strength": min(1.0, max(0.0, float(g.get("strength", 0.7)))), "reference": g.get("reference"),
-            "shots": g.get("shots") or {}, "stats": g.get("stats") or {}, "analysed": g.get("analysed")}
+            "shots": g.get("shots") or {}, "stats": g.get("stats") or {}, "analysed": g.get("analysed"),
+            "neutralise": g.get("neutralise"), "denoise": g.get("denoise") if g.get("denoise") in DENOISE else "off"}
+
+
+def cast_of(stat: dict) -> dict:
+    """How far this average colour is from neutral grey: du/dv in studio units, the amount as a fraction of the range, and a plain name for the tint."""
+    du, dv = stat["u"][0] - 128.0, stat["v"][0] - 128.0
+    amount = (du * du + dv * dv) ** 0.5 / 224
+    if amount < 0.01:
+        name = "neutral"
+    elif du < 0 and dv >= -abs(du) * 0.3:
+        name = "yellow" if dv < abs(du) * 0.6 else "orange"
+    elif du >= 0 and dv < 0:
+        name = "blue"
+    elif du >= 0:
+        name = "magenta"
+    else:
+        name = "green"
+    return {"du": round(du, 2), "dv": round(dv, 2), "amount": round(amount, 3), "name": name}
+
+
+def film_cast(stats: dict) -> dict | None:
+    """The cast the whole film shares: the median of the shots' own, so one deliberately coloured scene does not move it."""
+    if not stats:
+        return None
+    return cast_of({"u": [statistics.median(s["u"][0] for s in stats.values())], "v": [statistics.median(s["v"][0] for s in stats.values())]})
+
+
+def _neutralise_on(g: dict) -> bool:
+    """On when asked for; when never decided, on exactly when a film-wide cast was found."""
+    if g["neutralise"] is not None:
+        return bool(g["neutralise"])
+    c = film_cast(g["stats"])
+    return bool(c and c["amount"] >= CAST_FLAG)
+
+
+def _shift(g: dict) -> tuple[float, float]:
+    """The chroma shift (U, V) that takes the film-wide cast out, limited so a mistaken reading can never wreck the picture."""
+    c = film_cast(g["stats"])
+    if not c or not _neutralise_on(g):
+        return 0.0, 0.0
+    return (max(-MAX_SHIFT, min(MAX_SHIFT, -c["du"] * NEUTRAL_STRENGTH)), max(-MAX_SHIFT, min(MAX_SHIFT, -c["dv"] * NEUTRAL_STRENGTH)))
 
 
 def _yuv(rgb):
@@ -174,7 +223,7 @@ def analyze(d: str, strength: float | None = None, reference: str | None = None)
     for sid, st in stats.items():
         if sid != ref_id and _distance(st, ref) >= IGNORE_BELOW:
             shots[sid] = _correction(st, ref, strength)
-    grade = {"enabled": cur["enabled"], "strength": strength, "reference": ref_id if ref_id in stats else None, "shots": shots, "stats": {k: {c: [round(x, 2) for x in v] for c, v in s.items()} for k, s in stats.items()},
+    grade = {"neutralise": cur["neutralise"], "denoise": cur["denoise"], "enabled": cur["enabled"], "strength": strength, "reference": ref_id if ref_id in stats else None, "shots": shots, "stats": {k: {c: [round(x, 2) for x in v] for c, v in s.items()} for k, s in stats.items()},
              "analysed": int(time.time())}
     _write(os.path.join(d, GRADE), grade)
     return state(d)
@@ -188,7 +237,11 @@ def state(d: str) -> dict:
         rows.append({"shot": sid, "distance": round(_distance(st, ref), 3) if ref else 0.0, "bright": round(st["y"][0] - ref["y"][0], 1) if ref else 0.0,
                      "adjusted": sid in g["shots"], "is_reference": sid == g["reference"]})
     rows.sort(key=lambda r: -r["distance"])
-    return {"enabled": g["enabled"], "strength": g["strength"], "reference": g["reference"], "analysed": g["analysed"], "rows": rows, "adjusted": len(g["shots"])}
+    cast = film_cast(g["stats"])
+    for r in rows:
+        r["cast"] = cast_of(g["stats"][r["shot"]])["name"]
+    return {"enabled": g["enabled"], "strength": g["strength"], "reference": g["reference"], "analysed": g["analysed"], "rows": rows, "adjusted": len(g["shots"]),
+            "cast": cast, "cast_found": bool(cast and cast["amount"] >= CAST_FLAG), "neutralise": _neutralise_on(g), "denoise": g["denoise"]}
 
 
 def set_options(d: str, spec: dict) -> dict:
@@ -198,6 +251,12 @@ def set_options(d: str, spec: dict) -> dict:
         raise SystemExit("Look at the shots first.")
     if "enabled" in spec:
         g["enabled"] = bool(spec["enabled"])
+        _write(os.path.join(d, GRADE), g)
+    if "neutralise" in spec:
+        g["neutralise"] = bool(spec["neutralise"])
+        _write(os.path.join(d, GRADE), g)
+    if spec.get("denoise") in DENOISE:
+        g["denoise"] = spec["denoise"]
         _write(os.path.join(d, GRADE), g)
     if "strength" in spec or "reference" in spec:
         analyze(d, strength=spec.get("strength"), reference=spec["reference"] if "reference" in spec else None)
@@ -215,13 +274,18 @@ def filter_for(d: str, shot_id: str) -> str:
     """The ffmpeg filter for this shot's correction ('' when there is none, it is off, or the shot is the reference). Only numbers made here go in."""
     g = load(d)
     fix = g["shots"].get(shot_id) if g["enabled"] else None
-    if not fix:
-        return ""
+    su, sv = _shift(g)
     parts = []
-    for ch, lo, hi in (("y", 16, 235), ("u", 16, 240), ("v", 16, 240)):
-        a, b = (float(x) for x in fix[ch])
-        parts.append(f"{ch}='clip(val*{a:.4f}+({b:.3f}),{lo},{hi})'")
-    return "lutyuv=" + ":".join(parts)
+    if fix or su or sv:
+        for ch, lo, hi in (("y", 16, 235), ("u", 16, 240), ("v", 16, 240)):
+            a, b = (float(x) for x in fix[ch]) if fix else (1.0, 0.0)
+            b += {"u": su, "v": sv}.get(ch, 0.0)
+            if fix or (a, b) != (1.0, 0.0):
+                parts.append(f"{ch}='clip(val*{a:.4f}+({b:.3f}),{lo},{hi})'")
+    chain = ["lutyuv=" + ":".join(parts)] if parts else []
+    if DENOISE[g["denoise"]]:
+        chain.append(DENOISE[g["denoise"]])
+    return ",".join(chain)
 
 
 def signature(d: str, shot_id: str) -> str:
