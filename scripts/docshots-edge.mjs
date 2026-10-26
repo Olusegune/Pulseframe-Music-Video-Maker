@@ -38,6 +38,8 @@ const SCENES = {
   handfix: ["handfix.png", "scene=handfix&drag=0.40,0.48,0.62,0.86"],
   budget: ["planbudget.png", "scene=planbudget"],
   select: ["selectreview.png", "scene=selectreview"],
+  lookcheck: ["lookcheck.png", "scene=lookcheck"],
+  oneshot: ["oneshot.png", "scene=oneshot"],
   compare: ["comparetakes.png", "scene=compare"],
   dirlib: ["directionlib.png", "scene=directionlibrary&clickcss=.dl-card:nth-child(2)"],
   directions: ["directions.png", "scene=directions"],

@@ -6,6 +6,8 @@ import { FramesPanel } from "./Frames";
 import { ask } from "./ask";
 import { KeyframeBoard } from "./KeyframeBoard";
 import { kfLine, kfSummary, kfToMake } from "./kfBoardLogic";
+import { LookCheck } from "./LookCheck";
+import { ColourMatchSheet } from "./ColourMatch";
 
 /** Select → keyframes → review → video: pay for video only where the still is already right.
  *  Nothing is deleted: rejected stills are only hidden from automatic picks, and earlier takes stay in each shot's versions. */
@@ -64,6 +66,7 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued,
   const [note, setNote] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+  const [colourOpen, setColourOpen] = useState(false);
   const ids = useMemo(() => shots.filter((s) => sel.has(s.id)).map((s) => s.id), [shots, sel]);
   const editable = (s: BoardShot) => !s.locked;
 
@@ -109,6 +112,16 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued,
     return ask(`Make a new keyframe for ${id} on ${rr?.label ?? rr?.model}.
 
 Cost: ${money(e, rr?.provider)}. Start?`);
+  };
+  /** Several stills again, to fix what the look check found: priced as one batch and confirmed like any other. */
+  const rerollMany = async (shotIds: string[], note: string) => {
+    const rr = route?.image;
+    const list = shotIds.filter((id) => !(lockedNow[id] ?? shots.find((s) => s.id === id)?.locked));
+    if (!rr?.provider || !list.length) return;
+    const e = await api.renderEstimate(dir, list, rr.provider, rr.model ?? null, "image").catch(() => null);
+    if (await ask(`Make ${list.length} new still${list.length === 1 ? "" : "s"} on ${rr.label ?? rr.model}, asking for: ${note}.
+
+Cost: ${money(e, rr.provider)}. Nothing already approved is replaced. Start?`)) void queue(list, "image", 1, [note]);
   };
   const queue = async (shotIds: string[], k: "image" | "video", n: number, fix: string[] = []) => {
     const rr = route?.[k];
@@ -193,6 +206,9 @@ Cost: ${money(e, rr?.provider)}. Start?`);
               </div>
             </div>);
           })()}
+          <LookCheck dir={dir} shots={ids} busy={!!busy} onReroll={(sh, note) => void rerollMany(sh, note)} onColourMatch={() => setColourOpen(true)}
+            signature={ids.map((id) => { const o = opts[id]; const img = o?.chosen ?? o?.options.find((p) => !p.rejected)?.image; return img ? `${id}=${img}` : ""; }).filter(Boolean).join("|")} />
+          {colourOpen && <ColourMatchSheet dir={dir} onClose={() => setColourOpen(false)} />}
           {view === "sheet" && <KeyframeBoard dir={dir} shots={shots.filter((s) => sel.has(s.id)).map((s) => ({ ...s, locked: lockedNow[s.id] ?? s.locked }))} opts={opts} thumbs={thumbs} look={look} modes={modes}
             onChoose={(shot, job) => act(() => api.library(dir, "choose_keyframe", { shot, job }))}
             onLock={(shot, on) => act(async () => { await api.library(dir, "lock", { shot, on }); setLockedNow((l) => ({ ...l, [shot]: on })); })}

@@ -407,8 +407,9 @@ function InputWidget({ f, value, onChange }: { f: ManifestInput; value: unknown;
 
 // ---------------------------------------------------------------- confirmation
 
-export function ConfirmRender({ count, seconds, provider, model, onCancel, onConfirm, dir, shots, modelId, kind = "video" }: {
+export function ConfirmRender({ count, seconds, provider, model, onCancel, onConfirm, onTestFirst, dir, shots, modelId, kind = "video" }: {
   count: number; seconds: number; provider: string; model: string; onCancel: () => void; onConfirm: () => void;
+  onTestFirst?: () => void;      // given: offers to render one shot first, to see the look before paying for the rest
   dir?: string; shots?: string[]; modelId?: string | null; kind?: "video" | "image" | "lipsync";
 }) {
   const [est, setEst] = useState<Estimate | null>(null);
@@ -456,6 +457,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
           re-sends a render automatically.</p>
         <div className="sheet-actions">
           <button className="btn ghost" onClick={onCancel}>Cancel</button>
+          {onTestFirst && count > 1 && <button className="btn" onClick={onTestFirst} title="Render one shot, look at it, then decide about the rest">Test one shot first</button>}
           <button className="btn primary" onClick={onConfirm} autoFocus={!big} disabled={!!est?.native_blocked?.length}>
             {fixFirst.length > 0 ? "Render anyway" : est?.usd != null ? `Render · ≈ $${est.usd.toFixed(2)}` : "Render"}</button>
         </div>

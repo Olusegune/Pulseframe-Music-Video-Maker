@@ -905,3 +905,20 @@ body:has(.overlay) .tour { visibility: hidden; }
 .asset-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .asset-files .chip .link { margin-left: 6px; }
 .lib-item:has(.asset-edit) .lib-actions { display: none; }
+
+/* look check in the keyframe review */
+.lc { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line, rgba(128,128,128,.25)); border-radius: 10px; display: grid; gap: var(--sp-2); }
+.lc-head { display: flex; align-items: center; gap: var(--sp-2); }
+.lc-ok { margin: 0; display: flex; align-items: center; gap: 6px; }
+.lc-item { padding-left: var(--sp-2); border-left: 3px solid var(--warn, #d9a441); }
+.lc-item.fix { border-left-color: var(--bad, #d9534f); }
+.lc-item.done { border-left-color: var(--ok, #3fa56b); }
+.lc-item p { margin: 4px 0; }
+.lc-title { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.lc-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+
+/* test one shot first */
+.ts-card { position: fixed; left: 84px; bottom: 16px; z-index: 40; width: min(420px, calc(100vw - 32px)); padding: var(--sp-3); border-radius: 12px; display: grid; gap: var(--sp-2); }
+.ts-head { display: flex; align-items: center; }
+.ts-video { width: 100%; border-radius: 8px; background: #000; max-height: 240px; }
+.ts-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }

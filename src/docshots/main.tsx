@@ -30,6 +30,8 @@ import { KeyframeTools } from "../KeyframeTools";
 import { HandFix } from "../HandFix";
 import { RoutingSheet } from "../Routing";
 import { SelectReview } from "../SelectReview";
+import { LookCheck } from "../LookCheck";
+import { TestShotSheet } from "../OneShotTest";
 import { DirectionLibrarySheet } from "../DirectionLibrary";
 import { CreativeDirections } from "../Directions";
 import { LookPicker } from "../Looks";
@@ -197,6 +199,11 @@ mockIPC((cmd, a) => {
         { id: "climax", kind: "climax_pace", level: "note", title: "The high point (Final Chorus) is cut no faster than the rest", detail: "A climax usually cuts faster than what leads to it.", shots: ["S09-01", "S09-02", "S09-03"], more: 0, open: "review_cut" },
         { id: "identity", kind: "continuity", level: "note", title: "A character may look different in 3 shots", detail: "The wardrobe notes of the shots in a scene do not agree.", shots: ["S02-05", "S02-06", "S06-06"], more: 0, open: "review_cut" }] };
     case "confirm_spend": return "docshot-token";
+    case "keyframe_check": return { checked: 8, total: 8, ok: false, faces_compared: false, cast: { name: "yellow", amount: 0.09 }, findings: [
+      { id: "cast", level: "fix", title: "The whole film leans yellow", shots: ids, fix: "neutralise", applied: false, reroll: ids, reroll_note: "neutral white balance",
+        advice: "Nearly every picture has the same yellow tint, so the video will too. Neutralise it when you export (free; your pictures are not changed), or make the stills again with the clean-image wording, which asks the model for true whites." },
+      { id: "noise", level: "warn", title: "Heavy grain or noise", shots: ["S01-03", "S02-01"], fix: null, applied: false, reroll: ["S01-03", "S02-01"], reroll_note: "clean and sharp, no grain",
+        advice: "S01-03, S02-01 look speckled, and video models tend to make noise worse. Make these stills again asking for a clean, sharp picture." }] };
     case "render_estimate": return { provider: "kie", model: "bytedance/seedance-2-mini", shots: 1, usd: 0.4, usd_known: 0.4, unknown: 0, basis: "test" };
     case "agent_connect": return { python: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", engine: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine", project: "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", ready: true,
       desktop_config: JSON.stringify({ mcpServers: { pulseframe: { command: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", args: ["-m", "pulseframe_analysis.agentapi", "serve", "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", "--actor", "agent:claude"], env: { PYTHONPATH: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine" } } } }, null, 2),
@@ -329,6 +336,9 @@ const scenes: Record<string, () => ReactNode> = {
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,
   planbudget: () => <RoutingSheet dir={DIR} onClose={noop} />,
+  lookcheck: () => card(<LookCheck dir={DIR} shots={ids} signature="S01-01=s1.png|S01-02=s2.png" onReroll={noop} />, 640),
+  oneshot: () => <TestShotSheet dir={DIR} candidates={ids} suggested={{ id: "S01-03", why: ["a mouth to sync to the song", "a face close enough to judge"] }} provider="kie" label="Wan 3.0" modelId="wan/3-0-video" onQueued={noop} onCancel={noop}
+    shots={ids.map((id, i) => ({ id, scene: 1, start: i * 6, end: i * 6 + 5, framing: "Close-up", beat: "Sege looks at the sea.", performers: ["Sege"], status: "ready", locked: false, approved: null, thumb_src: null, thumb_source: "keyframe", preview: null, keyframe: still(i), versions: [], references: [] })) as never} />,
   selectreview: () => <SelectReview dir={DIR} shots={ids.map((id, i) => ({ id, scene: 1, start: i * 6, end: i * 6 + 5, framing: ["Close-up", "Wide", "Medium", "Over the shoulder"][i % 4], beat: "", performers: [], status: "ready", locked: false, approved: null, thumb_src: null, thumb_source: "keyframe", preview: null, keyframe: still(i), versions: [], references: [] })) as never} sections={[{ label: "verse", group: "Verse 1", start: 0, end: 24 }, { label: "chorus", group: "Chorus", start: 24, end: 48 }] as never} initial={ids.slice(0, 4)} onClose={noop} onQueued={noop} />,
   compare: () => <div className="sheet glass viewer-sheet" style={{ width: 920 }}><div className="vs-head"><h2 className="num">Shot S01-03</h2></div><CompareLazy /></div>,
   directionlibrary: () => <DirectionLibrarySheet dir={DIR} onClose={noop} onApplied={noop} />,

@@ -92,6 +92,7 @@ export async function installMock() {
         const x = (a.data ?? {}) as Record<string, unknown> & { id?: string };
         const lib = () => ({ items: refs, assign: { project: refs.filter((r) => r.kind !== "character").map((r) => r.id), scenes: {}, shots: {} } });
         if (a.action === "storyboard") return board;
+        if (a.action === "keyframe_options") return Object.fromEntries(((x.shots as string[]) ?? []).map((id) => [id, { chosen: "assets/kf.png", options: [{ job: `k-${id}`, image: "assets/kf.png", model: "mock", provider: "fal", created: 1, rejected: false, check: null }], active: 0, failed: 0 }]));
         if (a.action === "pending_keyframes" || a.action === "thumbs") return {};
         if (a.action === "upsert") refs = x.id && refs.some((r) => r.id === x.id) ? refs.map((r) => (r.id === x.id ? { ...r, ...x } : r)) : [...refs, { id: `n${refs.length + 1}`, kind: "prop", name: "", files: [], notes: "", ...x } as (typeof refs)[number]];
         else if (a.action === "replace") refs = refs.map((r) => (r.id === x.id ? { ...r, files: [String(x.file)] } : r));
@@ -258,6 +259,9 @@ export async function installMock() {
       case "instruments": return { declared: [], to_confirm: ["saxophone"], heard: ["bass", "drums"], listened: true, name_candidates: ["saxophone", "trumpet", "flute"], unnamed: [{ shot: "S04-01", start: 40, end: 46, level: 0.7 }], skipped: [],
         shots: [{ shot: "S02-03", scene: 2, start: 14, end: 22.5, instrument: "bass", cue: "Show the bassist's fingers on the bass guitar strings.", reason: "The bass is clearly playing here, and nobody in the shot is shown playing it.", applied: false, source: "heard", level: 0.9,
           insert: { state: "suggested", player: "Sege", players: ["Sege", "Amara"], length: 2.5, prompt: "Extreme close-up of Sege's hands playing the bass.", frame: null } }] };
+      case "keyframe_check": return { checked: 6, total: 6, ok: false, faces_compared: false, cast: { name: "yellow", amount: 0.09 }, findings: [
+        { id: "cast", level: "fix", title: "The whole film leans yellow", shots: ["S01-01", "S01-02", "S01-03"], fix: "neutralise", applied: false, reroll: ["S01-01", "S01-02", "S01-03"], reroll_note: "neutral white balance",
+          advice: "Nearly every picture has the same yellow tint, so the video will too. Neutralise it when you export (free; your pictures are not changed), or make the stills again with the clean-image wording, which asks the model for true whites." }] };
       case "lookcheck": return { look: { id: "claymation", name: "Claymation", family: "stylised" }, strength: "standard", counts: { match: 0, other: 0, unrecorded: 0, yours: 2 },
         items: [{ id: "c_sege", name: "Sege", kind: "character", picture: "assets/refs/character_sege.png", state: "yours" }], flagged_shots: ["S01-04"], redraw: ["c_sege"], lead: "c_sege",
         advice: "2 of your reference pictures were not made in the Claymation look (they are yours, or were made before looks were recorded). If they look unlike Claymation, redraw them: a picture is followed before the words. The director's review flagged the look in 1 take." };

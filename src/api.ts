@@ -342,6 +342,8 @@ export const api = {
                         data: Record<string, unknown> = {}) => invoke<T>("acting", { dir, action, data }),
   shotLevels: (dir: string, shot: string) => invoke<ShotLevels>("shot_sound", { dir, action: "levels", data: { shot } }),
   shotSoundOverview: (dir: string) => invoke<Record<string, true>>("shot_sound", { dir, action: "overview", data: {} }),
+  /** The free, local look check over the keyframes (cast, noise, waxy skin, shots that stand out). `fix` only switches on a colour-match export option; it queues nothing. */
+  keyframeCheck: (dir: string, action: "check" | "fix", data: Record<string, unknown> = {}) => invoke<KeyframeCheck>("keyframe_check", { dir, action, data }),
   colourMatch: (dir: string, action: "state" | "analyze" | "set" | "clear", data: Record<string, unknown> = {}) => invoke<ColourMatchState>("colour_match", { dir, action, data }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   docText: (path: string) => invoke<{ name: string; text: string; truncated: boolean }>("onboarding", { action: "doc_text", target: path }),
@@ -524,7 +526,10 @@ export type UpdateInfo = { status: "update" | "up_to_date" | "offline" | "unavai
 export type ColourMatchState = { enabled: boolean; strength: number; reference: string | null; analysed: number | null; adjusted: number;
   rows: { shot: string; distance: number; bright: number; adjusted: boolean; is_reference: boolean; cast?: string }[];
   cast?: { du: number; dv: number; amount: number; name: string } | null; cast_found?: boolean; neutralise?: boolean; denoise?: "off" | "light" | "medium" };
-export type LayerTemplate = { name: string; layers: number; seconds: number; saved: number };
+export type LookFinding = { id: "cast" | "noise" | "smooth" | "drift"; level: "fix" | "warn"; title: string; advice: string; shots: string[];
+  fix: "neutralise" | "denoise" | "colour_match" | null; applied: boolean; reroll: string[]; reroll_note: string };
+export type KeyframeCheck = { checked: number; total: number; findings: LookFinding[]; ok: boolean; cast: { name: string; amount: number } | null; faces_compared: false };
+export type LayerTemplate ={ name: string; layers: number; seconds: number; saved: number };
 export type LayerStyle = { name: string; kind: string; saved: number; has_keys: boolean };
 export type CustomFrameState = { shots: { id: string; start: number; end: number; intro: boolean; custom: boolean; performers: string[]; neighbour: string; generated: boolean }[]; min: number; max: number; keep: number; cast: string[] };
 export type CustomFrameMade = { shot: string; plan: string; start: number; end: number; trimmed: { shot: string; by: number } | null; split?: { from: string; to: string } | null; mode: string; keyframe: boolean };

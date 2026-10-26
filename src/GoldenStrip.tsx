@@ -31,8 +31,8 @@ export function goldenSteps(g: GoldenInput): { steps: Step[]; next: Step | null 
   return { steps, next: steps[firstOpen] ?? null };
 }
 
-export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onTip, onPrepare }: { input: GoldenInput; spent: number | null; budget: number | null; onGo: (step: string) => void; onTour?: () => void;
-  tip?: { text: string; label: string } | null; onTip?: () => void; onPrepare?: () => void; test?: { id: string; why: string[] } | null }) {
+export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onTip, onPrepare, onTest }: { input: GoldenInput; spent: number | null; budget: number | null; onGo: (step: string) => void; onTour?: () => void;
+  tip?: { text: string; label: string } | null; onTip?: () => void; onPrepare?: () => void; onTest?: () => void; test?: { id: string; why: string[] } | null }) {
   const { steps, next } = useMemo(() => goldenSteps(input), [input]);
   return (
     <>
@@ -64,6 +64,7 @@ export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onT
       <div className="g-test" role="note">
         <I.Clapper size={13} /> <span>Before you render everything, <b>test one shot</b>: <b>{test.id}</b>{test.why.length ? ` has ${test.why.join(", ")}` : ""}. If it looks right, render the rest.</span>
         <button className="btn small" onClick={() => onGo(`test:${test.id}`)}>Open {test.id}</button>
+        {onTest && <button className="btn small primary" onClick={onTest} title="Shows the price first">Test it…</button>}
       </div>)}
     </>
   );

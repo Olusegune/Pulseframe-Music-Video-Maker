@@ -133,7 +133,7 @@ describe("the engine's own follow-up renders (retry, hand fix, keyframe remakes,
 
 describe("who may queue paid work", () => {
   // Each of these shows the price (an ask(), a Sheet's Confirm, or the price beside the button) before it calls api.queueRender. A new file here needs the same, then an entry below.
-  const AUDITED = ["Autopilot.tsx", "Command.tsx", "Compose.tsx", "Extend.tsx", "Frames.tsx", "Keyframe.tsx", "Render.tsx", "Review.tsx", "SelectReview.tsx", "Studio.tsx", "Upgrade.tsx"];
+  const AUDITED = ["Autopilot.tsx", "Command.tsx", "Compose.tsx", "Extend.tsx", "Frames.tsx", "Keyframe.tsx", "OneShotTest.tsx", "Render.tsx", "Review.tsx", "SelectReview.tsx", "Studio.tsx", "Upgrade.tsx"];
   const all = import.meta.glob("../*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
   const text = (f: string) => all[`../${f}`];
   const files = Object.keys(all).map((k) => k.slice(3)).sort();
@@ -173,5 +173,18 @@ describe("who may queue paid work", () => {
     const t = text("SelectReview.tsx");
     expect(t).toMatch(/askOne\(shot\)\)\s*void queue\(\[shot\]/);
     expect(t).toMatch(/askOne\(id\) && queue\(\[id\]/);
+  });
+
+  it("the look check's \"make these stills again\" prices the batch and asks before it queues", () => {
+    const t = text("SelectReview.tsx");
+    expect(t).toMatch(/const rerollMany[\s\S]*?api\.renderEstimate[\s\S]*?await ask\([\s\S]*?\)\) void queue\(list, "image", 1, \[note\]\)/);
+  });
+
+  it("\"Test one shot first\" queues only from the confirmation that shows the price", () => {
+    const t = text("OneShotTest.tsx");
+    expect(t).toMatch(/<ConfirmRender[\s\S]*?onConfirm=\{go\}/);                    // the price sheet's Confirm is the only way in
+    expect(t.match(/api\.queueRender\(/g)).toHaveLength(1);
+    expect(t.slice(t.indexOf("const go = async"), t.indexOf("const go = async") + 120)).toMatch(/shot/);
+    expect(t).not.toMatch(/onClick=\{go\}/);                                     // no button bypasses the sheet
   });
 });

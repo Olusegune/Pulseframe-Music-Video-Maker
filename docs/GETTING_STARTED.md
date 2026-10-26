@@ -654,6 +654,14 @@ Press `F` for **Focus mode**: every panel hides and the preview goes full screen
 
 ![Select & review: choose the shots to work on](img/selectreview.png)
 
+**Look check (free).** When the Keyframes step has pictures, PULSEFRAME looks at them on your computer (nothing is sent, nothing is bought) and tells you in plain words what it found, *before* you pay for any video: a colour the whole film leans towards (AI models drift yellow), heavy grain or noise, skin so smooth it looks waxy, and shots whose brightness or colour stands out from the rest. Each finding says which shots and what to do. **Neutralise when exporting** and **Smooth when exporting** are free and change no picture (they switch on the Colour match options at export). **Make these stills again…** shows the price and asks first, like any batch; the new stills join the old ones and nothing is replaced. It does not compare faces; look at the contact sheet for likeness. It is a good guide measured from the pictures, not proof, and it has been checked on test pictures, not on a real provider's output.
+
+![The look check: the finding, the advice and the fixes](img/lookcheck.png)
+
+**Test one shot first.** Before you render a whole video, **Actions → Test one shot first…** (also the *Test it…* button on the Video hint, and a button on the render price sheet) renders ONE shot. It proposes a shot with a person in it, mid-song, and you can pick another; then it shows that one shot's price and asks. When it is done you see the result and choose **Apply to all** (which shows the price of the rest and asks again) or **Change the look**. The test shot is kept; changing the look does not re-render it unless you ask.
+
+![Test one shot first: the shot proposed, and why](img/oneshot.png)
+
 To compare takes, open a shot and click **Compare side by side** under Versions, then **Use this one** on the take that should be in the video. Earlier takes are always kept.
 
 ![Two takes side by side on one clock, with what differs](img/comparetakes.png)

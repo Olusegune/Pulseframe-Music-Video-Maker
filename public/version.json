@@ -1,9 +1,8 @@
 {
-  "version": "1.53.9",
+  "version": "1.53.10",
   "date": "26 Oct 2026",
   "notes": [
-    "Every paid render, including retries and fixes, needs your confirmation first",
-    "Reference library assets can be edited, replaced and removed (with undo)",
-    "A calmer splash screen"
+    "A free look check on your first keyframes, and a Test one shot first button before a full render",
+    "Fixed known security advisories in the engine's packages"
   ]
 }

@@ -35,6 +35,31 @@ test.describe("the Studio's top bar", () => {
     await expect(page.getByRole("dialog", { name: "Select and review" })).toBeVisible();
   });
 
+  test("the keyframe review shows the free look check with its advice and fixes", async ({ page }) => {
+    await openStudio(page);
+    await page.getByRole("button", { name: /^Actions/ }).click();
+    await page.getByRole("menuitem", { name: /Select & review/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Select and review" });
+    await dialog.getByRole("button", { name: "All", exact: true }).click();
+    await dialog.getByRole("button", { name: /Next: keyframes/ }).click();
+    const check = dialog.getByRole("region", { name: "Look check" });
+    await expect(check.getByText("The whole film leans yellow")).toBeVisible();
+    await expect(check.getByRole("button", { name: "Neutralise when exporting" })).toBeVisible();
+    await expect(check.getByRole("button", { name: /stills again/ })).toBeVisible();
+  });
+
+  test("Test one shot first is in the Actions menu and starts with a shot chosen and a price to come", async ({ page }) => {
+    await openStudio(page);
+    await page.getByRole("button", { name: /^Actions/ }).click();
+    await page.getByRole("menuitem", { name: /Test one shot first/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Test one shot first" });
+    await expect(dialog.getByRole("combobox", { name: "Test shot" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Next: see the price" }).click();
+    await expect(page.getByRole("dialog", { name: "Confirm render" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("dialog", { name: "Confirm render" })).toHaveCount(0);
+  });
+
   test("never runs over its width, even in the narrowest supported window", async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 700 });
     await openStudio(page);

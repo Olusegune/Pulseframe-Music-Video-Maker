@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import "@testing-library/jest-dom/vitest";
+import { fake } from "./backend";
+
+vi.mock("@tauri-apps/api/core", async () => (await import("./backend")).fakeCore());
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+
+import { LookCheck } from "../../LookCheck";
+import { SelectReview } from "../../SelectReview";
+import type { BoardShot, KeyframeCheck, LookFinding } from "../../api";
+
+const cast: LookFinding = { id: "cast", level: "fix", title: "The whole film leans yellow", shots: ["S01-01", "S01-02", "S01-03"], fix: "neutralise", applied: false,
+  reroll: ["S01-01", "S01-02", "S01-03"], reroll_note: "neutral white balance", advice: "Nearly every picture has the same yellow tint, so the video will too." };
+const report = (over: Partial<KeyframeCheck> = {}): KeyframeCheck => ({ checked: 3, total: 3, ok: false, faces_compared: false, cast: { name: "yellow", amount: 0.09 }, findings: [{ ...cast }], ...over });
+const sig = "S01-01=a.png|S01-02=b.png|S01-03=c.png";
+
+beforeEach(() => {
+  fake.reset();
+  fake.on("keyframe_check", (a) => (a?.action === "fix" ? report({ ok: true, findings: [{ ...cast, applied: true }] }) : report()));
+});
+afterEach(cleanup);
+
+describe("the look check", () => {
+  it("names the problem in plain words and fixes it for free at export, without queueing or confirming anything", async () => {
+    render(<LookCheck dir="/p" shots={["S01-01"]} signature={sig} onReroll={() => {}} />);
+    expect(await screen.findByText("The whole film leans yellow")).toBeInTheDocument();
+    expect(screen.getByText(/so the video will too/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Neutralise when exporting" }));
+    expect(await screen.findByText(/will be fixed when you export/)).toBeInTheDocument();
+    expect(fake.called("keyframe_check").find((c) => c.args?.action === "fix")?.args).toMatchObject({ dir: "/p", data: { fix: "neutralise" } });
+    expect(screen.queryByRole("button", { name: "Neutralise when exporting" })).toBeNull();
+    for (const c of ["confirm_spend", "queue_render"]) expect(fake.called(c)).toHaveLength(0);
+  });
+
+  it("hands 'make these stills again' to the parent (which shows the price) and does nothing itself", async () => {
+    const onReroll = vi.fn();
+    render(<LookCheck dir="/p" shots={[]} signature={sig} onReroll={onReroll} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Make these 3 stills again/ }));
+    expect(onReroll).toHaveBeenCalledWith(["S01-01", "S01-02", "S01-03"], "neutral white balance");
+    expect(fake.called("confirm_spend")).toHaveLength(0);
+  });
+
+  it("says plainly when there is nothing wrong, and that faces are not compared", async () => {
+    fake.on("keyframe_check", () => report({ ok: true, findings: [] }));
+    render(<LookCheck dir="/p" shots={[]} signature={sig} onReroll={() => {}} />);
+    expect(await screen.findByText(/No problems found in 3 keyframes/)).toBeInTheDocument();
+    expect(screen.getByText(/Faces are not compared/)).toBeInTheDocument();
+  });
+
+  it("shows nothing and runs nothing until there are keyframes", () => {
+    const { container } = render(<LookCheck dir="/p" shots={[]} signature="" onReroll={() => {}} />);
+    expect(container).toBeEmptyDOMElement();
+    expect(fake.called("keyframe_check")).toHaveLength(0);
+  });
+
+  it("shows a failed check instead of hiding it", async () => {
+    fake.on("keyframe_check", () => { throw "Make at least two keyframes first."; });
+    render(<LookCheck dir="/p" shots={[]} signature={sig} onReroll={() => {}} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/at least two keyframes/);
+  });
+});
+
+describe("the look check inside the keyframe review", () => {
+  const shot = (id: string) => ({ id, scene: 1, start: 0, end: 2, beat: "x", performers: [], status: "planned", locked: false, approved: null, thumb_src: null, thumb_source: "placeholder", preview: null, keyframe: null, versions: [], references: [] }) as unknown as BoardShot;
+  const opt = (n: string) => ({ chosen: `kf/${n}.png`, options: [{ job: `j${n}`, image: `kf/${n}.png`, model: "m", provider: "fal", created: 1, rejected: false, check: null }], active: 0, failed: 0 });
+
+  beforeEach(() => {
+    fake.on("routing", (a) => (a?.data && (a.data as { kind?: string }).kind === "video" ? { provider: "fal", model: "v", label: "Video" } : { provider: "fal", model: "flux", label: "Flux" }));
+    fake.on("direction", () => ({ scenes: [] }));
+    fake.on("library", (a) => (a?.action === "keyframe_options" ? { "S01-01": opt("a"), "S01-02": opt("b"), "S01-03": opt("c") } : {}));
+    fake.on("render_estimate", () => ({ provider: "fal", model: "flux", shots: 3, usd: 0.3, usd_known: 0.3, unknown: 0, basis: "x" }));
+    fake.on("confirm_spend", () => "tok");
+    fake.on("queue_render", () => []);
+  });
+  const open = () => render(<SelectReview dir="/p" shots={["S01-01", "S01-02", "S01-03"].map(shot)} sections={[]} initial={["S01-01", "S01-02", "S01-03"]} start="review" onClose={() => {}} onQueued={() => {}} />);
+
+  it("makes the flagged stills again only after the price is shown and accepted, with the advice as the note", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Make these 3 stills again/ }));
+    expect(await screen.findByText(/≈ \$0\.30/)).toBeInTheDocument();
+    expect(fake.called("confirm_spend")).toHaveLength(0);                        // looking at the price spends and confirms nothing
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(fake.called("queue_render")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: /Make these 3 stills again/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(fake.called("queue_render")).toHaveLength(1));
+    expect(fake.called("confirm_spend")[0].args).toEqual({ dir: "/p", shots: ["S01-01", "S01-02", "S01-03"], provider: "fal", kind: "image" });
+    expect(fake.called("queue_render")[0].args).toMatchObject({ kind: "image", fixNotes: ["neutral white balance"], spendToken: "tok" });
+  });
+});

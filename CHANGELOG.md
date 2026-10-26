@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.53.10 (2026-10-26)
+
+- **Security: engine dependency advisories.** Pillow 13.0.0, pypdf 6.21.2, filelock 4.2.1 and certifi 2026.10.19 clear 52 `pip-audit` advisories; the colour-picking `sha1` is marked not-for-security (bandit B324). 24 advisories remain in `torch` 2.6.0, which is installed separately and was not bumped.
+- **Look check after the first keyframes (free).** In the keyframe review, PULSEFRAME now looks at the stills on this computer and says, in plain words, what is wrong before any video is paid for: a colour the whole film leans towards (the yellow of the "exit plan" film), heavy grain or noise, skin that looks waxy, and shots whose brightness or colour stands out. **Neutralise when exporting** and **Smooth when exporting** are free (they switch on Colour match's export options; no picture changes). **Make these stills again…** shows the price and asks first, with the advice as the note. Looks that want warmth or grain (the clean-image settings) are not flagged for them. Faces are not compared (no cheap local signal for that); the check says so. Measured on test pictures only, not on a real provider's output.
+- **Test one shot first.** The render price sheet, the Actions menu, the command palette and the *Test one shot first* hint now start a one-shot render: it proposes the shot the picker chose (a mid-song shot with a person), lets you choose another, shows that one shot's price and asks. When it finishes you see the video next to **Apply to all** (price shown again) and **Change the look**. Never renders anything without the price sheet; the spend-gate test lists the new screen.
+
 ## 1.53.9 (2026-10-26)
 
 - **Security (S-01): every paid follow-up render now needs the confirmation, not only Render.** Retrying on a cheaper model, Fix a hand, remaking or moving keyframes to another model, the Supervisor's Fix and Regenerate (single or as a group), a Compose motion take, Overnight's cloud keyframes and the budget guard's move to another service all ask the program what exactly they would queue, and the shell refuses them unless a one-use token for exactly that batch was obtained at the confirming click. Free ComfyUI work is unchanged. *Continue on Kie / fal* in Autopilot, which moves waiting renders to another service at that service's price, now asks first.

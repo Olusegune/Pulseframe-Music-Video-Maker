@@ -68,6 +68,7 @@ import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
 import { ApproveKeyframes, LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
 import { SelectReview } from "./SelectReview";
+import { TestShotSheet, TestShotWatch } from "./OneShotTest";
 import { ScriptSheet } from "./ScriptSheet";
 import { ChoreoSheet, ShotChoreo } from "./ChoreoSheet";
 import { Autopilot } from "./Autopilot";
@@ -117,6 +118,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [jobs, setJobs] = useState<Job[]>(project.jobs ?? []);
   const [keys, setKeys] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false, elevenlabs: false });
   const [confirmAll, setConfirmAll] = useState(false);
+  const [testing, setTesting] = useState(false);               // the "Test one shot first" sheet
+  const [testShot, setTestShot] = useState<string | null>(null);   // the shot rendered as a test of the look
   const [selecting, setSelecting] = useState(false);
   const [selectAll, setSelectAll] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -476,6 +479,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   // shots cut from the song alone have nothing described to render yet
   const described = (s: Shot) => !!((s as { visual_prompt?: string }).visual_prompt || s.beats?.length || (s as { description?: string }).description);
   const toRender = shots.filter((s) => { const j = latest.get(s.id); return (!j || j.state === "failed") && described(s); });
+  const testPick = pickTestShot(shots.map((x) => ({ id: x.id, start: x.start, end: x.end, framing: x.framing, performers: x.performers, emotion: x.emotion, text: [x.description, x.performance, x.movement].filter(Boolean).join(" ") })),
+                                keyframes[planName] ?? {}, new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)), map?.lyrics ?? []);
   const folded = useBarFold(barRef, [director, !!night?.active, Object.keys(pendingKf).length, shots.length, !!plan, project.directed, keys.fal, keys.kie, inspector, toRender.length]);
   const narrowBar = narrowWindow || folded;
   const goldenIn = {
@@ -570,6 +575,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <button role="menuitem" onClick={() => setAutopilot(true)}><b>Autopilot…</b><span>Song to finished video, stopping only for your decisions.</span></button>
               {board && <button role="menuitem" onClick={() => setSelecting(true)}><b>Select &amp; review…</b><span>Choose shots, approve their keyframes, then pay for video only where the still is right.</span></button>}
               {Object.keys(pendingKf).length > 0 && <button role="menuitem" onClick={() => setApprovingKf(true)}><b>Approve {Object.keys(pendingKf).length} keyframe{Object.keys(pendingKf).length === 1 ? "" : "s"}…</b><span>The newest keyframe for every shot that has none approved.</span></button>}
+              {(keys.fal || keys.kie) && toRender.length > 1 && board && <button role="menuitem" onClick={() => setTesting(true)}><b>Test one shot first…</b><span>Render a single shot to see the look before paying for the rest.</span></button>}
               {(keys.fal || keys.kie) && toRender.length > 0 && <button role="menuitem" onClick={() => setConfirmAll(true)}><b>Render {toRender.length === shots.length ? "all" : toRender.length} shots…</b><span>Shows the price first.</span></button>}
               <button role="menuitem" disabled={!!job} onClick={directVideo}><b>{project.directed ? "Direct again…" : "Direct My Video…"}</b>
                 <span>{project.directed ? "Plan the shots again from the song. Your edits to the plan are asked about first." : "Let the Director plan every shot on the beat of the song (free)."}</span></button>
@@ -609,8 +615,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         </header>
         {plan && <GoldenStrip onTour={() => setTourOpen(true)} tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
           onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }}
-          test={pickTestShot(shots.map((x) => ({ id: x.id, start: x.start, end: x.end, framing: x.framing, performers: x.performers, emotion: x.emotion, text: [x.description, x.performance, x.movement].filter(Boolean).join(" ") })),
-                             keyframes[planName] ?? {}, new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)), map?.lyrics ?? [])} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
+          test={testPick} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
           input={goldenIn}
           onGo={(step) => {
             const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
@@ -782,7 +787,14 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                            onQueued={(js) => { mergeJobs(js); reloadBoard(); }} />}
       {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
                                     model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
+                                    onTestFirst={board ? () => { setConfirmAll(false); setTesting(true); } : undefined}
                                     dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
+      {testing && board && <TestShotSheet dir={project.dir} shots={board.shots} candidates={toRender.map((s) => s.id)} suggested={testPick} provider={route?.video.provider ?? defaultProvider(keys)}
+        label={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]}
+        modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setTesting(false)}
+        onQueued={(js, id) => { mergeJobs(js); setTesting(false); setTestShot(id); }} />}
+      {testShot && !testing && !confirmAll && <TestShotWatch dir={project.dir} shot={testShot} job={latest.get(testShot)} remaining={toRender.filter((s) => s.id !== testShot).length}
+        onApplyAll={() => setConfirmAll(true)} onChangeLook={() => setLookOpen(true)} onDismiss={() => setTestShot(null)} />}
       {colourOpen && <ColourMatchSheet dir={project.dir} onClose={() => setColourOpen(false)} />}
       {previewOpen && <PreviewSheet dir={project.dir} from={time} duration={map?.duration ?? 0} onClose={() => setPreviewOpen(false)} />}
       {frameOpen && <InsertFrameSheet dir={project.dir} shot={sel?.kind === "shot" ? sel.id : undefined} at={frameAt} onClose={() => { setFrameOpen(false); setFrameAt(null); }}
@@ -798,6 +810,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "director", label: "Ask the Director", hint: "Change the video in plain words", keys: "Ctrl+K", run: () => setCommanding(true) },
           plan && { id: "direct", label: project.directed ? "Direct again" : "Direct my video", hint: "Plan every shot on the beat (free)", run: directVideo },
           plan && (keys.fal || keys.kie) && toRender.length > 0 && { id: "render", label: `Render ${toRender.length === shots.length ? "all" : toRender.length} shots`, hint: "Shows the price first", run: () => setConfirmAll(true) },
+          plan && board && (keys.fal || keys.kie) && toRender.length > 1 && { id: "testshot", label: "Test one shot first", hint: "Render one shot to see the look before paying for the rest", run: () => setTesting(true) },
           plan && board && { id: "select", label: "Select & review", hint: "Choose shots, approve keyframes, pay for video where it is right", run: () => setSelecting(true) },
           plan && { id: "preview", label: "Preview the next seconds", hint: "A small quick version with layers and sound", run: () => { if (playing) toggle(); setPreviewOpen(true); } },
           plan && { id: "export", label: "Export the film", keys: "Ctrl+E", run: () => setExporting(true) },

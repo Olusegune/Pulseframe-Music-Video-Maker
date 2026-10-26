@@ -168,7 +168,7 @@ def pick_player(d: str, plan: dict, name: str, inst: list[dict]) -> str | None:
     for c in cast:
         if rx.search(" ".join(str(c.get(k, "")) for k in ("appearance", "motivation", "acting_notes", "role", "notes"))):
             return c["name"]
-    h = int(hashlib.sha1(f"{os.path.basename(os.path.normpath(d))}|{name}".encode()).hexdigest()[:8], 16)
+    h = int(hashlib.sha1(f"{os.path.basename(os.path.normpath(d))}|{name}".encode(), usedforsecurity=False).hexdigest()[:8], 16)
     return sorted(names)[h % len(names)]
 
 
