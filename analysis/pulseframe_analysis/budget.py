@@ -80,6 +80,18 @@ def status(d: str | None, need: dict | None = None) -> dict:
     return {"balances": bal, "spent": spent(d) if d else None, "fits": fits(need or {}, bal)}
 
 
+def reroute_plan(d: str, provider: str, to: str | None = None) -> list[tuple[dict, dict]]:
+    """(job, equivalent model) for each queued job of this provider that reroute would move. Changes nothing."""
+    from .render import Store
+    from .router import equivalent
+    out = []
+    for j in [x for x in Store(d).jobs if x["provider"] == provider and x["state"] == "queued"]:
+        alt = equivalent(provider, j["model"], j.get("kind", "video"), to)
+        if alt:
+            out.append((j, alt))
+    return out
+
+
 def reroute(d: str, provider: str, to: str | None = None) -> dict:
     """Move this provider's queued (not yet sent, so unbilled) jobs to the same model family elsewhere."""
     from .render import Store, enqueue

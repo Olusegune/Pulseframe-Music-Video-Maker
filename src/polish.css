@@ -472,7 +472,7 @@
 .lib-thumb { width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 10px; font-size: 22px; }
 .lib-body { flex: 1; }
 .lib-name { font-size: 14px; }
-.lib-actions { opacity: 0; position: absolute; top: calc(var(--sp-3) + 6px); right: calc(var(--sp-3) + 6px); background: rgba(10, 12, 16, 0.78); border-radius: 999px; padding: 2px; transition: opacity 120ms var(--ease); }
+.lib-actions { opacity: 0.9; position: absolute; top: calc(var(--sp-3) + 6px); right: calc(var(--sp-3) + 6px); background: rgba(10, 12, 16, 0.78); border-radius: 999px; padding: 2px; transition: opacity 120ms var(--ease); }
 .lib-item:hover .lib-actions, .lib-item:focus-within .lib-actions { opacity: 1; }
 .lib-scope { gap: var(--sp-2) var(--sp-3); }
 
@@ -896,3 +896,12 @@ body:has(.overlay) .tour { visibility: hidden; }
 /* With layers on the timeline, the row's label and "+ Add layer" button sit over the bars: they show only while the pointer is on the row (the + Add menu and Y add layers anyway) */
 .tl-lanes > .lane-label, .tl-lanes > .lane-add { opacity: 0; transition: opacity 120ms; }
 .tl-lanes:hover > .lane-label, .tl-lanes:hover > .lane-add, .tl-lanes:focus-within > .lane-add, .tl-lanes > .lane-add:focus-visible { opacity: 1; }
+
+/* EDIT A REFERENCE: the form opens inside its own card; its buttons are always visible */
+.lib-item:focus-within .lib-actions, .lib-item:hover .lib-actions { opacity: 1; }
+.lib-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 80%; }
+.asset-edit { display: flex; flex-direction: column; gap: var(--sp-2); }
+.asset-edit .field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--mist); }
+.asset-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.asset-files .chip .link { margin-left: 6px; }
+.lib-item:has(.asset-edit) .lib-actions { display: none; }

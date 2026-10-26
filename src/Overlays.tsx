@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Overlay } from "./api";
 import { FontPicker } from "./FontPicker";
 import { IntroCardSheet } from "./IntroCard";
+import { ask } from "./ask";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -34,6 +35,16 @@ export function OverlaysPanel({ dir, onCount }: { dir: string; onCount?: (n: num
   const addImage = async () => {
     const f = await open({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
     if (typeof f === "string") await call("add", { image: f, y: 0.86, width: 0.5, start: 0, end: 4 });
+  };
+
+  const replaceImage = async (o: Overlay) => {
+    const f = await open({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
+    if (typeof f === "string") await call("update", { id: o.id, image: f });
+  };
+  const removeOverlay = async (o: Overlay) => {
+    if (await ask(`Remove “${o.text || o.file?.split("/").pop() || "this layer"}” from the film?
+
+It is only taken off the film. Undo in the Layers panel brings it back.`, { ok: "Remove", danger: true })) await call("remove", { id: o.id });
   };
 
   return (
@@ -74,7 +85,8 @@ export function OverlaysPanel({ dir, onCount }: { dir: string; onCount?: (n: num
                   {o.kind === "text" && <FontPicker dir={dir} value={o.font ?? ""} onChange={(id) => call("update", { id: o.id, font: id })} />}
                 </div>
                 <div className="sheet-actions" style={{ marginTop: 6 }}>
-                  <button className="btn sm ghost" onClick={() => call("remove", { id: o.id })}>Remove</button>
+                  {(o.kind === "image" || o.kind === "svg") && <button className="btn sm ghost" onClick={() => replaceImage(o)}>Replace picture…</button>}
+                  <button className="btn sm ghost" onClick={() => removeOverlay(o)}>Remove</button>
                   <button className="btn sm" onClick={() => show(o)}>Preview</button>
                 </div>
                 {preview?.id === o.id && <img className="ov-preview" src={api.mediaUrl(`${dir}/${preview.path}`) + `?t=${Date.now()}`} alt={`Preview of ${o.text}`} />}

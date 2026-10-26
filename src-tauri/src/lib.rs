@@ -97,6 +97,69 @@ fn confirm_spend(dir: String, shots: Vec<String>, provider: String, kind: Option
     Ok(l.mint(token, key, std::time::Instant::now()))
 }
 
+/// The batch an engine command is about to queue, as `pulseframe_analysis.spendplan` reports it (the S-01 follow-up paths). Free work has provider "comfyui".
+#[derive(Debug, PartialEq)]
+struct SpendPlan {
+    provider: String,
+    kind: String,
+    shots: Vec<String>,
+}
+
+fn spend_plan_from(v: &Value) -> Result<SpendPlan, String> {
+    let bad = || "The engine did not say what this would queue, so nothing was queued.".to_string();
+    Ok(SpendPlan {
+        provider: v["provider"].as_str().ok_or_else(bad)?.to_string(),
+        kind: v["kind"].as_str().ok_or_else(bad)?.to_string(),
+        shots: v["shots"].as_array().ok_or_else(bad)?.iter().map(|s| s.as_str().map(String::from).ok_or_else(bad)).collect::<Result<_, _>>()?,
+    })
+}
+
+/// Whether an engine command's action can queue a billable render, so it needs a spend token. Everything else is free and never asks the engine for a plan.
+fn spend_needed(command: &str, action: &str, data: &Value) -> bool {
+    match command {
+        "retry_cheaper" => action == "retry",
+        "hand_fix" => action == "queue",
+        "keyframe_set" => matches!(action, "remake_run" | "remodel_run"),
+        "supervisor" => matches!(action, "decide" | "decide_many") && matches!(data["action"].as_str(), Some("fix") | Some("regenerate")),
+        "compose" => action == "queue_motion",
+        "overnight" => action == "start",
+        "budget" => action == "reroute",
+        _ => false,
+    }
+}
+
+fn engine_spend_plan(app: &AppHandle, command: &str, dir: &str, action: &str, data: &Value) -> Result<Value, String> {
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.spendplan".into(), command.into(), action.into(), dir.into(), "--data".into(), data.to_string()];
+    run_engine_result(app, "spend_plan", &args, &provider_env())
+}
+
+/// What `command`/`action` would queue, exactly (nothing is queued or sent). A confirmation sheet's Confirm button asks this, then `confirm_spend`
+/// for that batch, then runs the command with the token.
+#[tauri::command]
+async fn spend_plan(app: AppHandle, command: String, action: String, dir: String, data: Option<Value>) -> Result<Value, String> {
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let data = data.unwrap_or_else(|| json!({}));
+    tauri::async_runtime::spawn_blocking(move || engine_spend_plan(&app, &command, &d, &action, &data)).await.map_err(err)?
+}
+
+/// Before an engine command that can spend runs: asks the engine for the exact batch it would queue and spends the token on it. Free work passes.
+/// `dir` is the project folder as `project_dir` gave it.
+fn gate_spend(app: &AppHandle, command: &str, dir: &str, action: &str, data: &Value, token: Option<&str>) -> Result<(), String> {
+    if !spend_needed(command, action, data) {
+        return Ok(());
+    }
+    let plan = spend_plan_from(&engine_spend_plan(app, command, dir, action, data)?)?;
+    redeem_spend(token, dir, &plan.provider, &plan.kind, &plan.shots)
+}
+
+async fn gate_spend_async(app: &AppHandle, command: &'static str, dir: &str, action: &str, data: &Value, token: Option<String>) -> Result<(), String> {
+    if !spend_needed(command, action, data) {
+        return Ok(());
+    }
+    let (app, dir, action, data) = (app.clone(), dir.to_string(), action.to_string(), data.clone());
+    tauri::async_runtime::spawn_blocking(move || gate_spend(&app, command, &dir, &action, &data, token.as_deref())).await.map_err(err)?
+}
+
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
@@ -1037,7 +1100,7 @@ async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -
 /// Reference library, storyboard, versions and thumbnails (pulseframe_analysis.library). Nothing billable.
 #[tauri::command]
 async fn library(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 17] = ["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset", "approve", "approve_latest", "lock",
+    const ACTIONS: [&str; 19] = ["storyboard", "thumbs", "library", "upsert", "delete", "replace", "restore", "assign", "reset", "approve", "approve_latest", "lock",
                                  "shot_refs", "pending_keyframes", "approve_keyframes", "bible", "keyframe_options", "choose_keyframe", "reject_keyframe"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown library action.".into());
@@ -1250,9 +1313,13 @@ async fn choreography(app: AppHandle, dir: String, action: String, notes: Option
 
 /// Budget guard: balances, project spend and whether a batch fits (status), or move unsent jobs (reroute).
 #[tauri::command]
-async fn budget(app: AppHandle, action: String, dir: Option<String>, need: Option<Value>, provider: Option<String>) -> Result<Value, String> {
+async fn budget(app: AppHandle, action: String, dir: Option<String>, need: Option<Value>, provider: Option<String>, spend_token: Option<String>) -> Result<Value, String> {
     if !["status", "reroute"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
+    }
+    if action == "reroute" {   // moving unsent renders to another service can change the price (S-01)
+        let d = project_dir(dir.as_deref().ok_or("Which project?")?)?.to_string_lossy().to_string();
+        gate_spend_async(&app, "budget", &d, &action, &json!({ "provider": provider }), spend_token).await?;
     }
     tauri::async_runtime::spawn_blocking(move || {
         let mut a = vec!["-m".to_string(), "pulseframe_analysis.budget".into(), action];
@@ -1370,12 +1437,13 @@ async fn local_models(app: AppHandle, action: String, data: Option<Value>) -> Re
 /// Production Supervisor (pulseframe_analysis.supervisor): list findings, record decisions; Fix / Regenerate queue renders
 /// (mode and budget apply in the engine) and start the renderer.
 #[tauri::command]
-async fn supervisor(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
+async fn supervisor(app: AppHandle, dir: String, action: String, data: Option<Value>, spend_token: Option<String>) -> Result<Value, String> {
     if !["list", "decide", "decide_many"].contains(&action.as_str()) {
         return Err("Unknown supervisor action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let data = data.unwrap_or_else(|| json!({}));
+    gate_spend_async(&app, "supervisor", &d, &action, &data, spend_token).await?;
     let renders = matches!(data["action"].as_str(), Some("fix") | Some("regenerate") | Some("recheck"));
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || {
@@ -1455,7 +1523,7 @@ async fn comfy_setup(app: AppHandle, action: String, data: Option<Value>) -> Res
 /// Compose a shot (pulseframe_analysis.compose): state | set_motion | clear_motion | models | queue_motion. Everything except queue_motion is free and local; queue_motion adds a billable
 /// take through the same path as every other render (key check, budget, price shown first by the screen) and starts the renderer.
 #[tauri::command]
-async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+async fn compose(app: AppHandle, dir: String, action: String, data: Value, spend_token: Option<String>) -> Result<Value, String> {
     const ACTIONS: [&str; 21] = ["state", "set_motion", "clear_motion", "models", "queue_motion", "library_list", "library_add", "library_rename", "library_remove", "library_restore", "library_use", "library_tag", "library_export", "library_import","prompt_set", "prompt_write", "prompt_lint", "prompt_recipes", "prompt_preview", "final_get", "final_set"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
@@ -1468,6 +1536,7 @@ async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Re
         }
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
+    gate_spend_async(&app, "compose", &d, &action, &data, spend_token).await?;
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.compose".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "compose", &args, &[])).await.map_err(err)??;
@@ -1481,11 +1550,12 @@ async fn compose(app: AppHandle, dir: String, action: String, data: Value) -> Re
 /// `queue` makes 1 to 3 versions of a crop of the marked part through the same path as every other render (key check, mode, budget) and starts the renderer. The result waits as a new keyframe: nothing
 /// replaces the approved one until it is used (keyframe_set swap_apply, one undoable step).
 #[tauri::command]
-async fn hand_fix(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+async fn hand_fix(app: AppHandle, dir: String, action: String, data: Value, spend_token: Option<String>) -> Result<Value, String> {
     if !["plan", "queue", "locate"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
+    gate_spend_async(&app, "hand_fix", &d, &action, &data, spend_token).await?;
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.handfix".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "hand_fix", &args, &provider_env())).await.map_err(err)??;
@@ -1499,12 +1569,13 @@ async fn hand_fix(app: AppHandle, dir: String, action: String, data: Value) -> R
 /// check_run sends each picture to the AI brain's vision model (a few cents each, shown first by the screen); remake_run and remodel_run queue new pictures through the same path as every other
 /// render (key check, mode, budget) and start the renderer; nothing replaces an approved keyframe until swap_apply, which is one undoable step.
 #[tauri::command]
-async fn keyframe_set(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+async fn keyframe_set(app: AppHandle, dir: String, action: String, data: Value, spend_token: Option<String>) -> Result<Value, String> {
     const ACTIONS: [&str; 8] = ["check_plan", "check_run", "remake_plan", "remake_run", "remodel_plan", "remodel_run", "swap_status", "swap_apply"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
+    gate_spend_async(&app, "keyframe_set", &d, &action, &data, spend_token).await?;
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.keyframeset".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "keyframe_set", &args, &provider_env())).await.map_err(err)??;
@@ -1517,7 +1588,7 @@ async fn keyframe_set(app: AppHandle, dir: String, action: String, data: Value) 
 /// Retry a failed render on a cheaper, proven model (pulseframe_analysis.retrycheap): options | retry. `options` is free and sends nothing; `retry` queues the shot again through the same path as
 /// every other render (key check, mode, budget) and starts the renderer. The screen shows the price and asks first.
 #[tauri::command]
-async fn retry_cheaper(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+async fn retry_cheaper(app: AppHandle, dir: String, action: String, data: Value, spend_token: Option<String>) -> Result<Value, String> {
     if !["options", "retry"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1529,6 +1600,7 @@ async fn retry_cheaper(app: AppHandle, dir: String, action: String, data: Value)
         }
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
+    gate_spend_async(&app, "retry_cheaper", &d, &action, &data, spend_token).await?;
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.retrycheap".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "retry_cheaper", &args, &provider_env())).await.map_err(err)??;
@@ -1636,15 +1708,20 @@ fn is_show(path: String) -> bool {
 
 /// Overnight on ComfyUI (pulseframe_analysis.overnight): start | stop | status. Free: ComfyUI only.
 #[tauri::command]
-async fn overnight(app: AppHandle, dir: String, action: String, confirmed: Option<bool>) -> Result<Value, String> {
+async fn overnight(app: AppHandle, dir: String, action: String, spend_token: Option<String>) -> Result<Value, String> {
     if !["start", "stop", "status"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
+    // Without a token the engine only reports what the cloud keyframes would cost (needs_confirm) and queues nothing paid. With one, the token must be for exactly those keyframes.
+    let confirmed = spend_token.is_some();
+    if confirmed {
+        gate_spend_async(&app, "overnight", &d, &action, &json!({}), spend_token).await?;
+    }
     let starts = action == "start";
     let app2 = app.clone();
     let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.overnight".into(), action, d];
-    if confirmed.unwrap_or(false) { args.push("--confirmed".into()); }
+    if confirmed { args.push("--confirmed".into()); }
     let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "overnight", &args, &provider_env())).await.map_err(err)??;
     if starts {
         ensure_renderer(app, dir);
@@ -2799,7 +2876,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             key_status, set_key, delete_key, splash_close, read_text, list_projects, create_project, load_project,
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
-            queue_render, confirm_spend, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
+            queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
             onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, instruments, advisor, pacing, versions, directors_review, sound_lanes, cast_board
@@ -2884,6 +2961,68 @@ mod tests {
         assert!(redeem_spend(Some("good-token"), "d", "fal", "video", &["s1".into()]).is_ok());
         assert!(redeem_spend(Some("good-token"), "d", "fal", "video", &["s1".into()]).is_err(), "single use");
     }
+
+    #[test]
+    fn only_the_actions_that_can_queue_a_render_need_a_spend_token() {
+        let none = json!({});
+        for (c, a) in [("retry_cheaper", "retry"), ("hand_fix", "queue"), ("keyframe_set", "remake_run"), ("keyframe_set", "remodel_run"), ("compose", "queue_motion"),
+                       ("overnight", "start"), ("budget", "reroute")] {
+            assert!(spend_needed(c, a, &none), "{c} {a}");
+        }
+        for (c, a) in [("retry_cheaper", "options"), ("hand_fix", "plan"), ("hand_fix", "locate"), ("keyframe_set", "check_run"), ("keyframe_set", "swap_apply"), ("compose", "state"),
+                       ("compose", "prompt_set"), ("overnight", "stop"), ("overnight", "status"), ("budget", "status"), ("supervisor", "list"), ("media", "fill"), ("", "")] {
+            assert!(!spend_needed(c, a, &none), "{c} {a}");
+        }
+        for act in ["fix", "regenerate"] {
+            assert!(spend_needed("supervisor", "decide", &json!({ "action": act })));
+            assert!(spend_needed("supervisor", "decide_many", &json!({ "action": act })));
+        }
+        for act in ["accept", "recheck", "reopen", "title"] {
+            assert!(!spend_needed("supervisor", "decide", &json!({ "action": act })), "{act} is free");
+        }
+        assert!(!spend_needed("supervisor", "decide", &json!({})));
+    }
+
+    #[test]
+    fn a_plan_from_the_engine_is_read_strictly_and_binds_the_token() {
+        let plan = spend_plan_from(&json!({ "provider": "fal+kie", "kind": "image", "shots": ["S2", "S1", "S1"], "free": false })).unwrap();
+        assert_eq!(plan, SpendPlan { provider: "fal+kie".into(), kind: "image".into(), shots: vec!["S2".into(), "S1".into(), "S1".into()] });
+        for bad in [json!({}), json!({ "provider": "fal", "kind": "video" }), json!({ "provider": "fal", "kind": "video", "shots": [1] }), json!({ "provider": 3, "kind": "video", "shots": [] }), Value::Null] {
+            assert!(spend_plan_from(&bad).is_err(), "{bad}");
+        }
+        // The token a screen got for the plan's batch pays for that batch only (a mixed-service batch is one batch).
+        let key = spend_key("D:/p", &plan.provider, &plan.kind, &plan.shots);
+        SPEND.lock().unwrap().mint("plan-tok".into(), key, std::time::Instant::now());
+        assert!(redeem_spend(Some("plan-tok"), "D:/p", &plan.provider, &plan.kind, &["S1".to_string(), "S2".to_string()]).is_err(), "a smaller batch is refused, and the failed try spent the token");
+        let key = spend_key("D:/p", &plan.provider, &plan.kind, &plan.shots);
+        SPEND.lock().unwrap().mint("plan-tok2".into(), key, std::time::Instant::now());
+        assert!(redeem_spend(Some("plan-tok2"), "D:/p", &plan.provider, &plan.kind, &plan.shots).is_ok());
+        // A plan that is all local work needs nothing.
+        let free = spend_plan_from(&json!({ "provider": "comfyui", "kind": "video", "shots": [], "free": true })).unwrap();
+        assert!(redeem_spend(None, "D:/p", &free.provider, &free.kind, &free.shots).is_ok());
+    }
+
+    /// The commands that can spend must go through the gate before they run the engine. Reading the source keeps a later edit from dropping it.
+    #[test]
+    fn every_billable_command_calls_the_gate_before_the_engine() {
+        let src = include_str!("lib.rs");
+        let body = |name: &str| -> String {
+            let at = src.find(&format!("async fn {name}(")).unwrap_or_else(|| panic!("no command {name}"));
+            let rest = &src[at..];
+            let end = rest.find("\n#[tauri::command]").or_else(|| rest.find("\r\n#[tauri::command]")).unwrap_or(rest.len());
+            rest[..end].to_string()
+        };
+        for (name, command) in [("retry_cheaper", "retry_cheaper"), ("hand_fix", "hand_fix"), ("keyframe_set", "keyframe_set"), ("supervisor", "supervisor"), ("compose", "compose"),
+                                ("overnight", "overnight"), ("budget", "budget")] {
+            let b = body(name);
+            assert!(b.contains("spend_token: Option<String>"), "{name} takes a token");
+            let gate = b.find(&format!("gate_spend_async(&app, \"{command}\"")).unwrap_or_else(|| panic!("{name} does not call the gate"));
+            let engine = b.find("run_engine_result").unwrap_or(b.len());
+            assert!(gate < engine, "{name} runs the engine before the gate");
+        }
+        assert!(body("queue_render").contains("redeem_spend("));
+        assert!(body("agent").contains("redeem_spend("));
+    }
 
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("pulseframe-test-{}-{}", name, std::process::id()));

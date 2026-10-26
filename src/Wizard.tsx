@@ -8,6 +8,7 @@ import { api, errorText, fmtTime, type Choreography, type EngineEvent, type Libr
 import * as I from "./icons";
 import "./wizard.css";
 import { ask } from "./ask";
+import { AssetEditor, RemovedNote, useAssetOps } from "./AssetEdit";
 
 /**
  * New-project setup: Music → Lyrics → Script → Characters, props & environments → Choreography → Production review.
@@ -649,42 +650,35 @@ function AssetsStage({ dir, register, onError, producer, onSkipToEnd }: { dir: s
   );
 }
 
-function AssetManager({ dir, kind, items, thumbs, onClose, onChanged, onAdd }: {
+export function AssetManager({ dir, kind, items, thumbs, onClose, onChanged, onAdd }: {
   dir: string; kind: RefKind; items: RefItem[]; thumbs: Record<string, string | null>; onClose: () => void; onChanged: () => void; onAdd: () => void;
 }) {
   const cat = CATS.find((c) => c.kind === kind)!;
-  const [edit, setEdit] = useState<Record<string, { name: string; notes: string }>>({});
-  const save = async (it: RefItem) => {
-    const e = edit[it.id];
-    if (!e) return;
-    await api.library(dir, "upsert", { id: it.id, kind: it.kind, name: e.name, notes: e.notes, files: it.files });
-    setEdit((x) => { const n = { ...x }; delete n[it.id]; return n; }); onChanged();
-  };
+  const [editing, setEditing] = useState<string | null>(null);
+  const ops = useAssetOps(dir, IMG_EXT, useCallback(() => onChanged(), [onChanged]));
   return (
     <Sheet onDismiss={onClose} label={cat.title} style={{ width: "min(760px, calc(100vw - 32px))" }}>
         <div className="vs-head"><h2 style={{ fontSize: 22 }}>{cat.title}</h2><div style={{ flex: 1 }} />
           <button className="btn" onClick={onAdd}>+ {cat.add}</button><button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        {items.map((it) => {
-          const e = edit[it.id];
-          return (
-            <div key={it.id} className="lib-item">
-              <div className="lib-thumb" style={{ backgroundImage: thumbs[it.files[0]] ? `url("${media(dir, thumbs[it.files[0]]!)}")` : undefined }} />
-              <div className="lib-body">
-                {e ? <>
-                  <input className="text-input" aria-label="Name" value={e.name} onChange={(ev) => setEdit({ ...edit, [it.id]: { ...e, name: ev.target.value } })} />
-                  <input className="text-input" aria-label="Notes" placeholder="What to match (optional)" style={{ marginTop: 4 }} value={e.notes}
-                         onChange={(ev) => setEdit({ ...edit, [it.id]: { ...e, notes: ev.target.value } })} />
-                </> : <><div className="lib-name">{it.name} {it.files.length > 1 && <span className="dim num">· {it.files.length} images</span>}</div>
+        {ops.err && <div className="error-text" role="alert">{ops.err}</div>}
+        {ops.removed && <RemovedNote name={ops.removed.name} onUndo={ops.undo} onDismiss={ops.dismiss} />}
+        {items.map((it) => (
+          <div key={it.id} className="lib-item">
+            <div className="lib-thumb" style={{ backgroundImage: thumbs[it.files[0]] ? `url("${media(dir, thumbs[it.files[0]]!)}")` : undefined }} />
+            <div className="lib-body">
+              {editing === it.id
+                ? <AssetEditor dir={dir} item={it} extensions={IMG_EXT} onCancel={() => setEditing(null)}
+                               onSave={async (patch) => { await api.library(dir, "upsert", patch); setEditing(null); onChanged(); }} />
+                : <><div className="lib-name">{it.name} {it.files.length > 1 && <span className="dim num">· {it.files.length} images</span>}</div>
                   {it.notes && <div className="dim">{it.notes}</div>}</>}
-              </div>
-              <div className="lib-actions">
-                {e ? <button className="btn small primary" onClick={() => save(it)}>Save</button>
-                  : <button className="btn ghost small" onClick={() => setEdit({ ...edit, [it.id]: { name: it.name, notes: it.notes ?? "" } })}>Edit</button>}
-                <button className="btn ghost small" onClick={async () => { if (await ask(`Remove “${it.name}”? The image stays in the project folder.`)) { await api.library(dir, "delete", { id: it.id }); onChanged(); } }}>Remove</button>
-              </div>
             </div>
-          );
-        })}
+            <div className="lib-actions">
+              <button className="btn ghost small" onClick={() => setEditing(editing === it.id ? null : it.id)} aria-label={`Edit ${it.name}`}>Edit</button>
+              <button className="btn ghost small" onClick={() => ops.replacePicture(it)} aria-label={`Replace the picture of ${it.name}`}>Replace picture…</button>
+              <button className="btn ghost small" onClick={() => ops.remove(it)} aria-label={`Remove ${it.name}`}>Remove</button>
+            </div>
+          </div>
+        ))}
         {!items.length && <p className="dim">Nothing here yet.</p>}
       </Sheet>
   );

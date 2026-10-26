@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { api, errorText, type Library, type RefItem, type RefKind } from "./api";
+import { ask } from "./ask";
+
+/** What a reference can be changed to from its card. Saved with the `upsert` action: the id, and so every place it is assigned, stays. */
+export type AssetPatch = { id: string; kind: RefKind; name: string; notes: string; files: string[] };
+
+const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
+
+/**
+ * The edit form that opens inside the card you clicked Edit on (never somewhere off-screen): name, notes, kind (when allowed) and its pictures.
+ * Saving is one call; nothing is saved until Save, and a failure is said here, where you are looking.
+ */
+export function AssetEditor({ dir, item, kinds, kindLabel, extensions, onSave, onCancel }: {
+  dir: string; item: RefItem; kinds?: RefKind[]; kindLabel?: Record<RefKind, string>; extensions: string[];
+  onSave: (patch: AssetPatch) => Promise<void>; onCancel: () => void;
+}) {
+  const [name, setName] = useState(item.name);
+  const [notes, setNotes] = useState(item.notes ?? "");
+  const [kind, setKind] = useState<RefKind>(item.kind);
+  const [files, setFiles] = useState<string[]>(item.files);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => { root.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, []);
+
+  const addPicture = async () => {
+    setErr("");
+    try {
+      const f = await open({ multiple: false, filters: [{ name: "Pictures", extensions }] });
+      if (typeof f !== "string") return;
+      const rel = (await api.importReference(dir, f)).ref.replace(/^project:/, "");
+      setFiles((x) => (x.includes(rel) ? x : [...x, rel]));
+    } catch (e) { setErr(errorText(e)); }
+  };
+  const save = async () => {
+    setBusy(true); setErr("");
+    try { await onSave({ id: item.id, kind, name: name.trim(), notes: notes.trim(), files }); }
+    catch (e) { setErr(errorText(e)); setBusy(false); }
+  };
+  return (
+    <div className="asset-edit" ref={root} role="group" aria-label={`Edit ${item.name}`}>
+      <label className="field"><span>Name</span>
+        <input className="text-input" aria-label="Name" value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && save()}
+               placeholder={kind === "character" ? "Exactly as named in the script" : "Name"} /></label>
+      {kinds && kindLabel && <label className="field"><span>Kind</span>
+        <select className="text-input" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as RefKind)}>
+          {kinds.map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}</select></label>}
+      <label className="field"><span>Notes</span>
+        <input className="text-input" aria-label="Notes" placeholder="What to match (optional; sent with the picture)" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+      <div className="asset-files">
+        {files.map((f) => <span key={f} className="chip num">{base(f)}
+          {files.length > 1 && <button className="link" aria-label={`Take ${base(f)} out of this reference`} onClick={() => setFiles(files.filter((x) => x !== f))}>✕</button>}</span>)}
+        <button className="btn ghost small" onClick={addPicture}>{files.length ? "Add another picture…" : "Add a picture…"}</button>
+      </div>
+      {files.length > 1 && <p className="dim">Taking a picture out only unlinks it here; the file stays in the project folder.</p>}
+      {err && <div className="error-text" role="alert">{err}</div>}
+      <div className="sheet-actions"><button className="btn ghost" onClick={onCancel}>Cancel</button>
+        <button className="btn primary" onClick={save} disabled={busy || !name.trim()}>{busy ? "Saving…" : "Save changes"}</button></div>
+    </div>
+  );
+}
+
+/**
+ * Replace a reference's picture and remove a reference (with a way back), shared by every screen that lists them.
+ * `apply` gets the library the engine returns, or `null` when the screen should just load it again.
+ */
+export function useAssetOps(dir: string, extensions: string[], apply: (lib: Library | null) => void) {
+  const [err, setErr] = useState("");
+  const [removed, setRemoved] = useState<{ id: string; name: string } | null>(null);
+  const done = useCallback((lib: Library | null) => { apply(lib); window.dispatchEvent(new Event("pf-library-changed")); }, [apply]);
+
+  /** Choose another picture; the name, notes, id and every scene or shot it is used in stay. The old file stays in the project folder. */
+  const replacePicture = async (it: RefItem) => {
+    setErr("");
+    try {
+      const f = await open({ multiple: false, filters: [{ name: "Pictures", extensions }] });
+      if (typeof f !== "string") return;
+      if (!await ask(`Replace the picture of “${it.name}”?\n\nIts name, notes and every scene or shot it is used in stay the same. The old picture stays in the project folder. Shots already made keep their look until you make them again.`, { ok: "Replace", danger: false })) return;
+      const rel = (await api.importReference(dir, f)).ref.replace(/^project:/, "");
+      done(await api.library<Library>(dir, "replace", { id: it.id, file: rel, index: 0 }));
+      setRemoved(null);
+    } catch (e) { setErr(errorText(e)); }
+  };
+  const remove = async (it: RefItem) => {
+    setErr("");
+    if (!await ask(`Remove “${it.name}” from the library?\n\nShots stop using it. The picture stays in the project folder, and you can undo this right after.`, { ok: "Remove", danger: true })) return;
+    try { done(await api.library<Library>(dir, "delete", { id: it.id })); setRemoved({ id: it.id, name: it.name }); }
+    catch (e) { setErr(errorText(e)); }
+  };
+  const undo = async () => {
+    if (!removed) return;
+    setErr("");
+    try { done(await api.library<Library>(dir, "restore", { id: removed.id })); setRemoved(null); }
+    catch (e) { setErr(errorText(e)); setRemoved(null); }
+  };
+  return { err, setErr, removed, dismiss: () => setRemoved(null), replacePicture, remove, undo };
+}
+
+/** "Removed X. Undo": stays until you do something else. */
+export function RemovedNote({ name, onUndo, onDismiss }: { name: string; onUndo: () => void; onDismiss: () => void }) {
+  return (
+    <div className="ly-note" role="status"><span>Removed “{name}”.</span>
+      <button className="link" onClick={onUndo}>Undo</button>
+      <button className="link" onClick={onDismiss} aria-label="Dismiss">✕</button></div>
+  );
+}

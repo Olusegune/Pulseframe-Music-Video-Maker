@@ -9,7 +9,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errorText, fmtTime, type Board, type BoardShot, type Job, type Library, type RefItem, type RefKind, type ShotStatus, type Version } from "./api";
 import * as I from "./icons";
 import { FramesPanel } from "./Frames";
-import { ask } from "./ask";
+import { AssetEditor, RemovedNote, useAssetOps, type AssetPatch } from "./AssetEdit";
 
 /**
  * Storyboard data for the timeline: status, thumbnail source and versions per shot, plus the reference library.
@@ -282,13 +282,18 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
   dir: string; scenes: { number: number; heading: string }[]; onClose: () => void; onChanged: () => void; autoMake?: boolean;
 }) {
   const [lib, setLib] = useState<Library | null>(null);
-  const [draft, setDraft] = useState<{ kind: RefKind; name: string; files: string[]; notes: string; id?: string } | null>(null);
+  const [draft, setDraft] = useState<{ kind: RefKind; name: string; files: string[]; notes: string } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [over, setOver] = useState(false);
   const [makeOpen, setMakeOpen] = useState(!!autoMake);
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const load = useCallback(() => api.library<Library>(dir, "library").then(setLib).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); }, [load]);
+  const ops = useAssetOps(dir, MEDIA_EXT, useCallback((l: Library | null) => { if (l) setLib(l); else load(); onChanged(); }, [load, onChanged]));
+  const saveEdit = async (patch: AssetPatch) => {
+    setLib(await api.library<Library>(dir, "upsert", patch)); setEditing(null); onChanged(); window.dispatchEvent(new Event("pf-library-changed"));
+  };
   useEffect(() => {
     const srcs = (lib?.items ?? []).flatMap((i) => i.files.slice(0, 1)).filter((f) => !(f in thumbs) && !/\.(mp3|wav|m4a)$/i.test(f));
     if (srcs.length) api.thumbs(dir, srcs).then((t) => setThumbs((o) => ({ ...o, ...t }))).catch(() => {});
@@ -367,7 +372,8 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
           <div className="sheet-actions"><button className="btn ghost" onClick={() => setDraft(null)}>Cancel</button>
             <button className="btn primary" onClick={save} disabled={!draft.name.trim()}>Save reference</button></div>
         </div>}
-        {err && <div className="error-text">{err}</div>}
+        {(err || ops.err) && <div className="error-text" role="alert">{err || ops.err}</div>}
+        {ops.removed && <RemovedNote name={ops.removed.name} onUndo={ops.undo} onDismiss={ops.dismiss} />}
         {!lib ? <div className="dim">Loading…</div> : KINDS.filter((k) => lib.items.some((i) => i.kind === k)).map((k) => (
           <div key={k} className="lib-group">
             <h4>{KIND_LABEL[k]}s</h4>
@@ -379,8 +385,9 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
                   <div className="lib-thumb" style={{ backgroundImage: t ? `url("${media(dir, t)}")` : undefined }}>
                     {!t && <span>{/\.(mp3|wav|m4a)$/i.test(it.files[0] ?? "") ? "♪" : "—"}</span>}</div>
                   <div className="lib-body">
+                    {editing === it.id ? <AssetEditor dir={dir} item={it} kinds={it.sheet ? undefined : KINDS} kindLabel={KIND_LABEL} extensions={MEDIA_EXT} onSave={saveEdit} onCancel={() => setEditing(null)} /> : <>
                     <div className="lib-name">{it.name} {it.files.length > 1 && <span className="dim num">· {it.files.length} files</span>}</div>
-                    {it.notes && <div className="dim">{it.notes}</div>}
+                    {it.notes && <div className="dim">{it.notes}</div>}</>}
                     <div className="lib-scope">
                       {it.kind === "character" && !it.sheet ? <span className="dim">Auto: shots where {it.name} performs</span> :
                         <label><input type="checkbox" checked={onProject} onChange={(e) => call("assign", { scope: "project", id: it.id, on: e.target.checked })} /> Whole project</label>}
@@ -392,8 +399,9 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
                     </div>
                   </div>
                   <div className="lib-actions">
-                    <button className="btn ghost small" onClick={() => setDraft({ id: it.id, kind: it.kind, name: it.name, files: it.files, notes: it.notes ?? "" })}>Edit</button>
-                    <button className="btn ghost small" onClick={async () => { if (await ask(`Remove “${it.name}” from the library? The file stays in the project folder.`)) call("delete", { id: it.id }); }}>Remove</button>
+                    <button className="btn ghost small" onClick={() => setEditing(editing === it.id ? null : it.id)} aria-label={`Edit ${it.name}`} title="Change its name, notes, kind or pictures">Edit</button>
+                    <button className="btn ghost small" onClick={() => ops.replacePicture(it)} aria-label={`Replace the picture of ${it.name}`} title="Use another picture; where it is used stays the same">Replace picture…</button>
+                    <button className="btn ghost small" onClick={() => ops.remove(it)} aria-label={`Remove ${it.name}`}>Remove</button>
                   </div>
                 </div>
               );

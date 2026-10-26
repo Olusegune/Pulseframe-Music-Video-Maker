@@ -62,15 +62,21 @@ def _keyframe_source(d: str, img: dict | None) -> dict | None:
     return {"provider": "comfyui", "model": img["model"], "free": True} if img else None
 
 
-def start(d: str, confirmed: bool = False) -> dict:
+def start_plan(d: str) -> tuple[dict | None, dict | None, dict, list[str]]:
+    """(image flow, video flow, keyframe source, the shots that need a keyframe made first). Raises when overnight can't run here."""
     from .golden import status as gs
-    from .render import enqueue
     img, vid = _flows()
     src = _keyframe_source(d, img)
     if not (vid and src):
         raise SystemExit("Overnight needs ComfyUI running with a video workflow (and a keyframe source). Settings → ComfyUI → Find ComfyUI.")
     g = gs(d)
     todo = [s["id"] for s in g["shots"] if s["described"] and not s["locked"] and not s["keyframe"] and s["take"] == "none"]
+    return img, vid, src, todo
+
+
+def start(d: str, confirmed: bool = False) -> dict:
+    from .render import enqueue
+    img, vid, src, todo = start_plan(d)
     if todo and not src.get("free") and not confirmed:   # keyframes cost money in Hybrid: show the price first
         from .routing import batch_usd
         return {"needs_confirm": True, "keyframes": len(todo), "provider": src["provider"], "model": src["model"],

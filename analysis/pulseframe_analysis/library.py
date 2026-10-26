@@ -237,35 +237,161 @@ def save_library(d: str, p: dict, lib: dict) -> dict:
     return lib
 
 
+def _legacy_slot(p: dict, item: dict) -> tuple[str, str | None] | None:
+    """Where the older single-slot references (Materials) still point at this item, so editing it there too keeps them from coming back as a copy."""
+    refs = p.get("references") or {}
+    if item.get("id") == "sheet_characters":
+        return ("characters", None) if refs.get("characters") else None
+    if item.get("id") == "sheet_sets":
+        return ("sets", None) if refs.get("sets") else None
+    name = next((n for n in (refs.get("cast") or {}) if n.lower() == (item.get("name") or "").lower()), None)
+    return ("cast", name) if name else None
+
+
+def _legacy_set(p: dict, slot: tuple[str, str | None] | None, item: dict) -> None:
+    """Make the older slot say what the item now says (or nothing, when it has no file)."""
+    if not slot:
+        return
+    refs = p.setdefault("references", {})
+    path = (item.get("files") or [None])[0]
+    if slot[0] == "cast":
+        cast = refs.setdefault("cast", {})
+        cast.pop(slot[1], None)
+        if path:
+            cast[item["name"]] = path
+    elif path:
+        refs[slot[0]] = path
+    else:
+        refs.pop(slot[0], None)
+
+
+def _project_files(d: str, files) -> list[str]:
+    from .safe import inside
+    out = []
+    for f in files or []:
+        full = inside(d, f) if isinstance(f, str) else None
+        if full and os.path.exists(full):
+            out.append(f)
+    return out
+
+
 def upsert(d: str, item: dict) -> dict:
+    """Add a reference, or change one (same id): its name, kind, notes and files. Its id, and so where it is assigned, never changes."""
     p, lib = load(d)
     if item.get("kind") not in KINDS:
         raise SystemExit("Choose what kind of reference this is.")
     if not (item.get("name") or "").strip():
         raise SystemExit("Give the reference a name.")
     item = {k: item.get(k) for k in ("id", "kind", "name", "files", "notes") if item.get(k) is not None}
-    item["name"] = item["name"].strip()
-    item["files"] = [f for f in item.get("files") or [] if os.path.exists(os.path.join(d, f))]
+    item["name"] = " ".join(item["name"].split())[:80]
+    if "files" in item:
+        kept = _project_files(d, item["files"])
+        if item["files"] and not kept:
+            raise SystemExit("That file is not in the project folder any more. Choose the picture again.")
+        item["files"] = kept
     existing = next((i for i in lib["items"] if i["id"] == item.get("id")), None)
+    if item["kind"] == "character" and not (existing or {}).get("sheet"):
+        clash = next((i for i in lib["items"] if i["kind"] == "character" and not i.get("sheet") and i["id"] != item.get("id")
+                      and i["name"].lower() == item["name"].lower()), None)
+        if clash and (not existing or existing["name"].lower() != item["name"].lower() or existing["kind"] != "character"):
+            raise SystemExit(f"There is already a character called {clash['name']}. Edit that one, or choose another name.")
     if existing:
+        slot = _legacy_slot(p, existing)
         existing.update(item)
+        _legacy_set(p, slot, existing)
     else:
         item["id"] = item.get("id") or uuid.uuid4().hex[:10]
+        item.setdefault("files", [])
         lib["items"].append(item)
         if item["kind"] != "character":  # characters join shots they perform in; everything else starts project-wide
             lib["assign"].setdefault("project", []).append(item["id"])
     return save_library(d, p, lib)
 
 
-def delete(d: str, item_id: str) -> dict:
+def replace(d: str, item_id: str, file: str, index: int | None = 0) -> dict:
+    """Swap one picture of a reference for another (default: the first), or add one (index None). The id and every place it is assigned stay as they were.
+    The old file stays in the project folder."""
     p, lib = load(d)
-    lib["items"] = [i for i in lib["items"] if i["id"] != item_id]
+    it = next((i for i in lib["items"] if i["id"] == item_id), None)
+    if not it:
+        raise SystemExit("That reference is no longer in the library.")
+    if not _project_files(d, [file]):
+        raise SystemExit("Choose a picture that is in the project folder.")
+    files = list(it.get("files") or [])
+    if index is None:
+        files.append(file)
+    elif isinstance(index, int) and 0 <= index < len(files):
+        files[index] = file
+    else:
+        files.append(file)
+    slot = _legacy_slot(p, it)
+    it["files"] = list(dict.fromkeys(files))
+    _legacy_set(p, slot, it)
+    return save_library(d, p, lib)
+
+
+TRASH_MAX = 30
+
+
+def delete(d: str, item_id: str) -> dict:
+    """Take a reference out of the library. What it was (and where it was assigned) is kept so `restore` can put it back; its files stay in the project folder."""
+    p, lib = load(d)
+    gone = next((i for i in lib["items"] if i["id"] == item_id), None)
     a = lib["assign"]
+    if gone:
+        where = {"index": lib["items"].index(gone), "project": item_id in a.get("project", []), "scenes": {}, "shots": {}}
+        for scope in ("scenes", "shots"):
+            for k, ch in (a.get(scope) or {}).items():
+                hit = {m: item_id in (ch.get(m) or []) for m in ("add", "remove")}
+                if any(hit.values()):
+                    where[scope][k] = hit
+        slot = _legacy_slot(p, gone)
+        legacy = {"slot": slot[0], "name": slot[1], "path": (gone.get("files") or [None])[0]} if slot else None
+        trash = [t for t in p.get("library_trash") or [] if t["item"]["id"] != item_id]
+        p["library_trash"] = (trash + [{"item": gone, "where": where, "legacy": legacy, "at": int(time.time())}])[-TRASH_MAX:]
+        if slot:                           # the older slot would otherwise bring it straight back as a new copy
+            refs = p.get("references") or {}
+            if slot[0] == "cast":
+                refs.get("cast", {}).pop(slot[1], None)
+            else:
+                refs.pop(slot[0], None)
+    lib["items"] = [i for i in lib["items"] if i["id"] != item_id]
     a["project"] = [i for i in a.get("project", []) if i != item_id]
     for scope in ("scenes", "shots"):
         for ch in (a.get(scope) or {}).values():
             for k in ("add", "remove"):
                 ch[k] = [i for i in ch.get(k, []) if i != item_id]
+    return save_library(d, p, lib)
+
+
+def restore(d: str, item_id: str) -> dict:
+    """Undo a `delete`: the reference comes back where it was in the list, with the same id and the same assignments."""
+    p, lib = load(d)
+    trash = p.get("library_trash") or []
+    t = next((x for x in trash if x["item"]["id"] == item_id), None)
+    if not t:
+        raise SystemExit("There is nothing to bring back: it was removed too long ago.")
+    if any(i["id"] == item_id for i in lib["items"]):
+        raise SystemExit("It is already in the library.")
+    it = {**t["item"], "files": _project_files(d, t["item"].get("files"))}
+    lib["items"].insert(min(t["where"].get("index", len(lib["items"])), len(lib["items"])), it)
+    a = lib["assign"]
+    if t["where"].get("project"):
+        a.setdefault("project", []).append(item_id)
+    for scope in ("scenes", "shots"):
+        for k, hit in (t["where"].get(scope) or {}).items():
+            ch = a.setdefault(scope, {}).setdefault(k, {"add": [], "remove": []})
+            for m in ("add", "remove"):
+                if hit.get(m) and item_id not in ch.setdefault(m, []):
+                    ch[m].append(item_id)
+    lg = t.get("legacy")
+    if lg and lg.get("path"):
+        refs = p.setdefault("references", {})
+        if lg["slot"] == "cast":
+            refs.setdefault("cast", {})[it["name"]] = lg["path"]
+        else:
+            refs[lg["slot"]] = lg["path"]
+    p["library_trash"] = [x for x in trash if x is not t]
     return save_library(d, p, lib)
 
 
@@ -615,7 +741,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("action", choices=["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset",
                                        "approve", "approve_latest", "lock", "shot_refs",
                                        "pending_keyframes", "approve_keyframes", "bible",
-                                       "keyframe_options", "choose_keyframe", "reject_keyframe"])
+                                       "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -634,6 +760,10 @@ def main(argv: list[str]) -> int:
             res = upsert(d, data)
         elif a.action == "delete":
             res = delete(d, data["id"])
+        elif a.action == "replace":
+            res = replace(d, data["id"], data["file"], data.get("index", 0))
+        elif a.action == "restore":
+            res = restore(d, data["id"])
         elif a.action == "assign":
             res = assign(d, data["scope"], data.get("key"), data["id"], bool(data.get("on", True)))
         elif a.action == "reset":

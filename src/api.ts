@@ -244,6 +244,26 @@ const TRACKED: Record<string, string[]> = {
   compose: ["set_motion", "clear_motion", "prompt_set", "library_use"],
 };
 export function isTracked(command: string, action: string): boolean { return TRACKED[command]?.includes(action) ?? false; }
+/** The engine commands whose actions can queue a billable render (S-01). Each of those carries a one-use spend token: the shell is asked what the action would queue
+ *  (`spend_plan`), `confirm_spend` binds a token to exactly that batch, and the command runs with it. Call them only from the handler of a confirmation that showed the
+ *  price (`ask`, a Sheet's Confirm, or the price beside the button); spendgate.test.ts lists the files that do. The shell has the same table (`spend_needed`) and refuses without a token. */
+export const PAID_ACTIONS: Record<string, string[]> = {
+  retry_cheaper: ["retry"], hand_fix: ["queue"], keyframe_set: ["remake_run", "remodel_run"], supervisor: ["decide", "decide_many"], compose: ["queue_motion"], overnight: ["start"], budget: ["reroute"],
+};
+export function isPaid(command: string, action: string, data: Record<string, unknown> = {}): boolean {
+  if (!PAID_ACTIONS[command]?.includes(action)) return false;
+  return command !== "supervisor" || data.action === "fix" || data.action === "regenerate";
+}
+async function spendTokenFor(command: string, dir: string, action: string, data: Record<string, unknown>): Promise<string | null> {
+  const plan = await invoke<{ provider: string; kind: string; shots: string[] }>("spend_plan", { command, action, dir, data });
+  if (plan.provider === "comfyui") return null;   // local work costs nothing
+  return invoke<string>("confirm_spend", { dir, shots: plan.shots, provider: plan.provider, kind: plan.kind });
+}
+async function engine<T>(command: string, dir: string, action: string, data: Record<string, unknown>): Promise<T> {
+  const spendToken = isPaid(command, action, data) ? await spendTokenFor(command, dir, action, data) : null;
+  return invoke<T>(command, { dir, action, data, spendToken });
+}
+
 function noteChange<T>(command: string, action: string, p: Promise<T>): Promise<T> {
   if (isTracked(command, action)) p.then(() => window.dispatchEvent(new Event("pf-shot-changed")), () => { /* the caller reports the failure */ });
   return p;
@@ -258,15 +278,17 @@ export const api = {
   routing: <T = unknown>(dir: string, action: "status" | "set" | "pick" | "models", data: Record<string, unknown> = {}) => invoke<T>("routing", { dir, action, data }),
   localModels: <T = unknown>(action: "status" | "pull" | "delete" | "use" | "start" | "lms_get" | "unload" | "test", data: Record<string, unknown> = {}) => invoke<T>("local_models", { action, data }),
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
-  handFix: <T = unknown>(dir: string, action: "plan" | "queue" | "locate", data: Record<string, unknown>) => invoke<T>("hand_fix", { dir, action, data }),
-  keyframeSet: <T = unknown>(dir: string, action: "check_plan" | "check_run" | "remake_plan" | "remake_run" | "remodel_plan" | "remodel_run" | "swap_status" | "swap_apply", data: Record<string, unknown> = {}) => invoke<T>("keyframe_set", { dir, action, data }),
-  retryCheaper: <T = unknown>(dir: string, action: "options" | "retry", data: Record<string, unknown>) => invoke<T>("retry_cheaper", { dir, action, data }),
+  handFix: <T = unknown>(dir: string, action: "plan" | "queue" | "locate", data: Record<string, unknown>) => engine<T>("hand_fix", dir, action, data),
+  keyframeSet: <T = unknown>(dir: string, action: "check_plan" | "check_run" | "remake_plan" | "remake_run" | "remodel_plan" | "remodel_run" | "swap_status" | "swap_apply", data: Record<string, unknown> = {}) => engine<T>("keyframe_set", dir, action, data),
+  retryCheaper: <T = unknown>(dir: string, action: "options" | "retry", data: Record<string, unknown>) => engine<T>("retry_cheaper", dir, action, data),
   shotHistory: (dir: string, action: "list" | "undo" | "redo") => invoke<ShotHistory>("shot_history", { dir, action }),
   proof: <T = unknown>(dir: string, action: "check" | "record" | "forget" | "report", data: Record<string, unknown> = {}) => invoke<T>("proof", { dir, action, data }),
-  compose: <T = ComposeState>(dir: string, action: "state" | "set_motion" | "clear_motion" | "models" | "queue_motion" | "library_list" | "library_add" | "library_rename" | "library_remove" | "library_restore" | "library_use" | "library_tag" | "library_export" | "library_import" | "prompt_set" | "prompt_write" | "prompt_lint" | "prompt_recipes" | "prompt_preview" | "final_get" | "final_set", data: Record<string, unknown> = {}) => noteChange("compose", action, invoke<T>("compose", { dir, action, data })),
+  compose: <T = ComposeState>(dir: string, action: "state" | "set_motion" | "clear_motion" | "models" | "queue_motion" | "library_list" | "library_add" | "library_rename" | "library_remove" | "library_restore" | "library_use" | "library_tag" | "library_export" | "library_import" | "prompt_set" | "prompt_write" | "prompt_lint" | "prompt_recipes" | "prompt_preview" | "final_get" | "final_set", data: Record<string, unknown> = {}) => noteChange("compose", action, engine<T>("compose", dir, action, data)),
   comfyInstall: <T = ComfyInstallPlan>(action: "plan" | "install", data: Record<string, unknown> = {}) => invoke<T>("comfy_install", { action, data }),
   comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download" | "health" | "test", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
-  overnight: <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) => invoke<T>("overnight", { dir, action, confirmed }),
+  /** `confirmed` is for the second call, after the first reported what the keyframes cost and the person agreed: it carries a spend token for exactly those keyframes. */
+  overnight: async <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) =>
+    invoke<T>("overnight", { dir, action, spendToken: confirmed && action === "start" ? await spendTokenFor("overnight", dir, action, {}) : null }),
   directorAudit: <T = DirectorAudit>(dir: string, action: "audit" | "split", data: Record<string, unknown> = {}) => invoke<T>("director_audit", { dir, action, data }),
   captions: <T = CaptionsState>(dir: string, action: "get" | "set" | "edit" | "preview" | "section", data: Record<string, unknown> = {}) =>
     invoke<T>("captions", { dir, action, data }),
@@ -288,13 +310,13 @@ export const api = {
   track: (dir: string) => invoke<TrackStats>("track", { dir, action: "stats" }),
   dance: (dir: string) => invoke<DanceCheck>("dance", { dir, action: "check" }),
   lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run" | "timing", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),
-  supervisor: <T = unknown>(dir: string, action: "list" | "decide" | "decide_many", data: Record<string, unknown> = {}) => invoke<T>("supervisor", { dir, action, data }),
+  supervisor: <T = unknown>(dir: string, action: "list" | "decide" | "decide_many", data: Record<string, unknown> = {}) => engine<T>("supervisor", dir, action, data),
   directionLibrary: <T = unknown>(action: "list" | "match" | "apply" | "save" | "delete", dir: string | null, data: Record<string, unknown> = {}) =>
     invoke<T>("direction_library", { action, dir, data }),
   diagnostics: () => invoke<{ providers: Diagnosis[] }>("diagnostics"),
   budget: (dir: string | null, need: Record<string, number> = {}) => invoke<BudgetStatus>("budget", { action: "status", dir, need, provider: null }),
-  reroute: (dir: string, provider: string) =>
-    invoke<{ moved: { shot: string; to: string; model: string; same_family: boolean }[]; stuck: string[] }>("budget", { action: "reroute", dir, need: null, provider }),
+  reroute: async (dir: string, provider: string) =>
+    invoke<{ moved: { shot: string; to: string; model: string; same_family: boolean }[]; stuck: string[] }>("budget", { action: "reroute", dir, need: null, provider, spendToken: await spendTokenFor("budget", dir, "reroute", { provider }) }),
   aiBrain: <T = Brain>(action: "get" | "set" | "models" | "test", data: Record<string, unknown> = {}) => invoke<T>("ai_brain", { action, data }),
   /** Is the chosen AI brain ready: OpenAI with its key, OpenRouter with its key and a model, or a local model chosen? */
   aiReady: async () => {

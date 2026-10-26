@@ -146,6 +146,11 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
   };
   const addShape = (shape: string) => { setMenu(false); return added({ kind: "shape", shape, x: 0.5, y: 0.5, width: shape === "line" ? 0.4 : 0.25, height: shape === "line" ? 0.006 : 0.25, color: "#ffd166", start: from(), end: from() + 4, anim: "fade" }); };
   const addIcon = (icon: string) => { setMenu(false); return added({ kind: "icon", icon, x: 0.5, y: 0.5, width: 0.12, color: "#ffd166", start: from(), end: from() + 4, anim: "zoom_in" }); };
+  const replacePicture = async () => {
+    if (!sel) return;
+    const f = await open({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
+    if (typeof f === "string") await call("update", { id: sel.id, image: f });
+  };
   const remove = async (o: Overlay) => {
     if (!await ask(`Remove the layer “${label(o)}”?`, { ok: "Remove", danger: true })) return;
     if (selected === o.id) onSelect(null);
@@ -227,6 +232,9 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
         </div>
         <label className="field"><span>Name</span><input className="text-input" defaultValue={sel.name ?? ""} placeholder={sel.text || "Layer name"} maxLength={60}
           onBlur={(e) => e.target.value !== (sel.name ?? "") && call("update", { id: sel.id, name: e.target.value })} /></label>
+        {(sel.kind === "image" || sel.kind === "svg") && !sel.cover && <div className="field"><span>Picture</span>
+          <div className="ly-timing-btns"><button className="btn small ghost" onClick={replacePicture} title="Use another picture here; its place, timing and movement stay">Replace picture…</button>
+            <span className="dim">Undo brings the old one back.</span></div></div>}
         {sel.kind === "text" && <label className="field"><span>Text</span><textarea className="text-input" rows={2} maxLength={300} defaultValue={sel.text}
           onBlur={(e) => e.target.value !== sel.text && call("update", { id: sel.id, text: e.target.value })} /></label>}
         {sel.kind === "shape" && <>

@@ -45,6 +45,14 @@ export function MediaInput({ dir, kind, multiple, value, max, onChange }: {
     } catch (e) { setError(errorText(e)); }
   };
 
+  const replaceAt = async (i: number) => {
+    setError("");
+    const picked = await open({ multiple: false, filters: [{ name: kind[0].toUpperCase() + kind.slice(1), extensions: EXT[kind] }] });
+    if (typeof picked !== "string") return;
+    try { const ref = (await api.importReference(dir, picked)).ref; set(items.map((v, k) => (k === i ? ref : v))); }
+    catch (e) { setError(errorText(e)); }
+  };
+
   return (
     <div className="media-input">
       <div className="media-list">
@@ -55,6 +63,7 @@ export function MediaInput({ dir, kind, multiple, value, max, onChange }: {
             {kind === "audio" && <span className="media-ic"><I.Note size={14} /></span>}
             {multiple && kind !== "audio" && <span className="media-tag">@{kind === "image" ? "Image" : "Video"}{i + 1}</span>}
             <span className="media-name">{label(v)}</span>
+            <button className="link" onClick={() => replaceAt(i)} aria-label={`Replace ${label(v)}`}>Replace</button>
             <button className="link" onClick={() => set(items.filter((_, k) => k !== i))} aria-label="Remove">✕</button>
           </div>
         ))}

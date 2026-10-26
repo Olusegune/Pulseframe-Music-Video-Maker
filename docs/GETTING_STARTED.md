@@ -292,6 +292,10 @@ Open **Library** on the left rail. Add images, clips or audio (drop them on the 
 - Models accept different numbers of references. PULSEFRAME sends the most important first (characters, wardrobe, sets, props, lighting, style). In Director Mode the render panel lists exactly what will be sent and anything the chosen model can't take.
 - The older **Materials** checklist still works; what you add there appears in the library too.
 
+**Change, replace or remove a reference.** Each card has three buttons. **Edit** opens a form inside the card: name (a character's name must match your script and cannot be another character's), kind, notes, and its pictures (add another, or take one out; the file stays in the project). **Replace picture...** swaps the picture for another one and asks first: the name, notes and every scene or shot it is used in stay the same, the old file stays in the project folder, and shots already made keep their look until you make them again. **Remove** asks first, then shows **Removed. Undo** so you can bring it back exactly where it was. Picture layers have **Replace picture...** in the Layers panel, and Undo there brings the old picture back.
+
+![Editing a reference in its card](img/libraryedit.png)
+
 Renders keep going if you close the app. When you reopen the project, PULSEFRAME reconnects to them. A shot is never sent twice by accident: if the app closed while a shot was being sent, it's marked **Check needed** and you decide.
 
 ---

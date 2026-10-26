@@ -226,8 +226,8 @@ def remake_plan(d: str) -> dict:
     return {"shots": [i["shot"] for i in items], "skipped": skipped, "usd_est": round(usd, 2)}
 
 
-def remake_run(d: str, shots=None) -> dict:
-    """Make new keyframes for the failed ones (all of them, or the shots given)."""
+def remake_items(d: str, shots=None) -> list[dict]:
+    """The failed keyframes remake_run would make again (all of them, or the shots given), each on the model that made it."""
     from .library import shot_state
     want = set(shots) if shots else None
     locked = {s for s, v in shot_state(d).items() if isinstance(v, dict) and v.get("locked")}
@@ -235,6 +235,12 @@ def remake_run(d: str, shots=None) -> dict:
     for c in current(d):
         if check_state(c["check"]) == "fail" and c["job"] and c["shot"] not in locked and (want is None or c["shot"] in want):
             items.append({"shot": c["shot"], "provider": c["provider"], "model": c["model"], "notes": [c["check"].get("fix")] if c["check"].get("fix") else []})
+    return items
+
+
+def remake_run(d: str, shots=None) -> dict:
+    """Make new keyframes for the failed ones (all of them, or the shots given)."""
+    items = remake_items(d, shots)
     if not items:
         raise SystemExit("No keyframe that failed the check can be made again.")
     return queue_swaps(d, items, "hands")

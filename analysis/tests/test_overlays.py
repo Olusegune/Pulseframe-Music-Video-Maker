@@ -268,3 +268,20 @@ def test_layers_can_be_named_reordered_and_duplicated(tmp_path):
         O.reorder(d, "nope", "up")
     out = O.duplicate(d, ids[0])
     assert [o["text"] for o in out] == ["B", "C", "A", "A"] and out[2]["id"] != out[3]["id"] and out[3]["name"] == "Lower third copy" and out[3]["y"] > out[2]["y"]
+
+
+def test_a_picture_layer_can_get_another_picture_and_keeps_its_place_timing_and_undo(tmp_path):
+    d = _project(tmp_path)
+    a, b = tmp_path / "a.png", tmp_path / "b.png"
+    Image.new("RGBA", (200, 100), (255, 0, 0, 255)).save(a)
+    Image.new("RGBA", (100, 100), (0, 0, 255, 255)).save(b)
+    o = O.add(d, {"image": str(a), "x": 0.2, "y": 0.3, "width": 0.4, "start": 1, "end": 3, "anim": "zoom_in"})[0]
+    r = O.update(d, o["id"], {"image": str(b)})[0]
+    assert r["id"] == o["id"] and r["file"] != o["file"] and (r["x"], r["y"], r["width"], r["start"], r["end"], r["anim"]) == (0.2, 0.3, 0.4, 1, 3, "zoom_in")
+    assert os.path.exists(os.path.join(d, r["file"])) and os.path.exists(os.path.join(d, o["file"]))
+    assert O.undo(d)[0]["file"] == o["file"]                                   # one undo puts the first picture back
+    with pytest.raises(SystemExit, match="PNG, JPG, WebP"):
+        O.update(d, o["id"], {"image": str(tmp_path / "missing.png")})
+    t = O.add(d, {"kind": "text", "text": "Hi"})[-1]
+    with pytest.raises(SystemExit, match="picture layer"):
+        O.update(d, t["id"], {"image": str(b)})

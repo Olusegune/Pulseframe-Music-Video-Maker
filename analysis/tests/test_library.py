@@ -192,3 +192,104 @@ def test_keyframe_variants_queue_several_options_once(proj, monkeypatch):
     assert len(made) == 3 and all("_variants" not in j["overrides"] for j in made)
     assert R.enqueue(proj, ["S01-01"], "fal", "test/model", {"_variants": 3}, kind="image") == []   # never doubled
     assert len(R.enqueue(proj, ["S01-02"], "fal", "test/model", {"_variants": 3}, kind="video")) == 1  # videos: one take
+
+
+# ---------------------------------------------------------------- editing, replacing and removing a reference
+
+def _item(d, name):
+    return next(i for i in L.load(d)[1]["items"] if i["name"] == name)
+
+
+def test_editing_a_legacy_character_changes_it_in_place_and_never_brings_back_a_copy(proj):
+    sege = _item(proj, "Sege")
+    L.upsert(proj, {"id": sege["id"], "kind": "character", "name": "Segun", "notes": "scar on the left cheek", "files": sege["files"]})
+    lib = L.load(proj)[1]
+    assert [i["name"] for i in lib["items"] if i["kind"] == "character" and not i.get("sheet")].count("Sege") == 0
+    assert _item(proj, "Segun")["id"] == sege["id"] and _item(proj, "Segun")["notes"] == "scar on the left cheek"
+    assert len(lib["items"]) == 4                                   # not five: the older slot did not add "Sege" back
+    assert "Sege" not in json.load(open(os.path.join(proj, "project.json")))["references"]["cast"]
+
+
+def test_replacing_the_picture_keeps_the_id_and_every_assignment(proj):
+    L.upsert(proj, {"kind": "prop", "name": "Cup", "files": ["assets/refs/cup.png"]})
+    cup = _item(proj, "Cup")
+    L.assign(proj, "scene", 1, cup["id"], False)
+    L.assign(proj, "shot", "S01-02", cup["id"], True)
+    before = L.load(proj)[1]["assign"]
+    lib = L.replace(proj, cup["id"], "assets/refs/neon.png")
+    assert next(i for i in lib["items"] if i["id"] == cup["id"])["files"] == ["assets/refs/neon.png"]
+    assert lib["assign"] == before
+    assert os.path.exists(os.path.join(proj, "assets/refs/cup.png"))   # the old picture is not deleted
+
+
+def test_replacing_a_legacy_character_picture_updates_the_older_slot_too(proj):
+    sege = _item(proj, "Sege")
+    L.replace(proj, sege["id"], "assets/refs/neon.png")
+    assert json.load(open(os.path.join(proj, "project.json")))["references"]["cast"]["Sege"] == "assets/refs/neon.png"
+    assert _item(proj, "Sege")["files"] == ["assets/refs/neon.png"] and len(L.load(proj)[1]["items"]) == 4
+    sheet = _item(proj, "Character sheet")
+    L.replace(proj, sheet["id"], "assets/refs/sets.png")
+    assert _item(proj, "Character sheet")["files"] == ["assets/refs/sets.png"]
+    assert json.load(open(os.path.join(proj, "project.json")))["references"]["characters"] == "assets/refs/sets.png"
+
+
+def test_a_picture_outside_the_project_or_missing_is_refused_and_nothing_changes(proj, tmp_path):
+    cup = L.upsert(proj, {"kind": "prop", "name": "Cup", "files": ["assets/refs/cup.png"]})["items"][-1]
+    outside = tmp_path / "other.png"
+    Image.new("RGB", (8, 8)).save(outside)
+    for bad in (str(outside), "../other.png", "assets/refs/gone.png"):
+        with pytest.raises(SystemExit):
+            L.replace(proj, cup["id"], bad)
+        with pytest.raises(SystemExit, match="not in the project folder"):
+            L.upsert(proj, {"id": cup["id"], "kind": "prop", "name": "Cup", "files": [bad]})
+    assert _item(proj, "Cup")["files"] == ["assets/refs/cup.png"]
+
+
+def test_adding_a_second_picture_and_dropping_one(proj):
+    L.upsert(proj, {"kind": "character", "name": "Zed", "files": ["assets/refs/neon.png"]})
+    zed = _item(proj, "Zed")
+    assert L.replace(proj, zed["id"], "assets/refs/cup.png", None)["items"][-1]["files"] == ["assets/refs/neon.png", "assets/refs/cup.png"]
+    L.upsert(proj, {"id": zed["id"], "kind": "character", "name": "Zed", "files": ["assets/refs/cup.png"]})
+    assert _item(proj, "Zed")["files"] == ["assets/refs/cup.png"]
+
+
+def test_two_characters_cannot_share_a_name_but_renaming_to_the_same_name_is_fine(proj):
+    sege, amara = _item(proj, "Sege"), _item(proj, "Amara")
+    with pytest.raises(SystemExit, match="already a character"):
+        L.upsert(proj, {"id": amara["id"], "kind": "character", "name": "sege", "files": amara["files"]})
+    L.upsert(proj, {"id": sege["id"], "kind": "character", "name": "SEGE", "files": sege["files"]})   # only the capitals changed
+    assert _item(proj, "SEGE")["id"] == sege["id"]
+
+
+def test_remove_then_restore_puts_it_back_with_its_assignments(proj):
+    L.upsert(proj, {"kind": "prop", "name": "Cup", "files": ["assets/refs/cup.png"]})
+    cup = _item(proj, "Cup")
+    L.assign(proj, "scene", 1, cup["id"], False)
+    L.assign(proj, "shot", "S01-02", cup["id"], True)
+    order = [i["id"] for i in L.load(proj)[1]["items"]]
+    after = L.delete(proj, cup["id"])
+    assert cup["id"] not in [i["id"] for i in after["items"]] and cup["id"] not in json.dumps(after["assign"])
+    back = L.restore(proj, cup["id"])
+    assert [i["id"] for i in back["items"]] == order
+    assert cup["id"] in back["assign"]["project"] and cup["id"] in back["assign"]["scenes"]["1"]["remove"] and cup["id"] in back["assign"]["shots"]["S01-02"]["add"]
+    with pytest.raises(SystemExit, match="too long ago|already"):
+        L.restore(proj, cup["id"])
+
+
+def test_removing_a_legacy_character_sticks_and_can_be_undone(proj):
+    sege = _item(proj, "Sege")
+    L.delete(proj, sege["id"])
+    assert "Sege" not in [i["name"] for i in L.load(proj)[1]["items"]]       # reloading did not resurrect it from the older slot
+    L.restore(proj, sege["id"])
+    assert _item(proj, "Sege")["id"] == sege["id"] and len(L.load(proj)[1]["items"]) == 4
+    assert json.load(open(os.path.join(proj, "project.json")))["references"]["cast"]["Sege"] == sege["files"][0]
+
+
+def test_the_shell_actions_run_end_to_end(proj, capsys):
+    L.upsert(proj, {"kind": "prop", "name": "Cup", "files": ["assets/refs/cup.png"]})
+    cup = _item(proj, "Cup")
+    assert L.main(["replace", proj, "--data", json.dumps({"id": cup["id"], "file": "assets/refs/neon.png"})]) == 0
+    assert L.main(["delete", proj, "--data", json.dumps({"id": cup["id"]})]) == 0
+    assert L.main(["restore", proj, "--data", json.dumps({"id": cup["id"]})]) == 0
+    assert _item(proj, "Cup")["files"] == ["assets/refs/neon.png"]
+    assert L.main(["replace", proj, "--data", json.dumps({"id": "nope", "file": "assets/refs/neon.png"})]) == 1

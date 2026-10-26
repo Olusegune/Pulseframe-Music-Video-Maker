@@ -79,10 +79,27 @@ export async function installMock() {
         { id: "o2", kind: "shape", shape: "line", x: 0.5, y: 0.6, width: 0.4, height: 0.006, color: "#ffd166", start: 1, end: 6, anim: "wipe", enabled: true, placed: true },
         { id: "o3", kind: "icon", icon: "star", x: 0.8, y: 0.2, width: 0.1, color: "#ffd166", start: 8, end: 12, anim: "pop", name: "Star burst", enabled: true, placed: true },
         { id: "o4", kind: "text", text: "Come downstairs!", x: 0.5, y: 0.8, width: 0.6, start: 14, end: 19, anim: "typewriter", color: "#ffffff", enabled: false, placed: true }];   // layers live in memory so adding, moving, trimming and hiding can be tried in the preview
+  let refs: { id: string; kind: string; name: string; files: string[]; notes: string }[] = [
+    { id: "r1", kind: "character", name: "Sege", files: ["assets/refs/sege.png"], notes: "Lean, short locs, white undershirt" },
+    { id: "r2", kind: "character", name: "Amara", files: ["assets/refs/amara.png"], notes: "" },
+    { id: "r3", kind: "set", name: "Night train platform", files: ["assets/refs/platform.png"], notes: "Sodium light, wet concrete" },
+    { id: "r4", kind: "prop", name: "Brown leather suitcase", files: ["assets/refs/suitcase.png"], notes: "" }];
+  let gone: (typeof refs)[number] | null = null;
   mockIPC((cmd, args) => {
     const a = (args ?? {}) as { action?: string; data?: Record<string, unknown> };
     switch (cmd) {
-      case "library": return a.action === "storyboard" ? board : a.action === "pending_keyframes" ? {} : a.action === "thumbs" ? {} : null;
+      case "library": {
+        const x = (a.data ?? {}) as Record<string, unknown> & { id?: string };
+        const lib = () => ({ items: refs, assign: { project: refs.filter((r) => r.kind !== "character").map((r) => r.id), scenes: {}, shots: {} } });
+        if (a.action === "storyboard") return board;
+        if (a.action === "pending_keyframes" || a.action === "thumbs") return {};
+        if (a.action === "upsert") refs = x.id && refs.some((r) => r.id === x.id) ? refs.map((r) => (r.id === x.id ? { ...r, ...x } : r)) : [...refs, { id: `n${refs.length + 1}`, kind: "prop", name: "", files: [], notes: "", ...x } as (typeof refs)[number]];
+        else if (a.action === "replace") refs = refs.map((r) => (r.id === x.id ? { ...r, files: [String(x.file)] } : r));
+        else if (a.action === "delete") { gone = refs.find((r) => r.id === x.id) ?? gone; refs = refs.filter((r) => r.id !== x.id); }
+        else if (a.action === "restore" && gone) { refs = [...refs, gone]; gone = null; }
+        else if (a.action !== "library" && a.action !== "assign" && a.action !== "reset") return null;
+        return lib();
+      }
       case "overlays": {
         const x = (a.data ?? {}) as Record<string, unknown> & { id?: string };
         if (a.action === "update") overlays = overlays.map((o) => (o.id === x.id ? { ...o, ...x } : o));
@@ -237,6 +254,7 @@ export async function installMock() {
       case "render_catalog": return [{ provider: "fal", model: preview.manifest.model, title: preview.manifest.title, category: "image-to-video" }];
       case "queue_render": return [];
       case "confirm_spend": return "devmock-token";
+      case "spend_plan": return { provider: "fal", kind: "video", shots: [], free: false };
       case "instruments": return { declared: [], to_confirm: ["saxophone"], heard: ["bass", "drums"], listened: true, name_candidates: ["saxophone", "trumpet", "flute"], unnamed: [{ shot: "S04-01", start: 40, end: 46, level: 0.7 }], skipped: [],
         shots: [{ shot: "S02-03", scene: 2, start: 14, end: 22.5, instrument: "bass", cue: "Show the bassist's fingers on the bass guitar strings.", reason: "The bass is clearly playing here, and nobody in the shot is shown playing it.", applied: false, source: "heard", level: 0.9,
           insert: { state: "suggested", player: "Sege", players: ["Sege", "Amara"], length: 2.5, prompt: "Extreme close-up of Sege's hands playing the bass.", frame: null } }] };

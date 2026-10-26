@@ -129,3 +129,22 @@ test.describe("the inspector", () => {
     await expect(menu).toHaveCount(0);
   });
 });
+
+test.describe("the reference library", () => {
+  test("Edit opens in the card, a rename sticks, and Remove can be undone", async ({ page }) => {
+    await openStudio(page);
+    await page.locator(".rail").getByRole("button", { name: /^Library/ }).click();
+    const card = page.locator(".lib-group", { hasText: "Sets" }).locator(".lib-item");
+    await card.getByRole("button", { name: "Edit Night train platform" }).click();
+    const name = card.getByRole("textbox", { name: "Name" });
+    await expect(name).toBeVisible();
+    await name.fill("Rainy platform");
+    await card.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.locator(".lib-item", { hasText: "Rainy platform" })).toBeVisible();
+    await page.getByRole("button", { name: "Remove Rainy platform" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+    await expect(page.locator(".lib-item", { hasText: "Rainy platform" })).toHaveCount(0);
+    await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator(".lib-item", { hasText: "Rainy platform" })).toBeVisible();
+  });
+});

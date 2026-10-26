@@ -772,7 +772,23 @@ def update(d: str, oid: str, x: dict) -> list[dict]:
     i = next((k for k, o in enumerate(items) if o.get("id") == oid), None)
     if i is None:
         raise SystemExit("That overlay isn't in the project.")
-    items[i] = {**_clean(d, x, items[i]), "id": oid}
+    o = {**_clean(d, x, items[i]), "id": oid}
+    if x.get("image"):                           # another picture for the same layer: its place, timing, movement and style stay
+        if items[i].get("kind") not in ("image", "svg"):
+            raise SystemExit("Only a picture layer has a picture to replace.")
+        src = str(x["image"])
+        ext = os.path.splitext(src)[1].lower()
+        if ext not in IMAGE_EXT or not os.path.isfile(src):
+            raise SystemExit("Use a PNG, JPG, WebP or text-sign SVG file.")
+        if os.path.getsize(src) > MAX_FILE:
+            raise SystemExit("That file is too large (25 MB at most).")
+        os.makedirs(os.path.join(d, "assets", "overlays"), exist_ok=True)
+        rel = f"assets/overlays/{oid}-{uuid.uuid4().hex[:4]}{ext}"   # a new name: the old picture stays in the project and an undo brings it back
+        shutil.copy2(src, os.path.join(d, rel))
+        o["file"] = rel
+        o["kind"] = "svg" if ext == ".svg" else "image"
+        o["text"] = os.path.basename(src)[:80]
+    items[i] = o
     _save(d, items)
     return resolve(d)
 

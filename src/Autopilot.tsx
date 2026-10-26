@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorText, type BudgetStatus, type Concept, type EngineEvent, type Estimate, type Job, type LoadedProject } from "./api";
 import { useRouting } from "./Routing";
 import { PROVIDER_NAME } from "./Render";
+import { ask } from "./ask";
 import * as I from "./icons";
 
 /**
@@ -246,6 +247,11 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
     catch (e) { setError(errorText(e)); setBusy(""); }
   };
   const reroute = async (from: string) => {
+    const to = from === "fal" ? "kie" : "fal", est = paused.reduce((t, j) => t + (j.estimate_usd ?? 0), 0);
+    // Another service charges its own price for the same model, and it is billed the moment the renderer sends them, so the person says yes to that first.
+    if (!(await ask(`Move ${paused.length} waiting render${paused.length > 1 ? "s" : ""} from ${PROVIDER_NAME[from] ?? from} to ${PROVIDER_NAME[to]} with the same model?
+
+${est > 0 ? `They were estimated at about $${est.toFixed(2)} on ${PROVIDER_NAME[from] ?? from}; ` : ""}${PROVIDER_NAME[to]} charges its own price, and your ${PROVIDER_NAME[to]} account is billed when they are sent.`))) return;
     setBusy("Moving unsent renders…");
     try { const r = await api.reroute(dir, from); await api.ensureRenderer(dir); setBusy(""); setRunning(true); await refresh();
       if (r.stuck.length) setError(`No equivalent model for: ${r.stuck.join(", ")}`); }

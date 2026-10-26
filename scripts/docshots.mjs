@@ -59,6 +59,7 @@ export const SHOTS = {
   settings: { steps: `${openStudio} ${rail("Settings")}`, clip: ".sheet", alt: "Settings, Accounts tab: how many keys you need, and the keys grouped by what they are for" },
   "settings-computer": { steps: `${openStudio} ${rail("Settings")} ${tab("This computer")} ${wait(900)}`, clip: ".sheet", alt: "Settings, This computer tab: interface size, ComfyUI and the models on this computer" },
   library: { steps: `${openStudio} ${rail("Library")}`, alt: "The reference library" },
+  libraryedit: { steps: `${openStudio} ${rail("Library")} ${wait(900)} { [...document.querySelectorAll(".lib-item")].find((e) => e.textContent.includes("Night train")).querySelector(".lib-actions button").click(); } ${wait(700)}`, clip: ".sheet", alt: "Editing a reference in place: its name, kind, notes and pictures, with Replace picture and Remove on the card" },
   supervisor: { steps: `${openStudio} ${rail("Supervisor")}`, alt: "The Supervisor" },
   acting: { steps: `${openStudio} ${rail("Acting")}`, alt: "Acting" },
   continuity: { steps: `${openStudio} ${rail("Continuity")}`, alt: "Continuity" },
