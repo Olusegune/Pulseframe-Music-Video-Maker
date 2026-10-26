@@ -199,7 +199,8 @@ mockIPC((cmd, a) => {
         { id: "climax", kind: "climax_pace", level: "note", title: "The high point (Final Chorus) is cut no faster than the rest", detail: "A climax usually cuts faster than what leads to it.", shots: ["S09-01", "S09-02", "S09-03"], more: 0, open: "review_cut" },
         { id: "identity", kind: "continuity", level: "note", title: "A character may look different in 3 shots", detail: "The wardrobe notes of the shots in a scene do not agree.", shots: ["S02-05", "S02-06", "S06-06"], more: 0, open: "review_cut" }] };
     case "confirm_spend": return "docshot-token";
-    case "keyframe_check": return { checked: 8, total: 8, ok: false, faces_compared: false, cast: { name: "yellow", amount: 0.09 }, findings: [
+    case "keyframe_check": if (x.action === "faces_plan") return { people: { Sege: 5, Amara: 3 }, pictures: 8, can: true, reason: "", empty: "" };
+      return { checked: 8, total: 8, ok: false, faces_compared: false, cast: { name: "yellow", amount: 0.09 }, findings: [
       { id: "cast", level: "fix", title: "The whole film leans yellow", shots: ids, fix: "neutralise", applied: false, reroll: ids, reroll_note: "neutral white balance",
         advice: "Nearly every picture has the same yellow tint, so the video will too. Neutralise it when you export (free; your pictures are not changed), or make the stills again with the clean-image wording, which asks the model for true whites." },
       { id: "noise", level: "warn", title: "Heavy grain or noise", shots: ["S01-03", "S02-01"], fix: null, applied: false, reroll: ["S01-03", "S02-01"], reroll_note: "clean and sharp, no grain",

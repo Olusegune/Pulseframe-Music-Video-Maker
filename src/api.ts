@@ -113,7 +113,7 @@ export type FitPlan = { mode: string; in_s: number; speed: number; used_s: numbe
 export type FitRow = { shot: string; scene: string | null; start: number; end: number; slot_s: number; approved: boolean; locked: boolean; fit: FitChoice | null; plan: FitPlan | null; leftover_s: number; flags: string[];
   take: { id: string; output: string; model?: string; provider?: string; kind: string; seconds: number } | null };
 export type FitSummary = { shots: number; with_take: number; no_take: number; unused_shots: number; unused_s: number; frozen_shots: number; frozen_s: number; not_approved: number; unreadable: number };
-export type CheckItem = { id: string; kind: string; level: "fix" | "look" | "note"; title: string; detail: string; shots: string[]; more: number; open?: "integrity" | "voices" | "frames" | "dance" | "export" | "supervisor" | "review" | "review_cut" | "queue" | "project" | "shots"; label?: string };
+export type CheckItem = { id: string; kind: string; level: "fix" | "look" | "note"; title: string; detail: string; shots: string[]; more: number; open?: "integrity" | "voices" | "frames" | "dance" | "export" | "supervisor" | "review" | "review_cut" | "queue" | "project" | "shots" | "keyframes"; label?: string };
 export type Checkup = { items: CheckItem[]; summary: { fix: number; look: number; note: number }; ran: { name: string; ok: boolean; found?: number; error?: string }[]; clean: boolean };
 export type DanceTradition = { id: string; name: string; region: string; bpm: [number, number]; feel: string; note: string; moves: number };
 export type DanceMove = { id: string; name: string; tradition: string; bpm: [number, number]; energy: number; counts: string; start_pose: string; motion: string; end_pose: string; note: string; tags: string[];
@@ -344,6 +344,9 @@ export const api = {
   shotSoundOverview: (dir: string) => invoke<Record<string, true>>("shot_sound", { dir, action: "overview", data: {} }),
   /** The free, local look check over the keyframes (cast, noise, waxy skin, shots that stand out). `fix` only switches on a colour-match export option; it queues nothing. */
   keyframeCheck: (dir: string, action: "check" | "fix", data: Record<string, unknown> = {}) => invoke<KeyframeCheck>("keyframe_check", { dir, action, data }),
+  /** Opt-in: compare each person's keyframes. `faces_plan` is free; `faces` sends small copies of the pictures to the AI brain's vision model (a few cents; the screen asks first). It renders nothing. */
+  keyframeFaces: <A extends "faces_plan" | "faces">(dir: string, action: A, data: Record<string, unknown> = {}) =>
+    invoke<A extends "faces" ? FacesResult : FacesPlan>("keyframe_check", { dir, action, data }),
   colourMatch: (dir: string, action: "state" | "analyze" | "set" | "clear", data: Record<string, unknown> = {}) => invoke<ColourMatchState>("colour_match", { dir, action, data }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   docText: (path: string) => invoke<{ name: string; text: string; truncated: boolean }>("onboarding", { action: "doc_text", target: path }),
@@ -526,8 +529,10 @@ export type UpdateInfo = { status: "update" | "up_to_date" | "offline" | "unavai
 export type ColourMatchState = { enabled: boolean; strength: number; reference: string | null; analysed: number | null; adjusted: number;
   rows: { shot: string; distance: number; bright: number; adjusted: boolean; is_reference: boolean; cast?: string }[];
   cast?: { du: number; dv: number; amount: number; name: string } | null; cast_found?: boolean; neutralise?: boolean; denoise?: "off" | "light" | "medium" };
-export type LookFinding = { id: "cast" | "noise" | "smooth" | "drift"; level: "fix" | "warn"; title: string; advice: string; shots: string[];
+export type LookFinding = { id: string; level: "fix" | "warn"; title: string; advice: string; shots: string[];
   fix: "neutralise" | "denoise" | "colour_match" | null; applied: boolean; reroll: string[]; reroll_note: string };
+export type FacesPlan = { people: Record<string, number>; pictures: number; can: boolean; reason: string; empty: string };
+export type FacesResult = { people: Record<string, number>; pictures: number; findings: LookFinding[]; model: string };
 export type KeyframeCheck = { checked: number; total: number; findings: LookFinding[]; ok: boolean; cast: { name: string; amount: number } | null; faces_compared: false };
 export type LayerTemplate ={ name: string; layers: number; seconds: number; saved: number };
 export type LayerStyle = { name: string; kind: string; saved: number; has_keys: boolean };

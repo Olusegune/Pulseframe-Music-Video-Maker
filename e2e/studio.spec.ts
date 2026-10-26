@@ -48,6 +48,14 @@ test.describe("the Studio's top bar", () => {
     await expect(check.getByRole("button", { name: /stills again/ })).toBeVisible();
   });
 
+  test("the golden strip says what the look check found, and See it opens the keyframe review", async ({ page }) => {
+    await openStudio(page);
+    const note = page.locator(".g-look");
+    await expect(note).toContainText("The whole film leans yellow");
+    await note.getByRole("button", { name: "See it" }).click();
+    await expect(page.getByRole("dialog", { name: "Select and review" })).toBeVisible();
+  });
+
   test("Test one shot first is in the Actions menu and starts with a shot chosen and a price to come", async ({ page }) => {
     await openStudio(page);
     await page.getByRole("button", { name: /^Actions/ }).click();

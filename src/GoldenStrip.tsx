@@ -31,8 +31,8 @@ export function goldenSteps(g: GoldenInput): { steps: Step[]; next: Step | null 
   return { steps, next: steps[firstOpen] ?? null };
 }
 
-export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onTip, onPrepare, onTest }: { input: GoldenInput; spent: number | null; budget: number | null; onGo: (step: string) => void; onTour?: () => void;
-  tip?: { text: string; label: string } | null; onTip?: () => void; onPrepare?: () => void; onTest?: () => void; test?: { id: string; why: string[] } | null }) {
+export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onTip, onPrepare, onTest, look, onLook }: { input: GoldenInput; spent: number | null; budget: number | null; onGo: (step: string) => void; onTour?: () => void;
+  tip?: { text: string; label: string } | null; onTip?: () => void; onPrepare?: () => void; onTest?: () => void; look?: { title: string; more: number } | null; onLook?: () => void; test?: { id: string; why: string[] } | null }) {
   const { steps, next } = useMemo(() => goldenSteps(input), [input]);
   return (
     <>
@@ -59,6 +59,11 @@ export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onT
         <I.Sparkle size={13} /> <span>Next, free: {tip.text}</span>
         {onTip && <button className="btn small" onClick={onTip}>{tip.label}</button>}
         {onPrepare && <button className="btn small ghost" onClick={onPrepare} title="Listens to the voices, designs the dance if there is none and runs every free check. Nothing is sent or charged.">Prepare everything (free)</button>}
+      </div>)}
+    {look && (
+      <div className="g-test g-look" role="note">
+        <I.Lens size={13} /> <span>Look check: <b>{look.title}</b>{look.more > 0 ? ` (and ${look.more} more)` : ""}. Free to fix, and cheaper now than after the videos.</span>
+        {onLook && <button className="btn small" onClick={onLook}>See it</button>}
       </div>)}
     {test && next?.id === "video" && next.done === 0 && (
       <div className="g-test" role="note">

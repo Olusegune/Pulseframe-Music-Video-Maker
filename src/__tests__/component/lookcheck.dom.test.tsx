@@ -10,6 +10,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) })
 
 import { LookCheck } from "../../LookCheck";
 import { SelectReview } from "../../SelectReview";
+import { ConfirmRender } from "../../Render";
 import type { BoardShot, KeyframeCheck, LookFinding } from "../../api";
 
 const cast: LookFinding = { id: "cast", level: "fix", title: "The whole film leans yellow", shots: ["S01-01", "S01-02", "S01-03"], fix: "neutralise", applied: false,
@@ -89,5 +90,97 @@ describe("the look check inside the keyframe review", () => {
     await waitFor(() => expect(fake.called("queue_render")).toHaveLength(1));
     expect(fake.called("confirm_spend")[0].args).toEqual({ dir: "/p", shots: ["S01-01", "S01-02", "S01-03"], provider: "fal", kind: "image" });
     expect(fake.called("queue_render")[0].args).toMatchObject({ kind: "image", fixNotes: ["neutral white balance"], spendToken: "tok" });
+  });
+});
+
+describe("the look check beside a video price", () => {
+  beforeEach(() => {
+    fake.on("render_estimate", () => ({ provider: "fal", model: "m", shots: 3, usd: 1.5, usd_known: 1.5, unknown: 0, basis: "x" }));
+    fake.on("checkup", () => ({ items: [] }));
+  });
+  const sheet = () => render(<ConfirmRender count={3} seconds={0} provider="fal" model="Kling" onCancel={() => {}} onConfirm={() => {}} dir="/p" shots={["S01-01", "S01-02", "S01-03"]} modelId="m" />);
+
+  it("warns before the money is spent, offers the free fix, and leaves making stills again to the keyframe review", async () => {
+    sheet();
+    expect(await screen.findByText("The whole film leans yellow")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Neutralise when exporting" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /stills again/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Render · ≈ \$1\.50/ })).toBeEnabled();      // a warning, not a block
+  });
+
+  it("says nothing at all when the keyframes look fine", async () => {
+    fake.on("keyframe_check", () => report({ ok: true, findings: [] }));
+    sheet();
+    await screen.findByRole("button", { name: /Render · ≈ \$1\.50/ });
+    await waitFor(() => expect(fake.called("keyframe_check")).toHaveLength(1));
+    expect(screen.queryByRole("region", { name: "Look check" })).toBeNull();
+  });
+});
+
+describe("Test one shot first from the video step of the keyframe review", () => {
+  const shot = (id: string, s: number) => ({ id, scene: 1, start: s, end: s + 3, beat: "x", performers: ["Sege"], status: "planned", locked: false, approved: null, thumb_src: null, thumb_source: "placeholder", preview: null, keyframe: null, versions: [], references: [] }) as unknown as BoardShot;
+  it("opens the one-shot sheet with a price to come, and queues nothing", async () => {
+    const opt = (n: string) => ({ chosen: `kf/${n}.png`, options: [{ job: `j${n}`, image: `kf/${n}.png`, model: "m", provider: "fal", created: 1, rejected: false, check: null }], active: 0, failed: 0 });
+    fake.on("routing", () => ({ provider: "fal", model: "kling", label: "Kling" }));
+    fake.on("direction", () => ({ scenes: [] }));
+    fake.on("library", (a) => (a?.action === "keyframe_options" ? { A: opt("a"), B: opt("b") } : {}));
+    render(<SelectReview dir="/p" shots={[shot("A", 0), shot("B", 10)]} sections={[]} initial={["A", "B"]} start="review" onClose={() => {}} onQueued={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Next: video \(2\)/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Test one shot first" }));
+    expect(await screen.findByRole("combobox", { name: "Test shot" })).toBeInTheDocument();
+    expect(fake.called("queue_render")).toHaveLength(0);
+    expect(fake.called("confirm_spend")).toHaveLength(0);
+  });
+});
+
+describe("comparing faces (opt-in, not free)", () => {
+  const plan = { people: { Sege: 3, Amara: 2 }, pictures: 5, can: true, reason: "", empty: "" };
+  const odd = { id: "faces:Sege", level: "warn", title: "Sege may look different in 1 shot", shots: ["S01-03"], fix: null, applied: false, reroll: ["S01-03"], reroll_note: "keep Sege's face", advice: "S01-03: much older." };
+  const answer = (faces: unknown, p: unknown = plan) => (a: Record<string, unknown> | undefined) => (a?.action === "faces_plan" ? p : a?.action === "faces" ? faces : report({ ok: true, findings: [] }));
+  const open = (props = {}) => render(<LookCheck dir="/p" shots={["S01-01", "S01-02", "S01-03"]} signature={sig} onReroll={() => {}} {...props} />);
+  beforeEach(() => { fake.on("keyframe_check", answer({ people: plan.people, pictures: 5, findings: [odd], model: "m" })); });
+
+  it("says what is sent and what it costs, and sends nothing when you say no", async () => {
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Compare faces/ }));
+    expect(await screen.findByText(/sends 5 small pictures of Sege \(3\), Amara \(2\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Cost: a few cents/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(fake.called("keyframe_check").some((c) => c.args?.action === "faces")).toBe(false);
+    for (const c of ["confirm_spend", "queue_render"]) expect(fake.called(c)).toHaveLength(0);
+  });
+
+  it("after you agree, shows who looks different and hands making them again to the parent", async () => {
+    const onReroll = vi.fn();
+    open({ onReroll });
+    await userEvent.click(await screen.findByRole("button", { name: /Compare faces/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Sege may look different in 1 shot")).toBeInTheDocument();
+    expect(fake.called("keyframe_check").find((c) => c.args?.action === "faces")?.args).toMatchObject({ dir: "/p", data: { shots: ["S01-01", "S01-02", "S01-03"] } });
+    await userEvent.click(screen.getByRole("button", { name: /Make this still again/ }));
+    expect(onReroll).toHaveBeenCalledWith(["S01-03"], "keep Sege's face");
+    expect(fake.called("confirm_spend")).toHaveLength(0);
+  });
+
+  it("when nothing is off, says the faces look consistent", async () => {
+    fake.on("keyframe_check", answer({ people: plan.people, pictures: 5, findings: [], model: "m" }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Compare faces/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    expect(await screen.findByText(/faces of 2 people look consistent/)).toBeInTheDocument();
+  });
+
+  it("explains what to set up when no model can see, and asks nothing", async () => {
+    fake.on("keyframe_check", answer(null, { ...plan, can: false, reason: "Comparing faces needs an AI brain that can look at pictures." }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Compare faces/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/AI brain that can look at pictures/);
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+  });
+
+  it("is not offered beside a price, where only problems are shown", async () => {
+    open({ quiet: true });
+    await waitFor(() => expect(fake.called("keyframe_check")).toHaveLength(1));
+    expect(screen.queryByRole("button", { name: /Compare faces/ })).toBeNull();
   });
 });

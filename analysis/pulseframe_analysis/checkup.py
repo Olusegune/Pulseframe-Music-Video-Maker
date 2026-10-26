@@ -172,7 +172,18 @@ def _dance(d: str) -> list[dict]:
     return [_item(f["id"], "dance", f["level"], f["title"], f["detail"], f["shots"], "dance", "Open Dance Studio") for f in dance_plan.review(d)]
 
 
-PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Dance", _dance), ("Dance takes", _dance_motion), ("Shot actions", _actions), ("Added frames", _cast), ("Voices", _voices), ("Lip-sync", _lipsync), ("Supervisor", _supervisor))
+def _look(d: str) -> list[dict]:
+    """The free look check over the keyframes (cast, noise, waxy skin, shots that stand out): what is still wrong is raised before video is paid for."""
+    from . import keyframecheck
+    try:
+        r = keyframecheck.check(d)
+    except SystemExit:
+        return []
+    return [_item(f"look:{f['id']}", "look", "look", f["title"], f["advice"], f["shots"], "keyframes", "Open Select & review")
+            for f in r["findings"] if not f["applied"]]
+
+
+PARTS = (("Export check", _guardian), ("Pacing", _pacing), ("Director's review", _review), ("Dance", _dance), ("Dance takes", _dance_motion), ("Shot actions", _actions), ("Added frames", _cast), ("Look of the keyframes", _look), ("Voices", _voices), ("Lip-sync", _lipsync), ("Supervisor", _supervisor))
 
 
 def run(d: str) -> dict:

@@ -241,7 +241,7 @@ export async function installMock() {
       case "list_projects": return [{ dir: "mock", title: "Exit Plan", state: "analyzed", modified: Date.now() / 1000, song: "song.wav" }];
       case "load_project": return noScript
         ? { dir: "mock", project: { ...project, look: { style: "auto" } }, song_path: url("song.wav"), song_map, production: null, directed: null, jobs: [], concepts }
-        : { dir: "mock", project, song_path: url("song.wav"), song_map, production, directed: null, jobs };
+        : { dir: "mock", project, song_path: url("song.wav"), song_map, production, directed: null, jobs, keyframes: { production: { "S01-04": "project:assets/kf.png" } } };
       case "key_status": return { openai: true, fal: true, kie: false, google: false };
       case "set_keyframe": return null;
       case "add_reference": case "remove_reference": return { cast: { Sege: "x.png" } };

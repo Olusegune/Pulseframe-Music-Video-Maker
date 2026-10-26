@@ -119,7 +119,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [keys, setKeys] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false, elevenlabs: false });
   const [confirmAll, setConfirmAll] = useState(false);
   const [testing, setTesting] = useState(false);               // the "Test one shot first" sheet
-  const [testShot, setTestShot] = useState<string | null>(null);   // the shot rendered as a test of the look
+  const [testShot, setTestShot] = useState<string | null>(() => { try { return localStorage.getItem(`pf-testshot:${project.dir}`); } catch { return null; } });   // the shot rendered as a test of the look
+  useEffect(() => { try { if (testShot) localStorage.setItem(`pf-testshot:${project.dir}`, testShot); else localStorage.removeItem(`pf-testshot:${project.dir}`); } catch { /* optional */ } }, [testShot, project.dir]);
+  useEffect(() => { if (testShot && jobs.length && !jobs.some((j) => j.shot_id === testShot)) setTestShot(null); }, [jobs, testShot]);   // a remembered test shot whose render is gone
   const [selecting, setSelecting] = useState(false);
   const [selectAll, setSelectAll] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -481,6 +483,18 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const toRender = shots.filter((s) => { const j = latest.get(s.id); return (!j || j.state === "failed") && described(s); });
   const testPick = pickTestShot(shots.map((x) => ({ id: x.id, start: x.start, end: x.end, framing: x.framing, performers: x.performers, emotion: x.emotion, text: [x.description, x.performance, x.movement].filter(Boolean).join(" ") })),
                                 keyframes[planName] ?? {}, new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)), map?.lyrics ?? []);
+  // the free look check, run again when the keyframes change, so the strip can say what is wrong before any video is paid for
+  const kfCount = Object.keys(keyframes[planName] ?? {}).length;
+  const [lookFound, setLookFound] = useState<{ title: string; more: number } | null>(null);
+  useEffect(() => {
+    if (!plan || !kfCount) { setLookFound(null); return; }
+    let live = true;
+    const t = setTimeout(() => api.keyframeCheck(project.dir, "check").then((r) => {
+      const open = r.findings.filter((f) => !f.applied);
+      if (live) setLookFound(open.length ? { title: open[0].title, more: open.length - 1 } : null);
+    }).catch(() => { if (live) setLookFound(null); }), 1500);
+    return () => { live = false; clearTimeout(t); };
+  }, [project.dir, plan, kfCount]);
   const folded = useBarFold(barRef, [director, !!night?.active, Object.keys(pendingKf).length, shots.length, !!plan, project.directed, keys.fal, keys.kie, inspector, toRender.length]);
   const narrowBar = narrowWindow || folded;
   const goldenIn = {
@@ -615,7 +629,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         </header>
         {plan && <GoldenStrip onTour={() => setTourOpen(true)} tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
           onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }}
-          test={testPick} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
+          look={lookFound} onLook={() => { setSelectAll(true); setSelecting(true); }} test={testPick} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
           input={goldenIn}
           onGo={(step) => {
             const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
@@ -758,7 +772,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {checkOpen && <CheckupSheet dir={project.dir} prepareFirst={prepareFirst} onClose={() => { setCheckOpen(false); setPrepareFirst(false); }}
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
-                                    else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else { setSel(null); setInspector(true); } }} />}
+                                    else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else if (where === "keyframes") { setSelectAll(true); setSelecting(true); } else { setSel(null); setInspector(true); } }} />}
       {agentOpen && <AgentSheet dir={project.dir} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
                                    onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
@@ -784,7 +798,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                  onClose={() => setExporting(false)} />}
       {selecting && board && <SelectReview dir={project.dir} shots={board.shots} sections={map?.sections ?? []}
                                            initial={selectAll ? board.shots.filter((x) => !x.locked).map((x) => x.id) : sel?.kind === "shot" ? [sel.id] : []} start={selectAll ? "review" : "select"} look={lookName(styles, look)} onClose={() => { setSelecting(false); setSelectAll(false); reloadBoard(); refreshPendingKf(); }}
-                                           onQueued={(js) => { mergeJobs(js); reloadBoard(); }} />}
+                                           onQueued={(js) => { mergeJobs(js); reloadBoard(); }} onTested={setTestShot} />}
       {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
                                     model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
                                     onTestFirst={board ? () => { setConfirmAll(false); setTesting(true); } : undefined}

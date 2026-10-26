@@ -8,6 +8,8 @@ import { KeyframeBoard } from "./KeyframeBoard";
 import { kfLine, kfSummary, kfToMake } from "./kfBoardLogic";
 import { LookCheck } from "./LookCheck";
 import { ColourMatchSheet } from "./ColourMatch";
+import { TestShotSheet } from "./OneShotTest";
+import { pickTestShot } from "./testShot";
 
 /** Select → keyframes → review → video: pay for video only where the still is already right.
  *  Nothing is deleted: rejected stills are only hidden from automatic picks, and earlier takes stay in each shot's versions. */
@@ -49,8 +51,8 @@ export function sectionGroups(sections: Section[], shots: { start: number; end: 
     .filter((g) => shots.some((x) => x.start < g.end - 0.01 && x.end > g.start + 0.01));
 }
 
-export function SelectReview({ dir, shots, sections, initial, onClose, onQueued, start = "select", look = "" }: {
-  dir: string; shots: BoardShot[]; sections: Section[]; initial: string[]; onClose: () => void; onQueued: (jobs: Job[]) => void; start?: "select" | "review"; look?: string;
+export function SelectReview({ dir, shots, sections, initial, onClose, onQueued, onTested, start = "select", look = "" }: {
+  dir: string; shots: BoardShot[]; sections: Section[]; initial: string[]; onClose: () => void; onQueued: (jobs: Job[]) => void; onTested?: (shot: string) => void; start?: "select" | "review"; look?: string;
 }) {
   const [step, setStep] = useState<Step>(start);
   const [view, setView] = useState<"sheet" | "list">("sheet");
@@ -67,6 +69,7 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued,
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [colourOpen, setColourOpen] = useState(false);
+  const [testing, setTesting] = useState(false);
   const ids = useMemo(() => shots.filter((s) => sel.has(s.id)).map((s) => s.id), [shots, sel]);
   const editable = (s: BoardShot) => !s.locked;
 
@@ -280,6 +283,7 @@ Cost: ${money(est, r?.provider)}. Start?`) && queue(needKf, "image", variants)}>
             <span className="dim">{r?.label ?? r?.model ?? "…"} · {money(est, r?.provider)}</span>
             <div style={{ flex: 1 }} />
             <button className="btn ghost" onClick={() => setStep("review")}>Back</button>
+            {chosenN > 1 && !!route?.video.provider && <button className="btn" disabled={!!busy} title="Render one shot, look at it, then decide about the rest" onClick={() => setTesting(true)}>Test one shot first</button>}
             <button className="btn primary" disabled={!!busy || !chosenN || !r?.provider}
                     onClick={async () => await ask(`Render ${chosenN} video${chosenN === 1 ? "" : "s"} on ${r?.label ?? r?.model}.${endNote(est)}
 
@@ -288,6 +292,10 @@ Cost: ${money(est, r?.provider)}${r?.provider === "comfyui" ? " (runs on your co
               {busy === "video" ? "Queuing…" : `Render ${chosenN} video${chosenN === 1 ? "" : "s"}`}</button>
           </div>
         </>}
+        {testing && route?.video.provider && <TestShotSheet dir={dir} shots={shots} candidates={target} provider={route.video.provider} label={route.video.label ?? route.video.model ?? ""} modelId={route.video.model ?? ""}
+          suggested={pickTestShot(shots.filter((s) => target.includes(s.id)).map((s) => ({ id: s.id, start: s.start, end: s.end, framing: s.framing, performers: s.performers })),
+            Object.fromEntries(target.map((id) => [id, opts[id]?.chosen ?? ""])), new Set(), [])}
+          onCancel={() => setTesting(false)} onQueued={(js, id) => { onQueued(js); onTested?.(id); setTesting(false); onClose(); }} />}
         {!route?.[kind]?.provider && route && <p className="error-text">{route[kind].reason ?? "No renderer is set up."}</p>}
         {err && <div className="error-text" role="alert">{err}</div>}
       </Sheet>

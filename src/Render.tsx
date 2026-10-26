@@ -1,5 +1,6 @@
 import { FinalPrompt } from "./FinalPrompt";
 import { Sheet } from "./Sheet";
+import { LookCheck } from "./LookCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
 import { FramesDuo } from "./Frames";
@@ -452,6 +453,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
         {fixFirst.length > 0 && <div className="fr-note warn" role="alert"><b>The free check found {fixFirst.length === 1 ? "something" : `${fixFirst.length} things`} to fix before you spend:</b>
           <ul>{fixFirst.map((f) => <li key={f.title}>{f.title}{f.shots.length ? ` (${f.shots.slice(0, 4).join(", ")}${f.shots.length > 4 ? "…" : ""})` : ""}</li>)}</ul>
           Close this and press <b>Check</b> to see where each is dealt with, or render anyway.</div>}
+        {kind === "video" && dir && !!shots?.length && <LookCheck quiet dir={dir} shots={shots} signature={shots.join("|")} />}
         {est?.waste_note && <p className="fr-note warn">{est.waste_note}{est.wasted_usd ? ` About $${est.wasted_usd.toFixed(2)} of this price is for footage that will not appear.` : ""}</p>}
         <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. PULSEFRAME sends each shot once and never
           re-sends a render automatically.</p>

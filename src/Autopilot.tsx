@@ -5,6 +5,7 @@ import { api, errorText, type BudgetStatus, type Concept, type EngineEvent, type
 import { useRouting } from "./Routing";
 import { PROVIDER_NAME } from "./Render";
 import { ask } from "./ask";
+import { LookCheck } from "./LookCheck";
 import * as I from "./icons";
 
 /**
@@ -314,6 +315,7 @@ ${est > 0 ? `They were estimated at about $${est.toFixed(2)} on ${PROVIDER_NAME[
                         <div className="ap-pick-chips">{gate.all!.map((id) => <button key={id} className={`chip num ${gate.shots.includes(id) ? "on" : ""}`}
                                                                              onClick={() => toggleShot(id)} disabled={!!gate.pricing}>{id}</button>)}</div>
                       </div>}
+                      {(s.id === "video" || s.id === "fix") && <LookCheck quiet dir={dir} shots={gate.shots} signature={gate.shots.join("|")} />}
                       <div><b>{s.id === "keyframes" ? `Make ${gate.shots.length} keyframes` : s.id === "fix" ? `Fix ${gate.shots.length} flagged shots` : `Render ${gate.shots.length} shots`}</b>
                         {" "}on {PROVIDER_NAME[gate.provider]} · {gate.kind === "image" ? "Nano Banana" : VIDEO_MODELS[family].label.split(" ·")[0]}</div>
                       <div className="ap-price">{gate.pricing ? "Pricing…" : gate.est?.usd != null ? `≈ $${gate.est.usd.toFixed(2)}` : gate.est?.kie_credits_est ? `≈ ${gate.est.kie_credits_est.toLocaleString()} Kie credits (≈ $${(gate.est.kie_credits_est * 0.005).toFixed(2)})` : "Price shown after rendering"}

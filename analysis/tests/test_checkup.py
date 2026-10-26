@@ -22,7 +22,7 @@ def test_the_list_is_worst_first_and_counts_what_it_found(tmp_path):
     r = checkup.run(d)
     assert [x["level"] for x in r["items"]] == sorted((x["level"] for x in r["items"]), key=checkup.ORDER.get)
     assert r["summary"] == {lv: sum(1 for x in r["items"] if x["level"] == lv) for lv in ("fix", "look", "note")}
-    assert all(p["ok"] for p in r["ran"]) and [p["name"] for p in r["ran"]] == ["Export check", "Pacing", "Director's review", "Dance", "Dance takes", "Shot actions", "Added frames", "Voices", "Lip-sync", "Supervisor"]
+    assert all(p["ok"] for p in r["ran"]) and [p["name"] for p in r["ran"]] == ["Export check", "Pacing", "Director's review", "Dance", "Dance takes", "Shot actions", "Added frames", "Look of the keyframes", "Voices", "Lip-sync", "Supervisor"]
 
 
 def test_footage_left_out_is_one_item_with_the_shots_and_where_to_deal_with_it(tmp_path):
@@ -75,3 +75,19 @@ def test_the_command_line_prints_the_result(tmp_path, capsys):
     assert checkup.main(["run", d]) == 0
     out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert out["event"] == "result" and "items" in out["data"]
+
+
+def test_a_look_problem_in_the_keyframes_is_raised_before_video_and_goes_quiet_once_fixed(tmp_path):
+    from pulseframe_analysis import keyframecheck as K
+    from .test_keyframecheck import YELLOW, project
+    d = project(tmp_path, {f"S{i}": YELLOW for i in range(4)})
+    item = next(x for x in checkup.run(d)["items"] if x["id"] == "look:cast")
+    assert item["level"] == "look" and item["open"] == "keyframes" and len(item["shots"]) == 4 and "leans" in item["title"]
+    K.fix(d, "neutralise")
+    assert not [x for x in checkup.run(d)["items"] if x["id"].startswith("look:")]
+
+
+def test_a_project_with_no_keyframes_has_no_look_items(tmp_path):
+    d = _project(tmp_path)
+    r = checkup.run(d)
+    assert not [x for x in r["items"] if x["id"].startswith("look:")] and next(p for p in r["ran"] if p["name"] == "Look of the keyframes")["ok"]

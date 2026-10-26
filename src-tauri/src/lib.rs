@@ -1822,17 +1822,19 @@ async fn colour_match(app: AppHandle, dir: String, action: String, data: Value) 
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "colormatch", &args, &[])).await.map_err(err)?
 }
 
-/// Look check over the keyframes (pulseframe_analysis.keyframecheck): check | fix. Free and local: it reads the pictures, and `fix` only switches on colour match's
-/// export options (neutralise the colour cast, light denoise). It queues nothing; making stills again goes through the normal confirmation.
+/// Look check over the keyframes (pulseframe_analysis.keyframecheck): check | fix | faces_plan | faces. `check`, `fix` and `faces_plan` are free and local: they read the pictures, and `fix` only
+/// switches on colour match's export options (neutralise the colour cast, light denoise). `faces` sends the keyframes of each person to the AI brain's vision model (a few cents, shown first by
+/// the screen) and so gets the OpenAI key and no other. Nothing here queues a render; making stills again goes through the normal confirmation.
 #[tauri::command]
 async fn keyframe_check(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 2] = ["check", "fix"];
+    const ACTIONS: [&str; 4] = ["check", "fix", "faces_plan", "faces"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let env = if action == "faces" { provider_env_only("openai") } else { vec![] };
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.keyframecheck".into(), action, d, "--data".into(), data.to_string()];
-    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "keyframecheck", &args, &[])).await.map_err(err)?
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "keyframecheck", &args, &env)).await.map_err(err)?
 }
 
 /// Acting depth (pulseframe_analysis.acting): timed performance beats per shot, an emotional arc per character, signature gestures. Reading and editing are free and local;
