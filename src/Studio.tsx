@@ -12,6 +12,7 @@ import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, Ren
 import { AUTO_MODEL, type Job, type KeyStatus, type Overlay, type ShotHistory } from "./api";
 import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
+import { styleChangedSince } from "./styleStale";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { RefGenSheet } from "./RefGen";
 import { needsAttention, ReviewSheet } from "./Review";
@@ -699,6 +700,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                      const vid = pj.filter((j) => j.kind !== "image");
                      const kfRef = keyframes[planName]?.[s.id] ?? null;
                      return {
+                       styleChanged: styleChangedSince(pj, look.style),
                        badges: {
                          keyframe: pj.some((j) => j.kind === "image" && ACTIVE_STATES.includes(j.state)) ? "busy" : kfRef ? "ok" : "",
                          frames: boardShot.get(s.id)?.end_mode && boardShot.get(s.id)?.end_mode !== "none" ? "ok" : "",
@@ -1025,7 +1027,7 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
   if (sel?.kind === "shot") {
     const s = shots.find((x) => x.id === sel.id);
     if (s) return <ShotInspector shot={s} scene={scenes.find((c) => c.number === s.scene)} director={director} onClose={onClose} project={project}
-                                 tabs={renderPanel(s)} />;
+                                 tabs={renderPanel(s)} lookLabel={lookLabel} onLook={onLook} />;
   }
   if (sel?.kind === "section" && map) {
     const sec = map.sections[sel.index];
@@ -1079,6 +1081,7 @@ type Badge = "" | "ok" | "busy" | "bad";
 export type ShotTabs = {
   badges: { keyframe: Badge; frames: Badge; video: Badge; media: Badge };
   shot: React.ReactNode; media: React.ReactNode;
+  styleChanged?: boolean;       // a take of this shot was made in another look than the video's current one
   keyframe: (go: (t: Tab) => void) => React.ReactNode; frames: (go: (t: Tab) => void) => React.ReactNode; video: (go: (t: Tab) => void) => React.ReactNode;
 };
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
@@ -1090,8 +1093,8 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 const TAB_KEY = "pf-inspector-tab";
 const storedTab = (): Tab => { try { const t = localStorage.getItem(TAB_KEY); return TABS.some((x) => x.id === t) ? (t as Tab) : "keyframe"; } catch { return "keyframe"; } };
 
-export function ShotInspector({ shot: s, scene, director, onClose, tabs, project }: {
-  shot: Shot; scene?: Scene; director: boolean; onClose: () => void; tabs: ShotTabs; project: LoadedProject;
+export function ShotInspector({ shot: s, scene, director, onClose, tabs, project, lookLabel, onLook }: {
+  shot: Shot; scene?: Scene; director: boolean; onClose: () => void; tabs: ShotTabs; project: LoadedProject; lookLabel?: string; onLook?: () => void;
 }) {
   const [tab, setTabState] = useState<Tab>(storedTab);
   const [dockEl, setDockEl] = useState<HTMLElement | null>(null);
@@ -1106,6 +1109,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
   return (
     <DockCtx.Provider value={{ el: dockEl, tab }}>
       <div className="inspector-head"><span className="t num">Shot {s.id}</span>
+        {lookLabel && onLook && <button className="chip style-chip" onClick={onLook} title="The video's look. Click to choose another; shots already made are not re-rendered">Look: {lookLabel}</button>}
         <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
       <div className="insp-tabs" role="tablist" aria-label="Shot sections">
         {TABS.map((t) => {
@@ -1121,6 +1125,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
           <div className="insp-section" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <StateChip shot={s} />
           </div>
+          {tabs.styleChanged && <div className="flag"><I.Alert size={14} /> The video's look changed after this shot was made. Nothing is re-rendered for you: <button className="link" onClick={() => setTab("video")}>make a new take</button> (the price is shown first) or leave it.</div>}
           {s.flags?.map((f) => <div key={f} className="flag"><I.Alert size={14} /> {f}</div>)}
           <div className="insp-section"><div className="kv">
             {row("Time", `${fmtTime(s.start)} → ${fmtTime(s.end)}`)}

@@ -122,7 +122,7 @@ export function ShotContinuity({ dir, shotId, onChanged }: { dir: string; shotId
   };
   return (
     <section className="panel">
-      <PanelHead icon={<I.Link size={18} />} title="Continuity" tag="Free" tone="free" />
+      <PanelHead icon={<I.Link size={18} />} title="Continuity" />
       <button className="btn ghost" onClick={chain} disabled={busy}><I.Link size={14} /> Start from the end of the previous shot</button>
       {msg && <p className="dim" style={{ marginTop: 6 }}>{msg}</p>}
     </section>

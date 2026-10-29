@@ -36,7 +36,7 @@ export function OwnMediaPanel({ dir, shot, onChanged }: { dir: string; shot: Boa
   const still = () => run(() => api.media(dir, "stills", { shots: [shot.id] }));
   return (
     <section className="panel own-media">
-      <PanelHead icon={<I.Upload size={18} />} title="Your own media" tag="Free" tone="free" hint="Nothing here is sent to an AI service or checked by one." />
+      <PanelHead icon={<I.Upload size={18} />} title="Your own media" hint="Nothing here is sent to an AI service or checked by one." />
       <div className="own-row tiles">
         <button className="tile" onClick={addTake} disabled={busy || shot.locked}><I.Film size={20} /><b>Use my image or clip</b><span>Replaces this shot in the film</span></button>
         <button className="tile" onClick={addKey} disabled={busy || shot.locked} title="An image AI video starts from"><I.ImageIcon size={20} /><b>Use my image as keyframe</b><span>AI video starts from it</span></button>

@@ -90,7 +90,7 @@ export function ShotPerformance({ dir, shotId, onChanged }: { dir: string; shotI
 export function ShotPerformanceView({ perf, shotId, onProfile, onDance, onUseNatural }: { perf: PerfData; shotId: string; onProfile: (v: string) => void; onDance: (v: string) => void; onUseNatural?: () => void }) {
   return (
     <section className="panel">
-      <PanelHead icon={<I.Mask size={18} />} title="Acting" tag="Free" tone="free" hint="How the performers play this shot." />
+      <PanelHead icon={<I.Mask size={18} />} title="Acting" hint="How the performers play this shot." />
       {!perf.set && <p className="dim perf-none" role="note">No acting style is chosen for this project yet, so prompts carry no blinks, breathing or weight shifts. Choose one under Acting on the left.
         {onUseNatural && <> <button className="btn small" onClick={onUseNatural}>Use Natural for this project</button></>}</p>}
       <select className="perf-shot" value={perf.shots[shotId] ?? "inherit"} aria-label="Acting style for this shot" onChange={(e) => onProfile(e.target.value)}>

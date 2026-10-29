@@ -29,8 +29,8 @@ export function ShotRefs({ dir, shot, library, thumbs, want, onChanged }: {
   const auto = () => act(async () => { for (const id of new Set([...(own.add ?? []), ...(own.remove ?? [])])) await api.library(dir, "reset", { scope: "shot", key: shot.id, id }); });
   return (
     <section className="panel shotrefs">
-      <PanelHead icon={<I.Layers size={18} />} title="Pictures used in this shot" tag={`${on.size} on`} tone="free"
-                 hint="These pictures are shown to the model to keep faces, outfits, props and places the same. Click one to turn it on or off for this shot only." right={changed ? <button className="link" onClick={auto} disabled={busy}>Back to automatic</button> : undefined} />
+      <PanelHead icon={<I.Layers size={18} />} title="Pictures used in this shot" tag={`${on.size} on`}
+                 hint="Click a picture to turn it on or off for this shot." right={changed ? <button className="link" onClick={auto} disabled={busy}>Back to automatic</button> : undefined} />
       {Object.entries(KINDS).map(([kind, k]) => {
         const list = items.filter((i) => i.kind === kind);
         if (!list.length) return null;
@@ -44,7 +44,7 @@ export function ShotRefs({ dir, shot, library, thumbs, want, onChanged }: {
                 <button key={it.id} className={`sr-item ${src ? "on" : ""}`} onClick={() => toggle(it)} disabled={busy} aria-pressed={!!src} title={src ? `On (${FROM[src] ?? src}). Click to turn off for this shot.` : "Off. Click to use it in this shot."}>
                   <span className="sr-thumb" style={t ? { backgroundImage: `url("${api.mediaUrl(`${dir}/${t}`)}")` } : undefined} />
                   <span className="sr-name">{it.name}</span>
-                  <span className="sr-state">{src ? (FROM[src] ?? "on") : "off"}</span>
+                  <span className="sr-state">{src === "shot" ? FROM.shot : src ? "" : "off"}</span>
                   {src && <i className="sr-tick"><I.Check size={10} /></i>}
                 </button>);
             })}</div>

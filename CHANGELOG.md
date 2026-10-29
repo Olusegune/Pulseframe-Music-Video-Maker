@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A calmer shot inspector.** The *Free* tags are gone from Camera & lighting, Continuity, Acting and Your own media (a price shows only where money is spent), the pictures panel's help is one line, and a picture that is on only says *this shot only* or *off*. A **Look** chip in the shot's header shows the video's look and opens the look picker; a shot whose finished video take was made in another look says so on the Shot tab, with a link to make a new take. Nothing is re-rendered automatically and the price is still shown first.
+
 ## 1.53.11 (2026-10-29)
 
 - **Spoken lines in a music video.** Characters can talk, not only sing, and a narrator can speak. Write what is said and when, give each speaker a voice (a MiniMax preset on fal or one of your ElevenLabs voices) or your own recording. Each line is voiced once and reused when the words and voice have not changed, laid over the song with the song turned down while they speak, shown on the timeline (one row per speaker), added to the captions, and used as the audio a shot's lip-sync follows when the line is spoken on screen. Voicing a line is billed by the voice service only after you confirm its price.

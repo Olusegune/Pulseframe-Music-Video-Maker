@@ -1725,3 +1725,8 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .fp .wiz-row { margin-top: var(--sp-2); gap: var(--sp-2); }
 
 .tl-wave { cursor: ew-resize; touch-action: none; }
+
+/* the look chip in a shot's header */
+.inspector-head .t { white-space: nowrap; flex: none; }
+.style-chip { margin-left: auto; margin-right: 6px; flex: 0 1 auto; min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; border: 1px solid var(--line-strong); background: none; color: var(--frost); font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; }
+.style-chip:hover { border-color: var(--gold); }

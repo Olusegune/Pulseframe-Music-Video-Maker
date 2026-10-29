@@ -82,7 +82,7 @@ export function ShotCamera({ dir, shotId, sceneShotIds, onChanged }: { dir: stri
   const termLabel = (g: CameraGroup, id: string | null | undefined) => vocab[g].terms.find((t) => t.id === id)?.label;
   return (
     <details className="panel cam-panel" open={picked > 0 || looks.some((l) => l.shot === shotId)}>
-      <summary><PanelHead icon={<I.Camera size={18} />} title="Camera & lighting" tag={picked ? `${picked} changed` : "Free"} tone={picked ? "warn" : "free"} right={<I.Chevron size={16} />} /></summary>
+      <summary><PanelHead icon={<I.Camera size={18} />} title="Camera & lighting" tag={picked ? `${picked} changed` : undefined} tone="warn" right={<I.Chevron size={16} />} /></summary>
       <p className="dim">Pick named choices for this shot. They replace the Director's wording for that one thing in the prompt; the Director's plan is not changed.
         Render the shot again to see them.</p>
       {(() => { const mine = looks.find((l) => l.shot === shotId); return mine ? <LookSuggest s={mine} more={looks.length - 1} busy={busy} onUse={() => useLooks([shotId])} onUseAll={() => useLooks(looks.map((l) => l.shot))} /> : null; })()}
