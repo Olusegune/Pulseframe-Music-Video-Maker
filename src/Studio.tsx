@@ -1,4 +1,4 @@
-import { SHORTCUTS, GROUPS, find as findShortcut, isTyping } from "./shortcuts";
+import { SHORTCUTS, GROUPS, find as findShortcut, isTypingKey } from "./shortcuts";
 import { Sheet } from "./Sheet";
 import { KeyframeTools } from "./KeyframeTools";
 import { planFit } from "./takeWindowMath";
@@ -12,7 +12,8 @@ import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, Ren
 import { AUTO_MODEL, type Job, type KeyStatus, type Overlay, type ShotHistory } from "./api";
 import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
-import { styleChangedSince } from "./styleStale";
+import { effectiveLook, styleChangedSince } from "./styleStale";
+import { ShotLook } from "./ShotLook";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { RefGenSheet } from "./RefGen";
 import { needsAttention, ReviewSheet } from "./Review";
@@ -21,7 +22,7 @@ import { LightingSheet } from "./Lighting";
 import { AgentSheet } from "./AgentSheet";
 import { CheckupSheet } from "./Checkup";
 import { DanceStudio } from "./DanceStudio";
-import type { GuideTip } from "./api";
+import type { GuideTip, StyleBibleRead } from "./api";
 import { VoicesSheet } from "./Voices";
 import { IntegritySheet } from "./Integrity";
 import { DirectionSheet } from "./Direction";
@@ -264,6 +265,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [pendingKf, setPendingKf] = useState<Record<string, string>>({});
   const [approvingKf, setApprovingKf] = useState(false);
   const styles = useStyles();
+  // the shots and scenes that are played in a look of their own (stylebible.py); a read, never a render
+  const [ownLooks, setOwnLooks] = useState<StyleBibleRead | null>(null);
+  useEffect(() => { let live = true; api.stylebible(project.dir, "read").then((r) => live && setOwnLooks(r)).catch(() => {}); return () => { live = false; }; }, [project.dir, look.style]);
   // Studio-level File/View menu items.
   useEffect(() => {
     const on = (e: Event) => {
@@ -406,7 +410,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      const typing = isTyping(e.target);
+      const typing = isTypingKey(e);
       const el = e.target as HTMLElement;
       const hit = findShortcut(e, { typing });
       if (e.key === "Escape" && focus) { setFocusMode(false); return; }
@@ -700,7 +704,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                      const vid = pj.filter((j) => j.kind !== "image");
                      const kfRef = keyframes[planName]?.[s.id] ?? null;
                      return {
-                       styleChanged: styleChangedSince(pj, look.style),
+                       styleChanged: styleChangedSince(pj, effectiveLook(ownLooks, s.id, s.scene, look.style)),
                        badges: {
                          keyframe: pj.some((j) => j.kind === "image" && ACTIVE_STATES.includes(j.state)) ? "busy" : kfRef ? "ok" : "",
                          frames: boardShot.get(s.id)?.end_mode && boardShot.get(s.id)?.end_mode !== "none" ? "ok" : "",
@@ -709,6 +713,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                        },
                        shot: <>
                          {board && <ShotRefs dir={project.dir} shot={boardShot.get(s.id)} library={board.library} thumbs={thumbs} want={want} onChanged={reloadBoard} />}
+                         <ShotLook dir={project.dir} shotId={s.id} own={ownLooks} filmLook={look.style} sceneLook={effectiveLook(ownLooks ? { scenes: ownLooks.scenes } : null, s.id, s.scene, look.style)} onChanged={setOwnLooks} />
                          <ShotCamera dir={project.dir} shotId={s.id} sceneShotIds={shots.filter((x) => x.scene === s.scene).map((x) => x.id)} onChanged={mediaChanged} />
                          <ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} />
                          <ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} />
@@ -1125,7 +1130,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
           <div className="insp-section" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <StateChip shot={s} />
           </div>
-          {tabs.styleChanged && <div className="flag"><I.Alert size={14} /> The video's look changed after this shot was made. Nothing is re-rendered for you: <button className="link" onClick={() => setTab("video")}>make a new take</button> (the price is shown first) or leave it.</div>}
+          {tabs.styleChanged && <div className="flag"><I.Alert size={14} /><span>The video's look changed after this shot was made. Nothing is re-rendered for you: <button className="link" onClick={() => setTab("video")}>make a new take</button> (the price is shown first) or leave it.</span></div>}
           {s.flags?.map((f) => <div key={f} className="flag"><I.Alert size={14} /> {f}</div>)}
           <div className="insp-section"><div className="kv">
             {row("Time", `${fmtTime(s.start)} → ${fmtTime(s.end)}`)}

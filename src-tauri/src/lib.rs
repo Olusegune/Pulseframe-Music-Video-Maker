@@ -2135,10 +2135,10 @@ async fn lookcheck(app: AppHandle, dir: String, action: String, data: Value) -> 
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "lookcheck", &args, &[])).await.map_err(err)?
 }
 
-/// Art direction (pulseframe_analysis.stylebible): read | set_bible | set_scene | impact. Free and local. Writes only the look's rules in project.json; no picture or take is touched.
+/// Art direction (pulseframe_analysis.stylebible): read | set_bible | set_scene | set_shot | impact. Free and local. Writes only the look's rules in project.json; no picture or take is touched.
 #[tauri::command]
 async fn stylebible(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 4] = ["read", "set_bible", "set_scene", "impact"];
+    const ACTIONS: [&str; 5] = ["read", "set_bible", "set_scene", "set_shot", "impact"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

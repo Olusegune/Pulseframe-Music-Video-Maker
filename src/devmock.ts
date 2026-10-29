@@ -49,6 +49,7 @@ export async function installMock() {
         ...(i === "song" ? { effective_gain: e.layers[i].gain ?? (anyTake ? 0.4 : 1), auto: e.layers[i].gain === null } : {}) })) };
   };
   const soundTouched: Record<string, true> = {};
+  const mockShotLooks: Record<string, string> = {};
   const soundCall = (a: { action?: string; data?: Record<string, unknown> }) => {
     const d = (a.data ?? {}) as { shot?: string; layer?: string; on?: boolean; gain?: number | null };
     if (a.action === "overview") return soundTouched;
@@ -262,6 +263,11 @@ export async function installMock() {
       case "keyframe_check": return { checked: 6, total: 6, ok: false, faces_compared: false, cast: { name: "yellow", amount: 0.09 }, findings: [
         { id: "cast", level: "fix", title: "The whole film leans yellow", shots: ["S01-01", "S01-02", "S01-03"], fix: "neutralise", applied: false, reroll: ["S01-01", "S01-02", "S01-03"], reroll_note: "neutral white balance",
           advice: "Nearly every picture has the same yellow tint, so the video will too. Neutralise it when you export (free; your pictures are not changed), or make the stills again with the clean-image wording, which asks the model for true whites." }] };
+      case "stylebible": {
+        if (a.action === "set_shot") { const d = a.data as { shot: string; style: string | null }; if (d.style) mockShotLooks[d.shot] = d.style; else delete mockShotLooks[d.shot]; }
+        return { style: { id: "auto", name: "Auto", prompt: "" }, styles: [{ id: "auto", name: "Auto", group: "", description: "" }, { id: "claymation", name: "Claymation", group: "", description: "" }, { id: "anime", name: "Anime", group: "", description: "" }],
+          bible: {}, scenes: [], shots: { ...mockShotLooks }, precedence: [], line: "", impact: { style: "auto", keyframes: 0, takes: 0, shots: [] } };
+      }
       case "lookcheck": return { look: { id: "claymation", name: "Claymation", family: "stylised" }, strength: "standard", counts: { match: 0, other: 0, unrecorded: 0, yours: 2 },
         items: [{ id: "c_sege", name: "Sege", kind: "character", picture: "assets/refs/character_sege.png", state: "yours" }], flagged_shots: ["S01-04"], redraw: ["c_sege"], lead: "c_sege",
         advice: "2 of your reference pictures were not made in the Claymation look (they are yours, or were made before looks were recorded). If they look unlike Claymation, redraw them: a picture is followed before the words. The director's review flagged the look in 1 take." };

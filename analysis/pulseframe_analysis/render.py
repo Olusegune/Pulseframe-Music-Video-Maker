@@ -683,12 +683,14 @@ def styles() -> dict[str, dict]:
         return {s["id"]: s for s in json.load(f)["styles"]}
 
 
-def resolve_look(project: dict, scene=None) -> dict:
-    """Project look -> {'id', 'prompt', 'avoid'}. Custom wording (Director Mode) overrides the library's. A scene the filmmaker played in another look (stylebible.py) gets that look's own wording."""
+def resolve_look(project: dict, scene=None, shot=None) -> dict:
+    """Project look -> {'id', 'prompt', 'avoid'}. Custom wording (Director Mode) overrides the library's. A scene the filmmaker played in another look (stylebible.py) gets that look's own wording, and a shot played in its own look beats its scene's."""
     look = project.get("look") or {"style": "auto"}
     if isinstance(look, str):  # early projects stored free text
         return {"id": "custom", "prompt": look, "avoid": ""}
-    own = (look.get("scenes") or {}).get(str(scene)) if scene is not None else None
+    own = (look.get("shots") or {}).get(str(shot)) if shot is not None else None
+    if not (own and own in styles()):
+        own = (look.get("scenes") or {}).get(str(scene)) if scene is not None else None
     if own and own in styles():
         return {"id": own, "prompt": styles()[own]["prompt"], "avoid": styles()[own]["avoid"]}
     base = styles().get(look.get("style", "auto"), styles()["auto"])
@@ -952,7 +954,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     """
     roles, fields = man["roles"], {f["name"]: f for f in man["inputs"]}
     payload: dict = {}
-    look = resolve_look(project, (scene or {}).get("number"))  # the same look wording goes into every shot of the project (a scene played in its own look gets that one)
+    look = resolve_look(project, (scene or {}).get("number"), shot.get("id"))  # the same look wording goes into every shot of the project (a scene played in its own look gets that one)
     from . import styleguard as SG   # a stylised look is kept: words that ask for a photograph, from elsewhere in the prompt, are reworded (see styleguard.py)
     style = SG.sanitize(plan.get("meta", {}).get("VISUAL STYLE", ""), project, look["id"])
     blocks: list[tuple[int, str]] = []  # (priority, text); lowest priority is dropped first if too long
@@ -2162,7 +2164,7 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             extra["swap_in"] = str(swap_in)[:20]
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
                "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": model_id,
-               "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], **({"refs_only": True} if refs_only else {}), **({"note": note} if note else {}), **({"custom_prompt": custom_prompt, "prompt_only": prompt_only} if custom_prompt else {}), "look": resolve_look(project)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
+               "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], **({"refs_only": True} if refs_only else {}), **({"note": note} if note else {}), **({"custom_prompt": custom_prompt, "prompt_only": prompt_only} if custom_prompt else {}), "look": resolve_look(project, (scene or {}).get("number"), sid)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
                "created": int(time.time()), "updated": int(time.time()), "output": None, "error": None, "cost": None, **extra}
         store.jobs.append(job)
         made.append(job)

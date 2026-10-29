@@ -5,13 +5,15 @@ one scene be played in another look (a realistic flashback inside a stylised fil
 
     look.bible   {proportions, palette, lighting, materials, animation, notes}   written into every prompt as one "Style bible" line
     look.scenes  {"6": "live-action"}                                            a scene's own look; the project look everywhere else
+    look.shots   {"S06-02": "claymation"}                                        one shot's own look; beats its scene's look
 
 Order of precedence, strongest first (what a later prompt line may not override):
     1. an instruction the filmmaker locked or wrote into the shot itself ("Use only my words", a rewritten prompt)
-    2. the scene's own look
-    3. the project look and its Style Bible
-    4. the reference pictures (for who the people are, never for how the picture is drawn when the look is stylised)
-    5. the model's own defaults
+    2. the shot's own look
+    3. the scene's own look
+    4. the project look and its Style Bible
+    5. the reference pictures (for who the people are, never for how the picture is drawn when the look is stylised)
+    6. the model's own defaults
 
 Nothing here renders anything or changes a picture that was approved: `impact` only counts what was made under another look, so the filmmaker decides what to remake.
 """
@@ -24,7 +26,7 @@ import sys
 
 FIELDS = ("proportions", "palette", "lighting", "materials", "animation", "notes")
 LABEL = {"proportions": "Proportions", "palette": "Palette", "lighting": "Lighting", "materials": "Materials", "animation": "Animation", "notes": "Also"}
-PRECEDENCE = ["What you wrote or locked in the shot", "The scene's own look", "The project look and Style Bible", "Reference pictures (identity only in a stylised look)", "The model's defaults"]
+PRECEDENCE = ["What you wrote or locked in the shot", "The shot's own look", "The scene's own look", "The project look and Style Bible", "Reference pictures (identity only in a stylised look)", "The model's defaults"]
 MAX_FIELD = 400
 
 
@@ -85,7 +87,7 @@ def read(d: str) -> dict:
             break
     return {"style": {"id": cur["id"], "name": lib.get(cur["id"], {}).get("name", cur["id"]), "prompt": cur["prompt"]},
             "styles": [{"id": s["id"], "name": s.get("name", s["id"]), "group": s.get("group", ""), "description": s.get("description", "")} for s in lib.values()],
-            "bible": {k: str((look.get("bible") or {}).get(k) or "") for k in FIELDS}, "scenes": scenes, "precedence": PRECEDENCE, "line": bible_line(project), "impact": impact(d, cur["id"])}
+            "bible": {k: str((look.get("bible") or {}).get(k) or "") for k in FIELDS}, "scenes": scenes, "shots": {k: v for k, v in (look.get("shots") or {}).items() if isinstance(v, str)}, "precedence": PRECEDENCE, "line": bible_line(project), "impact": impact(d, cur["id"])}
 
 
 def set_bible(d: str, fields: dict) -> dict:
@@ -129,6 +131,29 @@ def set_scene(d: str, scene: int, style: str | None) -> dict:
     return read(d)
 
 
+def set_shot(d: str, shot: str, style: str | None) -> dict:
+    """Play one shot in another look than its scene's and the film's (None goes back). Older projects have no `shots` key and ignore it."""
+    from . import render
+    from .safe import check_id
+    sid = check_id(shot)
+    if style is not None and style not in render.styles():
+        raise SystemExit("That look is not in the library.")
+    project = _project(d)
+    look = project.get("look") if isinstance(project.get("look"), dict) else {"style": "auto"}
+    shots = dict(look.get("shots") or {})
+    if style:
+        shots[sid] = style
+    else:
+        shots.pop(sid, None)
+    if shots:
+        look["shots"] = shots
+    else:
+        look.pop("shots", None)
+    project["look"] = look
+    _write(d, project)
+    return read(d)
+
+
 def impact(d: str, style: str | None = None) -> dict:
     """What was already made under a different look from `style` (default: the current one): {keyframes, takes, shots[]}. Counts only; nothing is changed or overwritten."""
     from . import render
@@ -149,14 +174,14 @@ def impact(d: str, style: str | None = None) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-stylebible")
-    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "impact"])
+    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "set_shot", "impact"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     try:
         x = json.loads(a.data)
         res = {"read": lambda: read(a.project), "set_bible": lambda: set_bible(a.project, x), "set_scene": lambda: set_scene(a.project, int(x["scene"]), x.get("style")),
-               "impact": lambda: impact(a.project, x.get("style"))}[a.action]()
+               "set_shot": lambda: set_shot(a.project, x["shot"], x.get("style")), "impact": lambda: impact(a.project, x.get("style"))}[a.action]()
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:

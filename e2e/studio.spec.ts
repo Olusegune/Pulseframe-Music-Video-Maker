@@ -142,6 +142,16 @@ test.describe("the inspector", () => {
     await expect(own.getByText("Use my image or clip")).toBeVisible();
   });
 
+  test("a shot can be played in a look of its own, set from the Shot tab", async ({ page }) => {
+    await openStudio(page);
+    await selectShot(page);
+    await page.locator(".insp-tabs").getByRole("tab", { name: "Shot" }).click();
+    const pick = page.getByLabel("Look for this shot");
+    await expect(pick).toHaveValue("");
+    await pick.selectOption("anime");
+    await expect(pick).toHaveValue("anime");
+  });
+
   test("in Director Mode the Shot tab folds the Director's notes into one section", async ({ page }) => {
     await openStudio(page);
     await page.getByRole("button", { name: "Director Mode" }).click();

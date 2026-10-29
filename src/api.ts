@@ -136,7 +136,7 @@ export type IntegrityIssue = { kind: string; text: string };
 export type IntegrityRow = { shot: string; scene: string | null; intended_s: number; take_s: number | null; used_s: number | null; left_out_s: number | null; held_s: number | null; model: string | null; actions: number | null; issues: IntegrityIssue[] };
 export type IntegrityTable = { shots: IntegrityRow[]; with_issues: number; intended_s: number };
 export type IntegrityCoverage = { shots: { shot: string; scene: number | null; actions: number; seconds: number; per_action: number | null; issues: IntegrityIssue[]; repairs: ("start_end" | "split")[] }[]; flagged: number };
-export type StyleBibleRead = { style: { id: string; name: string; prompt: string }; styles: { id: string; name: string; group: string; description: string }[]; bible: Record<string, string>; scenes: { scene: number; heading: string; style: string | null }[]; precedence: string[]; line: string; impact: { style: string; keyframes: number; takes: number; shots: string[] } };
+export type StyleBibleRead = { style: { id: string; name: string; prompt: string }; styles: { id: string; name: string; group: string; description: string }[]; bible: Record<string, string>; scenes: { scene: number; heading: string; style: string | null }[]; shots: Record<string, string>; precedence: string[]; line: string; impact: { style: string; keyframes: number; takes: number; shots: string[] } };
 export type InstrumentInsert = { state: "suggested" | "added" | "rejected"; player: string | null; players: string[]; length: number; prompt: string; frame: string | null };
 export type InstrumentsRead = { declared: { name: string; from?: number | null; to?: number | null; player?: string }[]; to_confirm: string[]; heard: string[]; listened: boolean;
   shots: { shot: string; scene: number; start: number; end: number; instrument: string; cue: string; reason: string; applied: boolean; source: "declared" | "heard"; level: number | null; insert: InstrumentInsert | null }[];
@@ -447,7 +447,7 @@ export const api = {
   makeSample: () => invoke<string>("make_sample"),
   integrity: <T = unknown>(dir: string, action: "table" | "coverage" | "start_end" | "split" | "survival", data: Record<string, unknown> = {}) => invoke<T>("integrity", { dir, action, data }),
   lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),
-  stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
+  stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "set_shot" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
   advisor: (dir: string, action: "advise" | "apply" | "shot", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
   direction: <T = { project: { profile: string }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { styleChangedSince } from "../styleStale";
+import { effectiveLook, styleChangedSince } from "../styleStale";
 
 describe("a shot made in an earlier style is marked, never re-rendered", () => {
   const take = (look: string | null | undefined, over = {}) => ({ state: "ready", kind: "video", look, ...over });
@@ -14,5 +14,18 @@ describe("a shot made in an earlier style is marked, never re-rendered", () => {
   });
   it("is false for a shot with no takes", () => {
     expect(styleChangedSince([], "noir")).toBe(false);
+  });
+});
+
+describe("the look a shot is played in", () => {
+  const own = { shots: { "S06-02": "anime" }, scenes: [{ scene: 6, style: "live-action" }, { scene: 1, style: null }] };
+  it("is the shot's own look, then its scene's, then the film's", () => {
+    expect(effectiveLook(own, "S06-02", 6, "noir")).toBe("anime");
+    expect(effectiveLook(own, "S06-03", 6, "noir")).toBe("live-action");
+    expect(effectiveLook(own, "S01-01", 1, "noir")).toBe("noir");
+    expect(effectiveLook(null, "S01-01", 1, "noir")).toBe("noir");
+  });
+  it("marks a take made before the shot got its own look", () => {
+    expect(styleChangedSince([{ state: "ready", kind: "video", look: "noir" }], effectiveLook(own, "S06-02", 6, "noir"))).toBe(true);
   });
 });

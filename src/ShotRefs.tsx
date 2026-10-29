@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, errorText, type BoardShot, type Library, type RefItem } from "./api";
-import { PanelHead } from "./Dock";
+import { Fold } from "./Fold";
 import * as I from "./icons";
 
 const KINDS: Record<string, { label: string; icon: ReactNode }> = {
@@ -28,9 +28,9 @@ export function ShotRefs({ dir, shot, library, thumbs, want, onChanged }: {
   const toggle = (it: RefItem) => act(() => api.library(dir, "assign", { scope: "shot", key: shot.id, id: it.id, on: !on.has(it.id) }));
   const auto = () => act(async () => { for (const id of new Set([...(own.add ?? []), ...(own.remove ?? [])])) await api.library(dir, "reset", { scope: "shot", key: shot.id, id }); });
   return (
-    <section className="panel shotrefs">
-      <PanelHead icon={<I.Layers size={18} />} title="Pictures used in this shot" tag={`${on.size} on`}
-                 hint="Click a picture to turn it on or off for this shot." right={changed ? <button className="link" onClick={auto} disabled={busy}>Back to automatic</button> : undefined} />
+    <Fold id="shotrefs" title="Pictures used in this shot" hint={`${on.size} on`}>
+    <div className="shotrefs">
+      <p className="dim sr-help">Click a picture to turn it on or off for this shot.{changed && <> <button className="link" onClick={auto} disabled={busy}>Back to automatic</button></>}</p>
       {Object.entries(KINDS).map(([kind, k]) => {
         const list = items.filter((i) => i.kind === kind);
         if (!list.length) return null;
@@ -51,6 +51,7 @@ export function ShotRefs({ dir, shot, library, thumbs, want, onChanged }: {
           </div>);
       })}
       {err && <p className="error-text">{err}</p>}
-    </section>
+    </div>
+    </Fold>
   );
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.53.13 (2026-10-29)
+
+- **A look for one shot.** The Shot tab has a *Look for this shot* choice below the scene look and above the film look, for a dream or a memory inside one scene. The order is the shot, then its scene, then the film. A shot whose look changed shows the existing note that its older takes were made in another look; nothing is re-rendered, and a new take shows its price first. Projects made before this are unchanged.
+
+- **A quieter shot panel.** *Pictures used in this shot* is folded away until you open it (its header says how many are on), its pictures are smaller when open, and the "look changed" note reads as one paragraph.
+
+- **Keys work after you drag the scrub bar.** The slider kept the keyboard to itself, so Space (play and pause), J, K and the other playback keys did nothing until you clicked elsewhere. They work now; the slider keeps its own arrow, Home, End and Page keys. Play, pause, back to start, to end, the scrub bar and dragging on the timeline now have their own browser tests.
+
 ## 1.53.12 (2026-10-29)
 
 - **A calmer shot inspector.** The *Free* tags are gone from Camera & lighting, Continuity, Acting and Your own media (a price shows only where money is spent), the pictures panel's help is one line, and a picture that is on only says *this shot only* or *off*. A **Look** chip in the shot's header shows the video's look and opens the look picker; a shot whose finished video take was made in another look says so on the Shot tab, with a link to make a new take. Nothing is re-rendered automatically and the price is still shown first.

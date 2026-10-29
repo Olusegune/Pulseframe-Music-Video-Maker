@@ -44,3 +44,36 @@ def test_setting_things_is_saved_and_never_touches_jobs(tmp_path, monkeypatch):
     imp = SB.impact(d, "anime")
     assert imp == {"style": "anime", "keyframes": 1, "takes": 0, "shots": ["S01-01"]}
     assert json.load(open(d + "/jobs.json"))["jobs"][0]["look"] == "auto"
+
+
+def test_a_shot_can_be_played_in_its_own_look_and_beats_its_scene():
+    p = {"look": {"style": "claymation", "scenes": {"6": "live-action"}, "shots": {"S06-02": "anime"}}}
+    assert R.resolve_look(p, 6, "S06-02")["id"] == "anime"
+    assert R.resolve_look(p, 6, "S06-03")["id"] == "live-action" and R.resolve_look(p, 5, "S05-01")["id"] == "claymation"
+    assert R.resolve_look(p, 6)["id"] == "live-action" and R.resolve_look(p)["id"] == "claymation"
+
+
+def test_projects_without_shot_looks_and_unknown_looks_are_ignored():
+    assert R.resolve_look({"look": {"style": "claymation"}}, 1, "S01-01")["id"] == "claymation"
+    assert R.resolve_look({"look": {"style": "claymation", "shots": {"S01-01": "no-such-look"}}}, 1, "S01-01")["id"] == "claymation"
+
+
+def test_the_shot_look_reaches_the_prompt_and_is_set_and_cleared(tmp_path, monkeypatch):
+    out = preview(tmp_path, monkeypatch, look={"style": "claymation", "shots": {"S01-01": "anime"}})
+    text = out["payload"][out["manifest"]["roles"].get("prompt", "prompt")]
+    assert R.styles()["anime"]["prompt"].split(":")[0][:30] in text
+    d = str(tmp_path / "pv")
+    r = SB.set_shot(d, "S01-02", "anime")
+    assert r["shots"]["S01-02"] == "anime"
+    assert "S01-02" not in SB.set_shot(d, "S01-02", None)["shots"]
+    for bad in ("../x", ""):
+        try:
+            SB.set_shot(d, bad, "anime")
+            raise AssertionError("accepted a bad shot id")
+        except SystemExit:
+            pass
+    try:
+        SB.set_shot(d, "S01-02", "no-such-look")
+        raise AssertionError("accepted an unknown look")
+    except SystemExit:
+        pass

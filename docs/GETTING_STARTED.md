@@ -97,7 +97,7 @@ In **Settings, ComfyUI**, press **Find ComfyUI**, then install what you want wit
 Four free panels on the left rail shape the film before anything is spent.
 
 - **Direction:** how each scene is played (naturalistic, restrained, expressive, symbolic dance, full choreography), read from your screenplay, lyrics and music, with the reasons. Your choice always wins. A quiet scene stays quiet whatever the music does.
-- **Art style:** the look of the whole video, a Style Bible (proportions, palette, lighting, materials, animation rules), a different look for one scene, and what changing the look leaves behind. Reference pictures give identity only in a drawn, modelled or crafted look.
+- **Art style:** the look of the whole video, a Style Bible (proportions, palette, lighting, materials, animation rules), a different look for one scene, a different look for one shot (a "Look for this shot" choice on the Shot tab; the shot's own look wins over its scene's and the film's), and what changing the look leaves behind. Reference pictures give identity only in a drawn, modelled or crafted look.
 - **Instruments:** which instruments the song plays and when. Shots where one plays and the shot does not show it get a recommendation you can accept one by one or all at once.
 - **Model plans:** Economy, Balanced and Premium for the whole film, shot by shot, with what each costs and why. Nothing is rendered or spent.
 
