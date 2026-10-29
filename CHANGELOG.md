@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.53.12 (2026-10-29)
 
 - **A calmer shot inspector.** The *Free* tags are gone from Camera & lighting, Continuity, Acting and Your own media (a price shows only where money is spent), the pictures panel's help is one line, and a picture that is on only says *this shot only* or *off*. A **Look** chip in the shot's header shows the video's look and opens the look picker; a shot whose finished video take was made in another look says so on the Shot tab, with a link to make a new take. Nothing is re-rendered automatically and the price is still shown first.
 
