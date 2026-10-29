@@ -1920,7 +1920,8 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
     shot that shows someone else (the lead as a child, a crowd) is not assumed to sing: that is usually a narrator over a memory, and a mouth synced to a voice that is not theirs looks wrong.
     The person has the last word: a shot marked "on" always sings, "off" never does, and a project whose vocalist is off screen (`vocalist: "offscreen"`) sings nowhere unless a shot is marked "on"."""
     song_map = _read(os.path.join(d, "songmap.json"), {}) or {}
-    lines = [l for l in song_map.get("lyrics", []) if l.get("start") is not None
+    from . import spoken as _spoken      # lines spoken on screen (not sung) are lyrics with a named speaker, so the speaker's mouth is synced to them
+    lines = [l for l in list(song_map.get("lyrics", [])) + _spoken.lyric_lines(d) if l.get("start") is not None
              and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]]
     lines = [l for l in lines if _belongs(l, shot)]
     if not lines or not shot.get("performers"):
@@ -1936,7 +1937,7 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
         who = [p for p in shot["performers"] if p in mine[0]["singers"]]
         mode = mine[0].get("mode") or "sung"
         return {"performer": " and ".join(who) if mode == "both" and len(who) > 1 else who[0], "lyrics": [l["text"] for l in mine], "spoken": mode == "spoken",
-                "mode": mode, "together": len(who) > 1}
+                "mode": mode, "together": len(who) > 1, **({"source": "spoken"} if mine[0].get("source") == "spoken" else {})}
     spoken = [l for l in lines if l.get("performer") in shot["performers"]]
     if spoken:   # a spoken scene: who says each line is known exactly, so the speaker is lip-synced
         return {"performer": spoken[0]["performer"], "lyrics": [l["text"] for l in spoken], "spoken": True}
@@ -2666,7 +2667,11 @@ def _sung_for(d: str, shot: dict, plan: dict, man: dict, provider=None) -> dict 
             dur = float(str(_duration_value(fields[man["roles"]["duration"]], dur)).rstrip("s"))
         except ValueError:
             pass
-    local = song_slice(d, shot, dur, vocals_only=project.get("lip_sync_audio", "vocals") != "mix")   # the clean vocal when the song has been separated: instruments confuse a mouth
+    local = None
+    if sing.get("source") == "spoken":                  # a line someone says on screen: the mouth follows the spoken line, not the song's vocal
+        from . import spoken as _spoken
+        local = _spoken.slice_for_shot(d, shot, dur)
+    local = local or song_slice(d, shot, dur, vocals_only=project.get("lip_sync_audio", "vocals") != "mix")   # the clean vocal when the song has been separated: instruments confuse a mouth
     url = f"(upload) {os.path.basename(local)}" if provider is None else _upload_cached(d, provider, local)
     return {**sing, "url": url}
 

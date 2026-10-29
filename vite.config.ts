@@ -15,6 +15,10 @@ export default defineConfig(() => ({
     exclude: ["node_modules/**", "dist/**", "e2e/**", "src-tauri/**", "analysis/**"],
   },
 
+  // The dev server's first scan for dependencies looks at every .html file under the project. The engine's virtual environment (analysis/.venv) holds thousands
+  // of files, so name the app's own pages and nothing else: the page stays blank for a minute or more otherwise.
+  optimizeDeps: { entries: ["index.html", "docshots.html"] },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors

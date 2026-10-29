@@ -1,8 +1,8 @@
 {
-  "version": "1.53.10",
-  "date": "26 Oct 2026",
+  "version": "1.53.11",
+  "date": "29 Oct 2026",
   "notes": [
-    "A free look check on your first keyframes, and a Test one shot first button before a full render",
-    "Fixed known security advisories in the engine's packages"
+    "Spoken lines: characters who talk, and a narrator, in your music video",
+    "Separate sound tracks (music, singer, dialogue) for Premiere, Resolve and After Effects"
   ]
 }

@@ -8,6 +8,7 @@ import { TakeWindowPanel } from "./TakeWindow";
 import { PacingPanel } from "./Pacing";
 import { CaptionsPanel } from "./Captions";
 import { OverlaysPanel } from "./Overlays";
+import { readFlag, writeFlag } from "./panelState";
 import * as I from "./icons";
 
 const PRESETS = EXPORT_PRESETS;
@@ -33,6 +34,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const setFolder = (f: string | null) => { setFolderState(f); rememberFolder(dir, f); };
   const [pkg, setPkg] = useState<EditorPackage | null>(null);
   const [sending, setSending] = useState("");
+  const [stems, setStemsState] = useState(() => readFlag("pf-editor-stems", true));       // the sound as separate tracks: music, vocals, dialogue
+  const setStems = (v: boolean) => { setStemsState(v); writeFlag("pf-editor-stems", v); };
   const [sum, setSum] = useState<null | { video: number; still: number; none: number; stale: number; major: number; minor: number }>(null);
   useEffect(() => {   // before exporting: what's in the cut, and what's still open
     Promise.all([api.golden<{ video: string[]; still: string[]; none: string[]; stale: string[] }>(dir, "status"),
@@ -48,10 +51,10 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
     return () => { un.then((f) => f()); };
   }, []);
 
-  const toEditor = async (target: "premiere" | "resolve") => {
+  const toEditor = async (target: "premiere" | "resolve" | "aftereffects") => {
     if (!result) return;
     setError(""); setSending(target);
-    try { const r = await api.editorExport(dir, target, result.path); setPkg(r); await revealItemInDir(r.path).catch(() => {}); }
+    try { const r = await api.editorExport(dir, target, result.path, stems); setPkg(r); await revealItemInDir(r.path).catch(() => {}); }
     catch (e) { setError(errorText(e)); } finally { setSending(""); }
   };
   const run = async () => {
@@ -146,18 +149,25 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
             {result.overlay_error && <div className="error-text">On-screen text wasn't added: {result.overlay_error} The film itself is fine.</div>}
             <div className="editor-send">
               <span className="dim">Edit it further:</span>
+              <label className="sp-check" title="Music, the singer, and every speaker's dialogue as their own audio tracks, so you can balance them yourself. The exported film's own mix is included, switched off.">
+                <input type="checkbox" checked={stems} onChange={(e) => setStems(e.target.checked)} /> separate audio tracks</label>
               <button className="btn sm" disabled={!!sending} onClick={() => toEditor("premiere")} title="Writes one import file: a bin with this film and its shots as timelines">
                 {sending === "premiere" ? "Preparing…" : "Send to Premiere Pro"}</button>
               <button className="btn sm" disabled={!!sending} onClick={() => toEditor("resolve")} title="Writes one import file: a media pool with this film and its shots as timelines">
                 {sending === "resolve" ? "Preparing…" : "Send to DaVinci Resolve"}</button>
+              <button className="btn sm" disabled={!!sending} onClick={() => toEditor("aftereffects")} title="After Effects cannot read the import file: this writes a folder with a script that builds the composition">
+                {sending === "aftereffects" ? "Preparing…" : "Send to After Effects"}</button>
             </div>
             {pkg && <div className="editor-done">
-              <div className="status-ok"><I.Check size={16} /> Import file for {pkg.app} is ready</div>
+              <div className="status-ok"><I.Check size={16} /> {pkg.target === "aftereffects" ? "Script and lists for" : "Import file for"} {pkg.app} {pkg.target === "aftereffects" ? "are" : "is"} ready</div>
               <div className="dim">{pkg.steps}</div>
-              <div className="dim">{pkg.sequences === 2 ? `Two timelines: the finished film, and ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} laid out to re-edit` : "One timeline: the finished film"}.
+              <div className="dim">{pkg.target === "aftereffects" ? `One composition with ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} and the audio tracks` : pkg.sequences === 2 ? `Two timelines: the finished film, and ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} laid out to re-edit` : "One timeline: the finished film"}.
                 {pkg.missing.length > 0 ? ` ${pkg.missing.length} shot${pkg.missing.length === 1 ? " has" : "s have"} no take yet and ${pkg.missing.length === 1 ? "is" : "are"} left out of the shots timeline.` : ""}
                 {" "}The files are used where they are: keep them in place, or relink in {pkg.app} if you move them.</div>
-              <button className="link" onClick={() => revealItemInDir(pkg.path)}>Show the import file</button>
+              {!!pkg.stems?.length && <div className="dim">Audio tracks: {pkg.stems.map((s) => s.name.replace(/\.wav$/, "")).join(", ")}.</div>}
+              {!!pkg.markers && <div className="dim">{pkg.markers} marker{pkg.markers === 1 ? "" : "s"} for the song's sections and the spoken lines.</div>}
+              {(pkg.captions || pkg.edl) && <div className="dim">Also written: {[pkg.captions && "captions (.srt)", pkg.edl && "the cuts (.edl)"].filter(Boolean).join(" and ")}.</div>}
+              <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? "Show the script" : "Show the import file"}</button>
             </div>}
           </div>
         )}

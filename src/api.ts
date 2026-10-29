@@ -300,8 +300,10 @@ export const api = {
     invoke<T>("producer_plan", { dir, action, data }),
   lighting: <T = LightingPlan>(dir: string, action: "plan" | "apply" | "undo" | "moods", data: Record<string, unknown> = {}) => invoke<T>("lighting", { dir, action, data }),
   camera: <T = ShotCamera>(dir: string, action: "vocab" | "get" | "set" | "reset" | "suggest" | "suggest_apply", data: Record<string, unknown> = {}) => invoke<T>("camera", { dir, action, data }),
-  editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve", film?: string) =>
-    invoke<T>("editor_export", { dir, action: "package", data: { target, film } }),
+  editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve" | "aftereffects", film?: string, stems = false) =>
+    invoke<T>("editor_export", { dir, action: "package", data: { target, film, stems } }),
+  spoken: <T = SpokenRead>(dir: string, action: "read" | "set_lines" | "set_voice" | "set_recording" | "clear_recording" | "estimate" | "generate" | "preview" | "eleven_voices", data: Record<string, unknown> = {}) =>
+    invoke<T>("spoken", { dir, action, data }),
   fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
   songgen: <T = SongMade>(action: "plan" | "make" | "presets", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
@@ -549,8 +551,13 @@ export type CameraVocab = Record<CameraGroup, { label: string; terms: { id: stri
 export type ShotCamera = { shot: string; picked: Partial<Record<CameraGroup, string>>; detected: Record<CameraGroup, string | null>;
   director: { framing: string; lens: string; movement: string; lighting: string; energy: string };
   effective: { framing: string; movement: string; lens: string; lighting: string; focus: string }; changed_since_take: boolean };
-export type EditorPackage ={ path: string; folder: string; target: "premiere" | "resolve"; app: string; film: string; sequences: number; shot_clips: number;
-  missing: string[]; steps: string };
+export type EditorPackage ={ path: string; folder: string; target: "premiere" | "resolve" | "aftereffects"; app: string; film: string; sequences: number; shot_clips: number;
+  missing: string[]; steps: string; markers?: number; stems?: { name: string; kind: "music" | "vocals" | "dialogue" | "mix"; speaker?: string | null }[]; captions?: string | null; edl?: string | null };
+export type SpokenLine = { id: string; character: string; text: string; start: number; emotion?: string | null; onscreen?: boolean; duck?: boolean; gain_db?: number; recording?: string; recording_name?: string;
+  state?: "recorded" | "voiced" | "to voice" | "no voice" | "stale"; duration?: number | null; end?: number | null };
+export type SpokenRead = { lines: SpokenLine[]; voices: Record<string, VoiceEntry>; muted: string[]; speakers: string[]; duration: number; presets: { id: string; label: string }[]; emotions: string[];
+  eleven_models: { id: string; label: string }[]; eleven_key: boolean; to_make: number; missing_voice: string[]; voiced?: number; recorded?: number; reused?: number };
+export type SpokenEstimate = { lines: number; characters: number; usd: number | null; basis: string; model: string; eleven_characters?: number; eleven_credits?: number };
 export type FontEntry ={ id: string; name: string; file: string };
 export type FontList = { installed: FontEntry[]; project: FontEntry[]; default: string };
 export type SongPlan ={ sections: { name: string; lines: number; seconds: number }[]; seconds: number; warnings: string[] };

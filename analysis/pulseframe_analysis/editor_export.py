@@ -11,6 +11,10 @@ with a bin of two timelines:
   <title>: shots (to re-edit)       every shot's chosen take laid out at its place in the song, over the film's own soundtrack
                                     (without the captions and text, which are drawn into the film), so any shot can be re-cut
 
+With `stems` the second timeline has the sound as separate audio tracks (music, vocals, dialogue, one per speaker, and the exported film's own mix switched off) instead of one
+mixed track, and both timelines carry markers for the song's sections and the spoken lines. Beside the XML go the captions (.srt: the lyrics and the spoken lines) and an .edl of
+the shots' cuts. "After Effects" does not read this XML: it gets a folder with an import script (see package_ae).
+
 The media is referenced where it is (nothing is copied or moved), so the files must stay where they are, or be relinked. Names and
 paths go into the file only as XML text and attribute values (escaped by the XML library), and the film must be a video inside this
 project's own exports folder.
@@ -163,7 +167,73 @@ def _sequence(parent, sid: str, name: str, fps: float, w: int, h: int, length_s:
     _sub(fmt, "height", h)
     _sub(fmt, "pixelaspectratio", "square")
     _sub(fmt, "fielddominance", "none")
-    return seq, _sub(video, "track"), _sub(_sub(media, "audio"), "track")
+    audio = _sub(media, "audio")
+    return seq, _sub(video, "track"), _sub(audio, "track"), audio
+
+
+def _markers(seq, fps: float, items: list[tuple[float, str, str]]) -> int:
+    """Markers on a sequence: (second, name, comment). An editor shows them on its timeline ruler."""
+    tb, _ = _timebase(fps)
+    for sec, name, comment in sorted(items):
+        m = _sub(seq, "marker")
+        _sub(m, "name", name[:80])
+        _sub(m, "comment", comment[:300])
+        _sub(m, "in", max(0, round(sec * tb)))
+        _sub(m, "out", -1)
+    return len(items)
+
+
+def _marker_items(d: str) -> list[tuple[float, str, str]]:
+    """The song's sections and the spoken lines, as markers."""
+    items: list[tuple[float, str, str]] = []
+    try:
+        with open(os.path.join(d, "songmap.json"), encoding="utf-8") as f:
+            sm = json.load(f)
+    except (OSError, ValueError):
+        sm = {}
+    for s in sm.get("sections") or []:
+        if s.get("start") is not None:
+            items.append((float(s["start"]), str(s.get("group") or s.get("label") or "section"), "Song section"))
+    try:
+        from . import spoken
+        for p in spoken.placements(d):
+            items.append((p["start"], f"{p['character']}: {p['text']}"[:80], "Spoken line"))
+    except Exception:                       # noqa: BLE001
+        pass
+    return items[:400]
+
+
+def _tc(frames: int, tb: int) -> str:
+    return f"{frames // (tb * 3600):02d}:{frames // (tb * 60) % 60:02d}:{frames // tb % 60:02d}:{frames % tb:02d}"
+
+
+def write_edl(path: str, title: str, fps: float, takes: list[dict]) -> int:
+    """The shots' cuts as a CMX3600 edit list (video only, non-drop timecode): every editor reads it. Returns the number of events."""
+    tb, _ = _timebase(fps)
+    lines = [f"TITLE: {''.join(c for c in title if c.isalnum() or c in ' -_')[:60] or 'PULSEFRAME'}", "FCM: NON-DROP FRAME", ""]
+    n = 0
+    for t in takes:
+        s = round(t["start"] * tb)
+        e = s + max(1, round(t["length"] * tb))
+        n += 1
+        lines.append(f"{n:03d}  AX       V     C        {_tc(0, tb)} {_tc(e - s, tb)} {_tc(s, tb)} {_tc(e, tb)}")
+        lines.append(f"* FROM CLIP NAME: {t['name']}")
+        lines.append("")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines))
+    return n
+
+
+def write_captions(d: str, path: str) -> int:
+    """Every caption line the film shows (the lyrics and the spoken lines, with your edits) as an .srt next to the editor files. Returns the number of cues."""
+    from . import captions
+    from .show_finish import write_srt
+    cfg = captions.load(d)
+    cues = [(o["start"], o["end"], captions.caption_text(o, cfg["style"])) for o in captions.lines(d) if not o["hidden"] and o["text"].strip()]
+    if not cues:
+        return 0
+    write_srt(path, cues)
+    return len(cues)
 
 
 def latest_film(d: str) -> str | None:
@@ -204,9 +274,128 @@ def _takes(d: str) -> tuple[list[dict], list[str]]:
     return out[:MAX_CLIPS], missing
 
 
-def package(d: str, target: str, film: str | None = None) -> dict:
+AE_JSX = r"""// PULSEFRAME: builds the project in After Effects.  File > Scripts > Run Script File...  (not tested against a real After Effects here: see README.txt)
+(function () {
+  var TITLE = %(title)s, FPS = %(fps)s, W = %(w)d, H = %(h)d, DUR = %(dur)s;
+  var SHOTS = %(shots)s;      // [{id, start, length, path}]
+  var AUDIO = %(audio)s;      // [{name, path}]
+  var MARKERS = %(markers)s;  // [{t, name}]
+  var FILM = %(film)s;
+  var missing = [];
+  function bring(p) {
+    var f = new File(p);
+    if (!f.exists) { missing.push(p); return null; }
+    return app.project.importFile(new ImportOptions(f));
+  }
+  app.beginUndoGroup("PULSEFRAME import");
+  var comp = app.project.items.addComp(TITLE, W, H, 1, DUR, FPS);
+  var i, it, layer;
+  for (i = 0; i < AUDIO.length; i++) {
+    it = bring(AUDIO[i].path);
+    if (it) { layer = comp.layers.add(it); layer.name = AUDIO[i].name; layer.startTime = 0; }
+  }
+  for (i = 0; i < SHOTS.length; i++) {
+    it = bring(SHOTS[i].path);
+    if (it) {
+      layer = comp.layers.add(it);
+      layer.name = SHOTS[i].id;
+      layer.startTime = SHOTS[i].start;
+      layer.inPoint = SHOTS[i].start;
+      layer.outPoint = SHOTS[i].start + SHOTS[i].length;
+      if (layer.hasAudio) { layer.audioEnabled = false; }   // the shots' own sound is in the film mix; the stems are the sound to balance
+    }
+  }
+  if (FILM) {
+    it = bring(FILM);
+    if (it) { layer = comp.layers.add(it); layer.name = "finished film (reference)"; layer.enabled = false; layer.audioEnabled = false; layer.moveToEnd(); }
+  }
+  for (i = 0; i < MARKERS.length; i++) {
+    comp.markerProperty.setValueAtTime(MARKERS[i].t, new MarkerValue(MARKERS[i].name));
+  }
+  comp.openInViewer();
+  app.endUndoGroup();
+  if (missing.length) { alert("These files could not be found:\n" + missing.join("\n")); }
+})();
+"""
+
+AE_README = """PULSEFRAME for After Effects
+============================
+
+After Effects cannot read the XML file made for Premiere Pro and DaVinci Resolve, so this folder has a script that builds the project for you.
+
+1. In After Effects: File > Scripts > Run Script File... and choose  import.jsx  from this folder.
+   (If it says scripts may not write files or access the network: Edit > Preferences > Scripting & Expressions > "Allow Scripts to Write Files and Access Network".)
+2. It makes one composition the size and length of your film, with:
+   - the audio tracks (music, vocals, dialogue, one per speaker) from "{audio}",
+   - every shot's chosen take, placed where it sits in the song,
+   - the finished film as a hidden reference layer,
+   - markers for the song's sections and the spoken lines.
+3. Captions: shots.csv and markers.csv are plain lists; the captions are in "{srt}" (After Effects does not import .srt itself: use it in Premiere Pro, or copy the lines).
+
+The files are used where they are (nothing is copied), so keep them where they are.
+This script has not been run in a real copy of After Effects by PULSEFRAME's makers; if something is off, send the message it shows.
+"""
+
+
+def package_ae(d: str, film: str | None = None) -> dict:
+    """A folder for After Effects: import.jsx (builds the composition), shots.csv, markers.csv, captions.srt and README.txt. The stems it uses are written beside the XML ones."""
+    film = film or latest_film(d)
+    exports = os.path.join(d, "exports")
+    if not film or not os.path.isfile(film):
+        raise SystemExit("Export the film first (Export, on the left), then send it to your editor.")
+    if not film.lower().endswith(FILM_EXT) or not _inside(exports, film):
+        raise SystemExit("Choose a film from this project's exports.")
+    fi = probe(film)
+    if not fi["video"] or fi["duration"] <= 0:
+        raise SystemExit("PULSEFRAME can't read that film. Export it again.")
+    try:
+        with open(os.path.join(d, "project.json"), encoding="utf-8") as f:
+            title = json.load(f).get("title", "PULSEFRAME")
+    except (OSError, ValueError):
+        title = "PULSEFRAME"
+    safe = "".join(c for c in str(title) if c.isalnum() or c in " -_").strip() or "PULSEFRAME"
+    out_dir = os.path.join(exports, f"{safe} - After Effects")
+    os.makedirs(out_dir, exist_ok=True)
+    from . import stems as stems_mod
+    audio_dir = os.path.join(exports, f"{safe} - editor", "audio")
+    files = [s for s in stems_mod.make(d, audio_dir, fi["duration"], film) if s["kind"] != "mix"]
+    takes, missing = _takes(d)
+    shots = []
+    for tk in takes:
+        ti = probe(tk["path"])
+        if not ti["video"] or ti["duration"] <= 0 or tk["start"] >= fi["duration"]:
+            missing.append(tk["id"])
+            continue
+        shots.append({"id": tk["id"], "start": round(tk["start"], 3), "length": round(max(0.04, min(tk["end"] - tk["start"], ti["duration"], fi["duration"] - tk["start"])), 3),
+                      "path": tk["path"].replace("\\", "/")})
+    markers = [{"t": round(s, 3), "name": n} for s, n, _ in sorted(_marker_items(d))]
+    audio = [{"name": s["name"], "path": s["path"].replace("\\", "/")} for s in files]
+    jsx = AE_JSX % {"title": json.dumps(safe), "fps": json.dumps(round(fi["fps"], 3)), "w": fi["w"], "h": fi["h"], "dur": json.dumps(round(fi["duration"], 3)),
+                    "shots": json.dumps(shots), "audio": json.dumps(audio), "markers": json.dumps(markers), "film": json.dumps(film.replace("\\", "/"))}
+    with open(os.path.join(out_dir, "import.jsx"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(jsx)
+    import csv
+    for name, head, rows in (("shots.csv", ["shot", "start_s", "length_s", "file"], [[s["id"], s["start"], s["length"], s["path"]] for s in shots]),
+                             ("markers.csv", ["time_s", "name"], [[m["t"], m["name"]] for m in markers])):
+        with open(os.path.join(out_dir, name), "w", encoding="utf-8", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(head)
+            w.writerows(rows)
+    cap = os.path.join(out_dir, "captions.srt")
+    n_cap = write_captions(d, cap)
+    with open(os.path.join(out_dir, "README.txt"), "w", encoding="utf-8") as f:
+        f.write(AE_README.format(audio=audio_dir, srt=cap if n_cap else "(none: the film has no captions)"))
+    return {"path": os.path.join(out_dir, "import.jsx"), "folder": out_dir, "target": "aftereffects", "app": "After Effects", "film": os.path.basename(film),
+            "sequences": 1, "shot_clips": len(shots), "missing": sorted(set(missing)), "markers": len(markers), "stems": [{"name": s["name"], "kind": s["kind"], "speaker": s.get("speaker")} for s in files],
+            "captions": cap if n_cap else None, "edl": None,
+            "steps": "In After Effects: File > Scripts > Run Script File, choose import.jsx. See README.txt in the folder."}
+
+
+def package(d: str, target: str, film: str | None = None, stems: bool = False) -> dict:
+    if target == "aftereffects":
+        return package_ae(d, film)
     if target not in TARGETS:
-        raise SystemExit("Choose Premiere Pro or DaVinci Resolve.")
+        raise SystemExit("Choose Premiere Pro, DaVinci Resolve or After Effects.")
     film = film or latest_film(d)
     if not film or not os.path.isfile(film):
         raise SystemExit("Export the film first (Export, on the left), then send it to your editor.")
@@ -235,15 +424,24 @@ def package(d: str, target: str, film: str | None = None) -> dict:
     n = [0]
     fps, w, h = fi["fps"], fi["w"], fi["h"]
 
-    seq, vt, at = _sequence(kids, "sequence-1", f"{safe}: finished film", fps, w, h, fi["duration"])
+    out_dir = os.path.join(exports, f"{safe} - editor")
+    os.makedirs(out_dir, exist_ok=True)
+    markers = _marker_items(d)
+    seq, vt, at, _a1 = _sequence(kids, "sequence-1", f"{safe}: finished film", fps, w, h, fi["duration"])
     vid, _ = _clip(vt, ids, n, os.path.basename(film), film, fi, fps, 0, fi["duration"], "video")
     if fi["audio"]:
         _clip(at, ids, n, os.path.basename(film), film, fi, fps, 0, fi["duration"], "audio", link_to=vid)
 
+    _markers(seq, fps, markers)
     takes, missing = _takes(d)
     clips = 0
+    edl_takes: list[dict] = []
+    stem_files: list[dict] = []
+    if stems:
+        from . import stems as stems_mod
+        stem_files = stems_mod.make(d, os.path.join(out_dir, "audio"), fi["duration"], film)
     if takes:
-        seq2, vt2, at2 = _sequence(kids, "sequence-2", f"{safe}: shots (to re-edit)", fps, w, h, fi["duration"])
+        seq2, vt2, at2, audio2 = _sequence(kids, "sequence-2", f"{safe}: shots (to re-edit)", fps, w, h, fi["duration"])
         for t in takes:
             ti = probe(t["path"])
             if not ti["video"] or ti["duration"] <= 0:
@@ -253,12 +451,23 @@ def package(d: str, target: str, film: str | None = None) -> dict:
             if t["start"] >= fi["duration"]:
                 continue
             _clip(vt2, ids, n, f"{t['id']} - {os.path.basename(t['path'])}", t["path"], ti, fps, t["start"], length, "video")
+            edl_takes.append({"name": f"{t['id']} - {os.path.basename(t['path'])}", "start": t["start"], "length": length})
             clips += 1
-        if fi["audio"]:
+        mixes = [s for s in stem_files if s["kind"] == "mix"]
+        parts = [s for s in stem_files if s["kind"] != "mix"]
+        if parts:                                            # separate tracks to balance, and the finished mix beside them, switched off so nothing is heard twice
+            first = True
+            for s in parts + mixes:
+                si = probe(s["path"])
+                track = at2 if first else _sub(audio2, "track")
+                first = False
+                _clip(track, ids, n, s["name"], s["path"], si, fps, 0, min(fi["duration"], si["duration"]), "audio")
+                if s["kind"] == "mix":
+                    _sub(track, "enabled", "FALSE")          # after the clips, where the format wants it
+        elif fi["audio"]:
             _clip(at2, ids, n, os.path.basename(film) + " (sound)", film, fi, fps, 0, fi["duration"], "audio")
+        _markers(seq2, fps, markers)
     ET.indent(root)
-    out_dir = os.path.join(exports, f"{safe} - editor")
-    os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, f"{safe} - {app}.xml")
     tmp = out + ".part"
     ET.ElementTree(root).write(tmp, encoding="UTF-8", xml_declaration=True)
@@ -267,8 +476,14 @@ def package(d: str, target: str, film: str | None = None) -> dict:
         f.seek(0)
         f.write(body.replace("?>", "?>\n<!DOCTYPE xmeml>", 1))
     os.replace(tmp, out)
+    cap = os.path.join(out_dir, f"{safe} - captions.srt")
+    n_cap = write_captions(d, cap)
+    edl = os.path.join(out_dir, f"{safe} - shots.edl")
+    n_edl = write_edl(edl, safe, fps, edl_takes) if edl_takes else 0
     return {"path": out, "folder": out_dir, "target": target, "app": app, "film": os.path.basename(film), "sequences": 2 if takes else 1,
-            "shot_clips": clips, "missing": sorted(set(missing)), "steps": steps.format(bin=bin_name)}
+            "shot_clips": clips, "missing": sorted(set(missing)), "steps": steps.format(bin=bin_name), "markers": len(markers),
+            "stems": [{"name": s["name"], "kind": s["kind"], "speaker": s.get("speaker")} for s in stem_files],
+            "captions": cap if n_cap else None, "edl": edl if n_edl else None}
 
 
 def main(argv: list[str]) -> int:
@@ -279,7 +494,7 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
-        res = package(a.project, x.get("target", ""), x.get("film"))
+        res = package(a.project, x.get("target", ""), x.get("film"), bool(x.get("stems")))
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

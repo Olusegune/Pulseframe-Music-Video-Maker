@@ -459,7 +459,8 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     sound = {}
     from . import shotsound   # the song plus any of the shots' own sound the person has switched on (a native-dialogue scene: only the shots' own sound)
     emit(event="progress", stage="mixing the sound", progress=0.92)
-    mixed = shotsound.mix_track(d, mix_items, duration, None if native else song, os.path.join(work, "mix.wav"))
+    from . import spoken as _spoken   # the spoken lines of the video, laid on the soundtrack with the song turned down under them
+    mixed = shotsound.mix_track(d, mix_items, duration, None if native else song, os.path.join(work, "mix.wav"), spoken=_spoken.placements(d))
     if mixed:
         sound, song = mixed, mixed["path"]
     length = sum(s[3] for s in segments) / FPS if win else duration

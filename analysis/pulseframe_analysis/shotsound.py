@@ -489,12 +489,13 @@ def _fade(x, n: int):
     return x
 
 
-def mix_track(d: str, items: list[dict], duration: float, song_path: str | None, out: str) -> dict | None:
+def mix_track(d: str, items: list[dict], duration: float, song_path: str | None, out: str, spoken: list[dict] | None = None) -> dict | None:
     """The film's soundtrack, mixed from the song and each shot's own sound layers.
     items: [{'shot': id, 'start': s, 'end': s, 'take': job}] for the shots drawn into the film (start/end are where each sits on the whole song).
     song_path: the recorded song, or None when the soundtrack is only the shots' own sound (a native-dialogue scene).
     Returns None when nothing here differs from just laying the song under the film (the caller then uses the song file as it is);
-    otherwise writes a WAV to `out` and returns {'path', 'with_sound', 'silent', 'layers'}."""
+    spoken: the spoken lines of a music video (spoken.placements): laid at their seconds, with the song turned down under those that ask for it.
+    otherwise writes a WAV to `out` and returns {'path', 'with_sound', 'silent', 'layers', 'spoken'}."""
     import numpy as np
     import soundfile as sf
     s = load(d)
@@ -506,7 +507,8 @@ def mix_track(d: str, items: list[dict], duration: float, song_path: str | None,
             probe(d, take, s)
         plan.append((it, effective(d, it["shot"], take, _native(d), s)))
     save(d, s)
-    custom = any(e["sources"] for _, e in plan if not native) or any(abs(e["song_gain"] - 1.0) > 1e-6 for _, e in plan if not native)
+    spoken = spoken or []
+    custom = any(e["sources"] for _, e in plan if not native) or any(abs(e["song_gain"] - 1.0) > 1e-6 for _, e in plan if not native) or bool(spoken)
     if not native and not custom:
         return None
     total = int(round(duration * RATE))
@@ -525,6 +527,9 @@ def mix_track(d: str, items: list[dict], duration: float, song_path: str | None,
             pad = np.pad(env, (w // 2, w - w // 2 - 1), mode="edge")
             env = np.convolve(pad, np.ones(w, dtype=np.float32) / w, mode="valid")[:total]
         track *= env[:, None]
+        if spoken:
+            from . import spoken as SP
+            track *= SP.duck_envelope(total, RATE, spoken)[:, None]          # the song makes room for the voices
     used = silent = 0
     layers = 0
     for it, e in plan:
@@ -554,11 +559,14 @@ def mix_track(d: str, items: list[dict], duration: float, song_path: str | None,
             track[i0:i0 + len(x)] += x
             layers += 1
         used += 1
+    if spoken:
+        from . import spoken as SP
+        track += SP.lay(spoken, total, RATE)
     peak = float(np.max(np.abs(track))) if total else 0.0
     if peak > 0.95:
         track *= 0.95 / peak
     sf.write(out, track, RATE, subtype="PCM_16")
-    return {"path": out, "with_sound": used, "silent": silent, "layers": layers}
+    return {"path": out, "with_sound": used, "silent": silent, "layers": layers, "spoken": len(spoken)}
 
 
 def main(argv: list[str]) -> int:

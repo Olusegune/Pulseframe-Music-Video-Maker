@@ -26,6 +26,8 @@ import { IntegritySheet } from "./Integrity";
 import { DirectionSheet } from "./Direction";
 import { StyleBibleSheet } from "./StyleBible";
 import { InstrumentsSheet } from "./Instruments";
+import { SpokenLinesSheet } from "./SpokenLines";
+import { SpokenLanes, SPOKEN_CHANGED, SPOKEN_ROW_H } from "./SpokenLanes";
 import { AdvisorSheet } from "./Advisor";
 import { VersionsSheet } from "./Versions";
 import { DirectorsReviewSheet } from "./DirectorsReview";
@@ -140,6 +142,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [directionOpen, setDirectionOpen] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
   const [instOpen, setInstOpen] = useState(false);
+  const [spokenOpen, setSpokenOpen] = useState(false);
   const [advisorOpen, setAdvisorOpen] = useState(false);
   useEffect(() => {      // the next free step: looked up when the project opens and again after the sheets that can change it close
     if (!project.directed && !project.production) { setGuideTip(null); return; }
@@ -512,6 +515,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     acting: { icon: <I.User />, label: "Acting", onClick: () => setPerfOpen(true) },
     continuity: { icon: <I.Film />, label: "Continuity", onClick: () => setContOpen(true) },
     voices: { icon: <I.Mic />, label: "Voices", onClick: () => setVoicesOpen(true) },
+    spoken: { icon: <I.Mic />, label: "Spoken lines", onClick: () => setSpokenOpen(true) },
     dance: { icon: <I.Dance />, label: "Dance", onClick: () => setDanceOpen(true) },
     instruments: { icon: <I.Wave />, label: "Instruments", onClick: () => setInstOpen(true) },
     models: { icon: <I.Rocket />, label: "Model plans", onClick: () => setAdvisorOpen(true) },
@@ -730,7 +734,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label="Show the timeline" title="Show the timeline (Ctrl+J)"><I.PanelBottom size={14} /> Show the timeline <span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
-      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} onSpoken={() => setSpokenOpen(true)} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />}
@@ -763,6 +767,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
       {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {advisorOpen && <AdvisorSheet dir={project.dir} onClose={() => setAdvisorOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {spokenOpen && <SpokenLinesSheet dir={project.dir} time={time} onClose={() => setSpokenOpen(false)} onChanged={() => { window.dispatchEvent(new Event(SPOKEN_CHANGED)); reloadBoard(); }} />}
       {instOpen && <InstrumentsSheet dir={project.dir} onClose={() => setInstOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {styleOpen && <StyleBibleSheet dir={project.dir} onClose={() => setStyleOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onPickLook={() => { setStyleOpen(false); setLookOpen(true); }} />}
       {directionOpen && <DirectionSheet dir={project.dir} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
@@ -841,6 +846,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
           plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
           plan && { id: "model-plans", label: "Model plans: Economy, Balanced, Premium", hint: "The right model for each shot, three ways, with what each costs; nothing is spent", run: () => setAdvisorOpen(true) },
+          { id: "spoken", label: "Spoken lines: characters who talk, a narrator", hint: "Write what people say and when, give each speaker a voice (or your own recording); the lines are laid over the song, shown on the timeline and sent to your editor as their own track", run: () => setSpokenOpen(true) },
           plan && { id: "instruments", label: "Instruments: show what the music plays", hint: "Say which instruments the song has and when; shots where one plays get a recommendation to show it being played", run: () => setInstOpen(true) },
           { id: "art-style", label: "Art style: the look and its rules", hint: "The style of the whole video, its proportions, palette, lighting, materials and animation rules, and a different look for one scene", run: () => setStyleOpen(true) },
           plan && { id: "direction", label: "Scene direction: how each scene is played", hint: "Naturalistic, restrained, expressive, symbolic dance or full choreography for each scene, read from the screenplay, with the reasons; your choice wins", run: () => setDirectionOpen(true) },
@@ -1201,14 +1207,15 @@ const CARD_MIN = 96;
 const TL_MIN_SAVED = 300;                                   // an older, shorter saved height gave pictures too small to read, so it is not kept
 const defaultTimelineHeight = () => Math.max(340, Math.min(480, Math.round(window.innerHeight * 0.42)));
 
-function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen, onInsertShot }: {
-  compact: boolean; onCompact: () => void; onInsertShot?: () => void;
+function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen, onInsertShot, onSpoken }: {
+  compact: boolean; onCompact: () => void; onInsertShot?: () => void; onSpoken?: () => void;
   map: SongMap | null; time: number; sel: Selection; flagged: number; dir: string; board: BoardShot[];
   thumbs: Record<string, string | null>; want: (srcs: string[]) => void;
   layerSel: string | null; onLayerSelect: (id: string | null) => void; onBoardChanged: () => void;
   onSeek: (t: number) => void; onSelect: (s: Selection) => void; onOpen: (id: string) => void;
 }) {
   const [laneN, setLaneN] = useState(0);
+  const [spokenN, setSpokenN] = useState(0);
   const [addMenu, setAddMenu] = useState(false);
   const addRef = useRef<HTMLDivElement>(null);
   useDismiss(addRef, addMenu, () => setAddMenu(false));
@@ -1333,7 +1340,8 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
   const shown = Math.max(Math.min(height, Math.round(window.innerHeight * 0.6)), compact || sized ? 0 : 34 + 136 + reserve + CARD_MIN);      // unless the person chose a height, never so short that the shot pictures are slivers
   const cardH = Math.max(compact || sized ? 40 : CARD_MIN, shown - 34 - 136 - reserve);
   // top to bottom: sections, waveform, lyrics, the layer lanes (overlay tracks sit above the video, as in an editor), the shots, the transition handles
-  const laneTop = 118, lanesH = Math.max(1, laneN) * LANE_H + 10, shotsTop = laneTop + lanesH, transTop = shotsTop + cardH + 6;
+  const spokenH = spokenN ? spokenN * SPOKEN_ROW_H + 6 : 0;                         // one row per speaker, under the lyrics
+  const laneTop = 118 + spokenH, lanesH = Math.max(1, laneN) * LANE_H + 10, shotsTop = laneTop + lanesH, transTop = shotsTop + cardH + 6;
   return (
     <section className="timeline" aria-label="Timeline" style={{ height: shown, ["--card-h" as string]: `${cardH}px` }}>
       <div className="tl-resize" onPointerDown={drag} title="Drag to resize" />
@@ -1345,6 +1353,7 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
           <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title="Add something at the playhead: a shot, text, a picture, an icon or a shape">+ Add ▾</button>
           {addMenu && <div className="tl-add-menu" role="menu">
             {onInsertShot && <button role="menuitem" onClick={() => { setAddMenu(false); onInsertShot(); }} title="A text card, a picture, a clip or a generated shot">Shot…</button>}
+            {onSpoken && <button role="menuitem" onClick={() => { setAddMenu(false); onSpoken(); }} title="Someone speaks, or a narrator: written here, voiced once, laid over the song at the playhead">Spoken line…</button>}
             <div className="menu-h" role="presentation">On top of the video</div>
             <button role="menuitem" onClick={() => addLayer({ kind: "text", text: "Your text", y: 0.5, anim: "rise" })}>Text</button>
             <button role="menuitem" onClick={addPicture}>Picture…</button>
@@ -1376,6 +1385,7 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
               <div key={i} className="tl-lyric" title={l.text} style={{ left: x(l.start!), width: Math.max(18, x((l.end ?? l.start!) - l.start!)) }}>{l.text}</div>
             ))}
           </div>
+          <SpokenLanes dir={dir} pps={pps} top={118} onCount={setSpokenN} onOpen={() => onSpoken?.()} onSeek={onSeek} />
           <div className="tl-shots" style={{ top: shotsTop }}>
             <StoryCards dir={dir} shots={board} pps={pps} view={[left, left + width]} selected={sel?.kind === "shot" ? sel.id : null}
                         thumbs={thumbs} want={want} onOpen={onOpen} onSelect={(id) => onSelect({ kind: "shot", id })} />

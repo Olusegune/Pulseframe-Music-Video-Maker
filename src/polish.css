@@ -922,3 +922,28 @@ body:has(.overlay) .tour { visibility: hidden; }
 .ts-head { display: flex; align-items: center; }
 .ts-video { width: 100%; border-radius: 8px; background: #000; max-height: 240px; }
 .ts-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+
+/* Spoken lines: one row per speaker on the timeline, and the lines sheet */
+.tl-spoken { position: absolute; left: 0; right: 0; }
+.sp-row { position: absolute; left: 0; right: 0; height: 18px; }
+.sp-name { position: sticky; left: 8px; z-index: 5; height: 18px; padding: 0 8px; border-radius: 999px; border: 1px solid hsl(var(--sp-hue) 45% 45% / .7); background: rgba(10, 12, 16, .85);
+  color: hsl(var(--sp-hue) 70% 78%); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; }
+.sp-row.muted .sp-name { text-decoration: line-through; opacity: .6; }
+.sp-bar { position: absolute; top: 0; height: 18px; box-sizing: border-box; padding: 0 6px; border-radius: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 16px;
+  font-size: 11px; color: var(--frost); cursor: pointer; border: 1px solid hsl(var(--sp-hue) 55% 55% / .8); background: linear-gradient(hsl(var(--sp-hue) 55% 45% / .45), hsl(var(--sp-hue) 55% 40% / .3)); }
+.sp-bar.pending { border-style: dashed; background: hsl(var(--sp-hue) 40% 40% / .12); }
+.sp-bar.on-screen { box-shadow: inset 3px 0 0 hsl(var(--sp-hue) 80% 65%); }
+.sp-row.muted .sp-bar { opacity: .35; }
+.sp-bar:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
+.sp-sheet { width: min(980px, calc(100vw - 48px)); }
+.sp-h { margin: var(--sp-4) 0 var(--sp-2); font-size: 13px; display: flex; gap: var(--sp-2); align-items: baseline; }
+.sp-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); max-height: 38vh; overflow-y: auto; }
+.sp-line { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: var(--sp-2); border: 1px solid rgba(244, 247, 250, 0.1); border-radius: 8px; }
+.sp-start { display: flex; align-items: center; gap: 6px; }
+.sp-start input { width: 76px; }
+.sp-text { flex: 1 1 260px; min-width: 200px; }
+.sp-check { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--mist); }
+.sp-state.st-voiced, .sp-state.st-recorded { color: var(--ok, #66c995); }
+.sp-state.st-no-voice, .sp-state.st-stale { color: var(--warning); }
+.sp-add { display: flex; gap: var(--sp-3); align-items: center; margin-top: var(--sp-2); }
+.sp-mutes { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: flex; gap: var(--sp-4); flex-wrap: wrap; font-size: 12.5px; }

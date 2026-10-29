@@ -351,6 +351,7 @@ Every shot's camera and light come from the Director as plain wording. Under **C
 - The Director and the Director Command use the same vocabulary, so a note such as "rack focus from the glass to her eyes" or "lower, moodier, low-key light" lands on the same terms. Your choices in the picker win over later Director Command notes for the same thing.
 - Models follow camera words with varying faithfulness (rack focus in particular): try one shot on a couple of models.
 
+
 ### Render from Director Command
 
 `Ctrl+K` also takes actions, in plain English:

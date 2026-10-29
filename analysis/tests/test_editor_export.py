@@ -103,7 +103,7 @@ def test_an_independent_reader_finds_the_same_timelines(project):
 
 def test_it_will_not_package_what_is_not_a_film_in_this_projects_exports(project, tmp_path):
     d, film = project
-    with pytest.raises(SystemExit, match="Choose Premiere Pro or DaVinci Resolve"):
+    with pytest.raises(SystemExit, match="Choose Premiere Pro, DaVinci Resolve or After Effects"):
         X.package(d, "avid")
     outside = tmp_path / "other.mp4"
     _clip(str(outside), 1.0, True)

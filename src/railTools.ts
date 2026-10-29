@@ -3,12 +3,12 @@
  * belong to the step the film is at (the golden path's next step), keeps the rest one press away under "More", and shows nothing that cannot work yet. The command palette
  * (Ctrl+Shift+P) and the menus reach every tool whatever the rail shows. Pure, so the choice can be tested.
  */
-export type ToolId = "directions" | "art" | "scenes" | "acting" | "continuity" | "voices" | "dance" | "instruments" | "models"
+export type ToolId = "directions" | "art" | "scenes" | "acting" | "continuity" | "voices" | "spoken" | "dance" | "instruments" | "models"
   | "integrity" | "supervisor" | "ai" | "layers" | "lighting" | "colour" | "cleanup";
 export type Phase = "plan" | "keyframes" | "video" | "export";
 
 /** The order a tool has in the More fold. */
-export const TOOL_ORDER: ToolId[] = ["directions", "art", "scenes", "acting", "continuity", "voices", "dance", "instruments", "models",
+export const TOOL_ORDER: ToolId[] = ["directions", "art", "scenes", "acting", "continuity", "voices", "spoken", "dance", "instruments", "models",
   "integrity", "supervisor", "ai", "layers", "lighting", "colour", "cleanup"];
 
 /** Tools that work before there is a shot plan; every other one needs it. */

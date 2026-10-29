@@ -100,10 +100,8 @@ def _num(v, lo: float, hi: float, default: float) -> float:
         return default
 
 
-def set_voice(show: str, character: str, v: dict) -> dict:
-    character = (character or "").strip()
-    if not character:
-        raise SystemExit("Choose a character.")
+def clean_voice(v: dict) -> dict:
+    """One character's voice, checked and reduced to the fields that are kept (MiniMax preset or an ElevenLabs voice). Raises SystemExit with a plain sentence."""
     if v.get("provider") == "elevenlabs":
         vid = str(v.get("voice_id") or "")
         if not ELEVEN_VOICE_ID.fullmatch(vid):
@@ -117,6 +115,14 @@ def set_voice(show: str, character: str, v: dict) -> dict:
             raise SystemExit("Choose one of the voices.")
         clean = {"voice_id": v["voice_id"], "speed": min(2.0, max(0.5, float(v.get("speed", 1.0)))),
                  "pitch": int(min(12, max(-12, int(v.get("pitch", 0))))), "emotion": v.get("emotion") if v.get("emotion") in EMOTIONS else None}
+    return clean
+
+
+def set_voice(show: str, character: str, v: dict) -> dict:
+    character = (character or "").strip()
+    if not character:
+        raise SystemExit("Choose a character.")
+    clean = clean_voice(v)
     path = os.path.join(show, "show.json")
     data = _read(path, {}) or {}
     data.setdefault("voices", {})[character] = clean
@@ -323,6 +329,12 @@ def estimate(scene: str) -> dict:
     _, todo = _todo(scene)
     if not todo:
         return {"lines": 0, "characters": 0, "usd": 0.0, "basis": "Every line uses a recording or is already voiced: nothing to pay.", "model": MODEL}
+    return price_lines(todo)
+
+
+def price_lines(todo: list[dict]) -> dict:
+    """What voicing these lines costs ({text, voice}): MiniMax from fal's price list, ElevenLabs as characters and credits of your own plan."""
+    from .render import _fal_price
     eleven = [x for x in todo if x["voice"].get("provider") == "elevenlabs"]
     todo = [x for x in todo if x["voice"].get("provider") != "elevenlabs"]
     e_chars = sum(len(x["text"]) for x in eleven)

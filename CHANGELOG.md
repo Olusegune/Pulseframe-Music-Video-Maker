@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.53.11 (2026-10-29)
+
+- **Spoken lines in a music video.** Characters can talk, not only sing, and a narrator can speak. Write what is said and when, give each speaker a voice (a MiniMax preset on fal or one of your ElevenLabs voices) or your own recording. Each line is voiced once and reused when the words and voice have not changed, laid over the song with the song turned down while they speak, shown on the timeline (one row per speaker), added to the captions, and used as the audio a shot's lip-sync follows when the line is spoken on screen. Voicing a line is billed by the voice service only after you confirm its price.
+- **Separate sound tracks for your editor.** Exporting for Premiere Pro, DaVinci Resolve or After Effects can also write the music, the singer, the dialogue (and one file per speaker) and the mix as separate WAV files that line up at zero.
+- **The development server starts quickly again.** Its first scan no longer wanders through the engine's folder (`vite.config.ts`); this only affected people running the app from source and the browser tests.
+
+
 ## 1.53.10 (2026-10-26)
 
 - **Security: engine dependency advisories.** Pillow 13.0.0, pypdf 6.21.2, filelock 4.2.1 and certifi 2026.10.19 clear 52 `pip-audit` advisories; the colour-picking `sha1` is marked not-for-security (bandit B324). 24 advisories remain in `torch` 2.6.0, which is installed separately and was not bumped.

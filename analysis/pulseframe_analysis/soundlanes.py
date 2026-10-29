@@ -39,6 +39,19 @@ def _squash(peaks: list[float], n: int = BUCKETS) -> list[float]:
     return out
 
 
+def spoken_lanes(d: str) -> dict:
+    """The spoken lines for the timeline: {speakers: [{name, muted}], lines: [{id, speaker, text, start, end, state, onscreen}]}. Free, reads the project only."""
+    try:
+        from . import spoken
+        r = spoken.read(d)
+    except Exception:                       # noqa: BLE001  (a project with a damaged file still shows its other lanes)
+        return {"speakers": [], "lines": []}
+    names = sorted({ln["character"] for ln in r["lines"]})
+    return {"speakers": [{"name": n, "muted": n in r["muted"]} for n in names],
+            "lines": [{"id": ln["id"], "speaker": ln["character"], "text": ln["text"][:120], "start": float(ln.get("start") or 0), "end": ln.get("end"),
+                       "state": ln["state"], "onscreen": bool(ln.get("onscreen"))} for ln in r["lines"]]}
+
+
 def lanes(d: str) -> dict:
     from . import fit
     sm = _read(os.path.join(d, "songmap.json"), {}) or {}
@@ -72,7 +85,7 @@ def lanes(d: str) -> dict:
             "downbeats": [round(float(b), 3) for b in (sm.get("downbeats") or [])][:1000],
             "sections": [{"start": s["start"], "end": s["end"], "label": s.get("group") or s.get("label"), "energy": s.get("energy")} for s in sm.get("sections") or [] if "start" in s and "end" in s],
             "words": [{"start": ln["start"], "end": ln["end"], "text": str(ln.get("text", ""))[:80]} for ln in sm.get("lyrics") or [] if ln.get("start") is not None and ln.get("end") is not None][:1000],
-            "shots": shots, "layers": layers,
+            "shots": shots, "layers": layers, "spoken": spoken_lanes(d),
             "own_sound_shots": sum(1 for s in shots if s["own_sound"])}
 
 

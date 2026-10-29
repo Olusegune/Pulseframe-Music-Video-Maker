@@ -85,13 +85,22 @@ def lines(d: str) -> list[dict]:
     sm = _read(os.path.join(d, "songmap.json"), {}) or {}
     cfg = load(d)
     raw = [x for x in sm.get("lyrics") or [] if x.get("text") and x.get("start") is not None]
+    try:                                       # the lines people speak in the video (spoken.py) are captions too, under their speaker's name
+        from . import spoken, voices
+        muted = set(spoken.load(d)["muted"])
+        for ln in spoken.read(d)["lines"]:
+            if ln["character"] not in muted:
+                s = float(ln.get("start") or 0)
+                raw.append({"text": ln["text"], "start": s, "end": ln.get("end") or s + voices.native_seconds(ln["text"]), "performer": ln["character"], "_key": f"sp-{ln['id']}"})
+    except Exception:                          # noqa: BLE001  (a damaged spoken file never takes the lyric captions with it)
+        pass
     raw.sort(key=lambda x: float(x["start"]))
     seen: dict[str, int] = {}
     out = []
     for x in raw[:MAX_LINES]:
         h = _sha1(_norm(x["text"]).encode()).hexdigest()[:8]
         seen[h] = seen.get(h, 0) + 1
-        key = f"{h}-{seen[h]}"
+        key = x.get("_key") or f"{h}-{seen[h]}"
         e = cfg["edits"].get(key) or {}
         text = " ".join(str(e.get("text") if e.get("text") is not None else x["text"]).split())[:300]
         start = float(e["start"]) if e.get("start") is not None else float(x["start"])
