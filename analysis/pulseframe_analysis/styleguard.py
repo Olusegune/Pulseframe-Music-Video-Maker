@@ -92,6 +92,18 @@ def sanitize(text: str, project: dict, look_id: str | None) -> str:
 STYLE_NOTE = re.compile(r"\b(look|style|styled|render(?:ed|ing)?|texture|material|plasticine|clay|painterly|painted|smooth|cgi|photo\w*|realistic|semi-realistic|stylis\w+|stylez?\w*)\b", re.I)
 
 
+ASKS_FOR_REAL = re.compile(r"live[- ]action|real actors?|photo-?realis\w*|photograph(?:ic|y)\b|natural skin texture|film(?:ic)? grain|cinematic footage", re.I)
+
+
+def drop_realist_notes(project: dict, look_id: str | None, fix_notes) -> list:
+    """The corrections to send, minus any that ask for the opposite of a stylised look. A check that judged a picture against the wrong look (the film's, not the shot's) wrote notes such as
+    'render this as cinematic live-action footage with real actors'; sent to a low-poly shot they undo the look. Only stylised looks that are locked are filtered; every other note is kept."""
+    notes = list(fix_notes or [])
+    if not on(project, look_id):
+        return notes
+    return [n for n in notes if not ASKS_FOR_REAL.search(str(n))]
+
+
 def flagged_for_look(fix_notes) -> bool:
     """True when a review's correction is about the look (the rendering style), as opposed to a face, a hand or the framing. Pure."""
     return any(STYLE_NOTE.search(str(n)) for n in (fix_notes or []))

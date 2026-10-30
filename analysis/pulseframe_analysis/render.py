@@ -1104,6 +1104,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
                            "Do not restart the action; carry it forward to its conclusion."))
     if ANAT.hands_guard(shot, any(r.get("kind") == "prop" for r in image_refs)):
         blocks.append((9, ANAT.HANDS_NOTE))
+    fix_notes = SG.drop_realist_notes(project, look["id"], fix_notes)     # a correction written for another look (an older check asked for live-action on a shot now played in low-poly) must not undo the look
     if fix_notes:
         blocks.append((10, "Corrections from review: " + " ".join(n.rstrip(".") + "." for n in fix_notes)))
         retry = SG.retry_line(project, look, fix_notes)          # the review said the look drifted: say so plainly (styleguard.py)

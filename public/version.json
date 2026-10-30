@@ -1,8 +1,9 @@
 {
-  "version": "1.53.13",
-  "date": "29 Oct 2026",
+  "version": "1.54.0",
+  "date": "30 Oct 2026",
   "notes": [
-    "Spoken lines: characters who talk, and a narrator, in your music video",
-    "Separate sound tracks (music, singer, dialogue) for Premiere, Resolve and After Effects"
+    "Performance Director: an emotion map read from your lyrics, what each character feels inside and shows outside, and acting beats timed on the song (under More on the left rail)",
+    "A shot's own look now really applies: the keyframe check no longer fails it, and the look picker is in the Keyframe tab",
+    "Seedream 5.0 Pro on Kie.ai and fal.ai, with Auto picking the cheaper route, and a calmer Shot tab"
   ]
 }
