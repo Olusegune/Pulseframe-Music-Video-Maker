@@ -5,6 +5,8 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(() => Promise.resolve(nul
 
 import { PD_TABS, PRESET_HINTS, PerformanceDirectorSheet, clock, isContradiction, momentLine, priceLine, sourceLabel, stateLine, stripGeometry, toLines, wordsOf } from "../PerformanceDirector";
 import { railLayout, TOOL_ORDER } from "../railTools";
+import { keyframeLookChanged, keyframeMadeIn } from "../styleStale";
+import { clampText, performerNames, performerNotes } from "../ShotSummary";
 
 describe("how the Performance Director writes things down", () => {
   it("writes a time in the song as m:ss", () => {
@@ -156,5 +158,53 @@ describe("what the screen tells you when something cannot be done yet", () => {
     const ids = ["more_restrained", "more_vulnerable", "more_tension", "less_exaggerated", "longer_hesitation", "reduce_body_movement", "stronger_eye_contact", "less_dancing", "more_intimate_framing", "more_expressive"];
     for (const id of ids) expect(PRESET_HINTS[id]?.length, id).toBeGreaterThan(10);
     expect(Object.keys(PRESET_HINTS).sort()).toEqual([...ids].sort());
+  });
+});
+
+describe("a shot's look and its keyframe", () => {
+  const jobs = [{ kind: "image", state: "ready", output: "media/a.png", look: "live-action" }, { kind: "image", state: "ready", output: "media/b.png", look: "low-poly" },
+    { kind: "video", state: "ready", output: "v.mp4", look: "claymation" }, { kind: "image", state: "failed", output: "media/c.png", look: "anime" }];
+  it("finds the look the approved keyframe was made in", () => {
+    expect(keyframeMadeIn(jobs, "project:media/a.png")).toBe("live-action");
+    expect(keyframeMadeIn(jobs, "project:media/b.png")).toBe("low-poly");
+  });
+  it("says nothing when it cannot know", () => {
+    expect(keyframeMadeIn(jobs, null)).toBeNull();
+    expect(keyframeMadeIn(jobs, "project:media/mine.png")).toBeNull();               // the person's own picture
+    expect(keyframeMadeIn(jobs, "project:media/c.png")).toBeNull();                  // not a finished job
+    expect(keyframeMadeIn([{ kind: "image", state: "ready", output: "media/a.png" }], "project:media/a.png")).toBeNull();      // made before looks were recorded
+  });
+  it("asks for a new keyframe only when the look really differs", () => {
+    expect(keyframeLookChanged("live-action", "low-poly")).toBe(true);
+    expect(keyframeLookChanged("low-poly", "low-poly")).toBe(false);
+    expect(keyframeLookChanged(null, "low-poly")).toBe(false);
+  });
+});
+
+describe("the Shot tab's summary", () => {
+  const two = ["Sege (Black Nigerian, 30s, wearing a faded velvet blazer, eyes showing emotional weariness)", "Amara (Black Nigerian, 30s, wearing a silk blouse with intricate patterns)"];
+  it("shows names, not their whole descriptions", () => {
+    expect(performerNames(two)).toEqual(["Sege", "Amara"]);
+    expect(performerNames(["Tunde", "  ", "Dr Adeyemi (the doctor)"])).toEqual(["Tunde", "Dr Adeyemi"]);
+    expect(performerNames([])).toEqual([]);
+  });
+  it("keeps the descriptions for the fold that opens them", () => {
+    expect(performerNotes(two)[0]).toEqual({ name: "Sege", note: "Black Nigerian, 30s, wearing a faded velvet blazer, eyes showing emotional weariness" });
+    expect(performerNotes(["Tunde"])).toEqual([{ name: "Tunde", note: "" }]);
+  });
+  it("cuts a long text at the end of a sentence, and says when it did", () => {
+    const text = "Amara and Sege laugh together over dinner. She leans against him. He smiles. For a moment, he seems completely at ease. Then she wraps her arms around him. His eyes drift toward the hallway.";
+    const c = clampText(text, 100);
+    expect(c.cut).toBe(true);
+    expect(c.short.endsWith(".")).toBe(true);
+    expect(c.short.length).toBeLessThanOrEqual(100);
+    expect(text.startsWith(c.short)).toBe(true);
+  });
+  it("leaves a short text alone and cuts a long one with no full stop at a word", () => {
+    expect(clampText("A short line.", 100)).toEqual({ short: "A short line.", cut: false });
+    const w = clampText("word ".repeat(80), 50);
+    expect(w.cut).toBe(true);
+    expect(w.short.endsWith("…")).toBe(true);
+    expect(w.short.length).toBeLessThanOrEqual(52);
   });
 });

@@ -217,3 +217,13 @@ def test_a_control_cannot_be_aimed_at_something_that_is_not_in_the_project(d, sc
     with pytest.raises(SystemExit, match=f"That {word} is not in this project"):
         C.apply_preset(d, "more_restrained", scope, key)
     assert PD.load(d)["overrides"][scope] == {} and "dance_shots" not in project(d) and "performance" not in project(d)
+
+
+def test_a_restrained_performance_shows_its_peaks_in_the_body_not_the_face(d):
+    PD.beats_add(d, WATCHES_THE_DOOR)
+    C.apply_preset(d, "more_restrained", "shots", "S01-01")                                       # intensity -2, understated
+    text = PD.shot_text(d, S0)
+    assert "a peak shows in the body (a tightened grip, a held breath), not the face" in text
+    C.reset(d, "shots", "S01-01")
+    C.apply_preset(d, "less_exaggerated", "shots", "S01-01")                                      # understated only, intensity -1
+    assert "small, understated expressions" in PD.shot_text(d, S0) and "a peak shows in the body" not in PD.shot_text(d, S0)

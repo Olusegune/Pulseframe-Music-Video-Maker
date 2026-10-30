@@ -22,6 +22,7 @@ import { NewModelsSheet } from "../NewModels";
 import { IntegritySheet } from "../Integrity";
 import { DirectionSheet } from "../Direction";
 import { PerformanceDirectorSheet } from "../PerformanceDirector";
+import { ShotSummary } from "../ShotSummary";
 import { StyleBibleSheet } from "../StyleBible";
 import { InstrumentsSheet } from "../Instruments";
 import { AdvisorSheet } from "../Advisor";
@@ -384,6 +385,9 @@ const scenes: Record<string, () => ReactNode> = {
   stylebible: () => <StyleBibleSheet dir={DIR} onClose={noop} />,
   direction: () => <DirectionSheet dir={DIR} onClose={noop} />,
   performancedirector: () => <PerformanceDirectorSheet dir={DIR} onClose={noop} />,
+  shotsummary: () => card(<ShotSummary ownLook="Low-poly 3D" onLook={noop} shot={{ id: "S05-01", start: 92.93, end: 98.92, section: "Bridge", performers: ["Sege (Black Nigerian, 30s, wearing a faded velvet blazer, eyes showing emotional weariness)", "Amara (Black Nigerian, 30s, wearing a silk blouse with intricate patterns, warm and comforting presence)"],
+    emotion: "Tender but with hidden anxiety", performance_intensity: 4, purpose: "Establish the memory's warmth vs. the looming threat",
+    beats: ["Location: Int. Modern Apartment — Another Evening. A happier memory. Amara and Sege laugh together over dinner. She leans against him. He smiles. For a moment, he seems completely at ease. Then she wraps her arms around him. His eyes drift toward the hallway. His smile fades. SUBJECTIVE VISUAL The hallway stretches unnaturally. The lights become colder. An EXIT sign flickers at the far end."] } as never} />, 380),
   integrity: () => <IntegritySheet dir={DIR} onClose={noop} />,
   newmodels: () => <NewModelsSheet dir={DIR} onClose={noop} />,
   voices: () => <VoicesSheet dir={DIR} onClose={noop} onChanged={noop} />,

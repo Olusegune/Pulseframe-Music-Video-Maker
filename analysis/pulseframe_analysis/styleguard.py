@@ -50,10 +50,23 @@ def strength(project: dict) -> str:
     return s if s in STRENGTHS else "standard"
 
 
+def base_id(project: dict) -> str:
+    """The look the whole film is made in (a free-text look counts as 'custom')."""
+    look = (project or {}).get("look")
+    return (look.get("style") or "auto") if isinstance(look, dict) else "custom"
+
+
+def is_own(project: dict, look_id: str | None) -> bool:
+    """True when this picture is played in another look than the film's (a shot or a scene the filmmaker gave its own look). The film's reference pictures were made in the film's look, so for
+    a picture in its own look they pull the wrong way and the look has to be held firmly."""
+    return bool(look_id) and look_id != base_id(project)
+
+
 def on(project: dict, look_id: str | None) -> bool:
     look = (project or {}).get("look")
     off = isinstance(look, dict) and look.get("guard") is False
-    return family(look_id) == "stylised" and not off and strength(project) != "subtle"
+    # a look the filmmaker chose for one shot or scene is held even when the film's own lock is subtle: choosing it is the instruction
+    return family(look_id) == "stylised" and not off and (strength(project) != "subtle" or is_own(project, look_id))
 
 
 def _tidy(text: str) -> str:
@@ -102,12 +115,16 @@ def lock(project: dict, look: dict, short: bool = False) -> str | None:
     detail = full.split(":", 1)[1].strip().rstrip(".") if ":" in full else ""
     avoid = str(look.get("avoid") or "").strip().rstrip(".")
     base = f"Style lock: {lead}. This is not a photograph and not live-action footage."
+    own = is_own(project, look.get("id"))
     if short:                                   # a prompt with no room left: the look's name, what it is not and its never-list
-        return base + (f" Never: {avoid}." if avoid else "")
+        return base + (" The reference pictures give identity only, never the rendering." if own else "") + (f" Never: {avoid}." if avoid else "")
     if detail:
         base += f" It must look like this: {detail}."
     if avoid:
         base += f" Never: {avoid}."
+    if own:
+        base += (" The reference pictures decide only who is shown, never how it is drawn: redraw the people from them (face, hair, skin tone and clothes) in this look, "
+                 "with its own materials and rendering, and do not copy the reference pictures' photographic or live-action rendering.")
     if strength(project) == "strict":
         base += (f" Do not default to a clean, smooth, generic digital render: every surface, face and prop must visibly show the {lead.lower()} look, "
                  "whatever the reference pictures look like.")

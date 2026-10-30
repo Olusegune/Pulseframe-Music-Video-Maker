@@ -348,7 +348,8 @@ def clauses(knobs: dict, mode: str) -> list[str]:
     elif knobs.get("eye_contact") == "avoid":
         out.append("avoid direct eye contact")
     if knobs.get("exaggeration", 0) < 0:
-        out.append("small, understated expressions")
+        # from the restrained block of the filmmaker's own prompt library: a quiet performance shows its peaks in the body, not the face
+        out.append("small, understated expressions; a peak shows in the body (a tightened grip, a held breath), not the face" if knobs.get("intensity", 0) <= -2 else "small, understated expressions")
     elif knobs.get("exaggeration", 0) > 0:
         out.append("clearly readable expressions")
     if knobs.get("vulnerability", 0) > 0:

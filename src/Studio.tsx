@@ -12,8 +12,9 @@ import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, Ren
 import { AUTO_MODEL, type Job, type KeyStatus, type Overlay, type ShotHistory } from "./api";
 import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
-import { effectiveLook, styleChangedSince } from "./styleStale";
-import { ShotLook } from "./ShotLook";
+import { effectiveLook, keyframeLookChanged, keyframeMadeIn, styleChangedSince } from "./styleStale";
+import { KeyframeLook } from "./ShotLook";
+import { ShotSummary } from "./ShotSummary";
 import { LookPicker, lookName, normalizeLook, useStyles } from "./Looks";
 import { RefGenSheet } from "./RefGen";
 import { needsAttention, ReviewSheet } from "./Review";
@@ -708,6 +709,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                      const kfRef = keyframes[planName]?.[s.id] ?? null;
                      return {
                        styleChanged: styleChangedSince(pj, effectiveLook(ownLooks, s.id, s.scene, look.style)),
+                       ownLook: ownLooks?.shots?.[s.id] ? ownLooks.styles.find((x) => x.id === ownLooks.shots[s.id])?.name : undefined,
+                       keyframeStyleChanged: keyframeLookChanged(keyframeMadeIn(pj, kfRef), effectiveLook(ownLooks, s.id, s.scene, look.style)),
                        badges: {
                          keyframe: pj.some((j) => j.kind === "image" && ACTIVE_STATES.includes(j.state)) ? "busy" : kfRef ? "ok" : "",
                          frames: boardShot.get(s.id)?.end_mode && boardShot.get(s.id)?.end_mode !== "none" ? "ok" : "",
@@ -716,15 +719,18 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                        },
                        shot: <>
                          {board && <ShotRefs dir={project.dir} shot={boardShot.get(s.id)} library={board.library} thumbs={thumbs} want={want} onChanged={reloadBoard} />}
-                         <ShotLook dir={project.dir} shotId={s.id} own={ownLooks} filmLook={look.style} sceneLook={effectiveLook(ownLooks ? { scenes: ownLooks.scenes } : null, s.id, s.scene, look.style)} onChanged={setOwnLooks} />
                          <ShotCamera dir={project.dir} shotId={s.id} sceneShotIds={shots.filter((x) => x.scene === s.scene).map((x) => x.id)} onChanged={mediaChanged} />
-                         <ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} />
-                         <ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} />
+                         <Fold id="shot-acting" title="Acting" hint="how it is played, beats, dance"><ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} /></Fold>
+                         <Fold id="shot-continuity" title="Continuity" hint="where this shot starts from"><ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} /></Fold>
                        </>,
-                       keyframe: (go) => <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(frame.aspect_ratio)} frame={frame.aspect_ratio} quality={frame.quality}
+                       keyframe: (go) => <>
+                         <KeyframeLook dir={project.dir} shotId={s.id} own={ownLooks} filmLook={look.style} sceneLook={effectiveLook(ownLooks ? { scenes: ownLooks.scenes } : null, s.id, s.scene, look.style)}
+                                       now={effectiveLook(ownLooks, s.id, s.scene, look.style)} madeIn={keyframeMadeIn(pj, kfRef)} onChanged={setOwnLooks} />
+                         <KeyframePanel dir={project.dir} shot={s} plan={planName} aspect={aspectCss(frame.aspect_ratio)} frame={frame.aspect_ratio} quality={frame.quality}
                                       jobs={jobs.filter((j) => j.plan === planName)} keys={keys} director={director} approved={kfRef} onJobs={mergeJobs} onSettings={onSettings}
                                       onNext={() => go("video")}
-                                      onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />,
+                                      onApproved={(ref) => { setKeyframes((k) => ({ ...k, [planName]: { ...(k[planName] ?? {}), [s.id]: ref ?? "" } })); reloadBoard(); }} />
+                       </>,
                        frames: (go) => <ComposeTab dir={project.dir} shot={s.id} keys={keys} onOpenKeyframe={() => go("keyframe")}
                                       refsPanel={board ? <ShotRefs dir={project.dir} shot={boardShot.get(s.id)} library={board.library} thumbs={thumbs} want={want} onChanged={reloadBoard} /> : null}
                                       onChanged={() => { reloadBoard(); api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {}); }}
@@ -1092,6 +1098,8 @@ export type ShotTabs = {
   badges: { keyframe: Badge; frames: Badge; video: Badge; media: Badge };
   shot: React.ReactNode; media: React.ReactNode;
   styleChanged?: boolean;       // a take of this shot was made in another look than the video's current one
+  ownLook?: string;             // the name of the look this one shot has been given, if any
+  keyframeStyleChanged?: boolean;   // the approved keyframe was made in another look than the shot has now
   keyframe: (go: (t: Tab) => void) => React.ReactNode; frames: (go: (t: Tab) => void) => React.ReactNode; video: (go: (t: Tab) => void) => React.ReactNode;
 };
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
@@ -1135,24 +1143,15 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
           <div className="insp-section" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <StateChip shot={s} />
           </div>
-          {tabs.styleChanged && <div className="flag"><I.Alert size={14} /><span>The video's look changed after this shot was made. Nothing is re-rendered for you: <button className="link" onClick={() => setTab("video")}>make a new take</button> (the price is shown first) or leave it.</span></div>}
+          {tabs.keyframeStyleChanged && <div className="flag"><I.Alert size={14} /><span>This shot's look changed after its keyframe was made. <button className="link" onClick={() => setTab("keyframe")}>Make a new keyframe</button> so the look applies (the price is shown first).</span></div>}
+          {tabs.styleChanged && !tabs.keyframeStyleChanged && <div className="flag"><I.Alert size={14} /><span>The video's look changed after this shot was made. Nothing is re-rendered for you: <button className="link" onClick={() => setTab("video")}>make a new take</button> (the price is shown first) or leave it.</span></div>}
           {s.flags?.map((f) => <div key={f} className="flag"><I.Alert size={14} /> {f}</div>)}
-          <div className="insp-section"><div className="kv">
-            {row("Time", `${fmtTime(s.start)} → ${fmtTime(s.end)}`)}
-            {row("Duration", `${(s.end - s.start).toFixed(2)} s`)}
-            {row("Section", s.section)}
-            {row("Performers", s.performers.join(", ") || "—")}
-            {row("Emotion", s.emotion)}
-            {s.performance_intensity != null && <><span className="k">Intensity</span><span className="v"><Meter v={s.performance_intensity} /></span></>}
-          </div></div>
-          {s.purpose && <div className="insp-section"><h4>Purpose</h4><p className="prose">{s.purpose}</p></div>}
-          <div className="insp-section"><h4>{s.beats.length > 1 ? `Story beats (${s.beats.length})` : "Action"}</h4>
-            {s.beats.length > 1 ? <ol className="beats">{s.beats.map((b, i) => <li key={i}>{b}</li>)}</ol> : <p className="prose">{s.beats[0]}</p>}</div>
+          <ShotSummary shot={s} ownLook={tabs.ownLook} onLook={() => setTab("keyframe")} />
           {s.lyrics?.length ? <div className="insp-section"><h4>Lyrics under this shot</h4>{s.lyrics.map((l, i) => <p key={i} className="lyric-q">{l}</p>)}</div> : null}
           {tabs.shot}
           <ShotChoreo dir={project.dir} shotId={s.id} />
-          {(s.performance || s.expression || s.movement) && <div className="insp-section"><h4>Performance</h4><div className="kv">
-            {row("Acting", s.performance)}{row("Expression", s.expression)}{row("Movement", s.movement)}</div></div>}
+          {(s.performance || s.expression || s.movement) && <Fold id="shot-acting-notes" title="What the Director wrote for the acting" hint="acting, expression, movement"><div className="kv">
+            {row("Acting", s.performance)}{row("Expression", s.expression)}{row("Movement", s.movement)}</div></Fold>}
           {director && <Fold id="shot-director" title="Director's notes and source" hint="set, wardrobe, prompt, scene notes">
             {(s.environment || s.wardrobe || s.continuity) && <div className="insp-section"><h4>Set & continuity</h4><div className="kv">
               {row("Set", s.environment)}{row("Wardrobe", s.wardrobe)}{row("Continuity", s.continuity)}{row("Sync", s.sync_event)}</div></div>}

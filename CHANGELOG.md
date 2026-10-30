@@ -7,6 +7,9 @@
 - **Rehearsal.** The song, your approved pictures, the acting direction and the words on one clock, free and sending nothing, with the cheapest real-draft prices beside it.
 - **Which video model suits a shot.** Fits and gaps from each model's own request schema; acting quality, face and identity, body motion, interaction and drawn looks are listed as unknown, never assumed from a prompt.
 - **Acting findings in the Supervisor**, each marked technical or artistic with a reason and a fix; faces are not compared and the review says so.
+- **A shot's own look now really applies.** A shot or scene given its own look is held firmly even when the film's lock is subtle, and the keyframe prompt says the reference pictures decide only who is shown, never how it is drawn (they were made in the film's look and pulled the picture back to it). The look picker is now in the **Keyframe** tab, where the picture is made, and a note says when the keyframe on screen was made in another look and a new one is needed (before, only video takes were checked). Nothing is re-rendered for you.
+- **A calmer Shot tab.** The top is now one time line, the people as name chips, a short *what happens* with *Show more*, one feeling line and the purpose; who they are in detail, acting, continuity and the Director's wording are folded away.
+- **More restrained** now asks for the peaks to show in the body (a tightened grip, a held breath) rather than the face.
 - **Seedream 5.0 Pro** on fal.ai and Kie.ai (pictures only), with listed prices, a cost-aware **Auto** that never moves you to a dearer route without asking, and **ByteDance Direct** shown as unavailable with the reason (its pages could not be verified). Both routes read "from the provider's documentation, not yet proven" until a real picture has been made; no real render has been made yet.
 
 ## 1.53.13 (2026-10-29)
