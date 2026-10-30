@@ -21,6 +21,7 @@ import { VoicesSheet } from "../Voices";
 import { NewModelsSheet } from "../NewModels";
 import { IntegritySheet } from "../Integrity";
 import { DirectionSheet } from "../Direction";
+import { PerformanceDirectorSheet } from "../PerformanceDirector";
 import { StyleBibleSheet } from "../StyleBible";
 import { InstrumentsSheet } from "../Instruments";
 import { AdvisorSheet } from "../Advisor";
@@ -299,6 +300,61 @@ mockIPC((cmd, a) => {
       if (x.action === "state") return { shot: "S01-01", shot_seconds: 6, video: null, video_seconds: null, image: "s1.png", image_is_start: true, orientation: "video", quality: "std", background: "video", note: "", notes: [], ready: false, missing: ["a motion video"], prompt: { mode: "auto", text: "", only: false } };
       return null;
     }
+    case "performance_director": {
+      // Exit Plan as the Performance Director would hold it: a draft emotion map, one profile, a few beats. Kept while the page is open so editing and saving can be tried.
+      type Row = Record<string, unknown>;
+      const w = window as unknown as { __pd?: { emotion_map: Row[]; profiles: Record<string, unknown>; beats: Row[] } };
+      const d = (w.__pd ??= {
+        emotion_map: [
+          { id: "e1", start: 0, end: 30, section: "Verse 1", lines: [0, 1], felt: "dread of being left", shown: "easy composure", meaning: "He is ready to run before anything goes wrong.", intensity: 6, tension: 7, turning_point: false, note: "", source: "ai" },
+          { id: "e2", start: 30, end: 50, section: "Chorus 1", lines: [2, 3], felt: "a loop of escape plans", shown: "stillness", meaning: "The plan repeats in his head.", intensity: 8, tension: 9, turning_point: false, note: "", source: "you" },
+          { id: "e3", start: 80, end: 100, section: "Bridge", lines: [4], felt: "dawning trust", shown: "a small exhale", meaning: "This partner is not the people who hurt him.", intensity: 5, tension: 3, turning_point: true, note: "A guess from the words alone: it cannot tell irony or subtext. Edit it, or use the AI read.", source: "keywords" }],
+        profiles: { Sege: { inner: "terrified the relationship will collapse", outer: "easy confidence", motivation: "To stay", history: "", movement: "Contained", voice: "", style: "", fears: ["being left"], vulnerabilities: [], triggers: ["a closing door"], defenses: ["humour"], mannerisms: ["glances at the exit"], changes: [{ section: "Bridge", shift: "lets his shoulders drop" }], source: "you" } },
+        beats: [
+          { id: "b1", t: 4, duration: 5, cue: "lyric", anchor: "on", lyric: 0, character: "Sege", intention: "stay present while braced to leave", action: "glances toward the door, then back at Amara", face: "", eyes: "returns to the door twice", posture: "shoulders tighten, hands still", gesture: "", intensity: 3, camera: "medium close-up, door soft behind", continuity: "", hold: false, source: "ai" },
+          { id: "b2", t: 88, duration: 4, cue: "lyric", anchor: "after", lyric: 4, character: "Sege", intention: "let the present be different", action: "lets out a slow breath", face: "", eyes: "stays on Amara", posture: "shoulders drop a little", gesture: "", intensity: 2, camera: "close-up", continuity: "", hold: true, source: "ai" }],
+      });
+      const lines = [{ index: 0, text: "My mind dey pack bag", section: "Verse 1", start: 4, end: 7 }, { index: 1, text: "Before trouble land", section: "Verse 1", start: 7, end: 10 },
+        { index: 2, text: "Exit plan", section: "Chorus 1", start: 32, end: 34 }, { index: 3, text: "Inside my head again", section: "Chorus 1", start: 34, end: 37 }, { index: 4, text: "This woman no be my past", section: "Bridge", start: 84, end: 88 }];
+      const presets = { more_restrained: "More restrained", more_vulnerable: "More vulnerable", more_tension: "More tension", less_exaggerated: "Less exaggerated", longer_hesitation: "Longer hesitation", reduce_body_movement: "Reduce body movement", stronger_eye_contact: "Stronger eye contact", less_dancing: "Less dancing", more_intimate_framing: "More intimate framing", more_expressive: "More emotionally expressive" };
+      const modes = { sing_camera: "Sings to the camera", sing_world: "Sings inside the story", acting: "Acting", instrumental: "Instrumental storytelling", dance: "Choreographed dance", movement: "Expressive movement", dialogue: "Spoken dialogue", still: "Stillness" };
+      const price = { calls: 1, usd: 0.031, local: false, note: "A rough estimate from the size of the request; your provider's own price applies." };
+      const text1 = "Inner and outer: Sege feels terrified the relationship will collapse but shows easy confidence. Performance beats, in order: 1 to 6 s: Sege glances toward the door, then back at Amara; eyes: returns to the door twice; posture: shoulders tighten, hands still (small). Sings inside the scene and does not look at the camera. Keep movement natural and grounded.";
+      const shots = [
+        { shot: "S01-01", scene: 1, start: 3, end: 11, performers: ["Sege", "Amara"], mode: { mode: "sing_world", label: "Sings inside the story", source: "auto", why: "Someone on screen sings this line. Choose 'sings to the camera' if they should look into the lens." }, settings: {}, beats: 1, text: text1, state: [{ name: "Sege", felt: "terrified the relationship will collapse", shown: "easy confidence", size: 3, turning_point: false }] },
+        { shot: "S02-01", scene: 2, start: 31, end: 38, performers: ["Sege"], mode: { mode: "still", label: "Stillness", source: "you", why: "You chose this." }, settings: { intensity: -2, movement: "reduce" }, beats: 0, text: null, state: [] },
+        { shot: "S03-01", scene: 3, start: 83, end: 92, performers: ["Sege", "Amara"], mode: { mode: "acting", label: "Acting", source: "auto", why: "The vocal here is a voice-over or a memory, so nobody on screen sings it." }, settings: {}, beats: 1, text: null, state: [] }];
+      switch (x.action) {
+        case "emotion_estimate": case "profile_estimate": case "beats_estimate": return price;
+        case "emotion_write": case "profile_write": case "beats_write": return { written: 3, kept_yours: 0, model: "mock", dropped_dance: [] };
+        case "emotion_guess": return { emotion_map: d.emotion_map, guessed: 1, kept_yours: 0 };
+        case "emotion_set": d.emotion_map = ((x.data as { segments?: Row[] })?.segments ?? []); return { emotion_map: d.emotion_map };
+        case "beats_set": d.beats = ((x.data as { beats?: Row[] })?.beats ?? []); return { beats: d.beats };
+        case "profile_set": { const y = x.data as { character: string; profile: unknown }; d.profiles[y.character] = y.profile; return { profiles: d.profiles }; }
+        case "profile_clear": delete d.profiles[(x.data as { character: string }).character]; return { profiles: d.profiles };
+        case "overview": return { shots, modes, presets, overrides: { project: {} } };
+        case "preset": case "reset": case "mode_set": return { ok: true };
+        case "rehearsal": return { start: 0, end: 120, duration: 120, song: null, sections: [{ name: "Verse 1", start: 0, end: 30 }, { name: "Chorus 1", start: 30, end: 50 }, { name: "Bridge", start: 80, end: 100 }],
+          cards: [{ shot: "S01-01", scene: 1, start: 3, end: 11, image: null, people: ["Sege", "Amara"], caption: text1, directed: true, mode: "Sings inside the story", beats: [{ t: 1, text: "Sege glances toward the door, then back at Amara" }] },
+            { shot: "S02-01", scene: 2, start: 31, end: 38, image: null, people: ["Sege"], caption: "Sege alone in the room.", directed: false, mode: "Stillness", beats: [] }],
+          lyrics: lines, markers: [{ t: 4, duration: 5, character: "Sege", action: "glances toward the door", hold: false }, { t: 88, duration: 4, character: "Sege", action: "slow breath", hold: true }], missing_pictures: ["S01-01", "S02-01"], cost_usd: 0,
+          honest: "A rehearsal shows timing and acting intent with stills and the song. It cannot show motion, lip-sync or how a video model will act: only a real take can." };
+        case "drafts": return { shots: ["S01-01", "S02-01"], options: [{ label: "Hailuo 02 Fast", provider: "kie", model: "hailuo/02-image-to-video-standard", per_shot_usd: 0.15, total_usd: 0.3, proven: true, note: "" }, { label: "Vidu Q3 Turbo", provider: "fal", model: "fal-ai/vidu/q3/image-to-video/turbo", per_shot_usd: 0.2, total_usd: 0.4, proven: false, note: "Not yet proven with a real render here." }], unpriced: [], how: "Pick Cheapest in the cost setting, then render these shots from the Video step: the price and your budget are shown and confirmed there. Nothing is sent from here." };
+        case "video_fit": return { shot: "S01-01", needs: { mode: "Sings inside the story", people: 2, seconds: 8, start_picture: true, mouth: true },
+          models: [{ label: "Seedance 2", provider: "kie", model: "bytedance/seedance-2", price_usd: 0.82, proven: true, readable: true, note: "", fits: ["starts from your approved picture", "takes 9 reference pictures for the 2 people", "can make sound itself (lip-sync is still better checked on a real take)"], gaps: [] },
+            { label: "Hailuo 02 Fast", provider: "kie", model: "hailuo/02-image-to-video-standard", price_usd: 0.15, proven: true, readable: true, note: "", fits: ["starts from your approved picture", "starts from your picture, which already shows them together (it takes no separate reference pictures)"], gaps: ["its longest clip is 6 s; the shot is 8 s"] }],
+          unknown: ["how well it controls the face and eyes", "how well it keeps each person looking like themselves", "how well it moves a body", "how well it handles two people interacting", "whether it keeps a drawn or clay look"],
+          honest: "Fits and gaps come from each model's own request schema. How well a model acts (the face, the body, two people together, a drawn look) is not stated by any schema and is not measured here: judge it from a rehearsal and a low-cost draft." };
+        default: return { ...d, cast: ["Sege", "Amara"], lines, duration: 120, mode_labels: modes, presets };
+      }
+    }
+    case "providers":
+      if (x.action === "seedream") return { model: "Seedream 5.0 Pro", kind: "image", video: false, auto: { available: true, recommended: true },
+        routes: [{ provider: "kie", name: "Kie.ai", available: true, listed_usd: 0.035, models: { text: "seedream/5-pro-text-to-image", edit: "seedream/5-pro-image-to-image" }, source: "docs", verified: false, why_not: null },
+          { provider: "fal", name: "fal.ai", available: false, listed_usd: 0.0675, models: { text: "bytedance/seedream/v5/pro/text-to-image", edit: "bytedance/seedream/v5/pro/edit" }, source: "docs", verified: false, why_not: "Add your fal.ai key in Settings." }],
+        direct: { name: "ByteDance Direct", available: false, state: "unverified", reason: "ByteDance direct access could not be verified, so it is not offered. The BytePlus ModelArk (international) pages for Seedream 5.0 Pro could not be read, so its model id, endpoint, region, price and your account's access are unconfirmed.", needs: "" } };
+      if (x.action === "seedream_auto") return { provider: "kie", model: "seedream/5-pro-image-to-image", usd: 0.035, basis: "7 credits", reason: "Kie.ai is the only connected route (about $0.035).", alternatives: [], needs_confirmation: false };
+      return null;
     default: return null;
   }
 });
@@ -327,6 +383,7 @@ const scenes: Record<string, () => ReactNode> = {
   instruments: () => <InstrumentsSheet dir={DIR} onClose={noop} />,
   stylebible: () => <StyleBibleSheet dir={DIR} onClose={noop} />,
   direction: () => <DirectionSheet dir={DIR} onClose={noop} />,
+  performancedirector: () => <PerformanceDirectorSheet dir={DIR} onClose={noop} />,
   integrity: () => <IntegritySheet dir={DIR} onClose={noop} />,
   newmodels: () => <NewModelsSheet dir={DIR} onClose={noop} />,
   voices: () => <VoicesSheet dir={DIR} onClose={noop} onChanged={noop} />,

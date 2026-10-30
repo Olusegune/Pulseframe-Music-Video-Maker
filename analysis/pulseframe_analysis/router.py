@@ -31,6 +31,8 @@ FAMILIES: dict[str, dict] = {
                     "kie": "hailuo/02-image-to-video-standard"},
     "flux-klein": {"label": "FLUX.2 Klein", "kind": "image", "fal": "fal-ai/flux-2/klein/4b/edit"},
     "seedream-flash": {"label": "Seedream 5 Flash", "kind": "image", "fal": "bytedance/seedream/v5/flash/edit"},
+    # Seedream 5.0 Pro: docs-checked on both routes, no real render yet (so not in VERIFIED). ByteDance direct is not offered: see seedream_pro.DIRECT.
+    "seedream-pro": {"label": "Seedream 5.0 Pro", "kind": "image", "fal": "bytedance/seedream/v5/pro/edit", "kie": "seedream/5-pro-image-to-image"},
     "seedream": {"label": "Seedream 4.5", "kind": "image", "fal": "fal-ai/bytedance/seedream/v4.5/edit", "kie": "seedream/4-5-edit"},
     "qwen-edit": {"label": "Qwen Image Edit", "kind": "image", "fal": "fal-ai/qwen-image-edit-2511", "kie": "qwen2/image-edit"},
     "nano-banana": {"label": "Nano Banana", "kind": "image", "fal": "fal-ai/nano-banana/edit", "kie": "google/nano-banana-edit",
@@ -43,7 +45,8 @@ ALIASES = {
     "sunburst": "gpt-image-sunburst", "gpt image sunburst": "gpt-image-sunburst",
     "nano banana": "nano-banana", "nanobanana": "nano-banana", "gemini image": "nano-banana",
     "vidu": "vidu-turbo", "pixverse": "pixverse", "wan turbo": "wan-turbo", "wan 2.2": "wan-turbo", "hailuo fast": "hailuo-fast",
-    "flux": "flux-klein", "klein": "flux-klein", "seedream flash": "seedream-flash", "seedream": "seedream", "qwen": "qwen-edit",
+    "flux": "flux-klein", "klein": "flux-klein", "seedream flash": "seedream-flash", "seedream": "seedream",
+    "seedream pro": "seedream-pro", "seedream 5 pro": "seedream-pro", "seedream 5.0 pro": "seedream-pro", "qwen": "qwen-edit",
 }
 # Real end-to-end renders (not mocks). Update only after a live test.
 VERIFIED = {  # where the real render happened
@@ -167,6 +170,12 @@ def main(argv) -> int:
         data = json.loads(argv[1]) if len(argv) > 1 else {}
         if action == "status":
             res = {"providers": status(), "comfyui": comfy.check()}
+        elif action == "seedream":
+            from . import seedream_pro
+            res = seedream_pro.status()
+        elif action == "seedream_auto":
+            from . import seedream_pro
+            res = seedream_pro.auto_for_app(data)
         elif action == "comfy_config":
             comfy.set_config(data.get("url"), data.get("max_side"), data.get("fps"))
             res = comfy.check()

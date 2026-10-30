@@ -58,6 +58,18 @@ Bugs these layers found when they were added (and which stay fixed): a dialog an
 | **Acceptance** | `test_acceptance` `ACC13` to `ACC16` (REQ-13 to REQ-16) | the shortcut table in the guide matches the list (`shortcuts.test.ts`) |
 | **Security** | `test_security_sound` (hostile ids and layer names, a settings file or history from another project, nothing written outside the project); the shell/engine checks in `test_security` cover the new `shot_sound` command | none |
 
+### The Performance Director and Seedream 5.0 Pro
+
+| Area | Engine (`analysis/tests`) | Screen (`src/__tests__`) |
+|---|---|---|
+| Seedream 5.0 Pro | `test_seedream_pro`: payloads checked against each provider's published limits, listed prices, Auto and the fallback rule, hostile reference addresses, and the existing Kie and fal adapters against **mocked** replies | `modelchoice.test.tsx` (route notes, Auto's pick) |
+| Emotion map, profiles, beats | `test_performance_director`: cleaning of a damaged file, beats before, on and after a line, stillness and silence, the prompt text and its cap, price first, what you wrote kept, the "Exit Plan" scenario (no dancing) | `performancedirector.test.tsx` (helpers, tab list, rail place) |
+| Kind of moment, controls, look rules | `test_performance_craft`: bounded settings, scope order, controls that change beats, the acting profile and the dance choice, modes, stylised looks | |
+| Rehearsal, model fit | `test_rehearsal` (files stay inside the project, nothing queued), `test_video_fit` (schema fits and gaps, unknown stays unknown) | `performancedirector.test.tsx` (the rehearsal clock) |
+| Acting findings | `test_performance_review` (each rule, technical or artistic, the Supervisor items) | |
+
+These use stand-ins for the AI brain, the providers' schemas and prices; they prove PULSEFRAME's code. **No real Seedream, Kie.ai, fal.ai or ByteDance request has been made by any test**, so no route is marked proven. A real smoke test needs the owner's approval and a budget.
+
 ### Timeline, transitions, lip-sync, dance and camera (1.15)
 
 | Kind | Engine (`analysis/tests`) | Screen (`src/__tests__`) |

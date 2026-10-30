@@ -992,6 +992,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((7, perf["extra"]))
     if custom:
         pass                                                    # your words say what happens: the shot's own timed acting, arc and business would compete with them
+    elif "duration" in roles and shot.get("pd_beats"):            # the Performance Director's beats on the song's clock (performance_director.py)
+        blocks.append((9, shot["pd_beats"]))
+    elif "duration" not in roles and shot.get("pd_beats_pose"):
+        blocks.append((8, shot["pd_beats_pose"]))
     elif "duration" in roles and shot.get("acting_beats"):        # the performance as timed moments: the most specific acting direction there is
         blocks.append((9, shot["acting_beats"]))
     elif "duration" not in roles and shot.get("acting_beats_pose"):
@@ -2477,6 +2481,17 @@ def _with_movement(d: str, shot: dict) -> dict:
                 extra[key] = text
     except Exception:
         pass
+    try:   # the Performance Director's song-timed beats and inner/outer state; where a shot has them they replace the shot's older beats, so the model never gets two sets that disagree
+        from . import performance_director as pdir
+        for key, kind in (("pd_beats", "video"), ("pd_beats_pose", "image")):
+            text = pdir.shot_text(d, shot, kind)
+            if text:
+                extra[key] = text
+        if extra.get("pd_beats") or extra.get("pd_beats_pose"):
+            extra.pop("acting_beats", None)
+            extra.pop("acting_beats_pose", None)
+    except Exception:
+        pass
     if sing_setting(d, shot.get("id")) == "silent":      # "No singing or talking" chosen for this shot
         extra["silent_mouths"] = True
     try:   # an instrument the song is playing here that the filmmaker accepted for this shot (instruments.py)
@@ -2932,6 +2947,9 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
         return {"usd": None, "basis": "OpenAI bills per image by size and quality; see your OpenAI usage page."}
     if provider == "google":
         return {"usd": None, "basis": "Google bills per second of video / per image; see your Google AI Studio usage."}
+    from . import seedream_pro
+    if seedream_pro.is_pro(model):       # listed prices, checked against the providers' pages (not live lookups): see seedream_pro
+        return seedream_pro.estimate(provider, model, payload)
     if provider != "fal":
         return {"usd": None, "basis": "Kie bills in credits; the exact amount is shown after each render."}
     price = _fal_price(model)

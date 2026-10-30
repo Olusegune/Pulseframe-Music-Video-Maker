@@ -1235,3 +1235,69 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 | Simple mode | `Ctrl+1` |
 | Director Mode | `Ctrl+2` |
 | Settings | `Ctrl+,` |
+
+## 29. The Performance Director, and Seedream 5.0 Pro
+
+The Performance Director is where you decide what the song *feels* and what each person does about it. It is on the left rail under **More**, in the command palette (**Performance Director**), and works on a project that has a shot plan. Every screen in it is yours to edit: the AI only drafts, it shows the price before it sends anything, and it never replaces what you wrote. Nothing in it moves, shortens or changes your song.
+
+### Emotion map
+
+![The Performance Director: the emotion map, a strip of the song's feeling and one line for each moment](img/performance-director.png)
+
+The song as moments: what is **felt underneath**, what is **shown on the surface** (they can differ: confident outside, afraid inside), what the words mean, how strong the feeling and the tension are, and whether it is a **turning point**. It is read from the lyrics and the story, not from the tempo: a fast, danceable song can be about grief, fear or tenderness.
+
+- **Read the emotions with AI** drafts the map. The price is shown first; a local model is free. Rows you wrote or edited are kept.
+- **Quick free guess** looks for emotion words only. It cannot tell irony or subtext, so every row it makes is marked *word guess, weak*. Use it as a starting point.
+- Each row says where it came from: *yours*, *AI draft* or *word guess, weak*. Edit a row and it becomes yours.
+
+### Characters
+
+For each person: what they feel inside, what they show outside, what they want, their fears, triggers and defences, how they move, their habits of face and body, how they speak, and how they change across the song. Inside and outside may disagree on purpose. A person who feels *terrified the relationship will collapse* but shows *easy confidence* is played both ways, in what the body does. The screen tells you when a character is played both ways.
+
+### Acting beats
+
+Beats sit on the **song**, not on a shot. A beat has a time, a length, who it is for, what they want in that moment, one thing we can see them do, and only the face, eyes, posture or gesture that matter. A beat can come **before**, **on** or **after** the line it belongs to, so a realisation can arrive late. A beat can be a **hold** (stillness is the performance) or a **silence**. Lines with no beat are left alone on purpose: not every word needs an action.
+
+A shot's video prompt gets the beats that fall inside it, timed from the start of the shot, plus who feels what. Where a shot has these, they replace the shot's older acting beats so the model never gets two sets that disagree. A still gets only the opening moment. The text is capped, and when a shot is crowded the least important parts go first.
+
+### Shots and creative controls
+
+Each shot is one **kind of moment**: sings to the camera, sings inside the story, acting, instrumental storytelling, choreographed dance, expressive movement, spoken dialogue, or stillness. PULSEFRAME suggests one from what it already knows (who sings, what is spoken, how the scene is read) and says why. Your choice always wins. **A shot dances only when it was asked for** (by you, by the screenplay, or by the scene's reading); a beat in the song does not make a dance. A music video may have none at all.
+
+![Shots and creative controls: the kind of moment for each shot, ten controls, and what the model is told](img/performance-controls.png)
+
+The **creative controls** change real settings, not just words: *More restrained*, *More vulnerable*, *More tension*, *Less exaggerated*, *Longer hesitation*, *Reduce body movement*, *Stronger eye contact*, *Less dancing*, *More intimate framing*, *More emotionally expressive*. Apply one to the whole video or to a single shot (a shot's setting beats its scene's, which beats the character's, which beats the video's). They change how big a beat is played, how long it waits, what the body does, the acting style of section 25 and each shot's dance choice. **Reset** puts it back.
+
+**How a look is acted.** In a stylised look (3D, anime, 2D, clay, stop-motion) the feeling is played with poses, timing and selective exaggeration, and the character keeps its design: emotion never turns a drawn character photographic. A robot or an animal keeps its own anatomy in any look.
+
+### Rehearsal (free)
+
+![Rehearsal: the stage, the acting direction under it, the song position and the cheapest real-draft prices](img/rehearsal.png)
+
+Hear the performance before paying for video: the song, your approved pictures, the acting direction and the words on one clock. Pick the whole song or one section and press Play. A rehearsal shows **timing and acting intent**. It cannot show motion, lip-sync or how a video model will act: only a real take can. Under it, **Show draft prices** lists the cheapest video models for the shots you are rehearsing and what each would cost; nothing is queued from there. To make a real draft, use **Cheapest** mode and render from the Video step, where the price and your budget are confirmed as always.
+
+### Which video model suits a shot
+
+Open a shot's controls and press **Which video models suit this shot?** Each model is judged from what its own request schema accepts: can it start from your approved picture, take a reference picture for each person, take an end picture, make sound itself, get a lip-sync pass, hold a clip as long as the shot. Those are *fits* and *gaps*. How well a model controls a face, keeps someone looking like themselves, moves a body, handles two people together or keeps a drawn look is **not** stated by any schema and is not measured, so the screen lists it as unknown. A model that has never made a real render here is marked so. Judge acting from a rehearsal and a low-cost draft.
+
+### Review in the Supervisor
+
+When a project uses the Performance Director, the Supervisor also lists acting findings, each marked **technical** (shown from the project's own numbers: a beat that runs past the cut, a shot marked as singing with no vocal under it, dance direction on a shot played as stillness) or **artistic** (a judgement you may overrule: no acting where the song turns, acting much bigger or quieter than the feeling, a sudden jump in how big a person plays across a cut). Each has a reason and a suggested fix. You can accept or ignore them. They do not claim to measure whether a performance is emotionally real, and faces are not compared: the review says so.
+
+### Seedream 5.0 Pro
+
+Seedream 5.0 Pro makes and edits **pictures** (character sheets, expression and pose references, keyframes). It is never a video model. In **Picture model** (and in the Performance Director's tab of the same name) it appears with these routes:
+
+- **Auto (recommended)** picks the cheaper of the providers you have keys for and tells you the price and why. It never moves you to a dearer route without asking.
+- **Kie.ai** and **fal.ai**: documented routes. Listed prices (as read from each provider's pages on 30 October 2026): Kie.ai 7 credits for a 1K picture and 14 for 2K, 0.5 for each extra reference picture; fal.ai $0.0675 up to 1536 x 1536 and $0.135 up to 2048 x 2048, $0.0045 per extra reference. fal marks its price as not final, so treat all of these as listed prices, not promises.
+- **ByteDance Direct** is shown as *not available*. Its pages could not be read, so its model id, region, price and your account's access are unconfirmed. It will be added once it has been verified.
+
+Both routes say *from the provider's documentation, not yet proven with a real picture here* until a real picture has been made with them. Up to 10 reference pictures are accepted. Reference pictures must be web addresses (https://); a file on your computer is uploaded first.
+
+### What it costs
+
+Reading, editing, the free guess, controls, rehearsal, draft prices and model fit are free and use no network. The three AI drafts (the emotion map, character profiles and beats) use your AI brain and show an estimated price first (free with a local model). Making pictures or video is priced and confirmed as it always was.
+
+### Files
+
+Everything is saved in `performance_director.json` in the project (emotion map, profiles, beats, chosen moments and controls). A project without that file behaves exactly as before.

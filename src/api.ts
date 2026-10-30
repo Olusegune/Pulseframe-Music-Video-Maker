@@ -220,6 +220,28 @@ export type ProposedAction = { type: "action" | "direction" | "error"; message?:
 export type ProviderStatus = { providers: { provider: string; name: string; connected: boolean; families: string[]; verified: string[] }[];
   comfyui: { url: string; connected: boolean; device?: string; error?: string; workflows: { model: string; title: string; kind: string; placeholders: string[] }[] } };
 
+/** Seedream 5.0 Pro: the routes the picture picker offers, what is known about each (docs only until a real render), and Auto's cheapest connected pick. */
+export type SeedreamRoute = { provider: string; name: string; available: boolean; listed_usd?: number; models: { text: string; edit: string }; source: "docs"; verified: boolean; why_not: string | null };
+export type SeedreamStatus = { model: string; auto: { available: boolean; recommended: boolean }; routes: SeedreamRoute[];
+  direct: { name: string; available: boolean; state: string; reason: string; needs: string } };
+export type SeedreamPick = { provider: string; model: string; usd: number | null; basis: string; reason: string; alternatives: { provider: string; usd: number | null }[]; needs_confirmation: boolean };
+
+/** Performance Director: the song's emotion map, character profiles, beats on the song's clock, each shot's kind of moment and the creative controls (performance_director.py). */
+export type PdSource = "you" | "ai" | "keywords";
+export type PdSegment = { id: string; start: number; end: number; section: string; lines: number[]; felt: string; shown: string; meaning: string; intensity: number; tension: number; turning_point: boolean; note: string; source: PdSource };
+export type PdProfile = { inner: string; outer: string; motivation: string; history: string; movement: string; voice: string; style: string; fears: string[]; vulnerabilities: string[]; triggers: string[];
+  defenses: string[]; mannerisms: string[]; changes: { section: string; shift: string }[]; source: PdSource };
+export type PdBeat = { id: string; t: number; duration: number; cue: "lyric" | "instrumental" | "silence"; anchor: "before" | "on" | "after"; lyric: number | null; character: string; intention: string; action: string;
+  face: string; eyes: string; posture: string; gesture: string; intensity: number; camera: string; continuity: string; hold: boolean; source: PdSource };
+export type PdLine = { index: number; text: string; section: string; start: number | null; end: number | null };
+export type PdState = { emotion_map: PdSegment[]; profiles: Record<string, PdProfile>; beats: PdBeat[]; cast: string[]; lines: PdLine[]; duration: number; mode_labels: Record<string, string>; presets: Record<string, string> };
+export type PdShot = { shot: string; scene: number | null; start: number; end: number; performers: string[]; mode: { mode: string; label: string; source: "you" | "auto"; why: string }; settings: Record<string, number | string>;
+  beats: number; text: string | null; state?: { name: string; felt: string; shown: string; size: number | null; turning_point: boolean }[] };
+export type PdOverview = { shots: PdShot[]; modes: Record<string, string>; presets: Record<string, string>; overrides: { project: Record<string, number | string> } };
+export type PdFit = { shot: string; needs: { mode: string; people: number; seconds: number; start_picture: boolean; mouth: boolean }; honest: string; unknown: string[];
+  models: { label: string; provider: string; model: string; price_usd: number; proven: boolean; fits: string[]; gaps: string[]; readable: boolean; note: string }[] };
+export type PdPrice = { calls: number; usd: number; local: boolean; note: string };
+
 export type Probe = { duration: number; peaks: number[]; title?: string | null; artist?: string | null; kind: "audio" | "video" };
 export type Onboarding = { stage: WizardStage; done: WizardStage[]; skipped: WizardStage[]; concept?: "propose" | null;
   concept_notes?: string; source_video?: string | null; song_name?: string; probe?: { duration: number; peaks: number[] } };
@@ -340,6 +362,9 @@ export const api = {
   customFrame: <T = CustomFrameState>(dir: string, action: "state" | "insert" | "remove" | "cast", data: Record<string, unknown> = {}) => invoke<T>("custom_frame", { dir, action, data }),
   layerKit: <T = { styles: LayerStyle[] }>(dir: string, action: "styles" | "save" | "apply" | "delete_style" | "lyrics" | "lyrics_remove" | "templates" | "template_save" | "template_apply" | "template_delete" | "template_remove", data: Record<string, unknown> = {}) => invoke<T>("layer_kit", { dir, action, data }),
   shotSound: (dir: string, action: "get" | "set" | "delete" | "restore" | "reset" | "split", data: Record<string, unknown>) => invoke<ShotSound>("shot_sound", { dir, action, data }),
+  performanceDirector: <T = unknown>(dir: string, action: "get" | "emotion_set" | "emotion_guess" | "emotion_estimate" | "emotion_write" | "profile_set" | "profile_clear" | "profile_estimate" | "profile_write"
+    | "beats_set" | "beats_add" | "beats_remove" | "beats_estimate" | "beats_write" | "shot_text" | "overview" | "preset" | "reset" | "mode_set" | "rehearsal" | "drafts" | "video_fit" | "review", data: Record<string, unknown> = {}) =>
+    invoke<T>("performance_director", { dir, action, data }),
   acting: <T = unknown>(dir: string, action: "get" | "beats_get" | "beats_set" | "beats_clear" | "beats_estimate" | "beats_write" | "arc_set" | "arc_clear" | "arc_estimate" | "arc_write" | "business_set",
                         data: Record<string, unknown> = {}) => invoke<T>("acting", { dir, action, data }),
   shotLevels: (dir: string, shot: string) => invoke<ShotLevels>("shot_sound", { dir, action: "levels", data: { shot } }),
@@ -362,8 +387,8 @@ export const api = {
     invoke<{ scenes: number; shots: number; archived: string[] }>("adopt_script", { dir, path: source.path ?? null, text: source.text ?? null }),
   parseAction: (dir: string, note: string, selected: string | null, playhead: number | null) =>
     invoke<ProposedAction>("parse_action", { dir, note, selected, playhead }),
-  providers: (action: "status" | "comfy_config" | "comfy_add" | "comfy_remove", data: Record<string, unknown> = {}) =>
-    invoke<ProviderStatus | ProviderStatus["comfyui"]>("providers", { action, data }),
+  providers: <T = ProviderStatus | ProviderStatus["comfyui"]>(action: "status" | "comfy_config" | "comfy_add" | "comfy_remove" | "seedream" | "seedream_auto", data: Record<string, unknown> = {}) =>
+    invoke<T>("providers", { action, data }),
   library: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => noteChange("library", action, invoke<T>("library", { dir, action, data })),
   storyboard: (dir: string) => invoke<Board>("library", { dir, action: "storyboard", data: {} }),
   thumbs: (dir: string, srcs: string[]) => invoke<Record<string, string | null>>("library", { dir, action: "thumbs", data: { srcs } }),

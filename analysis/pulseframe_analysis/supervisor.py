@@ -161,6 +161,13 @@ def collect(d: str) -> list[dict]:
                     ["accept", "ignore", "fix", "regenerate"] if i["kind"] not in ("blocking", "first frame") else ["accept", "ignore"])
     except Exception:
         pass
+    # 4a. the acting (performance_review.py): only for a project that uses the Performance Director. Its fixes are edits to the direction, not renders, so they can be accepted or ignored.
+    try:
+        from . import performance_review
+        for f in performance_review.findings(d):
+            add(f["shot"], f"performance ({f['nature']})", f["severity"], f["title"], f["detail"], f["fix"], "video", f["basis"], ["accept", "ignore"])
+    except Exception:
+        pass
     # 4b. a PULSEFRAME Producer package import
     rep = (_read(os.path.join(d, "project.json"), {}) or {}).get("producer_import") or {}
     if rep:

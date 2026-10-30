@@ -44,6 +44,7 @@ import { KeyframePanel } from "./Keyframe";
 import { addMediaToTimeline, OwnMediaPanel, StillPreview } from "./OwnMedia";
 import { ContinuitySheet, ShotContinuity } from "./Continuity";
 import { PerformanceSheet, ShotPerformance } from "./Performance";
+import { PerformanceDirectorSheet } from "./PerformanceDirector";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip, goldenSteps } from "./GoldenStrip";
 import { primaryAction } from "./primaryAction";
@@ -181,6 +182,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [choreoOpen, setChoreoOpen] = useState(false);
   const [contOpen, setContOpen] = useState(false);
   const [perfOpen, setPerfOpen] = useState(false);
+  const [pdOpen, setPdOpen] = useState(false);
   const [routeOpen, setRouteOpen] = useState(false);
   const [kfTools, setKfTools] = useState(false);                       // Keyframe tools: check hands in every keyframe, redo on one picture model
   useEffect(() => {                                                    // a panel asks to be shown where a layer is: open the timeline and go there
@@ -518,6 +520,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     art: { icon: <I.ImageIcon />, label: "Art style", onClick: () => setStyleOpen(true) },
     scenes: { icon: <I.Mask />, label: "Scenes", onClick: () => setDirectionOpen(true) },
     acting: { icon: <I.User />, label: "Acting", onClick: () => setPerfOpen(true) },
+    performance: { icon: <I.Sparkle />, label: "Performance", onClick: () => setPdOpen(true) },
     continuity: { icon: <I.Film />, label: "Continuity", onClick: () => setContOpen(true) },
     voices: { icon: <I.Mic />, label: "Voices", onClick: () => setVoicesOpen(true) },
     spoken: { icon: <I.Mic />, label: "Spoken lines", onClick: () => setSpokenOpen(true) },
@@ -777,6 +780,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {spokenOpen && <SpokenLinesSheet dir={project.dir} time={time} onClose={() => setSpokenOpen(false)} onChanged={() => { window.dispatchEvent(new Event(SPOKEN_CHANGED)); reloadBoard(); }} />}
       {instOpen && <InstrumentsSheet dir={project.dir} onClose={() => setInstOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {styleOpen && <StyleBibleSheet dir={project.dir} onClose={() => setStyleOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onPickLook={() => { setStyleOpen(false); setLookOpen(true); }} />}
+      {pdOpen && <PerformanceDirectorSheet dir={project.dir} songPath={project.song_path} onClose={() => setPdOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {directionOpen && <DirectionSheet dir={project.dir} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {integrityOpen && <IntegritySheet dir={project.dir} onClose={() => setIntegrityOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); setIntegrityOpen(false); }} />}
       {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
@@ -856,6 +860,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           { id: "spoken", label: "Spoken lines: characters who talk, a narrator", hint: "Write what people say and when, give each speaker a voice (or your own recording); the lines are laid over the song, shown on the timeline and sent to your editor as their own track", run: () => setSpokenOpen(true) },
           plan && { id: "instruments", label: "Instruments: show what the music plays", hint: "Say which instruments the song has and when; shots where one plays get a recommendation to show it being played", run: () => setInstOpen(true) },
           { id: "art-style", label: "Art style: the look and its rules", hint: "The style of the whole video, its proportions, palette, lighting, materials and animation rules, and a different look for one scene", run: () => setStyleOpen(true) },
+          plan && { id: "performance-director", label: "Performance Director: emotion, characters, acting beats", hint: "What the song feels, what each person feels inside and shows outside, acting beats timed on the song, and dials such as more restrained or longer hesitation; AI drafts show their price first and dancing is never added unasked", run: () => setPdOpen(true) },
           plan && { id: "direction", label: "Scene direction: how each scene is played", hint: "Naturalistic, restrained, expressive, symbolic dance or full choreography for each scene, read from the screenplay, with the reasons; your choice wins", run: () => setDirectionOpen(true) },
           plan && { id: "integrity", label: "Shot integrity: will each shot show its actions?", hint: "Free check of every shot's time and actions before you pay for video; repairs by Start and End frames or by splitting the shot", run: () => setIntegrityOpen(true) },
           plan && { id: "voices", label: "Voices: who sings or speaks each line", hint: "Say who sings, speaks or raps each lyric line (duets, spoken parts); the Director, lip-sync and the dance use it", run: () => setVoicesOpen(true) },

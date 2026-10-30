@@ -1130,10 +1130,10 @@ async fn parse_action(app: AppHandle, dir: String, note: String, selected: Optio
     }).await.map_err(err)?
 }
 
-/// Providers overview and ComfyUI setup (address, workflows). action: status | comfy_config | comfy_add | comfy_remove
+/// Providers overview and ComfyUI setup (address, workflows), and the Seedream 5.0 Pro routes. action: status | comfy_config | comfy_add | comfy_remove | seedream | seedream_auto
 #[tauri::command]
 async fn providers(app: AppHandle, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["status", "comfy_config", "comfy_add", "comfy_remove"].contains(&action.as_str()) {
+    if !["status", "comfy_config", "comfy_add", "comfy_remove", "seedream", "seedream_auto"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
@@ -1853,6 +1853,22 @@ async fn acting(app: AppHandle, dir: String, action: String, data: Value) -> Res
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.acting".into(), action, d, "--data".into(), data.to_string()];
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "acting", &args, &[])).await.map_err(err)?
+}
+
+/// Performance Director (pulseframe_analysis.performance_director): the song's emotion map, character profiles, beats on the song's clock, each shot's kind of moment and the creative controls.
+/// Reading and editing are free and local; `emotion_write`, `profile_write` and `beats_write` ask the Director (an AI call) and the screen shows their estimated price and asks first.
+#[tauri::command]
+async fn performance_director(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 23] = ["get", "emotion_set", "emotion_guess", "emotion_estimate", "emotion_write", "profile_set", "profile_clear", "profile_estimate", "profile_write",
+                                 "beats_set", "beats_add", "beats_remove", "beats_estimate", "beats_write", "shot_text", "overview", "preset", "reset", "mode_set", "rehearsal", "drafts", "video_fit", "review"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    // only the three AI writes get a key (the AI brain's, and no other); everything else is free, local and holds none
+    let env = if ["emotion_write", "profile_write", "beats_write"].contains(&action.as_str()) { provider_env_only("openai") } else { vec![] };
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.performance_director".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "performance_director", &args, &env)).await.map_err(err)?
 }
 
 /// Sound layers for each shot (pulseframe_analysis.shotsound): get | set | delete | restore | reset | split | overview | levels. Free and local: a take's own sound is kept
@@ -2913,7 +2929,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, keyframe_check, shot_sound, acting, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, instruments, advisor, pacing, versions, directors_review, sound_lanes, cast_board
+            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, keyframe_check, shot_sound, acting, performance_director, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, instruments, advisor, pacing, versions, directors_review, sound_lanes, cast_board
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

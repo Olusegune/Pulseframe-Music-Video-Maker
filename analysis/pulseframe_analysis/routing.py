@@ -38,8 +38,13 @@ SHOT_SECONDS = 5
 
 
 def shot_price(provider: str, model: str) -> float | None:
-    """Real USD per 5-second shot (video) or per still: Kie from what the model actually cost, fal from its price list."""
+    """Real USD per 5-second shot (video) or per still: Kie from what the model actually cost, fal from its price list. Seedream 5.0 Pro from its listed price (seedream_pro.py), since neither
+    source has one before a first render."""
     try:
+        from . import seedream_pro
+        if seedream_pro.is_pro(model):
+            built = seedream_pro.build_payload(provider, "a picture", image_urls=["https://example.invalid/ref.png"] if seedream_pro.mode_of(model) == "edit" else ())
+            return seedream_pro.estimate(provider, model, built["payload"])["usd"]
         if provider == "kie":
             from .budget import KIE_USD_PER_CREDIT
             from .render import kie_cost_memory

@@ -79,10 +79,10 @@ The 110 modules fall into groups. This is a map, not a list; each module's first
 | Group | Modules (examples) | Purpose |
 |---|---|---|
 | Understand | `analyze`, `lyrics`, `onboarding`, `hardware`, `localmodels` | song to a *SongMap*; what this computer can run |
-| Direct | `director`, `llm`, `producer_plan`, `producer_import`, `concepts`, `command`, `performance`, `camera`, `lighting`, `dance`, `acting`, `stylebible`, `lookcheck`, `instruments`, `instrument_ear`, `script_import` | turn a song, a script or an idea into shot contracts; the AI brain |
-| Render | `render` (manifests, requests, persistent jobs), `router`, `routing`, `budget`, `comfy`, `comfy_install`, `overnight`, `upscale`, `keyframeset`, `stills`, `refgen` | choose the provider, price, send, poll, download, keep versions |
+| Direct | `director`, `llm`, `producer_plan`, `producer_import`, `concepts`, `command`, `performance`, `camera`, `lighting`, `dance`, `acting`, `performance_director` (emotion map, character profiles, beats on the song's clock), `performance_craft` (kind of moment, creative controls, acting rules of the look), `rehearsal`, `video_fit`, `stylebible`, `lookcheck`, `instruments`, `instrument_ear`, `script_import` | turn a song, a script or an idea into shot contracts; the AI brain |
+| Render | `render` (manifests, requests, persistent jobs), `router`, `routing`, `seedream_pro` (Seedream 5.0 Pro routes, listed prices, Auto), `budget`, `comfy`, `comfy_install`, `overnight`, `upscale`, `keyframeset`, `stills`, `refgen` | choose the provider, price, send, poll, download, keep versions |
 | Assemble and check | `export`, `export_validate`, `guardian`, `fit`, `pacing`, `overlays`, `captions`, `transitions`, `shotsound`, `colormatch` (also the colour-cast check and the optional neutralise/denoise at export), `keyframecheck` (free look check over the keyframes: cast, noise, waxy skin, outlying shots; its fixes only switch on colormatch's export options), `editor_export` | build the film on the song's clock and prove it matches |
-| Review | `supervisor`, `integrity`, `checkup`, `review`, `directors_review`, `handfix`, `lipsync_check` | find problems and decide what to do about them |
+| Review | `supervisor`, `performance_review`, `integrity`, `checkup`, `review`, `directors_review`, `handfix`, `lipsync_check` | find problems and decide what to do about them |
 | Shows | `show`, `show_script`, `show_finish`, `voices`, `dialogue`, `singers` | musicals and multi-song productions |
 | Project services | `library`, `versions`, `shothistory`, `projectlock`, `safe`, `packer`, `cleanup`, `planio`, `media` | storage rules: one writer, safe names, versions, trash, packing |
 | Agent | `agentapi` | typed tools over MCP; proposals; the local HTTP server |

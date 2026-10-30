@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Performance Director.** A new sheet (left rail under *More*, or the command palette) for what the song feels and what each person does about it: an **emotion map** read from the lyrics and the story (not the tempo), character profiles with **inner and outer** states, and **acting beats on the song's clock** (before, on or after a line, holds and silences). AI drafts show their price first and never replace what you wrote; a free word-based guess is labelled weak. A shot's prompt gets the beats inside it and who feels what, capped to a few relevant details. Projects without the new file are unchanged.
+- **Kinds of moment and creative controls.** Each shot is singing to the camera, singing in the story, acting, instrumental, dance, expressive movement, dialogue or stillness, with the reason, and yours wins. Dancing only happens where it was asked for, and the AI's beats are dropped if they add dancing nobody asked for. Ten controls (more restrained, longer hesitation, less dancing...) change real settings at the video, a character, a scene or a shot, and reach the acting profile and the dance choice. Stylised looks are acted with poses and timing and never turn photographic.
+- **Rehearsal.** The song, your approved pictures, the acting direction and the words on one clock, free and sending nothing, with the cheapest real-draft prices beside it.
+- **Which video model suits a shot.** Fits and gaps from each model's own request schema; acting quality, face and identity, body motion, interaction and drawn looks are listed as unknown, never assumed from a prompt.
+- **Acting findings in the Supervisor**, each marked technical or artistic with a reason and a fix; faces are not compared and the review says so.
+- **Seedream 5.0 Pro** on fal.ai and Kie.ai (pictures only), with listed prices, a cost-aware **Auto** that never moves you to a dearer route without asking, and **ByteDance Direct** shown as unavailable with the reason (its pages could not be verified). Both routes read "from the provider's documentation, not yet proven" until a real picture has been made; no real render has been made yet.
+
 ## 1.53.13 (2026-10-29)
 
 - **A look for one shot.** The Shot tab has a *Look for this shot* choice below the scene look and above the film look, for a dream or a memory inside one scene. The order is the shot, then its scene, then the film. A shot whose look changed shows the existing note that its older takes were made in another look; nothing is re-rendered, and a new take shows its price first. Projects made before this are unchanged.
