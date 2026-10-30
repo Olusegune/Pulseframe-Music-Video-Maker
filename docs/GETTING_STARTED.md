@@ -1256,7 +1256,7 @@ For each person: what they feel inside, what they show outside, what they want, 
 
 ### Acting beats
 
-Beats sit on the **song**, not on a shot. A beat has a time, a length, who it is for, what they want in that moment, one thing we can see them do, and only the face, eyes, posture or gesture that matter. A beat can come **before**, **on** or **after** the line it belongs to, so a realisation can arrive late. A beat can be a **hold** (stillness is the performance) or a **silence**. Lines with no beat are left alone on purpose: not every word needs an action.
+Beats sit on the **song**, not on a shot. A beat has a time, a length, who it is for, what they want in that moment, what stops them, how they work around it (the *tactic*, which is what the camera actually sees), one thing we can see them do, and only the face, eyes, posture or gesture that matter. A beat can come **before**, **on** or **after** the line it belongs to, so a realisation can arrive late. A beat can be a **hold** (stillness is the performance) or a **silence**. Lines with no beat are left alone on purpose: not every word needs an action.
 
 A shot's video prompt gets the beats that fall inside it, timed from the start of the shot, plus who feels what. Where a shot has these, they replace the shot's older acting beats so the model never gets two sets that disagree. A still gets only the opening moment. The text is capped, and when a shot is crowded the least important parts go first.
 

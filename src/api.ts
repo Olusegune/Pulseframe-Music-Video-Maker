@@ -231,7 +231,7 @@ export type PdSource = "you" | "ai" | "keywords";
 export type PdSegment = { id: string; start: number; end: number; section: string; lines: number[]; felt: string; shown: string; meaning: string; intensity: number; tension: number; turning_point: boolean; note: string; source: PdSource };
 export type PdProfile = { inner: string; outer: string; motivation: string; history: string; movement: string; voice: string; style: string; fears: string[]; vulnerabilities: string[]; triggers: string[];
   defenses: string[]; mannerisms: string[]; changes: { section: string; shift: string }[]; source: PdSource };
-export type PdBeat = { id: string; t: number; duration: number; cue: "lyric" | "instrumental" | "silence"; anchor: "before" | "on" | "after"; lyric: number | null; character: string; intention: string; action: string;
+export type PdBeat = { id: string; t: number; duration: number; cue: "lyric" | "instrumental" | "silence"; anchor: "before" | "on" | "after"; lyric: number | null; character: string; intention: string; obstacle: string; tactic: string; action: string;
   face: string; eyes: string; posture: string; gesture: string; intensity: number; camera: string; continuity: string; hold: boolean; source: PdSource };
 export type PdLine = { index: number; text: string; section: string; start: number | null; end: number | null };
 export type PdState = { emotion_map: PdSegment[]; profiles: Record<string, PdProfile>; beats: PdBeat[]; cast: string[]; lines: PdLine[]; duration: number; mode_labels: Record<string, string>; presets: Record<string, string> };

@@ -253,7 +253,7 @@ function BeatsTab({ dir, s, busy, run }: TabProps) {
   const [dirty, setDirty] = useState(false);
   useEffect(() => { setRows(s.beats); setDirty(false); }, [s.beats]);
   const edit = (id: string, patch: Partial<PdBeat>) => { setRows(rows.map((b) => b.id === id ? { ...b, ...patch, source: "you" } : b)); setDirty(true); };
-  const add = () => { const id = `b${Date.now() % 100000}`; setRows([...rows, { id, t: rows.length ? rows[rows.length - 1].t + rows[rows.length - 1].duration : 0, duration: 2, cue: "instrumental", anchor: "on", lyric: null, character: s.cast[0] ?? "", intention: "", action: "", face: "", eyes: "", posture: "", gesture: "", intensity: 4, camera: "", continuity: "", hold: false, source: "you" }]); setOpen(id); setDirty(true); };
+  const add = () => { const id = `b${Date.now() % 100000}`; setRows([...rows, { id, t: rows.length ? rows[rows.length - 1].t + rows[rows.length - 1].duration : 0, duration: 2, cue: "instrumental", anchor: "on", lyric: null, character: s.cast[0] ?? "", intention: "", obstacle: "", tactic: "", action: "", face: "", eyes: "", posture: "", gesture: "", intensity: 4, camera: "", continuity: "", hold: false, source: "you" }]); setOpen(id); setDirty(true); };
   const write = async () => {
     const e = await api.performanceDirector<PdPrice>(dir, "beats_estimate");
     if (!await ask(confirmAi("The Director will draft acting beats for the song from the emotion map and the character profiles. Beats you wrote are kept, and no dancing is added unless a character or the story asks for it.", e), { ok: "Write beats" })) return;
@@ -287,6 +287,10 @@ function BeatsTab({ dir, s, busy, run }: TabProps) {
                   {b.cue === "lyric" && <label>Relative to its line<select value={b.anchor} onChange={(e) => edit(b.id, { anchor: e.target.value as PdBeat["anchor"] })}>{ANCHOR.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
                 </div>
                 <label>What they want in this moment<input value={b.intention} onChange={(e) => edit(b.id, { intention: e.target.value })} /></label>
+                <div className="pd-grid">
+                  <label>What stops them<input value={b.obstacle} onChange={(e) => edit(b.id, { obstacle: e.target.value })} /></label>
+                  <label>How they work around it <span className="dim">(what we see)</span><input value={b.tactic} onChange={(e) => edit(b.id, { tactic: e.target.value })} /></label>
+                </div>
                 <label>What we see them do <span className="dim">(one action you could film)</span><input value={b.action} onChange={(e) => edit(b.id, { action: e.target.value })} /></label>
                 <div className="pd-grid">
                   <label>Eyes<input value={b.eyes} onChange={(e) => edit(b.id, { eyes: e.target.value })} /></label>

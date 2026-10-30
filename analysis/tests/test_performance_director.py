@@ -404,3 +404,35 @@ def test_a_reply_with_items_that_are_not_objects_does_not_crash(ready, brain):
     assert PD.emotion_write(ready)["written"] == 3
     brain([{"beats": ["x", 7, None, WATCHES_THE_DOOR]}])
     assert PD.beats_write(ready)["written"] == 1
+
+
+# ---------------------------------------------------------------- obstacle and tactic (from the filmmaker's prompt library)
+
+def test_the_tactic_is_what_the_camera_sees_and_the_obstacle_stays_in_the_notes(d):
+    PD.beats_add(d, {**WATCHES_THE_DOOR, "obstacle": "his body is already planning the exit", "tactic": "keeps his hands still and checks the door in small glances"})
+    b = PD.load(d)["beats"][0]
+    assert b["obstacle"].startswith("his body") and b["tactic"].startswith("keeps his hands still")
+    text = PD.shot_text(d, SHOTS[0])
+    assert "tactic: keeps his hands still and checks the door in small glances" in text
+    assert "planning the exit" not in text and "stay present while braced" not in text           # feelings and reasons are not filmable: they stay out of the prompt
+
+
+def test_a_beat_with_only_a_tactic_is_kept_and_the_fields_are_bounded(d):
+    PD.beats_add(d, {"t": 5.0, "tactic": "x" * 999})
+    b = PD.load(d)["beats"][0]
+    assert len(b["tactic"]) == 160 and b["obstacle"] == ""
+
+
+def test_the_brain_is_asked_for_both_and_they_are_in_its_schema(d, brain):
+    assert {"obstacle", "tactic"} <= set(PD.BEAT_SCHEMA["properties"]["beats"]["items"]["required"])
+    assert "tactic" in PD.BEAT_SYSTEM and "what the camera will see" in PD.BEAT_SYSTEM
+    brain([EMOTION_REPLY])
+    PD.emotion_write(d)
+    brain([{"beats": [{**WATCHES_THE_DOOR, "obstacle": "old reflex", "tactic": "a slow breath"}]}])
+    PD.beats_write(d)
+    assert PD.load(d)["beats"][0]["tactic"] == "a slow breath"
+
+
+def test_a_tactic_naming_dancing_is_dropped_like_any_other_dance(ready, brain):
+    written_by_the_brain(brain, [{**WATCHES_THE_DOOR, "id": "sneaky", "tactic": "waltzes away from the door"}])
+    assert PD.beats_write(ready)["dropped_dance"] == ["sneaky"]
