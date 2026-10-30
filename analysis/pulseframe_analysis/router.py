@@ -76,6 +76,9 @@ VERIFIED = {  # where the real render happened
     ("fal", "fal-ai/minimax/hailuo-02-fast/image-to-video"): "model test S04-02",
     ("kie", "hailuo/02-image-to-video-standard"): "model test S04-02 (30 credits)",
     ("kie", "qwen2/image-edit"): "model test S04-02 (5.6 credits)",
+    # Seedream 5.0 Pro: one real keyframe made in the app (Exit Plan, shot S05-01, 30 Oct 2026): finished, 11.5 credits = 7 + 0.5 for each of 9 extra reference pictures, as seedream_pro lists it.
+    # The picture came out photoreal although the shot's look was low-poly (the look bug fixed in styleguard.py). Kie text-to-image and every fal route are still unproven.
+    ("kie", "seedream/5-pro-image-to-image"): "real keyframe, Exit Plan S05-01 (11.5 credits)",
     ("kie", "pixverse/image-to-video"): "model test S04-02 (28.8 credits)",
 }
 PROVIDER_ORDER = ["fal", "kie", "google", "openai", "comfyui"]

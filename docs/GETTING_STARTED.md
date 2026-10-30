@@ -1292,7 +1292,7 @@ Seedream 5.0 Pro makes and edits **pictures** (character sheets, expression and 
 - **Kie.ai** and **fal.ai**: documented routes. Listed prices (as read from each provider's pages on 30 October 2026): Kie.ai 7 credits for a 1K picture and 14 for 2K, 0.5 for each extra reference picture; fal.ai $0.0675 up to 1536 x 1536 and $0.135 up to 2048 x 2048, $0.0045 per extra reference. fal marks its price as not final, so treat all of these as listed prices, not promises.
 - **ByteDance Direct** is shown as *not available*. Its pages could not be read, so its model id, region, price and your account's access are unconfirmed. It will be added once it has been verified.
 
-Both routes say *from the provider's documentation, not yet proven with a real picture here* until a real picture has been made with them. Up to 10 reference pictures are accepted. Reference pictures must be web addresses (https://); a file on your computer is uploaded first.
+A route says *from the provider's documentation, not yet proven with a real picture here* until a real picture has been made with it. **Kie.ai's picture-from-references route is proven**: a real keyframe was made with it and charged exactly what the listed price gives (7 credits plus 0.5 for each reference after the first). Kie.ai's text-to-image and both fal.ai routes are not yet proven. Up to 10 reference pictures are accepted. Reference pictures must be web addresses (https://); a file on your computer is uploaded first.
 
 ### What it costs
 

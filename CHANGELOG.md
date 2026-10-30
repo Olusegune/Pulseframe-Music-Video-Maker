@@ -11,7 +11,7 @@
 - **A calmer Shot tab.** The top is now one time line, the people as name chips, a short *what happens* with *Show more*, one feeling line and the purpose; who they are in detail, acting, continuity and the Director's wording are folded away.
 - **Obstacle and tactic on acting beats.** A beat can say what stops the person and how they work around it. The tactic goes into the video prompt (it is what the camera sees); the intention and the obstacle stay in the direction notes, because a feeling named in a prompt is not something a model can film. The AI draft writes both.
 - **More restrained** now asks for the peaks to show in the body (a tightened grip, a held breath) rather than the face.
-- **Seedream 5.0 Pro** on fal.ai and Kie.ai (pictures only), with listed prices, a cost-aware **Auto** that never moves you to a dearer route without asking, and **ByteDance Direct** shown as unavailable with the reason (its pages could not be verified). Both routes read "from the provider's documentation, not yet proven" until a real picture has been made; no real render has been made yet.
+- **Seedream 5.0 Pro** on fal.ai and Kie.ai (pictures only), with listed prices, a cost-aware **Auto** that never moves you to a dearer route without asking, and **ByteDance Direct** shown as unavailable with the reason (its pages could not be verified). A route reads "from the provider's documentation, not yet proven" until a real picture has been made with it. Kie.ai's picture-from-references route is now proven by a real keyframe (11.5 credits, matching the listed prices); Kie.ai text-to-image and the fal.ai routes are not.
 
 ## 1.53.13 (2026-10-29)
 

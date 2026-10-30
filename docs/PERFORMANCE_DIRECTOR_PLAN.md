@@ -94,7 +94,7 @@ Consequence: the brief's "Performance Director" is mostly an **extension and uni
 
 ### Not verified, simulated, or not done
 
-- **No real request was ever sent to Seedream, Kie.ai, fal.ai or ByteDance.** The provider tests use mocked replies and prove this code, not the providers. Both routes are shown as "from the provider's documentation, not yet proven" and none is in `router.VERIFIED`.
+- **One route is proven by a real render; the rest are not.** The provider tests use mocked replies and prove this code, not the providers. But the owner made one real keyframe in the app with Kie.ai `seedream/5-pro-image-to-image` (Exit Plan, shot S05-01, 30 October 2026): it finished and charged 11.5 credits, exactly the listed 7 + 0.5 for each of 9 extra references. It is recorded in `router.VERIFIED`. Kie.ai text-to-image and both fal.ai routes are still "from the provider's documentation, not yet proven". No request was ever sent to ByteDance. That same job recorded its look as low-poly while the picture was photoreal, which is the shot-look bug fixed in `styleguard.py`.
 - **ByteDance Direct is not implemented.** The BytePlus international pages could not be read. The Volcengine (China) pages name `doubao-seedream-5-0-pro-260628` at `ark.cn-beijing.volces.com`, but only from a summary of truncated pages. It needs a BytePlus or Ark key and a read of the live API reference.
 - **Prices are listed prices** read from the providers' pages on 30 October 2026. fal marks its Pro price as not final. Kie's 10% top-up bonus is ignored (the estimate is the higher figure).
 - **The AI drafts were tested with a stand-in brain.** How good a real model's emotion map, profiles and beats are has not been seen.

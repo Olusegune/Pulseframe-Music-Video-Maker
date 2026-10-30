@@ -7,7 +7,7 @@ Seedream makes and edits PICTURES. It is not a video model and is never offered 
   ByteDance    NOT AVAILABLE here yet: see DIRECT for what was and was not found.
 
 What is written here comes from the providers' own pages, read on CHECKED. It is documentation, not a real render: every route says `source: "docs"` until a real picture has been made and
-`router.VERIFIED` records it. fal marks its Pro prices as not final, so they are shown as listed prices, never as promises. Mocked tests prove the code, not the provider.
+`router.VERIFIED` records it. So far only Kie's picture-from-references route (the keyframe route) has been: a real keyframe charged exactly what the listed prices give. fal marks its Pro prices as not final, so they are shown as listed prices, never as promises. Mocked tests prove the code, not the provider.
 
   python -m pulseframe_analysis.seedream_pro <status|auto|build|estimate> --data '{...}'
 """
@@ -216,7 +216,7 @@ def status(configured=None) -> dict:
         sample = build_payload(p, "a picture", image_urls=["https://example.invalid/ref.png"])       # a 1K picture from one reference picture, the usual keyframe
         routes.append({"provider": p, "name": _name(p), "available": p in have, "models": ROUTES[p], "capabilities": CAPS, "max_refs": MAX_REFS,
                        "listed_usd": estimate(p, sample["model"], sample["payload"])["usd"],
-                       "source": "docs", "verified": any(router.VERIFIED.get((p, m)) for m in ROUTES[p].values()), "checked": CHECKED,
+                       "source": "docs", "verified": bool(router.VERIFIED.get((p, ROUTES[p]["edit"]))), "proven": {m: bool(router.VERIFIED.get((p, name))) for m, name in ROUTES[p].items()}, "checked": CHECKED,
                        "why_not": None if p in have else f"Add your {_name(p)} key in Settings."})
     return {"model": "Seedream 5.0 Pro", "kind": "image", "video": False, "auto": {"available": bool(have), "recommended": True},
             "routes": routes, "direct": {**DIRECT, "name": "ByteDance Direct"}}

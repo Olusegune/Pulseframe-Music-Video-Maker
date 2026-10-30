@@ -23,14 +23,25 @@ def test_pro_is_a_picture_family_on_fal_and_kie_and_never_on_video():
     assert not any(f["kind"] == "video" and "seedream" in k for k, f in router.FAMILIES.items())
 
 
-def test_no_route_is_marked_verified_without_a_real_render():
-    assert not any(S.is_pro(m) for (_, m) in router.VERIFIED)
+def test_only_a_route_a_real_render_has_proved_is_marked_verified():
+    proved = {(p, m) for (p, m) in router.VERIFIED if S.is_pro(m)}
+    assert proved == {("kie", "seedream/5-pro-image-to-image")}                     # one real keyframe, Exit Plan S05-01; nothing else has been rendered for real
+    routes = {r["provider"]: r for r in S.status(configured=["fal", "kie"])["routes"]}
+    assert routes["kie"]["verified"] is True and routes["kie"]["proven"] == {"text": False, "edit": True}
+    assert routes["fal"]["verified"] is False and routes["fal"]["proven"] == {"text": False, "edit": False}
+
+
+def test_the_listed_price_matches_what_the_real_keyframe_was_charged():
+    """The real job: 10 reference pictures at 1K on Kie charged 11.5 credits (7, plus 0.5 for each of the 9 after the first)."""
+    refs = [f"https://x/{i}.png" for i in range(10)]
+    b = S.build_payload("kie", "a keyframe", resolution="1K", image_urls=refs)
+    assert S.estimate("kie", b["model"], b["payload"])["credits"] == 11.5
 
 
 def test_direct_is_reported_unavailable_with_the_reason_and_never_chosen():
     s = S.status(configured=["fal", "kie"])
     assert s["direct"]["available"] is False and s["direct"]["state"] == "unverified" and "could not be verified" in s["direct"]["reason"]
-    assert [r["provider"] for r in s["routes"]] == ["kie", "fal"] and all(r["source"] == "docs" and r["verified"] is False for r in s["routes"])
+    assert [r["provider"] for r in s["routes"]] == ["kie", "fal"] and all(r["source"] == "docs" for r in s["routes"])
     assert s["video"] is False and s["auto"]["recommended"]
     assert S.auto(configured=["fal", "kie"])["provider"] in ("fal", "kie")
 
