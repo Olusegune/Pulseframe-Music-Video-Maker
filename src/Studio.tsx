@@ -571,10 +571,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Folder />} label="Project" onClick={() => { setSel(null); setInspector(true); }} />
         <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
-        {rail.shown.length > 0 && <div className="rail-cap" role="presentation" title="The tools for the step you are on">{rail.caption}</div>}
-        {rail.shown.map((id) => <RailBtn key={id} {...railTool[id]} />)}
-        {rail.more.length > 0 && <RailMore label="More" title="The tools for the other steps" count={rail.more.length}>{rail.more.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailMore>}
-        <div className="spacer" />
+        <div className="rail-mid">
+          {rail.shown.length > 0 && <div className="rail-cap" role="presentation" title="The tools for the step you are on">{rail.caption}</div>}
+          {rail.shown.map((id) => <RailBtn key={id} {...railTool[id]} />)}
+          {rail.more.length > 0 && <RailMore title="The tools for the other steps" count={rail.more.length}>{rail.more.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailMore>}
+        </div>
         {plan && <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} />}
         {plan && <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />}
         {plan && <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} />}
@@ -947,26 +948,17 @@ const aspectNum = (r?: string) => {
 };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "More" in the rail: the tools for the other steps open in a list beside the rail, so the rail itself never grows and Check, Review, Export and Settings stay where they are.
- *  Escape or a click elsewhere closes it, and so does choosing a tool. */
-function RailMore({ label, title, count, children }: { label: string; title: string; count: number; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  const wrap = useRef<HTMLDivElement>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-  useDismiss(wrap, open, () => setOpen(false));
-  const toggle = () => {
-    if (!open && btn.current) {
-      const r = btn.current.getBoundingClientRect();
-      setPos({ left: r.right + 8, top: Math.max(8, Math.min(r.top, window.innerHeight - count * 38 - 24)) });
-    }
-    setOpen((v) => !v);
-  };
+/** "More" in the rail (ported by hand from FilmCrafter-2's rail): the tools for the other steps unfold in the rail itself, under a thin line, instead of floating over the shot.
+ *  The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are; the choice is remembered. */
+const RAIL_MORE_KEY = "pf-rail-more";
+function RailMore({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(RAIL_MORE_KEY) === "1"; } catch { return false; } });
+  const toggle = () => setOpen((v) => { try { localStorage.setItem(RAIL_MORE_KEY, v ? "0" : "1"); } catch { /* remembering it is a convenience only */ } return !v; });
   return (
-    <div className={`rail-group ${open ? "open" : ""}`} ref={wrap}>
-      <button ref={btn} className="rail-fold" aria-expanded={open} aria-haspopup="true" onClick={toggle} title={title}>
-        <span>{label}</span><I.Chevron size={10} /></button>
-      {open && pos && <div className="rail-flyout" role="group" aria-label="More tools" style={pos} onClick={() => setOpen(false)}>{children}</div>}
+    <div className={`rail-group ${open ? "open" : ""}`}>
+      <button className="rail-fold" aria-expanded={open} aria-controls="rail-more-body" onClick={toggle} title={open ? "Fold the other tools away" : title}>
+        <span>{open ? "Fewer" : `More · ${count}`}</span><I.Chevron size={10} /></button>
+      {open && <div className="rail-more-body" id="rail-more-body" role="group" aria-label="More tools">{children}</div>}
     </div>);
 }
 

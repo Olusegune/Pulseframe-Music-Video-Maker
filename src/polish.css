@@ -751,8 +751,8 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 .rail::-webkit-scrollbar { display: none; }
 .rail-group { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .rail-group .rail-fold { width: 52px; flex-direction: row; justify-content: center; gap: 4px; padding: 4px 0; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--smoke); border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
-.rail-group .rail-fold svg { transition: transform 140ms; transform: rotate(-90deg); }
-.rail-group.open .rail-fold svg { transform: rotate(0deg); }
+.rail-group .rail-fold svg { transition: transform 140ms; transform: rotate(0deg); }
+.rail-group.open .rail-fold svg { transform: rotate(180deg); }
 .rail-fold-body { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .rail-fold-body[hidden] { display: none; }
 .topbar > div:first-child { min-width: 112px; }
@@ -815,11 +815,12 @@ body:has(.overlay) .tour { visibility: hidden; }
 /* The rail's caption: which step the tools below belong to. */
 .rail .rail-cap { width: 60px; margin-top: 6px; padding: 6px 0 2px; text-align: center; font: 600 9.5px var(--font); letter-spacing: 0.02em; white-space: nowrap; text-transform: uppercase; color: var(--gold); border-top: 1px solid var(--line); }
 
-/* "More" opens a list beside the rail: the rail never grows, so Check, Review, Export and Settings stay put. */
-.rail-flyout { position: fixed; z-index: 60; width: 210px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 6px; border-radius: 12px; border: 1px solid var(--line-strong); background: rgb(23, 27, 34); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; gap: 2px; }
-.rail .rail-flyout button { width: 100%; height: 36px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
-.rail .rail-flyout button span { font-size: 13px; }
-.rail .rail-flyout button:hover { background: rgba(244, 247, 250, 0.07); }
+/* The middle of the rail scrolls; the four on top and Check, Review, Export and Settings below stay put. "More" unfolds in place. */
+.rail { overflow: hidden; }
+.rail .rail-mid { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.rail .rail-mid::-webkit-scrollbar { display: none; }
+.rail .rail-more-body { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 4px; border-top: 1px solid var(--line); }
+.rail .rail-more-body button { width: 62px; font-size: 10px; line-height: 1.15; text-align: center; white-space: nowrap; }
 /* ---------- Home: one clear way in, and a way back to what you were doing ---------- */
 .home-new-title { margin-top: 26px; font: 600 12px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mist); }
 .home.returning .home-hero { flex: none; padding: 8px 0 8px; gap: 18px; }

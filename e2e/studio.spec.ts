@@ -89,20 +89,20 @@ test.describe("the left rail", () => {
     await expect(rail.locator("button:disabled")).toHaveCount(0);
   });
 
-  test("More opens a list beside the rail without making the rail any taller, and a tool in it works", async ({ page }) => {
+  test("More unfolds inside the rail, nothing floats over the shot, Export stays put, and a tool in it works", async ({ page }) => {
     await openStudio(page);
     const rail = page.locator(".rail");
-    const before = await rail.evaluate((el) => el.scrollHeight);
+    const exportBtn = rail.getByRole("button", { name: /^Export/ });
+    const where = await exportBtn.boundingBox();
     await rail.getByRole("button", { name: /^More/ }).click();
-    const list = page.locator(".rail-flyout");
+    const list = rail.locator(".rail-more-body");
     await expect(list).toBeVisible();
-    expect(await rail.evaluate((el) => el.scrollHeight)).toBe(before);
+    expect(await exportBtn.boundingBox()).toEqual(where);
     await expect(list.getByRole("button", { name: "Supervisor" })).toBeVisible();
-    await page.keyboard.press("Escape");
+    await rail.getByRole("button", { name: "Fewer" }).click();
     await expect(list).toHaveCount(0);
     await rail.getByRole("button", { name: /^More/ }).click();
     await list.getByRole("button", { name: "Supervisor" }).click();
-    await expect(list).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "Production Supervisor" })).toBeVisible();
   });
 });
