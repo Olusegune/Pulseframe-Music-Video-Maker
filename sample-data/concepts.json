@@ -1,0 +1,59 @@
+{
+ "concepts": [
+  {
+   "title": "Surreal Performance: The Fractured Exit",
+   "premise": "A low-poly digital performance where the artist is trapped in a looping train car, their body fragmented into geometric shapes that move independently. The cold blue lighting mirrors the 'running from sun' metaphor, with each chorus seeing the train's doors burst open into pixelated voids.",
+   "mood": "Intimate in the quiet verses (artist's face lit by a single spotlight), erupting into driving choruses with the train's metal framework shaking and splintering.",
+   "performance_approach": "The artist's movements are restricted to a cage, with their fingers, eyes, and mouth moving autonomously to match the rhythm of the pre-chorus.",
+   "cinematic_style": "Low-poly digital art with glitch effects during peaks.",
+   "palette": [
+    "Cool blues",
+    "Neon greens",
+    "Pixelated voids"
+   ],
+   "environment": "A digital train car with shifting geometric walls.",
+   "wardrobe": "Minimalist, with the artist's body painted in glowing circuit lines.",
+   "movement": "Restricted, with sudden bursts of digital energy during choruses.",
+   "narrative_level": "performance",
+   "hero_frame": "https://i.scdn.co/image/ab67616d0000b273f796d0326b6e84c366e1806c",
+   "suggested_look": "low-poly"
+  },
+  {
+   "title": "Cybernetic Desert Journey",
+   "premise": "The artist travels through a hyper-saturated desert in cel-shaded 3d, with CGI mirages of their past self flickering in the distance. The bridge sees them confronting a dune that morphs into a digital portal, while the final chorus has the desert bloom into a neon-lit cityscape.",
+   "mood": "Quiet verses show the artist walking alone under a warm sunset, peaking in choruses with the dune erupting into a digital storm.",
+   "performance_approach": "The artist's movements are fluid but strained, with CGI elements reacting to their emotions (e.g. sand swirling when they mention 'panic burn').",
+   "cinematic_style": "Cel-shaded 3d with digital overlays.",
+   "palette": [
+    "Desert oranges",
+    "Electric blues",
+    "Neon pinks"
+   ],
+   "environment": "A shifting desert with surreal CGI elements.",
+   "wardrobe": "Minimalist with glowing circuit patterns on the skin.",
+   "movement": "Long, weary walks that quicken in choruses.",
+   "narrative_level": "hybrid",
+   "hero_frame": "https://i.scdn.co/image/ab67616d0000b273f796d0326b6e84c366e1806c",
+   "suggested_look": "cel-shaded-3d"
+  },
+  {
+   "title": "Afrofuturist Departure",
+   "premise": "In an afrofuturist metropolis, the artist stands at a glowing train platform where their shadow takes on a life of its own. The bridge sees them confronting a holographic version of themselves, while the final chorus has the train disappear into a starry void, leaving only the artist's silhouette.",
+   "mood": "Quiet verses show the artist in a dimly lit station, peaking in choruses with the hologram breaking apart into stardust.",
+   "performance_approach": "The artist's movements are tense, with the shadow performing actions that mirror their internal conflict.",
+   "cinematic_style": "Afrofuturist with digital motion graphics.",
+   "palette": [
+    "Deep purples",
+    "Stellar blues",
+    "Golden accents"
+   ],
+   "environment": "A futuristic train station with holographic elements.",
+   "wardrobe": "High-tech with fabric that shimmers like circuitry.",
+   "movement": "Stiff, controlled motions that become more fluid in choruses.",
+   "narrative_level": "narrative",
+   "hero_frame": "https://i.scdn.co/image/ab67616d0000b273f796d0326b6e84c366e1806c",
+   "suggested_look": "afrofuturist"
+  }
+ ],
+ "model": "qwen3:8b"
+}

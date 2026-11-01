@@ -153,7 +153,7 @@ The suites above stand in for the paid services. Once a release, run the whole p
 
 Run it with the provider keys the app itself saved (never type or paste a key anywhere); the engine receives them through environment variables exactly as the shell does. A provider key that has been revoked shows up in the diagnostics as a plain sentence.
 
-**Known gap:** the browser end-to-end specs (`e2e/`) need the sample project in `mock-data/`, which is not in the repository (it is git-ignored and was lost), so on a clean checkout several of them cannot find the "Exit Plan" project. The screens are covered by the screenshot harness and the unit and component suites meanwhile; restoring a small committed sample project for the e2e specs is on the list.
+**The sample project for the browser tests** is committed in `sample-data/` (a small "Exit Plan": 23 shots in six scenes, the song's analysis, a short placeholder sound). `src/devmock.ts` answers the app's commands from it when the page is opened with `?mock`; it lives outside `public/`, so it never ships in the app. If you change it, run the whole browser suite (`npx playwright test`): several specs name its shots (`01-04`), its title and its length (3:11.44, which the scrub slider's 0.04 step needs to divide evenly).
 
 ## Adding a test
 

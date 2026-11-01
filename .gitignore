@@ -31,7 +31,7 @@ analysis/.venv/
 __pycache__/
 
 # local UI preview data
-mock-data/
+mock-data/            # the old, uncommitted sample; the committed one is sample-data/
 
 # local preview config
 .claude/

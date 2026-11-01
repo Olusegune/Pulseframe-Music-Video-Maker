@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.58.1 (2026-11-01)
+
+- **Fix: choosing how a project renders could be undone by a late answer.** On the wizard's review step, the app asks what was chosen before; if that answer arrived after you had clicked, it put the old choice back. Your click now wins.
+- **Fix: a damaged answer about Seedream no longer crashes the screen.** The picture-model chooser now shows no Seedream group when the engine's answer is incomplete, instead of "Something went wrong on this screen".
+- **Fix (accessibility): the timeline's row of transition handles** now says what it is to screen readers (it had a label but no role).
+- **The browser tests run again on a clean checkout.** The sample project they need is committed in `sample-data/` (it had been lost), and all 44 specs pass.
+
 ## 1.58.0 (2026-11-01)
 
 Made by making a real film (see the guide's worked example, *Type 7 Civilizations*): 11 shots, 1080p, 48 seconds, 6.4 US dollars on real providers.

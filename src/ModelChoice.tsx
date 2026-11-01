@@ -29,6 +29,12 @@ export function seedreamRouteNote(r: { available: boolean; verified: boolean; wh
 }
 
 /** Pure: Auto's pick in words, with the price and why, or the problem. */
+/** The engine's answer about Seedream, only if it has the parts the chooser draws; anything else (an engine that is too old, a damaged answer) shows no Seedream group instead of crashing the screen. */
+export function usableSeedream(x: unknown): SeedreamStatus | null {
+  const s = x as Partial<SeedreamStatus> | null | undefined;
+  return s && typeof s === "object" && s.auto && typeof s.auto === "object" && Array.isArray(s.routes) ? (s as SeedreamStatus) : null;
+}
+
 export function seedreamPickText(p: Pick<SeedreamPick, "usd" | "reason">): string {
   return `${p.reason}${p.usd == null ? "" : ` Listed price about $${p.usd < 0.1 ? p.usd.toFixed(3) : p.usd.toFixed(2)} a picture.`}`;
 }
@@ -49,7 +55,7 @@ export function ModelChoice({ dir, kind, onChanged }: { dir: string; kind: "imag
   const [sd, setSd] = useState<SeedreamStatus | null>(null);
   const [sdNote, setSdNote] = useState("");
   useEffect(() => {
-    if (kind === "image") api.providers<SeedreamStatus>("seedream").then(setSd).catch(() => setSd(null));
+    if (kind === "image") api.providers<SeedreamStatus>("seedream").then((r) => setSd(usableSeedream(r))).catch(() => setSd(null));
   }, [kind, dir]);
   const pin = async (row: { provider: string; model: string } | null) => {
     setBusy(true); setErr("");

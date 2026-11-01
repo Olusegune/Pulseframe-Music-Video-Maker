@@ -64,7 +64,7 @@ export function TransitionHandles({ dir, shots, pps, top, onChanged }: { dir: st
   const idx = open ? ordered.findIndex((s) => s.id === open) : -1;
   const shot = idx > 0 ? ordered[idx] : null;
   return (
-    <div className="tl-trans" ref={ref} style={{ top }} aria-label="Transitions between shots">
+    <div className="tl-trans" ref={ref} style={{ top }} role="group" aria-label="Transitions between shots">
       {ordered.slice(1).map((s, i) => {
         const kind = s.transition ?? "cut";
         const info = transitionInfo(kind);

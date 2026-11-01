@@ -1,0 +1,925 @@
+{
+ "schema_version": 1,
+ "meta": {
+  "TITLE": "EXIT PLAN",
+  "DURATION": "03:16.4",
+  "GENRE": "Cinematic musical drama / Noir-soul / Psychological drama",
+  "VISUAL STYLE": "Premium stylized 3D painterly animation, sophisticated Black Nigerian characters, mature naturalistic facial acting, rich atmospheric lighting.",
+  "SETTING": "The Blue Hour, an intimate 1950s Chicago-inspired jazz club, and various locations in Sege's memories.",
+  "NOTES": "NOTE ON MUSIC SYNC: Time windows below are editorial guides. All musician close-ups must ultimately be aligned with the actual audible instrumental phrases in the master recording. Do not introduce an imaginary trumpet or piano solo where none exists.",
+  "END CARD": "END CARD: Your past may explain your survival responses. It does not have to determine your future. Healing may involve trauma-informed therapy, journaling, supportive relationships, prayer and faith. You can learn to recognize your triggers and build healthier ways of relating."
+ },
+ "characters": [],
+ "scenes": [
+  {
+   "number": 1,
+   "heading": "THE CITY THAT NEVER STOPS RAINING",
+   "fields": {
+    "SETTING": "EXT. CITY STREET — NIGHT"
+   },
+   "notes": {
+    "PURPOSE": "Opening instrumental"
+   },
+   "characters": [],
+   "sung_lines": [],
+   "start": 0.0,
+   "end": 42.008,
+   "shots": [
+    {
+     "id": "S01-01",
+     "scene": 1,
+     "number": 1,
+     "description": "Location: Ext. City Street — Night. Rain gently falls over an elegant, old-fashioned street. Wet cobblestones reflect golden streetlamps. A vintage black sedan glides past. A woman in a tailored coat hurries beneath an umbrella. The camera floats toward a small jazz club. Its illuminated sign reads: THE BLUE HOUR From inside comes the warm sound of music. Through the rain-streaked window, we glimpse silhouettes, candlelit tables and a singer standing at a microphone. The camera moves through the glass.",
+     "framing": "wide",
+     "camera_moves": [],
+     "performers": [],
+     "start": 0.0,
+     "end": 11.056,
+     "section": "Intro",
+     "lyrics": [],
+     "sync_accents": [
+      0.093,
+      2.043,
+      3.483,
+      4.644,
+      7.245,
+      8.707,
+      9.868,
+      11.006
+     ],
+     "source_shots": [
+      "S01-01"
+     ],
+     "beats": [
+      "Location: Ext. City Street — Night. Rain gently falls over an elegant, old-fashioned street. Wet cobblestones reflect golden streetlamps. A vintage black sedan glides past. A woman in a tailored coat hurries beneath an umbrella. The camera floats toward a small jazz club. Its illuminated sign reads: THE BLUE HOUR From inside comes the warm sound of music. Through the rain-streaked window, we glimpse silhouettes, candlelit tables and a singer standing at a microphone. The camera moves through the glass."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S01-02",
+     "scene": 1,
+     "number": 2,
+     "description": "Location: Int. The Blue Hour — Night. A beautiful, intimate jazz club. Burgundy velvet booths. Dark mahogany walls. Brass lamps. Candlelight. Wisps of atmospheric haze drift through shafts of amber light. The clientele is stylish and predominantly Nigerian. Elegant Black women wear 1950s-inspired fitted dresses, classy short skirts, small hats, gloves and pearls. Men wear sharp double-breasted suits, suspenders, polished shoes and fedoras. Waiters weave through the room with trays of drinks. A woman laughs softly at something her companion whispers. A couple dances slowly beside the stage.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 11.056,
+     "end": 19.543,
+     "section": "Intro",
+     "lyrics": [
+      "My mind dey pack bag"
+     ],
+     "sync_accents": [
+      12.469,
+      13.932,
+      16.231
+     ],
+     "source_shots": [
+      "S01-02"
+     ],
+     "beats": [
+      "Location: Int. The Blue Hour — Night. A beautiful, intimate jazz club. Burgundy velvet booths. Dark mahogany walls. Brass lamps. Candlelight. Wisps of atmospheric haze drift through shafts of amber light. The clientele is stylish and predominantly Nigerian. Elegant Black women wear 1950s-inspired fitted dresses, classy short skirts, small hats, gloves and pearls. Men wear sharp double-breasted suits, suspenders, polished shoes and fedoras. Waiters weave through the room with trays of drinks. A woman laughs softly at something her companion whispers. A couple dances slowly beside the stage."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S01-03",
+     "scene": 1,
+     "number": 3,
+     "description": "Camera — Band Wide Shot. Five musicians perform beneath warm spotlights. PIANIST: Nigerian man, late 40s, midnight-blue suit, ivory shirt. Fingers moving gracefully across the keys. TRUMPETER: Nigerian man, early 40s, burgundy suit, fedora. Expressive face, polished brass trumpet. SAXOPHONIST: Nigerian man, 50s, dark green suit. Calm, soulful presence. BASSIST: Nigerian man, 40s, charcoal suit, playing upright bass. DRUMMER: Nigerian man, 30s, black waistcoat and rolled sleeves, playing with elegant restraint. PERFORMANCE INSERTS — MUSICAL ACCENTS When the piano becomes prominent, cut to a low-angle close-up of fingers moving over the keyboard. When the bass line becomes prominent, cut to the bassist's right hand plucking the strings, followed by his left hand shifting along the fingerboard. When the percussion introduces a fill, cut to the drummer's hands and the vibrating cymbal. When a trumpet or saxophone phrase is actually audible, cut to the appropriate musician playing. These shots should feel spontaneous and musically precise, never like a checklist.",
+     "framing": "close-up",
+     "camera_moves": [],
+     "performers": [],
+     "start": 19.543,
+     "end": 26.532,
+     "section": "Verse 1",
+     "lyrics": [
+      "My mind dey pack bag",
+      "Before trouble land",
+      "Survival instinct"
+     ],
+     "sync_accents": [
+      20.317,
+      22.941,
+      25.565
+     ],
+     "source_shots": [
+      "S01-03"
+     ],
+     "beats": [
+      "Camera — Band Wide Shot. Five musicians perform beneath warm spotlights. PIANIST: Nigerian man, late 40s, midnight-blue suit, ivory shirt. Fingers moving gracefully across the keys. TRUMPETER: Nigerian man, early 40s, burgundy suit, fedora. Expressive face, polished brass trumpet. SAXOPHONIST: Nigerian man, 50s, dark green suit. Calm, soulful presence. BASSIST: Nigerian man, 40s, charcoal suit, playing upright bass. DRUMMER: Nigerian man, 30s, black waistcoat and rolled sleeves, playing with elegant restraint. PERFORMANCE INSERTS — MUSICAL ACCENTS When the piano becomes prominent, cut to a low-angle close-up of fingers moving over the keyboard. When the bass line becomes prominent, cut to the bassist's right hand plucking the strings, followed by his left hand shifting along the fingerboard. When the percussion introduces a fill, cut to the drummer's hands and the vibrating cymbal. When a trumpet or saxophone phrase is actually audible, cut to the appropriate musician playing. These shots should feel spontaneous and musically precise, never like a checklist."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S01-04",
+     "scene": 1,
+     "number": 4,
+     "description": "Camera — Slow Dolly Toward Center Stage. A mature Nigerian man stands at a vintage chrome microphone. This is SEGE, late 40s. Charcoal double-breasted suit. Cream shirt. Dark fedora tilted slightly forward. He begins to sing. His voice carries experience. He looks toward a small, apparently empty table near the stage. Then closes his eyes.",
+     "framing": "medium",
+     "camera_moves": [
+      "dolly"
+     ],
+     "performers": [],
+     "start": 26.532,
+     "end": 35.019,
+     "section": "Verse 1",
+     "lyrics": [
+      "Survival instinct",
+      "No dey sleep for hand",
+      "I learned too young",
+      "How to read a face"
+     ],
+     "sync_accents": [
+      28.212,
+      30.836,
+      33.46
+     ],
+     "source_shots": [
+      "S01-04"
+     ],
+     "beats": [
+      "Camera — Slow Dolly Toward Center Stage. A mature Nigerian man stands at a vintage chrome microphone. This is SEGE, late 40s. Charcoal double-breasted suit. Cream shirt. Dark fedora tilted slightly forward. He begins to sing. His voice carries experience. He looks toward a small, apparently empty table near the stage. Then closes his eyes."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S01-05",
+     "scene": 1,
+     "number": 5,
+     "description": "Location: Int. Modern Apartment — Night. A younger SEGE, early 30s, stands near the living-room doorway. His partner, AMARA, is talking to him. She is frustrated, but not threatening. She wants him to hear something important. We cannot hear their conversation over the song. Sege listens. His eyes drift toward the door. Then toward his keys. His breathing becomes shallow.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 35.019,
+     "end": 42.008,
+     "section": "Verse 1",
+     "lyrics": [
+      "How to read a face",
+      "One cold goodbye",
+      "And I move first place",
+      "Love fit become prison"
+     ],
+     "sync_accents": [
+      36.084,
+      37.918,
+      41.355
+     ],
+     "source_shots": [
+      "S01-05"
+     ],
+     "beats": [
+      "Location: Int. Modern Apartment — Night. A younger SEGE, early 30s, stands near the living-room doorway. His partner, AMARA, is talking to him. She is frustrated, but not threatening. She wants him to hear something important. We cannot hear their conversation over the song. Sege listens. His eyes drift toward the door. Then toward his keys. His breathing becomes shallow."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    }
+   ],
+   "hint_start": 0.0,
+   "hint_end": 12.0
+  },
+  {
+   "number": 2,
+   "heading": "BEFORE TROUBLE LANDS",
+   "fields": {
+    "SETTING": "INT. CHILDHOOD HOME — NIGHT"
+   },
+   "notes": {
+    "PURPOSE": "First narrative passage"
+   },
+   "characters": [],
+   "sung_lines": [],
+   "start": 42.008,
+   "end": 68.965,
+   "shots": [
+    {
+     "id": "S02-01",
+     "scene": 2,
+     "number": 1,
+     "description": "The pianist plays a delicate phrase. The camera follows his fingers across the keyboard. MATCH CUT:",
+     "framing": "medium",
+     "camera_moves": [
+      "match cut"
+     ],
+     "performers": [],
+     "start": 42.008,
+     "end": 48.997,
+     "section": "Pre-Chorus",
+     "lyrics": [
+      "Love fit become prison",
+      "If I miss the sign",
+      "I lock one eye open",
+      "Even when you fine"
+     ],
+     "sync_accents": [
+      46.626
+     ],
+     "source_shots": [
+      "S02-01"
+     ],
+     "beats": [
+      "The pianist plays a delicate phrase. The camera follows his fingers across the keyboard. MATCH CUT:"
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S02-02",
+     "scene": 2,
+     "number": 2,
+     "description": "Location: Int. Childhood Home — Night. A small hand slides along a bedroom door. LITTLE SEGE, eight years old, listens to adults arguing beyond it. A heavy footstep approaches. He freezes.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 48.997,
+     "end": 55.986,
+     "section": "Pre-Chorus",
+     "lyrics": [
+      "Even when you fine",
+      "I want to stay",
+      "But my chest dey race",
+      "Like somebody knock"
+     ],
+     "sync_accents": [
+      50.712
+     ],
+     "source_shots": [
+      "S02-02"
+     ],
+     "beats": [
+      "Location: Int. Childhood Home — Night. A small hand slides along a bedroom door. LITTLE SEGE, eight years old, listens to adults arguing beyond it. A heavy footstep approaches. He freezes."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S02-03",
+     "scene": 2,
+     "number": 3,
+     "description": "A sharp drum accent. MATCH CUT: A door slams in the childhood memory. Little Sege flinches. RETURN TO APARTMENT Adult Sege flinches as Amara reaches toward him. She stops, hurt and confused. He looks ashamed. RETURN TO JAZZ CLUB Sege sings into the microphone. The camera holds on his eyes. For a moment, he seems far away.",
+     "framing": "medium",
+     "camera_moves": [
+      "match cut"
+     ],
+     "performers": [],
+     "start": 55.986,
+     "end": 62.975,
+     "section": "Pre-Chorus",
+     "lyrics": [
+      "Like somebody knock",
+      "On an old locked gate"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S02-03"
+     ],
+     "beats": [
+      "A sharp drum accent. MATCH CUT: A door slams in the childhood memory. Little Sege flinches. RETURN TO APARTMENT Adult Sege flinches as Amara reaches toward him. She stops, hurt and confused. He looks ashamed. RETURN TO JAZZ CLUB Sege sings into the microphone. The camera holds on his eyes. For a moment, he seems far away."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S02-04",
+     "scene": 2,
+     "number": 4,
+     "description": "Location: Int. Modern Apartment — Night. Sege enters the bedroom. He opens the wardrobe. On the upper shelf sits a travel bag. He takes it down. Places it on the bed. One shirt. His wallet. A charger. His movements are practiced.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 62.975,
+     "end": 68.965,
+     "section": "Chorus",
+     "lyrics": [
+      "Exit plan",
+      "Inside my head again",
+      "Exit plan"
+     ],
+     "sync_accents": [
+      65.039,
+      68.824
+     ],
+     "source_shots": [
+      "S02-04"
+     ],
+     "beats": [
+      "Location: Int. Modern Apartment — Night. Sege enters the bedroom. He opens the wardrobe. On the upper shelf sits a travel bag. He takes it down. Places it on the bed. One shirt. His wallet. A charger. His movements are practiced."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    }
+   ],
+   "hint_start": 36.0,
+   "hint_end": 63.0
+  },
+  {
+   "number": 3,
+   "heading": "THE BAG IS ALREADY PACKED",
+   "fields": {
+    "SETTING": "INT. MODERN APARTMENT"
+   },
+   "notes": {
+    "PURPOSE": "Exit-plan refrain"
+   },
+   "characters": [],
+   "sung_lines": [],
+   "start": 68.965,
+   "end": 92.927,
+   "shots": [
+    {
+     "id": "S03-01",
+     "scene": 3,
+     "number": 1,
+     "description": "The camera moves close to the bassist's fingers plucking a low note. The string vibrates. MATCH CUT: Sege's hand trembles slightly as he zips a compartment. FLASHBACK — PREVIOUS RELATIONSHIP A younger Sege stands outside another apartment. A former partner closes the door after a painful breakup. He is left holding a suitcase. The latch clicks.",
+     "framing": "medium",
+     "camera_moves": [
+      "match cut"
+     ],
+     "performers": [],
+     "start": 68.965,
+     "end": 74.956,
+     "section": "Chorus",
+     "lyrics": [
+      "Exit plan",
+      "I no wan break, I wan mend",
+      "This woman no be my past"
+     ],
+     "sync_accents": [
+      70.31,
+      71.773
+     ],
+     "source_shots": [
+      "S03-01"
+     ],
+     "beats": [
+      "The camera moves close to the bassist's fingers plucking a low note. The string vibrates. MATCH CUT: Sege's hand trembles slightly as he zips a compartment. FLASHBACK — PREVIOUS RELATIONSHIP A younger Sege stands outside another apartment. A former partner closes the door after a painful breakup. He is left holding a suitcase. The latch clicks."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S03-02",
+     "scene": 3,
+     "number": 2,
+     "description": "If a brass phrase occurs here, the trumpeter raises his instrument and plays an expressive line. Begin tight on the valves. Rise slowly toward his face. The note carries us back into the apartment. If the recording features a different instrument, use that player instead.",
+     "framing": "close-up",
+     "camera_moves": [],
+     "performers": [],
+     "start": 74.956,
+     "end": 80.946,
+     "section": "Chorus",
+     "lyrics": [
+      "So why my body still dey run?",
+      "Exit plan",
+      "Why I dey run from sun?"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S03-02"
+     ],
+     "beats": [
+      "If a brass phrase occurs here, the trumpeter raises his instrument and plays an expressive line. Begin tight on the valves. Rise slowly toward his face. The note carries us back into the apartment. If the recording features a different instrument, use that player instead."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S03-03",
+     "scene": 3,
+     "number": 3,
+     "description": "Location: Int. Modern Apartment. Amara stands in the bedroom doorway. She sees the travel bag. Her expression changes. Sege looks at her. He has been preparing to leave before she has asked him to go.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 80.946,
+     "end": 86.937,
+     "section": "Verse 2",
+     "lyrics": [
+      "Why I dey run from sun?",
+      "You touch my sleeve",
+      "And my hands go stiff"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S03-03"
+     ],
+     "beats": [
+      "Location: Int. Modern Apartment. Amara stands in the bedroom doorway. She sees the travel bag. Her expression changes. Sege looks at her. He has been preparing to leave before she has asked him to go."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S03-04",
+     "scene": 3,
+     "number": 4,
+     "description": "Sege sings the refrain. The camera circles him slowly. Behind him, the band continues.",
+     "framing": "medium",
+     "camera_moves": [
+      "circl"
+     ],
+     "performers": [],
+     "start": 86.937,
+     "end": 92.927,
+     "section": "Verse 2",
+     "lyrics": [
+      "And my hands go stiff",
+      "I hear old noise",
+      "In a brand-new kiss",
+      "Your laugh sweet me"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S03-04"
+     ],
+     "beats": [
+      "Sege sings the refrain. The camera circles him slowly. Behind him, the band continues."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    }
+   ],
+   "hint_start": 63.0,
+   "hint_end": 93.0
+  },
+  {
+   "number": 4,
+   "heading": "THE INVISIBLE ALARM",
+   "fields": {
+    "SETTING": "INT. CHILDHOOD BEDROOM — NIGHT"
+   },
+   "notes": {
+    "PURPOSE": "Intimate memory passage"
+   },
+   "characters": [],
+   "sung_lines": [],
+   "start": 92.927,
+   "end": 116.89,
+   "shots": [
+    {
+     "id": "S04-01",
+     "scene": 4,
+     "number": 1,
+     "description": "Location: Int. Modern Apartment — Another Evening. A happier memory. Amara and Sege laugh together over dinner. She leans against him. He smiles. For a moment, he seems completely at ease. Then she wraps her arms around him. His eyes drift toward the hallway. His smile fades. SUBJECTIVE VISUAL The hallway stretches unnaturally. The lights become colder. An EXIT sign flickers at the far end. The sound of the music remains, but the image suggests the alarm inside his body.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 92.927,
+     "end": 98.918,
+     "section": "Verse 2",
+     "lyrics": [
+      "Your laugh sweet me",
+      "But fear dey bite",
+      "I count the doors",
+      "When you hold me tight"
+     ],
+     "sync_accents": [
+      93.994
+     ],
+     "source_shots": [
+      "S04-01"
+     ],
+     "beats": [
+      "Location: Int. Modern Apartment — Another Evening. A happier memory. Amara and Sege laugh together over dinner. She leans against him. He smiles. For a moment, he seems completely at ease. Then she wraps her arms around him. His eyes drift toward the hallway. His smile fades. SUBJECTIVE VISUAL The hallway stretches unnaturally. The lights become colder. An EXIT sign flickers at the far end. The sound of the music remains, but the image suggests the alarm inside his body."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S04-02",
+     "scene": 4,
+     "number": 2,
+     "description": "A close-up of the pianist's face. His eyes are closed. His fingers move across the keys. MATCH CUT:",
+     "framing": "close-up",
+     "camera_moves": [
+      "match cut"
+     ],
+     "performers": [],
+     "start": 98.918,
+     "end": 104.409,
+     "section": "Verse 2",
+     "lyrics": [
+      "When you hold me tight"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S04-02"
+     ],
+     "beats": [
+      "A close-up of the pianist's face. His eyes are closed. His fingers move across the keys. MATCH CUT:"
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S04-03",
+     "scene": 4,
+     "number": 3,
+     "description": "Location: Int. Childhood Bedroom — Night. Little Sege opens a small bag beneath his bed. Inside are a toy car, a folded shirt and a family photograph. He holds the toy car. He is a child who has already learned to prepare for danger.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 104.409,
+     "end": 110.899,
+     "section": "Pre-Chorus",
+     "lyrics": [
+      "I know this ain’t",
+      "The same old wound",
+      "Still my heart dey hide",
+      "Like it smell doom"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S04-03"
+     ],
+     "beats": [
+      "Location: Int. Childhood Bedroom — Night. Little Sege opens a small bag beneath his bed. Inside are a toy car, a folded shirt and a family photograph. He holds the toy car. He is a child who has already learned to prepare for danger."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S04-04",
+     "scene": 4,
+     "number": 4,
+     "description": "Sege grips the microphone stand. Then slowly loosens his hand.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 110.899,
+     "end": 116.89,
+     "section": "Pre-Chorus",
+     "lyrics": [
+      "Like it smell doom",
+      "I want your warmth",
+      "I want your name",
+      "But my feet dey dream",
+      "Of a midnight train",
+      "Exit plan"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S04-04"
+     ],
+     "beats": [
+      "Sege grips the microphone stand. Then slowly loosens his hand."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    }
+   ],
+   "hint_start": 93.0,
+   "hint_end": 117.0
+  },
+  {
+   "number": 5,
+   "heading": "I NO WAN BREAK, I WAN MEND",
+   "fields": {
+    "SETTING": "INT. CHILDHOOD HOME — MEMORY SPACE"
+   },
+   "notes": {
+    "PURPOSE": "Emotional turning point"
+   },
+   "characters": [],
+   "sung_lines": [],
+   "start": 116.89,
+   "end": 170.804,
+   "shots": [
+    {
+     "id": "S05-01",
+     "scene": 5,
+     "number": 1,
+     "description": "Location: Int. Modern Apartment — Night. Return to the unfinished argument. The travel bag lies open on the bed. Amara sits nearby, exhausted. Sege looks at the bag. Then at her. He takes the shirt out. Returns it to the wardrobe. Closes the bag. He sits down, leaving a little space between them. He begins to speak. Amara listens. She does not immediately embrace him. This conversation matters.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 116.89,
+     "end": 129.869,
+     "section": "Chorus",
+     "lyrics": [
+      "Exit plan",
+      "Inside my head again",
+      "Exit plan",
+      "I no wan break, I wan mend",
+      "This woman no be my past",
+      "So why my body still dey run?"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S05-01"
+     ],
+     "beats": [
+      "Location: Int. Modern Apartment — Night. Return to the unfinished argument. The travel bag lies open on the bed. Amara sits nearby, exhausted. Sege looks at the bag. Then at her. He takes the shirt out. Returns it to the wardrobe. Closes the bag. He sits down, leaving a little space between them. He begins to speak. Amara listens. She does not immediately embrace him. This conversation matters."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S05-02",
+     "scene": 5,
+     "number": 2,
+     "description": "Location: Int. Childhood Home — Memory Space. Adult Sege walks slowly through the hallway. The house is silent. At the far end, Little Sege sits against the wall, clutching his small bag. Adult Sege kneels beside him. The boy looks frightened. Sege does not force contact. He sits on the floor and waits. The child studies him. Then slowly moves closer. Adult Sege opens his arms. Little Sege embraces him. HOLD ON THE EMBRACE. The camera slowly pushes in. No flashy transitions. No quick musician cutaways. The music carries the moment. The boy relaxes and rests his head against the adult's shoulder. The bag slips gently from his hand.",
+     "framing": "medium",
+     "camera_moves": [
+      "push"
+     ],
+     "performers": [],
+     "start": 129.869,
+     "end": 142.849,
+     "section": "Chorus",
+     "lyrics": [
+      "So why my body still dey run?",
+      "Exit plan",
+      "Why I dey run from sun?"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S05-02"
+     ],
+     "beats": [
+      "Location: Int. Childhood Home — Memory Space. Adult Sege walks slowly through the hallway. The house is silent. At the far end, Little Sege sits against the wall, clutching his small bag. Adult Sege kneels beside him. The boy looks frightened. Sege does not force contact. He sits on the floor and waits. The child studies him. Then slowly moves closer. Adult Sege opens his arms. Little Sege embraces him. HOLD ON THE EMBRACE. The camera slowly pushes in. No flashy transitions. No quick musician cutaways. The music carries the moment. The boy relaxes and rests his head against the adult's shoulder. The bag slips gently from his hand."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S05-03",
+     "scene": 5,
+     "number": 3,
+     "description": "Location: Int. Jazz Club — Night. A warm spotlight illuminates the singer. We see a tiny scar near his eyebrow. FLASH CUT: Adult Sege has the same scar. FLASH CUT: Little Sege has the same scar. BACK TO THE SINGER. He opens his eyes. Now we understand. THE SINGER IS THE MAN IN THE MEMORIES. He has been telling his own story. MUSICAL PERFORMANCE INSERT If the recording features an expressive instrumental phrase, show its musician in a carefully timed close-up. The pianist's fingers. The trumpeter's breath and valves. The drummer's gentle cymbal stroke. The bassist swaying with the rhythm. INTERCUT — HEALING MONTAGE Sege sits in a counselor's office, talking honestly. Sege writes in a journal: “I am afraid before anything has happened.” Sege sits beside a window in quiet prayer. Sege and Amara walk through a park, speaking openly. During a difficult conversation, Sege notices his tension. He pauses. He speaks rather than withdrawing. Amara listens, but also expresses her own needs. RETURN TO JAZZ CLUB The singer looks toward the same table we saw earlier. This time, someone is sitting there.",
+     "framing": "close-up",
+     "camera_moves": [],
+     "performers": [],
+     "start": 142.849,
+     "end": 170.804,
+     "section": "Bridge",
+     "lyrics": [
+      "If I say stay",
+      "Will you let me learn?",
+      "Will you wait with me",
+      "Till the panic burn?",
+      "No more first move",
+      "No more escape",
+      "I dey here now",
+      "Let my chest unshake",
+      "Exit plan",
+      "Inside my head again",
+      "Exit plan",
+      "I no wan break, I wan mend"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S05-03"
+     ],
+     "beats": [
+      "Location: Int. Jazz Club — Night. A warm spotlight illuminates the singer. We see a tiny scar near his eyebrow. FLASH CUT: Adult Sege has the same scar. FLASH CUT: Little Sege has the same scar. BACK TO THE SINGER. He opens his eyes. Now we understand. THE SINGER IS THE MAN IN THE MEMORIES. He has been telling his own story. MUSICAL PERFORMANCE INSERT If the recording features an expressive instrumental phrase, show its musician in a carefully timed close-up. The pianist's fingers. The trumpeter's breath and valves. The drummer's gentle cymbal stroke. The bassist swaying with the rhythm. INTERCUT — HEALING MONTAGE Sege sits in a counselor's office, talking honestly. Sege writes in a journal: “I am afraid before anything has happened.” Sege sits beside a window in quiet prayer. Sege and Amara walk through a park, speaking openly. During a difficult conversation, Sege notices his tension. He pauses. He speaks rather than withdrawing. Amara listens, but also expresses her own needs. RETURN TO JAZZ CLUB The singer looks toward the same table we saw earlier. This time, someone is sitting there."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    }
+   ],
+   "hint_start": 117.0,
+   "hint_end": 144.0
+  },
+  {
+   "number": 6,
+   "heading": "LEARNING TO STAY",
+   "fields": {
+    "SETTING": "EXT. THE BLUE HOUR — NIGHT"
+   },
+   "notes": {
+    "PURPOSE": "Final refrain and outro"
+   },
+   "characters": [],
+   "sung_lines": [],
+   "start": 170.804,
+   "end": 196.72,
+   "shots": [
+    {
+     "id": "S06-01",
+     "scene": 6,
+     "number": 1,
+     "description": "Location: Int. Jazz Club — Night. The camera follows Sege's gaze. At a candlelit table sits AMARA, older now. She is listening to him sing. She smiles gently. He smiles back. PERFORMANCE MONTAGE — FINAL MUSICAL PHRASES A wide shot of the band. A close-up of the pianist's hands, if featured. The trumpeter completing a phrase, if audible. The drummer's final accent. The bassist's last resonant note. The singer finishes the song. The room applauds. Sege removes his fedora. He bows.",
+     "framing": "close-up",
+     "camera_moves": [],
+     "performers": [],
+     "start": 170.804,
+     "end": 178.792,
+     "section": "Final Chorus",
+     "lyrics": [
+      "I no wan break, I wan mend",
+      "This woman no be my past",
+      "So why my body still dey run?"
+     ],
+     "sync_accents": [],
+     "source_shots": [
+      "S06-01"
+     ],
+     "beats": [
+      "Location: Int. Jazz Club — Night. The camera follows Sege's gaze. At a candlelit table sits AMARA, older now. She is listening to him sing. She smiles gently. He smiles back. PERFORMANCE MONTAGE — FINAL MUSICAL PHRASES A wide shot of the band. A close-up of the pianist's hands, if featured. The trumpeter completing a phrase, if audible. The drummer's final accent. The bassist's last resonant note. The singer finishes the song. The room applauds. Sege removes his fedora. He bows."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S06-02",
+     "scene": 6,
+     "number": 2,
+     "description": "Location: Int. Jazz Club — Moments Later. Sege and Amara sit together at the table. The music has ended. They talk quietly. He listens. His car keys rest beside a candle. He does not reach for them.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 178.792,
+     "end": 187.778,
+     "section": "Outro",
+     "lyrics": [
+      "Exit plan",
+      "I wan love, I wan sun"
+     ],
+     "sync_accents": [
+      184.854,
+      186.34
+     ],
+     "source_shots": [
+      "S06-02"
+     ],
+     "beats": [
+      "Location: Int. Jazz Club — Moments Later. Sege and Amara sit together at the table. The music has ended. They talk quietly. He listens. His car keys rest beside a candle. He does not reach for them."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    },
+    {
+     "id": "S06-03",
+     "scene": 6,
+     "number": 3,
+     "description": "Location: Ext. The Blue Hour — Night. The camera moves backward through the rain-streaked window. Inside, the couple continues talking. Outside, rain falls. A faint suggestion of dawn begins to color the horizon.",
+     "framing": "medium",
+     "camera_moves": [],
+     "performers": [],
+     "start": 187.778,
+     "end": 196.72,
+     "section": "Outro",
+     "lyrics": [],
+     "sync_accents": [
+      188.987,
+      191.634,
+      194.444
+     ],
+     "source_shots": [
+      "S06-03"
+     ],
+     "beats": [
+      "Location: Ext. The Blue Hour — Night. The camera moves backward through the rain-streaked window. Inside, the couple continues talking. Outside, rain falls. A faint suggestion of dawn begins to color the horizon."
+     ],
+     "renderer": "auto",
+     "state": "planned",
+     "flags": [],
+     "performance": "",
+     "expression": "",
+     "lighting": "",
+     "camera_movement": "",
+     "lyric_cue": ""
+    }
+   ],
+   "hint_start": 171.0,
+   "hint_end": 196.4
+  }
+ ]
+}

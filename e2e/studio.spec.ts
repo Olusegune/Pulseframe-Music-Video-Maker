@@ -142,10 +142,10 @@ test.describe("the inspector", () => {
     await expect(own.getByText("Use my image or clip")).toBeVisible();
   });
 
-  test("a shot can be played in a look of its own, set from the Shot tab", async ({ page }) => {
+  test("a shot can be played in a look of its own, set from the Keyframe tab", async ({ page }) => {
     await openStudio(page);
     await selectShot(page);
-    await page.locator(".insp-tabs").getByRole("tab", { name: "Shot" }).click();
+    await page.locator(".insp-tabs").getByRole("tab", { name: "Keyframe" }).click();
     const pick = page.getByLabel("Look for this shot");
     await expect(pick).toHaveValue("");
     await pick.selectOption("anime");

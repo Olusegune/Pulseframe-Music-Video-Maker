@@ -914,8 +914,9 @@ function RenderChoice({ dir }: { dir: string }) {
   const [mode, setMode] = useState<string>("");
   const [comfy, setComfy] = useState<"unknown" | "looking" | "ready" | "partial" | "missing">("unknown");
   const [note, setNote] = useState("");
-  useEffect(() => { api.routing<{ mode: string; chosen: boolean }>(dir, "status").then((r) => setMode(r.chosen ? r.mode : "")).catch(() => {}); }, [dir]);
-  const set = async (m: string) => { setMode(m); await api.routing(dir, "set", { mode: m }).catch(() => {}); if (m === "local" && comfy === "unknown") find(); };
+  const touched = useRef(false);                  // once you have chosen, a late answer about the earlier choice must not put it back
+  useEffect(() => { api.routing<{ mode: string; chosen: boolean }>(dir, "status").then((r) => { if (!touched.current) setMode(r.chosen ? r.mode : ""); }).catch(() => {}); }, [dir]);
+  const set = async (m: string) => { touched.current = true; setMode(m); await api.routing(dir, "set", { mode: m }).catch(() => {}); if (m === "local" && comfy === "unknown") find(); };
   const find = async () => {
     setComfy("looking"); setNote("");
     try {

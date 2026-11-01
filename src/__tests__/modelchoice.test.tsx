@@ -56,3 +56,13 @@ describe("Seedream 5.0 Pro routes", () => {
     expect(seedreamPickText({ usd: null, reason: "x" })).toBe("x");
   });
 });
+
+
+describe("the Seedream chooser copes with an answer it cannot use", () => {
+  it("accepts a complete status and refuses anything else, so the screen never crashes on it", async () => {
+    const { usableSeedream } = await import("../ModelChoice");
+    const good = { auto: { available: true }, routes: [{ provider: "kie" }] };
+    expect(usableSeedream(good)).toBe(good);
+    for (const bad of [null, undefined, 5, "x", {}, { auto: {} }, { routes: [] }, { auto: null, routes: [] }, { auto: { available: true }, routes: "no" }]) expect(usableSeedream(bad)).toBeNull();
+  });
+});
