@@ -70,6 +70,12 @@ Bugs these layers found when they were added (and which stay fixed): a dialog an
 
 These use stand-ins for the AI brain, the providers' schemas and prices; they prove PULSEFRAME's code. **No real Seedream, Kie.ai, fal.ai or ByteDance request has been made by any test**, so no route is marked proven. A real smoke test needs the owner's approval and a budget.
 
+### Creative presets
+
+| Area | Engine (`analysis/tests`) | Screen (`src/__tests__`) |
+|---|---|---|
+| Catalogue, settings, stacking, preview, apply, undo, suggestions, files | `test_presets`: every built-in preset valid and resolvable, only real settings, no dancing switched on, precedence, a preview that touches nothing, apply that leaves everything else alone, undo that respects later choices, energy before tempo in suggestions, hostile preset files, a damaged or newer record, the shell's aspect list kept in step, the command line | `presets.test.tsx` (colours, wording, the stack, filtering and search, the sheet, its place under More) |
+
 ### Timeline, transitions, lip-sync, dance and camera (1.15)
 
 | Kind | Engine (`analysis/tests`) | Screen (`src/__tests__`) |

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Creative presets.** A new **Presets** sheet (under *More*): 33 built-in recipes for the look, acting, performance controls and delivery, in five kinds (production, music treatment, performance, visual, delivery). Stack them, **preview** what would change, apply, and **undo**. What you already chose is kept unless you tick *Replace mine*; a scene's or a shot's own look, approved pictures and takes, and your song are never touched; nothing is regenerated or charged. Music treatments only **suggest**: each says what tempo and energy it suits and the screen explains why it fits your song. Keep your own presets, favourites, and share a preset as a small file. Ported from FilmCrafter's preset engine and adapted (see `docs/architecture/PORT_LEDGER.md`).
+- **Cinematic Storybook 2.5D** look: angular expressive figures, simplified anatomy, matte painterly materials, graphic shadows, layered backgrounds, restrained texture and controlled motion, written to work in any setting. It is held by the existing strict-look and reference-redrawing behaviour.
+
 ## 1.54.0 (2026-10-30)
 
 - **Performance Director.** A new sheet (left rail under *More*, or the command palette) for what the song feels and what each person does about it: an **emotion map** read from the lyrics and the story (not the tempo), character profiles with **inner and outer** states, and **acting beats on the song's clock** (before, on or after a line, holds and silences). AI drafts show their price first and never replace what you wrote; a free word-based guess is labelled weak. A shot's prompt gets the beats inside it and who feels what, capped to a few relevant details. Projects without the new file are unchanged.

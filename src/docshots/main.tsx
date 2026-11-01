@@ -23,6 +23,7 @@ import { IntegritySheet } from "../Integrity";
 import { DirectionSheet } from "../Direction";
 import { PerformanceDirectorSheet } from "../PerformanceDirector";
 import { ShotSummary } from "../ShotSummary";
+import { PresetLibrarySheet } from "../PresetLibrary";
 import { StyleBibleSheet } from "../StyleBible";
 import { InstrumentsSheet } from "../Instruments";
 import { AdvisorSheet } from "../Advisor";
@@ -301,6 +302,31 @@ mockIPC((cmd, a) => {
       if (x.action === "state") return { shot: "S01-01", shot_seconds: 6, video: null, video_seconds: null, image: "s1.png", image_is_start: true, orientation: "video", quality: "std", background: "video", note: "", notes: [], ready: false, missing: ["a motion video"], prompt: { mode: "auto", text: "", only: false } };
       return null;
     }
+    case "presets": {
+      const pr = (id: string, type: string, name: string, description: string, over: Record<string, unknown> = {}) => ({ id, type, group: type, name, description, use: "", version: 1, includes: [], settings: {}, complexity: 1,
+        mine: false, favorite: false, recent: false, in_stack: false, suggested: null, ...over });
+      const rows = [
+        pr("narrative_music_video", "production", "Narrative music video", "A story told through the song, with natural acting.", { includes: ["natural_acting", "youtube_16_9"] }),
+        pr("animated_musical", "production", "Animated musical", "Expressive animated characters in a stylised 3D world.", { includes: ["expressive_animation", "stylized_3d_animation", "youtube_16_9"], complexity: 3 }),
+        pr("afrobeat_narrative", "treatment", "Afrobeat / Afrofusion narrative", "A story-led treatment where the groove stays in the music and the acting stays restrained unless the story asks for more.",
+          { includes: ["restrained_emotional"], suggested: { score: 3, why: "The song's energy is mid and 112 BPM is in its range." } }),
+        pr("ballad", "treatment", "Ballad", "Slow, restrained and held, with a pause before the first move.", { includes: ["restrained_emotional"], favorite: true }),
+        pr("restrained_emotional", "performance", "Restrained emotional", "Held back and internal: the feeling shows in the eyes and breath, not the face.", { settings: { acting: "restrained" } }),
+        pr("natural_acting", "performance", "Natural acting", "Truthful everyday acting with small motivated gestures.", { settings: { acting: "natural" } }),
+        pr("expressive_animation", "performance", "Expressive animation", "Open, readable faces and gestures with selective exaggeration."),
+        pr("cinematic_storybook_2_5d", "visual", "Cinematic Storybook 2.5D", "Illustrated storybook frames with layered depth, matte painted materials and graphic shadows.", { settings: { look: "cinematic-storybook-25d" } }),
+        pr("stylized_3d_animation", "visual", "Stylised 3D animation", "Appealing stylised 3D characters and sets."),
+        pr("anime_look", "visual", "Anime", "Clean line art and cel shading with expressive eyes."),
+        pr("youtube_16_9", "delivery", "YouTube 16:9", "The standard widescreen music video."),
+        pr("vertical_9_16", "delivery", "Vertical 9:16", "Tall frames for TikTok, Reels and Shorts."),
+      ];
+      if (x.action === "plan") return { stack: ["afrobeat_narrative", "cinematic_storybook_2_5d"], order: [], notes: ["This changes the film's look for pictures and videos made from now on. Pictures and takes already made stay as they are, and a scene or shot with its own look keeps it.", "Nothing is regenerated, no provider is called and nothing is spent: only settings change, and every change can be undone."],
+        changes: [{ key: "acting", status: "new", now: "natural", to: "restrained", by: "restrained_emotional", set: false }, { key: "controls", status: "new", now: {}, to: { intensity: -1, exaggeration: -1, movement: "reduce" }, by: "restrained_emotional", set: false },
+          { key: "look", status: "yours", now: "low-poly", to: "cinematic-storybook-25d", by: "cinematic_storybook_2_5d", set: true }] };
+      if (x.action === "apply") return { changed: ["acting", "controls"], kept: ["look"], same: [], plan: null };
+      return { presets: rows, stack: [], types: ["production", "treatment", "performance", "visual", "delivery"], applied: 1, has_project: true, song: { bpm: 112, energy: "mid", energy_mean: 6.2 }, current: null,
+        look_names: { "cinematic-storybook-25d": "Cinematic Storybook 2.5D", "low-poly": "Low-poly 3D" } };
+    }
     case "performance_director": {
       // Exit Plan as the Performance Director would hold it: a draft emotion map, one profile, a few beats. Kept while the page is open so editing and saving can be tried.
       type Row = Record<string, unknown>;
@@ -384,6 +410,7 @@ const scenes: Record<string, () => ReactNode> = {
   instruments: () => <InstrumentsSheet dir={DIR} onClose={noop} />,
   stylebible: () => <StyleBibleSheet dir={DIR} onClose={noop} />,
   direction: () => <DirectionSheet dir={DIR} onClose={noop} />,
+  presets: () => <PresetLibrarySheet dir={DIR} onClose={noop} />,
   performancedirector: () => <PerformanceDirectorSheet dir={DIR} onClose={noop} />,
   shotsummary: () => card(<ShotSummary ownLook="Low-poly 3D" onLook={noop} shot={{ id: "S05-01", start: 92.93, end: 98.92, section: "Bridge", performers: ["Sege (Black Nigerian, 30s, wearing a faded velvet blazer, eyes showing emotional weariness)", "Amara (Black Nigerian, 30s, wearing a silk blouse with intricate patterns, warm and comforting presence)"],
     emotion: "Tender but with hidden anxiety", performance_intensity: 4, purpose: "Establish the memory's warmth vs. the looming threat",

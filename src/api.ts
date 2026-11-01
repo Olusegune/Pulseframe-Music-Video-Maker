@@ -242,6 +242,15 @@ export type PdFit = { shot: string; needs: { mode: string; people: number; secon
   models: { label: string; provider: string; model: string; price_usd: number; proven: boolean; fits: string[]; gaps: string[]; readable: boolean; note: string }[] };
 export type PdPrice = { calls: number; usd: number; local: boolean; note: string };
 
+/** Creative presets (presets.py): recipes for the look, acting, performance controls and delivery, stackable, previewed, applied and undone. */
+export type PresetRow = { id: string; type: "production" | "treatment" | "performance" | "visual" | "delivery" | "custom"; group: string; name: string; description: string; use: string; version: number;
+  includes: string[]; settings: Record<string, unknown>; fits?: { bpm?: number[]; energy?: string }; complexity: number; mine: boolean; favorite: boolean; recent: boolean; in_stack: boolean;
+  suggested: { score: number; why: string } | null };
+export type PresetCatalog = { presets: PresetRow[]; stack: string[]; types: string[]; applied: number; has_project: boolean; song: { bpm?: number; energy?: string; energy_mean?: number };
+  current: Record<string, { value: unknown; set: boolean }> | null; look_names: Record<string, string> };
+export type PresetChange = { key: string; status: "new" | "same" | "yours" | "replace"; now: unknown; to: unknown; by: string; set: boolean };
+export type PresetPlan = { stack: string[]; order: string[]; changes: PresetChange[]; notes: string[] };
+
 export type Probe = { duration: number; peaks: number[]; title?: string | null; artist?: string | null; kind: "audio" | "video" };
 export type Onboarding = { stage: WizardStage; done: WizardStage[]; skipped: WizardStage[]; concept?: "propose" | null;
   concept_notes?: string; source_video?: string | null; song_name?: string; probe?: { duration: number; peaks: number[] } };
@@ -362,6 +371,8 @@ export const api = {
   customFrame: <T = CustomFrameState>(dir: string, action: "state" | "insert" | "remove" | "cast", data: Record<string, unknown> = {}) => invoke<T>("custom_frame", { dir, action, data }),
   layerKit: <T = { styles: LayerStyle[] }>(dir: string, action: "styles" | "save" | "apply" | "delete_style" | "lyrics" | "lyrics_remove" | "templates" | "template_save" | "template_apply" | "template_delete" | "template_remove", data: Record<string, unknown> = {}) => invoke<T>("layer_kit", { dir, action, data }),
   shotSound: (dir: string, action: "get" | "set" | "delete" | "restore" | "reset" | "split", data: Record<string, unknown>) => invoke<ShotSound>("shot_sound", { dir, action, data }),
+  presets: <T = unknown>(dir: string, action: "catalog" | "plan" | "apply" | "undo" | "save_mine" | "delete_mine" | "favorite" | "export" | "import_file" | "stack_get", data: Record<string, unknown> = {}) =>
+    invoke<T>("presets", { dir, action, data }),
   performanceDirector: <T = unknown>(dir: string, action: "get" | "emotion_set" | "emotion_guess" | "emotion_estimate" | "emotion_write" | "profile_set" | "profile_clear" | "profile_estimate" | "profile_write"
     | "beats_set" | "beats_add" | "beats_remove" | "beats_estimate" | "beats_write" | "shot_text" | "overview" | "preset" | "reset" | "mode_set" | "rehearsal" | "drafts" | "video_fit" | "review", data: Record<string, unknown> = {}) =>
     invoke<T>("performance_director", { dir, action, data }),

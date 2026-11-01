@@ -131,6 +131,11 @@
      "prompt": "Whiteboard animation: black marker line drawings appearing stroke by stroke on a clean white board, occasional single accent colour.",
      "avoid": "full colour rendering, 3D, photorealism"},
 
+    {"id": "cinematic-storybook-25d", "name": "Cinematic Storybook 2.5D", "group": "2D", "fit": "Best for emotional stories in any setting",
+     "description": "Illustrated storybook frames with layered depth: angular expressive figures, matte painted materials and graphic shadows.",
+     "prompt": "Cinematic Storybook 2.5D: stylised angular figures with simplified anatomy and large expressive eyes, readable as a silhouette and built the same way in every shot; matte painterly materials with restrained dry-brush texture and no gloss; graphic hard-edged shadow shapes; layered backgrounds in foreground, midground and background planes with gentle atmospheric depth that lightens and cools the distance; stylised motivated lighting with a clear key light; a restrained, harmonious palette that follows the story's setting; 2D illustration with 3D-like depth, controlled performance-led motion and no unmotivated camera movement.",
+     "avoid": "photorealistic skin or hair, waxy or plastic surfaces, glossy shiny materials, a uniform yellow or golden colour cast, heavy bloom, excessive noise or random texture, inconsistent identity or proportions between shots, smooth 3D-render faces, thick uniform black outlines, unmotivated camera movement"},
+
     {"id": "live-action", "name": "Cinematic live action", "group": "Live action",
      "description": "Looks filmed with real actors and a cinema camera.",
      "prompt": "Cinematic live-action footage: real actors and locations, shot on a cinema camera with anamorphic lenses, natural skin texture, filmic colour grade and grain.",

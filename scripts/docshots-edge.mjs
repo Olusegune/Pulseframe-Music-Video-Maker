@@ -65,6 +65,7 @@ const SCENES = {
   stylebible: ["art-style.png", "scene=stylebible"],
   instruments: ["instruments.png", "scene=instruments"],
   performancedirector: ["performance-director.png", "scene=performancedirector"],
+  presets: ["creative-presets.png", "scene=presets"],
   performancecontrols: ["performance-controls.png", "scene=performancedirector&click=Shots%20%26%20controls"],
   rehearsal: ["rehearsal.png", "scene=performancedirector&click=Rehearsal"],
   advisor: ["model-plans.png", "scene=advisor"],

@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { Sheet } from "./Sheet";
+import { api, errorText, type PresetCatalog, type PresetChange, type PresetPlan, type PresetRow } from "./api";
+import * as I from "./icons";
+import "./presets.css";
+
+export type PresetFilter = "all" | "favorites" | "mine" | PresetRow["type"];
+export const FILTERS: { id: PresetFilter; label: string }[] = [
+  { id: "all", label: "All" }, { id: "production", label: "Production" }, { id: "treatment", label: "Music treatment" }, { id: "performance", label: "Performance" },
+  { id: "visual", label: "Visual" }, { id: "delivery", label: "Delivery" }, { id: "favorites", label: "Favourites" }, { id: "mine", label: "Mine" },
+];
+const KEY_LABEL: Record<string, string> = { look: "Look", acting: "Acting style", controls: "Performance controls", delivery: "Delivery", aspect: "Frame shape" };
+const STATUS_TEXT: Record<string, string> = { new: "New", same: "Already so", yours: "Yours: kept", replace: "Replaced" };
+
+/** Pure: a soft, repeatable colour for a preset's card, so every preset looks like itself before it has a picture. */
+export function thumbStyle(id: string): { background: string } {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return { background: `linear-gradient(135deg, hsl(${h} 38% 22%), hsl(${(h + 48) % 360} 42% 34%))` };
+}
+
+/** Pure: where a preset's picture is shipped (public/presets/<id>.webp). A preset without one keeps its colour tile. */
+export const thumbSrc = (id: string): string => `presets/${id}.webp`;
+
+/** A card's picture: the preset's own image when there is one, otherwise a soft colour tile with its kind. The tile is always underneath, so a missing or slow picture never leaves a hole. */
+export function PresetThumb({ id, kind }: { id: string; kind: string }) {
+  const [ok, setOk] = useState(true);
+  return (
+    <div className="prs-thumb" style={thumbStyle(id)} aria-hidden="true">
+      {ok && <img src={thumbSrc(id)} alt="" loading="lazy" onError={() => setOk(false)} />}
+      <span>{kind === "treatment" ? "music" : kind}</span>
+    </div>);
+}
+
+/** Pure: a setting's name, in words. */
+export const keyLabel = (k: string): string => KEY_LABEL[k] ?? k;
+/** Pure: what a status means, in words. */
+export const statusText = (s: string): string => STATUS_TEXT[s] ?? s;
+
+/** Pure: a setting's value, in words (a look by its name, controls as a short list). */
+export function valueText(key: string, v: unknown, looks: Record<string, string> = {}): string {
+  if (v == null || v === "") return "not chosen";
+  if (key === "look") return looks[String(v)] ?? String(v);
+  if (key === "delivery") return String((v as { export?: string }).export ?? "").replace(/^./, (c) => c.toUpperCase());
+  if (key === "controls") {
+    const e = Object.entries(v as Record<string, unknown>);
+    return e.length ? e.map(([k, x]) => `${k.replace("_", " ")} ${x}`).join(", ") : "none";
+  }
+  return String(v);
+}
+
+/** Pure: the stack after pressing Add or Remove on a preset (order is the order they were added; adding twice does nothing). */
+export function toggleInStack(stack: string[], id: string): string[] {
+  return stack.includes(id) ? stack.filter((x) => x !== id) : [...stack, id];
+}
+
+/** Pure: which presets a filter and a search show, with the ones suggested for this song first. */
+export function filterPresets(rows: PresetRow[], filter: PresetFilter, query: string): PresetRow[] {
+  const q = query.trim().toLowerCase();
+  const shown = rows.filter((p) => (filter === "all" ? true : filter === "favorites" ? p.favorite : filter === "mine" ? p.mine : p.type === filter)
+    && (!q || `${p.name} ${p.description} ${p.use}`.toLowerCase().includes(q)));
+  return [...shown].sort((a, b) => (b.suggested?.score ?? 0) - (a.suggested?.score ?? 0));
+}
+
+/** Pure: the sentence under the preview: what will happen, in a line. */
+export function planSummary(changes: Pick<PresetChange, "status">[]): string {
+  const n = (s: string) => changes.filter((c) => c.status === s).length;
+  const bits = [n("new") + n("replace") ? `${n("new") + n("replace")} will change` : "", n("yours") ? `${n("yours")} of yours will be kept` : "", n("same") ? `${n("same")} already so` : ""].filter(Boolean);
+  return bits.length ? bits.join(" · ") : "Nothing to change.";
+}
+
+/**
+ * Creative presets: a recipe for the look, the acting, the controls and the delivery of a video, that you can stack, preview, apply and undo. Choosing one never makes, regenerates or charges anything:
+ * only settings change, what you already chose is kept unless you say otherwise, and a scene's or a shot's own look and every approved picture and take are left alone. Suggestions come from the
+ * song and are only suggestions.
+ */
+export function PresetLibrarySheet({ dir, onClose, onChanged }: { dir: string; onClose: () => void; onChanged?: () => void }) {
+  const [cat, setCat] = useState<PresetCatalog | null>(null);
+  const [stack, setStack] = useState<string[]>([]);
+  const [filter, setFilter] = useState<PresetFilter>("all");
+  const [query, setQuery] = useState("");
+  const [plan, setPlan] = useState<PresetPlan | null>(null);
+  const [replace, setReplace] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [mineName, setMineName] = useState("");
+  const load = useCallback(() => api.presets<PresetCatalog>(dir, "catalog").then((c) => { setCat(c); setStack((s) => (s.length ? s : c.stack)); }).catch((e) => setErr(errorText(e))), [dir]);
+  useEffect(() => { load(); }, [load]);
+  const run = async (fn: () => Promise<unknown>, done?: string) => {
+    setBusy(true); setErr(""); setNote("");
+    try { await fn(); await load(); if (done) setNote(done); onChanged?.(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
+  const looks = cat?.look_names ?? {};
+  const rows = useMemo(() => filterPresets(cat?.presets ?? [], filter, query), [cat, filter, query]);
+  const byId = useMemo(() => new Map((cat?.presets ?? []).map((p) => [p.id, p])), [cat]);
+  const preview = async () => { setErr(""); setPlan(null); setReplace([]); try { setPlan(await api.presets<PresetPlan>(dir, "plan", { stack })); } catch (e) { setErr(errorText(e)); } };
+  const apply = () => run(async () => {
+    const r = await api.presets<{ changed: string[]; kept: string[] }>(dir, "apply", { stack, replace });
+    setPlan(null);
+    setNote(r.changed.length ? `Applied: ${r.changed.map(keyLabel).join(", ").toLowerCase()}.${r.kept.length ? ` Kept yours: ${r.kept.map(keyLabel).join(", ").toLowerCase()}.` : ""}` : "Nothing needed to change.");
+  });
+  const undo = () => run(async () => {
+    const r = await api.presets<{ restored: string[]; kept_as_changed_since: string[] }>(dir, "undo");
+    setPlan(null);
+    setNote(`Put back: ${r.restored.map(keyLabel).join(", ").toLowerCase() || "nothing"}.${r.kept_as_changed_since.length ? ` Left as you changed it since: ${r.kept_as_changed_since.map(keyLabel).join(", ").toLowerCase()}.` : ""}`);
+  });
+  const exportOne = async (id: string) => {
+    const path = await saveDialog({ defaultPath: `${id}.json`, filters: [{ name: "Pulseframe preset", extensions: ["json"] }] });
+    if (path) await run(() => api.presets(dir, "export", { id, path }), "Saved as a file you can share.");
+  };
+  const importOne = async () => {
+    const path = await openDialog({ filters: [{ name: "Pulseframe preset", extensions: ["json"] }] });
+    if (typeof path === "string") await run(() => api.presets(dir, "import_file", { path }), "Imported. It is under Mine.");
+  };
+  return (
+    <Sheet onDismiss={onClose} label="Creative presets" className="prs-sheet">
+      <div className="rv-head">
+        <div><h2>Creative presets</h2><p className="sub">Start from a recipe, then change anything. Choosing one never makes, regenerates or charges anything.</p></div>
+        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+      </div>
+      {err && <div className="error-text" role="alert">{err}</div>}
+      {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
+      <div className="prs-tools">
+        <div className="prs-filters" role="group" aria-label="Kind of preset">
+          {FILTERS.map((f) => <button key={f.id} className={`chip ${filter === f.id ? "on" : ""}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</button>)}
+        </div>
+        <input type="search" className="prs-search" placeholder="Search presets" aria-label="Search presets" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      {cat && cat.song.bpm != null && <p className="dim prs-song">Suggestions are for your song: {cat.song.bpm} BPM, {cat.song.energy} energy. They are only suggestions; nothing is chosen for you.</p>}
+      <div className="prs-stack" aria-label="Your stack">
+        <b>Your stack</b>
+        {stack.length === 0 && <span className="dim">Add presets below. Later ones win over earlier ones; what you already chose is kept.</span>}
+        {stack.map((id, i) => <span key={id} className="prs-pill"><i>{i + 1}</i>{byId.get(id)?.name ?? id}<button aria-label={`Remove ${byId.get(id)?.name ?? id} from the stack`} onClick={() => { setStack(toggleInStack(stack, id)); setPlan(null); }}><I.Close size={12} /></button></span>)}
+        <div className="prs-stack-actions">
+          <button className="btn primary" disabled={busy || stack.length === 0} onClick={preview}>Preview changes</button>
+          <button className="btn" disabled={busy || !cat?.applied} onClick={undo} title="Puts back what the last application changed, but only where it is still as it left it">Undo last</button>
+        </div>
+      </div>
+      {plan && (
+        <section className="prs-plan" aria-label="What applying would change">
+          <h3>What this would change</h3>
+          <p className="dim">{planSummary(plan.changes)}</p>
+          <ul>
+            {plan.changes.map((c) => (
+              <li key={c.key} className={`prs-ch ${c.status}`}>
+                <b>{keyLabel(c.key)}</b>
+                <span>{valueText(c.key, c.now, looks)} → {valueText(c.key, c.to, looks)}</span>
+                <span className="prs-st">{statusText(replace.includes(c.key) ? "replace" : c.status)}</span>
+                {c.status === "yours" && <label className="prs-rep"><input type="checkbox" checked={replace.includes(c.key)} onChange={(e) => setReplace(e.target.checked ? [...replace, c.key] : replace.filter((k) => k !== c.key))} /> Replace mine</label>}
+              </li>))}
+          </ul>
+          {plan.notes.map((n) => <p key={n} className="dim prs-note">{n}</p>)}
+          <div className="prs-stack-actions"><button className="btn primary" disabled={busy} onClick={apply}>Apply</button><button className="btn" onClick={() => setPlan(null)}>Cancel</button></div>
+        </section>)}
+      {!cat && !err && <p className="dim">Loading…</p>}
+      {cat && rows.length === 0 && <div className="pd-empty"><b>No presets here.</b><p className="dim">Try another kind, or clear the search.</p></div>}
+      <ul className="prs-grid">
+        {rows.map((p) => (
+          <li key={p.id} className={`prs-card ${p.in_stack || stack.includes(p.id) ? "on" : ""}`}>
+            <PresetThumb id={p.id} kind={p.type} />
+            <div className="prs-body">
+              <div className="prs-top"><b>{p.name}</b>
+                <button className="icon-btn" aria-pressed={p.favorite} aria-label={`${p.favorite ? "Remove" : "Add"} ${p.name} ${p.favorite ? "from" : "to"} favourites`} onClick={() => run(() => api.presets(dir, "favorite", { id: p.id, on: !p.favorite }))}>{p.favorite ? "★" : "☆"}</button></div>
+              <p className="dim prs-desc">{p.description}</p>
+              {p.suggested && <p className="prs-sug"><I.Sparkle size={12} /> Suggested for your song: {p.suggested.why}</p>}
+              {p.includes.length > 0 && <p className="dim prs-inc">Includes {p.includes.map((i) => byId.get(i)?.name ?? i).join(", ")}</p>}
+              <div className="prs-actions">
+                <button className={`btn ${stack.includes(p.id) ? "" : "primary"}`} onClick={() => { setStack(toggleInStack(stack, p.id)); setPlan(null); }}>{stack.includes(p.id) ? "Remove from stack" : "Add to stack"}</button>
+                <button className="link" onClick={() => exportOne(p.id)}>Export</button>
+                {p.mine && <button className="link" onClick={() => run(() => api.presets(dir, "delete_mine", { id: p.id }), "Deleted.")}>Delete</button>}
+              </div>
+            </div>
+          </li>))}
+      </ul>
+      <div className="rv-foot prs-foot">
+        <input className="prs-name" placeholder="Name your choices to keep them as a preset" aria-label="Name for your own preset" value={mineName} onChange={(e) => setMineName(e.target.value)} />
+        <button className="btn" disabled={busy || !mineName.trim()} onClick={() => run(async () => { await api.presets(dir, "save_mine", { name: mineName, stack }); setMineName(""); }, "Kept under Mine.")}>Keep as my preset</button>
+        <button className="btn" disabled={busy} onClick={importOne}>Import a preset file</button>
+        <div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>Close</button>
+      </div>
+    </Sheet>
+  );
+}

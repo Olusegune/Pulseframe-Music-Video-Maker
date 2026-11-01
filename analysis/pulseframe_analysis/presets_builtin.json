@@ -1,0 +1,633 @@
+{
+ "schema": 1,
+ "note": "Built-in presets. A preset is data: the settings it carries (look, acting, controls, delivery, aspect), the presets it includes, and what song it suits (fits: advice only). Colour and editing presets arrive with the Colour Studio and the editing foundation.",
+ "presets": [
+  {
+   "id": "restrained_emotional",
+   "type": "performance",
+   "group": "Performance",
+   "name": "Restrained emotional",
+   "description": "Held back and internal: the feeling shows in the eyes and breath, not the face.",
+   "use": "For songs about things people cannot say out loud.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "acting": "restrained",
+    "controls": {
+     "intensity": -1,
+     "exaggeration": -1,
+     "movement": "reduce"
+    }
+   },
+   "complexity": 1
+  },
+  {
+   "id": "natural_acting",
+   "type": "performance",
+   "group": "Performance",
+   "name": "Natural acting",
+   "description": "Truthful everyday acting with small motivated gestures.",
+   "use": "The safe default for most stories.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "acting": "natural"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "expressive_animation",
+   "type": "performance",
+   "group": "Performance",
+   "name": "Expressive animation",
+   "description": "Open, readable faces and gestures with selective exaggeration.",
+   "use": "For animated looks and playful or bold songs.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "acting": "expressive",
+    "controls": {
+     "exaggeration": 1
+    }
+   },
+   "complexity": 1
+  },
+  {
+   "id": "dramatic_vocal",
+   "type": "performance",
+   "group": "Performance",
+   "name": "Dramatic vocal performance",
+   "description": "Big feeling carried by the singer, with strong eye contact.",
+   "use": "For belted, confessional or climactic vocals.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "acting": "dramatic",
+    "controls": {
+     "intensity": 1,
+     "eye_contact": "stronger"
+    }
+   },
+   "complexity": 1
+  },
+  {
+   "id": "dance_driven",
+   "type": "performance",
+   "group": "Performance",
+   "name": "Dance-driven",
+   "description": "Energetic and physical, with the body moving more openly. Dancing is still only asked for shot by shot.",
+   "use": "For videos built around movement.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "acting": "energetic",
+    "controls": {
+     "movement": "more"
+    }
+   },
+   "complexity": 1
+  },
+  {
+   "id": "cinematic_live_action",
+   "type": "visual",
+   "group": "Visual",
+   "name": "Cinematic photorealism",
+   "description": "Looks filmed with real actors and a cinema camera.",
+   "use": "A realistic, filmic music video.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "look": "live-action"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "stylized_3d_animation",
+   "type": "visual",
+   "group": "Visual",
+   "name": "Stylised 3D animation",
+   "description": "Appealing stylised 3D characters and sets.",
+   "use": "An animated musical or a playful story.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "look": "stylized-3d"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "anime_look",
+   "type": "visual",
+   "group": "Visual",
+   "name": "Anime",
+   "description": "Clean line art and cel shading with expressive eyes.",
+   "use": "Emotional, stylised stories.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "look": "anime"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "graphic_novel",
+   "type": "visual",
+   "group": "Visual",
+   "name": "Graphic novel",
+   "description": "Inked comic-book panels with halftone shading.",
+   "use": "Dramatic or noir stories.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "look": "motion-comic"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "stop_motion_look",
+   "type": "visual",
+   "group": "Visual",
+   "name": "Stop motion",
+   "description": "Handcrafted puppets and miniature sets.",
+   "use": "A tactile, handmade feel.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "look": "stop-motion"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "claymation_look",
+   "type": "visual",
+   "group": "Visual",
+   "name": "Claymation",
+   "description": "Characters sculpted from clay with visible fingerprints.",
+   "use": "A warm, handmade feel.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "look": "claymation"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "cinematic_storybook_2_5d",
+   "type": "visual",
+   "group": "Visual",
+   "name": "Cinematic Storybook 2.5D",
+   "description": "Illustrated storybook frames with layered depth, matte painted materials and graphic shadows.",
+   "use": "A graceful, consistent illustrated look for any setting.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "look": "cinematic-storybook-25d"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "youtube_16_9",
+   "type": "delivery",
+   "group": "Delivery",
+   "name": "YouTube 16:9",
+   "description": "The standard widescreen music video.",
+   "use": "Most music videos.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "delivery": {
+     "export": "youtube"
+    },
+    "aspect": "16:9"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "vertical_9_16",
+   "type": "delivery",
+   "group": "Delivery",
+   "name": "Vertical 9:16",
+   "description": "Tall frames for TikTok, Reels and Shorts.",
+   "use": "Social clips.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "delivery": {
+     "export": "vertical"
+    },
+    "aspect": "9:16"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "square_1_1",
+   "type": "delivery",
+   "group": "Delivery",
+   "name": "Square 1:1",
+   "description": "Square frames for feeds.",
+   "use": "Feed posts.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "delivery": {
+     "export": "square"
+    },
+    "aspect": "1:1"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "cinema_widescreen",
+   "type": "delivery",
+   "group": "Delivery",
+   "name": "Cinema widescreen",
+   "description": "Wide 2.39:1 frames.",
+   "use": "A cinematic music film.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [],
+   "settings": {
+    "delivery": {
+     "export": "cinema"
+    },
+    "aspect": "2.39:1"
+   },
+   "complexity": 1
+  },
+  {
+   "id": "narrative_music_video",
+   "type": "production",
+   "group": "Production",
+   "name": "Narrative music video",
+   "description": "A story told through the song, with natural acting.",
+   "use": "The song carries a story.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "natural_acting",
+    "youtube_16_9"
+   ],
+   "settings": {},
+   "complexity": 2,
+   "fits": {
+    "energy": "mid"
+   }
+  },
+  {
+   "id": "performance_video",
+   "type": "production",
+   "group": "Production",
+   "name": "Performance video",
+   "description": "The artist performing, with strong vocal presence.",
+   "use": "A video built around the singer.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "dramatic_vocal",
+    "youtube_16_9"
+   ],
+   "settings": {},
+   "complexity": 2,
+   "fits": {
+    "energy": "high"
+   }
+  },
+  {
+   "id": "animated_musical",
+   "type": "production",
+   "group": "Production",
+   "name": "Animated musical",
+   "description": "Expressive animated characters in a stylised 3D world.",
+   "use": "A playful, story-led animated video.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "expressive_animation",
+    "stylized_3d_animation",
+    "youtube_16_9"
+   ],
+   "settings": {},
+   "complexity": 3
+  },
+  {
+   "id": "choreography_video",
+   "type": "production",
+   "group": "Production",
+   "name": "Choreography video",
+   "description": "Built around dance, in widescreen.",
+   "use": "A video where the dancing is the point.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "dance_driven",
+    "youtube_16_9"
+   ],
+   "settings": {},
+   "complexity": 3,
+   "fits": {
+    "energy": "high",
+    "bpm": [
+     95,
+     135
+    ]
+   }
+  },
+  {
+   "id": "conceptual_music_video",
+   "type": "production",
+   "group": "Production",
+   "name": "Conceptual music video",
+   "description": "A dreamlike, illustrated treatment with restrained acting.",
+   "use": "Mood and metaphor over plot.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "restrained_emotional",
+    "cinematic_storybook_2_5d",
+    "youtube_16_9"
+   ],
+   "settings": {},
+   "complexity": 3
+  },
+  {
+   "id": "cinematic_music_film",
+   "type": "production",
+   "group": "Production",
+   "name": "Cinematic music film",
+   "description": "Filmic, restrained and widescreen.",
+   "use": "A film-like piece for a quiet or emotional song.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "restrained_emotional",
+    "cinematic_live_action",
+    "cinema_widescreen"
+   ],
+   "settings": {},
+   "complexity": 3,
+   "fits": {
+    "energy": "low"
+   }
+  },
+  {
+   "id": "music_video_short",
+   "type": "production",
+   "group": "Production",
+   "name": "Music video short",
+   "description": "A short vertical clip with natural acting.",
+   "use": "A teaser or social clip.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "natural_acting",
+    "vertical_9_16"
+   ],
+   "settings": {},
+   "complexity": 1
+  },
+  {
+   "id": "afrobeat_narrative",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "Afrobeat / Afrofusion narrative",
+   "description": "A story-led treatment where the groove stays in the music and the acting stays restrained unless the story asks for more.",
+   "use": "A danceable song that is really about something else.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "restrained_emotional"
+   ],
+   "settings": {},
+   "complexity": 1,
+   "fits": {
+    "energy": "mid",
+    "bpm": [
+     90,
+     125
+    ]
+   }
+  },
+  {
+   "id": "neo_soul",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "Neo-soul",
+   "description": "Intimate and unhurried, with natural acting.",
+   "use": "A warm, close, low-energy song.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "natural_acting"
+   ],
+   "settings": {
+    "controls": {
+     "framing": "intimate"
+    }
+   },
+   "complexity": 1,
+   "fits": {
+    "energy": "low",
+    "bpm": [
+     60,
+     100
+    ]
+   }
+  },
+  {
+   "id": "hip_hop_performance",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "Hip-hop performance",
+   "description": "Direct to camera, with strong eye contact and presence.",
+   "use": "A rapped or spoken-word performance.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "dramatic_vocal"
+   ],
+   "settings": {},
+   "complexity": 1,
+   "fits": {
+    "energy": "mid",
+    "bpm": [
+     70,
+     110
+    ]
+   }
+  },
+  {
+   "id": "rnb_romance",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "R&B romance",
+   "description": "Close and tender, with natural acting.",
+   "use": "A love song.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "natural_acting"
+   ],
+   "settings": {
+    "controls": {
+     "framing": "intimate",
+     "hesitation": 0.5
+    }
+   },
+   "complexity": 1,
+   "fits": {
+    "energy": "low",
+    "bpm": [
+     55,
+     100
+    ]
+   }
+  },
+  {
+   "id": "gospel_worship",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "Gospel / worship",
+   "description": "Open, sincere and expressive.",
+   "use": "A song of praise, hope or testimony.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "dramatic_vocal"
+   ],
+   "settings": {},
+   "complexity": 1,
+   "fits": {
+    "energy": "mid",
+    "bpm": [
+     60,
+     120
+    ]
+   }
+  },
+  {
+   "id": "pop",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "Pop",
+   "description": "Bright, open and expressive.",
+   "use": "A catchy, energetic song.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "expressive_animation"
+   ],
+   "settings": {},
+   "complexity": 1,
+   "fits": {
+    "energy": "high",
+    "bpm": [
+     100,
+     130
+    ]
+   }
+  },
+  {
+   "id": "ballad",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "Ballad",
+   "description": "Slow, restrained and held, with a pause before the first move.",
+   "use": "A slow, emotional song.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "restrained_emotional"
+   ],
+   "settings": {
+    "controls": {
+     "hesitation": 0.5
+    }
+   },
+   "complexity": 1,
+   "fits": {
+    "energy": "low",
+    "bpm": [
+     50,
+     85
+    ]
+   }
+  },
+  {
+   "id": "cinematic_orchestral",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "Cinematic orchestral",
+   "description": "Wide, restrained and filmic.",
+   "use": "A score or a sweeping instrumental song.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "restrained_emotional",
+    "cinema_widescreen"
+   ],
+   "settings": {},
+   "complexity": 1,
+   "fits": {
+    "energy": "low",
+    "bpm": [
+     50,
+     100
+    ]
+   }
+  },
+  {
+   "id": "childrens_music",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "Children's music",
+   "description": "Bright, expressive and clear, in stylised 3D.",
+   "use": "A song for young viewers.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "expressive_animation",
+    "stylized_3d_animation"
+   ],
+   "settings": {},
+   "complexity": 1,
+   "fits": {
+    "energy": "mid",
+    "bpm": [
+     90,
+     130
+    ]
+   }
+  },
+  {
+   "id": "experimental_abstract",
+   "type": "treatment",
+   "group": "Treatment",
+   "name": "Experimental / abstract",
+   "description": "Expressive and unconventional, in a graphic look.",
+   "use": "A song with no story to tell.",
+   "version": 1,
+   "thumbnail": null,
+   "includes": [
+    "expressive_animation",
+    "graphic_novel"
+   ],
+   "settings": {},
+   "complexity": 1
+  }
+ ]
+}

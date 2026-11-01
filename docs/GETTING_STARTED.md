@@ -1301,3 +1301,23 @@ Reading, editing, the free guess, controls, rehearsal, draft prices and model fi
 ### Files
 
 Everything is saved in `performance_director.json` in the project (emotion map, profiles, beats, chosen moments and controls). A project without that file behaves exactly as before.
+
+## 30. Creative presets
+
+A preset is a recipe for the look, the acting and the delivery of a video. Open **Presets** under **More** on the left rail (or the command palette). It lists 33 built-in presets in five kinds:
+
+- **Production**: a kind of video (narrative, performance, animated musical, choreography, conceptual, cinematic music film, short clip). Each is a stack of the others, so you can see and change what it contains.
+- **Music treatment**: Afrobeat narrative, neo-soul, hip-hop performance, R&B romance, gospel and worship, pop, ballad, cinematic orchestral, children's music, experimental. These are **suggestions, not rules**: each says what tempo and energy it suits, and the screen marks the ones that fit your song and says why ("The song's energy is mid and 112 BPM is in its range"). A fast song can still be a quiet one, so energy counts for more than tempo, and nothing is ever chosen for you.
+- **Performance**: restrained emotional, natural, expressive, dramatic vocal, dance-driven. They set the acting style and the Performance Director's project-wide controls. No preset switches dancing on for every shot.
+- **Visual**: cinematic photorealism, stylised 3D, anime, graphic novel, stop motion, claymation and the new **Cinematic Storybook 2.5D** look (angular expressive figures, matte painted materials, graphic shadows, layered depth; not tied to any one setting or period).
+- **Delivery**: YouTube 16:9, vertical 9:16, square 1:1, cinema widescreen.
+
+![Creative presets: filter by kind, a stack, and cards with the presets suggested for your song](img/creative-presets.png)
+
+**How to use it.** Press **Add to stack** on the presets you want (later ones win over earlier ones), then **Preview changes**. The preview lists each setting: *New*, *Already so*, or *Yours: kept* (you already chose something different, so it is left alone unless you tick **Replace mine**). Then **Apply**, and **Undo last** if you change your mind: it puts back only what is still as the application left it.
+
+**What a preset never does.** It never makes, regenerates or charges anything: only settings change. It never changes a scene's or a shot's own look, an approved picture or take, or your song. What you chose yourself is kept. A project that never used presets behaves exactly as before.
+
+**Yours.** Name your current choices and press **Keep as my preset**; star favourites; **Export** a preset as a small `.json` file to share, and **Import a preset file** (a file can only carry settings: no paths, pictures or keys). A preset file that asks for something Pulseframe cannot apply yet, such as a colour grade, is refused rather than half applied.
+
+**Not here yet.** Colour and editing presets arrive with the Colour Studio and the editing tools, and the preset cards use colour tiles until real previews are made (those would cost money, so they will be added only with your approval). Choosing presets before you have a song, from Home, comes in the next release.
