@@ -67,6 +67,7 @@ const SCENES = {
   performancedirector: ["performance-director.png", "scene=performancedirector"],
   presets: ["creative-presets.png", "scene=presets"],
   presetsbrowse: ["creative-presets-browse.png", "scene=presetsbrowse"],
+  colourstudio: ["colour-studio.png", "scene=colourstudio"],
   performancecontrols: ["performance-controls.png", "scene=performancedirector&click=Shots%20%26%20controls"],
   rehearsal: ["rehearsal.png", "scene=performancedirector&click=Rehearsal"],
   advisor: ["model-plans.png", "scene=advisor"],

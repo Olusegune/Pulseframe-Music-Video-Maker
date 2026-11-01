@@ -24,6 +24,7 @@ import { DirectionSheet } from "../Direction";
 import { PerformanceDirectorSheet } from "../PerformanceDirector";
 import { ShotSummary } from "../ShotSummary";
 import { PresetLibrarySheet } from "../PresetLibrary";
+import { ColourStudioSheet } from "../ColourStudio";
 import { StyleBibleSheet } from "../StyleBible";
 import { InstrumentsSheet } from "../Instruments";
 import { AdvisorSheet } from "../Advisor";
@@ -302,6 +303,19 @@ mockIPC((cmd, a) => {
       if (x.action === "state") return { shot: "S01-01", shot_seconds: 6, video: null, video_seconds: null, image: "s1.png", image_is_start: true, orientation: "video", quality: "std", background: "video", note: "", notes: [], ready: false, missing: ["a motion video"], prompt: { mode: "auto", text: "", only: false } };
       return null;
     }
+    case "grading": {
+      const warm = { temperature: 0.25, contrast: 0.12, saturation: 0.1 };
+      if (x.action === "preview") return { before: "s1.png", after: "s1g.png" };
+      return { revision: 3, grades: { film: warm, scenes: { "2": { exposure: -0.3, tint: 0.1 } }, shots: {} },
+        luts: [{ id: "0123456789abcdef", name: "Soft film print", kind: "creative", space_in: "rec709", space_out: "rec709", dims: 3, size: 17, favorite: true },
+               { id: "fedcba9876543210", name: "Camera log to Rec.709", kind: "technical", space_in: "log", space_out: "rec709", dims: 3, size: 33, favorite: false }],
+        presets: [{ name: "Warm evening", grade: warm }],
+        ranges: { exposure: [-3, 3, 0], brightness: [-1, 1, 0], contrast: [-1, 1, 0], highlights: [-1, 1, 0], shadows: [-1, 1, 0], whites: [-1, 1, 0], blacks: [-1, 1, 0], saturation: [-1, 1, 0], vibrance: [-1, 1, 0], hue: [-180, 180, 0],
+          temperature: [-1, 1, 0], tint: [-1, 1, 0], gamma: [-1, 1, 0], lift: [-1, 1, 0], gain: [-1, 1, 0] },
+        swing: { film: { clipped_whites: false, crushed_blacks: false } }, history: [{ rev: 3, at: 0, what: "set the film grade" }], can_undo: true, can_redo: false,
+        spaces: ["rec709", "srgb", "log", "hdr_pq", "hdr_hlg", "dci_p3", "other"], picture_space: "rec709",
+        shots: [{ id: "S01-01", scene: 1, heading: "THE CITY THAT NEVER STOPS RAINING" }, { id: "S01-02", scene: 1, heading: "THE CITY THAT NEVER STOPS RAINING" }, { id: "S02-01", scene: 2, heading: "THE PLATFORM" }] };
+    }
     case "presets": {
       const pr = (id: string, type: string, name: string, description: string, over: Record<string, unknown> = {}) => ({ id, type, group: type, name, description, use: "", version: 1, includes: [], settings: {}, complexity: 1,
         mine: false, favorite: false, recent: false, in_stack: false, suggested: null, ...over });
@@ -411,6 +425,7 @@ const scenes: Record<string, () => ReactNode> = {
   stylebible: () => <StyleBibleSheet dir={DIR} onClose={noop} />,
   direction: () => <DirectionSheet dir={DIR} onClose={noop} />,
   presets: () => <PresetLibrarySheet dir={DIR} onClose={noop} />,
+  colourstudio: () => <ColourStudioSheet dir={DIR} initialShot="S01-01" autoPreview onClose={noop} />,
   presetsbrowse: () => <PresetLibrarySheet dir={null} initialStack={["ballad"]} onClose={noop} onUse={noop} />,
   performancedirector: () => <PerformanceDirectorSheet dir={DIR} onClose={noop} />,
   shotsummary: () => card(<ShotSummary ownLook="Low-poly 3D" onLook={noop} shot={{ id: "S05-01", start: 92.93, end: 98.92, section: "Bridge", performers: ["Sege (Black Nigerian, 30s, wearing a faded velvet blazer, eyes showing emotional weariness)", "Amara (Black Nigerian, 30s, wearing a silk blouse with intricate patterns, warm and comforting presence)"],

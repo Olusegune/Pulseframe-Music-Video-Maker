@@ -364,8 +364,10 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         if src and take.get("media_kind") != "image" and not own_clip:
             tplan = fitmod.with_nudge(fitmod.plan(frames / FPS, fitmod.media_seconds(src, d), fitmod.effective_fit(state.get(sh["id"], {}).get("fit"), sh, project, d)[0]),
                                       state.get(sh["id"], {}).get("lip_nudge"))
-        from . import colormatch
+        from . import colormatch, grading
         grade = colormatch.filter_for(d, sh["id"]) if sh else ""        # a colour correction for this shot (Colour match), applied here and never to the take itself
+        creative = grading.filter_for(d, sh["id"], sc.get("number") if sc else None) if sh else ""     # then the creative grade (Colour Studio): film, scene, shot; also never on the take
+        grade = ",".join(x for x in (grade, creative) if x)
         key = _sha1(json.dumps([ENCODING, grade, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")

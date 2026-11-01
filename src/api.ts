@@ -386,6 +386,8 @@ export const api = {
   keyframeFaces: <A extends "faces_plan" | "faces">(dir: string, action: A, data: Record<string, unknown> = {}) =>
     invoke<A extends "faces" ? FacesResult : FacesPlan>("keyframe_check", { dir, action, data }),
   colourMatch: (dir: string, action: "state" | "analyze" | "set" | "clear", data: Record<string, unknown> = {}) => invoke<ColourMatchState>("colour_match", { dir, action, data }),
+  /** Colour Studio: creative grades per film, scene or shot, and .cube LUTs. Free and local; the takes are never changed, and the export applies the same filter text the preview frame uses. */
+  grading: <T = GradingState>(dir: string, action: GradingAction, data: Record<string, unknown> = {}) => invoke<T>("grading", { dir, action, data }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   docText: (path: string) => invoke<{ name: string; text: string; truncated: boolean }>("onboarding", { action: "doc_text", target: path }),
   choreographyStyles: () => invoke<{ styles: string[] }>("onboarding", { action: "styles" }),
@@ -564,6 +566,14 @@ export type ProducerPlanView = { stage: "start" | "assets" | "shots" | "built"; 
   approved: string[]; moves: Record<string, PlanMoveView[]>;
   script: { name: string; characters: number; scenes: number; logline: string } | null };
 export type UpdateInfo = { status: "update" | "up_to_date" | "offline" | "unavailable"; current: string; latest: string | null; url: string; notes: string; published: string | null; prerelease: boolean };
+export type GradingAction = "state" | "set_grade" | "clear_grade" | "lut_import" | "lut_remove" | "lut_favorite" | "preset_save" | "preset_apply" | "preset_delete" | "undo" | "redo" | "preview";
+export type Grade = { [k: string]: unknown; lut?: { id: string; intensity: number }; lift_rgb?: number[]; gamma_rgb?: number[]; gain_rgb?: number[]; off?: boolean };
+export type GradingLut = { id: string; name: string; kind: "creative" | "technical"; space_in: string; space_out: string; dims: number; size: number; favorite: boolean };
+export type GradingState = {
+  revision: number; grades: { film: Grade; scenes: Record<string, Grade>; shots: Record<string, Grade> }; luts: GradingLut[]; presets: { name: string; grade: Grade }[];
+  ranges: Record<string, [number, number, number]>; swing: Record<string, { clipped_whites: boolean; crushed_blacks: boolean }>; history: { rev: number; at: number; what: string }[];
+  can_undo: boolean; can_redo: boolean; spaces: string[]; picture_space: string; shots: { id: string; scene: number | null; heading: string }[];
+};
 export type ColourMatchState = { enabled: boolean; strength: number; reference: string | null; analysed: number | null; adjusted: number;
   rows: { shot: string; distance: number; bright: number; adjusted: boolean; is_reference: boolean; cast?: string }[];
   cast?: { du: number; dv: number; amount: number; name: string } | null; cast_found?: boolean; neutralise?: boolean; denoise?: "off" | "light" | "medium" };

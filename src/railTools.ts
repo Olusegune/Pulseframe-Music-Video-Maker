@@ -4,12 +4,12 @@
  * (Ctrl+Shift+P) and the menus reach every tool whatever the rail shows. Pure, so the choice can be tested.
  */
 export type ToolId = "directions" | "art" | "scenes" | "acting" | "performance" | "presets" | "continuity" | "voices" | "spoken" | "dance" | "instruments" | "models"
-  | "integrity" | "supervisor" | "ai" | "layers" | "lighting" | "colour" | "cleanup";
+  | "integrity" | "supervisor" | "ai" | "layers" | "lighting" | "grade" | "colour" | "cleanup";
 export type Phase = "plan" | "keyframes" | "video" | "export";
 
 /** The order a tool has in the More fold. */
 export const TOOL_ORDER: ToolId[] = ["directions", "art", "scenes", "acting", "performance", "presets", "continuity", "voices", "spoken", "dance", "instruments", "models",
-  "integrity", "supervisor", "ai", "layers", "lighting", "colour", "cleanup"];
+  "integrity", "supervisor", "ai", "layers", "lighting", "grade", "colour", "cleanup"];
 
 /** Tools that work before there is a shot plan; every other one needs it. */
 export const WITHOUT_PLAN: ToolId[] = ["directions", "art"];
@@ -21,7 +21,7 @@ export const TOOLS_FOR: Record<Phase, ToolId[]> = {
   plan: ["directions", "art"],
   keyframes: ["art", "scenes", "acting", "continuity", "lighting"],
   video: ["integrity", "supervisor", "models"],
-  export: ["supervisor", "layers", "colour", "cleanup"],
+  export: ["supervisor", "layers", "grade", "colour", "cleanup"],
 };
 
 /** The golden path's next step as a phase of the work (song and plan are both "plan"; nothing left to do is "export"). */

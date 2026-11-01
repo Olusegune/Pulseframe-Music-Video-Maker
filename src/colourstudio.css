@@ -1,0 +1,22 @@
+/* Colour Studio: grades per film, scene and shot, and LUTs */
+.sheet.cst-sheet { width: min(1040px, calc(100vw - 32px)); }
+.cst-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 12px; }
+.cst-order { font-size: 12px; }
+.cst-main { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 16px; max-height: min(58vh, 620px); overflow-y: auto; padding-right: 4px; }
+.cst-sliders { display: flex; flex-direction: column; gap: 6px; }
+.cst-row { display: grid; grid-template-columns: 150px 1fr 44px; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+.cst-row input[type="range"] { width: 100%; accent-color: var(--signal); }
+.cst-row output { text-align: right; color: var(--mist); font-variant-numeric: tabular-nums; }
+.cst-lutadd { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.cst-luts { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.cst-luts li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.cst-luts li span { flex: 1; min-width: 140px; }
+.cst-view { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-self: start; }
+.cst-frames { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.cst-frames > p { grid-column: 1 / -1; margin: 0; padding: 16px; border: 1px dashed var(--line-strong); border-radius: 10px; }
+.cst-frames figure { margin: 0; }
+.cst-frames img { width: 100%; display: block; border-radius: 8px; background: #000; }
+.cst-frames figcaption { font-size: 12px; color: var(--mist); margin-top: 4px; }
+.cst-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cst-sum { margin: 0; font-size: 12.5px; }
+@media (max-width: 760px) { .sheet.cst-sheet { width: calc(100vw - 16px); } .cst-main { grid-template-columns: 1fr; } .cst-row { grid-template-columns: 120px 1fr 40px; } }

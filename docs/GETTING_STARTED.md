@@ -1325,3 +1325,19 @@ A preset is a recipe for the look, the acting and the delivery of a video. Open 
 **Before you have a song.** On **Home**, **Start from a preset** opens the same library with no project: browse, add presets to a stack, see what the stack would set, and press **Use for my next song**. Home then shows "Presets ready for your next song" (with **Change** and **Clear**), and the stack is applied **once**, to the next project you make from a song: only settings change, what you choose yourself afterwards is kept, and nothing is made or charged. Suggestions for your song, favourites, your own presets and files need a project, so they appear once you have one.
 
 ![Start from a preset on Home: browse and choose before there is a song](img/creative-presets-browse.png)
+
+
+## 31. Colour Studio
+
+The Colour Studio puts a **creative look** on your pictures: warmer evenings, a cooler city, a film-print feel. It is under **Colour Studio** on the left rail (in the Export step, otherwise under More) and in the command palette. It is free, it works on a project with a shot plan, and it **never changes a take**: the grade is put on when the film is exported, and the picture you preview in the sheet is made with the same filter text the export uses, so what you see is what you get.
+
+![Colour Studio: sliders on the left, the shot before and with the grade on the right](img/colour-studio.png)
+
+- **Where it goes.** Choose **Whole film**, **One scene** or **One shot**. Each place keeps one grade (saving again replaces it, it never piles up). The picture gets the film's grade first, then the scene's, then the shot's.
+- **The sliders.** Light (exposure, brightness, contrast, highlights, shadows, whites, blacks), Colour (temperature, tint, saturation, vibrance, hue turn) and Shadows, mids and highlights (lift, gamma, gain). Each has a limit; a slider back at zero adds nothing. If a grade pushes the brightest or darkest parts to pure white or black, the sheet says so in words.
+- **Before and after.** **Show before and after** makes one frame of the shot's chosen take with and without the sliders as they are now. Nothing is saved until you press **Save grade**.
+- **LUTs.** **Add a .cube file** takes a look-up table you picked. Only strict `.cube` files are accepted (1D or 3D, finite numbers, a normal size, nothing else in the file). Say whether it is a creative look or a technical conversion and what colour space it expects. Pictures here are Rec.709, so a LUT made for log or HDR footage is kept but greyed out and never used by guesswork. **Strength** blends the LUT with the untouched picture. A LUT a grade uses cannot be removed until you take it off that grade.
+- **My looks, Undo and Redo.** Keep a saved grade as a named look and put it on any film, scene or shot later. **Undo** and **Redo** step through your last changes (grades and looks; the LUT library stays until you remove a LUT).
+- **Order of work.** The cast fix from **Colour match** still comes first, so the AI's own tint is corrected before your look goes on top. Taking a grade off gives you the original picture back, because the takes were never touched.
+
+Presets that ask for a grade are not offered yet; they arrive with the next release.
