@@ -268,6 +268,26 @@ def output_path(d: str, title: str, preset_label: str, stamp: str, status: str, 
     return path
 
 
+GAP_HOLD_S = 0.5            # a gap shorter than this between two shots (or at the very start or end of the song) is not black: the shot before it simply lasts until the next one starts
+
+
+def hold_small_gaps(shots: list, duration: float) -> list:
+    """The shots as the film shows them. A shot plan laid on the beats can leave a few frames between two shots (0.17 s was seen in a real film), and the export used to fill each with black, which
+    shows as a flash of black in the middle of a shot-to-shot cut. A gap under GAP_HOLD_S now goes to the shot before it (the first shot starts at the start of the song, the last runs to its end);
+    a longer gap stays black, because someone meant it (an intro, a silence). The song stays the clock: no shot starts or ends anywhere new except by that gap."""
+    out = []
+    for i, (sh, sc) in enumerate(shots):
+        start, end = float(sh["start"]), float(sh["end"])
+        new_start = 0.0 if i == 0 and 0 < start < GAP_HOLD_S else start
+        if i + 1 < len(shots):
+            nxt = float(shots[i + 1][0]["start"])
+            new_end = nxt if 0 < nxt - end < GAP_HOLD_S else end
+        else:
+            new_end = duration if 0 < duration - end < GAP_HOLD_S else end
+        out.append(({**sh, "start": new_start, "end": new_end} if (new_start, new_end) != (start, end) else sh, sc))
+    return out
+
+
 def build(d: str, preset_key: str, window: tuple[float, float] | None = None, size: tuple[int, int] | None = None, force: bool = False, tag: str = "",
           folder: str | None = None, name: str | None = None) -> dict:
     """The film. `window` (seconds, start and end): only that part, drawn with its layers, captions and the sound for it (a preview).
@@ -299,7 +319,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
 
     duration = song_map["duration"]
     total_frames = round(duration * FPS)
-    shots = sorted(((sh, sc) for sc in plan["scenes"] for sh in sc["shots"]), key=lambda x: x[0]["start"])
+    shots = hold_small_gaps(sorted(((sh, sc) for sc in plan["scenes"] for sh in sc["shots"]), key=lambda x: x[0]["start"]), duration)
     work = os.path.join(d, "cache", "export", preset_key)
     os.makedirs(work, exist_ok=True)
 

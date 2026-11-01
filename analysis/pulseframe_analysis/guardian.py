@@ -74,11 +74,11 @@ def check(d: str) -> dict:
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     last = 0.0
     for r in rows:                                          # the timeline itself
-        if r["start"] - last > 0.1:
+        if r["start"] - last > 0.5:                         # a shorter gap is not black: the shot before it holds until the next begins (export.hold_small_gaps)
             findings.append(_finding("info", "gap", f"A gap of {_sec(r['start'] - last)} before {r['shot']} is filled with black.", r["shot"]))
         last = max(last, r["end"])
     dur = (fitmod._read(os.path.join(d, "songmap.json"), {}) or {}).get("duration") or 0
-    if dur and dur - last > 0.1:
+    if dur and dur - last > 0.5:
         findings.append(_finding("info", "tail_gap", f"The last {_sec(dur - last)} of the song has no shot and ends in black."))
     return {"level": worst(findings), "plan": plan_name, "findings": findings, "summary": s, "rows": rows}
 

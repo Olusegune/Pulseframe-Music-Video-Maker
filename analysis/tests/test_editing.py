@@ -304,3 +304,13 @@ def test_undoing_a_recipe_for_a_shot_that_is_gone_or_has_a_freeze_longer_than_it
     json.dump(rec, open(ED._path(film), "w"))
     s = ED.undo(film)
     assert s["recipes"].get("S01-01", {}).get("freeze", {"seconds": 0})["seconds"] <= 1.75
+
+
+def test_undo_puts_a_cut_back_exactly_even_when_it_was_not_on_a_frame(film):
+    p = plan(film)
+    p["scenes"][0]["shots"][0]["end"] = 2.0137
+    p["scenes"][0]["shots"][1]["start"] = 2.0137
+    json.dump(p, open(os.path.join(film, "production.json"), "w"))
+    ED.move_cut(film, "S01-01", "S01-02", 2.5, snap=False)
+    ED.undo(film)
+    assert times(film)["S01-01"][1] == 2.0137 and times(film)["S01-02"][0] == 2.0137

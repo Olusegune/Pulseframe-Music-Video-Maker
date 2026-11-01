@@ -289,7 +289,7 @@ def _apply(d: str, entry: dict, which: str, other: str) -> None:
             raise SystemExit(f"The cut between {a['id']} and {b['id']} has been moved again since, so it is left where it is now.")
         if not (float(a["start"]) + MIN_SHOT_S - 0.02 <= back <= float(b["end"]) - MIN_SHOT_S + 0.02):
             raise SystemExit("That step would leave a shot too short, so it is not put back.")
-        _set_cut(plan, a, b, sa, sb, _frame(back))
+        _set_cut(plan, a, b, sa, sb, round(back, 4))                      # exactly what it was: a plan's times need not fall on a frame, and undo must not nudge them
         _write(os.path.join(d, f"{name}.json"), plan)
     elif entry.get("kind") == "recipe":
         cur = load(d)
