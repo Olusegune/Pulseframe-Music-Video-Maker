@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.55.1 (2026-11-01)
+
+- **Fix: the preset library showed "No such file or directory ... presets_builtin.json" in the installed app.** The presets data file was not packaged with the engine (only the Python files and the looks file were). It is now, and a test fails whenever an engine data file is left out of the package.
+
 ## 1.55.0 (2026-11-01)
 
 - **Creative presets.** A new **Presets** sheet (under *More*): 33 built-in recipes for the look, acting, performance controls and delivery, in five kinds (production, music treatment, performance, visual, delivery). Stack them, **preview** what would change, apply, and **undo**. What you already chose is kept unless you tick *Replace mine*; a scene's or a shot's own look, approved pictures and takes, and your song are never touched; nothing is regenerated or charged. Music treatments only **suggest**: each says what tempo and energy it suits and the screen explains why it fits your song. Keep your own presets, favourites, and share a preset as a small file. Ported from FilmCrafter's preset engine and adapted (see `docs/architecture/PORT_LEDGER.md`).
