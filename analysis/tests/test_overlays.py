@@ -285,3 +285,30 @@ def test_a_picture_layer_can_get_another_picture_and_keeps_its_place_timing_and_
     t = O.add(d, {"kind": "text", "text": "Hi"})[-1]
     with pytest.raises(SystemExit, match="picture layer"):
         O.update(d, t["id"], {"image": str(b)})
+
+
+def test_a_colour_layer_has_an_opacity_like_every_other_layer(tmp_path):
+    d = _project(tmp_path, sections=[], duration=4.0)
+    solid = O.render_image(d, {"kind": "fill", "color": "#000000"}, 64, 36)
+    half = O.render_image(d, {"kind": "fill", "color": "#000000", "opacity": 0.5}, 64, 36)
+    assert solid.getpixel((10, 10))[3] == 255
+    assert 120 <= half.getpixel((10, 10))[3] <= 135
+
+
+def test_a_colour_layer_dims_the_film_behind_it_only_while_it_is_up(tmp_path):
+    d = _project(tmp_path, sections=[], duration=4.0)
+    video = str(tmp_path / "v.mp4")
+    _video(video, color="white")
+    O.add(d, {"kind": "fill", "color": "#000000", "opacity": 0.5, "start": 1.0, "end": 3.0, "fade": 0.1})
+    assert O.burn(d, video, 320, 180) == {"count": 1, "captions": 0}
+    before, during = (_frame(video, t, str(tmp_path / f"f{t}.png")).getpixel((100, 90)) for t in (0.4, 2.0))
+    assert before[0] > 235 and 90 < during[0] < 170                                                     # white, then about half as bright: dimmed, not solid black and not untouched
+
+
+def test_a_layer_picture_kept_from_an_older_drawing_is_not_used_again(tmp_path):
+    d = _project(tmp_path, sections=[], duration=4.0)
+    o = {"kind": "fill", "color": "#000000", "opacity": 0.5}
+    stale = O.render_png(d, o, 64, 36)[0]
+    Image.new("RGBA", (64, 36), (0, 0, 0, 255)).save(stale)                                               # as if an old drawing had left a solid picture under today's name
+    assert O.render_png(d, {**o, "opacity": 0.5}, 64, 36)[0] == stale                                     # same layer, same picture (that is the cache)
+    assert O.RENDER_REV >= 2

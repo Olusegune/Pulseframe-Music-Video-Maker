@@ -82,7 +82,7 @@ def test_a_lyrics_look_replaces_another_lyrics_look_and_nothing_else(proj):
     r = M.apply(proj, "lyrics_typewriter")
     assert r["replaced"] == 4
     assert layers(proj, "motion:lyrics_clean") == [] and len(layers(proj, "motion:lyrics_typewriter")) == 4
-    assert len(layers(proj, "motion:title_card")) == 1 and any(o["text"] == "My own title" for o in O.load(proj))
+    assert len(layers(proj, "motion:title_card")) == 2 and any(o["text"] == "My own title" for o in O.load(proj))
 
 
 def test_a_song_without_timed_lyrics_is_told_so_and_nothing_is_written(proj):
@@ -106,7 +106,8 @@ def test_kinetic_lyrics_from_the_layers_panel_are_warned_about_and_left_alone(pr
 
 def test_a_title_card_has_a_title_and_a_subtitle_that_follows_it(proj):
     M.apply(proj, "title_card", {"title": "  Exit   Plan ", "subtitle": "a film by the song", "at": 1, "hold": 5})
-    t, s = layers(proj, "motion:title_card")
+    dim, t, s = layers(proj, "motion:title_card")
+    assert dim["kind"] == "fill" and dim["opacity"] < 0.5 and (dim["start"], dim["end"]) == (1.0, 6.0)                 # the picture is dimmed behind the lettering
     assert t["text"] == "Exit Plan" and (t["start"], t["end"]) == (1.0, 6.0) and s["start"] == 1.4 and s["end"] == 6.0 and t["size"] > s["size"]
     with pytest.raises(SystemExit, match="Write the title"):
         M.plan(proj, "title_card", {"title": "   "})
@@ -122,7 +123,8 @@ def test_a_lower_third_is_a_rule_a_name_and_an_optional_line(proj):
 
 def test_end_credits_run_one_after_another_and_say_when_they_run_past_the_song(proj):
     r = M.apply(proj, "end_credits", {"lines": "Directed by A\n\nMusic by B\nThanks to C", "each": 2})
-    cr = layers(proj, "motion:end_credits")
+    scrim, *cr = layers(proj, "motion:end_credits")
+    assert scrim["kind"] == "fill" and scrim["opacity"] >= 0.5 and scrim["start"] == cr[0]["start"] and scrim["end"] == cr[-1]["end"]       # dimmed for as long as the credits run
     assert [o["text"] for o in cr] == ["Directed by A", "Music by B", "Thanks to C"] and cr[1]["start"] == cr[0]["end"] and r["notes"] == []
     assert cr[-1]["end"] <= 15.0                                                                                  # by default they finish a second before the end
     late = M.plan(proj, "end_credits", {"lines": "A\nB\nC\nD", "each": 4, "at": 10})
@@ -159,7 +161,7 @@ def test_the_layers_made_are_ordinary_and_can_be_edited_restyled_and_undone(proj
 def test_removing_a_preset_takes_away_only_its_layers(proj):
     O.add(proj, {"kind": "text", "text": "Keep me", "start": 0, "end": 2})
     M.apply(proj, "title_card", {"title": "T"})
-    assert M.remove(proj, "title_card")["removed"] == 1
+    assert M.remove(proj, "title_card")["removed"] == 2
     assert [o["text"] for o in O.load(proj)] == ["Keep me"]
     with pytest.raises(SystemExit, match="not here"):
         M.remove(proj, "nonsense")
@@ -175,7 +177,7 @@ def test_the_layer_limit_is_respected_with_a_plain_message(proj):
 
 def test_hostile_options_are_cleaned_or_refused_never_passed_on(proj):
     M.apply(proj, "title_card", {"title": "x" * 5000, "color": "red; drawtext=evil", "at": "soon", "hold": 1e9, "subtitle": ["a"]})
-    t = layers(proj, "motion:title_card")[0]
+    t = next(o for o in layers(proj, "motion:title_card") if o["kind"] == "text")
     assert len(t["text"]) <= 120 and t["color"] == "#ffffff" and t["start"] == 0.5 and t["end"] - t["start"] == 30.0
     M.apply(proj, "lyrics_clean", {"position": "../../x", "size": float("nan"), "color": 5, "upper": "yes"})
     assert {o["y"] for o in layers(proj, "motion:lyrics_clean")} == {0.86}
@@ -208,7 +210,7 @@ def test_the_layers_a_preset_makes_are_drawn_by_the_overlay_engine_only_while_th
     subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=24:d=6", "-f", "lavfi", "-i", "sine=frequency=330:duration=6", "-c:v", "libx264", "-pix_fmt", "yuv420p",
                     "-c:a", "aac", "-shortest", video], check=True, creationflags=NO_WINDOW)
     M.apply(proj, "title_card", {"title": "HELLO", "at": 2, "hold": 3, "color": "#ffffff"})
-    assert O.burn(proj, video, 320, 180) == {"count": 1, "captions": 0}
+    assert O.burn(proj, video, 320, 180) == {"count": 2, "captions": 0}                      # the lettering and the layer that dims the picture behind it
 
     def bright(t):
         out = str(tmp_path / f"f{t}.png")

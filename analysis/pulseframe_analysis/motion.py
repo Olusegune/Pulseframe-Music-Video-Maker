@@ -175,12 +175,19 @@ def _lyrics(d: str, preset: dict, opt: dict) -> tuple[list[dict], list[str]]:
     return made, notes
 
 
+def _scrim(d: str, group: str, start: float, end: float, opacity: float, name: str = "Dim the picture") -> dict:
+    """A black layer over the whole picture at some opacity, so white lettering stays readable over a bright or busy shot. Found when end credits could not be read over the film's last scenes.
+    It is an ordinary layer: change its opacity or delete it in the Layers panel."""
+    return _layer(d, group, {"kind": "fill", "color": "#000000", "opacity": opacity, "start": round(start, 3), "end": round(end, 3), "fade": 0.7, "name": name})
+
+
 def _title_card(d: str, opt: dict) -> tuple[list[dict], list[str]]:
     title = _text(opt.get("title"))
     if not title:
         raise SystemExit("Write the title.")
     at, hold, col, g = _num(opt.get("at"), 0, 86400, 0.5), _num(opt.get("hold"), 1, 30, 4), _colour(opt.get("color")), group_of("title_card")
-    made = [_layer(d, g, {"kind": "text", "text": title, "start": at, "end": at + hold, "x": 0.5, "y": 0.45, "size": 0.11, "color": col, "shadow": True, "anim": "zoom_in", "name": "Title"})]
+    made = [_scrim(d, g, at, at + hold, 0.35),
+            _layer(d, g, {"kind": "text", "text": title, "start": at, "end": at + hold, "x": 0.5, "y": 0.45, "size": 0.11, "color": col, "shadow": True, "anim": "zoom_in", "name": "Title"})]
     if _text(opt.get("subtitle")):
         made.append(_layer(d, g, {"kind": "text", "text": _text(opt.get("subtitle")), "start": at + 0.4, "end": at + hold, "x": 0.5, "y": 0.58, "size": 0.045, "color": col, "shadow": True, "anim": "fade", "name": "Subtitle"}))
     return made, []
@@ -208,8 +215,9 @@ def _end_credits(d: str, opt: dict) -> tuple[list[dict], list[str]]:
     at = _num(opt.get("at"), 0, 86400, max(0.0, dur - each * len(lines) - 1.0)) if opt.get("at") not in (None, "") else max(0.0, dur - each * len(lines) - 1.0)
     if dur and at + each * len(lines) > dur + 0.5:
         notes.append("The credits run past the end of the song; the last ones are cut off. Start them earlier or shorten them.")
-    made = [_layer(d, g, {"kind": "text", "text": t, "start": round(at + i * each, 3), "end": round(at + (i + 1) * each, 3), "x": 0.5, "y": 0.5, "size": 0.06, "color": col, "shadow": True, "anim": "rise", "name": f"Credit {i + 1}"})
-            for i, t in enumerate(lines)]
+    made = [_scrim(d, g, at, at + each * len(lines), 0.6)] + [
+        _layer(d, g, {"kind": "text", "text": t, "start": round(at + i * each, 3), "end": round(at + (i + 1) * each, 3), "x": 0.5, "y": 0.5, "size": 0.06, "color": col, "shadow": True, "anim": "rise", "name": f"Credit {i + 1}"})
+        for i, t in enumerate(lines)]
     return made, notes
 
 

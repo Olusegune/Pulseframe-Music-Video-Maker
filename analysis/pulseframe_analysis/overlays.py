@@ -43,6 +43,7 @@ ANIM_NAMES = {"fade": "Fade", "rise": "Rise", "drop": "Drop in", "slide_left": "
 EASES = ("linear", "ease_in", "ease_out", "ease_in_out", "hold")
 KEY_PROPS = ("x", "y", "scale", "rotation", "opacity")      # x, y: where the centre is (fractions of the frame); scale, opacity: multiply the layer's own; rotation: degrees added to its own
 MAX_KEYS = 12
+RENDER_REV = 2          # raise it when how a layer's picture is drawn changes, so pictures kept from the old drawing are not used again (2: colour layers honour opacity)
 SECTIONS = {"intro": "INTRO", "verse": "VERSE", "pre": "PRE-CHORUS", "prechorus": "PRE-CHORUS", "pre-chorus": "PRE-CHORUS",
             "chorus": "CHORUS", "bridge": "BRIDGE", "outro": "OUTRO"}
 
@@ -239,7 +240,10 @@ def render_image(d: str, o: dict, W: int, H: int):
     if kind == "fill":
         from . import shapes
         a, b = _hex(o.get("color"), "#000000"), _hex(o.get("color2") or o.get("color"), "#000000")
-        return shapes.gradient((W, H), a, b, float(o.get("angle") if o.get("angle") is not None else 180))      # top colour to bottom colour by default; one colour when both are the same
+        im = shapes.gradient((W, H), a, b, float(o.get("angle") if o.get("angle") is not None else 180)).convert("RGBA")      # top colour to bottom colour by default; one colour when both are the same
+        if o.get("opacity") is not None and float(o["opacity"]) < 1:         # a colour layer has an opacity like every other layer (it was ignored here: a "dim the picture" layer came out solid)
+            im.putalpha(im.split()[3].point(lambda v: round(v * float(o["opacity"]))))
+        return im
     scale = min(5.0, max(0.1, float(o.get("scale") or 1)))
     if kind == "text":
         from . import fonts, shapes
@@ -310,7 +314,7 @@ def render_image(d: str, o: dict, W: int, H: int):
 def render_png(d: str, o: dict, W: int, H: int) -> tuple[str, tuple[int, int]]:
     """The overlay's picture on disk (cached by what it is made from) and its size."""
     from . import fonts
-    key = _sha1(json.dumps([o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), o.get("color2"), bool(o.get("cover")), W, H,
+    key = _sha1(json.dumps([RENDER_REV, o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), o.get("color2"), bool(o.get("cover")), W, H,
                                    [o.get(k) for k in ("shape", "icon", "height", "stroke", "stroke_w", "opacity", "rotation", "radius", "filled", "scale", "angle", "gradient", "shadow")],
                                    fonts.signature(d, o.get("font")) if o.get("kind", "text") == "text" else ""],
                                   sort_keys=True).encode()).hexdigest()[:14]
