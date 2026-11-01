@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.57.0 (2026-11-01)
+
+- **Motion presets.** A **Motion** sheet (left rail under More, and the command palette) with recipes for animated lyrics (clean, typewriter, rise, pop, pulse to the beat, and one that follows the song's energy: quiet sections fade softly, middling ones rise, the loudest ones hit on the song's strong beats and are a little bigger), a title card, a lower third, end credits and section labels. You see what each would make first; they become ordinary, editable layers in a group of their own, drawn by the same engine as every other layer; Undo in the Layers panel takes a preset back. Free. Decision recorded as ADR-13 (per-word timing, a sound-drawn visualiser and sentence-to-composition are not offered yet).
+- **Colour Studio shows the shot.** A large display of the shot follows the sliders (drawn through the same filter text as the export), with **Compare with before**, a choice of which shot to look at, and **Play 3 seconds** to play a short graded clip.
+- **Splash screen balance.** The wordmark and tagline sit lower, with the version tag, so the picture is not top-heavy.
+
 ## 1.56.0 (2026-11-01)
 
 - **Edit cuts.** Move the cut between two shots on the song's grid (a rolling edit: the film and the song keep their exact length, nothing ripples), by a beat, a bar, a phrase or a frame, or to a typed time that can snap to the song's marks; play a shot backwards or hold its picture still at the start or the end; undo and redo every change, which refuses to overwrite a cut that something else has since moved. Free; never changes a take. Decision recorded as ADR-12.

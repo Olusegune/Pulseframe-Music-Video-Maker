@@ -1331,11 +1331,11 @@ A preset is a recipe for the look, the acting and the delivery of a video. Open 
 
 The Colour Studio puts a **creative look** on your pictures: warmer evenings, a cooler city, a film-print feel. It is under **Colour Studio** on the left rail (in the Export step, otherwise under More) and in the command palette. It is free, it works on a project with a shot plan, and it **never changes a take**: the grade is put on when the film is exported, and the picture you preview in the sheet is made with the same filter text the export uses, so what you see is what you get.
 
-![Colour Studio: sliders on the left, the shot before and with the grade on the right](img/colour-studio.png)
+![Colour Studio: sliders on the left, the shot with the grade on the right](img/colour-studio.png)
 
 - **Where it goes.** Choose **Whole film**, **One scene** or **One shot**. Each place keeps one grade (saving again replaces it, it never piles up). The picture gets the film's grade first, then the scene's, then the shot's.
 - **The sliders.** Light (exposure, brightness, contrast, highlights, shadows, whites, blacks), Colour (temperature, tint, saturation, vibrance, hue turn) and Shadows, mids and highlights (lift, gamma, gain). Each has a limit; a slider back at zero adds nothing. If a grade pushes the brightest or darkest parts to pure white or black, the sheet says so in words.
-- **Before and after.** **Show before and after** makes one frame of the shot's chosen take with and without the sliders as they are now. Nothing is saved until you press **Save grade**.
+- **The display.** The shot is shown large on the right and follows the sliders: a moment after you stop moving one, the picture is drawn again through the very filter text the export will use, so what you see is what the film will have. **Look at shot** chooses which shot to look at (for a scene or the whole film it starts with the first shot). **Compare with before** flips between the picture with and without the grade. **Play 3 seconds** makes a short silent clip of the shot with the grade on, to play and loop right there. Nothing is saved until you press **Save grade**.
 - **LUTs.** **Add a .cube file** takes a look-up table you picked. Only strict `.cube` files are accepted (1D or 3D, finite numbers, a normal size, nothing else in the file). Say whether it is a creative look or a technical conversion and what colour space it expects. Pictures here are Rec.709, so a LUT made for log or HDR footage is kept but greyed out and never used by guesswork. **Strength** blends the LUT with the untouched picture. A LUT a grade uses cannot be removed until you take it off that grade.
 - **My looks, Undo and Redo.** Keep a saved grade as a named look and put it on any film, scene or shot later. **Undo** and **Redo** step through your last changes (grades and looks; the LUT library stays until you remove a LUT).
 - **Order of work.** The cast fix from **Colour match** still comes first, so the AI's own tint is corrected before your look goes on top. Taking a grade off gives you the original picture back, because the takes were never touched.
@@ -1355,3 +1355,17 @@ The song is the clock, so editing here never "ripples": nothing slides later or 
 - **Undo and Redo** step through your last edits. If something else has moved a cut since (the Director, an inserted frame), Undo says so and leaves it where it is rather than overwrite it.
 
 Not here yet: speed ramps, slip and slide, grouping clips, and preview proxies. Speed for a whole shot is in the shot's Take window.
+
+
+## 33. Motion
+
+**Motion** makes animated lyrics, titles and section labels from your song, without you drawing a layer. It is under **More** on the left rail and in the command palette (**Motion**). It needs a shot plan, it is free, and it never sends anything anywhere.
+
+![Motion: choose a recipe, fill in what it needs, see what it would make, then make the layers](img/motion-presets.png)
+
+- **Lyrics.** Six looks: *clean* (fade), *typewriter*, *rise*, *pop*, *pulse to the beat* and *follow the song's energy*. They make one text layer for each timed lyric line, on screen as it is sung. *Follow the song's energy* reads each section's energy from the song map once: quiet lines fade softly, middling ones rise, and the loudest ones hit on the song's strong beats and are a little bigger. Choose where the lines sit (top, middle, bottom), capital letters, a colour and a size.
+- **Titles.** *Title card* (a title and a subtitle at a time you choose), *Lower third* (a rule, a name and a line under it, low on the left) and *End credits* (one credit at a time rising into the middle, by default finishing a second before the song ends; it warns you if they would run past the end).
+- **Song structure.** *Section labels* put a small label (Verse 1, Chorus...) at the start of each section that is long enough to read one.
+- **You see first.** **Show what it would make** lists how many layers, what it replaces and a few of them with their times and movements, and changes nothing. **Make the layers** then creates them.
+- **They are ordinary layers.** Each preset puts its layers in a group of its own. Make the same preset again and only its own layers are replaced; a different lyrics look replaces the old lyrics look; your other layers are never touched. Open the Layers panel to change any layer (the words, timing, colour, movement, keyframes), restyle or delete it, and use Undo there to take a whole preset back. **Take them away** removes a preset's layers in one go.
+- **Not here yet.** Timing each word (the song map times lines, not words), a visualiser drawn from the sound, and turning a sentence into a composition with an AI model (which would cost money and show its price first).

@@ -323,7 +323,7 @@ def test_the_door_speaks_json_and_refuses_an_unknown_action(film, capsys):
     assert G.main(["set_grade", film, "--data", json.dumps({"scope": "planet"})]) == 1 and "film, a scene or a shot" in capsys.readouterr().out
     with pytest.raises(SystemExit, match="Unknown"):
         G.run(film, "explode", {})
-    assert set(G.ACTIONS) == {"state", "set_grade", "clear_grade", "lut_import", "lut_remove", "lut_favorite", "preset_save", "preset_apply", "preset_delete", "undo", "redo", "preview"}
+    assert set(G.ACTIONS) == {"state", "set_grade", "clear_grade", "lut_import", "lut_remove", "lut_favorite", "preset_save", "preset_apply", "preset_delete", "undo", "redo", "preview", "preview_clip"}
 
 
 def test_nothing_is_written_until_something_is_changed_and_a_project_never_graded_adds_no_filter(film):
@@ -387,3 +387,28 @@ def test_a_deeply_nested_record_reads_as_empty_and_a_lut_entry_cannot_rename_its
     assert G.filter_for(film, "S01-01", 1) == "" and G.state(film)["grades"]["film"] == {}
     json.dump({"schema": 1, "luts": {"0123456789abcdef": {"id": "../../x", "name": "n"}}}, open(G._path(film), "w"))
     assert [x["id"] for x in G.state(film)["luts"]] == ["0123456789abcdef"]
+
+
+def test_the_preview_clip_plays_a_few_seconds_through_the_same_filter_text_and_is_kept_for_next_time(film, tmp_path):
+    res = G.preview_clip(film, "S01-01", {"exposure": 1.0})
+    assert set(res) == {"before", "after"} and all(os.path.isfile(os.path.join(film, p)) for p in res.values())
+    secs = []
+    for label in ("before", "after"):
+        out = str(tmp_path / f"{label}.png")
+        ff("-ss", "1.0", "-i", os.path.join(film, res[label]), "-frames:v", "1", out)
+        secs.append(sum(Image.open(out).convert("RGB").getpixel((100, 60))))
+    assert secs[1] > secs[0] + 60                                                     # the graded clip is brighter, as the frame is
+    r = subprocess.run([E.ffmpeg(), "-hide_banner", "-i", os.path.join(film, res["after"])], capture_output=True, text=True, creationflags=E.NO_WINDOW)
+    assert "Duration: 00:00:03" in r.stderr and "Audio" not in r.stderr               # three seconds, no sound
+    stamp = os.path.getmtime(os.path.join(film, res["after"]))
+    assert G.preview_clip(film, "S01-01", {"exposure": 1.0}) == res and os.path.getmtime(os.path.join(film, res["after"])) == stamp
+    assert "S01-01" not in G.state(film)["grades"]["shots"]                           # looking saves nothing
+    with pytest.raises(SystemExit, match="not in the film"):
+        G.preview_clip(film, "S09-09")
+
+
+def test_the_preview_cache_keeps_only_the_newest_files(film, tmp_path):
+    for i in range(G.KEEP_PREVIEWS + 8):
+        G.preview(film, "S01-01", {"exposure": -3 + i * 0.05})
+    folder = os.path.join(film, "cache", "grade_preview")
+    assert len(os.listdir(folder)) <= G.KEEP_PREVIEWS + 2

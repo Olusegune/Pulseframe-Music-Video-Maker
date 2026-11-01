@@ -69,6 +69,7 @@ const SCENES = {
   presetsbrowse: ["creative-presets-browse.png", "scene=presetsbrowse"],
   colourstudio: ["colour-studio.png", "scene=colourstudio"],
   editcuts: ["edit-cuts.png", "scene=editcuts"],
+  motion: ["motion-presets.png", "scene=motion"],
   performancecontrols: ["performance-controls.png", "scene=performancedirector&click=Shots%20%26%20controls"],
   rehearsal: ["rehearsal.png", "scene=performancedirector&click=Rehearsal"],
   advisor: ["model-plans.png", "scene=advisor"],

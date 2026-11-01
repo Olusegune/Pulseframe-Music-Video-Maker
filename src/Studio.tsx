@@ -69,6 +69,7 @@ import { PreviewSheet } from "./PreviewSheet";
 import { ColourMatchSheet } from "./ColourMatch";
 import { ColourStudioSheet } from "./ColourStudio";
 import { EditCutsSheet } from "./EditCuts";
+import { MotionSheet } from "./MotionPresets";
 import { beatGrid } from "./overlayMotion";
 import { UpgradePanel } from "./Upgrade";
 import { DirectionLibrarySheet } from "./DirectionLibrary";
@@ -211,6 +212,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [colourOpen, setColourOpen] = useState(false);
   const [gradeOpen, setGradeOpen] = useState(false);
   const [cutsOpen, setCutsOpen] = useState(false);
+  const [motionOpen, setMotionOpen] = useState(false);
   const [layerSel, setLayerSel] = useState<string | null>(null);
   const [focusLayer, setFocusLayer] = useState<Overlay | null>(null);
   const [focus, setFocus] = useState(false);
@@ -540,6 +542,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     ai: { icon: <I.Sparkle />, label: "AI", onClick: () => setAgentOpen(true) },
     layers: { icon: <I.Layers />, label: "Layers", onClick: () => setLayersOpen((v) => !v), active: layersOpen },
     lighting: { icon: <I.Light />, label: "Lighting", onClick: () => setLightOpen(true) },
+    motion: { icon: <I.Sparkle />, label: "Motion", onClick: () => setMotionOpen(true) },
     cuts: { icon: <I.Scissors />, label: "Edit cuts", onClick: () => setCutsOpen(true) },
     grade: { icon: <I.Sliders />, label: "Colour Studio", onClick: () => setGradeOpen(true) },
     colour: { icon: <I.Lens />, label: "Colour match", onClick: () => setColourOpen(true) },
@@ -842,6 +845,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         onQueued={(js, id) => { mergeJobs(js); setTesting(false); setTestShot(id); }} />}
       {testShot && !testing && !confirmAll && <TestShotWatch dir={project.dir} shot={testShot} job={latest.get(testShot)} remaining={toRender.filter((s) => s.id !== testShot).length}
         onApplyAll={() => setConfirmAll(true)} onChangeLook={() => setLookOpen(true)} onDismiss={() => setTestShot(null)} />}
+      {motionOpen && <MotionSheet dir={project.dir} onClose={() => setMotionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {cutsOpen && <EditCutsSheet dir={project.dir} initialShot={sel?.kind === "shot" ? sel.id : null} onClose={() => setCutsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {gradeOpen && <ColourStudioSheet dir={project.dir} initialShot={sel?.kind === "shot" ? sel.id : null} onClose={() => setGradeOpen(false)} />}
       {colourOpen && <ColourMatchSheet dir={project.dir} onClose={() => setColourOpen(false)} />}
@@ -879,6 +883,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           { id: "spoken", label: "Spoken lines: characters who talk, a narrator", hint: "Write what people say and when, give each speaker a voice (or your own recording); the lines are laid over the song, shown on the timeline and sent to your editor as their own track", run: () => setSpokenOpen(true) },
           plan && { id: "instruments", label: "Instruments: show what the music plays", hint: "Say which instruments the song has and when; shots where one plays get a recommendation to show it being played", run: () => setInstOpen(true) },
           { id: "art-style", label: "Art style: the look and its rules", hint: "The style of the whole video, its proportions, palette, lighting, materials and animation rules, and a different look for one scene", run: () => setStyleOpen(true) },
+          plan && { id: "motion", label: "Motion: animated lyrics, titles and section labels", hint: "Recipes that make ordinary layers from your song (lyrics that follow its energy, a title card, a lower third, end credits, section labels); you see what they would make first, and can change every layer by hand (free)", run: () => setMotionOpen(true) },
           plan && { id: "edit-cuts", label: "Edit cuts: move a cut on the song, reverse or freeze a shot", hint: "Move the cut between two shots (the film and the song keep their length), snap it to a beat, bar or phrase, play a shot backwards or hold its picture still, with undo (free; no take is touched)", run: () => setCutsOpen(true) },
           plan && { id: "colour-studio", label: "Colour Studio: grade the film, a scene or a shot, and .cube LUTs", hint: "A creative look on top of your pictures, with before and after, saved looks and undo; applied when you export, never to the takes (free)", run: () => setGradeOpen(true) },
           { id: "presets", label: "Creative presets: recipes for the look, acting and delivery", hint: "Stack a kind of video, a music treatment, an acting style, a look and a delivery; preview what would change, apply it and undo it. Nothing is made or charged, and what you already chose is kept", run: () => setPresetsOpen(true) },

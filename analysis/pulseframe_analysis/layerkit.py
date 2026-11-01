@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -46,7 +47,7 @@ def _read(path, default):
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return default
 
 
@@ -231,12 +232,36 @@ def template_remove_group(d: str, group) -> dict:
 def _lines(d: str) -> list[dict]:
     sm = _read(os.path.join(d, "songmap.json"), {}) or {}
     out = []
-    for ln in sm.get("lyrics") or []:
+    for ln in (sm.get("lyrics") if isinstance(sm, dict) and isinstance(sm.get("lyrics"), list) else []):
+        if not isinstance(ln, dict):
+            continue
         text = " ".join(str(ln.get("text") or "").split())
-        if text and ln.get("start") is not None:
-            start = float(ln["start"])
-            out.append({"text": text, "start": start, "end": float(ln.get("end") if ln.get("end") is not None else start + 2.0)})
+        try:
+            start = float(ln["start"]) if ln.get("start") is not None else None
+            end = float(ln["end"]) if ln.get("end") is not None else (start + 2.0 if start is not None else None)
+        except (TypeError, ValueError, OverflowError):
+            continue                                        # a time that is not a number: that line is left out
+        if text and start is not None and end is not None and all(math.isfinite(v) and 0 <= v <= 86400 for v in (start, end)):
+            out.append({"text": text, "start": start, "end": end})
     return sorted(out, key=lambda x: x["start"])
+
+
+def line_times(lines: list[dict]) -> list[tuple[float, float]]:
+    """When each lyric line is on screen: from a moment before it is sung to a moment after, one line at a time (it goes before the next one arrives, but stays long enough to read)."""
+    lead, hold = 0.05, 0.25
+    out = []
+    for i, ln in enumerate(lines):
+        start = max(0.0, ln["start"] - lead)
+        end = ln["end"] + hold
+        if i + 1 < len(lines):
+            nxt = max(0.0, lines[i + 1]["start"] - lead)       # one line at a time: this one goes before the next arrives
+            end = min(end, nxt)
+            end = max(end, min(start + 0.6, nxt))              # long enough to read, unless the next line comes sooner
+        else:
+            end = max(end, start + 0.6)
+        end = max(end, start + 0.2)
+        out.append((round(start, 3), round(end, 3)))
+    return out
 
 
 def lyrics_layers(d: str, spec: dict) -> dict:
@@ -266,20 +291,10 @@ def lyrics_layers(d: str, spec: dict) -> dict:
     pos = spec.get("position", "bottom")
     if pos not in Y:
         raise SystemExit("Choose top, middle or bottom.")
-    lead, hold = 0.05, 0.25
     made = []
-    for i, ln in enumerate(lines):
-        start = max(0.0, ln["start"] - lead)
-        end = ln["end"] + hold
-        if i + 1 < len(lines):
-            nxt = max(0.0, lines[i + 1]["start"] - lead)       # one line at a time: this one goes before the next arrives
-            end = min(end, nxt)
-            end = max(end, min(start + 0.6, nxt))              # long enough to read, unless the next line comes sooner
-        else:
-            end = max(end, start + 0.6)
-        end = max(end, start + 0.2)
+    for ln, (start, end) in zip(lines, line_times(lines)):
         text = ln["text"].upper() if spec.get("upper") else ln["text"]
-        o = O._clean(d, {**look, "kind": "text", "text": text, "start": round(start, 3), "end": round(end, 3), "x": 0.5, "y": Y[pos], "group": GROUP})
+        o = O._clean(d, {**look, "kind": "text", "text": text, "start": start, "end": end, "x": 0.5, "y": Y[pos], "group": GROUP})
         o["id"] = "ov_" + uuid.uuid4().hex[:8]
         made.append(o)
     O._save(d, items + made)

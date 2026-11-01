@@ -26,6 +26,7 @@ import { ShotSummary } from "../ShotSummary";
 import { PresetLibrarySheet } from "../PresetLibrary";
 import { ColourStudioSheet } from "../ColourStudio";
 import { EditCutsSheet } from "../EditCuts";
+import { MotionSheet } from "../MotionPresets";
 import { StyleBibleSheet } from "../StyleBible";
 import { InstrumentsSheet } from "../Instruments";
 import { AdvisorSheet } from "../Advisor";
@@ -304,6 +305,18 @@ mockIPC((cmd, a) => {
       if (x.action === "state") return { shot: "S01-01", shot_seconds: 6, video: null, video_seconds: null, image: "s1.png", image_is_start: true, orientation: "video", quality: "std", background: "video", note: "", notes: [], ready: false, missing: ["a motion video"], prompt: { mode: "auto", text: "", only: false } };
       return null;
     }
+    case "motion": {
+      const co = [{ key: "position", label: "Where", type: "choice", choices: ["top", "middle", "bottom"], default: "bottom" }, { key: "upper", label: "Capital letters", type: "bool", default: false },
+                  { key: "color", label: "Colour", type: "colour", default: "#ffffff" }, { key: "size", label: "Size", type: "number", min: 0.03, max: 0.15, default: 0.07 }];
+      const presets = [
+        { id: "lyrics_clean", name: "Lyrics: clean", kind: "lyrics", description: "Each line fades in and out, simple and easy to read.", options: co },
+        { id: "lyrics_pop", name: "Lyrics: pop", kind: "lyrics", description: "Each line pops in, lively and playful.", options: co },
+        { id: "lyrics_energy", name: "Lyrics: follow the song's energy", kind: "lyrics", description: "Quiet sections fade softly, middling ones rise, and the loudest ones hit on the song's strong beats, a little bigger. Decided once from the song map.", options: co },
+        { id: "title_card", name: "Title card", kind: "title", description: "A big title with a subtitle under it, at the time you choose.", options: [{ key: "title", label: "Title", type: "text", required: true }, { key: "subtitle", label: "Subtitle", type: "text", default: "" }] },
+        { id: "section_labels", name: "Section labels", kind: "structure", description: "A small label (Verse 1, Chorus...) sliding in at the start of each section of the song.", options: [{ key: "color", label: "Colour", type: "colour", default: "#ffffff" }] }];
+      if (x.action === "plan") return { preset: "lyrics_energy", count: 64, replaces: 0, notes: ["21 quiet, 24 middling and 19 loud lines."], sample: [{ text: "My mind dey pack bag", start: 19.3, end: 22.2, anim: "rise", kind: "text" }, { text: "Before trouble land", start: 22.2, end: 24.6, anim: "rise", kind: "text" }, { text: "Na the city dey call me", start: 62.5, end: 65, anim: "accent", kind: "text" }] };
+      return { presets, applied: { lyrics_clean: 64 }, song: { lines: 64, sections: 10, duration: 196.72, tempo: true }, layers: 66, max_layers: 200 };
+    }
     case "editing": {
       const ids = ["S01-01", "S01-02", "S01-03", "S02-01", "S02-02"];
       const ends = [3.2, 6.1, 9.4, 12.0, 15.5];
@@ -314,6 +327,7 @@ mockIPC((cmd, a) => {
     case "grading": {
       const warm = { temperature: 0.25, contrast: 0.12, saturation: 0.1 };
       if (x.action === "preview") return { before: "s1.png", after: "s1g.png" };
+      if (x.action === "preview_clip") return { before: "v1.mp4", after: "v1.mp4" };
       return { revision: 3, grades: { film: warm, scenes: { "2": { exposure: -0.3, tint: 0.1 } }, shots: {} },
         luts: [{ id: "0123456789abcdef", name: "Soft film print", kind: "creative", space_in: "rec709", space_out: "rec709", dims: 3, size: 17, favorite: true },
                { id: "fedcba9876543210", name: "Camera log to Rec.709", kind: "technical", space_in: "log", space_out: "rec709", dims: 3, size: 33, favorite: false }],
@@ -433,8 +447,9 @@ const scenes: Record<string, () => ReactNode> = {
   stylebible: () => <StyleBibleSheet dir={DIR} onClose={noop} />,
   direction: () => <DirectionSheet dir={DIR} onClose={noop} />,
   presets: () => <PresetLibrarySheet dir={DIR} onClose={noop} />,
+  motion: () => <MotionSheet dir={DIR} showcase="lyrics_energy" onClose={noop} />,
   editcuts: () => <EditCutsSheet dir={DIR} initialShot="S01-01" onClose={noop} />,
-  colourstudio: () => <ColourStudioSheet dir={DIR} initialShot="S01-01" autoPreview onClose={noop} />,
+  colourstudio: () => <ColourStudioSheet dir={DIR} initialShot="S01-01" onClose={noop} />,
   presetsbrowse: () => <PresetLibrarySheet dir={null} initialStack={["ballad"]} onClose={noop} onUse={noop} />,
   performancedirector: () => <PerformanceDirectorSheet dir={DIR} onClose={noop} />,
   shotsummary: () => card(<ShotSummary ownLook="Low-poly 3D" onLook={noop} shot={{ id: "S05-01", start: 92.93, end: 98.92, section: "Bridge", performers: ["Sege (Black Nigerian, 30s, wearing a faded velvet blazer, eyes showing emotional weariness)", "Amara (Black Nigerian, 30s, wearing a silk blouse with intricate patterns, warm and comforting presence)"],

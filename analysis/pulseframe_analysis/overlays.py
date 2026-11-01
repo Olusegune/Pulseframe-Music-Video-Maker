@@ -51,7 +51,7 @@ def _read(path, default=None):
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):          # a deeply nested file from a shared project reads as missing
         return default
 
 
@@ -152,11 +152,21 @@ def section_span(songmap: dict, token: str) -> tuple[float, float] | None:
     return float(s["start"]), float(s["end"])
 
 
+def _seconds(v) -> float:
+    """A length of the song from the song map: 0 for anything that is not a sensible number (a shared project's file may hold anything)."""
+    try:
+        x = float(v or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return x if x == x and 0 <= x <= 86400 else 0.0
+
+
 def resolve(d: str) -> list[dict]:
     """Every overlay with a concrete start and end (or why it has none yet). Overlays on the same section share it in turn."""
     items = load(d)
     sm = _read(os.path.join(d, "songmap.json"), {}) or {}
-    duration = float(sm.get("duration") or 0)
+    sm = sm if isinstance(sm, dict) else {}
+    duration = _seconds(sm.get("duration"))
     by_section: dict[str, list[dict]] = {}
     for o in items:
         if o.get("start") is None and o.get("section"):
@@ -591,7 +601,8 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
     video = os.path.abspath(video)                      # the commands below run in another folder
     placed = [o for o in resolve(d) if o.get("enabled", True) and o["placed"]]
     if duration is None:
-        duration = float((_read(os.path.join(d, "songmap.json"), {}) or {}).get("duration") or 0)
+        sm_now = _read(os.path.join(d, "songmap.json"), {})
+        duration = _seconds(sm_now.get("duration") if isinstance(sm_now, dict) else None)
     if origin:                                          # a piece of the film: the layers are moved back to its start and only those up during it are kept
         end_at = origin + (duration or 0)
         placed = [{**o, "start": float(o["start"]) - origin, "end": float(o["end"]) - origin} for o in placed if float(o["end"]) > origin and (not duration or float(o["start"]) < end_at)]
@@ -654,7 +665,7 @@ def _f(value, name: str) -> float:
     """A number from what the screen sent: anything else (text, a list, nan) is refused plainly instead of reaching a filter or crashing."""
     try:
         v = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise SystemExit(f"The {name} must be a number.")
     if v != v:
         raise SystemExit(f"The {name} must be a number.")

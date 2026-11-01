@@ -586,8 +586,8 @@ def redo(d: str) -> dict:
 
 # ---------------------------------------------------------------- a frame, before and after, through the same text the export uses
 
-def preview(d: str, shot_id: str, grade: dict | None = None) -> dict:
-    """One frame of the shot's take, as it is and as it will be graded (the grade you are editing, or the saved one). The files are small pictures in the project's cache."""
+def _look(d: str, shot_id: str, grade: dict | None):
+    """What a preview needs: the shot's take file, whether it is a still, the colour-match text (before) and the colour-match plus grade text (after) for the grade being edited or the saved one."""
     from . import colormatch
     from .export import ffmpeg
     from .library import chosen_take, shot_state
@@ -614,6 +614,13 @@ def preview(d: str, shot_id: str, grade: dict | None = None) -> dict:
     out_dir = os.path.join(d, "cache", "grade_preview")
     os.makedirs(out_dir, exist_ok=True)
     key = hashlib.sha1(json.dumps([src, os.path.getmtime(src), base, extra], default=str).encode()).hexdigest()[:12]
+    return shot_id, src, take.get("media_kind") == "image", base, extra, out_dir, key
+
+
+def preview(d: str, shot_id: str, grade: dict | None = None) -> dict:
+    """One frame of the shot's take, as it is and as it will be graded (the grade you are editing, or the saved one). The files are small pictures in the project's cache."""
+    from .export import ffmpeg
+    shot_id, src, is_img, base, extra, out_dir, key = _look(d, shot_id, grade)
     fill = "scale=640:-2,setsar=1,format=yuv420p"
     res = {}
     for label, chain in (("before", base), ("after", ",".join(x for x in (base, extra) if x))):
@@ -621,18 +628,56 @@ def preview(d: str, shot_id: str, grade: dict | None = None) -> dict:
         if not os.path.isfile(out):
             vf = fill + ("," + chain if chain else "") + ",format=rgb24"
             tmp = f"{out}.{os.getpid()}.tmp.png"
-            cmd = [ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", *([] if take.get("media_kind") == "image" else ["-ss", "0.6"]), "-i", src, "-vf", vf, "-frames:v", "1", tmp]
+            cmd = [ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", *([] if is_img else ["-ss", "0.6"]), "-i", src, "-vf", vf, "-frames:v", "1", tmp]
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
             if r.returncode != 0 or not os.path.isfile(tmp):
                 raise SystemExit("The preview frame could not be made: " + (r.stderr.strip().splitlines() or ["ffmpeg stopped"])[-1][:160])
             os.replace(tmp, out)
+            _prune(out_dir)
+        res[label] = os.path.relpath(out, d).replace(os.sep, "/")
+    return res
+
+
+CLIP_S = 3.0
+KEEP_PREVIEWS = 60          # the newest this many preview files are kept; older ones are removed whenever a new one is made
+
+
+def _prune(folder: str) -> None:
+    """Dragging a slider makes a new preview each time: keep the newest few and let the rest go, so the cache cannot fill the disk."""
+    try:
+        files = sorted((os.path.join(folder, f) for f in os.listdir(folder) if f.endswith((".png", ".mp4"))), key=os.path.getmtime)
+        for f in files[:-KEEP_PREVIEWS]:
+            os.remove(f)
+    except OSError:
+        pass
+
+
+def preview_clip(d: str, shot_id: str, grade: dict | None = None) -> dict:
+    """A few seconds of the shot's take, as it is and as it will be graded, to play on the screen: the same filter text as the export and the frame, at a small size, without sound. Kept in the project's cache
+    by what it is made from, so asking again for the same grade costs nothing."""
+    from .export import ffmpeg
+    shot_id, src, is_img, base, extra, out_dir, key = _look(d, shot_id, grade)
+    fill = "scale=640:-2,setsar=1,format=yuv420p"
+    res = {}
+    for label, chain in (("before", base), ("after", ",".join(x for x in (base, extra) if x))):
+        out = os.path.join(out_dir, f"{shot_id}_{key}_{label}.mp4")
+        if not os.path.isfile(out):
+            vf = fill + ("," + chain if chain else "") + ",format=yuv420p"
+            tmp = f"{out}.{os.getpid()}.tmp.mp4"
+            cmd = [ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", *(["-loop", "1", "-framerate", "24"] if is_img else []), "-i", src, "-t", f"{CLIP_S:.1f}", "-vf", vf, "-an",
+                   "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", tmp]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            if r.returncode != 0 or not os.path.isfile(tmp):
+                raise SystemExit("The preview clip could not be made: " + (r.stderr.strip().splitlines() or ["ffmpeg stopped"])[-1][:160])
+            os.replace(tmp, out)
+            _prune(out_dir)
         res[label] = os.path.relpath(out, d).replace(os.sep, "/")
     return res
 
 
 # ---------------------------------------------------------------- the door
 
-ACTIONS = ["state", "set_grade", "clear_grade", "lut_import", "lut_remove", "lut_favorite", "preset_save", "preset_apply", "preset_delete", "undo", "redo", "preview"]
+ACTIONS = ["state", "set_grade", "clear_grade", "lut_import", "lut_remove", "lut_favorite", "preset_save", "preset_apply", "preset_delete", "undo", "redo", "preview", "preview_clip"]
 
 
 def run(d: str, action: str, x: dict) -> dict:
@@ -660,12 +705,14 @@ def run(d: str, action: str, x: dict) -> dict:
         return redo(d)
     if action == "preview":
         return preview(d, str(x.get("shot", "")), x.get("grade") if isinstance(x.get("grade"), dict) else None)
+    if action == "preview_clip":
+        return preview_clip(d, str(x.get("shot", "")), x.get("grade") if isinstance(x.get("grade"), dict) else None)
     raise SystemExit("Unknown action.")
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-grading")
-    ap.add_argument("action", choices=["state", "set_grade", "clear_grade", "lut_import", "lut_remove", "lut_favorite", "preset_save", "preset_apply", "preset_delete", "undo", "redo", "preview"])
+    ap.add_argument("action", choices=["state", "set_grade", "clear_grade", "lut_import", "lut_remove", "lut_favorite", "preset_save", "preset_apply", "preset_delete", "undo", "redo", "preview", "preview_clip"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)

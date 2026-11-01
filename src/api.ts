@@ -386,6 +386,8 @@ export const api = {
   keyframeFaces: <A extends "faces_plan" | "faces">(dir: string, action: A, data: Record<string, unknown> = {}) =>
     invoke<A extends "faces" ? FacesResult : FacesPlan>("keyframe_check", { dir, action, data }),
   colourMatch: (dir: string, action: "state" | "analyze" | "set" | "clear", data: Record<string, unknown> = {}) => invoke<ColourMatchState>("colour_match", { dir, action, data }),
+  /** Motion presets: animated lyrics, titles and section labels made from the song as ordinary layers. `plan` shows what would be made; nothing is sent anywhere or charged. */
+  motion: <T = MotionCatalog>(dir: string, action: "catalog" | "plan" | "apply" | "remove", data: Record<string, unknown> = {}) => invoke<T>("motion", { dir, action, data }),
   /** Editing on the song's grid: rolling edits of a cut, snapping to the song's marks, reverse and freeze, undo. Free; the film and the song keep their length and no take is touched. */
   editing: (dir: string, action: EditAction, data: Record<string, unknown> = {}) => invoke<EditState>("editing", { dir, action, data }),
   /** Colour Studio: creative grades per film, scene or shot, and .cube LUTs. Free and local; the takes are never changed, and the export applies the same filter text the preview frame uses. */
@@ -568,6 +570,10 @@ export type ProducerPlanView = { stage: "start" | "assets" | "shots" | "built"; 
   approved: string[]; moves: Record<string, PlanMoveView[]>;
   script: { name: string; characters: number; scenes: number; logline: string } | null };
 export type UpdateInfo = { status: "update" | "up_to_date" | "offline" | "unavailable"; current: string; latest: string | null; url: string; notes: string; published: string | null; prerelease: boolean };
+export type MotionOption = { key: string; label: string; type: "choice" | "bool" | "colour" | "number" | "text"; choices?: string[]; default?: string | number | boolean | null; min?: number; max?: number; required?: boolean; multiline?: boolean };
+export type MotionPreset = { id: string; name: string; kind: "lyrics" | "title" | "structure"; description: string; options: MotionOption[] };
+export type MotionCatalog = { presets: MotionPreset[]; applied: Record<string, number>; song: { lines: number; sections: number; duration: number; tempo: boolean }; layers: number; max_layers: number };
+export type MotionPlan = { preset: string; count: number; replaces: number; notes: string[]; sample: { text: string; start: number; end: number; anim: string; kind: string }[] };
 export type EditAction = "state" | "move_cut" | "step_cut" | "set_recipe" | "clear_recipe" | "undo" | "redo";
 export type EditCut = { left: string; right: string; at: number; left_s: number; right_s: number };
 export type EditRecipe = { reverse?: boolean; freeze?: { where: "start" | "end"; seconds: number } };
@@ -575,7 +581,7 @@ export type EditState = {
   revision: number; cuts: EditCut[]; shots: { id: string; start: number; end: number; scene: number | null }[]; recipes: Record<string, EditRecipe>; grid: { t: number; kind: string }[];
   history: { rev: number; at: number; what: string }[]; can_undo: boolean; can_redo: boolean; snap_s: number; min_shot_s: number; total_s: number;
 };
-export type GradingAction = "state" | "set_grade" | "clear_grade" | "lut_import" | "lut_remove" | "lut_favorite" | "preset_save" | "preset_apply" | "preset_delete" | "undo" | "redo" | "preview";
+export type GradingAction = "state" | "set_grade" | "clear_grade" | "lut_import" | "lut_remove" | "lut_favorite" | "preset_save" | "preset_apply" | "preset_delete" | "undo" | "redo" | "preview" | "preview_clip";
 export type Grade = { [k: string]: unknown; lut?: { id: string; intensity: number }; lift_rgb?: number[]; gamma_rgb?: number[]; gain_rgb?: number[]; off?: boolean };
 export type GradingLut = { id: string; name: string; kind: "creative" | "technical"; space_in: string; space_out: string; dims: number; size: number; favorite: boolean };
 export type GradingState = {

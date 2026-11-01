@@ -11,7 +11,7 @@ import "./colourstudio.css";
  * Colour Studio: a creative grade for the whole film, one scene or one shot, with .cube LUTs. Free and local, and it never changes a take: the grade is put on when the film is put together,
  * through the same filter text that makes the before-and-after frame you see here. The colour match (the cast fix) still comes first; this is the look on top.
  */
-export function ColourStudioSheet({ dir, onClose, initialShot, autoPreview }: { dir: string; onClose: () => void; initialShot?: string | null; autoPreview?: boolean }) {
+export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; onClose: () => void; initialShot?: string | null }) {
   const [st, setSt] = useState<GradingState | null>(null);
   const [scope, setScope] = useState<Scope>("film");
   const [scene, setScene] = useState("");
@@ -20,7 +20,12 @@ export function ColourStudioSheet({ dir, onClose, initialShot, autoPreview }: { 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
-  const [frames, setFrames] = useState<{ before: string; after: string } | null>(null);
+  const [still, setStill] = useState<{ before: string; after: string } | null>(null);      // the shot's picture, as it is and with the sliders as they are now, kept up to date as they move
+  const [clip, setClip] = useState<{ before: string; after: string } | null>(null);       // three seconds of the shot, graded, to play
+  const [showBefore, setShowBefore] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [lookErr, setLookErr] = useState("");
+  const [lookShot, setLookShot] = useState("");
   const [lutKind, setLutKind] = useState<"creative" | "technical">("creative");
   const [lutSpace, setLutSpace] = useState("rec709");
   const [lookName, setLookName] = useState("");
@@ -42,23 +47,35 @@ export function ColourStudioSheet({ dir, onClose, initialShot, autoPreview }: { 
   useEffect(() => { api.grading(dir, "state").then((s) => { setSt(s); }).catch((e) => setErr(errorText(e))); }, [dir]);
   useEffect(() => {          // choosing another scope, scene or shot (or an undo) puts that place's saved grade in the sliders
     if (st && (scope === "film" || key)) setDraft(saved);
-    setFrames(null);
+    setClip(null); setLookShot("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, key, st?.revision]);
   useEffect(() => { if (st && !shot && st.shots[0]) setShot(st.shots[0].id); if (st && !scene && scenes[0]) setScene(String(scenes[0][0])); }, [st, shot, scene, scenes]);
 
-  const previewShot = scope === "shot" ? shot : (st?.shots.find((s) => scope === "scene" ? String(s.scene) === scene : true)?.id ?? "");
-  const showFrames = async () => {
-    if (!previewShot) { setErr("This project has no shots yet to look at."); return; }
+  const previewShot = lookShot || (scope === "shot" ? shot : (st?.shots.find((s) => scope === "scene" ? String(s.scene) === scene : true)?.id ?? ""));
+  const draftKey = JSON.stringify(draft);
+  // the picture follows the sliders: a moment after they stop, the shot is drawn again through the very filter text the export will use
+  useEffect(() => {
+    if (!st || !previewShot) return;
+    setClip(null);
     const n = ++seq.current;
-    setBusy(true); setErr(""); setNote("");
-    try {
-      const r = await api.grading<{ before: string; after: string }>(dir, "preview", { shot: previewShot, grade: draft });
-      if (n === seq.current) setFrames(r);
-    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+    const timer = setTimeout(async () => {
+      setUpdating(true);
+      try {
+        const r = await api.grading<{ before: string; after: string }>(dir, "preview", { shot: previewShot, grade: draft });
+        if (n === seq.current) { setStill(r); setLookErr(""); }
+      } catch (e) { if (n === seq.current) setLookErr(errorText(e)); } finally { if (n === seq.current) setUpdating(false); }
+    }, still ? 450 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [st?.revision, previewShot, draftKey, dir]);
+  const playClip = async () => {
+    if (!previewShot) return;
+    const n = ++seq.current;
+    setUpdating(true); setLookErr("");
+    try { const r = await api.grading<{ before: string; after: string }>(dir, "preview_clip", { shot: previewShot, grade: draft }); if (n === seq.current) setClip(r); }
+    catch (e) { setLookErr(errorText(e)); } finally { setUpdating(false); }
   };
-  const autoDone = useRef(false);
-  useEffect(() => { if (autoPreview && st && previewShot && !autoDone.current) { autoDone.current = true; showFrames(); } });      // for the guide's pictures only
   const importLut = async () => {
     const path = await openDialog({ filters: [{ name: "Colour LUT", extensions: ["cube"] }] });
     if (typeof path === "string") await call("lut_import", { path, kind: lutKind, space_in: lutSpace, space_out: "rec709" }, "LUT added to the library.");
@@ -121,14 +138,21 @@ export function ColourStudioSheet({ dir, onClose, initialShot, autoPreview }: { 
           </div>
 
           <div className="cst-view">
-            <div className="cst-frames" aria-live="polite">
-              {frames ? <>
-                <figure><img src={url(frames.before)} alt={`${previewShot} before the grade`} /><figcaption>Before</figcaption></figure>
-                <figure><img src={url(frames.after)} alt={`${previewShot} with the grade`} /><figcaption>With this grade</figcaption></figure></>
-                : <p className="dim">Press <b>Show before and after</b> to see {previewShot ? `shot ${previewShot}` : "a shot"} with these settings. Nothing is saved until you press Save grade.</p>}
+            <div className="cst-display" aria-live="polite">
+              {clip ? <video key={showBefore ? clip.before : clip.after} src={url(showBefore ? clip.before : clip.after)} autoPlay loop muted playsInline controls aria-label={`${previewShot}, ${showBefore ? "before" : "with the grade"}`} />
+                : still ? <img src={url(showBefore ? still.before : still.after)} alt={`${previewShot} ${showBefore ? "before the grade" : "with the grade"}`} />
+                : <p className="dim">{lookErr || (previewShot ? "Drawing the shot…" : "This project has no shots yet to look at.")}</p>}
+              {(clip || still) && <span className="cst-tag">{showBefore ? "Before" : "With this grade"} · {previewShot}</span>}
+              {updating && <span className="cst-upd" role="status">Updating…</span>}
+            </div>
+            {lookErr && (clip || still) && <p className="dim" role="status">{lookErr}</p>}
+            <div className="cst-compare">
+              <label className="field"><span>Look at shot</span>
+                <select className="text-input" value={previewShot} onChange={(e) => setLookShot(e.target.value)}>{st.shots.map((s) => <option key={s.id} value={s.id}>{s.id}</option>)}</select></label>
+              <button className="btn" aria-pressed={showBefore} onClick={() => setShowBefore((v) => !v)}>{showBefore ? "Showing before: show the grade" : "Compare with before"}</button>
+              <button className="btn" disabled={busy || updating || !previewShot} onClick={playClip}>Play 3 seconds</button>
             </div>
             <div className="cst-actions">
-              <button className="btn" disabled={busy || !previewShot} onClick={showFrames}>Show before and after</button>
               <button className="btn primary" disabled={busy || !scopeReady || !changed} onClick={() => call(isEmptyGrade(draft) ? "clear_grade" : "set_grade", { scope, key, grade: draft }, isEmptyGrade(draft) ? "Grade taken off." : "Grade saved. It is put on when you export.")}>Save grade</button>
               <button className="btn" disabled={busy || isEmptyGrade(draft)} onClick={() => setDraft({})}>Reset sliders</button>
             </div>
