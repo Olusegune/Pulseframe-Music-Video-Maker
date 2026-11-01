@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.59.0 (2026-11-02)
+
+- **Make my film.** The golden path's long middle in one button, with a spending limit you set once: the keyframes and the videos on the cloud, the keyframes approved, the film exported. You see the price first; the limit is checked against what the project has really been charged (not only the estimate) before every batch, with a 25 percent margin, and a batch that does not fit is not sent: it stops, says so and keeps everything made. It never exports a half film. In the Actions menu, the command palette and under More on the rail. Decision recorded as ADR-14.
+
 ## 1.58.1 (2026-11-01)
 
 - **Fix: choosing how a project renders could be undone by a late answer.** On the wizard's review step, the app asks what was chosen before; if that answer arrived after you had clicked, it put the old choice back. Your click now wins.

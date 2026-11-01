@@ -1,0 +1,18 @@
+/* Make my film */
+.sheet.mmf-sheet { width: min(760px, calc(100vw - 32px)); }
+.mmf-plan, .mmf-run { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: rgba(244, 247, 250, 0.03); }
+.mmf-plan h3 { margin: 0 0 8px; font-size: 14px; }
+.mmf-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mmf-table th { text-align: left; font-weight: 600; padding: 6px 8px 6px 0; color: var(--frost); white-space: nowrap; }
+.mmf-table td { padding: 6px 8px; color: var(--mist); }
+.mmf-table td:last-child { text-align: right; color: var(--frost); white-space: nowrap; }
+.mmf-total th, .mmf-total td { border-top: 1px solid var(--line-strong); font-weight: 650; color: var(--frost); }
+.mmf-warn { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: 12.5px; color: var(--ignite); }
+.mmf-cap { margin-top: 14px; max-width: 220px; }
+.mmf-capbox { display: flex; align-items: center; gap: 6px; }
+.mmf-capbox input { width: 120px; }
+.mmf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mmf-stage { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; font-size: 14px; }
+.mmf-bar { height: 8px; border-radius: 999px; background: var(--graphite); overflow: hidden; border: 1px solid var(--line); }
+.mmf-bar span { display: block; height: 100%; background: var(--signal); transition: width 300ms ease; }
+@media (max-width: 760px) { .sheet.mmf-sheet { width: calc(100vw - 16px); } }

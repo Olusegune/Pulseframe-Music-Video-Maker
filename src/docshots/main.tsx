@@ -27,6 +27,7 @@ import { PresetLibrarySheet } from "../PresetLibrary";
 import { ColourStudioSheet } from "../ColourStudio";
 import { EditCutsSheet } from "../EditCuts";
 import { MotionSheet } from "../MotionPresets";
+import { MakeMyFilmSheet } from "../MakeMyFilm";
 import { StyleBibleSheet } from "../StyleBible";
 import { InstrumentsSheet } from "../Instruments";
 import { AdvisorSheet } from "../Advisor";
@@ -305,6 +306,15 @@ mockIPC((cmd, a) => {
       if (x.action === "state") return { shot: "S01-01", shot_seconds: 6, video: null, video_seconds: null, image: "s1.png", image_is_start: true, orientation: "video", quality: "std", background: "video", note: "", notes: [], ready: false, missing: ["a motion video"], prompt: { mode: "auto", text: "", only: false } };
       return null;
     }
+    case "overnight": {
+      if (x.action === "start") return { needs_confirm: true, cloud: true, keyframes: 11, keyframe_usd: 0.4, keyframe_model: "Seedream 5.0 Pro", keyframe_provider: "kie", videos: 11, video_usd: 4.95, video_model: "Kling 3.0 Turbo",
+        video_provider: "kie", total_usd: 5.35, suggested_cap: 7, missing_references: 0, shots: 11 };
+      const running = (window as unknown as { __MMF_RUN__?: string }).__MMF_RUN__;
+      if (running === "run") return { active: true, cloud: true, cap_usd: 7, spent_usd: 2.1, room_usd: 4.9, with_keyframe: 11, with_video: 4, described: 11, shots: 11 };
+      if (running === "stopped") return { active: false, cloud: true, cap_usd: 3, spent_usd: 2.45, stopped: "cap", with_keyframe: 11, with_video: 4, described: 11,
+        message: "Stopped at your $3.00 cap: about $2.45 is spent and the next video (about $0.45) does not fit. 7 shots still have no video. Raise the cap to carry on; everything made is kept." };
+      return { active: false };
+    }
     case "motion": {
       const co = [{ key: "position", label: "Where", type: "choice", choices: ["top", "middle", "bottom"], default: "bottom" }, { key: "upper", label: "Capital letters", type: "bool", default: false },
                   { key: "color", label: "Colour", type: "colour", default: "#ffffff" }, { key: "size", label: "Size", type: "number", min: 0.03, max: 0.15, default: 0.07 }];
@@ -447,6 +457,9 @@ const scenes: Record<string, () => ReactNode> = {
   stylebible: () => <StyleBibleSheet dir={DIR} onClose={noop} />,
   direction: () => <DirectionSheet dir={DIR} onClose={noop} />,
   presets: () => <PresetLibrarySheet dir={DIR} onClose={noop} />,
+  makefilm: () => { (window as unknown as { __MMF_RUN__?: string }).__MMF_RUN__ = ""; return <MakeMyFilmSheet dir={DIR} onClose={noop} />; },
+  makefilmrun: () => { (window as unknown as { __MMF_RUN__?: string }).__MMF_RUN__ = "run"; return <MakeMyFilmSheet dir={DIR} onClose={noop} />; },
+  makefilmstopped: () => { (window as unknown as { __MMF_RUN__?: string }).__MMF_RUN__ = "stopped"; return <MakeMyFilmSheet dir={DIR} onClose={noop} />; },
   motion: () => <MotionSheet dir={DIR} showcase="lyrics_energy" onClose={noop} />,
   editcuts: () => <EditCutsSheet dir={DIR} initialShot="S01-01" onClose={noop} />,
   colourstudio: () => <ColourStudioSheet dir={DIR} initialShot="S01-01" onClose={noop} />,

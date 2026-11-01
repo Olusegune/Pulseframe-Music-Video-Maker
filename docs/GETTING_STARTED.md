@@ -1412,3 +1412,23 @@ Making a real film is the best test there is. It found five real problems, each 
 It also confirmed the provider checks work as described: the saved fal.ai key had been revoked, and the app said so in plain words ("API key has been revoked") instead of failing in the middle of a render.
 
 **What it cost, in one place.** References 91 credits, keyframes 115, clips 1,080; 1,286 credits in all, about 6.43 dollars at Kie.ai's published rate, with the AI brain's planning on top (cents). The estimate before the clips was 4.95 dollars for 11; the real price was higher per clip (90 credits against 73 estimated) and one clip had to be made again, which is why the estimates always say "about".
+
+
+## 35. Make my film
+
+**Make my film** does the long part of the golden path for you: it makes the keyframes and the videos on the cloud, approves the keyframes, and puts the film together, while you do something else. You set **the most it may spend**, once. Open it from the **Actions** menu (*While you sleep*), from the command palette, or from **More** on the left rail. It needs a shot plan, and it needs a cloud route for pictures and videos (a fal.ai or Kie.ai key, and a project that is not on Local First).
+
+![Make my film: what it would take, the most it may spend, and Start](img/make-my-film.png)
+
+- **You see the price first.** Opening the sheet only prices the film (free): the keyframes, the videos and the models chosen for this project, and the total. It suggests a limit with room to spare. If the characters' reference pictures are not made yet it says so, because the film is steadier when they are.
+- **Start, for up to $X.** Pressing Start confirms the keyframes (the one batch paid for up front, exactly the shots shown). The videos follow under your limit.
+- **The limit is real.** Prices are estimates (a clip estimated at 73 credits cost 90 in the real test film), so before **every** batch Pulseframe reads what the project has actually been charged, adds what is queued, and sends the next batch only if its estimate with a 25 percent margin still fits. Batches are about a third of the limit at most, so spending is re-checked against reality between them.
+- **It stops, and says so.** When the next batch does not fit, it stops, tells you how much is spent and how many shots still have no video, and keeps everything made. It does **not** export a half film. Raise the limit and press Start again to carry on from where it stopped (the new limit counts from then).
+- **Progress.** While it runs the sheet shows the stage (keyframes, videos, putting the film together) and a bar of what has been spent against your limit. You can close the sheet: it carries on while PULSEFRAME stays open. **Stop after this batch** ends it; batches already sent finish and are charged.
+- **When it finishes** the film is exported with your presets, colour grade and layers as they are, and the sheet offers **Show the film in its folder**. A shot whose keyframe or video could not be made is named, and the film shows it as a title slate; make it again from the Studio.
+
+![It carries on, with the spending shown against your limit](img/make-my-film-running.png)
+
+![It stopped at the limit, said how much was spent and what is left, and kept everything made](img/make-my-film-stopped.png)
+
+What it does not do on its own: choose your look, write the plan, or make the reference pictures. Those are creative steps, so they stay with you; Make my film starts where **Direct My Video** ends.

@@ -74,6 +74,11 @@ def plan(d: str, command: str, action: str, x: dict) -> dict:
     if command == "overnight":
         if action != "start":
             return _batch([])
+        if x.get("cloud"):          # Make my film: the keyframes are the batch confirmed up front; the videos follow under the cap the person set
+            from .golden import status as gs
+            from .overnight import cloud_routes
+            img, _ = cloud_routes(d)
+            return _batch([(img["provider"], "image", s["id"]) for s in gs(d)["shots"] if s["described"] and not s["locked"] and not s["keyframe"] and s["take"] == "none"])
         from .overnight import start_plan
         _, _, src, todo = start_plan(d)
         return _batch([(src["provider"], "image", s) for s in todo])

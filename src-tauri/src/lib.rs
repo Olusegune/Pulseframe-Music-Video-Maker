@@ -1711,9 +1711,10 @@ fn is_show(path: String) -> bool {
     p.join("show.json").exists() || (p.file_name().and_then(|n| n.to_str()) == Some("show.json"))
 }
 
-/// Overnight on ComfyUI (pulseframe_analysis.overnight): start | stop | status. Free: ComfyUI only.
+/// Overnight (pulseframe_analysis.overnight): start | stop | status. On ComfyUI it is free. With `cloud` it is Make my film: keyframes and videos on the cloud inside a spend cap (`cap_usd`) that the
+/// engine checks against real spending before every batch. Without a token the engine only prices the plan (needs_confirm); the token covers the keyframes, the one batch confirmed up front.
 #[tauri::command]
-async fn overnight(app: AppHandle, dir: String, action: String, spend_token: Option<String>) -> Result<Value, String> {
+async fn overnight(app: AppHandle, dir: String, action: String, spend_token: Option<String>, cloud: Option<bool>, cap_usd: Option<f64>) -> Result<Value, String> {
     if !["start", "stop", "status"].contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1721,12 +1722,16 @@ async fn overnight(app: AppHandle, dir: String, action: String, spend_token: Opt
     // Without a token the engine only reports what the cloud keyframes would cost (needs_confirm) and queues nothing paid. With one, the token must be for exactly those keyframes.
     let confirmed = spend_token.is_some();
     if confirmed {
-        gate_spend_async(&app, "overnight", &d, &action, &json!({}), spend_token).await?;
+        gate_spend_async(&app, "overnight", &d, &action, &json!({ "cloud": cloud.unwrap_or(false) }), spend_token).await?;
     }
     let starts = action == "start";
     let app2 = app.clone();
     let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.overnight".into(), action, d];
     if confirmed { args.push("--confirmed".into()); }
+    if cloud.unwrap_or(false) {
+        args.push("--cloud".into());
+        if let Some(c) = cap_usd.filter(|c| c.is_finite()) { args.extend(["--cap".into(), format!("{c:.2}")]); }
+    }
     let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "overnight", &args, &provider_env())).await.map_err(err)??;
     if starts {
         ensure_renderer(app, dir);

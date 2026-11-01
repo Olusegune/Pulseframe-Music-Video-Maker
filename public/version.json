@@ -1,9 +1,8 @@
 {
-  "version": "1.58.1",
-  "date": "1 Nov 2026",
+  "version": "1.59.0",
+  "date": "2 Nov 2026",
   "notes": [
-    "Fixes a late answer undoing your choice of how a project renders, and a crash on the picture-model chooser",
-    "Accessibility: the timeline's transitions row",
-    "A committed sample project makes the browser tests run on any checkout"
+    "Make my film: the keyframes, the videos and the export on the cloud in one button, inside a spending limit you set (checked against real charges before every batch)",
+    "Everything from 1.58 carries over"
   ]
 }

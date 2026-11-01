@@ -317,9 +317,10 @@ export const api = {
   compose: <T = ComposeState>(dir: string, action: "state" | "set_motion" | "clear_motion" | "models" | "queue_motion" | "library_list" | "library_add" | "library_rename" | "library_remove" | "library_restore" | "library_use" | "library_tag" | "library_export" | "library_import" | "prompt_set" | "prompt_write" | "prompt_lint" | "prompt_recipes" | "prompt_preview" | "final_get" | "final_set", data: Record<string, unknown> = {}) => noteChange("compose", action, engine<T>("compose", dir, action, data)),
   comfyInstall: <T = ComfyInstallPlan>(action: "plan" | "install", data: Record<string, unknown> = {}) => invoke<T>("comfy_install", { action, data }),
   comfySetup: <T = unknown>(action: "detect" | "start" | "setup" | "downloads" | "download" | "health" | "test", data: Record<string, unknown> = {}) => invoke<T>("comfy_setup", { action, data }),
-  /** `confirmed` is for the second call, after the first reported what the keyframes cost and the person agreed: it carries a spend token for exactly those keyframes. */
-  overnight: async <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false) =>
-    invoke<T>("overnight", { dir, action, spendToken: confirmed && action === "start" ? await spendTokenFor("overnight", dir, action, {}) : null }),
+  /** `confirmed` is for the second call, after the first reported what the keyframes cost and the person agreed: it carries a spend token for exactly those keyframes. `{ cloud: true, cap }` is Make my film: keyframes and videos on the cloud inside a cap the engine keeps. */
+  overnight: async <T = unknown>(dir: string, action: "start" | "stop" | "status", confirmed = false, opts: { cloud?: boolean; cap?: number } = {}) =>
+    invoke<T>("overnight", { dir, action, spendToken: confirmed && action === "start" ? await spendTokenFor("overnight", dir, action, opts.cloud ? { cloud: true } : {}) : null,
+                             cloud: opts.cloud ?? null, capUsd: opts.cap ?? null }),
   directorAudit: <T = DirectorAudit>(dir: string, action: "audit" | "split", data: Record<string, unknown> = {}) => invoke<T>("director_audit", { dir, action, data }),
   captions: <T = CaptionsState>(dir: string, action: "get" | "set" | "edit" | "preview" | "section", data: Record<string, unknown> = {}) =>
     invoke<T>("captions", { dir, action, data }),
