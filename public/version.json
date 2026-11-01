@@ -1,9 +1,8 @@
 {
-  "version": "1.55.0",
+  "version": "1.55.1",
   "date": "1 Nov 2026",
   "notes": [
-    "Colour Studio: a creative grade for the film, a scene or a shot, with .cube LUTs, before and after, saved looks and undo (free; never changes a take)",
-    "Creative presets: 33 stackable recipes with pictures, a Start from a preset card on Home, and a calmer left rail where More unfolds in place",
-    "Performance Director and Seedream 5.0 Pro carry over from 1.54.0"
+    "Fixes the preset library showing a file-not-found error in the installed app (its data file was not packaged)",
+    "Colour Studio, Start from a preset on Home, a calmer left rail and 31 preset pictures carry over from 1.55.0"
   ]
 }
