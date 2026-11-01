@@ -1,8 +1,8 @@
 {
-  "version": "1.55.1",
+  "version": "1.56.0",
   "date": "1 Nov 2026",
   "notes": [
-    "Fixes the preset library showing a file-not-found error in the installed app (its data file was not packaged)",
-    "Colour Studio, Start from a preset on Home, a calmer left rail and 31 preset pictures carry over from 1.55.0"
+    "Edit cuts: move the cut between two shots on the song by a beat, bar, phrase or frame, play a shot backwards or hold its picture still, with undo (free; the film and song keep their length)",
+    "Colour Studio, creative presets and a calmer left rail carry over from 1.55"
   ]
 }

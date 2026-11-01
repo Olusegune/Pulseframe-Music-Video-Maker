@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.56.0 (2026-11-01)
+
+- **Edit cuts.** Move the cut between two shots on the song's grid (a rolling edit: the film and the song keep their exact length, nothing ripples), by a beat, a bar, a phrase or a frame, or to a typed time that can snap to the song's marks; play a shot backwards or hold its picture still at the start or the end; undo and redo every change, which refuses to overwrite a cut that something else has since moved. Free; never changes a take. Decision recorded as ADR-12.
+
 ## 1.55.1 (2026-11-01)
 
 - **Fix: the preset library showed "No such file or directory ... presets_builtin.json" in the installed app.** The presets data file was not packaged with the engine (only the Python files and the looks file were). It is now, and a test fails whenever an engine data file is left out of the package.

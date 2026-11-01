@@ -1341,3 +1341,17 @@ The Colour Studio puts a **creative look** on your pictures: warmer evenings, a 
 - **Order of work.** The cast fix from **Colour match** still comes first, so the AI's own tint is corrected before your look goes on top. Taking a grade off gives you the original picture back, because the takes were never touched.
 
 Presets that ask for a grade are not offered yet; they arrive with the next release.
+
+
+## 32. Edit cuts
+
+The song is the clock, so editing here never "ripples": nothing slides later or earlier, and the film stays exactly as long as the song. What you can do is move the **cut** between two shots (a rolling edit), and give a shot a small free treatment. **Edit cuts** is on the left rail while videos are being made (otherwise under More) and in the command palette. Everything in it is free and can be undone, and it never changes a take.
+
+![Edit cuts: choose a cut, move it by a beat, a bar, a phrase or a frame, or type a time](img/edit-cuts.png)
+
+- **Move a cut.** Pick a cut in the list (it shows the two shots and how long each is). **◂ beat / beat ▸**, **◂ bar / bar ▸** and **◂ phrase / phrase ▸** jump to the next mark of the song (a beat, a downbeat, or the start of a section or a lyric line); **◂ frame / frame ▸** nudges by one frame. Or type a time and press **Move the cut**; with **Snap to the song's marks** on, it lands on the nearest mark within a quarter of a second. One shot gets the time the other loses, so what the two shots hold between them is unchanged. A shot always keeps at least half a second, and a cut between two scenes moves the scenes' edges with it.
+- **What happens to the take.** A take made for the old length is now a little longer or shorter than its shot. The shot's **Take window** (which part of the take shows, and at what speed) decides what is seen, as it always has; nothing is regenerated and nothing is charged. If you want the shot remade for its new length, do that yourself from the shot.
+- **Reverse or freeze a shot.** Under **Reverse or freeze a shot**, play a shot backwards, and/or hold its picture still for a stretch at the start or the end. A freeze never takes more than the shot can spare. These are put on when the film is exported, the take itself is never changed, and the exported film has the same length and the same sound as before.
+- **Undo and Redo** step through your last edits. If something else has moved a cut since (the Director, an inserted frame), Undo says so and leaves it where it is rather than overwrite it.
+
+Not here yet: speed ramps, slip and slide, grouping clips, and preview proxies. Speed for a whole shot is in the shot's Take window.

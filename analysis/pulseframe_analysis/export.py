@@ -368,12 +368,14 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         grade = colormatch.filter_for(d, sh["id"]) if sh else ""        # a colour correction for this shot (Colour match), applied here and never to the take itself
         creative = grading.filter_for(d, sh["id"], sc.get("number") if sc else None) if sh else ""     # then the creative grade (Colour Studio): film, scene, shot; also never on the take
         grade = ",".join(x for x in (grade, creative) if x)
-        key = _sha1(json.dumps([ENCODING, grade, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
+        from . import editing
+        edit = editing.recipe_for(d, sh["id"]) if sh else {}                # a shot's free treatment (reverse, freeze), applied here and never to the take
+        key = _sha1(json.dumps([ENCODING, grade, edit, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
             pieces.append({"i": i, "out": out, "frames": frames, "kind": kind, "sh": sh, "sc": sc, "src": src, "take": take, "tin": tin, "tout": tout, "tin_s": tin_s, "tout_s": tout_s,
-                           "motion": motion, "drift": drift, "own_clip": own_clip, "tplan": tplan, "grade": grade,
+                           "motion": motion, "drift": drift, "own_clip": own_clip, "tplan": tplan, "grade": grade, "edit": edit,
                            "enter_from": parts[-1] if tin not in ("cut", "black", "white") and parts else None})   # a dissolve, wipe, slide, whip or zoom starts from the end of the previous shot
         rendered += 1 if src else 0
         if src and sh and take.get("media_kind") != "image" and take.get("provider") != "own":
@@ -402,12 +404,25 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         elif src:
             own_clip = pc["own_clip"]
             loop = ["-stream_loop", "-1"] if own_clip else []   # your own short clip repeats to fill the shot
-            hold = "" if own_clip else ",tpad=stop_mode=clone:stop=-1"   # a take shorter than its shot holds its last frame
+            ed = pc.get("edit") or {}
+            fz = ed.get("freeze") or {}
+            speed = tplan["speed"] if tplan else 1.0
+            treated = bool(ed.get("reverse") or fz)             # a reversed or frozen shot reads exactly the part it plays and then holds, instead of looping your own short clip
+            if treated:
+                loop = []
+            hold = "" if own_clip and not treated else ",tpad=stop_mode=clone:stop=-1"   # a take shorter than its shot holds its last frame
             seek = ["-ss", f"{tplan['in_s']:.4f}"] if tplan and tplan["in_s"] else []          # the take window: where in the take the shot starts
-            retime = f"setpts=(PTS-STARTPTS)/{tplan['speed']:.6f}," if tplan and tplan["speed"] != 1 else ""
+            slot_s = frames / FPS
+            # the part of the take that is read, in the take's own time: all the slot, less a freeze at the end (which holds the last picture instead). Needed to reverse, and to freeze.
+            played = max(1 / FPS, slot_s - (fz["seconds"] if fz.get("where") == "end" else 0.0) - (fz["seconds"] if fz.get("where") == "start" else 0.0)) * speed
+            limit = ["-t", f"{played:.4f}"] if treated else []
+            retime = "reverse,setpts=PTS-STARTPTS," if ed.get("reverse") else ""
+            retime += f"setpts=(PTS-STARTPTS)/{tplan['speed']:.6f}," if tplan and tplan["speed"] != 1 else ""
             if tplan and tplan.get("lead_s"):                  # a lip-sync nudge for a mouth that comes too early: the first picture is held a little first
                 retime += f"tpad=start_mode=clone:start_duration={tplan['lead_s']:.3f},"
-            _run([*loop, *seek, "-i", src, "-vf", retime + vf_fill + (f",{grade}" if grade else "") + hold + fades, "-frames:v", str(frames), *enc, tmp])
+            if fz.get("where") == "start":                     # a freeze at the start: the first picture is held, then the take plays
+                retime += f"tpad=start_mode=clone:start_duration={fz['seconds']:.3f},"
+            _run([*loop, *seek, *limit, "-i", src, "-vf", retime + vf_fill + (f",{grade}" if grade else "") + hold + fades, "-frames:v", str(frames), *enc, tmp])
         else:
             img = out + ".png"
             if sh:

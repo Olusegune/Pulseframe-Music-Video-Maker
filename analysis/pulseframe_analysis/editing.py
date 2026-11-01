@@ -97,7 +97,8 @@ def load(d: str) -> dict:
     hist = [h for h in (s.get("history") if isinstance(s.get("history"), list) else []) if isinstance(h, dict)][-HISTORY:]
     redo = [h for h in (s.get("redo") if isinstance(s.get("redo"), list) else []) if isinstance(h, dict)][-HISTORY:]
     rev = s.get("revision")
-    return {"schema": SCHEMA, "revision": int(rev) if isinstance(rev, (int, float)) and not isinstance(rev, bool) else 0, "shots": shots, "history": hist, "redo": redo}
+    ok = isinstance(rev, (int, float)) and not isinstance(rev, bool) and math.isfinite(rev) and 0 <= rev <= 1_000_000_000          # a hostile number must never break the export
+    return {"schema": SCHEMA, "revision": int(rev) if ok else 0, "shots": shots, "history": hist, "redo": redo}
 
 
 def recipe_for(d: str, shot_id: str) -> dict:
@@ -272,21 +273,34 @@ def clear_recipe(d: str, shot_id: str) -> dict:
 
 # ---------------------------------------------------------------- undo and redo
 
+def _finite(v) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
 def _apply(d: str, entry: dict, which: str, other: str) -> None:
-    """Put `which` ('before' or 'after') back, but only where the project is still as `other` left it."""
+    """Put `which` ('before' or 'after') back, but only where the project is still as `other` left it. The record may have come from a shared project, so every value is checked as if it were new."""
     if entry.get("kind") == "cut":
         name, plan = _plan(d)
         a, b, sa, sb = _pair(plan, str(entry.get("left")), str(entry.get("right")))
-        if abs(float(a["end"]) - float(entry.get(other, 0))) > 0.02:
+        was, back = _finite(entry.get(other)), _finite(entry.get(which))
+        if was is None or back is None:
+            raise SystemExit("That step in the record is damaged and cannot be put back.")
+        if abs(float(a["end"]) - was) > 0.02:
             raise SystemExit(f"The cut between {a['id']} and {b['id']} has been moved again since, so it is left where it is now.")
-        _set_cut(plan, a, b, sa, sb, float(entry[which]))
+        if not (float(a["start"]) + MIN_SHOT_S - 0.02 <= back <= float(b["end"]) - MIN_SHOT_S + 0.02):
+            raise SystemExit("That step would leave a shot too short, so it is not put back.")
+        _set_cut(plan, a, b, sa, sb, _frame(back))
         _write(os.path.join(d, f"{name}.json"), plan)
     elif entry.get("kind") == "recipe":
         cur = load(d)
-        sid = str(entry.get("shot"))
-        if cur["shots"].get(sid, {}) != clean_recipe(entry.get(other)):
+        sid = str(entry.get("shot"))[:40]
+        row = next((sh for sh, _sc in _ordered(_plan(d)[1]) if sh["id"] == sid), None)
+        if row is None:
+            raise SystemExit("That shot is not in the film any more, so its treatment is not put back.")
+        slot = float(row["end"]) - float(row["start"])
+        if cur["shots"].get(sid, {}) != clean_recipe(entry.get(other), slot):
             raise SystemExit(f"The treatment of {sid} has been changed again since, so it is left as it is now.")
-        val = clean_recipe(entry.get(which))
+        val = clean_recipe(entry.get(which), slot)
         if val:
             cur["shots"][sid] = val
         else:

@@ -15,7 +15,7 @@ const BASE = process.env.PF_URL || "http://localhost:1420/docshots.html";
 try { await fetch(BASE); } catch { console.error(`The preview isn't running on ${BASE}. Start it with: npm run dev`); process.exit(2); }
 
 const ALL = ["review", "queue", "queuestalled", "retry", "keyframetools", "handfix", "planbudget", "selectreview", "compare", "directionlibrary", "directions", "looks", "lighting", "cleanup",
-  "modelchoice", "performancedirector", "shotsummary", "presets", "presetsbrowse", "colourstudio", "library", "supervisor", "acting", "layers", "layerlanes", "colourmatch", "compose", "agents", "checkup", "dancestudio", "voices", "newmodels", "integrity", "direction", "stylebible", "instruments", "advisor", "exportsheet", "frameduo", "videotab", "volume"];
+  "modelchoice", "performancedirector", "shotsummary", "presets", "presetsbrowse", "colourstudio", "editcuts", "library", "supervisor", "acting", "layers", "layerlanes", "colourmatch", "compose", "agents", "checkup", "dancestudio", "voices", "newmodels", "integrity", "direction", "stylebible", "instruments", "advisor", "exportsheet", "frameduo", "videotab", "volume"];
 const scenes = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const WIDTHS = [1000, 560];       // the window is never narrower than 1100 px; 560 is about the width of the side panel a screen has to fit in
 

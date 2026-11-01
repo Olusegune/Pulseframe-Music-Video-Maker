@@ -25,6 +25,7 @@ import { PerformanceDirectorSheet } from "../PerformanceDirector";
 import { ShotSummary } from "../ShotSummary";
 import { PresetLibrarySheet } from "../PresetLibrary";
 import { ColourStudioSheet } from "../ColourStudio";
+import { EditCutsSheet } from "../EditCuts";
 import { StyleBibleSheet } from "../StyleBible";
 import { InstrumentsSheet } from "../Instruments";
 import { AdvisorSheet } from "../Advisor";
@@ -303,6 +304,13 @@ mockIPC((cmd, a) => {
       if (x.action === "state") return { shot: "S01-01", shot_seconds: 6, video: null, video_seconds: null, image: "s1.png", image_is_start: true, orientation: "video", quality: "std", background: "video", note: "", notes: [], ready: false, missing: ["a motion video"], prompt: { mode: "auto", text: "", only: false } };
       return null;
     }
+    case "editing": {
+      const ids = ["S01-01", "S01-02", "S01-03", "S02-01", "S02-02"];
+      const ends = [3.2, 6.1, 9.4, 12.0, 15.5];
+      const cuts = ids.slice(0, -1).map((id, i) => ({ left: id, right: ids[i + 1], at: ends[i], left_s: Math.round((ends[i] - (ends[i - 1] ?? 0)) * 100) / 100, right_s: Math.round((ends[i + 1] - ends[i]) * 100) / 100 }));
+      return { revision: 2, cuts, shots: ids.map((id, i) => ({ id, start: ends[i - 1] ?? 0, end: ends[i], scene: i < 3 ? 1 : 2 })), recipes: { "S01-02": { reverse: true, freeze: { where: "end", seconds: 0.8 } } }, grid: [],
+        history: [{ rev: 2, at: 0, what: "moved the cut between S01-01 and S01-02 to 3.20 s" }], can_undo: true, can_redo: false, snap_s: 0.25, min_shot_s: 0.5, total_s: 196.72 };
+    }
     case "grading": {
       const warm = { temperature: 0.25, contrast: 0.12, saturation: 0.1 };
       if (x.action === "preview") return { before: "s1.png", after: "s1g.png" };
@@ -425,6 +433,7 @@ const scenes: Record<string, () => ReactNode> = {
   stylebible: () => <StyleBibleSheet dir={DIR} onClose={noop} />,
   direction: () => <DirectionSheet dir={DIR} onClose={noop} />,
   presets: () => <PresetLibrarySheet dir={DIR} onClose={noop} />,
+  editcuts: () => <EditCutsSheet dir={DIR} initialShot="S01-01" onClose={noop} />,
   colourstudio: () => <ColourStudioSheet dir={DIR} initialShot="S01-01" autoPreview onClose={noop} />,
   presetsbrowse: () => <PresetLibrarySheet dir={null} initialStack={["ballad"]} onClose={noop} onUse={noop} />,
   performancedirector: () => <PerformanceDirectorSheet dir={DIR} onClose={noop} />,
