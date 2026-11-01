@@ -12,6 +12,8 @@ import { SongMaker } from "./SongMaker";
 import { ask } from "./ask";
 import { UpdatePill } from "./Updates";
 import { projectStatus, relativeDay } from "./homeInfo";
+import { PresetLibrarySheet } from "./PresetLibrary";
+import { clearPending, pendingLabel, readPending, writePending } from "./pendingPresets";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 const DEFAULT_HINT = "or click to choose one · MP3, WAV, M4A, FLAC, or a video's soundtrack";
@@ -32,6 +34,10 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
   const [hint, setHint] = useState("");
   const [importing, setImporting] = useState(false);
   const [making, setMaking] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [waiting, setWaiting] = useState<string[]>(() => readPending());       // presets chosen before a song: applied once to the next project
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => { if (waiting.length) api.presets<{ presets: { id: string; name: string }[] }>("", "catalog").then((c) => setNames(Object.fromEntries(c.presets.map((p) => [p.id, p.name])))).catch(() => {}); }, [waiting]);
 
   const [hiddenN, setHiddenN] = useState(0);
   const reloadList = () => { api.listProjects().then(setProjects).catch(() => setProjects([])); api.hiddenCount().then(setHiddenN).catch(() => {}); };
@@ -104,12 +110,19 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
               <b>Create from song</b>
               <span>The AI plans the cast, places and every shot. You approve each step.</span>
             </button>
+            <button className="home-choice" onClick={() => setPresetsOpen(true)} title="Browse recipes for the look, acting and delivery of a music video before you have a song. Nothing is made or charged.">
+              <span className="hc-ic"><I.Wand size={20} /></span>
+              <b>Start from a preset</b>
+              <span>Pick a kind of video, a music treatment, an acting style and a look. Applied to your next song.</span>
+            </button>
             <button className="home-choice" onClick={onNew}>
               <span className="hc-ic"><I.Doc size={20} /></span>
               <b>New project</b>
               <span>You bring the song, script and pictures; the Director plans from them.</span>
             </button>
           </div>
+          {waiting.length > 0 && <p className="home-presets-waiting" role="status"><I.Wand size={14} /> Presets ready for your next song: <b>{pendingLabel(waiting, names) || `${waiting.length} chosen`}</b>
+            <button className="link" onClick={() => setPresetsOpen(true)}>Change</button><button className="link" onClick={() => { clearPending(); setWaiting([]); }}>Clear</button></p>}
           {onSample && <button className="sample-btn" onClick={onSample} title="A 24-second sample song with a shot plan, two people and a colour card on every shot. Free: nothing is generated or sent.">
             <I.Film size={15} /> Try the free sample project <span className="dim">· nothing is sent or billed</span></button>}
         </div>
@@ -132,6 +145,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
         {making && <SongMaker onClose={() => setMaking(false)}
           onUse={async (s) => { try { const d = await api.createProject(s.path, s.title, s.lyrics.trim() || null, null, null); setMaking(false); onOpen(d); }
                                 catch (x) { setHint(errorText(x)); setMaking(false); } }} />}
+        {presetsOpen && <PresetLibrarySheet dir={null} initialStack={waiting} onClose={() => setPresetsOpen(false)} onUse={(s) => { writePending(s); setWaiting(s); setPresetsOpen(false); }} />}
         {importing && <ProducerImport onClose={() => setImporting(false)} onOpen={(d) => { setImporting(false); onOpen(d); }} />}
       </div>
 

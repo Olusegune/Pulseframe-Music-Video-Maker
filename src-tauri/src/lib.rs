@@ -1863,8 +1863,13 @@ async fn presets(app: AppHandle, dir: String, action: String, data: Value) -> Re
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
-    let d = project_dir(&dir)?.to_string_lossy().to_string();
-    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.presets".into(), action, d, "--data".into(), data.to_string()];
+    // browsing the built-in presets before any project exists (from Home): the catalog alone, with no project folder; every other action needs a real project
+    let args: Vec<String> = if dir.is_empty() && action == "catalog" {
+        vec!["-m".into(), "pulseframe_analysis.presets".into(), action, "--data".into(), data.to_string()]
+    } else {
+        let d = project_dir(&dir)?.to_string_lossy().to_string();
+        vec!["-m".into(), "pulseframe_analysis.presets".into(), action, d, "--data".into(), data.to_string()]
+    };
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "presets", &args, &[])).await.map_err(err)?
 }
 

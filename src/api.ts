@@ -371,7 +371,7 @@ export const api = {
   customFrame: <T = CustomFrameState>(dir: string, action: "state" | "insert" | "remove" | "cast", data: Record<string, unknown> = {}) => invoke<T>("custom_frame", { dir, action, data }),
   layerKit: <T = { styles: LayerStyle[] }>(dir: string, action: "styles" | "save" | "apply" | "delete_style" | "lyrics" | "lyrics_remove" | "templates" | "template_save" | "template_apply" | "template_delete" | "template_remove", data: Record<string, unknown> = {}) => invoke<T>("layer_kit", { dir, action, data }),
   shotSound: (dir: string, action: "get" | "set" | "delete" | "restore" | "reset" | "split", data: Record<string, unknown>) => invoke<ShotSound>("shot_sound", { dir, action, data }),
-  presets: <T = unknown>(dir: string, action: "catalog" | "plan" | "apply" | "undo" | "save_mine" | "delete_mine" | "favorite" | "export" | "import_file" | "stack_get", data: Record<string, unknown> = {}) =>
+  presets: <T = unknown>(dir: string, /* "" while browsing before a project exists (catalog only) */ action: "catalog" | "plan" | "apply" | "undo" | "save_mine" | "delete_mine" | "favorite" | "export" | "import_file" | "stack_get", data: Record<string, unknown> = {}) =>
     invoke<T>("presets", { dir, action, data }),
   performanceDirector: <T = unknown>(dir: string, action: "get" | "emotion_set" | "emotion_guess" | "emotion_estimate" | "emotion_write" | "profile_set" | "profile_clear" | "profile_estimate" | "profile_write"
     | "beats_set" | "beats_add" | "beats_remove" | "beats_estimate" | "beats_write" | "shot_text" | "overview" | "preset" | "reset" | "mode_set" | "rehearsal" | "drafts" | "video_fit" | "review", data: Record<string, unknown> = {}) =>

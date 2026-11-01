@@ -35,3 +35,7 @@
 .prs-foot { gap: 8px; flex-wrap: wrap; }
 .prs-name { min-width: 240px; font-size: 13px; }
 @media (max-width: 720px) { .sheet.prs-sheet { width: calc(100vw - 16px); } .prs-ch { grid-template-columns: 1fr; } .prs-grid { max-height: 40vh; } }
+
+/* Home: presets chosen before a song */
+.home-presets-waiting { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; color: var(--mist); }
+.home-presets-waiting b { color: var(--frost); font-weight: 650; }

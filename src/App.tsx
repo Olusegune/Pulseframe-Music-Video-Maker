@@ -5,6 +5,7 @@ import { api, errorText, type LoadedProject } from "./api";
 import { Home } from "./Home";
 import { showDirOf, isProducerPackage } from "./paths";
 import { EngineSetup } from "./EngineSetup";
+import { clearPending, readPending } from "./pendingPresets";
 // Every screen except Home loads when it is first opened, so the first paint does not wait for the Studio, the guide and their pictures.
 const Wizard = lazy(() => import("./Wizard").then((m) => ({ default: m.Wizard })));
 const Analysis = lazy(() => import("./Analysis").then((m) => ({ default: m.Analysis })));
@@ -72,6 +73,17 @@ export default function App() {
       else setView({ name: "studio", project: p });
     } catch (e) { setError(errorText(e)); }
   }, []);
+
+  // Presets chosen on Home before the song: applied once, to the project the wizard has just made (never to one opened later), and then forgotten. Only settings change; what is already chosen is kept.
+  const applyWaitingPresets = useCallback(async (dir: string) => {
+    const stack = readPending();
+    if (!stack.length) return;
+    clearPending();
+    try {
+      const r = await api.presets<{ changed: string[] }>(dir, "apply", { stack });
+      say(r.changed.length ? "Your chosen presets are applied. Change or undo them under More, Presets." : "Your chosen presets matched what the project already has.");
+    } catch (e) { setError(`Your chosen presets could not be applied: ${errorText(e)}`); }
+  }, [say]);
 
   // A project double-clicked in Explorer: at launch, or while the app is already open.
   useEffect(() => {
@@ -156,13 +168,13 @@ export default function App() {
                                            }} />}
       {view.name === "wizard" && <Wizard key={view.dir ?? "new"} initialDir={view.dir} initialFile={view.file} produce={view.produce}
                                          onExit={() => setView({ name: "home" })}
-                                         onProduce={(dir) => { setProduce(dir, true); openProject(dir); }}
+                                         onProduce={(dir) => { setProduce(dir, true); applyWaitingPresets(dir).finally(() => openProject(dir)); }}
                                          onFinish={(dir, director) => {
                                            try {
                                              localStorage.setItem(`pf-open-director:${dir}`, director ? "1" : "0");
                                              if (!director) localStorage.setItem(`pf-autopilot:${dir}`, "1");   // "Direct my video" = autopilot
                                            } catch { /* optional */ }
-                                           openProject(dir);
+                                           applyWaitingPresets(dir).finally(() => openProject(dir));
                                          }} />}
       {settings && <Settings onClose={() => setSettings(false)} onHelp={() => { setSettings(false); setHelp(true); }} />}
       {help && <HelpSheet onClose={() => setHelp(false)} />}

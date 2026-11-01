@@ -1320,4 +1320,8 @@ A preset is a recipe for the look, the acting and the delivery of a video. Open 
 
 **Yours.** Name your current choices and press **Keep as my preset**; star favourites; **Export** a preset as a small `.json` file to share, and **Import a preset file** (a file can only carry settings: no paths, pictures or keys). A preset file that asks for something Pulseframe cannot apply yet, such as a colour grade, is refused rather than half applied.
 
-**Not here yet.** Colour and editing presets arrive with the Colour Studio and the editing tools, and the preset cards use colour tiles until real previews are made (those would cost money, so they will be added only with your approval). Choosing presets before you have a song, from Home, comes in the next release.
+**Not here yet.** Colour and editing presets arrive with the Colour Studio and the editing tools, and the preset cards use colour tiles until real previews are made (those would cost money, so they will be added only with your approval). 
+
+**Before you have a song.** On **Home**, **Start from a preset** opens the same library with no project: browse, add presets to a stack, see what the stack would set, and press **Use for my next song**. Home then shows "Presets ready for your next song" (with **Change** and **Clear**), and the stack is applied **once**, to the next project you make from a song: only settings change, what you choose yourself afterwards is kept, and nothing is made or charged. Suggestions for your song, favourites, your own presets and files need a project, so they appear once you have one.
+
+![Start from a preset on Home: browse and choose before there is a song](img/creative-presets-browse.png)

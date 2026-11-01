@@ -411,6 +411,7 @@ const scenes: Record<string, () => ReactNode> = {
   stylebible: () => <StyleBibleSheet dir={DIR} onClose={noop} />,
   direction: () => <DirectionSheet dir={DIR} onClose={noop} />,
   presets: () => <PresetLibrarySheet dir={DIR} onClose={noop} />,
+  presetsbrowse: () => <PresetLibrarySheet dir={null} initialStack={["ballad"]} onClose={noop} onUse={noop} />,
   performancedirector: () => <PerformanceDirectorSheet dir={DIR} onClose={noop} />,
   shotsummary: () => card(<ShotSummary ownLook="Low-poly 3D" onLook={noop} shot={{ id: "S05-01", start: 92.93, end: 98.92, section: "Bridge", performers: ["Sege (Black Nigerian, 30s, wearing a faded velvet blazer, eyes showing emotional weariness)", "Amara (Black Nigerian, 30s, wearing a silk blouse with intricate patterns, warm and comforting presence)"],
     emotion: "Tender but with hidden anxiety", performance_intensity: 4, purpose: "Establish the memory's warmth vs. the looming threat",
