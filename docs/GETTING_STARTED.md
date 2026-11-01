@@ -1432,3 +1432,24 @@ It also confirmed the provider checks work as described: the saved fal.ai key ha
 ![It stopped at the limit, said how much was spent and what is left, and kept everything made](img/make-my-film-stopped.png)
 
 What it does not do on its own: choose your look, write the plan, or make the reference pictures. Those are creative steps, so they stay with you; Make my film starts where **Direct My Video** ends.
+
+
+## 36. A second film: *Exit Plan* in 2.5D, with lip sync
+
+The second real run took an existing project, **Exit Plan** (a 3:17 song with 28 shots, 24 reference sheets, a script and a plan), copied it, and remade the whole film in the **Cinematic Storybook 2.5D** look with fixed lip sync, on a budget of 20 US dollars. It cost **about 12.2 dollars** (2,430 Kie.ai credits), used **Make my film** for the videos (the first time it ran on a real project), and was exported straight to the Desktop as a 2560 x 1080 ultra-wide film.
+
+![The finished film: title, the club, a singing close-up, the flashbacks and the sunrise ending](img/example2-film.jpg)
+
+**1. A safe copy.** The copy takes the song, lyrics, script, plan, references and per-shot settings, and leaves the old takes, keyframes and approvals behind, so nothing from the live-action version mixes in. The original is untouched.
+**2. The look (free).** The *Cinematic Storybook 2.5D* preset replaced the live-action choice (you decide to replace a choice of your own; presets never do it silently), and the two shots that had a low-poly look of their own joined the film's look.
+**3. Lip sync, prepared (free).** The song is sung from 19 s to 183 s, but only five shots were set up as singing shots, and the app's own notes explained the trouble: *nine reference pictures were sent, several of them boards and other people, and the model can animate the wrong face*, and *the acting notes asked for a set jaw, which fights a mouth that must move*. So the singer's shots were set to **singing**, tightened to a medium close-up of Sege, and given **only the singer's pictures** (his character sheet, the jazz-singer sheet, his outfit and the club). With that, each singing shot is made **audio-first**: the model is handed the vocal itself to follow.
+**4. Keyframes (about 2.9 dollars).** 28 keyframes on Seedream 5.0 Pro, all in one look, drawn from the 24 references. The app's own review made second versions of some, so the real cost was twice the estimate (the estimate says "about"). The opening shot's neon sign came out misspelled ("Blu Ee Hoen"); three more openings were made with a direction to spell it exactly, and the best one was chosen.
+
+![The 28 approved keyframes in the 2.5D look](img/example2-keyframes.jpg)
+
+**5. Make my film (9.06 dollars of a 13 dollar limit).** With every keyframe approved, **Make my film** priced the 28 videos (9.81 dollars, on Seedance 2 Mini, the model this project had already proved at its ultra-wide shape), was given a 13 dollar limit, made all 28 in batches, checking the limit against real charges before each, and exported a first cut by itself. It did not need its limit.
+**6. Lip sync, checked.** The vision check compared each singing shot's mouth with the words being sung: **four of five were in sync** straight away; the fifth (a two-second close-up) was off in two frames, so the app's lip-sync pass was run on it (about 20 cents) and the check passed. The timing check says it cannot compare takes that carry no sound of their own; the vision check is the one to use for those.
+**7. Finishing (free).** 0.8 second dissolves where the story changes place, a light film grade (a little contrast and vibrance, highlights eased), a title card and end credits that dim the picture behind them, and a clean ending on the full-bright sunrise.
+**8. Export.** 2560 x 1080, 24 frames a second, 3:16.72, all 28 shots, loudness -14.3 LUFS. Every check passed: the length against the song (within one frame), every shot's frames, no unplanned black, no frozen picture, the sound starting with the song. The one warning is the usual one: 24 seconds of footage were left out because the clips are a little longer than their shots.
+
+**What it cost.** Keyframes 578 credits (2.89 dollars), videos 1,812 (9.06), the lip-sync pass 40 (0.20), and a few cents of AI-brain review: 2,430 credits, about 12.15 dollars of the 20 allowed. The honest lesson: the estimate for pictures is a floor, because the automatic review can make a second version; the limit in Make my film is what keeps the total safe.

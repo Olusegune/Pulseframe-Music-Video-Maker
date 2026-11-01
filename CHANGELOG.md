@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.59.1 (2026-11-02)
+
+- **Guide:** a second worked example, *Exit Plan* remade in 2.5D with fixed lip sync for about 12 dollars, and the first real run of Make my film (28 videos, 9.06 dollars of a 13 dollar limit, exported on its own).
+
 ## 1.59.0 (2026-11-02)
 
 - **Make my film.** The golden path's long middle in one button, with a spending limit you set once: the keyframes and the videos on the cloud, the keyframes approved, the film exported. You see the price first; the limit is checked against what the project has really been charged (not only the estimate) before every batch, with a 25 percent margin, and a batch that does not fit is not sent: it stops, says so and keeps everything made. It never exports a half film. In the Actions menu, the command palette and under More on the rail. Decision recorded as ADR-14.
