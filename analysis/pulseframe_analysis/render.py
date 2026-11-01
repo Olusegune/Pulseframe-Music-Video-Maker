@@ -2126,6 +2126,13 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
         if _read(os.path.join(d, "shots.json"), {}).get(sid, {}).get("locked"):
             emit(event="progress", stage=f"{sid} is locked, skipped")
             continue
+        if kind == "video" and not (motion or extend_of or refs_only or prompt_only):
+            # A model whose one picture is the START FRAME needs the shot's approved keyframe. Without one the request used to go out with the first reference picture instead (a character sheet),
+            # and the paid video began with the sheet. Refuse it, plainly, before anything is spent.
+            fld = next((f for f in man.get("inputs") or [] if f["name"] == (man.get("roles") or {}).get("ref_images")), None)
+            if fld and fld.get("required") and frames_only(man) and not approved_keyframe(d, plan_name, sid):
+                raise SystemExit(f"{sid} has no approved keyframe yet. {man.get('title') or man['model']} starts each video from a picture, so it would start from a character sheet. "
+                                 "Make a keyframe for this shot and approve it first (nothing has been charged).")
         model_id, extra = man["model"], {}
         job_over = overrides
         if kind == "video" and motion:
