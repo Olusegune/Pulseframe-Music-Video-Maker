@@ -139,6 +139,22 @@ Copies a real project (yours is never written to), adds an intro title card, a l
 | `rafter run` | remote SAST and SCA scan; needs `RAFTER_API_KEY` and, for a private repository, `--github-token` | `rafter run` (the deeper `--mode plus` is paid and needs approval) |
 | `cargo audit` | known vulnerabilities in the shell's Rust crates | `cargo install cargo-audit`, then `cargo audit` in `src-tauri` |
 
+## Proving the golden path with real providers (a recipe, last run 2026-11-01)
+
+The suites above stand in for the paid services. Once a release, run the whole path once with the real ones, on a hard budget, and read the result with your own eyes. The last run made *Type 7 Civilizations* (the guide's section 34): 11 shots, 48 seconds, 6.4 US dollars.
+
+1. **Set the cap first** (say 10 dollars) and keep a ledger: read the provider's balance before and after every paid step (`budget.balance`; Kie.ai reports credits) and stop at the cap.
+2. **Free first:** make the song, create the project, analyze it, plan the cast and shots (cents), approve the sections, build, apply presets. Look at the Export Guardian's findings.
+3. **Price before you pay, one step at a time:** `refgen estimate`, then `render estimate` for the pictures and the clips. Make **one clip first** and check its real cost and its first frame before queuing the rest (that is how the character-sheet start frame was caught).
+4. **Approve keyframes before any video** (`library approve_keyframes`), then make the clips.
+5. **Look at everything:** contact sheets of the references, keyframes and clips; then the exported film itself, frame by frame at the title, the cuts, the gaps and the credits. Open the newest export (re-exports are saved as numbered copies).
+6. **Finish with the free tools** (Colour Studio, Edit cuts, Motion) and export; the export's own checks must pass.
+7. **Write down what it found** in the guide and the changelog, fix it, and add a test for each finding.
+
+Run it with the provider keys the app itself saved (never type or paste a key anywhere); the engine receives them through environment variables exactly as the shell does. A provider key that has been revoked shows up in the diagnostics as a plain sentence.
+
+**Known gap:** the browser end-to-end specs (`e2e/`) need the sample project in `mock-data/`, which is not in the repository (it is git-ignored and was lost), so on a clean checkout several of them cannot find the "Exit Plan" project. The screens are covered by the screenshot harness and the unit and component suites meanwhile; restoring a small committed sample project for the e2e specs is on the list.
+
 ## Adding a test
 
 - A bug was found: add a test that fails without the fix, in the module for that area, and add the module to `REGRESSION` in `conftest.py` if it is not there. Put the real-world detail (the model, the message) in the test's docstring.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.58.0 (2026-11-01)
+
+Made by making a real film (see the guide's worked example, *Type 7 Civilizations*): 11 shots, 1080p, 48 seconds, 6.4 US dollars on real providers.
+
+- **A paid video can no longer start from a character sheet.** A video model that starts from one picture now needs the shot's approved keyframe; without one, Pulseframe says so before anything is queued or charged. (A real clip had begun with the reference sheet.)
+- **No more black flashes between shots.** A gap under half a second in the shot plan is held on the shot before it instead of being filled with black; longer gaps stay black. The Export Guardian no longer calls a held gap black.
+- **Colour layers honour opacity**, and layer pictures drawn by an older version are not reused. The title card and end credits presets dim the picture behind the lettering so it can be read over any shot.
+- **Undo of a cut is exact** (it used to move the cut to a whole frame).
+- The remove button on a preset in the stack meets the 24 px touch target.
+
 ## 1.57.0 (2026-11-01)
 
 - **Motion presets.** A **Motion** sheet (left rail under More, and the command palette) with recipes for animated lyrics (clean, typewriter, rise, pop, pulse to the beat, and one that follows the song's energy: quiet sections fade softly, middling ones rise, the loudest ones hit on the song's strong beats and are a little bigger), a title card, a lower third, end credits and section labels. You see what each would make first; they become ordinary, editable layers in a group of their own, drawn by the same engine as every other layer; Undo in the Layers panel takes a preset back. Free. Decision recorded as ADR-13 (per-word timing, a sound-drawn visualiser and sentence-to-composition are not offered yet).

@@ -1,9 +1,9 @@
 {
-  "version": "1.57.0",
+  "version": "1.58.0",
   "date": "1 Nov 2026",
   "notes": [
-    "Motion: animated lyrics that can follow the song's energy, title cards, lower thirds, end credits and section labels, made as ordinary editable layers",
-    "Colour Studio now shows the shot large and live as you move the sliders, with compare and a 3-second graded clip",
-    "A better balanced splash screen"
+    "Proved on a real film: a 48-second, 1080p short made on real providers for 6.4 US dollars, with the fixes it found",
+    "A paid video can no longer start from a character sheet, and small gaps between shots no longer flash black",
+    "Titles and credits dim the picture behind them so they can be read; colour layers honour their opacity"
   ]
 }

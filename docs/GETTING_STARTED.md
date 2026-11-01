@@ -1369,3 +1369,46 @@ Not here yet: speed ramps, slip and slide, grouping clips, and preview proxies. 
 - **You see first.** **Show what it would make** lists how many layers, what it replaces and a few of them with their times and movements, and changes nothing. **Make the layers** then creates them.
 - **They are ordinary layers.** Each preset puts its layers in a group of its own. Make the same preset again and only its own layers are replaced; a different lyrics look replaces the old lyrics look; your other layers are never touched. Open the Layers panel to change any layer (the words, timing, colour, movement, keyframes), restyle or delete it, and use Undo there to take a whole preset back. **Take them away** removes a preset's layers in one go.
 - **Not here yet.** Timing each word (the song map times lines, not words), a visualiser drawn from the sound, and turning a sentence into a composition with an AI model (which would cost money and show its price first).
+
+
+## 34. A film from start to finish: *Type 7 Civilizations*
+
+This is a real run, made on 1 November 2026 to prove the whole golden path with real providers and a hard budget of 10 US dollars: a 48-second film about civilizations climbing the scale of power, from a planet to a star to a galaxy, until a Type 7 civilization (one that authors realities) offers a new universe to a lone observer. Every step ran through the same engine commands the screens call, with the app's own saved provider keys, and the whole film cost **about 6.4 US dollars** (1,286 Kie.ai credits, plus a few cents of AI-brain planning).
+
+![The finished film, nine stills across its 48 seconds: the title, each stage of the climb and the credits](img/example-film.jpg)
+
+**1. The song.** An original instrumental, 100 BPM in A minor, made on this computer (any audio file works). Pulseframe listened to it and found the tempo (100.16 BPM), the beats, the accents and three sections in a few seconds.
+
+**2. The plan (the AI brain, cents).** From the song and a few lines of direction, the Producer designed two characters (the Observer and the Type 7 Being), three props and six places, then laid **11 shots on the song's real sections**, about 4.4 seconds each. You approve each section before the project is built.
+
+**3. Creative presets (free).** *Cinematic live action* and *Restrained emotional* were stacked: the look and the acting settings changed, nothing was charged, and you can undo it.
+
+**4. Reference pictures (about 0.46 dollars).** 13 pictures (two character sheets, six places, three props, two outfits) were made on Seedream 5 Pro, priced first (the estimate was 0.70 dollars; the real cost was lower because the price was already known). Every one was approved as its item's reference.
+
+![The 13 reference pictures: characters, places, props and outfits](img/example-references.jpg)
+
+**5. Keyframes (about 0.58 dollars).** One keyframe per shot, drawn from the references so the Observer looks the same in every shot. The app's automatic review made a second keyframe for two shots it judged too tight; the newest keyframe of each shot was approved.
+
+![The keyframes of all 11 shots](img/example-keyframes.jpg)
+
+**6. Clips (5.4 dollars).** Each shot was made as a 5-second clip on Kling 3.0 Turbo, starting from its approved keyframe, about 0.45 dollars a clip (12 clips: one shot was made twice, see below). The app's own review compared every clip with what the shot was meant to show and said, in plain words, where it fell short.
+
+![The chosen clip of every shot: its first frame, its middle and its end](img/example-clips.jpg)
+
+**7. Finishing (free).** **Colour Studio:** a LUT ("Cosmic print", made for this film, imported at 60 percent), a gentle film grade, and a shot grade that brought the blown-out sky of the first shot back. **Edit cuts:** a cut was moved to the next bar and put back with Undo, and the last shot's picture was held still for 1.2 seconds as the music rings out. **Motion:** a title card and end credits, each dimming the picture behind its lettering.
+
+**8. Export.** 1920 x 1080, 24 frames a second, exactly 48.0 seconds, all 11 shots, sound in sync within one frame, loudness -16.9 LUFS. The export's own checks passed: no unplanned black, no frozen picture, every take readable.
+
+### What this run found, and what changed because of it
+
+Making a real film is the best test there is. It found five real problems, each now fixed and covered by a test:
+
+- **A clip started from a character sheet.** The first clip began with two seconds of the reference sheet. No keyframe had been approved for that shot, so the model was handed the first reference picture as its start frame. Pulseframe now refuses to queue a video from a model that starts from a picture until that shot has an approved keyframe, and tells you so before anything is charged.
+- **Black flashes between shots.** The shot plan left 0.17 and 0.2 seconds between some shots, and the export filled each gap with black. A gap shorter than half a second now goes to the shot before it; a longer gap stays black, because someone meant it.
+- **Colour layers ignored their opacity.** A layer meant to dim the picture came out solid. Colour layers now honour their opacity, and a picture kept from an older drawing is no longer reused.
+- **Credits you could not read.** White lettering over bright shots. The title card and end credits presets now put a dimming layer behind the lettering (an ordinary layer you can change).
+- **Undo moved a cut by a few thousandths.** Undo now puts a cut back exactly where it was.
+
+It also confirmed the provider checks work as described: the saved fal.ai key had been revoked, and the app said so in plain words ("API key has been revoked") instead of failing in the middle of a render.
+
+**What it cost, in one place.** References 91 credits, keyframes 115, clips 1,080; 1,286 credits in all, about 6.43 dollars at Kie.ai's published rate, with the AI brain's planning on top (cents). The estimate before the clips was 4.95 dollars for 11; the real price was higher per clip (90 credits against 73 estimated) and one clip had to be made again, which is why the estimates always say "about".

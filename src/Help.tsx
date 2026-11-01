@@ -5,7 +5,7 @@ import guide from "../docs/GETTING_STARTED.md?raw";
 import * as I from "./icons";
 
 // Screenshots live in docs/img and are written in the guide as ![what it shows](img/name.png), which GitHub shows too. The app bundles them (so they work offline).
-const IMAGES = import.meta.glob("../docs/img/*.png", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+const IMAGES = import.meta.glob("../docs/img/*.{png,jpg}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 export const docImage = (path: string): string | undefined => IMAGES[`../docs/${path}`];
 
 /** Inline markdown: **bold**, *italic*, `code`. */
