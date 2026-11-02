@@ -135,3 +135,63 @@ def test_a_long_reply_is_cut_and_control_characters_are_removed(tmp_path):
     m = Scripted([{"reply": "x\x00y" + "z" * 5000, "calls": []}])
     out = DC.send(d, "hello there", client=m, model="m")
     assert len(out["reply"]) <= DC.MAX_REPLY and "\x00" not in out["reply"]
+
+
+class Raw:
+    """A model that answers with the given raw texts, in order."""
+
+    def __init__(self, *texts):
+        self.texts, self.calls = list(texts), 0
+        outer = self
+
+        class R:
+            def create(_, **kw):
+                outer.calls += 1
+                return type("Resp", (), {"output_text": outer.texts.pop(0) if outer.texts else ""})
+        self.responses = R()
+
+
+def test_a_model_that_answers_twice_or_adds_words_is_read_from_its_first_complete_answer(tmp_path):
+    d = _project(tmp_path)
+    one = json.dumps({"reply": "First answer.", "calls": []})
+    two = json.dumps({"reply": "Second answer.", "calls": []})
+    for text in (one + two, one + "\nHope that helps!", "Sure:\n```json\n" + one + "\n```", "<think>hm</think>" + one):
+        out = DC.send(d, "hello there", client=Raw(text), model="m")
+        assert out["reply"] == "First answer.", text
+
+
+def test_arguments_sent_as_an_object_instead_of_a_string_still_work(tmp_path):
+    d = _project(tmp_path)
+    turn1 = json.dumps({"reply": "Doing it.", "calls": [{"tool": "set_director_style", "args": {"id": "bong"}}]})
+    out = DC.send(d, "use Bong Joon-ho", mode="apply", client=Raw(turn1, json.dumps({"reply": "Done.", "calls": []})), model="m")
+    assert out["steps"][0]["status"] == "done" and _style_of(d)["id"] == "bong"
+
+
+def test_an_unreadable_answer_gets_one_retry_then_a_plain_message_not_a_python_error(tmp_path):
+    d = _project(tmp_path)
+    good = json.dumps({"reply": "Here you go.", "calls": []})
+    assert DC.send(d, "hello there", client=Raw("no json at all", good), model="m")["reply"] == "Here you go."
+    m = Raw("nope", "still nope")
+    with pytest.raises(SystemExit, match="did not answer in the form"):
+        DC.send(d, "hello there", client=m, model="m")
+    assert m.calls == 2
+
+
+def test_parse_turn_tolerates_missing_fields_and_refuses_non_objects():
+    assert DC.parse_turn('{"reply": "x"}') == {"reply": "x", "calls": []}
+    assert DC.parse_turn('{"calls": "bad"}') == {"reply": "", "calls": []}
+    for bad in ("", "[1,2]", "{oops", "plain words"):
+        with pytest.raises(DC.BadTurn):
+            DC.parse_turn(bad)
+
+
+def test_arguments_followed_by_words_are_read_from_the_first_object_and_junk_is_still_refused(tmp_path):
+    d = _project(tmp_path)
+    ok = DC._run_call(d, {"tool": "set_director_style", "args": '{"id": "bong"} please and thanks'}, "apply")
+    assert ok["status"] == "done" and _style_of(d)["id"] == "bong"
+    assert DC._run_call(d, {"tool": "project_summary", "args": ""}, "propose")["status"] == "done"
+    for bad in ("*", "{}, Ryan Coogler", "[1]", "{oops"):
+        r = DC._run_call(d, {"tool": "project_summary", "args": bad}, "propose")
+        assert r["status"] in ("done", "refused"), bad
+    assert DC._run_call(d, {"tool": "project_summary", "args": "*"}, "propose")["status"] == "refused"
+

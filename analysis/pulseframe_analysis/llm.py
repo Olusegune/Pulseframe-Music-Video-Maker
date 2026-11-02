@@ -175,6 +175,12 @@ def _json_text(s: str) -> str:
     s = re.sub(r"<think>.*?</think>", "", s, flags=re.S).strip()
     s = re.sub(r"^```(?:json)?\s*|\s*```$", "", s.strip(), flags=re.S)
     a, b = s.find("{"), s.rfind("}")
+    if a >= 0:
+        try:           # a model that answers twice ("{...}{...}") or adds a sentence after the object: take the first complete object
+            _, end = json.JSONDecoder().raw_decode(s[a:])
+            return s[a:a + end]
+        except ValueError:
+            pass
     return s[a:b + 1] if a >= 0 and b > a else s
 
 

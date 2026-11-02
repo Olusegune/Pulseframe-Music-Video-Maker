@@ -59,6 +59,42 @@ def _plain(x, n: int) -> str:
     return s.strip()[:n]
 
 
+class BadTurn(Exception):
+    """The model's answer was not the reply-and-calls object the chat needs."""
+
+
+def parse_turn(text) -> dict:
+    """The first complete JSON object in a model's answer, as {reply, calls}. Raises BadTurn for anything else."""
+    s = str(text or "").strip()
+    s = re.sub(r"<think>.*?</think>", "", s, flags=re.S).strip()
+    a = s.find("{")
+    if a < 0:
+        raise BadTurn("no JSON object")
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(s[a:])
+    except ValueError as e:
+        raise BadTurn(str(e))
+    if not isinstance(obj, dict):
+        raise BadTurn("not an object")
+    calls = obj.get("calls")
+    return {"reply": obj.get("reply") if isinstance(obj.get("reply"), str) else "", "calls": calls if isinstance(calls, list) else []}
+
+
+def _first_object(text):
+    """The first complete JSON object in a string of arguments ('' means none). Raises ValueError when there is none."""
+    s = str(text or "").strip()
+    if not s:
+        return {}
+    try:
+        return json.loads(s)
+    except ValueError:
+        a = s.find("{")
+        if a < 0:
+            raise
+        obj, _ = json.JSONDecoder().raw_decode(s[a:])
+        return obj
+
+
 def allowed() -> dict:
     return {k: v for k, v in agentapi.TOOLS.items() if k not in EXCLUDED}
 
@@ -89,10 +125,11 @@ def _run_call(d: str, call: dict, mode: str) -> dict:
     name = call.get("tool") if isinstance(call, dict) else None
     if not isinstance(name, str) or name not in allowed():
         return {"tool": str(name)[:60], "status": "refused", "detail": f"No such tool. Tools: {sorted(allowed())}."}
+    raw = call.get("args")
     try:
-        args = json.loads(call.get("args") or "{}")
+        args = raw if isinstance(raw, dict) else _first_object(raw)                 # a model may send the object itself, or the object and then some words
     except (TypeError, ValueError):
-        return {"tool": name, "status": "refused", "detail": "The arguments were not a JSON object."}
+        return {"tool": name, "status": "refused", "detail": 'The arguments were not a JSON object. Send exactly one, for example {"id": "coogler"}, or {} when there are none.'}
     if not isinstance(args, dict):
         return {"tool": name, "status": "refused", "detail": "The arguments must be a JSON object."}
     try:
@@ -130,7 +167,15 @@ def send(d: str, message: str, history=None, mode: str = "propose", client=None,
     for i in range(MAX_STEPS):
         r = client.responses.create(model=model, input=[{"role": "system", "content": system}, *convo, *notes],
                                     text={"format": {"type": "json_schema", "name": "chat_turn", "schema": SCHEMA, "strict": True}})
-        out = json.loads(r.output_text)
+        try:
+            out = parse_turn(r.output_text)
+        except BadTurn:
+            try:          # one more try, with the format said plainly
+                r = client.responses.create(model=model, input=[{"role": "system", "content": system + "\n\nReply with exactly one JSON object: {\"reply\": \"...\", \"calls\": []}. Nothing before or after it."}, *convo, *notes],
+                                            text={"format": {"type": "json_schema", "name": "chat_turn", "schema": SCHEMA, "strict": True}})
+                out = parse_turn(r.output_text)
+            except BadTurn:
+                raise SystemExit("The AI brain did not answer in the form the chat needs. Try again, or choose a stronger model in Settings (a small local model may not manage it).")
         reply = _plain(out.get("reply"), MAX_REPLY)
         calls = [c for c in (out.get("calls") or []) if isinstance(c, dict)][:MAX_CALLS]
         if not calls:
