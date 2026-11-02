@@ -7,12 +7,12 @@ model against the look's description and against "anchor" frames (the keyframes 
   count    how many keyframes would be scored (free, for the price line)
   run      score the approved keyframes (a few cents of vision calls); picks anchors when none are set
   anchors  set the anchor frames by hand: {"anchors": ["keyframes/..png", ...]} (or {"auto": true})
-  remake   queue new keyframes for the drifting shots, each shown the anchors (paid: the shell prices and asks first)
+  (remake is keyframeset.style_remake_run: new keyframes for the drifting shots, each shown the anchors, priced and asked first by the shell)
 
 Scores live in `stylescore.json` in the project. Nothing here changes an approved keyframe: a remade picture only replaces the old one once it scores better and you approve it
 (`apply`), and the old one stays among the options.
 
-  python -m pulseframe_analysis.stylescore <status|count|run|anchors|remake|apply> <project> --data '{...}'
+  python -m pulseframe_analysis.stylescore <status|count|run|anchors> <project> --data '{...}'
 """
 from __future__ import annotations
 
@@ -219,24 +219,20 @@ def fix_notes_for(d: str, sid: str) -> list[str]:
     return notes
 
 
-def remake(d: str, shots: list[str] | None, provider: str, model: str | None) -> dict:
-    """Queue a new keyframe for each drifting shot (at most MAX_REMAKE). The shell prices and asks before this is called."""
-    from . import render
+def remake_items(d: str, shots: list[str] | None = None) -> list[dict]:
+    """The keyframes to draw again for the look (the shots given, else the drifting ones; at most MAX_REMAKE), each on the model that made it, with the style correction. Free.
+    keyframeset.style_remake_run queues them through the same spend-approved path as every other remake."""
+    from . import keyframeset
     s = load(d)
-    todo = [x for x in (shots or drifting(s["scores"])) if x in s["scores"]][:MAX_REMAKE]
-    if not todo:
-        return {"queued": [], "note": "Every scored keyframe is in the look."}
-    queued = []
-    for sid in todo:
-        queued += render.enqueue(d, [sid], provider, model, {"_variants": 1}, fix_notes_for(d, sid), "image")
-    s["remade"] = sorted(set(s.get("remade", [])) | set(todo))
-    _write(_path(d), s)
-    return {"queued": [j["id"] for j in queued], "shots": todo}
+    want = [x for x in (shots or drifting(s["scores"])) if x in s["scores"]][:MAX_REMAKE]
+    have = {c["shot"]: c for c in keyframeset.current(d)}
+    return [{"shot": sid, "provider": have[sid]["provider"], "model": have[sid]["model"], "notes": fix_notes_for(d, sid)}
+            for sid in want if sid in have and have[sid].get("job") and not have[sid].get("locked")]
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-stylescore")
-    ap.add_argument("action", choices=["status", "count", "run", "anchors", "remake"])
+    ap.add_argument("action", choices=["status", "count", "run", "anchors"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -248,10 +244,8 @@ def main(argv: list[str]) -> int:
             res = count(a.project)
         elif a.action == "run":
             res = run(a.project, x.get("shots"))
-        elif a.action == "anchors":
-            res = set_anchors(a.project, x)
         else:
-            res = remake(a.project, x.get("shots"), x.get("provider") or "kie", x.get("model"))
+            res = set_anchors(a.project, x)
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

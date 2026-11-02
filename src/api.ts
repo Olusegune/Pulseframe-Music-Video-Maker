@@ -279,7 +279,7 @@ export function isTracked(command: string, action: string): boolean { return TRA
  *  (`spend_plan`), `confirm_spend` binds a token to exactly that batch, and the command runs with it. Call them only from the handler of a confirmation that showed the
  *  price (`ask`, a Sheet's Confirm, or the price beside the button); spendgate.test.ts lists the files that do. The shell has the same table (`spend_needed`) and refuses without a token. */
 export const PAID_ACTIONS: Record<string, string[]> = {
-  retry_cheaper: ["retry"], hand_fix: ["queue"], keyframe_set: ["remake_run", "remodel_run"], supervisor: ["decide", "decide_many"], compose: ["queue_motion"], overnight: ["start"], budget: ["reroute"],
+  retry_cheaper: ["retry"], hand_fix: ["queue"], keyframe_set: ["remake_run", "remodel_run", "style_remake_run"], supervisor: ["decide", "decide_many"], compose: ["queue_motion"], overnight: ["start"], budget: ["reroute"],
 };
 export function isPaid(command: string, action: string, data: Record<string, unknown> = {}): boolean {
   if (!PAID_ACTIONS[command]?.includes(action)) return false;
@@ -310,7 +310,7 @@ export const api = {
   localModels: <T = unknown>(action: "status" | "pull" | "delete" | "use" | "start" | "lms_get" | "unload" | "test", data: Record<string, unknown> = {}) => invoke<T>("local_models", { action, data }),
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
   handFix: <T = unknown>(dir: string, action: "plan" | "queue" | "locate", data: Record<string, unknown>) => engine<T>("hand_fix", dir, action, data),
-  keyframeSet: <T = unknown>(dir: string, action: "check_plan" | "check_run" | "remake_plan" | "remake_run" | "remodel_plan" | "remodel_run" | "swap_status" | "swap_apply", data: Record<string, unknown> = {}) => engine<T>("keyframe_set", dir, action, data),
+  keyframeSet: <T = unknown>(dir: string, action: "check_plan" | "check_run" | "remake_plan" | "remake_run" | "remodel_plan" | "remodel_run" | "swap_status" | "swap_apply" | "style_remake_run" | "style_status" | "style_check_run" | "style_anchors", data: Record<string, unknown> = {}) => engine<T>("keyframe_set", dir, action, data),
   retryCheaper: <T = unknown>(dir: string, action: "options" | "retry", data: Record<string, unknown>) => engine<T>("retry_cheaper", dir, action, data),
   shotHistory: (dir: string, action: "list" | "undo" | "redo") => invoke<ShotHistory>("shot_history", { dir, action }),
   proof: <T = unknown>(dir: string, action: "check" | "record" | "forget" | "report", data: Record<string, unknown> = {}) => invoke<T>("proof", { dir, action, data }),

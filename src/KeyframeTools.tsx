@@ -11,6 +11,7 @@ export type CheckSummary = { checked: number; passed: number; failed: { shot: st
 export type RemakePlan = { shots: string[]; skipped: { shot: string; reason: string }[]; usd_est: number };
 export type RemodelPlan = { target: { provider: string; model: string; label: string; price_usd: number | null }; shots: string[]; from: { shot: string; from: string }[]; skipped: { shot: string; reason: string }[];
   used: { provider: string; model: string; count: number }[]; usd_est: number };
+export type StyleStatus = { scored: number; keyframes: number; drifting: string[]; threshold: number; scores: Record<string, { score: number | null; drift: string }>; remake_shots: string[]; remake_usd: number };
 export type SwapStatus = { making: number; ready: number; failed: number; shots_ready: string[]; reasons: Record<string, { making: number; ready: number; failed: number }> };
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
@@ -26,6 +27,15 @@ export function checkSentence(s: CheckSummary): string {
   if (!s.failed.length && !s.look.length && s.checked) bits.push("No problems found.");
   if (s.errors.length) bits.push(`${plural(s.errors.length, "picture")} could not be checked.`);
   return bits.join(" ");
+}
+
+/** Pure: how well the film wears its look, in a sentence. */
+export function styleSentence(s: StyleStatus | null): string {
+  if (!s || !s.scored) return "Not checked yet.";
+  const n = s.drifting.length;
+  if (!n) return `All ${s.scored} checked keyframes wear the film's look.`;
+  const worst = s.drifting.slice(0, 6).join(", ");
+  return `${n} of ${s.scored} keyframes drift from the look (worst first: ${worst}${n > 6 ? ", …" : ""}).`;
 }
 
 /** Pure: where the new keyframes are, in a sentence. Empty when there are none. */
@@ -52,6 +62,7 @@ export function KeyframeTools({ dir, onClose, onChanged }: { dir: string; onClos
   const [remodel, setRemodel] = useState<RemodelPlan | null>(null);
   const [remodelErr, setRemodelErr] = useState("");
   const [swap, setSwap] = useState<SwapStatus | null>(null);
+  const [style, setStyle] = useState<StyleStatus | null>(null);
   const [target, setTarget] = useState<string>("");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
@@ -66,8 +77,9 @@ export function KeyframeTools({ dir, onClose, onChanged }: { dir: string; onClos
       .then((p) => { setRemodel(p); setRemodelErr(""); if (!model) setTarget(`${p.target.provider}|${p.target.model}`); })
       .catch((e) => { setRemodel(null); setRemodelErr(errorText(e)); });
   }, [dir]);
+  const loadStyle = useCallback(() => api.keyframeSet<StyleStatus>(dir, "style_status").then(setStyle).catch(() => setStyle(null)), [dir]);
   const loadSwap = useCallback(() => api.keyframeSet<SwapStatus>(dir, "swap_status").then(setSwap).catch(() => {}), [dir]);
-  useEffect(() => { loadPlans(); loadSwap(); }, [loadPlans, loadSwap]);
+  useEffect(() => { loadPlans(); loadSwap(); loadStyle(); }, [loadPlans, loadSwap, loadStyle]);
   useEffect(() => {                                              // new keyframes being made: look again every few seconds
     if (!swap?.making) return;
     const t = setInterval(loadSwap, 4000);
@@ -81,6 +93,26 @@ export function KeyframeTools({ dir, onClose, onChanged }: { dir: string; onClos
     if (!(await ask(`Look at the hands and bodies in ${plural(again ? check.shots.length + check.already.length : check.shots.length, "keyframe")}.\n\nCost: ${dollars(again ? (check.shots.length + check.already.length) * 0.02 : check.usd_est)} (a few cents a picture, with your AI brain's vision model). Nothing is changed.\n\nStart?`))) return;
     setSummary(await api.keyframeSet<CheckSummary>(dir, "check_run", { again }));
     onChanged?.(); await loadPlans(target);
+  });
+  const runStyleCheck = () => run("style", async () => {
+    if (!style?.keyframes) return;
+    if (!(await ask(`Look at the art style of ${plural(style.keyframes, "keyframe")}.
+
+Cost: ${dollars(style.keyframes * 0.01)} (a few cents in all, with your AI brain's vision model). Nothing is changed.
+
+Start?`))) return;
+    await api.keyframeSet(dir, "style_check_run", {});
+    await loadStyle();
+  });
+  const runStyleRemake = () => run("stylemake", async () => {
+    if (!style?.remake_shots.length) return;
+    if (!(await ask(`Draw new keyframes for ${plural(style.remake_shots.length, "shot")} that drifted from the look (${style.remake_shots.join(", ")}), shown the frames that wear the look best.
+
+Cost: ${dollars(style.remake_usd)}. The old keyframes stay until you choose to use the new ones. Videos already made are not changed.
+
+Start?`))) return;
+    const r = await api.keyframeSet<{ queued: number }>(dir, "style_remake_run", {});
+    setNote(`Making ${plural(r.queued, "new keyframe")} in the look.`); await loadSwap();
   });
   const runRemake = () => run("remake", async () => {
     if (!remake?.shots.length) return;
@@ -111,6 +143,16 @@ export function KeyframeTools({ dir, onClose, onChanged }: { dir: string; onClos
           <span>{swapSentence(swap)}</span>
           {swap!.ready > 0 && <button className="btn primary small" disabled={!!busy} onClick={apply}>Use {plural(swap!.ready, "new keyframe")}</button>}
         </div>}
+
+        <section className="kt-sec">
+          <h3>Check the art style</h3>
+          <p className="kt-lead">Scores every approved keyframe on how fully it wears the film's look, and picks the best three as the reference for redraws.</p>
+          <p className="kt-fact" role="status">{styleSentence(style)}</p>
+          <div className="kt-actions">
+            <button className="btn primary" disabled={!!busy || !style?.keyframes} onClick={runStyleCheck}>{busy === "style" ? "Looking…" : style?.scored ? "Check the look again" : "Check the look"}</button>
+            {!!style?.remake_shots.length && <button className="btn ghost" disabled={!!busy} onClick={runStyleRemake}>Redraw the {style.remake_shots.length} that drift ({dollars(style.remake_usd)})</button>}
+          </div>
+        </section>
 
         <section className="kt-sec">
           <h3>Check the hands</h3>

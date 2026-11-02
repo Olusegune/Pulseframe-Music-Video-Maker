@@ -115,17 +115,42 @@ def test_a_damaged_score_file_reads_as_empty(proj):
     assert SS.status(proj)["scored"] == 0 and SS.anchor_refs(proj) == []
 
 
-def test_remake_queues_only_drifting_shots_with_the_style_note(proj, monkeypatch):
-    from pulseframe_analysis import render
-    SS._write(SS._path(proj), {"scores": {"S01-01": {"score": 9, "image": "x"}, "S01-02": {"score": 3, "image": "y", "fix": "paint it"}}, "anchors": []})
-    seen = []
-    monkeypatch.setattr(render, "enqueue", lambda d, ids, prov, model, over, notes, kind: seen.append((ids, notes, kind)) or [{"id": "j1"}])
-    out = SS.remake(proj, None, "kie", None)
-    assert out["shots"] == ["S01-02"] and seen[0][0] == ["S01-02"] and seen[0][2] == "image"
-    assert any("art style" in n for n in seen[0][1]) and "paint it" in seen[0][1]
-    assert SS.remake(proj, ["S01-01"], "kie", None)["shots"] == ["S01-01"]
+def _current(monkeypatch, rows):
+    from pulseframe_analysis import keyframeset
+    monkeypatch.setattr(keyframeset, "current", lambda d: rows)
 
 
-def test_remake_with_nothing_drifting_does_nothing(proj):
-    SS._write(SS._path(proj), {"scores": {"S01-01": {"score": 9, "image": "x"}}, "anchors": []})
-    assert SS.remake(proj, None, "kie", None)["queued"] == []
+def test_remake_items_lists_only_drifting_unlocked_made_shots_with_the_style_note(proj, monkeypatch):
+    SS._write(SS._path(proj), {"scores": {"S01-01": {"score": 9, "image": "x"}, "S01-02": {"score": 3, "image": "y", "fix": "paint it"}, "S01-03": {"score": 2, "image": "z"}}, "anchors": []})
+    _current(monkeypatch, [{"shot": "S01-01", "job": "a", "provider": "kie", "model": "m"}, {"shot": "S01-02", "job": "b", "provider": "kie", "model": "m", "locked": False},
+                           {"shot": "S01-03", "job": "c", "provider": "kie", "model": "m", "locked": True}])
+    items = SS.remake_items(proj)
+    assert [i["shot"] for i in items] == ["S01-02"] and items[0]["provider"] == "kie"
+    assert any("art style" in n for n in items[0]["notes"]) and "paint it" in items[0]["notes"]
+    assert [i["shot"] for i in SS.remake_items(proj, ["S01-01"])] == ["S01-01"]
+
+
+def test_a_shot_that_is_the_persons_own_picture_is_never_remade(proj, monkeypatch):
+    SS._write(SS._path(proj), {"scores": {"S01-02": {"score": 3, "image": "y"}}, "anchors": []})
+    _current(monkeypatch, [{"shot": "S01-02", "job": None, "provider": "", "model": ""}])
+    assert SS.remake_items(proj) == []
+
+
+def test_the_style_remake_is_queued_through_the_keyframe_path_and_tagged(proj, monkeypatch):
+    from pulseframe_analysis import keyframeset as KS
+    SS._write(SS._path(proj), {"scores": {"S01-02": {"score": 3, "image": "y"}}, "anchors": []})
+    _current(monkeypatch, [{"shot": "S01-02", "job": "b", "provider": "kie", "model": "m"}])
+    got = {}
+    monkeypatch.setattr(KS, "queue_swaps", lambda d, items, reason: got.update(items=items, reason=reason) or {"queued": 1})
+    assert KS.style_remake_run(proj)["queued"] == 1 and got["reason"] == "style" and got["items"][0]["shot"] == "S01-02"
+    SS._write(SS._path(proj), {"scores": {"S01-02": {"score": 9, "image": "y"}}, "anchors": []})
+    with pytest.raises(SystemExit):
+        KS.style_remake_run(proj)
+
+
+def test_the_spend_plan_prices_exactly_the_shots_the_remake_would_queue(proj, monkeypatch):
+    from pulseframe_analysis import spendplan
+    SS._write(SS._path(proj), {"scores": {"S01-02": {"score": 3, "image": "y"}}, "anchors": []})
+    _current(monkeypatch, [{"shot": "S01-02", "job": "b", "provider": "kie", "model": "m"}])
+    p = spendplan.plan(proj, "keyframe_set", "style_remake_run", {})
+    assert p["shots"] == ["S01-02"] and p["kind"] == "image" and p["provider"] == "kie" and not p["free"]

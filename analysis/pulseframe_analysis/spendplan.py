@@ -50,6 +50,9 @@ def plan(d: str, command: str, action: str, x: dict) -> dict:
         if action == "remake_run":
             from .keyframeset import remake_items
             return _batch([(it["provider"], "image", it["shot"]) for it in remake_items(d, x.get("shots"))])
+        if action == "style_remake_run":
+            from .stylescore import remake_items
+            return _batch([(it["provider"], "image", it["shot"]) for it in remake_items(d, x.get("shots"))])
         if action == "remodel_run":
             from .keyframeset import remodel_plan
             p = remodel_plan(d, x.get("provider"), x.get("model"))
