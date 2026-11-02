@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.61.2 (2026-11-02)
+
+- **Fix, Colour Studio:** the LUT section (choose a look-up table, its strength, and Add a .cube file) was the last item in the sliders column of a height-limited panel, so it sat out of sight behind a scroll that was easy to miss and LUTs looked missing. It is now the first section, open when the sheet opens.
+- **Test:** a browser test that the Add a .cube file button is in view the moment Colour Studio opens (it fails on the old layout); the browser preview gained sample Colour Studio data so the sheet can be tested.
+
 ## 1.61.1 (2026-11-02)
 
 - **Fix, Ask the director:** a model that answered with two JSON objects, or added words after one, made the chat stop with `JSONDecodeError: Extra data`. The shared AI-brain layer now takes the first complete JSON object (this helps every AI feature on a local or OpenRouter model), and the chat reads the first complete answer, accepts arguments sent as an object or followed by words, retries once, and otherwise says in plain words that the AI brain did not answer in the form the chat needs.
