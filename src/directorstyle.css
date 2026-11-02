@@ -1,0 +1,16 @@
+/* Director style */
+.sheet.dst-sheet { width: min(900px, calc(100vw - 32px)); }
+.dst-now { margin: 4px 0 10px; font-size: 13px; color: var(--frost); }
+.dst-regions { max-height: 40vh; overflow-y: auto; padding-right: 4px; }
+.dst-regions h3 { margin: 10px 0 6px; font: 600 11.5px var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mist); }
+.dst-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.dst-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--graphite); color: var(--frost); cursor: pointer; text-align: left; font-size: 13px; }
+.dst-card span { color: var(--mist); font-size: 12px; line-height: 1.4; }
+.dst-card.on { border-color: var(--signal); background: var(--signal-wash); }
+.dst-own { margin-top: 14px; }
+.dst-own h3 { margin: 0 0 6px; font-size: 14px; }
+.dst-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dst-row .text-input { flex: 1 1 260px; }
+.dst-draft { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--signal); border-radius: 10px; background: var(--signal-wash); }
+.dst-draft h4 { margin: 0 0 4px; font-size: 13.5px; }
+.dst-draft ul { margin: 6px 0 10px; padding-left: 18px; font-size: 12.5px; display: flex; flex-direction: column; gap: 3px; }

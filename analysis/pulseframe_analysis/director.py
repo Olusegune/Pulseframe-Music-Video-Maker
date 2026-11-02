@@ -189,10 +189,10 @@ def scene_brief(plan: dict, scene: dict, song_map: dict, arcs: dict | None = Non
     }, ensure_ascii=False)
 
 
-def direct_scene(client, model: str, plan: dict, scene: dict, song_map: dict, arcs: dict | None = None, choreo: list[dict] | None = None, direction: dict | None = None) -> dict:
+def direct_scene(client, model: str, plan: dict, scene: dict, song_map: dict, arcs: dict | None = None, choreo: list[dict] | None = None, direction: dict | None = None, style_text: str = "") -> dict:
     resp = client.responses.create(
         model=model,
-        input=[{"role": "system", "content": SYSTEM},
+        input=[{"role": "system", "content": SYSTEM + ("\n\n" + style_text if style_text else "")},
                {"role": "user", "content": scene_brief(plan, scene, song_map, arcs, choreo, direction)}],
         text={"format": {"type": "json_schema", "name": "directed_scene", "schema": SCENE_SCHEMA, "strict": True}},
     )
@@ -294,7 +294,9 @@ def main(argv: list[str]) -> int:
     arcs = arcs_of(os.path.dirname(os.path.abspath(a.plan)))
     choreo = choreo_of(os.path.dirname(os.path.abspath(a.plan)))
     from .direction import direction_of
+    from .directorstyle import text_for
     moods = direction_of(os.path.dirname(os.path.abspath(a.plan)))
+    style_text = text_for(os.path.dirname(os.path.abspath(a.plan)))
     out = {"schema_version": 1, "model": a.model, "meta": plan["meta"], "characters": plan["characters"],
            "scenes": []}
     for scene in plan["scenes"]:
@@ -308,7 +310,7 @@ def main(argv: list[str]) -> int:
             heard = sorted({x["name"] for x in declared(os.path.dirname(os.path.abspath(a.plan))) if playing(x, scene["start"], scene["end"])})
             if heard:
                 mood["instruments_playing"] = heard
-            directed = direct_scene(client, a.model, plan, scene, song_map, arcs, choreo, mood or None)
+            directed = direct_scene(client, a.model, plan, scene, song_map, arcs, choreo, mood or None, style_text)
         except Exception as e:  # surface a readable reason to the app instead of a traceback
             print(json.dumps({"event": "error", "message": f"Scene {scene['number']}: {openai_error(e)}"}), flush=True)
             return 1

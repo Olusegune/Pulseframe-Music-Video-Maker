@@ -489,6 +489,7 @@ export const api = {
   guide: <T = unknown>(dir: string, action: "tip" | "finish" | "prepare") => invoke<T>("guide", { dir, action }),
   makeSample: () => invoke<string>("make_sample"),
   integrity: <T = unknown>(dir: string, action: "table" | "coverage" | "start_end" | "split" | "survival", data: Record<string, unknown> = {}) => invoke<T>("integrity", { dir, action, data }),
+  directorStyle: <T = DirectorStyleResult>(dir: string, action: "list" | "get" | "set" | "clear" | "expand", data: Record<string, unknown> = {}) => invoke<T>("director_style", { dir, action, data }),
   lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),
   stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "set_shot" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
@@ -659,3 +660,6 @@ export type ComposeModels = { start_end: CatalogItem[]; references: CatalogItem[
 export type HistoryEntry = { id: string; at: number | null; label: string };
 export type ShotHistory = { undo: HistoryEntry[]; redo: HistoryEntry[]; undo_count: number; redo_count: number; label?: string };
 export type MotionClip = { id: string; name: string; seconds: number | null; width: number | null; height: number | null; added: number | null; thumb: string | null; tags?: string[]; path?: string; already?: boolean };
+
+export type DirectorStyle = { id: string; name: string; tagline: string; craft: string[]; shot_seconds: [number, number]; cutting: string; camera: string; light: string; performance: string; motifs: string[]; look: string | null };
+export type DirectorStyleResult = { style: DirectorStyle | null; treatment: string; styles?: { id: string; name: string; tagline: string; region?: string; look: string | null }[]; look_note?: string; model?: string };
