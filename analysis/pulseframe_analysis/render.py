@@ -2392,6 +2392,10 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
             ref_files = [r for r in ref_files if not r.get("sheet")]
         from . import lookcheck
         ref_files = lookcheck.prefer_matching(d, project, ref_files, j.get("fix_notes"))     # on a retry for the look, pictures made in this look come first
+        if j.get("kind") == "image" and not hf:      # a keyframe is shown the frames that wear the look best (stylescore.py), after the people, so the face still comes first
+            from . import stylescore
+            have = {os.path.normcase(os.path.normpath(str(r.get("path", "")))) for r in ref_files}
+            ref_files = ref_files + [a for a in stylescore.anchor_refs(d) if os.path.normcase(os.path.normpath(a["path"])) not in have]
         ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf)))
     refs = [] if j.get("kind") == "lipsync" else _uploaded(d, p, ref_files)
     if j.get("kind") == "lipsync":
