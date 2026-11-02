@@ -288,6 +288,48 @@ def _approve(d: str, a: dict) -> dict:
         raise ToolError(str(e))
 
 
+@tool("list_director_styles", "The filmmaker treatments the film can be directed in the manner of (id, name, region, one line). Only their craft is used, never a name.")
+def _list_director_styles(d: str, a: dict) -> dict:
+    from . import directorstyle
+    return {"styles": directorstyle.listing()}
+
+
+@tool("director_style", "The director style this project uses now, if any, and the direction it adds.")
+def _director_style(d: str, a: dict) -> dict:
+    from . import directorstyle
+    s = directorstyle.get(d)
+    return {"style": s["style"], "treatment": s["treatment"]}
+
+
+@tool("set_director_style", "Direct the film in the manner of a listed filmmaker (use list_director_styles for the ids). Changes how the Director writes direction the next time it runs; never changes the look, the story or the timing.",
+      {"id": {"type": "string", "maxLength": 40}, "reason": {"type": "string"}}, ["id"], tier="write")
+def _set_director_style(d: str, a: dict) -> dict:
+    from . import directorstyle
+    try:
+        r = directorstyle.set_style(d, {"id": a["id"]})
+    except SystemExit as e:
+        raise ToolError(str(e))
+    return {"style": r["style"]["name"], "look_note": r["look_note"]}
+
+
+@tool("clear_director_style", "Stop directing in the manner of a filmmaker.", {"reason": {"type": "string"}}, [], tier="write")
+def _clear_director_style(d: str, a: dict) -> dict:
+    from . import directorstyle
+    directorstyle.clear(d)
+    return {"style": None}
+
+
+@tool("give_direction_note", "Give the Director a note in plain words (for example: make the second chorus more energetic). It re-directs only the shots the note is about: acting, framing, lens, camera, light, setting, wardrobe; never the story, order or timing. Uses the AI brain (a few cents, or free on a local model); one undo step.",
+      {"note": {"type": "string", "maxLength": 400}, "reason": {"type": "string"}}, ["note"], tier="write")
+def _give_direction_note(d: str, a: dict) -> dict:
+    from . import command
+    try:
+        r = command.run(d, str(a["note"]), None, None)
+    except SystemExit as e:
+        raise ToolError(str(e))
+    return {"summary": r.get("summary"), "changed": r.get("changed", [])[:30], "not_done": r.get("not_done")}
+
+
 def _tracked_transition():
     from .shothistory import tracked
 

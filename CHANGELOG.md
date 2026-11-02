@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.61.0 (2026-11-02) - release candidate 1
+
+- **Ask the director:** a chat (More -> Ask the director) that looks at the open project and acts through the agent layer's typed tools: set a director style, give the Director a note, check before export, ask for a render. Changes are suggestions by default, a render is only ever a priced suggestion, and project text is data, never instructions.
+- **Agent layer:** five new tools (list and read director styles, set or clear one, give a direction note), available to outside agents over MCP too.
+- **Tests:** engine tests with a scripted model (suggestions by default, a render never started, unknown tools and fields refused, bounded steps, hidden instructions ignored), 4 view tests and 3 browser tests, and one real run against the AI brain.
+
 ## 1.60.0 (2026-11-02) - release candidate 1
 
 - **Art-style check:** Keyframe tools now scores every keyframe 0 to 10 for how fully it wears the film's look, picks the three best as anchors, shows the shots that drift, and can redraw them (priced and asked first, like any picture). Anchors also reach reference-picture redraws.

@@ -48,6 +48,6 @@ describe("the Studio's left rail", () => {
   it("every step has a caption and every tool a place", () => {
     for (const phase of Object.keys(TOOLS_FOR) as Phase[]) expect(PHASE_CAPTION[phase].length).toBeGreaterThan(2);
     expect(WITHOUT_PLAN.every((t) => TOOL_ORDER.includes(t))).toBe(true);
-    for (const t of TOOL_ORDER) expect(Object.values(TOOLS_FOR).some((l) => l.includes(t)) || t === "ai" || t === "performance" || t === "presets" || t === "dance" || t === "instruments" || t === "motion" || t === "dstyle" || t === "film" || t === "voices" || t === "spoken" || t === "directions", t).toBe(true);
+    for (const t of TOOL_ORDER) expect(Object.values(TOOLS_FOR).some((l) => l.includes(t)) || t === "ai" || t === "performance" || t === "presets" || t === "dance" || t === "instruments" || t === "motion" || t === "dstyle" || t === "chat" || t === "film" || t === "voices" || t === "spoken" || t === "directions", t).toBe(true);
   });
 });

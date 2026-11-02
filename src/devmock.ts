@@ -269,6 +269,12 @@ const mockShotLooks: Record<string, string> = {};
         return { style: { id: "auto", name: "Auto", prompt: "" }, styles: [{ id: "auto", name: "Auto", group: "", description: "" }, { id: "claymation", name: "Claymation", group: "", description: "" }, { id: "anime", name: "Anime", group: "", description: "" }],
           bible: {}, scenes: [], shots: { ...mockShotLooks }, precedence: [], line: "", impact: { style: "auto", keyframes: 0, takes: 0, shots: [] } };
       }
+      case "director_chat": {
+        const m = String((a.data as { message?: string }).message ?? "");
+        if (/coogler/i.test(m)) return { reply: "I've proposed directing it in Ryan Coogler's manner: warm, close and community-minded. Apply it when you are ready; your look won't change.", mode: "propose", proposals: ["p1"],
+          steps: [{ tool: "list_director_styles", status: "done" }, { tool: "set_director_style", args: { id: "coogler" }, status: "proposed", proposal: "p1" }] };
+        return { reply: "Your film has 28 shots. Every shot has a keyframe; none has a video yet. I'd make the videos next, and I can ask for that with its price.", mode: "propose", proposals: [], steps: [{ tool: "project_summary", status: "done" }] };
+      }
       case "director_style": {
         if (a.action === "set") { const d = a.data as { id?: string }; mockStyle = d.id ?? "custom"; }
         if (a.action === "clear") mockStyle = null;
