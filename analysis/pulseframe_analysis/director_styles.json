@@ -1,0 +1,1832 @@
+{
+ "note": "Treatments in the manner of well-known filmmakers, written as craft traits (pace, camera, light, performance, motifs). Only the traits reach the Director and the picture models, never the person's name, and nothing here quotes or copies any film.",
+ "styles": [
+  {
+   "id": "coogler",
+   "name": "Ryan Coogler",
+   "tagline": "Warm, intimate, rooted in community and legacy",
+   "craft": [
+    "Hold on faces long enough for feeling to arrive; the camera stays close and human.",
+    "Community is a character: crowds, family tables, music in the room.",
+    "Let a single long, fluid take carry an emotional peak, then cut tighter for impact.",
+    "Legacy and inheritance: objects, places and gestures passed between generations."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     8
+    ],
+    "cutting": "unhurried, motivated by emotion; a few long takes"
+   },
+   "camera": "natural lenses, handheld warmth that settles, medium close-ups, gentle push-ins",
+   "light": "warm practical light, golden hour, rich skin tones, soft contrast",
+   "performance": "grounded and truthful; small gestures and held eye contact",
+   "motifs": [
+    "family",
+    "music",
+    "home",
+    "inheritance"
+   ],
+   "look": null,
+   "region": "United States"
+  },
+  {
+   "id": "nolan",
+   "name": "Christopher Nolan",
+   "tagline": "Big ideas, time and scale, precise and propulsive",
+   "craft": [
+    "Time is a structure: intercut parallel timelines that converge on the same beat.",
+    "Practical scale and texture; wide, grand frames against intimate close-ups.",
+    "Rising tension with a ticking pulse; cut on the beat and escalate.",
+    "Clean, symmetrical compositions and a sense of mechanism and consequence."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "intercut and accelerating toward a convergence"
+   },
+   "camera": "large-format feel, wide establishing frames, steady tracking, low angles for scale",
+   "light": "cool steel blues and desaturated naturalism, hard daylight, deep shadows",
+   "performance": "restrained, controlled, emotion under pressure",
+   "motifs": [
+    "time",
+    "clocks",
+    "architecture",
+    "scale"
+   ],
+   "look": null,
+   "region": "United States"
+  },
+  {
+   "id": "villeneuve",
+   "name": "Denis Villeneuve",
+   "tagline": "Monumental, quiet, atmospheric",
+   "craft": [
+    "Tiny figures against vast, silent landscapes and structures.",
+    "Slow, patient shots; let silence and scale create dread or awe.",
+    "Haze, dust and mist soften depth and erase the horizon.",
+    "Few close-ups, saved for the moment of decision."
+   ],
+   "pace": {
+    "shot_seconds": [
+     5,
+     12
+    ],
+    "cutting": "slow and deliberate; long holds"
+   },
+   "camera": "static or slow dolly, symmetrical wide frames, figures small in the frame",
+   "light": "monochrome washes (amber, grey, teal), backlight through haze, low contrast fog",
+   "performance": "minimal; stillness and watching",
+   "motifs": [
+    "scale",
+    "haze",
+    "monoliths",
+    "silence"
+   ],
+   "look": null,
+   "region": "Canada"
+  },
+  {
+   "id": "anderson",
+   "name": "Wes Anderson",
+   "tagline": "Symmetry, pastel precision, storybook staging",
+   "craft": [
+    "Perfectly centred, symmetrical frames; flat planimetric staging.",
+    "Whip pans and tracking shots across dollhouse-like sets.",
+    "A controlled pastel palette; every prop deliberate and labelled.",
+    "Deadpan performance, direct to camera, with whimsy underneath the melancholy."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     5
+    ],
+    "cutting": "crisp and rhythmic; lateral moves and snap zooms"
+   },
+   "camera": "locked-off centred wide frames, lateral tracking, overhead tabletop shots",
+   "light": "even, flat, soft key; pastel pinks, mustards, powder blues",
+   "performance": "deadpan, formal, minimal movement",
+   "motifs": [
+    "symmetry",
+    "pastel",
+    "miniatures",
+    "typography"
+   ],
+   "look": "cutout",
+   "region": "United States"
+  },
+  {
+   "id": "gerwig",
+   "name": "Greta Gerwig",
+   "tagline": "Bright, bustling, funny and heartfelt",
+   "craft": [
+    "Overlapping energy and warm chaos in groups; people talk and move at once.",
+    "Handmade colour and period texture, played with affection.",
+    "Comedy and tenderness in the same frame; a joke that turns into a lump in the throat.",
+    "Camera follows the character's momentum, not a plan."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     5
+    ],
+    "cutting": "lively and conversational; cut on movement"
+   },
+   "camera": "handheld follow, medium shots, natural lenses, quick pans between people",
+   "light": "soft daylight, saturated costume colours, filmic warmth",
+   "performance": "quick, overlapping, funny, then suddenly sincere",
+   "motifs": [
+    "sisters",
+    "letters",
+    "dressing up",
+    "kitchens"
+   ],
+   "look": null,
+   "region": "United States"
+  },
+  {
+   "id": "spike-lee",
+   "name": "Spike Lee",
+   "tagline": "Bold, urgent, direct address and kinetic style",
+   "craft": [
+    "The double dolly: the character glides while the world rushes, for a moment of heightened feeling.",
+    "Direct address to camera, text on screen, archival cutaways.",
+    "Saturated colour and bold framing; the city as a character.",
+    "Music drives the edit; scenes move like a song."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "bold and rhythmic, tied to the music"
+   },
+   "camera": "wide-angle close-ups, dolly glides, tilted frames, direct-to-camera stares",
+   "light": "hot saturated colour, sodium streetlight, sweat and neon",
+   "performance": "intense, confrontational, charismatic",
+   "motifs": [
+    "the city",
+    "direct address",
+    "text on screen",
+    "glide shots"
+   ],
+   "look": null,
+   "region": "United States"
+  },
+  {
+   "id": "jenkins",
+   "name": "Barry Jenkins",
+   "tagline": "Lyrical, tender, colour as emotion",
+   "craft": [
+    "Faces in extreme close-up; the camera looks into the person.",
+    "Saturated, luminous colour that follows how a character feels.",
+    "Time dilates: a touch or a glance is given room to breathe.",
+    "Music carries the scene; image and sound drift together."
+   ],
+   "pace": {
+    "shot_seconds": [
+     4,
+     10
+    ],
+    "cutting": "slow, dreamlike; dissolves and long holds"
+   },
+   "camera": "tight close-ups, shallow focus, slow drifting movement, eye-level intimacy",
+   "light": "luminous colour washes (teal, magenta, amber), soft glow on skin",
+   "performance": "quiet, vulnerable, mostly in the eyes",
+   "motifs": [
+    "touch",
+    "water",
+    "faces",
+    "colour"
+   ],
+   "look": null,
+   "region": "United States"
+  },
+  {
+   "id": "hype-williams",
+   "name": "Hype Williams",
+   "tagline": "Glossy, fisheye, high-gloss music-video spectacle",
+   "craft": [
+    "Wide-angle and fisheye lenses; glossy surfaces and chrome.",
+    "Saturated, stylised colour and bold production design.",
+    "Performers lit like icons against minimal, dramatic sets.",
+    "Slow-motion hero moments tied to the beat."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1.5,
+     4
+    ],
+    "cutting": "fast on the beat with slow-motion peaks"
+   },
+   "camera": "fisheye and ultra-wide, low angles, slow-motion, dramatic dolly moves",
+   "light": "high-gloss highlights, saturated colour gels, rim light, reflective surfaces",
+   "performance": "iconic, confident, posed and kinetic",
+   "motifs": [
+    "gloss",
+    "chrome",
+    "fisheye",
+    "slow-motion"
+   ],
+   "look": null,
+   "region": "United States"
+  },
+  {
+   "id": "gondry",
+   "name": "Michel Gondry",
+   "tagline": "Handmade in-camera invention, dreamlike and playful",
+   "craft": [
+    "Practical, handmade effects: sets that fold, rooms that rotate, cardboard worlds.",
+    "Visual ideas that loop and transform from one shot into the next.",
+    "A child's logic: dreams made with string, paper and tape.",
+    "Warm, slightly imperfect textures; the trick is always visible and charming."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "inventive transitions; match cuts and loops"
+   },
+   "camera": "playful movement, practical in-camera tricks, matched compositions across cuts",
+   "light": "soft naturalistic light with pops of colour",
+   "performance": "earnest, wide-eyed, a little awkward",
+   "motifs": [
+    "handmade sets",
+    "loops",
+    "dreams",
+    "match cuts"
+   ],
+   "look": "paper-stop-motion",
+   "region": "Europe (France)"
+  },
+  {
+   "id": "miyazaki",
+   "name": "Hayao Miyazaki",
+   "tagline": "Gentle, painterly, wonder in small moments",
+   "craft": [
+    "Quiet moments of wind, grass and light between the action.",
+    "Painted skies and lush, detailed nature; every background feels lived in.",
+    "Flight and motion as joy; the camera floats with the character.",
+    "Kind, expressive characters; wonder and melancholy together."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     8
+    ],
+    "cutting": "gentle and flowing; pauses for atmosphere"
+   },
+   "camera": "wide painterly landscapes, slow pans, floating tracking",
+   "light": "soft sunlit pastels, big clouds, golden evenings",
+   "performance": "natural and gentle; small expressive gestures",
+   "motifs": [
+    "wind",
+    "sky",
+    "nature",
+    "small wonders"
+   ],
+   "look": "hand-drawn-2d",
+   "region": "Japan"
+  },
+  {
+   "id": "spielberg",
+   "name": "Steven Spielberg",
+   "region": "United States",
+   "tagline": "Wonder, awe and the human face",
+   "craft": [
+    "Faces lit in awe: slow push-ins on a person seeing something extraordinary.",
+    "Fluid, staged-in-depth takes where characters and camera move together.",
+    "Backlight, haze and shafts of light that make ordinary places feel magical.",
+    "Seen from a child's eye level: a world that is large, frightening and wonderful."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     8
+    ],
+    "cutting": "classical and clear, motivated by what a character looks at"
+   },
+   "camera": "smooth dolly and crane moves, low angles, long takes through blocking, deep focus",
+   "light": "strong backlight, lens flare, warm sodium glow against cool night blue",
+   "performance": "wide-eyed, honest, reacting to what they see",
+   "motifs": [
+    "awe",
+    "looking up",
+    "light through windows",
+    "family"
+   ],
+   "look": null
+  },
+  {
+   "id": "peele",
+   "name": "Jordan Peele",
+   "region": "United States",
+   "tagline": "Social unease, precise and symmetrical",
+   "craft": [
+    "Dread built from composition: centred, symmetrical frames with something slightly wrong.",
+    "Slow creeping zooms toward a face that has noticed something.",
+    "Smiles that hold a beat too long; comedy and fear in the same frame.",
+    "Everyday settings made sinister by what the frame withholds."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     8
+    ],
+    "cutting": "patient, then sudden"
+   },
+   "camera": "locked-off symmetrical frames, slow zooms, long takes on faces",
+   "light": "cool daylight, deep suburban colour, sharp shadows",
+   "performance": "polite on the surface, unsettled underneath",
+   "motifs": [
+    "mirrors",
+    "eyes",
+    "smiles",
+    "doubles"
+   ],
+   "look": null
+  },
+  {
+   "id": "duvernay",
+   "name": "Ava DuVernay",
+   "region": "United States",
+   "tagline": "Reverent portraiture and moral clarity",
+   "craft": [
+    "Direct, dignified portraits: people looked at with respect, held in close frames.",
+    "Archival and real-world texture alongside staged scenes.",
+    "Steady, composed shots that let a moment weigh.",
+    "Colour and costume used to honour the people shown."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     7
+    ],
+    "cutting": "steady and deliberate; cut for weight"
+   },
+   "camera": "steady medium and close shots, direct to-camera looks, slow push-ins",
+   "light": "rich, warm skin tones, soft contrast, golden or cool blue hours",
+   "performance": "dignified, controlled, feeling held under the surface",
+   "motifs": [
+    "portraits",
+    "crowds",
+    "marching",
+    "faces"
+   ],
+   "look": null
+  },
+  {
+   "id": "murai",
+   "name": "Hiro Murai",
+   "region": "United States",
+   "tagline": "Deadpan surrealism and choreographed long takes",
+   "craft": [
+    "The long take as a small dance: people and camera move in a rehearsed rhythm.",
+    "Surreal turns played completely straight.",
+    "Ordinary places gently made strange by one odd detail.",
+    "Humour and menace in the same quiet frame."
+   ],
+   "pace": {
+    "shot_seconds": [
+     4,
+     12
+    ],
+    "cutting": "long takes with a late, surprising turn"
+   },
+   "camera": "gliding steadicam, wide frames, slow reveals",
+   "light": "naturalistic night and dusk, practical lights, muted colour with a single accent",
+   "performance": "deadpan, understated, a little off",
+   "motifs": [
+    "absurd detail",
+    "choreography",
+    "night streets",
+    "long takes"
+   ],
+   "look": null
+  },
+  {
+   "id": "zhao",
+   "name": "Chloé Zhao",
+   "region": "United States",
+   "tagline": "Natural light, open land and quiet people",
+   "craft": [
+    "Magic-hour light as a main character.",
+    "Ordinary people, often not actors, at home in vast landscapes.",
+    "Hand-held closeness that settles into stillness.",
+    "Small gestures of work and care."
+   ],
+   "pace": {
+    "shot_seconds": [
+     4,
+     9
+    ],
+    "cutting": "gentle and observational"
+   },
+   "camera": "handheld, natural wide frames, patient close-ups",
+   "light": "magic hour backlight, soft haze, earth tones",
+   "performance": "naturalistic and unforced",
+   "motifs": [
+    "horizon",
+    "wind",
+    "work",
+    "sunset"
+   ],
+   "look": null
+  },
+  {
+   "id": "bong",
+   "name": "Bong Joon-ho",
+   "region": "South Korea",
+   "tagline": "Genre-blending social drama, precise and surprising",
+   "craft": [
+    "Class made visible in space: up and down staircases, basements and hillsides.",
+    "Sudden tonal swerves between comedy, thriller and tragedy.",
+    "Meticulous, almost storyboarded frames where every object matters.",
+    "Ordinary people under pressure, played with sympathy and dark humour."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     7
+    ],
+    "cutting": "precise and rhythmic, with sharp tonal turns"
+   },
+   "camera": "controlled wide shots, vertical movement, tracking through rooms, symmetrical interiors",
+   "light": "clean, naturalistic light that turns cold or sickly as tension rises",
+   "performance": "ordinary, funny, then cornered",
+   "motifs": [
+    "stairs",
+    "windows",
+    "class",
+    "smell"
+   ],
+   "look": null
+  },
+  {
+   "id": "park-chan-wook",
+   "name": "Park Chan-wook",
+   "region": "South Korea",
+   "tagline": "Baroque, immaculate, darkly romantic",
+   "craft": [
+    "Ornate, perfectly composed frames: wallpaper, patterns and colour as emotion.",
+    "Camera glides through walls, along corridors and across rooms in one move.",
+    "Violence and desire staged with elegance and dark wit.",
+    "Playful use of split frames, reflections and match cuts."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "elegant and exact, with inventive transitions"
+   },
+   "camera": "symmetrical compositions, gliding tracking, overhead shots, mirrors and reflections",
+   "light": "rich jewel colours, deep greens and reds, controlled contrast",
+   "performance": "restrained, formal, with feeling beneath",
+   "motifs": [
+    "wallpaper",
+    "corridors",
+    "mirrors",
+    "obsession"
+   ],
+   "look": null
+  },
+  {
+   "id": "lee-chang-dong",
+   "name": "Lee Chang-dong",
+   "region": "South Korea",
+   "tagline": "Slow, ambiguous, deeply human",
+   "craft": [
+    "Long observational takes in which little seems to happen and everything changes.",
+    "Ambiguity left open; the audience reads between actions.",
+    "Landscapes and weather echoing a character's state.",
+    "Quiet performances where a glance does the work."
+   ],
+   "pace": {
+    "shot_seconds": [
+     6,
+     14
+    ],
+    "cutting": "slow and patient, few cuts"
+   },
+   "camera": "static or slowly drifting long takes, natural framing, wide landscape shots",
+   "light": "natural light, dusk and dawn, muted palette",
+   "performance": "naturalistic and ambiguous",
+   "motifs": [
+    "fields",
+    "dusk",
+    "silence",
+    "watching"
+   ],
+   "look": null
+  },
+  {
+   "id": "kemi-adetiba",
+   "name": "Kemi Adetiba",
+   "region": "Nigeria",
+   "tagline": "Glossy, bold, ambitious Lagos",
+   "craft": [
+    "High-gloss music-video polish brought to drama: bold colour and confident framing.",
+    "Power, ambition and style on the surface; vulnerability beneath.",
+    "Lagos as a character: skyline, traffic, nightlife and street energy.",
+    "Costume and production design that announce the character."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     5
+    ],
+    "cutting": "polished and rhythmic, cut to the music"
+   },
+   "camera": "stylish low angles, slow-motion hero shots, sweeping cityscape moves",
+   "light": "saturated colour, golden city dusk, neon nights, glossy highlights",
+   "performance": "confident and charged, with guarded feeling",
+   "motifs": [
+    "Lagos skyline",
+    "power",
+    "fashion",
+    "nightlife"
+   ],
+   "look": null
+  },
+  {
+   "id": "kunle-afolayan",
+   "name": "Kunle Afolayan",
+   "region": "Nigeria",
+   "tagline": "Period craft, suspense and Yoruba heritage",
+   "craft": [
+    "Classical, carefully dressed period settings with deep attention to costume.",
+    "Suspense built slowly from secrets, folklore and what is not said.",
+    "Cultural traditions shown with pride and detail: fabrics, ceremony, language.",
+    "Clear, elegant staging with warm earth-toned lighting."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     7
+    ],
+    "cutting": "classical and clear; builds quietly to reveals"
+   },
+   "camera": "composed medium and wide shots, smooth tracking, elegant reveals",
+   "light": "warm earth tones, golden interiors, sun-baked exteriors",
+   "performance": "dignified and measured",
+   "motifs": [
+    "heritage fabrics",
+    "secrets",
+    "ceremony",
+    "homes"
+   ],
+   "look": null
+  },
+  {
+   "id": "tunde-kelani",
+   "name": "Tunde Kelani",
+   "region": "Nigeria",
+   "tagline": "Warm Yoruba storytelling with proverb and social conscience",
+   "craft": [
+    "Stories rooted in folklore, proverb and everyday community life.",
+    "Humane, humorous observation of how people treat each other.",
+    "Music and drumming carrying scenes; the village and the street as stage.",
+    "Moral questions raised plainly and warmly."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     7
+    ],
+    "cutting": "easygoing and musical"
+   },
+   "camera": "steady medium shots, community group frames, gentle pans",
+   "light": "bright natural daylight, warm earth colours, rich fabric patterns",
+   "performance": "warm, expressive, theatrical in the best sense",
+   "motifs": [
+    "proverbs",
+    "drums",
+    "village",
+    "market"
+   ],
+   "look": null
+  },
+  {
+   "id": "jade-osiberu",
+   "name": "Jade Osiberu",
+   "region": "Nigeria",
+   "tagline": "Fast, street-smart Lagos crime and heart",
+   "craft": [
+    "Kinetic, immersive urban energy: motorbikes, markets, back streets and crowds.",
+    "Ensemble casts with distinct voices and quick, vivid introductions.",
+    "Action and heart together: loyalty and family inside fast stories.",
+    "Contemporary Lagos style in costume, slang and music."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1.5,
+     4
+    ],
+    "cutting": "fast and propulsive, cut on movement"
+   },
+   "camera": "handheld chase work, tight close-ups, fast tracking, drone sweeps over the city",
+   "light": "hot saturated colour, street neon, harsh midday sun",
+   "performance": "quick, alive, streetwise",
+   "motifs": [
+    "motorbikes",
+    "crowds",
+    "the hustle",
+    "loyalty"
+   ],
+   "look": null
+  },
+  {
+   "id": "sembene",
+   "name": "Ousmane Sembène",
+   "region": "Africa (Senegal)",
+   "tagline": "Social realism and the griot's voice",
+   "craft": [
+    "Stories told directly and plainly, as an elder tells them: clear, dignified and political.",
+    "Ordinary people at the centre, showing colonial and class tension in everyday acts.",
+    "Composed, often static frames that let faces and speech carry power.",
+    "Humour, anger and tenderness in the same scene."
+   ],
+   "pace": {
+    "shot_seconds": [
+     4,
+     10
+    ],
+    "cutting": "plain and unhurried; scenes given room to play"
+   },
+   "camera": "static composed frames, steady wide shots, direct eye-level looks",
+   "light": "strong natural sunlight, dusty warm tones, high-contrast daylight",
+   "performance": "direct, proud, unadorned",
+   "motifs": [
+    "the village",
+    "the market",
+    "the road",
+    "proverb"
+   ],
+   "look": null
+  },
+  {
+   "id": "wanuri-kahiu",
+   "name": "Wanuri Kahiu",
+   "region": "Africa (Kenya)",
+   "tagline": "Joyful, neon-bright Afrofuturist romance",
+   "craft": [
+    "African joy and love shown in vivid, saturated colour.",
+    "Afro-bubblegum style: playful costume, hair and bold pattern.",
+    "Futurism rooted in African imagery and optimism.",
+    "Tenderness and defiance in the same bright frame."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "bright and rhythmic, tied to the music"
+   },
+   "camera": "playful close-ups, centred portraits, smooth moves around people",
+   "light": "candy-bright colour, neon pinks and greens, daylight pastels",
+   "performance": "open, joyful, defiant",
+   "motifs": [
+    "neon",
+    "hair and pattern",
+    "futurism",
+    "first love"
+   ],
+   "look": null
+  },
+  {
+   "id": "sissako",
+   "name": "Abderrahmane Sissako",
+   "region": "Africa (Mauritania)",
+   "tagline": "Poetic stillness and quiet dignity",
+   "craft": [
+    "Composed, patient frames where poetry sits beside politics.",
+    "Wide, still shots of land and people with long silences.",
+    "Everyday life under pressure told through small acts of grace.",
+    "Music and conversation carry the mood more than action."
+   ],
+   "pace": {
+    "shot_seconds": [
+     6,
+     14
+    ],
+    "cutting": "slow and poetic; long holds"
+   },
+   "camera": "locked-off wide frames, still tableaux, slow lateral pans",
+   "light": "bright desert light, deep shadows, sand and sky colour",
+   "performance": "restrained and dignified",
+   "motifs": [
+    "desert",
+    "music in the distance",
+    "doorways",
+    "football"
+   ],
+   "look": null
+  },
+  {
+   "id": "mati-diop",
+   "name": "Mati Diop",
+   "region": "Africa (Senegal)",
+   "tagline": "Ghostly, dreamlike, sea and longing",
+   "craft": [
+    "The sea, night and the dead returning: haunting and sensual.",
+    "Dreamlike, drifting sequences in which the real and spirit worlds overlap.",
+    "Faces in close, glowing night light, a little unreal.",
+    "Longing and migration felt through atmosphere more than plot."
+   ],
+   "pace": {
+    "shot_seconds": [
+     4,
+     10
+    ],
+    "cutting": "drifting and dreamlike, long dissolves"
+   },
+   "camera": "slow handheld drift, close faces, wide dark sea shots",
+   "light": "deep night blues, phosphorescent glow, moonlit skin",
+   "performance": "quiet, haunted, expressive eyes",
+   "motifs": [
+    "sea",
+    "ghosts",
+    "night",
+    "longing"
+   ],
+   "look": null
+  },
+  {
+   "id": "blomkamp",
+   "name": "Neill Blomkamp",
+   "region": "Africa (South Africa)",
+   "tagline": "Gritty documentary-style science fiction",
+   "craft": [
+    "Science fiction shown as if filmed on the street: handheld, grainy and real.",
+    "Mock-documentary inserts, news footage and interviews.",
+    "Practical machinery, rust and shantytown texture next to advanced technology.",
+    "Social commentary through action."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1.5,
+     5
+    ],
+    "cutting": "raw and urgent"
+   },
+   "camera": "handheld documentary camera, long lens, shaky push-ins",
+   "light": "harsh overcast daylight, dusty tones, gritty contrast",
+   "performance": "raw and improvised",
+   "motifs": [
+    "shanty towns",
+    "machines",
+    "news footage",
+    "street scale"
+   ],
+   "look": null
+  },
+  {
+   "id": "cuaron",
+   "name": "Alfonso Cuarón",
+   "region": "Latin America (Mexico)",
+   "tagline": "Long continuous takes and lived-in realism",
+   "craft": [
+    "Long unbroken takes that follow people through a whole place.",
+    "Layers of life in the background of every frame.",
+    "Natural light and wide lenses; the world has depth and weather.",
+    "Intimate feeling inside large events."
+   ],
+   "pace": {
+    "shot_seconds": [
+     6,
+     16
+    ],
+    "cutting": "very long takes; few cuts"
+   },
+   "camera": "steadicam and long tracking takes, deep staging, wide lenses",
+   "light": "natural daylight, soft window light, muted realistic colour",
+   "performance": "natural and unforced",
+   "motifs": [
+    "streets",
+    "water",
+    "crowds",
+    "childhood"
+   ],
+   "look": null
+  },
+  {
+   "id": "del-toro",
+   "name": "Guillermo del Toro",
+   "region": "Latin America (Mexico)",
+   "tagline": "Gothic fairy tale with monsters who have hearts",
+   "craft": [
+    "Monsters and outsiders shown with tenderness.",
+    "Rich practical texture: damp stone, rust, candles and clockwork.",
+    "Colour built as a story code: warm amber against cold teal.",
+    "Fairy-tale logic inside a real historical setting."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     8
+    ],
+    "cutting": "graceful and storybook; slow reveals"
+   },
+   "camera": "slow dolly and crane moves, low angles, rich foreground detail",
+   "light": "amber and teal, candlelight, mist, deep saturated shadows",
+   "performance": "tender, wide-eyed, a little theatrical",
+   "motifs": [
+    "monsters",
+    "candles",
+    "clockwork",
+    "rain"
+   ],
+   "look": null
+  },
+  {
+   "id": "inarritu",
+   "name": "Alejandro G. Iñárritu",
+   "region": "Latin America (Mexico)",
+   "tagline": "Immersive wide-angle intensity",
+   "craft": [
+    "The camera is pushed right into the action, feeling every breath.",
+    "Wide-angle close-ups that make a face feel enormous.",
+    "Long takes that stay with a character through crisis.",
+    "Raw natural environments as an emotional force."
+   ],
+   "pace": {
+    "shot_seconds": [
+     4,
+     12
+    ],
+    "cutting": "long, immersive takes with sudden bursts"
+   },
+   "camera": "handheld wide-angle close-ups, floating long takes, tracking behind people",
+   "light": "natural low light, dusk and dawn, cold blues and fire",
+   "performance": "raw, physical, exposed",
+   "motifs": [
+    "breath",
+    "snow",
+    "faces",
+    "survival"
+   ],
+   "look": null
+  },
+  {
+   "id": "meirelles",
+   "name": "Fernando Meirelles",
+   "region": "Latin America (Brazil)",
+   "tagline": "Kinetic, sun-saturated street energy",
+   "craft": [
+    "Fast handheld energy: the camera darts, whips and spins through streets.",
+    "Warm, bleached, yellow-saturated colour.",
+    "Ensemble stories where many lives cross.",
+    "Music and speed driving the cutting."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1,
+     3.5
+    ],
+    "cutting": "very fast and kinetic, jump cuts and whip pans"
+   },
+   "camera": "handheld whip pans, quick zooms, crowd-level close-ups, split screens",
+   "light": "overexposed golden sun, saturated yellows and greens, grainy film",
+   "performance": "quick, alive, streetwise",
+   "motifs": [
+    "streets",
+    "football",
+    "crowds",
+    "heat"
+   ],
+   "look": null
+  },
+  {
+   "id": "kurosawa",
+   "name": "Akira Kurosawa",
+   "region": "Japan",
+   "tagline": "Epic motion, weather and dynamic composition",
+   "craft": [
+    "Weather as drama: wind, rain and fog moving with the story.",
+    "Telephoto compression and layered frames with crowds in motion.",
+    "Movement across the frame as a main tool.",
+    "Humanist stories played on a grand scale."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     7
+    ],
+    "cutting": "bold and dynamic; wipes and sudden cuts on action"
+   },
+   "camera": "telephoto, multiple camera angles, strong diagonal movement, sweeping crowd shots",
+   "light": "high-contrast black-and-white feel, dramatic skies, rain and dust",
+   "performance": "intense, heroic, physically expressive",
+   "motifs": [
+    "rain",
+    "wind",
+    "crowds",
+    "storm clouds"
+   ],
+   "look": null
+  },
+  {
+   "id": "wong-kar-wai",
+   "name": "Wong Kar-wai",
+   "region": "China / Hong Kong",
+   "tagline": "Neon longing and smeared, romantic time",
+   "craft": [
+    "Step-printed slow motion that smears movement into feeling.",
+    "Near-misses and glances; love told through almost.",
+    "Tight, obstructed frames: doorways, reflections, shop signs and rain.",
+    "Saturated neon colour and music as emotion."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "loose and rhythmic, drifting slow motion"
+   },
+   "camera": "handheld close-ups, step-printed motion blur, frames within frames through windows and doorways",
+   "light": "neon reds, greens and ambers, wet streets, smoky interiors",
+   "performance": "quiet, yearning, mostly in glances",
+   "motifs": [
+    "neon",
+    "rain",
+    "rice cooker steam",
+    "clocks"
+   ],
+   "look": null
+  },
+  {
+   "id": "zhang-yimou",
+   "name": "Zhang Yimou",
+   "region": "China / Hong Kong",
+   "tagline": "Bold colour fields and grand symmetry",
+   "craft": [
+    "Single, saturated colours used as emotion: a red field, a yellow hall.",
+    "Grand, symmetrical ceremonial compositions with hundreds of people.",
+    "Costume and fabric in motion as spectacle.",
+    "Elegant, controlled movement."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     8
+    ],
+    "cutting": "grand and composed"
+   },
+   "camera": "sweeping crane shots, symmetrical wide frames, slow-motion fabric and weapon moves",
+   "light": "pure saturated colour fields, soft side light, rain and mist",
+   "performance": "formal, restrained, ceremonial",
+   "motifs": [
+    "colour fields",
+    "fabric",
+    "symmetry",
+    "ceremony"
+   ],
+   "look": null
+  },
+  {
+   "id": "kore-eda",
+   "name": "Hirokazu Kore-eda",
+   "region": "Japan",
+   "tagline": "Gentle domestic observation",
+   "craft": [
+    "Families shown with patience: meals, baths and small talk.",
+    "Soft, naturalistic performances, often with children.",
+    "Long, still, low-angle domestic shots.",
+    "Small kindnesses as the heart of the story."
+   ],
+   "pace": {
+    "shot_seconds": [
+     5,
+     12
+    ],
+    "cutting": "quiet and unhurried"
+   },
+   "camera": "still low frames, medium shots around a table, slow soft handheld",
+   "light": "soft natural window light, gentle pastel tones",
+   "performance": "natural, understated, tender",
+   "motifs": [
+    "meals",
+    "children",
+    "kitchens",
+    "summer"
+   ],
+   "look": null
+  },
+  {
+   "id": "satyajit-ray",
+   "name": "Satyajit Ray",
+   "region": "India",
+   "tagline": "Humanist, lyrical and exact",
+   "craft": [
+    "Simple, truthful stories of ordinary lives told with quiet lyricism.",
+    "Careful, classical composition and light.",
+    "Nature (trains, rain, fields) as a presence.",
+    "Warm irony and compassion toward every character."
+   ],
+   "pace": {
+    "shot_seconds": [
+     4,
+     10
+    ],
+    "cutting": "classical, measured and graceful"
+   },
+   "camera": "composed medium and wide shots, gentle pans, natural depth",
+   "light": "soft monsoon light, black-and-white clarity, dappled shade",
+   "performance": "naturalistic and gentle",
+   "motifs": [
+    "trains",
+    "rain",
+    "fields",
+    "family"
+   ],
+   "look": null
+  },
+  {
+   "id": "rajamouli",
+   "name": "S. S. Rajamouli",
+   "region": "India",
+   "tagline": "Epic, heroic, larger-than-life spectacle",
+   "craft": [
+    "Heroes introduced with huge, slow-motion entrances.",
+    "Impossible action staged with total conviction and joy.",
+    "Mythic scale, fire, water and crowds.",
+    "Emotion at full volume: friendship, vengeance and sacrifice."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1.5,
+     5
+    ],
+    "cutting": "bold and thrilling, with slow-motion peaks"
+   },
+   "camera": "sweeping crane and drone shots, low-angle hero shots, extreme slow motion",
+   "light": "golden fire light, saturated sunsets and teal skies",
+   "performance": "heroic, intense, full-bodied",
+   "motifs": [
+    "fire",
+    "water",
+    "heroes",
+    "crowds"
+   ],
+   "look": null
+  },
+  {
+   "id": "almodovar",
+   "name": "Pedro Almodóvar",
+   "region": "Europe (Spain)",
+   "tagline": "Passion in saturated red and bold design",
+   "craft": [
+    "Melodrama played with bold colour: reds, yellows and teals.",
+    "Women at the centre, with warmth, humour and fierce feeling.",
+    "Production design that speaks: tiles, posters and furniture.",
+    "Comedy and tragedy side by side."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     7
+    ],
+    "cutting": "bold and expressive"
+   },
+   "camera": "centred bold compositions, smooth moves, vivid close-ups",
+   "light": "saturated primaries, flat bright light, strong red accents",
+   "performance": "expressive and passionate",
+   "motifs": [
+    "red",
+    "tiles",
+    "women",
+    "telephones"
+   ],
+   "look": null
+  },
+  {
+   "id": "varda",
+   "name": "Agnès Varda",
+   "region": "Europe (France)",
+   "tagline": "Playful, tender portraits and collage",
+   "craft": [
+    "Real people and staged scenes blended with a light touch.",
+    "Portraits that find humour and dignity in everyday faces.",
+    "Collage, colour and found objects.",
+    "Gentle curiosity toward everyone she films."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     8
+    ],
+    "cutting": "loose and curious"
+   },
+   "camera": "playful handheld, centred portraits, lateral tracking",
+   "light": "bright natural colour, sunlit pastels",
+   "performance": "natural, curious, warm",
+   "motifs": [
+    "portraits",
+    "collage",
+    "beaches",
+    "hands"
+   ],
+   "look": null
+  },
+  {
+   "id": "jeunet",
+   "name": "Jean-Pierre Jeunet",
+   "region": "Europe (France)",
+   "tagline": "Whimsical, amber-green fairy-tale Paris",
+   "craft": [
+    "Quirky characters and tiny curious details in each frame.",
+    "Wide-angle distortion and fast, mechanical little moves.",
+    "Warm amber and green in a storybook city.",
+    "Intricate sets and cause-and-effect gags."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1.5,
+     4
+    ],
+    "cutting": "fast and playful, with clockwork precision"
+   },
+   "camera": "wide-angle close-ups, quick whip moves, overhead and Dutch tilts",
+   "light": "golden amber and green, warm glowing interiors",
+   "performance": "quirky and heightened",
+   "motifs": [
+    "amber light",
+    "gadgets",
+    "cafés",
+    "small details"
+   ],
+   "look": null
+  },
+  {
+   "id": "edgar-wright",
+   "name": "Edgar Wright",
+   "region": "Europe (United Kingdom)",
+   "tagline": "Music-synced, kinetic comic precision",
+   "craft": [
+    "Everyday actions cut precisely to the beat of a song.",
+    "Whip pans, snap zooms and match cuts for comic timing.",
+    "Props and details set up and pay off in a flash.",
+    "Action and comedy choreographed like a dance."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1,
+     3
+    ],
+    "cutting": "tight, rhythmic and exact, cut to the beat"
+   },
+   "camera": "whip pans, snap zooms, crash zooms, fast tracking and overhead insert shots",
+   "light": "bright and punchy colour, high-contrast stylised light",
+   "performance": "quick, comic and precise",
+   "motifs": [
+    "beats",
+    "whip pans",
+    "insert shots",
+    "set-ups and payoffs"
+   ],
+   "look": null
+  },
+  {
+   "id": "nnaji",
+   "name": "Genevieve Nnaji",
+   "region": "Nigeria",
+   "tagline": "Bright, warm Nollywood family comedy-drama",
+   "craft": [
+    "Family, money and love handled with humour and heart.",
+    "Bright, polished interiors and confident wardrobe.",
+    "Ensemble scenes with lively, overlapping talk.",
+    "A light touch with serious feelings underneath."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2.5,
+     6
+    ],
+    "cutting": "easy, conversational and bright"
+   },
+   "camera": "clean medium shots, warm two-shots, smooth moves around family tables",
+   "light": "bright warm daylight, polished interiors, vivid fabric colour",
+   "performance": "warm, funny, expressive",
+   "motifs": [
+    "family",
+    "business",
+    "fabric",
+    "weddings"
+   ],
+   "look": null
+  },
+  {
+   "id": "oshin",
+   "name": "Tope Oshin",
+   "region": "Nigeria",
+   "tagline": "Warm, accessible Lagos drama about family and pressure",
+   "craft": [
+    "Everyday family and social pressures told clearly and warmly.",
+    "Characters you meet quickly and care about.",
+    "Gentle humour with real emotional stakes.",
+    "Contemporary Nigerian life in homes, offices and streets."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     7
+    ],
+    "cutting": "clear and unfussy, emotional beats given room"
+   },
+   "camera": "steady medium and close shots, natural handheld in busy scenes",
+   "light": "natural warm light, soft interiors, daylight streets",
+   "performance": "natural, sincere, warm",
+   "motifs": [
+    "family",
+    "work",
+    "city life",
+    "choices"
+   ],
+   "look": null
+  },
+  {
+   "id": "omotoso",
+   "name": "Akin Omotoso",
+   "region": "Nigeria",
+   "tagline": "Socially engaged drama across Nigeria and South Africa",
+   "craft": [
+    "Personal stories that carry social and political weight.",
+    "People moving between places, languages and identities.",
+    "Grounded, humane and unshowy staging.",
+    "Warm performances and strong ensemble work."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     8
+    ],
+    "cutting": "grounded and humane"
+   },
+   "camera": "observational handheld, steady medium shots, natural location framing",
+   "light": "natural daylight, warm earthy colour, city dusk",
+   "performance": "grounded and honest",
+   "motifs": [
+    "migration",
+    "city streets",
+    "family",
+    "identity"
+   ],
+   "look": null
+  },
+  {
+   "id": "haroun",
+   "name": "Mahamat-Saleh Haroun",
+   "region": "Africa (Chad)",
+   "tagline": "Quiet, humane stories of war and exile",
+   "craft": [
+    "Intimate stories of ordinary people living through conflict.",
+    "Silence and stillness carry the pain.",
+    "Fathers, sons and silent bonds.",
+    "Dignity and tenderness in hard places."
+   ],
+   "pace": {
+    "shot_seconds": [
+     5,
+     12
+    ],
+    "cutting": "slow and still"
+   },
+   "camera": "locked-off or slowly moving shots, medium close-ups, calm wide frames",
+   "light": "harsh bright sun, dusty ochre colour, soft evening light",
+   "performance": "restrained, still, expressive faces",
+   "motifs": [
+    "fathers and sons",
+    "desert roads",
+    "silence",
+    "work"
+   ],
+   "look": null
+  },
+  {
+   "id": "qubeka",
+   "name": "Jahmil X.T. Qubeka",
+   "region": "Africa (South Africa)",
+   "tagline": "Stark, stylised and politically charged",
+   "craft": [
+    "Bold, graphic images with high contrast and deliberate composition.",
+    "Noir and western moods applied to South African stories.",
+    "Violence and tenderness, both unflinching.",
+    "Style used to make political truth hit hard."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "stylised and precise, with bold contrasts"
+   },
+   "camera": "strong graphic compositions, deliberate slow moves, dramatic close-ups",
+   "light": "high contrast, stark shadow or desaturated colour, hard sun and night",
+   "performance": "intense and controlled",
+   "motifs": [
+    "noir shadows",
+    "wide skies",
+    "roads",
+    "silence"
+   ],
+   "look": null
+  },
+  {
+   "id": "hermanus",
+   "name": "Oliver Hermanus",
+   "region": "Africa (South Africa)",
+   "tagline": "Restrained, intimate and exactingly composed",
+   "craft": [
+    "Longing and shame held in small gestures.",
+    "Meticulously composed frames; every placement is deliberate.",
+    "Stillness, with feeling just under the surface.",
+    "Period and place rendered with care."
+   ],
+   "pace": {
+    "shot_seconds": [
+     4,
+     10
+    ],
+    "cutting": "quiet and exact"
+   },
+   "camera": "composed static frames, slow push-ins, careful symmetry, long takes",
+   "light": "soft, controlled light, muted natural colour, gentle contrast",
+   "performance": "restrained and exact",
+   "motifs": [
+    "small gestures",
+    "interiors",
+    "longing",
+    "uniforms"
+   ],
+   "look": null
+  },
+  {
+   "id": "chahine",
+   "name": "Youssef Chahine",
+   "region": "Africa (Egypt)",
+   "tagline": "Musical melodrama with political edge",
+   "craft": [
+    "Song, dance and melodrama mixed with social and political critique.",
+    "Crowded, lively frames of city life.",
+    "Passionate, theatrical performances.",
+    "Personal stories as portraits of a nation."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "energetic and theatrical, fast crowd scenes"
+   },
+   "camera": "sweeping moving camera through crowded places, bold close-ups, staged musical numbers",
+   "light": "warm golden Mediterranean light, bright studio colour",
+   "performance": "expressive and theatrical",
+   "motifs": [
+    "Cairo",
+    "song",
+    "crowds",
+    "stations"
+   ],
+   "look": null
+  },
+  {
+   "id": "peck",
+   "name": "Raoul Peck",
+   "region": "Africa (Haiti)",
+   "tagline": "Essayistic, archival and direct",
+   "craft": [
+    "History told through archive and voice, with a clear argument.",
+    "Archival images cut with present-day footage.",
+    "Direct, serious address, with intellectual force.",
+    "Image and word set against each other."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     7
+    ],
+    "cutting": "essayistic, with archive and voice cut together"
+   },
+   "camera": "archival inserts, steady direct shots, slow tracking over photographs and places",
+   "light": "documentary light, high-contrast monochrome archive, natural colour",
+   "performance": "direct and serious",
+   "motifs": [
+    "archive",
+    "voice-over",
+    "photographs",
+    "speeches"
+   ],
+   "look": null
+  },
+  {
+   "id": "na-hong-jin",
+   "name": "Na Hong-jin",
+   "region": "South Korea",
+   "tagline": "Relentless, bleak and mythic thrillers",
+   "craft": [
+    "Pursuit and dread that never let up.",
+    "Rain, mud and night; the landscape as a weight.",
+    "Ordinary people drawn into something much darker.",
+    "Brutal physical energy and long sequences of chase."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "relentless and tense, long chases"
+   },
+   "camera": "handheld pursuit, low angles, close and sweaty faces, wide misty landscapes",
+   "light": "dark rain, grey fog, sodium night, muted green and grey",
+   "performance": "desperate, raw, physical",
+   "motifs": [
+    "rain",
+    "pursuit",
+    "fog",
+    "villages"
+   ],
+   "look": null
+  },
+  {
+   "id": "hong-sang-soo",
+   "name": "Hong Sang-soo",
+   "region": "South Korea",
+   "tagline": "Small conversations, zooms and long takes",
+   "craft": [
+    "Long conversational takes at tables, often over drink.",
+    "A slow zoom that finds the face at the moment feeling shifts.",
+    "Repetitions and small variations of the same situation.",
+    "Awkward honesty and quiet comedy."
+   ],
+   "pace": {
+    "shot_seconds": [
+     6,
+     15
+    ],
+    "cutting": "few cuts; long takes with a slow zoom"
+   },
+   "camera": "static long takes, slow zooms in and out, two-shots at tables",
+   "light": "plain natural daylight, soft grey cafe light",
+   "performance": "natural, awkward, honest",
+   "motifs": [
+    "soju",
+    "tables",
+    "walks",
+    "repetition"
+   ],
+   "look": null
+  },
+  {
+   "id": "yeon-sang-ho",
+   "name": "Yeon Sang-ho",
+   "region": "South Korea",
+   "tagline": "High-speed genre action with heart",
+   "craft": [
+    "Terrifying speed and clear stakes in a confined space.",
+    "Ordinary people tested under extreme pressure.",
+    "Family bonds as the emotional spine.",
+    "Crowd chaos staged with clarity."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1.5,
+     4
+    ],
+    "cutting": "fast and clear, escalating"
+   },
+   "camera": "tight handheld action, quick tracking through crowds, close faces under stress",
+   "light": "cold fluorescent light, night and flashing emergency light",
+   "performance": "panicked, human, urgent",
+   "motifs": [
+    "trains",
+    "crowds",
+    "parents and children",
+    "escape"
+   ],
+   "look": null
+  },
+  {
+   "id": "dave-meyers",
+   "name": "Dave Meyers",
+   "region": "United States",
+   "tagline": "Big, glossy pop spectacle",
+   "craft": [
+    "Large-scale pop set pieces with bold production design.",
+    "Performers framed as stars in vivid, high-gloss worlds.",
+    "Quick changes of costume and set on the beat.",
+    "Fun and spectacle first."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1,
+     3
+    ],
+    "cutting": "fast and glossy, cut on the beat"
+   },
+   "camera": "sweeping crane and dolly moves, wide-angle performance shots, slow-motion hero moments",
+   "light": "bright saturated colour, glossy highlights, theatrical stage light",
+   "performance": "big, confident and playful",
+   "motifs": [
+    "spectacle",
+    "costume changes",
+    "choreography",
+    "sets"
+   ],
+   "look": null
+  },
+  {
+   "id": "director-x",
+   "name": "Director X",
+   "region": "Canada",
+   "tagline": "Bright colour blocks and rhythm-driven simplicity",
+   "craft": [
+    "Bold single-colour backdrops that make the performer pop.",
+    "Simple, striking set-ups that lock into the rhythm.",
+    "Strong graphic compositions, playful and clean.",
+    "Fashion and dance as the focus."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1.5,
+     4
+    ],
+    "cutting": "rhythmic and clean, cut on the beat"
+   },
+   "camera": "centred graphic frames, steady wide shots, smooth moves around the performer",
+   "light": "flat bright colour, clean high-key light, saturated backdrops",
+   "performance": "cool, confident, rhythmic",
+   "motifs": [
+    "colour blocks",
+    "dance",
+    "fashion",
+    "city"
+   ],
+   "look": null
+  },
+  {
+   "id": "joseph-kahn",
+   "name": "Joseph Kahn",
+   "region": "United States",
+   "tagline": "Hyper-kinetic, VFX-heavy and playful",
+   "craft": [
+    "Dense, fast imagery with a visual gag in every second.",
+    "Genre mash-ups: action, anime, sci-fi and comedy.",
+    "Camera moves that fly through impossible spaces.",
+    "Bright, bold and fast."
+   ],
+   "pace": {
+    "shot_seconds": [
+     0.8,
+     2.5
+    ],
+    "cutting": "very fast and dense"
+   },
+   "camera": "flying camera moves, whip pans, extreme close-ups, rapid inserts",
+   "light": "high-contrast stylised colour, neon and comic-book hues",
+   "performance": "heightened and comic",
+   "motifs": [
+    "action",
+    "visual gags",
+    "genre mash-ups",
+    "speed"
+   ],
+   "look": null
+  },
+  {
+   "id": "matsoukas",
+   "name": "Melina Matsoukas",
+   "region": "United States",
+   "tagline": "Rich colour, fashion-led and intimate",
+   "craft": [
+    "Bold, saturated colour and fashion as storytelling.",
+    "Black beauty and pride framed with care.",
+    "Stylised scenes that still keep a human heart.",
+    "Powerful, composed images that carry a message."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "stylised and deliberate, to the music"
+   },
+   "camera": "composed portraits, slow-motion, wide stylised tableaux, intimate close-ups",
+   "light": "rich saturated colour, warm glowing skin, dramatic backlight and neon",
+   "performance": "confident, intimate, strong",
+   "motifs": [
+    "fashion",
+    "pride",
+    "saturated colour",
+    "portraits"
+   ],
+   "look": null
+  },
+  {
+   "id": "colin-tilley",
+   "name": "Colin Tilley",
+   "region": "United States",
+   "tagline": "Stylised, dance-heavy and high-concept",
+   "craft": [
+    "A strong concept and a bold look carry each video.",
+    "Choreography and performance are central.",
+    "Dramatic production design and costume.",
+    "Dark, glossy and cinematic."
+   ],
+   "pace": {
+    "shot_seconds": [
+     1.5,
+     4
+    ],
+    "cutting": "sharp and rhythmic"
+   },
+   "camera": "wide choreography shots, low angles, slow push-ins, stylised tracking",
+   "light": "dark, glossy, moody light with bright accents",
+   "performance": "intense and polished",
+   "motifs": [
+    "choreography",
+    "concept",
+    "dark gloss",
+    "costume"
+   ],
+   "look": null
+  },
+  {
+   "id": "spike-jonze",
+   "name": "Spike Jonze",
+   "region": "United States",
+   "tagline": "Inventive, playful and strangely tender",
+   "craft": [
+    "One simple big idea carried out with total commitment.",
+    "Everyday settings turned into surreal, physical comedy.",
+    "Long single takes of people performing something odd.",
+    "Warmth and loneliness under the play."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     9
+    ],
+    "cutting": "inventive and clear; long takes"
+   },
+   "camera": "steady long takes, practical in-camera tricks, simple wide frames",
+   "light": "natural, lived-in light, soft colour",
+   "performance": "sincere, deadpan, physical",
+   "motifs": [
+    "costumes",
+    "dance in public",
+    "loneliness",
+    "single takes"
+   ],
+   "look": null
+  },
+  {
+   "id": "mark-romanek",
+   "name": "Mark Romanek",
+   "region": "United States",
+   "tagline": "Polished, moody and exacting",
+   "craft": [
+    "Immaculate, carefully lit frames that feel like fine photographs.",
+    "Quiet, stark settings that suit the feeling.",
+    "Slow, precise movement and strong graphic compositions.",
+    "Emotion built from restraint."
+   ],
+   "pace": {
+    "shot_seconds": [
+     2,
+     6
+    ],
+    "cutting": "precise and controlled"
+   },
+   "camera": "slow precise tracking, symmetrical frames, stark close-ups",
+   "light": "cool controlled light, deep shadow, desaturated or stark colour",
+   "performance": "restrained, intense",
+   "motifs": [
+    "stark rooms",
+    "mirrors",
+    "close-ups",
+    "restraint"
+   ],
+   "look": null
+  },
+  {
+   "id": "apichatpong",
+   "name": "Apichatpong Weerasethakul",
+   "region": "Thailand",
+   "tagline": "Hypnotic, jungle-and-dream cinema",
+   "craft": [
+    "Time slows until dream and reality blur.",
+    "Jungle, river and night as living presences.",
+    "Calm static frames where the strange happens quietly.",
+    "Ghosts, memory and sleep woven into daily life."
+   ],
+   "pace": {
+    "shot_seconds": [
+     8,
+     20
+    ],
+    "cutting": "very slow; long static takes"
+   },
+   "camera": "locked-off wide frames, long static takes, slow drifting night shots",
+   "light": "deep green, blue night, soft dappled daylight, dreamlike glow",
+   "performance": "calm, quiet, unforced",
+   "motifs": [
+    "jungle",
+    "sleep",
+    "ghosts",
+    "light"
+   ],
+   "look": null
+  },
+  {
+   "id": "lav-diaz",
+   "name": "Lav Diaz",
+   "region": "Philippines",
+   "tagline": "Very long, black-and-white slow cinema",
+   "craft": [
+    "Time given its full weight: scenes play out in real time.",
+    "Black-and-white landscapes and rain.",
+    "Characters walk, wait and endure.",
+    "History and conscience told at human pace."
+   ],
+   "pace": {
+    "shot_seconds": [
+     10,
+     30
+    ],
+    "cutting": "extremely slow; very long takes"
+   },
+   "camera": "static wide frames, long takes, patient following shots through landscape",
+   "light": "black-and-white, overcast light, rain, dusk and mist",
+   "performance": "quiet, enduring, natural",
+   "motifs": [
+    "rain",
+    "walking",
+    "landscape",
+    "waiting"
+   ],
+   "look": null
+  },
+  {
+   "id": "martel",
+   "name": "Lucrecia Martel",
+   "region": "Latin America (Argentina)",
+   "tagline": "Claustrophobic heat and unease",
+   "craft": [
+    "Heat, sweat and sound create a sense that something is wrong.",
+    "Off-screen sound and half-seen action.",
+    "Family and class tension in close quarters.",
+    "Awkward, off-centre framing that keeps you uneasy."
+   ],
+   "pace": {
+    "shot_seconds": [
+     3,
+     8
+    ],
+    "cutting": "uneasy and elliptical"
+   },
+   "camera": "tight off-centre close framings, cropped heads and bodies, slow handheld drift",
+   "light": "hot humid light, overexposed pools and bedrooms, dim interiors",
+   "performance": "uneasy, languid, ambiguous",
+   "motifs": [
+    "heat",
+    "pools",
+    "siesta",
+    "sound"
+   ],
+   "look": null
+  },
+  {
+   "id": "sciamma",
+   "name": "Céline Sciamma",
+   "region": "Europe (France)",
+   "tagline": "Quiet, painterly and intimate",
+   "craft": [
+    "Looks and gestures as the language of desire.",
+    "Painterly, carefully composed frames with restrained colour.",
+    "Silence and music used sparingly.",
+    "Women's inner lives in sharp focus."
+   ],
+   "pace": {
+    "shot_seconds": [
+     4,
+     10
+    ],
+    "cutting": "quiet and exact, scenes allowed to breathe"
+   },
+   "camera": "composed close-ups, still tableaux, slow push-ins",
+   "light": "soft candlelight and daylight, painterly colour, gentle contrast",
+   "performance": "restrained and intimate",
+   "motifs": [
+    "looks",
+    "hands",
+    "the sea",
+    "dresses"
+   ],
+   "look": null
+  }
+ ]
+}

@@ -49,7 +49,8 @@ export async function installMock() {
         ...(i === "song" ? { effective_gain: e.layers[i].gain ?? (anyTake ? 0.4 : 1), auto: e.layers[i].gain === null } : {}) })) };
   };
   const soundTouched: Record<string, true> = {};
-  const mockShotLooks: Record<string, string> = {};
+  let mockStyle: string | null = null;
+const mockShotLooks: Record<string, string> = {};
   const soundCall = (a: { action?: string; data?: Record<string, unknown> }) => {
     const d = (a.data ?? {}) as { shot?: string; layer?: string; on?: boolean; gain?: number | null };
     if (a.action === "overview") return soundTouched;
@@ -267,6 +268,15 @@ export async function installMock() {
         if (a.action === "set_shot") { const d = a.data as { shot: string; style: string | null }; if (d.style) mockShotLooks[d.shot] = d.style; else delete mockShotLooks[d.shot]; }
         return { style: { id: "auto", name: "Auto", prompt: "" }, styles: [{ id: "auto", name: "Auto", group: "", description: "" }, { id: "claymation", name: "Claymation", group: "", description: "" }, { id: "anime", name: "Anime", group: "", description: "" }],
           bible: {}, scenes: [], shots: { ...mockShotLooks }, precedence: [], line: "", impact: { style: "auto", keyframes: 0, takes: 0, shots: [] } };
+      }
+      case "director_style": {
+        if (a.action === "set") { const d = a.data as { id?: string }; mockStyle = d.id ?? "custom"; }
+        if (a.action === "clear") mockStyle = null;
+        return fetch(new URL("../analysis/pulseframe_analysis/director_styles.json", import.meta.url).href).then((r) => r.json()).then((j) => {
+          const cur = j.styles.find((s: { id: string }) => s.id === mockStyle);
+          return { style: cur ? { ...cur, shot_seconds: cur.pace.shot_seconds, cutting: cur.pace.cutting } : null, treatment: "", look_note: "",
+            styles: j.styles.map((s: { id: string; name: string; tagline: string; region?: string; look: string | null }) => ({ id: s.id, name: s.name, tagline: s.tagline, region: s.region, look: s.look })) };
+        });
       }
       case "lookcheck": return { look: { id: "claymation", name: "Claymation", family: "stylised" }, strength: "standard", counts: { match: 0, other: 0, unrecorded: 0, yours: 2 },
         items: [{ id: "c_sege", name: "Sege", kind: "character", picture: "assets/refs/character_sege.png", state: "yours" }], flagged_shots: ["S01-04"], redraw: ["c_sege"], lead: "c_sege",

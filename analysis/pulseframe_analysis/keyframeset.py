@@ -246,6 +246,28 @@ def remake_run(d: str, shots=None) -> dict:
     return queue_swaps(d, items, "hands")
 
 
+def _style(action: str, d: str, x: dict) -> dict:
+    """The look check (stylescore.py): style_status (free), style_check_run (vision calls, a few cents), style_anchors (free: set the reference frames)."""
+    from . import stylescore
+    if action == "style_status":
+        from .routing import batch_usd
+        items = stylescore.remake_items(d)
+        usd = sum(batch_usd(d, [i["shot"]], i["provider"], i["model"], "image") for i in items)
+        return {**stylescore.status(d), **stylescore.count(d), "remake_shots": [i["shot"] for i in items], "remake_usd": round(usd, 2)}
+    if action == "style_check_run":
+        return stylescore.run(d, x.get("shots"))
+    return stylescore.set_anchors(d, x)
+
+
+def style_remake_run(d: str, shots=None) -> dict:
+    """Draw new keyframes for the shots that drifted from the film's look (stylescore.py), each on the model that made it and shown the frames that wear the look best."""
+    from . import stylescore
+    items = stylescore.remake_items(d, shots)
+    if not items:
+        raise SystemExit("No keyframe that drifted from the look can be made again (score them first, or they are locked or your own pictures).")
+    return queue_swaps(d, items, "style")
+
+
 def _target(d: str, provider, model):
     """The picture model to bring everything to: the one given, else the pinned one, else the one that made most of the keyframes."""
     from .routing import models
@@ -389,7 +411,7 @@ def apply_swaps(d: str, shots=None) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-keyframeset")
-    ap.add_argument("action", choices=["check_plan", "check_run", "remake_plan", "remake_run", "remodel_plan", "remodel_run", "swap_status", "swap_apply"])
+    ap.add_argument("action", choices=["check_plan", "check_run", "remake_plan", "remake_run", "remodel_plan", "remodel_run", "swap_status", "swap_apply", "style_remake_run", "style_status", "style_check_run", "style_anchors"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -397,7 +419,7 @@ def main(argv: list[str]) -> int:
     d = a.project
     try:
         res = (check_plan(d, x.get("shots"), bool(x.get("again"))) if a.action == "check_plan" else check_run(d, x.get("shots"), bool(x.get("again"))) if a.action == "check_run" else
-               remake_plan(d) if a.action == "remake_plan" else remake_run(d, x.get("shots")) if a.action == "remake_run" else
+               remake_plan(d) if a.action == "remake_plan" else remake_run(d, x.get("shots")) if a.action == "remake_run" else style_remake_run(d, x.get("shots")) if a.action == "style_remake_run" else _style(a.action, d, x) if a.action.startswith("style_") else
                remodel_plan(d, x.get("provider"), x.get("model")) if a.action == "remodel_plan" else
                remodel_run(d, x.get("provider"), x.get("model"), x.get("shots"), x.get("pin", True) is not False) if a.action == "remodel_run" else
                swap_status(d) if a.action == "swap_status" else apply_swaps(d, x.get("shots")))

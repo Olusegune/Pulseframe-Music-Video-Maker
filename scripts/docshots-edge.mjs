@@ -70,6 +70,7 @@ const SCENES = {
   colourstudio: ["colour-studio.png", "scene=colourstudio"],
   editcuts: ["edit-cuts.png", "scene=editcuts"],
   motion: ["motion-presets.png", "scene=motion"],
+  directorstyle: ["director-style.png", "scene=directorstyle"],
   makefilm: ["make-my-film.png", "scene=makefilm"],
   makefilmrun: ["make-my-film-running.png", "scene=makefilmrun"],
   makefilmstopped: ["make-my-film-stopped.png", "scene=makefilmstopped"],

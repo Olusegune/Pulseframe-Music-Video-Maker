@@ -95,11 +95,13 @@ def run(d: str, instruction: str, selected: str | None, playhead: float | None) 
     brief = {"note": instruction, "selected_shot": selected, "playhead_seconds": playhead, "sections": sections,
              "characters": [{k: c.get(k) for k in ("name", "acting_notes")} for c in plan.get("characters", [])],
              "shots": index}
+    from .directorstyle import text_for
+    style_extra = ("\n\n" + text_for(d)) if text_for(d) else ""
     client = _client()
     model = resolve_model(client, DEFAULT_MODEL)
     print(json.dumps({"event": "progress", "stage": "reading your note"}), flush=True)
     first = client.responses.create(
-        model=model, input=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": json.dumps(brief, ensure_ascii=False)}],
+        model=model, input=[{"role": "system", "content": SYSTEM + style_extra}, {"role": "user", "content": json.dumps(brief, ensure_ascii=False)}],
         text={"format": {"type": "json_schema", "name": "scope", "strict": True, "schema": {
             "type": "object", "additionalProperties": False, "required": ["shot_ids"],
             "properties": {"shot_ids": {"type": "array", "items": {"type": "string"}}}}}},
@@ -110,7 +112,7 @@ def run(d: str, instruction: str, selected: str | None, playhead: float | None) 
     print(json.dumps({"event": "progress", "stage": f"re-directing {len(scope)} shot{'s' if len(scope) != 1 else ''}"}), flush=True)
     detail = {**brief, "shots": [{k: shots[i].get(k) for k in ["id", "start", "end", "beats", "performers", *EDITABLE]} for i in scope]}
     resp = client.responses.create(
-        model=model, input=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": json.dumps(detail, ensure_ascii=False)}],
+        model=model, input=[{"role": "system", "content": SYSTEM + style_extra}, {"role": "user", "content": json.dumps(detail, ensure_ascii=False)}],
         text={"format": {"type": "json_schema", "name": "direction_change", "schema": SCHEMA, "strict": True}},
     )
     out = json.loads(resp.output_text)

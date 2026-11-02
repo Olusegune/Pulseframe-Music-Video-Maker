@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PULSEFRAME",
-  "version": "1.59.1",
+  "version": "1.60.0",
   "identifier": "com.pulseframe.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -107,6 +107,7 @@
       "../analysis/pulseframe_analysis/*.py": "engine/pulseframe_analysis/",
       "../analysis/pulseframe_analysis/styles.json": "engine/pulseframe_analysis/styles.json",
       "../analysis/pulseframe_analysis/presets_builtin.json": "engine/pulseframe_analysis/presets_builtin.json",
+      "../analysis/pulseframe_analysis/director_styles.json": "engine/pulseframe_analysis/director_styles.json",
       "../analysis/requirements-engine.txt": "engine/requirements-engine.txt"
     },
     "windows": {
