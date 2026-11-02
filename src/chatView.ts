@@ -1,0 +1,21 @@
+import type { ChatStep, ChatTurn } from "./api";
+
+/** Pure: a tool name as words ("set_director_style" -> "set director style"). */
+export const toolWords = (tool: string): string => tool.replace(/_/g, " ");
+
+/** Pure: one step the assistant took, as a short line for the filmmaker. */
+export function stepLine(s: ChatStep): string {
+  const w = toolWords(s.tool);
+  if (s.status === "proposed") {
+    const usd = s.cost?.usd;
+    return s.tool === "render_shots" ? `Asked to render (${typeof usd === "number" ? `about $${usd.toFixed(2)}` : "price shown when you review"}); nothing is rendered or spent until you say so` : `Proposed: ${w}. Waiting for you`;
+  }
+  if (s.status === "refused") return `Could not ${w}${s.detail ? `: ${s.detail}` : ""}`;
+  return `Did: ${w}`;
+}
+
+/** Pure: how many of the steps are waiting for the filmmaker. */
+export const waiting = (steps: ChatStep[]): number => steps.filter((s) => s.status === "proposed").length;
+
+/** Pure: the turns to send back as history: plain text only, the last few, none empty. */
+export const historyFor = (turns: ChatTurn[], keep = 10): ChatTurn[] => turns.filter((t) => t.content.trim()).slice(-keep);

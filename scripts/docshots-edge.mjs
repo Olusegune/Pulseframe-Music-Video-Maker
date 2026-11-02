@@ -71,6 +71,7 @@ const SCENES = {
   editcuts: ["edit-cuts.png", "scene=editcuts"],
   motion: ["motion-presets.png", "scene=motion"],
   directorstyle: ["director-style.png", "scene=directorstyle"],
+  directorchat: ["ask-the-director.png", "scene=directorchat&click=Direct%20it%20like%20Ryan%20Coogler"],
   makefilm: ["make-my-film.png", "scene=makefilm"],
   makefilmrun: ["make-my-film-running.png", "scene=makefilmrun"],
   makefilmstopped: ["make-my-film-stopped.png", "scene=makefilmstopped"],

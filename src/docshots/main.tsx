@@ -35,6 +35,7 @@ import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
 import { DirectorStyleSheet } from "../DirectorStyle";
+import { DirectorChat } from "../DirectorChat";
 import { HandFix } from "../HandFix";
 import { RoutingSheet } from "../Routing";
 import { SelectReview } from "../SelectReview";
@@ -271,6 +272,9 @@ mockIPC((cmd, a) => {
     case "colour_match": return colourState;
     case "lighting": return lightingPlan;
     case "cleanup": return cleanupScan;
+    case "director_chat":
+      return { reply: "I've proposed directing it in Ryan Coogler's manner: warm, close and community-minded. Apply it when you are ready; your look won't change.", mode: "propose", proposals: ["p1"],
+        steps: [{ tool: "list_director_styles", status: "done" }, { tool: "set_director_style", args: { id: "coogler" }, status: "proposed", proposal: "p1" }] };
     case "director_style": {
       const row = (id: string, name: string, region: string, tagline: string) => ({ id, name, region, tagline, look: null });
       const styles = [row("spielberg", "Steven Spielberg", "United States", "Wonder, awe and the human face"), row("coogler", "Ryan Coogler", "United States", "Warm, intimate, rooted in community and legacy"),
@@ -489,6 +493,7 @@ const scenes: Record<string, () => ReactNode> = {
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   directorstyle: () => <DirectorStyleSheet dir={DIR} onClose={noop} />,
+  directorchat: () => <DirectorChat dir={DIR} onClose={noop} onSuggestions={noop} />,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,
   planbudget: () => <RoutingSheet dir={DIR} onClose={noop} />,
   lookcheck: () => card(<LookCheck dir={DIR} shots={ids} signature="S01-01=s1.png|S01-02=s2.png" onReroll={noop} />, 640),

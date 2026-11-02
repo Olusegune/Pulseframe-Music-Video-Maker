@@ -1,8 +1,9 @@
 {
-  "version": "1.60.0",
+  "version": "1.61.0",
   "date": "2 Nov 2026",
   "notes": [
-    "Release candidate 1: check whether every shot wears the film's art style (Keyframe tools), and redraw the ones that drift",
-    "Director style: direct in the manner of 63 filmmakers from around the world, or describe your own"
+    "Release candidate 1: Ask the director, a chat that suggests and makes changes with the film's own tools (renders are only ever a priced suggestion)",
+    "Director style: direct in the manner of 63 filmmakers from around the world, or describe your own",
+    "Check whether every shot wears the film's art style, and redraw the ones that drift"
   ]
 }
