@@ -119,7 +119,7 @@ fn spend_needed(command: &str, action: &str, data: &Value) -> bool {
     match command {
         "retry_cheaper" => action == "retry",
         "hand_fix" => action == "queue",
-        "keyframe_set" => matches!(action, "remake_run" | "remodel_run"),
+        "keyframe_set" => matches!(action, "remake_run" | "remodel_run" | "style_remake_run"),
         "supervisor" => matches!(action, "decide" | "decide_many") && matches!(data["action"].as_str(), Some("fix") | Some("regenerate")),
         "compose" => action == "queue_motion",
         "overnight" => action == "start",
@@ -1575,7 +1575,7 @@ async fn hand_fix(app: AppHandle, dir: String, action: String, data: Value, spen
 /// render (key check, mode, budget) and start the renderer; nothing replaces an approved keyframe until swap_apply, which is one undoable step.
 #[tauri::command]
 async fn keyframe_set(app: AppHandle, dir: String, action: String, data: Value, spend_token: Option<String>) -> Result<Value, String> {
-    const ACTIONS: [&str; 8] = ["check_plan", "check_run", "remake_plan", "remake_run", "remodel_plan", "remodel_run", "swap_status", "swap_apply"];
+    const ACTIONS: [&str; 12] = ["check_plan", "check_run", "remake_plan", "remake_run", "remodel_plan", "remodel_run", "swap_status", "swap_apply", "style_remake_run", "style_status", "style_check_run", "style_anchors"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -1584,7 +1584,7 @@ async fn keyframe_set(app: AppHandle, dir: String, action: String, data: Value, 
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.keyframeset".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "keyframe_set", &args, &provider_env())).await.map_err(err)??;
-    if action == "remake_run" || action == "remodel_run" {
+    if action == "remake_run" || action == "remodel_run" || action == "style_remake_run" {
         ensure_renderer(app, d);
     }
     Ok(res)
@@ -3084,7 +3084,7 @@ mod tests {
     #[test]
     fn only_the_actions_that_can_queue_a_render_need_a_spend_token() {
         let none = json!({});
-        for (c, a) in [("retry_cheaper", "retry"), ("hand_fix", "queue"), ("keyframe_set", "remake_run"), ("keyframe_set", "remodel_run"), ("compose", "queue_motion"),
+        for (c, a) in [("retry_cheaper", "retry"), ("hand_fix", "queue"), ("keyframe_set", "remake_run"), ("keyframe_set", "remodel_run"), ("keyframe_set", "style_remake_run"), ("compose", "queue_motion"),
                        ("overnight", "start"), ("budget", "reroute")] {
             assert!(spend_needed(c, a, &none), "{c} {a}");
         }
