@@ -105,19 +105,7 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
 
         <div className="cst-main">
           <div className="cst-sliders">
-            {SLIDER_GROUPS.map((g) => (
-              <Fold key={g.id} id={`cst-${g.id}`} title={g.title} hint={g.keys.some((k) => draft[k.key] !== undefined) ? "changed" : ""} defaultOpen={g.open}>
-                {g.keys.map((k) => {
-                  const [lo, hi, dflt] = st.ranges[k.key] ?? [-1, 1, 0];
-                  const v = typeof draft[k.key] === "number" ? (draft[k.key] as number) : dflt;
-                  return (
-                    <label key={k.key} className="cst-row"><span>{k.label}</span>
-                      <input type="range" min={lo} max={hi} step={k.step} value={v} disabled={!scopeReady} aria-label={k.label} onChange={(e) => setDraft(withValue(draft, k.key, Number(e.target.value), dflt))} />
-                      <output>{v === dflt ? "0" : v.toFixed(k.step < 0.1 ? 2 : 1)}</output>
-                    </label>);
-                })}
-              </Fold>))}
-            <Fold id="cst-lut" title="LUT" hint={lut ? st.luts.find((l) => l.id === lut.id)?.name ?? "" : "none"} defaultOpen={!!lut}>
+            <Fold id="cst-lut" title="LUT" hint={lut ? st.luts.find((l) => l.id === lut.id)?.name ?? "" : "none"} defaultOpen>
               <label className="field"><span>Look-up table</span>
                 <select className="text-input" value={lut?.id ?? ""} disabled={!scopeReady} onChange={(e) => setDraft(e.target.value ? { ...draft, lut: { id: e.target.value, intensity: lut?.intensity ?? 1 } } : (({ lut: _l, ...rest }) => rest)(draft))}>
                   <option value="">None</option>
@@ -135,6 +123,18 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
                   <button className="link" onClick={() => call("lut_favorite", { id: l.id, on: !l.favorite })}>{l.favorite ? "Unfavourite" : "Favourite"}</button>
                   <button className="link" onClick={() => call("lut_remove", { id: l.id }, "LUT removed.")}>Remove</button></li>))}</ul>}
             </Fold>
+            {SLIDER_GROUPS.map((g) => (
+              <Fold key={g.id} id={`cst-${g.id}`} title={g.title} hint={g.keys.some((k) => draft[k.key] !== undefined) ? "changed" : ""} defaultOpen={g.open}>
+                {g.keys.map((k) => {
+                  const [lo, hi, dflt] = st.ranges[k.key] ?? [-1, 1, 0];
+                  const v = typeof draft[k.key] === "number" ? (draft[k.key] as number) : dflt;
+                  return (
+                    <label key={k.key} className="cst-row"><span>{k.label}</span>
+                      <input type="range" min={lo} max={hi} step={k.step} value={v} disabled={!scopeReady} aria-label={k.label} onChange={(e) => setDraft(withValue(draft, k.key, Number(e.target.value), dflt))} />
+                      <output>{v === dflt ? "0" : v.toFixed(k.step < 0.1 ? 2 : 1)}</output>
+                    </label>);
+                })}
+              </Fold>))}
           </div>
 
           <div className="cst-view">

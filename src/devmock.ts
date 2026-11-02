@@ -269,6 +269,15 @@ const mockShotLooks: Record<string, string> = {};
         return { style: { id: "auto", name: "Auto", prompt: "" }, styles: [{ id: "auto", name: "Auto", group: "", description: "" }, { id: "claymation", name: "Claymation", group: "", description: "" }, { id: "anime", name: "Anime", group: "", description: "" }],
           bible: {}, scenes: [], shots: { ...mockShotLooks }, precedence: [], line: "", impact: { style: "auto", keyframes: 0, takes: 0, shots: [] } };
       }
+      case "grading": {
+        if (a.action === "preview") return { before: "mock", after: "mock" };
+        return { revision: 1, grades: { film: {}, scenes: {}, shots: {} },
+          luts: [{ id: "0123456789abcdef", name: "Soft film print", kind: "creative", space_in: "rec709", space_out: "rec709", dims: 3, size: 17, favorite: true }],
+          presets: [], ranges: { exposure: [-3, 3, 0], brightness: [-1, 1, 0], contrast: [-1, 1, 0], highlights: [-1, 1, 0], shadows: [-1, 1, 0], whites: [-1, 1, 0], blacks: [-1, 1, 0], saturation: [-1, 1, 0], vibrance: [-1, 1, 0], hue: [-180, 180, 0],
+            temperature: [-1, 1, 0], tint: [-1, 1, 0], gamma: [-1, 1, 0], lift: [-1, 1, 0], gain: [-1, 1, 0] },
+          swing: {}, history: [], can_undo: false, can_redo: false, spaces: ["rec709", "srgb", "log", "hdr_pq", "hdr_hlg", "dci_p3", "other"], picture_space: "rec709",
+          shots: [{ id: "S01-01", scene: 1, heading: "THE CITY" }, { id: "S01-02", scene: 1, heading: "THE CITY" }] };
+      }
       case "director_chat": {
         const m = String((a.data as { message?: string }).message ?? "");
         if (/coogler/i.test(m)) return { reply: "I've proposed directing it in Ryan Coogler's manner: warm, close and community-minded. Apply it when you are ready; your look won't change.", mode: "propose", proposals: ["p1"],
