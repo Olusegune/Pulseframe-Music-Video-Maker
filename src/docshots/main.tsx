@@ -34,6 +34,7 @@ import { AdvisorSheet } from "../Advisor";
 import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
+import { DirectorStyleSheet } from "../DirectorStyle";
 import { HandFix } from "../HandFix";
 import { RoutingSheet } from "../Routing";
 import { SelectReview } from "../SelectReview";
@@ -270,7 +271,18 @@ mockIPC((cmd, a) => {
     case "colour_match": return colourState;
     case "lighting": return lightingPlan;
     case "cleanup": return cleanupScan;
+    case "director_style": {
+      const row = (id: string, name: string, region: string, tagline: string) => ({ id, name, region, tagline, look: null });
+      const styles = [row("spielberg", "Steven Spielberg", "United States", "Wonder, awe and the human face"), row("coogler", "Ryan Coogler", "United States", "Warm, intimate, rooted in community and legacy"),
+        row("matsoukas", "Melina Matsoukas", "United States", "Rich colour, fashion-led and intimate"), row("bong", "Bong Joon-ho", "South Korea", "Genre-blending social drama, precise and surprising"),
+        row("park-chan-wook", "Park Chan-wook", "South Korea", "Baroque, immaculate, darkly romantic"), row("kemi-adetiba", "Kemi Adetiba", "Nigeria", "Glossy, bold, ambitious Lagos"),
+        row("kunle-afolayan", "Kunle Afolayan", "Nigeria", "Period craft, suspense and Yoruba heritage"), row("sembene", "Ousmane Sembène", "Africa (Senegal)", "Social realism and the griot's voice"),
+        row("wanuri-kahiu", "Wanuri Kahiu", "Africa (Kenya)", "Joyful, neon-bright Afrofuturist romance"), row("wong-kar-wai", "Wong Kar-wai", "China / Hong Kong", "Neon longing and smeared, romantic time")];
+      const cur = { id: "kemi-adetiba", name: "Kemi Adetiba", tagline: "Glossy, bold, ambitious Lagos", craft: [], shot_seconds: [2, 5], cutting: "polished and rhythmic, cut to the music", camera: "", light: "", performance: "", motifs: [], look: null };
+      return { style: cur, treatment: "", styles };
+    }
     case "keyframe_set":
+      if (x.action === "style_status") return { scored: 28, keyframes: 28, drifting: ["S08-01", "S03-02", "S04-03", "S05-04", "S07-06"], threshold: 7, scores: {}, remake_shots: ["S08-01", "S03-02", "S04-03", "S05-04", "S07-06"], remake_usd: 0.3 };
       if (x.action === "check_plan") return { flagged: [{ shot: "S01-02", image: "s2.png", state: "fail", locked: false, detail: "The held hands are fused into one mass; the fingers can't be told apart." }, { shot: "S02-02", image: "s3.png", state: "look", locked: false, detail: "The left hand is soft." }], shots: ["S01-01", "S01-04", "S02-02"], already: ["S01-02"], skipped: [], usd_est: 0.06, can_check: true, unavailable: "" };
       if (x.action === "remake_plan") return { shots: ["S01-02"], skipped: [], usd_est: 0.1 };
       if (x.action === "remodel_plan") return { target: { provider: "kie", model: "google/nano-banana-edit", label: "Nano Banana", price_usd: 0.03 }, shots: ["S01-02", "S01-05", "S02-01"], from: [], skipped: [{ shot: "S01-04", reason: "your own picture" }], used: [{ provider: "kie", model: "google/nano-banana-edit", count: 9 }, { provider: "kie", model: "gpt/gpt-image-2-5-flare-image-to-image", count: 3 }], usd_est: 0.75 };
@@ -476,6 +488,7 @@ const scenes: Record<string, () => ReactNode> = {
   frameduo: () => <div className="sheet glass" style={{ width: 760 }}><FramesDuo dir={DIR} shot="S01-01" /></div>,
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
+  directorstyle: () => <DirectorStyleSheet dir={DIR} onClose={noop} />,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,
   planbudget: () => <RoutingSheet dir={DIR} onClose={noop} />,
   lookcheck: () => card(<LookCheck dir={DIR} shots={ids} signature="S01-01=s1.png|S01-02=s2.png" onReroll={noop} />, 640),

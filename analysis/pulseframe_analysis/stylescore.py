@@ -20,6 +20,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import sys
 
 THRESHOLD = 7.0          # below this a keyframe is said to drift
@@ -131,6 +132,13 @@ def look_words(d: str) -> str:
     return f"{look.get('prompt', '')} Never: {look.get('avoid', '')}".strip()
 
 
+def _plain(x) -> str:
+    """The vision model's words become a prompt note later, so they are kept short and plain: no links, markup or control characters."""
+    s = re.sub(r"[\x00-\x1f\x7f]+", " ", str(x or ""))
+    s = re.sub(r"(?i)\b(?:https?|ftp|file|javascript)\s*:\S*|www\.\S+", " ", s)
+    return re.sub(r"\s+", " ", re.sub(r"[<>`{}\[\]]", " ", s)).strip()[:300]
+
+
 def score_one(d: str, rel: str, anchors: list[str], words: str, client, model: str) -> dict:
     content = [{"type": "input_text", "text": f"The style: {words}"}]
     for a in anchors:
@@ -144,7 +152,7 @@ def score_one(d: str, rel: str, anchors: list[str], words: str, client, model: s
     r = client.responses.create(model=model, input=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}],
                                 text={"format": {"type": "json_schema", "name": "stylescore", "schema": SCHEMA, "strict": True}})
     out = json.loads(r.output_text)
-    return {"score": _num(out.get("score")), "drift": str(out.get("drift") or "")[:300], "fix": str(out.get("fix") or "")[:300]}
+    return {"score": _num(out.get("score")), "drift": _plain(out.get("drift")), "fix": _plain(out.get("fix"))}
 
 
 def status(d: str) -> dict:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.60.0 (2026-11-02) - release candidate 1
+
+- **Art-style check:** Keyframe tools now scores every keyframe 0 to 10 for how fully it wears the film's look, picks the three best as anchors, shows the shots that drift, and can redraw them (priced and asked first, like any picture). Anchors also reach reference-picture redraws.
+- **Director style:** 63 filmmaker treatments from across the world (craft traits only, never a name), grouped by region, or describe your own and review it first. The Director and Director Command apply the chosen style's traits; your look is never changed.
+- **Safety:** words from a model that end up in a prompt (a described style, the vision check's note) are stripped of links, markup and control characters; a suggested look must be one of the app's own.
+- **Guide:** sections 37 and 38, with what the art-style check found on Exit Plan and the model comparison that fixed it.
+
 ## 1.59.1 (2026-11-02)
 
 - **Guide:** a second worked example, *Exit Plan* remade in 2.5D with fixed lip sync for about 12 dollars, and the first real run of Make my film (28 videos, 9.06 dollars of a 13 dollar limit, exported on its own).

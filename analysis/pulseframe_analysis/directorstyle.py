@@ -62,7 +62,10 @@ def builtin() -> list[dict]:
 
 
 def _clean(x, n: int = MAX_TEXT) -> str:
-    s = re.sub(r"[\x00-\x1f\x7f]+", " ", str(x or "")).strip()
+    """Bounded plain text: control characters, links, markup and backticks removed (model output ends up in a prompt, so it is treated as untrusted)."""
+    s = re.sub(r"[\x00-\x1f\x7f]+", " ", str(x or ""))
+    s = re.sub(r"(?i)\b(?:https?|ftp|file|javascript)\s*:\S*|www\.\S+", " ", s)
+    s = re.sub(r"[<>`{}\[\]]", " ", s).strip()
     return re.sub(r"\s+", " ", s)[:n]
 
 
@@ -72,6 +75,16 @@ def _num(x, default: float) -> float:
     except (TypeError, ValueError):
         return default
     return default if v != v or v in (float("inf"), float("-inf")) else v
+
+
+def _look(x) -> str | None:
+    """A suggested look must be one of the app's own looks; anything else is dropped."""
+    if not isinstance(x, str):
+        return None
+    styles = _read(os.path.join(HERE, "styles.json"), {}) or {}
+    rows = styles.get("styles", styles) if isinstance(styles, dict) else styles
+    ids = {s.get("id") for s in rows if isinstance(s, dict)}
+    return x if x in ids else None
 
 
 def sanitize(raw: dict, strip_name: str = "") -> dict:
@@ -101,7 +114,7 @@ def sanitize(raw: dict, strip_name: str = "") -> dict:
     out = {"id": _clean(raw.get("id"), 40) or "custom", "name": name, "tagline": fit(raw.get("tagline")),
            "craft": lst(raw.get("craft")), "shot_seconds": [round(lo, 1), round(hi, 1)],
            "cutting": fit(raw.get("cutting") or pace.get("cutting")), "motifs": lst(raw.get("motifs")),
-           "look": raw.get("look") if isinstance(raw.get("look"), str) else None}
+           "look": _look(raw.get("look"))}
     for f in ("camera", "light", "performance"):
         out[f] = fit(raw.get(f))
     out["tagline"] = out["tagline"] or ""

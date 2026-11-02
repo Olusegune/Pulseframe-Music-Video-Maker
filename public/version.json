@@ -1,8 +1,8 @@
 {
-  "version": "1.59.1",
+  "version": "1.60.0",
   "date": "2 Nov 2026",
   "notes": [
-    "Make my film proved on a real 28-shot film within its spending limit",
-    "A second worked example in the guide: Exit Plan in 2.5D with fixed lip sync"
+    "Release candidate 1: check whether every shot wears the film's art style (Keyframe tools), and redraw the ones that drift",
+    "Director style: direct in the manner of 63 filmmakers from around the world, or describe your own"
   ]
 }

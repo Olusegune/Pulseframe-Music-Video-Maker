@@ -1453,3 +1453,30 @@ The second real run took an existing project, **Exit Plan** (a 3:17 song with 28
 **8. Export.** 2560 x 1080, 24 frames a second, 3:16.72, all 28 shots, loudness -14.3 LUFS. Every check passed: the length against the song (within one frame), every shot's frames, no unplanned black, no frozen picture, the sound starting with the song. The one warning is the usual one: 24 seconds of footage were left out because the clips are a little longer than their shots.
 
 **What it cost.** Keyframes 578 credits (2.89 dollars), videos 1,812 (9.06), the lip-sync pass 40 (0.20), and a few cents of AI-brain review: 2,430 credits, about 12.15 dollars of the 20 allowed. The honest lesson: the estimate for pictures is a floor, because the automatic review can make a second version; the limit in Make my film is what keeps the total safe.
+
+## 37. Is every shot in the film's look? The art-style check
+
+A look is words, and picture models follow the reference pictures before the words. A film whose character sheets and locations are live-action can drift to photographs on close-ups even when the look says *storybook*, and the drift is uneven: some shots keep the look and others lose it. **Keyframe tools -> Check the art style** measures it, so the problem is found before any video is paid for.
+
+![Keyframe tools: Check the art style, then Check the hands](img/keyframetools.png)
+
+- **Check the look** gives each approved keyframe a score from 0 to 10 for how fully it wears the look (a few cents of the AI brain's vision, shown first). The three best frames become the **anchors**: later redraws are shown them as a picture of the look done right.
+- **Redraw the ones that drift** (shown with its price, and asked first like any picture) draws new keyframes for the shots below 7, on the model that made them, with a correction and the anchors. The old keyframes stay beside the new ones until you use them.
+- The scores are strict on purpose: they compare against the look's own wording, so a film can be even and still score low. Use the *spread* and the shots at the bottom.
+
+**What it found on Exit Plan.** All 28 keyframes scored below 7 (average 2.6), because all 30 reference pictures were the original live-action ones. Redrawing the references on the same model (Seedream 5.0 Pro, from the reference) barely moved them (average 3.1), and neither did adding the best pictures as anchors. Trying the same reference on five other Kie.ai picture models did: GPT-image-2.5 scored 6.5 and kept Sege recognisable; FLUX.2 Pro scored 7.0 but changed his face; the others scored 5.0 to 5.5. The references were redrawn on GPT-image-2.5 (average 5.5, about 60 cents), then the 28 keyframes on the same model (about 2 dollars): **average 6.9, with one look across the whole film**, shown below. The lesson: **if the look will not apply, change the picture model before you spend on video**, and check with a single reference first (about 5 cents a try).
+
+![The 28 Exit Plan keyframes after the redraw: one 2.5D look, the same faces, the club sign spelled correctly](img/example2-keyframes-2.jpg)
+
+Five shots (S03-02, S04-03, S05-04, S07-06 and S08-01) still scored 4 to 5; they are the next ones to redraw.
+
+## 38. Direct in the manner of a filmmaker: Director style
+
+**More -> Director style** (or Ctrl+Shift+P) lets the film be directed in the manner of a filmmaker: **63 styles** from the United States, Canada, Nigeria, the rest of Africa, South Korea, Japan, China and Hong Kong, India, Thailand, the Philippines, Latin America and Europe, grouped by region (Spielberg, Coogler, Nolan, Bong Joon-ho, Park Chan-wook, Kemi Adetiba, Kunle Afolayan, Ousmane Sembène, Wanuri Kahiu, Wong Kar-wai, Matsoukas, Cuarón and many more).
+
+![Director style: styles grouped by region, one chosen](img/director-style.png)
+
+- A style is a handful of **craft traits**: how long shots run and how they are cut, how the camera moves and frames, the light and colour, how people act, and recurring motifs. Only the traits reach the Director and Director Command, **never a name**, and nothing quotes or copies a film.
+- Choosing is free and changes nothing you made: your look is never changed (a style may say which look it suits), and the story, order, who appears and timing never change. **Stop using it** takes it away.
+- **Or describe one**: type a filmmaker or a manner (*slow, warm, handheld*). Your AI brain (a few cents, or free on a local model) drafts the traits, links and markup are stripped, and **nothing is saved until you read them and press Use this style**.
+- The descriptions are general summaries of each filmmaker's manner. If one looks wrong for someone you know well, edit it by describing your own.

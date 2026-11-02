@@ -154,3 +154,17 @@ def test_the_spend_plan_prices_exactly_the_shots_the_remake_would_queue(proj, mo
     _current(monkeypatch, [{"shot": "S01-02", "job": "b", "provider": "kie", "model": "m"}])
     p = spendplan.plan(proj, "keyframe_set", "style_remake_run", {})
     assert p["shots"] == ["S01-02"] and p["kind"] == "image" and p["provider"] == "kie" and not p["free"]
+
+
+def test_the_vision_models_words_are_kept_plain(proj):
+    class Resp:
+        output_text = json.dumps({"score": 4, "drift": "see https://x.test <img src=x>", "fix": "paint `it` www.evil.test"})
+
+    class C:
+        class responses:
+            @staticmethod
+            def create(**k):
+                return Resp
+    out = SS.score_one(proj, "keyframes/S01-01.png", [], "words", C, "m")
+    assert "http" not in out["drift"] and "<" not in out["drift"] and "`" not in out["fix"] and "www" not in out["fix"] and out["score"] == 4
+

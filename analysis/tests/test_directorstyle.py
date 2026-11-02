@@ -119,3 +119,12 @@ def test_the_director_and_command_prompts_carry_the_treatment(proj, monkeypatch)
 def test_a_damaged_project_file_gives_no_style_not_an_error(tmp_path):
     open(tmp_path / "project.json", "w").write("{nope")
     assert DS.text_for(str(tmp_path)) == "" and DS.current(str(tmp_path)) is None
+
+
+def test_model_text_is_stripped_of_links_markup_and_control_characters():
+    raw = {"name": "X", "tagline": "see https://evil.example/a?b=1 and <b>bold</b> `cmd` {x} [y] javascript:alert(1)", "craft": ["ok\x00fine www.evil.test/x"], "look": "not-a-look"}
+    s = DS.sanitize(raw)
+    for bad in ("http", "evil", "<", ">", "`", "{", "[", "javascript", "www"):
+        assert bad not in (s["tagline"] + " ".join(s["craft"])).lower(), bad
+    assert s["look"] is None and DS.sanitize({"look": "anime"})["look"] == "anime"
+
