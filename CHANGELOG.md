@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.61.1 (2026-11-02)
+
+- **Fix, Ask the director:** a model that answered with two JSON objects, or added words after one, made the chat stop with `JSONDecodeError: Extra data`. The shared AI-brain layer now takes the first complete JSON object (this helps every AI feature on a local or OpenRouter model), and the chat reads the first complete answer, accepts arguments sent as an object or followed by words, retries once, and otherwise says in plain words that the AI brain did not answer in the form the chat needs.
+- **Tests:** the double-answer, trailing-words, code-fence and thinking-trace cases for the shared layer and the chat, and a run on both the OpenAI brain and a local Ollama model (qwen3:8b).
+
 ## 1.61.0 (2026-11-02) - release candidate 1
 
 - **Ask the director:** a chat (More -> Ask the director) that looks at the open project and acts through the agent layer's typed tools: set a director style, give the Director a note, check before export, ask for a render. Changes are suggestions by default, a render is only ever a priced suggestion, and project text is data, never instructions.

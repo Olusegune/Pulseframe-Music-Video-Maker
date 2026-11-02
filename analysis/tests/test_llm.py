@@ -104,3 +104,14 @@ def test_offline_local_server_is_explained(monkeypatch, tmp_path):
     monkeypatch.setattr(L, "CONFIG", str(tmp_path / "llm.json"))
     L.save({"provider": "ollama", "base_url": "http://127.0.0.1:9", "model": "qwen2.5:14b"})
     assert "Ollama isn't answering" in openai_error(Exception("APIConnectionError: Connection error."))
+
+
+def test_json_text_takes_the_first_complete_object_when_a_model_answers_twice_or_adds_words():
+    from pulseframe_analysis import llm
+    a, b = '{"a": 1}', '{"b": 2}'
+    assert llm._json_text(a + b) == a
+    assert llm._json_text(a + "\nHope that helps! {not json}") == a
+    assert llm._json_text("```json\n" + a + "\n```") == a
+    assert llm._json_text('<think>{"x": 0}</think>' + a) == a
+    assert llm._json_text('{"nested": {"k": [1, {"z": 2}]}} trailing') == '{"nested": {"k": [1, {"z": 2}]}}'
+
