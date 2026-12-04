@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.64.0 (2026-12-04)
 
 - **Views, one at a time:** make front, three-quarter, side, back and face pictures of a character (fewer for outfits and props), each shown the main picture. You see the price before anything is sent, and each is added only when you choose it.
 - **View sheet:** put the chosen views side by side, free. Models are sent the separate views, not the sheet.
