@@ -949,3 +949,23 @@ body:has(.overlay) .tour { visibility: hidden; }
 .sp-state.st-no-voice, .sp-state.st-stale { color: var(--warning); }
 .sp-add { display: flex; gap: var(--sp-3); align-items: center; margin-top: var(--sp-2); }
 .sp-mutes { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: flex; gap: var(--sp-4); flex-wrap: wrap; font-size: 12.5px; }
+
+/* ASSET STUDIO: list, the chosen asset, where it is used */
+.asset-studio { width: min(1180px, calc(100vw - 48px)); }
+.as-draft { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-3) 0; }
+.as-draft .text-input { width: auto; flex: 1 1 160px; }
+.as-body { display: grid; grid-template-columns: 210px minmax(0, 1fr) 220px; gap: var(--sp-4); margin-top: var(--sp-4); }
+.as-body > * { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: var(--sp-3); min-width: 0; }
+.as-body h3 { margin: var(--sp-2) 0; font-size: 12px; }
+.as-item { display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left; background: none; border: 1px solid transparent; color: inherit; padding: var(--sp-1) var(--sp-2); }
+.as-item.on { border-color: var(--vol); }
+.as-none { display: inline-grid; place-items: center; flex: none; border: 1px dashed var(--hairline); border-radius: 8px; }
+.as-pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-3); }
+.as-pictures figure { margin: 0; display: grid; gap: var(--sp-2); justify-items: center; }
+.as-history { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.as-history li { display: flex; align-items: center; gap: var(--sp-3); }
+.as-side .num { overflow-wrap: anywhere; }
+@media (max-width: 900px) { .as-body { grid-template-columns: minmax(0, 1fr); } }
+.as-views { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.as-views li { display: grid; gap: var(--sp-1); justify-items: center; font-size: 12px; }
+.as-sheet { margin: var(--sp-3) 0; } .as-sheet img { max-width: 100%; border-radius: 8px; } .as-sheet .num { overflow-wrap: anywhere; }

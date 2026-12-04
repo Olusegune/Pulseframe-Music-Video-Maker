@@ -79,6 +79,7 @@ import { DirectionLibrarySheet } from "./DirectionLibrary";
 import { CreativeDirections } from "./Directions";
 import { CommandToast, DirectorCommand, type CommandResult } from "./Command";
 import { MaterialsPanel } from "./Materials";
+import { AssetStudio } from "./AssetStudio";
 import { ApproveKeyframes, LibrarySheet, ShotViewer, StoryCards, useBoard } from "./Board";
 import { SelectReview } from "./SelectReview";
 import { TestShotSheet, TestShotWatch } from "./OneShotTest";
@@ -177,6 +178,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   // right after a production is built, "Make the pictures" opens the Library on the picture maker (once)
   const openMake = useMemo(() => { try { const k = `pf-open-refgen:${project.dir}`; const on = localStorage.getItem(k) === "1"; if (on) localStorage.removeItem(k); return on; } catch { return false; } }, [project.dir]);
   const [libraryOpen, setLibraryOpen] = useState(openMake);
+  const [assetsOpen, setAssetsOpen] = useState(false);
   const [scriptOpen, setScriptOpen] = useState(false);
   const [inspW, setInspW] = useState(() => { try { return Math.min(720, Math.max(320, Number(localStorage.getItem("pf-insp-w")) || 400)); } catch { return 400; } });
   const inspRef = useRef(inspW); inspRef.current = inspW;
@@ -587,7 +589,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <div className="logo"><I.Mark size={26} /></div>
         <RailBtn icon={<I.Home />} label="Home" onClick={onHome} />
         <RailBtn icon={<I.Folder />} label="Project" onClick={() => { setSel(null); setInspector(true); }} />
-        <RailBtn icon={<I.Assets />} label="Library" onClick={() => setLibraryOpen(true)} />
+        <RailBtn icon={<I.Assets />} label="Assets" onClick={() => setAssetsOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
         <div className="rail-mid">
           {rail.shown.length > 0 && <div className="rail-cap" role="presentation" title="The tools for the step you are on">{rail.caption}</div>}
@@ -790,6 +792,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {contOpen && <ContinuitySheet dir={project.dir} onClose={() => setContOpen(false)} onSelectShot={(id) => setSel({ kind: "shot", id })} />}
       {choreoOpen && <ChoreoSheet project={project} onClose={() => setChoreoOpen(false)} onChanged={() => window.dispatchEvent(new Event("pf-choreo-changed"))} />}
       {scriptOpen && <ScriptSheet project={project} onClose={() => setScriptOpen(false)} onDone={() => { setScriptOpen(false); onReload(); }} />}
+      {assetsOpen && <AssetStudio dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
+                                  onClose={() => setAssetsOpen(false)} onChanged={reloadBoard} />}
       {libraryOpen && <LibrarySheet dir={project.dir} scenes={scenes.map((s) => ({ number: s.number, heading: s.heading }))}
                                     onClose={() => setLibraryOpen(false)} onChanged={reloadBoard} autoMake={openMake} />}
 
@@ -913,6 +917,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "checkup", label: "Check my video", hint: "Every free check in one list: the Export check, pacing, the Director's review and the Supervisor (nothing is sent or charged)", run: () => setCheckOpen(true) },
           plan && { id: "agent", label: "Agent suggestions", hint: "What an AI agent has proposed for this project (nothing changes until you apply it)", run: () => setAgentOpen(true), keys: "" },
           plan && { id: "lighting", label: "Light the story", hint: "Read each shot's mood and plan the light to match (free)", run: () => setLightOpen(true) },
+          { id: "assets", label: "Asset studio", hint: "Pictures, versions and where each is used", run: () => setAssetsOpen(true) },
           { id: "library", label: "Reference library", hint: "Characters, places, props", run: () => setLibraryOpen(true) },
           { id: "directions", label: "Directions", run: () => setDlOpen(true) },
           { id: "project", label: "Project page", hint: "Title, tempo, cast, look", run: () => { setSel(null); setInspector(true); } },

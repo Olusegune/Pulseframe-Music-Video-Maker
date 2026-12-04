@@ -17,8 +17,8 @@ type Est = { count: number; usd: number | null; kie_credits_est?: number; basis:
  * picture at all. Each picture is made from the prompt the package wrote for it, after the price is shown and confirmed, and only
  * becomes the reference when you choose it.
  */
-export function RefGenSheet({ dir, onClose, onChanged, restyle, draft }: { dir: string; onClose: () => void; onChanged: () => void; restyle?: string[]; draft?: boolean }) {
-  const again = restyle && restyle.length ? { restyle } : {};
+export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: { dir: string; onClose: () => void; onChanged: () => void; restyle?: string[]; draft?: boolean; views?: string[] }) {
+  const again: { restyle?: string[]; views?: string[] } = views?.length ? { views } : restyle?.length ? { restyle } : {};
   const [st, setSt] = useState<RefGenStatus | null>(null);
   const [keys, setKeys] = useState<KeyStatus | null>(null);
   const [provider, setProvider] = useState<string>("kie");
@@ -33,7 +33,7 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft }: { dir: 
     const s = await api.refgen(dir, "status", again);
     setSt(s);
     setPicked((p) => { const n = { ...p }; for (const c of s.candidates) if (!(c.id in n)) n[c.id] = true; return n; });
-  }, [dir, restyle?.join(",")]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dir, restyle?.join(","), views?.join(",")]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load().catch((e) => setErr(errorText(e))); api.keyStatus().then(setKeys).catch(() => {}); }, [load]);
   useEffect(() => { api.renderCatalog(provider, "image").then(setCatalog).catch(() => setCatalog([])); }, [provider]);
   const working = st?.jobs.some((j) => ACTIVE.includes(j.state)) ?? false;
@@ -70,17 +70,18 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft }: { dir: 
 
   const ready = (st?.jobs ?? []).filter((j) => j.state === "ready" && !j.used);
   return (
-    <Sheet onDismiss={onClose} label={again.restyle ? "Redraw pictures in this look" : "Make missing pictures"} className="library-sheet">
-        <div className="vs-head"><h2>{again.restyle ? (draft ? "Try this look" : "Redraw in this look") : "Make missing pictures"}</h2><div style={{ flex: 1 }} />
+    <Sheet onDismiss={onClose} label={again.views ? "Make views" : again.restyle ? "Redraw pictures in this look" : "Make missing pictures"} className="library-sheet">
+        <div className="vs-head"><h2>{again.views ? "Make views" : again.restyle ? (draft ? "Try this look" : "Redraw in this look") : "Make missing pictures"}</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        {again.restyle ? <p className="sub">Each picture below is drawn again in your look. The current picture is shown to the model only for who or what it is, never for how it is drawn.
+        {again.views ? <p className="sub">Each view is made as its own picture, shown the main picture so the design stays the same. Untick any you don't want.
+          You see the price before anything is sent, and a view is only added when you press <b>Use this</b>.</p> : again.restyle ? <p className="sub">Each picture below is drawn again in your look. The current picture is shown to the model only for who or what it is, never for how it is drawn.
           {draft ? " This is a cheap draft so you can see the look on your own character before spending more." : ""} Nothing replaces a reference until you press <b>Use this</b>.</p> :
         <p className="sub">These characters, outfits, props and places have no picture of their own, so a model has nothing to look at for them. Each picture is made
           from the prompt the package wrote for it (or built from its notes), on the image model you choose, after you have seen the price. Nothing replaces a reference
           until you press <b>Use this</b>.</p>}
         {err && <div className="error-text" role="alert">{err}</div>}
         {!st ? <div className="dim">Loading…</div> : <>
-          {st.candidates.length === 0 && <p className="dim">{again.restyle ? "There is nothing to redraw." : "Nothing is missing a picture."}</p>}
+          {st.candidates.length === 0 && <p className="dim">{again.views ? "Add a main picture first: views are made from it." : again.restyle ? "There is nothing to redraw." : "Nothing is missing a picture."}</p>}
           {st.candidates.length > 0 && <>
             <div className="seg" role="group" aria-label="Image provider">
               {PROVIDERS.map(([p, label]) => (
@@ -91,7 +92,7 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft }: { dir: 
             {est?.uses && est.uses.length > 1 && <p className="dim">Props and places have no picture to edit, so they use the text-to-image version:
               {" "}{est.uses.map((u) => `${u.count} on ${u.title}`).join(", ")}.</p>}
             <div className="lib-group">
-              <h4>{again.restyle ? "To redraw" : "Missing"} ({st.candidates.length})</h4>
+              <h4>{again.views ? "Views" : again.restyle ? "To redraw" : "Missing"} ({st.candidates.length})</h4>
               {st.candidates.map((c) => (
                 <details key={c.id} className="rg-row">
                   <summary>

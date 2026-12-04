@@ -39,7 +39,11 @@ MAX_NOTE = 300
 CHOREO = "choreo_"
 SAFE_ID = re.compile(r"[a-z0-9_]{1,60}")
 VISUAL = ("character", "wardrobe", "prop", "set")
-ASPECT = {"character": ("3:2", "4:3", "1:1"), "wardrobe": ("3:2", "4:3", "1:1"), "prop": ("1:1", "4:3", "3:2"), "set": ("16:9", "3:2", "4:3"), "choreo": ("3:2", "16:9", "4:3")}
+VIEW = "view_"                                      # a single view of an item: view_<angle>__<item id>
+ANGLES = {"character": ("front", "three_quarter", "side", "back", "face"), "wardrobe": ("front", "back"), "prop": ("front", "three_quarter", "side")}
+ANGLE_SAYS = {"front": "seen straight from the front", "three_quarter": "seen from a three-quarter angle", "side": "seen exactly from the side (profile)",
+              "back": "seen from directly behind", "face": "as a close view of the face and shoulders, looking at the camera"}
+ASPECT = {"character": ("3:2", "4:3", "1:1"), "wardrobe": ("3:2", "4:3", "1:1"), "prop": ("1:1", "4:3", "3:2"), "set": ("16:9", "3:2", "4:3"), "choreo": ("3:2", "16:9", "4:3"), "view": ("2:3", "3:4", "1:1")}
 NO_TEXT = " No text, labels, captions, logos or watermarks anywhere in the picture."
 PLAIN = {"character": " Plain light neutral background.", "wardrobe": " Plain light neutral background.", "prop": " Plain white background.",
          "set": " No people.", "choreo": " Plain light neutral background."}
@@ -167,10 +171,45 @@ def _sheet_picture(d: str, store, asset_id: str) -> str | None:
     return j["output"] if j and os.path.exists(os.path.join(d, j["output"])) else None
 
 
-def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None, restyle: list[str] | tuple = ()) -> list[dict]:
+def _view_parts(view_id: str) -> tuple[str, str]:
+    """(angle, item id) of a view id, or ("", "")."""
+    angle, sep, item_id = str(view_id)[len(VIEW):].partition("__")
+    return (angle, item_id) if str(view_id).startswith(VIEW) and sep and angle in ANGLE_SAYS else ("", "")
+
+
+def view_candidates(d: str, views: list[str] | tuple, notes: dict | None = None) -> list[dict]:
+    """One picture per requested view, each shown the item's main picture so it stays the same design. An item with no picture has no views."""
+    from .library import load
+    project, lib = load(d)
+    items = {i["id"]: i for i in lib.get("items") or []}
+    out = []
+    for vid in views:
+        angle, item_id = _view_parts(vid)
+        it = items.get(item_id)
+        if not it or it.get("sheet") or angle not in ANGLES.get(it.get("kind"), ()):
+            continue
+        made = set((it.get("views") or {}).values())
+        main = next((f for f in _images(d, it) if f not in made), None)
+        if not main:
+            continue
+        kind, label = it["kind"], angle.replace("_", " ")
+        subject = {"character": f"{it['name']}, one person, full body unless it is the face view, standing in a relaxed neutral pose",
+                   "wardrobe": f"the outfit {it['name']}, laid out on its own", "prop": f"the prop {it['name']}, on its own"}[kind]
+        facts = "; ".join(it.get("locked_rules") or []) or (it.get("notes") or "")
+        base = f"One single view of {subject}, {ANGLE_SAYS[angle]}. Exactly one picture of it, not a sheet and not several views." + (f" Design, keep exactly: {facts}." if facts else "")
+        out.append({"id": vid, "name": f"{it['name']}, {label}", "kind": kind, "aspect_kind": "view", "reason": "made again" if angle in (it.get("views") or {}) else "no view yet",
+                    "prompt": _clip(base + _note(notes, vid) + PLAIN[kind] + NO_TEXT), "prompt_from": "built from the item's notes",
+                    "refs": [{"path": main, "label": f"{it['name']}: keep exactly this identity, design, materials and art style; change only the angle"}],
+                    "owner": "", "owner_ready": True})
+    return out
+
+
+def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None, restyle: list[str] | tuple = (), views: list[str] | tuple = ()) -> list[dict]:
     """What is missing a picture: items with no picture at all, and characters who appear only in a picture shared with others.
     `redo` names pictures that were made here and are to be made again (with an optional note per picture); your own pictures are never offered.
     `restyle` names pictures (yours or made here) to be redrawn in the project's look: the current picture is shown only for who or what it is, never for how it is drawn."""
+    if views:
+        return view_candidates(d, views, notes)
     from .library import load
     from .render import Store
     project, lib = load(d)
@@ -280,9 +319,10 @@ def _man_and_aspect(provider: str, model: str, kind: str) -> tuple[dict, str | N
     return man, want
 
 
-def estimate(d: str, ids: list[str], provider: str, model: str, redo: list[str] | tuple = (), notes: dict | None = None, restyle: list[str] | tuple = ()) -> dict:
+def estimate(d: str, ids: list[str], provider: str, model: str, redo: list[str] | tuple = (), notes: dict | None = None, restyle: list[str] | tuple = (),
+             views: list[str] | tuple = ()) -> dict:
     from . import render as R
-    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle)}
+    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle, views)}
     chosen = [cands[i] for i in ids if i in cands]
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
@@ -339,7 +379,7 @@ def _guard(d: str, provider: str, usd: float | None) -> None:
 
 
 def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = False, redo: list[str] | tuple = (), notes: dict | None = None,
-          draft: bool = False, cap_usd: float | None = None, restyle: list[str] | tuple = ()) -> dict:
+          draft: bool = False, cap_usd: float | None = None, restyle: list[str] | tuple = (), views: list[str] | tuple = ()) -> dict:
     """Create one image job per picture. Needs confirmed=True (the screen shows the price first). `cap_usd` refuses a batch whose known price is
     above it; `draft` asks for the model's cheaper quality where it has one."""
     from . import render as R
@@ -354,11 +394,11 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
             raise SystemExit("The spend limit is not a valid amount. Nothing was sent.")
     if len(ids) > MAX_BATCH:
         raise SystemExit(f"Make at most {MAX_BATCH} pictures at a time.")
-    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle)}
+    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle, views)}
     chosen = [cands[i] for i in dict.fromkeys(ids) if i in cands]
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
-    est = estimate(d, [c["id"] for c in chosen], provider, model, redo, notes, restyle)
+    est = estimate(d, [c["id"] for c in chosen], provider, model, redo, notes, restyle, views)
     if cap_usd is not None and est.get("usd") is not None and est["usd"] > cap_usd + 1e-9:
         raise SystemExit(f"This would cost about ${est['usd']:.2f}, which is over your limit of ${cap_usd:.2f}. Nothing was sent.")
     _guard(d, provider, est.get("usd"))
@@ -369,7 +409,7 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
         if any(j.get("kind") == "asset" and j.get("asset_id") == c["id"] and j["state"] in R.ACTIVE for j in store.jobs):
             continue                                                       # never double-queue the same picture
         job_model = effective_model(provider, est["model"], bool(c["refs"]))
-        _, aspect = _man_and_aspect(provider, job_model, c["kind"])
+        _, aspect = _man_and_aspect(provider, job_model, c.get("aspect_kind") or c["kind"])
         job = {"id": uuid.uuid4().hex[:12], "shot_id": f"asset:{c['id']}", "plan": "asset", "source_shots": [], "shot_start": 0, "shot_end": 0,
                "provider": provider, "model": job_model, "kind": "asset", "asset_id": c["id"], "asset_kind": c["kind"], "asset_name": c["name"],
                "asset_prompt": c["prompt"], "asset_refs": c["refs"], "asset_aspect": aspect, "asset_draft": bool(draft), "overrides": {}, "fix_notes": [], "look": look_now,
@@ -421,10 +461,10 @@ def verify_picture(path: str) -> None:
         im.verify()
 
 
-def status(d: str, restyle: list[str] | tuple = ()) -> dict:
+def status(d: str, restyle: list[str] | tuple = (), views: list[str] | tuple = ()) -> dict:
     from . import render as R
     jobs = [j for j in R.Store(d).jobs if j.get("kind") == "asset" and j["state"] != "dismissed"]
-    return {"candidates": [c for c in candidates(d, restyle=restyle) if c.get("restyle")] if restyle else candidates(d), "jobs": [{k: j.get(k) for k in ("id", "asset_id", "asset_name", "asset_kind", "state", "output", "error", "model",
+    return {"candidates": view_candidates(d, views) if views else [c for c in candidates(d, restyle=restyle) if c.get("restyle")] if restyle else candidates(d), "jobs": [{k: j.get(k) for k in ("id", "asset_id", "asset_name", "asset_kind", "state", "output", "error", "model",
                                                                         "provider", "cost", "cost_unit", "created", "used", "estimate_usd")}
                                                  for j in sorted(jobs, key=lambda x: x["created"], reverse=True)]}
 
@@ -443,10 +483,23 @@ def use(d: str, job_id: str) -> dict:
         raise SystemExit("That picture's file is missing.")
     if str(j["asset_id"]).startswith(CHOREO):
         return _use_sheet(d, store, j)
+    angle, owner_id = _view_parts(j["asset_id"])
     p, lib = library.load(d)
-    it = next((i for i in lib["items"] if i["id"] == j["asset_id"]), None)
+    it = next((i for i in lib["items"] if i["id"] == (owner_id or j["asset_id"])), None)
     if not it:
         raise SystemExit("The reference item is gone.")
+    if angle:                                   # a view joins the item's pictures (replacing the same view); the main picture stays first
+        views = dict(it.get("views") or {})
+        old = views.get(angle)
+        it["files"] = [f for f in it.get("files") or [] if f not in (old, j["output"])] + [j["output"]]
+        views[angle] = j["output"]
+        it["views"] = views
+        if angle == "face":
+            it["roles"] = {**(it.get("roles") or {}), j["output"]: "face"}
+        library.save_library(d, p, lib, {it["id"]: {"how": "generated", "job": j["id"], "model": j.get("model"), "provider": j.get("provider")}})
+        _retire_others(store, j["asset_id"], j["id"])
+        store.update(j, used=True, replaced=False)
+        return status(d)
     keep = [f for f in it.get("files") or [] if library.media_kind(f) not in ("image",)]      # specs and other documents stay
     it["files"] = [j["output"]] + keep
     it["generated_from_spec"] = True
@@ -455,6 +508,48 @@ def use(d: str, job_id: str) -> dict:
     _retire_others(store, j["asset_id"], j["id"])                                              # one chosen picture per item
     store.update(j, used=True, replaced=False)
     return status(d)
+
+
+SHEET_HEIGHT = 900
+
+
+def sheet(d: str, item_id: str) -> dict:
+    """Put an item's views side by side in one picture, for you to look at or send to someone. Made here, free. It is not sent to models,
+    which copy a sheet's panels into single frames; the views themselves are the references."""
+    from PIL import Image, ImageOps
+    from . import library
+    from .safe import file_part, inside
+    p, lib = library.load(d)
+    it = next((i for i in lib["items"] if i["id"] == item_id), None)
+    if not it:
+        raise SystemExit("That reference is gone.")
+    views = it.get("views") or {}
+    paths = [inside(d, views[a]) for a in ANGLES.get(it.get("kind"), ()) if views.get(a) in (it.get("files") or [])]
+    paths = [x for x in paths if x and os.path.isfile(x)]
+    if len(paths) < 2:
+        raise SystemExit("Make at least two views before putting them on a sheet.")
+    panels = []
+    for path in paths:
+        with Image.open(path) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            panels.append(im.resize((max(1, round(im.width * SHEET_HEIGHT / im.height)), SHEET_HEIGHT)))
+    gap = 24
+    out = Image.new("RGB", (sum(x.width for x in panels) + gap * (len(panels) + 1), SHEET_HEIGHT + gap * 2), "white")
+    left = gap
+    for panel in panels:
+        out.paste(panel, (left, gap))
+        left += panel.width + gap
+    n = 1
+    while os.path.exists(os.path.join(d, rel := f"assets/sheets/{file_part(item_id)}_{n}.png")):     # an earlier sheet is never written over
+        n += 1
+    dest = inside(d, rel)
+    if not dest:
+        raise SystemExit("The sheets folder leads outside the project.")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    out.save(dest)
+    it["view_sheet"] = rel
+    library.save_library(d, p, lib)
+    return {"sheet": rel, "views": len(panels)}
 
 
 def _use_sheet(d: str, store, j: dict) -> dict:
@@ -557,7 +652,7 @@ def discard(d: str, job_id: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-refgen")
-    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own"])
+    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -566,10 +661,10 @@ def main(argv: list[str]) -> int:
         if a.action == "candidates":
             res = candidates(a.project)
         elif a.action == "estimate":
-            res = estimate(a.project, x["ids"], x["provider"], x["model"], x.get("redo") or [], x.get("notes") or {}, x.get("restyle") or [])
+            res = estimate(a.project, x["ids"], x["provider"], x["model"], x.get("redo") or [], x.get("notes") or {}, x.get("restyle") or [], x.get("views") or [])
         elif a.action == "queue":
             res = queue(a.project, x["ids"], x["provider"], x["model"], bool(x.get("confirmed")), x.get("redo") or [], x.get("notes") or {},
-                        bool(x.get("draft")), x.get("cap_usd"), x.get("restyle") or [])
+                        bool(x.get("draft")), x.get("cap_usd"), x.get("restyle") or [], x.get("views") or [])
         elif a.action == "use":
             res = use(a.project, x["job"])
         elif a.action == "discard":
@@ -578,8 +673,10 @@ def main(argv: list[str]) -> int:
             res = cards(a.project)
         elif a.action == "own":
             res = own(a.project, str(x["id"]), str(x["file"]))
+        elif a.action == "sheet":
+            res = sheet(a.project, str(x["id"]))
         else:
-            res = status(a.project, x.get("restyle") or [])
+            res = status(a.project, x.get("restyle") or [], x.get("views") or [])
         emit(event="result", data=res)
         return 0
     except SystemExit as e:
