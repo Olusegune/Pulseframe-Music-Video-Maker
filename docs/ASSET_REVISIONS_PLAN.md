@@ -1,6 +1,6 @@
 # Stage 2: asset revisions, shot pinning and reference roles
 
-Status: **defaults accepted (see Decisions); steps 1 and 2 are done.** Baseline: 1.62.0 (`9e4df7f`). The table below describes 1.62.0.
+Status: **defaults accepted (see Decisions); steps 1 to 3 are done.** Baseline: 1.62.0 (`9e4df7f`). The table below describes 1.62.0.
 
 ## The goal
 

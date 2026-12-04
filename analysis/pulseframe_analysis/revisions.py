@@ -50,6 +50,38 @@ def stored_path(sha: str, source: str) -> str:
     return f"{FOLDER}/{sha}{os.path.splitext(source)[1].lower()}"
 
 
+def find(item: dict, rev_id) -> dict | None:
+    return next((r for r in item.get("revisions") or [] if _valid(r) and r["id"] == rev_id), None)
+
+
+class MissingPicture(SystemExit):
+    """A pinned or recorded picture cannot be sent as it was. Never replaced by another one without being told."""
+
+
+def files_of(d: str, item: dict, rev_id: str) -> list[str]:
+    """Project-relative names holding exactly the pictures of one revision: the working file while it is untouched, else the stored copy."""
+    from .library import media_kind
+    gone = f"A picture {item.get('name')} was pinned to is missing or has been changed. Choose its picture again."
+    rev = find(item, rev_id)
+    if not rev:
+        raise MissingPicture(gone)
+    out = []
+    for f in rev["files"]:
+        source = f.get("from")
+        if not isinstance(source, str) or media_kind(source) != "image":
+            raise MissingPicture(gone)
+        full = inside(d, source)
+        if full and os.path.isfile(full) and _stat(full) == f.get("stat"):
+            out.append(source)
+            continue
+        stored = stored_path(f["sha256"], source)
+        full = inside(d, stored)
+        if not (full and os.path.isfile(full) and _hash(full) == f["sha256"]):
+            raise MissingPicture(gone)
+        out.append(stored)
+    return out
+
+
 def _keep(d: str, full: str, sha: str, rel: str) -> str:
     """Copy the picture into the revisions folder unless an intact copy is there already."""
     path = stored_path(sha, rel)

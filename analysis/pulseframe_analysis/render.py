@@ -1750,10 +1750,10 @@ def _shot(plan: dict, shot_id: str) -> tuple[dict, dict]:
     raise SystemExit(f"Shot {shot_id} not found.")
 
 
-def _reference_files(d: str, project: dict, shot: dict | None = None, scene: dict | None = None) -> list[dict]:
+def _reference_files(d: str, project: dict, shot: dict | None = None, scene: dict | None = None, job_refs: list | None = None) -> list[dict]:
     """The shot's references from the reference library (project -> scene -> shot, plus its performers)."""
     from . import library
-    return library.reference_files(d, project, shot, (scene or {}).get("number"))
+    return library.reference_files(d, project, shot, (scene or {}).get("number"), job_refs)
 
 
 def _legacy_reference_files(d: str, project: dict, shot: dict | None = None) -> list[dict]:
@@ -2168,6 +2168,9 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
                 if any(j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider and j["model"] == model_id
                        and j.get("kind", "video") == kind and j["state"] in ACTIVE for j in store.jobs):
                     continue
+        if kind in ("video", "image"):                    # what this job is given is settled now, not when it is sent
+            from . import library
+            extra["refs_used"] = library.record_refs(d, library.load(d)[1], shot, (scene or {}).get("number"))
         if frame_kind == "end":
             extra["frame"] = "end"
         if hand_fix:
@@ -2369,7 +2372,11 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         shot = {**shot, "note": j["note"]}
     if j.get("custom_prompt"):
         shot = {**shot, "custom_prompt": j["custom_prompt"], "prompt_only": bool(j.get("prompt_only"))}
-    ref_files = _reference_files(d, project, shot, scene)
+    from .revisions import MissingPicture
+    try:
+        ref_files = [] if j.get("kind") == "lipsync" or hf else _reference_files(d, project, shot, scene, j.get("refs_used"))
+    except MissingPicture as e:
+        raise RequestProblem(f"Not sent (nothing was charged). {e}")
     if j.get("kind") == "image":
         ref_files = [r for r in ref_files if not r["label"].startswith("set and props") and r.get("media", "image") == "image"]
         ref_files += _previous_shot_ref(d, j["plan"], plan, j["shot_id"])

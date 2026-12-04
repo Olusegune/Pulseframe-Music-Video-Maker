@@ -147,9 +147,94 @@ def load(d: str) -> tuple[dict, dict]:
         fixed = _mark_sheets(lib)
         synced = sync_legacy(p, lib)
         noted = revisions.record(d, lib)
-        if not had or synced or fixed or noted:
+        started = _pin_approved(d, lib)
+        if not had or synced or fixed or noted or started:
             _write(os.path.join(d, "project.json"), p)
     return p, lib
+
+
+def _pins(state: dict) -> dict:
+    pins = state.get("pins") if isinstance(state, dict) else None
+    return {k: v for k, v in pins.items() if isinstance(v, str) and revisions.REV_ID.fullmatch(v)} if isinstance(pins, dict) else {}
+
+
+def _shot_and_scene(d: str, shot_id: str) -> tuple[dict, object]:
+    try:
+        for sc in _plan(d)[1]["scenes"]:
+            for s in sc["shots"]:
+                if s["id"] == shot_id:
+                    return s, sc.get("number")
+    except (OSError, KeyError, ValueError, TypeError, SystemExit):
+        pass
+    return {"id": shot_id, "performers": []}, None
+
+
+def refs_used(lib: dict, shot: dict, scene_number, pins: dict) -> list[dict]:
+    """Which revision of each of a shot's references is the one to send now: its pin, else the current one."""
+    items = shot_items(lib, shot, scene_number)
+    here = {i["id"] for i in items}
+    items += [i for i in lib.get("items", []) if i["id"] in pins and i["id"] not in here and i["id"] not in {x["id"] for x in lib.get("items", [])}]
+    out = []
+    for it in items:
+        rev = revisions.find(it, pins.get(it["id"])) or revisions.current(it)
+        if rev:
+            out += [{"item": it["id"], "rev": rev["id"], "role": f.get("role", ""), "sha256": f["sha256"]} for f in rev["files"]]
+    return out
+
+
+def record_refs(d: str, lib: dict, shot: dict, scene_number) -> list[dict]:
+    """What a job queued now is given. Pinned references that were since removed from the library are still included."""
+    pins = _pins(shot_state(d).get(shot["id"], {}))
+    removed = [t["item"] for t in _read(os.path.join(d, "project.json"), {}).get("library_trash") or [] if t["item"]["id"] in pins]
+    out = refs_used(lib, shot, scene_number, pins)
+    for it in removed:
+        rev = revisions.find(it, pins[it["id"]])
+        if rev and not any(r["item"] == it["id"] for r in out):
+            out += [{"item": it["id"], "rev": rev["id"], "role": f.get("role", ""), "sha256": f["sha256"]} for f in rev["files"]]
+    return out
+
+
+def pin_from_job(d: str, shot_id: str, job: dict | None) -> None:
+    """Approving a keyframe or take pins the shot to what that job was given. A job from before this was recorded pins today's
+    pictures, marked as assumed."""
+    _, lib = load(d)
+    st = shot_state(d).get(shot_id, {})
+    pins, assumed = _pins(st), set(st.get("pins_assumed") or [])
+    used = (job or {}).get("refs_used")
+    if isinstance(used, list):
+        for r in used:
+            if isinstance(r, dict) and r.get("item") and r.get("rev"):
+                pins[r["item"]] = r["rev"]
+                assumed.discard(r["item"])
+    else:
+        shot, scene = _shot_and_scene(d, shot_id)
+        for r in refs_used(lib, shot, scene, pins):
+            if r["item"] not in pins:
+                pins[r["item"]] = r["rev"]
+                assumed.add(r["item"])
+    if pins:
+        set_shot(d, shot_id, pins=pins, pins_assumed=sorted(assumed))
+
+
+def _pin_approved(d: str, lib: dict) -> bool:
+    """Once per project: shots approved before pictures were recorded are pinned to today's, marked as assumed."""
+    if lib.get("pins_started"):
+        return False
+    try:
+        name, plan = _plan(d)
+        kfs = (_read(os.path.join(d, "keyframes.json"), {}) or {}).get(name, {})
+        state = shot_state(d)
+        for sc in plan["scenes"]:
+            for s in sc["shots"]:
+                st = state.get(s["id"], {})
+                if (st.get("approved") or kfs.get(s["id"])) and not st.get("pins"):
+                    pins = {r["item"]: r["rev"] for r in refs_used(lib, s, sc.get("number"), {})}
+                    if pins:
+                        set_shot(d, s["id"], pins=pins, pins_assumed=sorted(pins))
+    except (OSError, KeyError, ValueError, TypeError, SystemExit):
+        return False                                    # no readable shot list yet: try again later
+    lib["pins_started"] = True
+    return True
 
 
 def _apply(ids: list[str], change: dict | None) -> list[str]:
@@ -198,22 +283,45 @@ LABELS = {"character": "reference for {name} (face, expressions, full-body turna
           "style": "style reference: {name}", "video": "motion reference: {name}", "audio": "audio reference: {name}"}
 
 
-def reference_files(d: str, project: dict, shot: dict | None, scene_number=None) -> list[dict]:
-    """Files to send for a shot: [{label, path, kind, media}] — the render engine's single source of references."""
+def reference_files(d: str, project: dict, shot: dict | None, scene_number=None, job_refs: list | None = None) -> list[dict]:
+    """Files to send for a shot: [{label, path, kind, media}] — the render engine's single source of references.
+    A pinned reference sends its pinned revision. `job_refs` (a job's refs_used) sends exactly what was recorded when it was queued."""
+    if job_refs is not None:                    # recorded at queue time: read the library as it is now, not as the caller last saw it
+        project = _read(os.path.join(d, "project.json"), {}) or project
     project = json.loads(json.dumps(project))
     lib = migrate(project)
     sync_legacy(project, lib)
     _mark_sheets(lib)
     shot = shot or {"id": "", "performers": []}
     out, seen = [], {}
-    for it in shot_items(lib, shot, scene_number if scene_number is not None else shot.get("scene")):
+    items = shot_items(lib, shot, scene_number if scene_number is not None else shot.get("scene"))
+    if job_refs is None:
+        wanted = _pins(shot_state(d).get(shot.get("id"), {}))
+    else:
+        wanted = {r["item"]: r.get("rev") for r in job_refs if isinstance(r, dict) and r.get("item")}
+    here = {i["id"] for i in items}
+    in_library = {i["id"]: i for i in lib.get("items", [])}
+    removed = {t["item"]["id"]: t["item"] for t in project.get("library_trash") or []}
+    for iid in wanted:                          # a pinned reference removed since, or one taken off the shot after the job was queued
+        if iid not in here:
+            extra = removed.get(iid) if iid not in in_library else in_library[iid] if job_refs is not None else None
+            if extra:
+                items.append({**extra, "from": "pinned"})
+            elif job_refs is not None:
+                raise revisions.MissingPicture("A reference this job was queued with is no longer in the project. Queue the shot again.")
+    for it in items:
+        files = it.get("files") or []
+        if it["id"] in wanted:
+            files = revisions.files_of(d, it, wanted[it["id"]]) + [f for f in files if media_kind(f) != "image"]
+        elif job_refs is not None and revisions.current(it):
+            continue                            # added after the job was queued
         label = LABELS.get(it["kind"], "{name}").format(name=it["name"])
         if it.get("sheet"):
             label = "character sheet (faces, turnarounds, outfits)" if it["kind"] == "character" else \
                 "set and props sheet (locations, props, colour palette)"
         if it.get("notes"):
             label += f" — {it['notes'][:120]}"
-        for f in it.get("files") or []:
+        for f in files:
             path = os.path.join(d, f)
             if not (os.path.exists(path) and media_kind(f) != "document"):
                 continue
@@ -361,7 +469,10 @@ def delete(d: str, item_id: str) -> dict:
         slot = _legacy_slot(p, gone)
         legacy = {"slot": slot[0], "name": slot[1], "path": (gone.get("files") or [None])[0]} if slot else None
         trash = [t for t in p.get("library_trash") or [] if t["item"]["id"] != item_id]
-        p["library_trash"] = (trash + [{"item": gone, "where": where, "legacy": legacy, "at": int(time.time())}])[-TRASH_MAX:]
+        trash.append({"item": gone, "where": where, "legacy": legacy, "at": int(time.time())})
+        pinned = {i for st in shot_state(d).values() for i in _pins(st)}        # a pinned shot still needs these: never trimmed away
+        loose = [t for t in trash if t["item"]["id"] not in pinned][-TRASH_MAX:]
+        p["library_trash"] = [t for t in trash if t["item"]["id"] in pinned or t in loose]
         if slot:                           # the older slot would otherwise bring it straight back as a new copy
             refs = p.get("references") or {}
             if slot[0] == "cast":
@@ -495,6 +606,7 @@ def approve(d: str, shot_id: str, job_id: str | None) -> dict:
         j = next((x for x in jobs if x["id"] == job_id), None)
         if not j or j["state"] != "ready" or j["shot_id"] != shot_id or j.get("kind", "video") == "image":
             raise SystemExit("Only a finished video take of this shot can be approved.")
+        pin_from_job(d, shot_id, j)
     return set_shot(d, shot_id, approved=job_id, approved_at=int(time.time()))
 
 
@@ -541,6 +653,9 @@ def approve_keyframes(d: str, shots: list[str] | None = None) -> dict:
     todo = pending_keyframes(d, shots)
     path = os.path.join(d, "keyframes.json")
     kf = _read(path, {}) or {}
+    jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
+    for sid, rel in todo.items():
+        pin_from_job(d, sid, next((j for j in jobs if j.get("output") == rel and j.get("shot_id") == sid), None))
     kf.setdefault(plan_name, {}).update({sid: "project:" + rel for sid, rel in todo.items()})
     _write(path, kf)
     return {"approved": sorted(todo)}
@@ -575,6 +690,7 @@ def choose_keyframe(d: str, shot_id: str, job_id: str) -> dict:
     j = next((x for x in jobs if x["id"] == job_id and x["shot_id"] == shot_id and x.get("kind") == "image" and x["state"] == "ready"), None)
     if not j or not j.get("output"):
         raise SystemExit("Choose a finished keyframe of this shot.")
+    pin_from_job(d, shot_id, j)
     path = os.path.join(d, "keyframes.json")
     kf = _read(path, {}) or {}
     kf.setdefault(plan_name, {})[shot_id] = "project:" + j["output"]
