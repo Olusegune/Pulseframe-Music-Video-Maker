@@ -29,6 +29,7 @@ export function LookPicker({ value, director, dir, onCancel, onSave, onRedraw }:
   const [avoid, setAvoid] = useState(value.avoid ?? "");
   const [q, setQ] = useState("");
   const [strength, setStrength] = useState<LookStrength>(value.strength ?? "standard");
+  const [skin, setSkin] = useState<string>(value.skin ?? "");
   const chosen = styles.find((s) => s.id === sel);
 
   const groups = useMemo(() => {
@@ -43,7 +44,7 @@ export function LookPicker({ value, director, dir, onCancel, onSave, onRedraw }:
   const pick = (id: string) => { setSel(id); if (id !== value.style) { setPrompt(""); setAvoid(""); } };
   const save = () => onSave({
     ...value,                       // keeps what the look sheet does not show: the style bible, a scene's own look, the guard
-    style: sel, strength, prompt: undefined, avoid: undefined, notes: undefined, ...(notes.trim() && { notes: notes.trim() }),
+    style: sel, strength, skin: (skin || undefined) as Look["skin"], prompt: undefined, avoid: undefined, notes: undefined, ...(notes.trim() && { notes: notes.trim() }),
     ...(director && prompt.trim() && { prompt: prompt.trim() }), ...(director && avoid.trim() && { avoid: avoid.trim() }),
   });
 
@@ -75,6 +76,14 @@ export function LookPicker({ value, director, dir, onCancel, onSave, onRedraw }:
           ))}
         </div>
         <StrengthPicker value={strength} onChange={setStrength} />
+        <label className="field" style={{ marginTop: 14, display: "block" }}>
+          <span className="lbl">Skin detail <span className="opt">Visible pores are for photographic looks</span></span>
+          <select className="text-input" value={skin} onChange={(e) => setSkin(e.target.value)}>
+            <option value="">Follow the look</option>
+            <option value="on">Realistic skin texture</option>
+            <option value="off">Keep the look&apos;s own surfaces</option>
+          </select>
+        </label>
         {dir && onRedraw && sel === value.style && <LookCheckPanel dir={dir} onRedraw={onRedraw} />}
         <div className="field" style={{ marginTop: 14 }}>
           <label htmlFor="look-notes">Your notes <span className="opt">Optional · added to every shot, e.g. “keep Sege's beard and linen shirt”</span></label>

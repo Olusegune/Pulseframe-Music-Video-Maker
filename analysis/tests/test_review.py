@@ -66,7 +66,16 @@ def test_a_review_without_a_vision_key_is_technical_only_and_says_so(clips, monk
     monkeypatch.setattr(RV, "visual", lambda *a, **k: None)
     d = os.path.dirname(clips["good"])
     r = RV.review_job(d, job_for(clips, "good"), {}, {"start": 0, "end": 2})
-    assert r["status"] == "good" and r["visual"] is None and r["summary"] == "Looks good." and r["fixes"] == [] and r["reviewed"] is True
+    assert r["status"] == "unchecked" and r["visual"] is None and "not checked visually" in r["summary"] and "Looks good" not in r["summary"]
+    assert r["fixes"] == [] and r["reviewed"] is True and r["coverage"] == {"technical": "passed", "visual": "not_run", "performance": "not_run"}
+
+
+def test_coverage_keeps_the_three_kinds_of_checking_apart():
+    assert RV.coverage([], None, "model unavailable", True) == {"technical": "passed", "visual": "unable", "performance": "unable"}
+    assert RV.coverage([], {"issues": []}, None, True) == {"technical": "passed", "visual": "passed", "performance": "passed"}
+    seen = {"issues": [{"kind": "performance"}]}
+    assert RV.coverage([{"kind": "technical"}], seen, None, True) == {"technical": "findings", "visual": "findings", "performance": "findings"}
+    assert RV.coverage([], {"issues": []}, None, False)["performance"] == "not_run"
 
 
 def test_a_major_technical_problem_skips_the_paid_visual_check(clips, monkeypatch):

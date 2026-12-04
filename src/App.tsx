@@ -48,11 +48,16 @@ export default function App() {
   const [restoring, setRestoring] = useState(false);
   const [importPath, setImportPath] = useState<string | null>(null);
   const [engine, setEngine] = useState<{ ready: boolean; gpu: boolean } | null>(null);
-  useEffect(() => { api.engineStatus().then(setEngine).catch(() => setEngine({ ready: true, gpu: false })); }, []);
+  // Each finished step of opening is reported, for the splash's progress bar.
+  const booted = useCallback((step: "ui" | "engine" | "projects", state: "ok" | "setup" | "failed" = "ok") => { api.bootStep(step, state).catch(() => {}); }, []);
+  useEffect(() => {
+    api.engineStatus().then((s) => { setEngine(s); booted("engine", s.ready ? "ok" : "setup"); }).catch(() => { setEngine({ ready: true, gpu: false }); booted("engine", "failed"); });
+    api.listProjects().then(() => booted("projects")).catch(() => booted("projects", "failed"));
+  }, [booted]);
   const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(""), 1800); }, []);
 
   // First paint is done: swap the splash window for this one.
-  useEffect(() => { api.appReady().catch(() => {}); }, []);
+  useEffect(() => { booted("ui"); api.appReady().catch(() => {}); }, [booted]);
 
   const openProject = useCallback(async (dir: string) => {
     setError("");

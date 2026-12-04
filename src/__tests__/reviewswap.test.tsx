@@ -53,6 +53,7 @@ describe("what the automatic check said about the new version", () => {
   it("treats an accepted take as good", () => {
     expect(verdictOf(job("a", 1, { review: rv("needs_attention", { accepted: true }) }))).toBe("good");
     expect(verdictOf(job("a", 1, { review: rv("unchecked", { accepted: true }) }))).toBe("good");
+    expect(verdictOf(job("a", 1, { review: rv("good", { visual: null }) }))).toBe("unchecked");   // saved by an earlier version: nobody looked
   });
 });
 

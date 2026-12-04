@@ -30,11 +30,18 @@ export function newVersion(cur: Job, jobs: Job[]): Job | null {
 
 export type Verdict = "good" | "minor" | "major" | "checking" | "unchecked";
 
+/** Nobody looked at the picture. Reviews saved by earlier versions called that "good". */
+export const notSeen = (r: Job["review"]): boolean => !!r && (r.status === "unchecked" || (r.status === "good" && r.visual === null));
+
+/** The review's sentence, with the earlier versions' "Looks good." corrected where nobody looked. */
+export const reviewSummary = (r: Job["review"]): string | undefined =>
+  r && notSeen(r) && r.summary === "Looks good." ? "Technical checks passed; not checked visually." : r?.summary;
+
 /** What the automatic check said about a take, in the three words the screen uses. */
 export function verdictOf(j: Job): Verdict {
   const r = j.review;
   if (!r || !r.reviewed) return r?.accepted ? "good" : "checking";
-  if (r.status === "unchecked") return r.accepted ? "good" : "unchecked";
+  if (notSeen(r)) return r.accepted ? "good" : "unchecked";
   if (r.accepted || r.status === "good") return "good";
   return r.status === "needs_attention" ? "major" : "minor";
 }
@@ -60,7 +67,7 @@ export function swapSummary(ups: { verdict: Verdict }[]): string {
   const base = `${n} new version${n === 1 ? " is" : "s are"} ready to swap in.`;
   if (bad) return `${base} ${bad} still ${bad === 1 ? "has" : "have"} issues the check found; the rest look good.`;
   if (wait) return `${base} ${wait} ${wait === 1 ? "is" : "are"} still being checked.`;
-  if (blind) return `${base} ${blind === 1 ? "It was" : blind + " were"} not checked by eye (no vision model is set), so look before you swap.`;
+  if (blind) return `${base} ${blind === 1 ? "It was" : blind + " were"} not checked by eye (the picture check did not run), so look before you swap.`;
   return `${base} All of them look good.`;
 }
 
@@ -90,6 +97,6 @@ export function swapHeadline(ups: { verdict: Verdict }[]): { title: string; deta
   const title = `${n} new version${n === 1 ? "" : "s"} ready to swap in`;
   if (bad) return { title, detail: n === 1 ? "It still has issues the check found." : bad === n ? "All of them still have issues the check found." : `${bad} of them still ${bad === 1 ? "has" : "have"} issues the check found.` };
   if (wait) return { title, detail: `${wait} ${wait === 1 ? "is" : "are"} still being checked.` };
-  if (blind) return { title, detail: "They were not checked by eye (no vision model is set): look before you swap." };
+  if (blind) return { title, detail: "They were not checked by eye: look before you swap." };
   return { title, detail: "All of them look good." };
 }

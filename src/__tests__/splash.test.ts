@@ -6,11 +6,9 @@ const rust = readFileSync("src-tauri/src/lib.rs", "utf8");
 const caps = readFileSync("src-tauri/capabilities/default.json", "utf8");
 
 describe("the splash screen", () => {
-  it("stays long enough to read: at least four seconds in the app, and its hairline runs for the same time", () => {
+  it("stays long enough to read: at least four seconds in the app", () => {
     const ms = Number(rust.match(/const SPLASH_MIN: std::time::Duration = std::time::Duration::from_millis\((\d+)\)/)![1]);
     expect(ms).toBeGreaterThanOrEqual(4000);
-    const secs = Number(html.match(/animation: run ([\d.]+)s linear forwards/)![1]);
-    expect(secs * 1000).toBe(ms);
   });
 
   it("has a close button and a button for the guide, both named for screen readers and softly rounded like the rest", () => {
@@ -49,8 +47,14 @@ describe("the splash screen", () => {
     expect(rust).not.toContain('app.emit("menu", "docs")');
   });
 
-  it("respects reduced motion: the hairline does not run", () => {
-    expect(html).toMatch(/prefers-reduced-motion: reduce\) \{ \.bar \{ animation: none/);
+  it("respects reduced motion: the progress bar does not glide", () => {
+    expect(html).toMatch(/prefers-reduced-motion: reduce\) \{ \.fill \{ transition: none/);
+  });
+
+  it("the app has the commands the progress bar needs, and the window reports all three steps", () => {
+    const app = readFileSync("src/App.tsx", "utf8");
+    expect(rust).toMatch(/generate_handler!\[[^\]]*boot_step, splash_state/);
+    for (const step of ["ui", "engine", "projects"]) expect(app).toContain(`booted("${step}"`);
   });
 });
 
@@ -70,8 +74,10 @@ describe("the splash shows the current version", () => {
     expect(html).toContain('"Version " + v.version');
   });
 
-  it("uses the new picture, which is shipped", () => {
-    expect(html).toContain("onboarding/splash_pulseframe.webp");
-    expect(readFileSync("public/onboarding/splash_pulseframe.webp", "utf8").length).toBeGreaterThan(10000);
+  it("uses both opening pictures, and both are shipped", () => {
+    for (const f of ["onboarding/splash_pulseframe.webp", "onboarding/splash_studio.webp"]) {
+      expect(html).toContain(f);
+      expect(readFileSync(`public/${f}`, "utf8").length).toBeGreaterThan(10000);
+    }
   });
 });

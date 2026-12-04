@@ -91,9 +91,11 @@ def test_noise_in_one_shot_only_offers_to_make_it_again(tmp_path):
 def test_waxy_smoothness_is_flagged_only_where_the_look_has_realistic_people(tmp_path):
     flat = {"rgb": (128, 128, 128), "noise": 0.0, "blur": True}
     d = project(tmp_path, {f"S{i}": flat for i in range(4)})
-    assert "smooth" in ids(K.check(d))
-    (tmp_path / "p" / "project.json").write_text(json.dumps({"title": "T", "look": {"id": "claymation"}}))
-    assert "smooth" not in ids(K.check(d))
+    pj = tmp_path / "p" / "project.json"
+    assert "smooth" not in ids(K.check(d))                                          # no look chosen: nothing says the people are photographic
+    for style, flagged in (("photoreal-cgi", True), ("live-action", True), ("claymation", False), ("feature-3d", False)):
+        pj.write_text(json.dumps({"title": "T", "look": {"style": style}}))
+        assert ("smooth" in ids(K.check(d))) is flagged, style
 
 
 def test_a_shot_that_stands_out_from_the_rest_is_named(tmp_path):

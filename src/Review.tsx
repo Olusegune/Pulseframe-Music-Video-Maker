@@ -4,7 +4,7 @@ import { api, errorText, fmtTime, type Job, type KeyStatus, type Shot } from "./
 import { ConfirmRender, PROVIDER_NAME } from "./Render";
 import * as I from "./icons";
 import { QueueBanner, useQueue } from "./RenderQueue";
-import { reviewHeadline, splitIssues, swapHeadline, upgradesFor, VERDICT_WORDS, inUseTake } from "./reviewSwap";
+import { reviewHeadline, splitIssues, swapHeadline, upgradesFor, VERDICT_WORDS, inUseTake, verdictOf, reviewSummary } from "./reviewSwap";
 
 /** A ready take whose review found something and the user hasn't accepted it. */
 export const needsAttention = (j?: Job) =>
@@ -74,8 +74,8 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
   const flagged = shots.map((s) => ({ shot: s, job: latest.get(s.id)! })).filter((x) => needsAttention(x.job));
   const major = flagged.filter((x) => x.job.review!.status === "needs_attention");
   const minor = flagged.filter((x) => x.job.review!.status === "minor");
-  const unchecked = rendered.filter((s) => latest.get(s.id)?.review?.status === "unchecked" && !latest.get(s.id)?.review?.accepted);
-  const good = rendered.length - flagged.length - unchecked.length;
+  const unchecked = rendered.filter((s) => verdictOf(latest.get(s.id)!) === "unchecked");
+  const good = rendered.filter((s) => verdictOf(latest.get(s.id)!) === "good").length;
   const shown = filter === "new" ? [] : filter === "major" ? major : filter === "minor" ? minor : flagged;
   useEffect(() => { if (filter === "major" && !major.length && minor.length) setFilter("minor"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [seenUp, setSeenUp] = useState(0);
@@ -150,7 +150,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
 
         <QueueBanner q={queue} onOpen={() => onQueue?.()} />
         {flagged.length === 0 && upgrades.length === 0 ? (
-          <div className="review-empty"><I.Check size={20} /> {rendered.length ? "Every take looks usable." : queue.active ? "Nothing has finished yet. Takes show up here as they do." : "Nothing rendered yet."}</div>
+          <div className="review-empty"><I.Check size={20} /> {rendered.length ? (good === rendered.length ? "Every take looks usable." : "No problems were flagged, but not every take has been checked by eye.") : queue.active ? "Nothing has finished yet. Takes show up here as they do." : "Nothing rendered yet."}</div>
         ) : <>
           <div className="rv-tabs" role="tablist">
             {([...(upgrades.length ? [["new", "New versions", upgrades.length] as const] : []), ["major", "Needs attention", major.length], ["minor", "Minor", minor.length], ["all", "All flagged", flagged.length]] as const).map(([k, l, n]) => (
@@ -176,7 +176,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                   <div className="rv-meta"><span className="rv-id num">{u.shot.id}</span><span className="dim num">{fmtTime(u.shot.start)}</span>
                     <span className={`rv-sev up-${u.verdict}`}><i />{VERDICT_WORDS[u.verdict]}</span>
                     <span className="dim rv-model">{PROVIDER_NAME[u.next.provider] ?? u.next.provider} · {u.next.model.split("/").slice(-2).join("/")}</span></div>
-                  <div className="rv-sum">{u.next.review?.summary ?? (u.verdict === "checking" ? "The new version is being checked now." : "")}</div>
+                  <div className="rv-sum">{reviewSummary(u.next.review) ?? (u.verdict === "checking" ? "The new version is being checked now." : "")}</div>
                   {(u.verdict === "minor" || u.verdict === "major") && <Issues issues={u.next.review?.issues} />}
                   <div className="rv-actions">
                     <button className="btn small primary" disabled={swapping} onClick={() => swap([u])}>Use new version</button>
@@ -202,7 +202,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                       <span className={`rv-sev ${isMajor ? "major" : "minor"}`}><i />{isMajor ? "Needs attention" : "Minor"}</span>
                       <span className="dim rv-model">{PROVIDER_NAME[job.provider] ?? job.provider} · {job.model.split("/").slice(-2).join("/")}</span>
                     </div>
-                    <div className="rv-sum">{job.review!.summary}</div>
+                    <div className="rv-sum">{reviewSummary(job.review)}</div>
                     <Issues issues={job.review!.issues} />
                     <div className="rv-actions">
                       {fixing(shot.id) ? <span className="chip gen"><span className="spin sm" /> Fixing: re-rendering</span> : upgradeOf.has(shot.id) ? <button className="btn small primary" disabled={swapping} onClick={() => { setFilter("new"); }}>New version ready: see it</button> : <button className="btn small primary" onClick={() => setConfirm([shot.id])}>Fix</button>}

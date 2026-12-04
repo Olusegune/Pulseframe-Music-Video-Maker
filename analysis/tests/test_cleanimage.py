@@ -120,3 +120,18 @@ def test_the_cast_is_taken_out_of_the_exported_pixels(tmp_path):
         r, g, b = Image.open(p).convert("RGB").getpixel((32, 32))
         return b - (r + g) / 2
     assert bmr(out) > bmr(str(tmp_path / "raw.png")) + 5                                          # less yellow: blue relative to red/green rises
+
+
+def test_stylised_materials_never_get_photographic_pores_unless_asked():
+    for i in ("feature-3d", "rotoscope", "claymation", "puppet", "auto", "custom", ""):
+        assert "pores" not in CI.positive({}, look(i, "Characters sculpted in smooth clay.")), i
+        assert "skin" not in CI.negative_terms({}, look(i, "Characters sculpted in smooth clay.")), i
+    assert "pores" in CI.positive({}, look("custom", "A photorealistic portrait film."))
+    assert "pores" not in CI.positive({}, look("custom", "Painted figures, not photorealistic."))
+
+
+def test_the_skin_detail_choice_overrides_the_look_and_the_project_switch_overrides_both():
+    assert "pores" in CI.positive({"look": {"style": "feature-3d", "skin": "on"}}, look("feature-3d", "3D."))
+    assert "pores" not in CI.positive({"look": {"style": "live-action", "skin": "off"}}, look("live-action"))
+    assert "pores" not in CI.positive({"clean_image": {"skin": False}, "look": {"style": "live-action", "skin": "on"}}, look("live-action"))
+    assert CI.parts({}, {"style": "photoreal-cgi"})["skin"] is True                      # the stored look, as the keyframe check passes it
