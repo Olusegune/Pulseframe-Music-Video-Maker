@@ -68,13 +68,16 @@ def test_the_runtime_and_deployment_sections_have_diagrams():
     assert "```mermaid" in read("05-building-blocks.md")
 
 
+MADE_ON_EACH_MACHINE = {"analysis/.venv"}      # the development Python: described in the docs, never in the repository
+
+
 def test_every_source_path_in_code_font_still_exists():
     bad = []
     for name in all_files():
         text = re.sub(r"```.*?```", "", read(name), flags=re.S)             # prose only: code blocks show example commands
         for token in re.findall(r"`([^`\n]+)`", text):
             t = token.strip()
-            if not t.startswith(PATH_ROOTS) or any(c in t for c in "*<>{} ") or "..." in t:
+            if t.rstrip("/") in MADE_ON_EACH_MACHINE or not t.startswith(PATH_ROOTS) or any(c in t for c in "*<>{} ") or "..." in t:
                 continue
             if not os.path.exists(os.path.join(ROOT, t.rstrip("/"))):
                 bad.append(f"{name}: `{t}`")
