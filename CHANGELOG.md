@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.65.0 (2026-12-04)
 
 - **The Asset studio has a new layout:** search and filter the list, a large main picture with zoom and full screen, tabs for views, versions and details, and the shots that use an asset grouped by scene, beside its locked and flexible rules.
 
