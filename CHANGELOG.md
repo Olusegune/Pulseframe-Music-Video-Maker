@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Import from ProducerOne:** approved, current pictures go to the reference library, from the home screen or, for an open project, from the Asset studio (**Update from ProducerOne**). Importing again adds a new version, and approved shots keep theirs. Anything left out is listed with the reason. Free; nothing is rendered. Needs a package exported by a ProducerOne that lists its pictures.
+
 ## 1.64.0 (2026-12-04)
 
 - **Views, one at a time:** make front, three-quarter, side, back and face pictures of a character (fewer for outfits and props), each shown the main picture. You see the price before anything is sent, and each is added only when you choose it.

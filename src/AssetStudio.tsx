@@ -4,6 +4,7 @@ import { api, errorText, type Library, type RefItem, type RefKind, type Revision
 import { AffectedShots } from "./AffectedShots";
 import { RemovedNote, useAssetOps } from "./AssetEdit";
 import { isPicture, KIND_LABEL, LibrarySheet, ROLE_LABEL } from "./Board";
+import { ProducerImport } from "./ProducerImport";
 import { RefGenSheet } from "./RefGen";
 import { Sheet } from "./Sheet";
 import * as I from "./icons";
@@ -23,7 +24,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const [usedIn, setUsedIn] = useState<Record<string, string[]>>({});
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const [draft, setDraft] = useState<{ kind: RefKind; name: string } | null>(null);
-  const [panel, setPanel] = useState<"make" | "views" | "library" | "affected" | null>(null);
+  const [panel, setPanel] = useState<"make" | "views" | "library" | "affected" | "producerone" | null>(null);
   const [err, setErr] = useState("");
 
   const load = useCallback(() => {
@@ -90,6 +91,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       <div className="vs-head"><h2>Asset studio</h2><div style={{ flex: 1 }} />
         <button className="btn ghost" onClick={() => setPanel("make")} title="Make pictures for assets that have none. You see the price before anything is sent.">Make missing pictures…</button>
         <button className="btn ghost" onClick={() => setPanel("library")} title="Names, notes, scenes and removing">Open the library…</button>
+        <button className="btn ghost" onClick={() => setPanel("producerone")} title="Bring in approved pictures from a ProducerOne package. Free, nothing is rendered.">Update from ProducerOne…</button>
         <button className="btn" onClick={() => setDraft({ kind: "character", name: "" })}>Create asset</button>
         <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
       {draft && <div className="as-draft">
@@ -146,6 +148,8 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       {panel === "views" && it && <RefGenSheet dir={dir} views={(toMake.length ? toMake : views).map((v) => `view_${v.angle}__${it.id}`)}
         onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
       {panel === "library" && <LibrarySheet dir={dir} scenes={scenes} onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
+      {panel === "producerone" && <ProducerImport into={dir} onOpen={() => {}} onClose={() => { setPanel(null); load(); }}
+        onImported={() => { changed(); window.dispatchEvent(new Event("pf-library-changed")); }} />}
       {panel === "affected" && it && <AffectedShots dir={dir} itemId={it.id} onClose={() => setPanel(null)} onChanged={changed} />}
     </Sheet>
   );
