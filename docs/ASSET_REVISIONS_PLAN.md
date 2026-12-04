@@ -1,6 +1,6 @@
 # Stage 2: asset revisions, shot pinning and reference roles
 
-Status: **defaults accepted (see Decisions); steps 1 to 4 are done.** Baseline: 1.62.0 (`9e4df7f`). The table below describes 1.62.0.
+Status: **defaults accepted (see Decisions); steps 1 to 5 are done.** Baseline: 1.62.0 (`9e4df7f`). The table below describes 1.62.0.
 
 ## The goal
 
@@ -107,7 +107,8 @@ Nothing is rendered by this sheet. A re-render goes through the normal queue and
 `identity`, `face`, `body`, `wardrobe`, `expression`, `pose`, `location`, `composition`, or none for older pictures.
 
 - The role chooses the wording sent with the picture. A pose picture says: use only the pose, not the face, clothes or drawing style.
-- The role sets the send order, so identity is kept when a model takes fewer pictures.
+- The role sets the send order, so identity is kept when a model takes fewer pictures. A picture with no role counts as identity.
+- A role is kept on the item for each picture (`roles`), and a job records the roles it was queued with.
 - **Limit:** most models read a reference through wording alone. Roles make the instruction clear but cannot force a model to obey it.
 
 ## Older projects

@@ -1130,9 +1130,9 @@ async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -
 /// Reference library, storyboard, versions and thumbnails (pulseframe_analysis.library). Nothing billable.
 #[tauri::command]
 async fn library(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 22] = ["storyboard", "thumbs", "library", "upsert", "delete", "replace", "restore", "assign", "reset", "approve", "approve_latest", "lock",
+    const ACTIONS: [&str; 23] = ["storyboard", "thumbs", "library", "upsert", "delete", "replace", "restore", "assign", "reset", "approve", "approve_latest", "lock",
                                  "shot_refs", "pending_keyframes", "approve_keyframes", "bible", "keyframe_options", "choose_keyframe", "reject_keyframe",
-                                 "affected", "adopt", "follow_latest"];
+                                 "affected", "adopt", "follow_latest", "set_role"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown library action.".into());
     }

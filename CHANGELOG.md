@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Approved shots keep their pictures.** Approving a keyframe or a take pins that shot to the pictures it was made with. Shots approved before this are pinned to the pictures they have now, marked as assumed. This changes what an approved shot sends when you replace a picture.
+- **A queued render sends what it was queued with**, even if you change a picture while it waits.
+- **See what a new picture affects:** the library lists the shots still on the earlier one, and moves only those you tick. Nothing is rendered.
+- **Say what a picture is for** (face only, pose only, clothes only and so on). It is sent as an instruction, which most models follow.
+- Every set of pictures a reference has had is kept inside the project.
+
 ## 1.62.1 (2026-12-04)
 
 - **Fix, your pictures are kept:** choosing a new character picture or sheet no longer writes over the old file, and adding or importing a different file with the same name no longer reuses the earlier one.

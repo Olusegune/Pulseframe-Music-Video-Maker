@@ -139,3 +139,27 @@ def test_following_the_latest_removes_the_pins(d):
     approved(d)
     library.follow_latest(d, ["S01-01"])
     assert sent(d) == [BLUE] and library.pin_report(d, library.load(d)[1])["pinned"] == {}
+
+
+# ---- what a picture is for
+
+
+def labels(d, job_refs=None):
+    project = json.load(open(os.path.join(d, "project.json"), encoding="utf-8"))
+    return [r["label"] for r in library.reference_files(d, project, SHOT, 1, job_refs)]
+
+
+def test_a_role_changes_the_wording_and_the_order_and_a_queued_job_keeps_its_own(d):
+    other = picture(d, "assets/refs/ada_pose.png", "blue")
+    library.replace(d, "c1", other, None)
+    before = queue(d)
+    library.set_role(d, "c1", "assets/refs/ada.png", "pose")
+    assert sent(d) == [BLUE, RED] and labels(d)[1].startswith("pose reference: use only the pose, not the face")
+    assert not any(x.startswith("pose reference") for x in labels(d, before))
+    assert [r["role"] for r in queue(d)] == ["pose", ""]
+
+
+def test_a_role_must_be_one_from_the_list_on_a_picture_of_that_reference(d):
+    for file, role in (("assets/refs/ada.png", "anything"), ("../elsewhere.png", "pose")):
+        with pytest.raises(SystemExit):
+            library.set_role(d, "c1", file, role)

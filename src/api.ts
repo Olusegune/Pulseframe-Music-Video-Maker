@@ -189,7 +189,7 @@ export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: b
 export type EngineEvent = { task: string; event: string; job?: unknown; stage?: string; progress?: number; message?: string; [k: string]: unknown };
 
 export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
-export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean };
+export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean; roles?: Record<string, string> };
 export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
 export type ModelInput = { role: "first_frame" | "reference" | "end_frame" | "audio"; label: string; path: string | null; sent: boolean };
 export type UpscaleTool = { id: string; provider: "kie" | "fal"; model: string; media: "image" | "video"; label: string; blurb: string; ready: boolean; factors: number[] };

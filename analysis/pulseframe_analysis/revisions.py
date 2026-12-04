@@ -5,7 +5,7 @@ each picture copied once into assets/revisions under the SHA-256 of its content,
 `record` works this out from the difference, so a change made anywhere (the library, Materials, an import, an older PULSEFRAME) is noticed.
 
   {"id": "r_02", "state": "approved", "at": 1796100000, "source": {"how": "imported"}, "depends_on": [],
-   "files": [{"path": "assets/revisions/<sha256>.png", "sha256": "<sha256>", "from": "assets/refs/ada.png", "stat": [size, mtime_ns], "role": ""}]}
+   "files": [{"path": "assets/revisions/<sha256>.png", "sha256": "<sha256>", "from": "assets/refs/ada.png", "stat": [size, mtime_ns]}]}
 
 A project file can come from someone else: nothing in it becomes a path without safe.inside, and ids and hashes must match a fixed pattern.
 """
@@ -129,11 +129,11 @@ def _record_item(d: str, item: dict, source: dict | None) -> bool:
     shas = [_hash(full) for _, full in pictures]
     match = now if now and [f["sha256"] for f in now["files"]] == shas else \
         next((r for r in reversed(revs or []) if _valid(r) and r.get("state") != "rejected" and [f["sha256"] for f in r["files"]] == shas), None)
-    files = [{"path": _keep(d, full, sha, rel), "sha256": sha, "from": rel, "stat": _stat(full), "role": ""}
+    files = [{"path": _keep(d, full, sha, rel), "sha256": sha, "from": rel, "stat": _stat(full)}
              for (rel, full), sha in zip(pictures, shas)]
     if match:                                               # the same pictures as before: that revision again, with today's names
         for old, new in zip(match["files"], files):
-            old.update({**new, "role": old.get("role", "")})
+            old.update(new)
     else:
         numbers = [int(r["id"][2:]) for r in revs or [] if _valid(r)]
         match = {"id": f"r_{max(numbers, default=0) + 1:02d}", "at": int(time.time()), "files": files,

@@ -178,8 +178,12 @@ def refs_used(lib: dict, shot: dict, scene_number, pins: dict) -> list[dict]:
     for it in items:
         rev = revisions.find(it, pins.get(it["id"])) or revisions.current(it)
         if rev:
-            out += [{"item": it["id"], "rev": rev["id"], "role": f.get("role", ""), "sha256": f["sha256"]} for f in rev["files"]]
+            out += _given(it, rev)
     return out
+
+
+def _given(item: dict, rev: dict) -> list[dict]:
+    return [{"item": item["id"], "rev": rev["id"], "role": _role_of(item, f.get("from")), "sha256": f["sha256"]} for f in rev["files"]]
 
 
 def record_refs(d: str, lib: dict, shot: dict, scene_number) -> list[dict]:
@@ -190,7 +194,7 @@ def record_refs(d: str, lib: dict, shot: dict, scene_number) -> list[dict]:
     for it in removed:
         rev = revisions.find(it, pins[it["id"]])
         if rev and not any(r["item"] == it["id"] for r in out):
-            out += [{"item": it["id"], "rev": rev["id"], "role": f.get("role", ""), "sha256": f["sha256"]} for f in rev["files"]]
+            out += _given(it, rev)
     return out
 
 
@@ -356,6 +360,18 @@ LABELS = {"character": "reference for {name} (face, expressions, full-body turna
           "style": "style reference: {name}", "video": "motion reference: {name}", "audio": "audio reference: {name}"}
 
 
+# What a picture is for: the wording it is sent with. Most models read a reference through wording alone, so this asks; it cannot force.
+ROLES = {"identity": "identity reference for {name}: the same person or thing, with the same face and features",
+         "face": "face reference for {name}: use the face only, not the clothes, pose or background",
+         "body": "body reference for {name}: use the build and proportions only, not the face, clothes or background",
+         "wardrobe": "clothing reference for {name}: use the clothes only, not the face, body or background",
+         "location": "set / location reference: {name}",
+         "expression": "expression reference: use only the expression, not the face, clothes or drawing style",
+         "pose": "pose reference: use only the pose, not the face, clothes or drawing style",
+         "composition": "composition reference: use only the framing and layout, not the people, clothes or drawing style"}
+ROLE_ORDER = {role: n for n, role in enumerate(ROLES)}        # who is sent first when a model takes fewer; no role counts as identity
+
+
 def reference_files(d: str, project: dict, shot: dict | None, scene_number=None, job_refs: list | None = None) -> list[dict]:
     """Files to send for a shot: [{label, path, kind, media}] — the render engine's single source of references.
     A pinned reference sends its pinned revision. `job_refs` (a job's refs_used) sends exactly what was recorded when it was queued."""
@@ -384,8 +400,14 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None,
                 raise revisions.MissingPicture("A reference this job was queued with is no longer in the project. Queue the shot again.")
     for it in items:
         files = it.get("files") or []
+        roles = {f: _role_of(it, f) for f in files if isinstance(f, str)}
         if it["id"] in wanted:
-            files = revisions.files_of(d, it, wanted[it["id"]]) + [f for f in files if media_kind(f) != "image"]
+            pictures = revisions.files_of(d, it, wanted[it["id"]])
+            sources = [f.get("from") for f in revisions.find(it, wanted[it["id"]])["files"]]
+            queued = [r.get("role") for r in job_refs or [] if isinstance(r, dict) and r.get("item") == it["id"]]
+            for n, (name, source) in enumerate(zip(pictures, sources)):
+                roles[name] = queued[n] if n < len(queued) and queued[n] in ROLES else "" if job_refs is not None else _role_of(it, source)
+            files = pictures + [f for f in files if media_kind(f) != "image"]
         elif job_refs is not None and revisions.current(it):
             continue                            # added after the job was queued
         label = LABELS.get(it["kind"], "{name}").format(name=it["name"])
@@ -401,13 +423,37 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None,
             at = seen.get(os.path.normcase(path))
             if at is not None:      # one picture shared by several people (a cast lineup): send it once, naming everyone it is for
                 first = out[at]
-                if first["kind"] == "character" and it["kind"] == "character" and not first.get("sheet") and it["name"] not in first["names"]:
+                if first["kind"] == "character" and it["kind"] == "character" and not first.get("sheet") and not first["role"] and it["name"] not in first["names"]:
                     first["names"].append(it["name"])
                     first["label"] = LABELS["character"].format(name=", ".join(first["names"])) + first["label"][len(LABELS["character"].format(name=", ".join(first["names"][:-1]))):]
                 continue
             seen[os.path.normcase(path)] = len(out)
-            out.append({"label": label, "path": path, "kind": it["kind"], "media": media_kind(f), "sheet": bool(it.get("sheet")), "names": [it["name"]]})
-    return out
+            role = roles.get(f, "")
+            said = ROLES[role].format(name=it["name"]) + (f" — {it['notes'][:120]}" if it.get("notes") else "") if role else label
+            out.append({"label": said, "path": path, "kind": it["kind"], "media": media_kind(f), "sheet": bool(it.get("sheet")), "names": [it["name"]], "role": role})
+    return sorted(out, key=lambda r: ROLE_ORDER.get(r["role"], 0))
+
+
+def set_role(d: str, item_id: str, file: str, role: str) -> dict:
+    """Say what one picture of a reference is for ("" for nothing in particular)."""
+    p, lib = load(d)
+    it = next((i for i in lib["items"] if i["id"] == item_id), None)
+    if not it or file not in (it.get("files") or []) or media_kind(file) != "image":
+        raise SystemExit("That picture is no longer part of the reference.")
+    if role and role not in ROLES:
+        raise SystemExit("Choose what the picture is for from the list.")
+    roles = it.get("roles") if isinstance(it.get("roles"), dict) else {}
+    roles.pop(file, None)
+    if role:
+        roles[file] = role
+    it["roles"] = roles
+    return save_library(d, p, lib)
+
+
+def _role_of(item: dict, source: str) -> str:
+    roles = item.get("roles")
+    role = roles.get(source) if isinstance(roles, dict) else None
+    return role if role in ROLES else ""
 
 
 def fit_to_model(refs: list[dict], limits: dict) -> tuple[list[dict], list[str]]:
@@ -945,7 +991,7 @@ def main(argv: list[str]) -> int:
                                        "approve", "approve_latest", "lock", "shot_refs",
                                        "pending_keyframes", "approve_keyframes", "bible",
                                        "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore",
-                                       "affected", "adopt", "follow_latest"])
+                                       "affected", "adopt", "follow_latest", "set_role"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -993,6 +1039,8 @@ def main(argv: list[str]) -> int:
             res = choose_keyframe(d, data["shot"], data["job"])
         elif a.action == "reject_keyframe":
             res = set_keyframe_flag(d, data["job"], bool(data.get("on", True)))
+        elif a.action == "set_role":
+            res = set_role(d, data["id"], data["file"], data.get("role") or "")
         elif a.action == "affected":
             res = affected(d, data["id"])
         elif a.action == "adopt":

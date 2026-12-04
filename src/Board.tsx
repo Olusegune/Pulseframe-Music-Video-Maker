@@ -1,5 +1,6 @@
 import { planFit } from "./takeWindowMath";
 import { AffectedShots } from "./AffectedShots";
+import { Fold } from "./Fold";
 import { Sheet } from "./Sheet";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addSpend, shotSpend, spendLabel, spendTitle } from "./shotCost";
@@ -277,6 +278,9 @@ const KIND_HINT: Record<RefKind, string> = {
   audio: "Sound to follow (models that accept reference audio).",
 };
 const KINDS = Object.keys(KIND_LABEL) as RefKind[];
+const ROLE_LABEL: [string, string][] = [["", "Everything about it"], ["identity", "Identity"], ["face", "Face only"], ["body", "Body and proportions only"],
+  ["wardrobe", "Clothes only"], ["location", "Location"], ["expression", "Expression only"], ["pose", "Pose only"], ["composition", "Framing only"]];
+const isPicture = (f: string) => /\.(png|jpe?g|webp|gif|bmp|tiff?|avif|jfif|svg)$/i.test(f);
 const MEDIA_EXT = ["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"];
 
 /** Characters, sets, props, wardrobe, lighting, style, motion and audio references; project-wide or per scene. */
@@ -399,6 +403,13 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
                     {editing === it.id ? <AssetEditor dir={dir} item={it} kinds={it.sheet ? undefined : KINDS} kindLabel={KIND_LABEL} extensions={MEDIA_EXT} onSave={saveEdit} onCancel={() => setEditing(null)} /> : <>
                     <div className="lib-name">{it.name} {it.files.length > 1 && <span className="dim num">· {it.files.length} files</span>}</div>
                     {it.notes && <div className="dim">{it.notes}</div>}</>}
+                    {!it.sheet && it.files.some(isPicture) && <Fold id={`roles-${it.id}`} title="What each picture is for">
+                      {it.files.filter(isPicture).map((f) => <label key={f} className="lib-scope"><span className="num">{f.split("/").pop()}</span>
+                        <select className="text-input" value={it.roles?.[f] ?? ""} aria-label={`What ${f.split("/").pop()} is for`}
+                                onChange={(e) => call("set_role", { id: it.id, file: f, role: e.target.value })}>
+                          {ROLE_LABEL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
+                      <p className="dim">Sent to the model as an instruction. Most models follow it, but it cannot be forced.</p>
+                    </Fold>}
                     {!!lib.behind?.[it.id]?.length && <button className="link" onClick={() => setReview(it.id)}>
                       {lib.behind[it.id].length} {lib.behind[it.id].length === 1 ? "shot uses" : "shots use"} an earlier picture</button>}
                     <div className="lib-scope">
