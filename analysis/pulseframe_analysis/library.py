@@ -237,6 +237,79 @@ def _pin_approved(d: str, lib: dict) -> bool:
     return True
 
 
+def pin_report(d: str, lib: dict) -> dict:
+    """{"pinned": {item: shots pinned to it}, "behind": {item: shots pinned to an earlier picture than the current one}}."""
+    now = {i["id"]: i.get("current") for i in lib.get("items", [])}
+    pinned, behind = {}, {}
+    for sid, st in sorted(shot_state(d).items()):
+        for iid, rev in _pins(st).items():
+            pinned.setdefault(iid, []).append(sid)
+            if now.get(iid) and now[iid] != rev:
+                behind.setdefault(iid, []).append(sid)
+    return {"pinned": pinned, "behind": behind}
+
+
+def _picture_of(d: str, item: dict, rev_id: str | None) -> str | None:
+    try:
+        return revisions.files_of(d, item, rev_id)[0] if rev_id else None
+    except (revisions.MissingPicture, IndexError, OSError):
+        return None
+
+
+def affected(d: str, item_id: str) -> dict:
+    """The shots still pinned to an earlier picture of one item, with the pictures to compare."""
+    _, lib = load(d)
+    it = next((i for i in lib["items"] if i["id"] == item_id), None)
+    if not it:
+        raise SystemExit("That reference is no longer in the library.")
+    state = shot_state(d)
+    shots = []
+    for sid in pin_report(d, lib)["behind"].get(item_id, []):
+        st = state[sid]
+        rev = _pins(st)[item_id]
+        shots.append({"id": sid, "picture": _picture_of(d, it, rev), "locked": bool(st.get("locked")), "approved": bool(st.get("approved")),
+                      "assumed": item_id in (st.get("pins_assumed") or [])})
+    return {"id": item_id, "name": it["name"], "current": _picture_of(d, it, it.get("current")), "shots": shots}
+
+
+@tracked("Use the new picture", lambda d, item_id, shots, **k: list(shots))
+def adopt(d: str, item_id: str, shots: list[str]) -> dict:
+    """Move these shots' pin to the item's current picture. Keyframes, takes and approvals stay. Locked shots are left alone."""
+    _, lib = load(d)
+    it = next((i for i in lib["items"] if i["id"] == item_id), None)
+    if not it or not it.get("current"):
+        raise SystemExit("That reference has no current picture.")
+    state, done = shot_state(d), []
+    for sid in shots:
+        st = state.get(sid, {})
+        pins = _pins(st)
+        if item_id in pins and not st.get("locked"):
+            pins[item_id] = it["current"]
+            set_shot(d, sid, pins=pins, pins_assumed=sorted(set(st.get("pins_assumed") or []) - {item_id}))
+            done.append(sid)
+    return {"changed": done}
+
+
+@tracked("Follow the latest pictures", lambda d, shots, **k: list(shots))
+def follow_latest(d: str, shots: list[str]) -> dict:
+    """Remove these shots' pins, so they use whatever is current. Locked shots are left alone."""
+    state, done = shot_state(d), []
+    for sid in shots:
+        st = state.get(sid, {})
+        if _pins(st) and not st.get("locked"):
+            set_shot(d, sid, pins={}, pins_assumed=[])
+            done.append(sid)
+    return {"changed": done}
+
+
+def _earlier(lib: dict, st: dict, job: dict | None) -> list[str]:
+    """Names whose picture, in this shot's pins or in the footage in use, is not the current one."""
+    now = {i["id"]: (i.get("current"), i.get("name")) for i in lib.get("items", [])}
+    used = {r.get("item"): r.get("rev") for r in (job or {}).get("refs_used") or [] if isinstance(r, dict)}
+    pins = _pins(st)
+    return sorted({now[i][1] for i, rev in [*pins.items(), *used.items()] if i in now and now[i][0] and rev != now[i][0]})
+
+
 def _apply(ids: list[str], change: dict | None) -> list[str]:
     change = change or {}
     out = [i for i in ids if i not in (change.get("remove") or [])]
@@ -832,6 +905,7 @@ def storyboard(d: str) -> dict:
                 "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,
                 "preview_motion": chosen.get("motion") if chosen else None,
                 "preview_drift": _drift(p, {**sh, "scene": sh.get("scene", sc.get("number"))}) if chosen and chosen.get("media_kind") == "image" else None,
+                "earlier": _earlier(lib, st, chosen or kf_job),
                 "references": [{"id": i["id"], "kind": i["kind"], "name": i["name"], "from": i["from"]}
                                for i in shot_items(lib, sh, sc.get("number"))],
             })
@@ -870,7 +944,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("action", choices=["storyboard", "thumbs", "library", "upsert", "delete", "assign", "reset",
                                        "approve", "approve_latest", "lock", "shot_refs",
                                        "pending_keyframes", "approve_keyframes", "bible",
-                                       "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore"])
+                                       "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore",
+                                       "affected", "adopt", "follow_latest"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -918,6 +993,12 @@ def main(argv: list[str]) -> int:
             res = choose_keyframe(d, data["shot"], data["job"])
         elif a.action == "reject_keyframe":
             res = set_keyframe_flag(d, data["job"], bool(data.get("on", True)))
+        elif a.action == "affected":
+            res = affected(d, data["id"])
+        elif a.action == "adopt":
+            res = adopt(d, data["id"], data.get("shots") or [])
+        elif a.action == "follow_latest":
+            res = follow_latest(d, data.get("shots") or [])
         elif a.action == "lock":
             res = lock(d, data["shot"], bool(data.get("on", True)))
         else:
@@ -927,6 +1008,8 @@ def main(argv: list[str]) -> int:
             if not sh:
                 raise SystemExit("Shot not found.")
             res = shot_items(lib, sh, sc.get("number"))
+        if isinstance(res, dict) and "items" in res and "assign" in res:     # the library: say which shots hold on to which pictures
+            res = {**res, **pin_report(d, res)}
         emit(event="result", data=res)
     except SystemExit as e:
         emit(event="error", message=str(e))

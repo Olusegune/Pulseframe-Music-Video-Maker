@@ -171,3 +171,29 @@ describe("the new-project asset manager", () => {
     await waitFor(() => expect(calls("restore").length).toBe(1));
   });
 });
+
+describe("shots still on an earlier picture", () => {
+  const affected = { id: "a1", name: "Coffee cup", current: null, shots: [{ id: "S01-01", picture: null, locked: false, approved: true, assumed: false },
+    { id: "S01-02", picture: null, locked: true, approved: false, assumed: true }] };
+  const held = { ...lib(), pinned: { a1: ["S01-01", "S01-02"] }, behind: { a1: ["S01-01", "S01-02"] } };
+  beforeEach(() => { fake.on("library", (a) => (a?.action === "affected" ? affected : a?.action === "thumbs" ? {} : a?.action === "bible" ? { world: "", rules: "", palette: "", avoid: "" } : held)); });
+
+  it("moves only the shots you tick, and a locked one cannot be ticked", async () => {
+    sheet();
+    await userEvent.click(await screen.findByRole("button", { name: "2 shots use an earlier picture" }));
+    const dialog = await screen.findByRole("dialog", { name: "Shots using an earlier picture" });
+    expect(within(dialog).getByRole("button", { name: "Use the new picture" })).toBeDisabled();
+    const boxes = await within(dialog).findAllByRole("checkbox");
+    expect(boxes[1]).toBeDisabled();
+    await userEvent.click(boxes[0]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Use the new picture" }));
+    await waitFor(() => expect(calls("adopt")[0]?.args?.data).toEqual({ id: "a1", shots: ["S01-01"] }));
+  });
+
+  it("asks before removing a reference that approved shots hold", async () => {
+    sheet();
+    await userEvent.click(within(await card("Coffee cup")).getByRole("button", { name: "Remove Coffee cup" }));
+    expect(await screen.findByText(/keep using its picture: S01-01, S01-02/)).toBeInTheDocument();
+    expect(calls("delete")).toHaveLength(0);
+  });
+});

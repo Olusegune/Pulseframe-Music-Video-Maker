@@ -1,4 +1,5 @@
 import { planFit } from "./takeWindowMath";
+import { AffectedShots } from "./AffectedShots";
 import { Sheet } from "./Sheet";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addSpend, shotSpend, spendLabel, spendTitle } from "./shotCost";
@@ -181,6 +182,7 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
             </div>
             <FramesPanel dir={dir} shot={shot.id} onChanged={onChanged} />
             <PromptView dir={dir} shot={shot.id} />
+            {!!shot.earlier?.length && <p className="dim">Made with, or holding, an earlier picture of {shot.earlier.join(", ")}.</p>}
             {shot.locked && <p className="dim">Locked: this shot won't be re-rendered and its version can't change until you unlock it.</p>}
             {err && <div className="error-text">{err}</div>}
           </div>
@@ -287,6 +289,15 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
   const [err, setErr] = useState("");
   const [over, setOver] = useState(false);
   const [makeOpen, setMakeOpen] = useState(!!autoMake);
+  const [review, setReview] = useState<string | null>(null);
+  const behindBefore = useRef<Record<string, number> | null>(null);
+  useEffect(() => {                     // a picture just changed under shots that hold the old one: say so
+    if (!lib) return;
+    const now = Object.fromEntries(Object.entries(lib.behind ?? {}).map(([id, s]) => [id, s.length]));
+    const grown = behindBefore.current && Object.keys(now).find((id) => now[id] > (behindBefore.current![id] ?? 0));
+    behindBefore.current = now;
+    if (grown) setReview(grown);
+  }, [lib]);
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const load = useCallback(() => api.library<Library>(dir, "library").then(setLib).catch((e) => setErr(errorText(e))), [dir]);
   useEffect(() => { load(); }, [load]);
@@ -388,6 +399,8 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
                     {editing === it.id ? <AssetEditor dir={dir} item={it} kinds={it.sheet ? undefined : KINDS} kindLabel={KIND_LABEL} extensions={MEDIA_EXT} onSave={saveEdit} onCancel={() => setEditing(null)} /> : <>
                     <div className="lib-name">{it.name} {it.files.length > 1 && <span className="dim num">· {it.files.length} files</span>}</div>
                     {it.notes && <div className="dim">{it.notes}</div>}</>}
+                    {!!lib.behind?.[it.id]?.length && <button className="link" onClick={() => setReview(it.id)}>
+                      {lib.behind[it.id].length} {lib.behind[it.id].length === 1 ? "shot uses" : "shots use"} an earlier picture</button>}
                     <div className="lib-scope">
                       {it.kind === "character" && !it.sheet ? <span className="dim">Auto: shots where {it.name} performs</span> :
                         <label><input type="checkbox" checked={onProject} onChange={(e) => call("assign", { scope: "project", id: it.id, on: e.target.checked })} /> Whole project</label>}
@@ -401,7 +414,7 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
                   <div className="lib-actions">
                     <button className="btn ghost small" onClick={() => setEditing(editing === it.id ? null : it.id)} aria-label={`Edit ${it.name}`} title="Change its name, notes, kind or pictures">Edit</button>
                     <button className="btn ghost small" onClick={() => ops.replacePicture(it)} aria-label={`Replace the picture of ${it.name}`} title="Use another picture; where it is used stays the same">Replace picture…</button>
-                    <button className="btn ghost small" onClick={() => ops.remove(it)} aria-label={`Remove ${it.name}`}>Remove</button>
+                    <button className="btn ghost small" onClick={() => ops.remove(it, lib.pinned?.[it.id])} aria-label={`Remove ${it.name}`}>Remove</button>
                   </div>
                 </div>
               );
@@ -409,6 +422,7 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
           </div>
         ))}
         {lib && lib.items.length === 0 && !draft && <p className="dim">No references yet. Add character images first: they matter most.</p>}
+        {review && <AffectedShots dir={dir} itemId={review} onClose={() => setReview(null)} onChanged={() => { load(); onChanged(); }} />}
     </Sheet>
   );
 }

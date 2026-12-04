@@ -101,3 +101,41 @@ def test_shots_approved_before_this_are_pinned_to_todays_pictures_and_say_so(d):
     assert st["S01-01"]["pins"] == {"c1": "r_01"} and st["S01-01"]["pins_assumed"] == ["c1"] and "S01-02" not in st
     swap(d)
     assert sent(d) == [RED]
+
+
+# ---- the shots still on an earlier picture are listed, and move only when asked
+
+
+def approved(d):
+    finish(d, queue(d))
+    library.approve(d, "S01-01", "j1")
+    swap(d)
+
+
+def test_affected_shots_are_listed_with_both_pictures_and_nothing_moves_by_looking(d):
+    approved(d)
+    a = library.affected(d, "c1")
+    assert [s["id"] for s in a["shots"]] == ["S01-01"] and a["shots"][0]["approved"] and a["shots"][0]["picture"] != a["current"]
+    assert sent(d) == [RED]
+
+
+def test_adopting_moves_only_that_pin_keeps_the_approval_and_can_be_undone(d):
+    approved(d)
+    assert library.adopt(d, "c1", ["S01-01", "S01-02"]) == {"changed": ["S01-01"]}
+    assert sent(d) == [BLUE] and library.shot_state(d)["S01-01"]["approved"] == "j1"
+    assert library.pin_report(d, library.load(d)[1])["behind"] == {}
+    shothistory.undo(d)
+    assert sent(d) == [RED]
+
+
+def test_a_locked_shot_is_left_alone(d):
+    approved(d)
+    library.lock(d, "S01-01")
+    assert library.adopt(d, "c1", ["S01-01"]) == {"changed": []} == library.follow_latest(d, ["S01-01"])
+    assert sent(d) == [RED]
+
+
+def test_following_the_latest_removes_the_pins(d):
+    approved(d)
+    library.follow_latest(d, ["S01-01"])
+    assert sent(d) == [BLUE] and library.pin_report(d, library.load(d)[1])["pinned"] == {}
