@@ -189,7 +189,7 @@ export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: b
 export type EngineEvent = { task: string; event: string; job?: unknown; stage?: string; progress?: number; message?: string; [k: string]: unknown };
 
 export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
-export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean; roles?: Record<string, string>; current?: string; revisions?: Revision[] };
+export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean; roles?: Record<string, string>; current?: string; revisions?: Revision[]; views?: Record<string, string>; view_sheet?: string };
 export type Revision = { id: string; state: string; at?: number; files: { path: string; from?: string }[]; source?: { how?: string; model?: string } };
 export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
 export type ModelInput = { role: "first_frame" | "reference" | "end_frame" | "audio"; label: string; path: string | null; sent: boolean };
@@ -328,7 +328,7 @@ export const api = {
     invoke<T>("captions", { dir, action, data }),
   overlays: <T = Overlay[]>(dir: string, action: "list" | "add" | "update" | "remove" | "preview" | "sync" | "reorder" | "duplicate" | "history" | "undo" | "redo", data: Record<string, unknown> = {}) =>
     invoke<T>("overlays", { dir, action, data }),
-  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own", data: Record<string, unknown> = {}) =>
+  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset" | "export" | "edit_shot" | "approve", data: Record<string, unknown> = {}) =>
     invoke<T>("producer_plan", { dir, action, data }),

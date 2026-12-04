@@ -966,3 +966,6 @@ body:has(.overlay) .tour { visibility: hidden; }
 .as-history li { display: flex; align-items: center; gap: var(--sp-3); }
 .as-side .num { overflow-wrap: anywhere; }
 @media (max-width: 900px) { .as-body { grid-template-columns: minmax(0, 1fr); } }
+.as-views { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.as-views li { display: grid; gap: var(--sp-1); justify-items: center; font-size: 12px; }
+.as-sheet { margin: var(--sp-3) 0; } .as-sheet img { max-width: 100%; border-radius: 8px; } .as-sheet .num { overflow-wrap: anywhere; }

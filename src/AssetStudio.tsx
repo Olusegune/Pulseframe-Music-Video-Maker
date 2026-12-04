@@ -10,6 +10,8 @@ import * as I from "./icons";
 
 const KINDS: RefKind[] = ["character", "wardrobe", "set", "prop", "lighting", "style"];       // the things that have pictures
 const PICTURES = ["png", "jpg", "jpeg", "webp"];
+const ANGLES: Partial<Record<RefKind, string[]>> = { character: ["front", "three_quarter", "side", "back", "face"], wardrobe: ["front", "back"], prop: ["front", "three_quarter", "side"] };
+const ANGLE: Record<string, string> = { front: "Front", three_quarter: "Three-quarter", side: "Side", back: "Back", face: "Face" };
 const HOW: Record<string, string> = { generated: "Made here", chosen: "Chosen by you", found: "Added", imported: "Imported" };
 
 /** One asset at a time: its pictures and what each is for, every earlier version, and the shots that use it. Same library as the Library sheet. */
@@ -21,7 +23,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const [usedIn, setUsedIn] = useState<Record<string, string[]>>({});
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const [draft, setDraft] = useState<{ kind: RefKind; name: string } | null>(null);
-  const [panel, setPanel] = useState<"make" | "library" | "affected" | null>(null);
+  const [panel, setPanel] = useState<"make" | "views" | "library" | "affected" | null>(null);
   const [err, setErr] = useState("");
 
   const load = useCallback(() => {
@@ -40,12 +42,16 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const it: RefItem | undefined = items.find((i) => i.id === id) ?? items[0];
   const pictures = it?.files.filter(isPicture) ?? [];
   const history = [...(it?.revisions ?? [])].reverse();
+  const angles = (it && !it.sheet && ANGLES[it.kind]) || [];
+  const views = angles.map((a) => ({ angle: a, file: it?.views?.[a] && it.files.includes(it.views[a]) ? it.views[a] : undefined }));
+  const made = views.filter((v) => v.file).length;
+  const toMake = views.filter((v) => !v.file);
 
   useEffect(() => {
-    const want = [...items.map((i) => i.files.find(isPicture)), ...pictures, ...history.map((r) => r.files[0]?.path)]
+    const want = [...items.map((i) => i.files.find(isPicture)), ...pictures, ...history.map((r) => r.files[0]?.path), it?.view_sheet]
       .filter((f): f is string => !!f && !(f in thumbs));
     if (want.length) api.thumbs(dir, [...new Set(want)]).then((t) => setThumbs((o) => ({ ...o, ...t }))).catch(() => {});
-  }, [lib, it?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lib, it?.id, it?.view_sheet]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const call = async (action: string, data: Record<string, unknown>) => {
     setErr("");
@@ -63,6 +69,11 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       const rel = (await api.importReference(dir, f)).ref.replace(/^project:/, "");
       await call("replace", { id: it.id, file: rel, index: null });
     } catch (e) { setErr(errorText(e)); }
+  };
+  const assemble = async () => {
+    if (!it) return;
+    setErr("");
+    try { await api.refgen(dir, "sheet", { id: it.id }); changed(); } catch (e) { setErr(errorText(e)); }
   };
   const create = async () => {
     if (!draft?.name.trim()) return;
@@ -112,6 +123,14 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
               <button className="btn" onClick={addPicture}>Add my picture…</button>
               {!!pictures.length && <button className="btn ghost" onClick={() => ops.replacePicture(it)}>Replace the main picture…</button>}
             </div>
+            {angles.length > 0 && !!pictures.length && <><h3>Views</h3>
+              <ul className="as-views">{views.map((v) => <li key={v.angle}>{img(v.file, `${it.name}, ${ANGLE[v.angle]} view`, 72)}<span className="dim">{ANGLE[v.angle]}</span></li>)}</ul>
+              <div className="sheet-actions">
+                <button className="btn" onClick={() => setPanel("views")} title="You see the price before anything is sent">{toMake.length ? "Make views…" : "Make views again…"}</button>
+                {made >= 2 && <button className="btn ghost" onClick={assemble} title="Side by side in one picture. Free, made on this computer.">Put views on a sheet</button>}
+              </div>
+              {it.view_sheet && thumbs[it.view_sheet] && <figure className="as-sheet"><img src={api.mediaUrl(`${dir}/${thumbs[it.view_sheet]}`)} alt={`${it.name}, view sheet`} />
+                <figcaption className="dim">For you to look at or share. Models are sent the separate views, not this sheet. <span className="num">{it.view_sheet}</span></figcaption></figure>}</>}
             {history.length > 0 && <><h3>Versions</h3>
               <ul className="as-history">{history.map((r) => <li key={r.id}>{img(r.files[0]?.path, `${it.name}, version ${r.id.slice(2)}`, 56)}
                 <b>{state(r)}</b><span className="dim">{[HOW[r.source?.how ?? ""], r.at && new Date(r.at * 1000).toLocaleDateString(), `${r.files.length} ${r.files.length === 1 ? "picture" : "pictures"}`].filter(Boolean).join(" · ")}</span></li>)}</ul></>}
@@ -124,6 +143,8 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
           </aside>
         </div>}
       {panel === "make" && <RefGenSheet dir={dir} onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
+      {panel === "views" && it && <RefGenSheet dir={dir} views={(toMake.length ? toMake : views).map((v) => `view_${v.angle}__${it.id}`)}
+        onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
       {panel === "library" && <LibrarySheet dir={dir} scenes={scenes} onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
       {panel === "affected" && it && <AffectedShots dir={dir} itemId={it.id} onClose={() => setPanel(null)} onChanged={changed} />}
     </Sheet>

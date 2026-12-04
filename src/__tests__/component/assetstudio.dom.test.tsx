@@ -46,4 +46,16 @@ describe("the asset studio", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(calls("upsert")[0]?.args?.data).toMatchObject({ kind: "character", name: "Rooftop", files: [] }));
   });
+
+  it("asks for views of the chosen asset only, and queues nothing by opening", async () => {
+    fake.on("refgen", () => ({ candidates: [], jobs: [] }));
+    fake.on("key_status", () => ({}));
+    fake.on("render_catalog", () => []);
+    studio();
+    await userEvent.click(await screen.findByRole("button", { name: "Make views…" }));
+    await screen.findByRole("dialog", { name: "Make views" });
+    const asked = fake.called("refgen").map((c) => c.args);
+    expect(asked[0]).toMatchObject({ action: "status", data: { views: ["view_front__c1", "view_three_quarter__c1", "view_side__c1", "view_back__c1", "view_face__c1"] } });
+    expect(asked.some((a) => a?.action === "queue")).toBe(false);
+  });
 });

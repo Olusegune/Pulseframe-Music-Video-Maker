@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Views, one at a time:** make front, three-quarter, side, back and face pictures of a character (fewer for outfits and props), each shown the main picture. You see the price before anything is sent, and each is added only when you choose it.
+- **View sheet:** put the chosen views side by side, free. Models are sent the separate views, not the sheet.
 - **Asset studio** (left rail, Assets): each character, outfit, place, prop, lighting and style with its pictures and what each is for, earlier versions, and the shots that use it. The reference library opens from there.
 
 ## 1.63.0 (2026-12-04)
