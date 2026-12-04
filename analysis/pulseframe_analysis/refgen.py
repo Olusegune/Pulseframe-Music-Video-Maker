@@ -451,7 +451,7 @@ def use(d: str, job_id: str) -> dict:
     it["files"] = [j["output"]] + keep
     it["generated_from_spec"] = True
     library._legacy_set(p, library._legacy_slot(p, it), it)          # or the older Materials slot brings the old picture back on the next open
-    library.save_library(d, p, lib)
+    library.save_library(d, p, lib, {it["id"]: {"how": "generated", "job": j["id"], "model": j.get("model"), "provider": j.get("provider")}})
     _retire_others(store, j["asset_id"], j["id"])                                              # one chosen picture per item
     store.update(j, used=True, replaced=False)
     return status(d)
@@ -489,7 +489,7 @@ def own(d: str, item_id: str, rel: str) -> dict:
     it["files"] = [rel] + [f for f in it.get("files") or [] if library.media_kind(f) != "image"]
     it.pop("generated_from_spec", None)
     library._legacy_set(p, library._legacy_slot(p, it), it)
-    library.save_library(d, p, lib)
+    library.save_library(d, p, lib, {it["id"]: {"how": "chosen"}})
     from .render import Store
     _retire_others(Store(d), item_id, None)
     return cards(d)

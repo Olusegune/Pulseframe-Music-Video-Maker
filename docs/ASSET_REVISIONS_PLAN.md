@@ -1,6 +1,6 @@
 # Stage 2: asset revisions, shot pinning and reference roles
 
-Status: **defaults accepted (see Decisions); step 1 is done.** Baseline: 1.62.0 (`9e4df7f`). The table below describes 1.62.0.
+Status: **defaults accepted (see Decisions); steps 1 and 2 are done.** Baseline: 1.62.0 (`9e4df7f`). The table below describes 1.62.0.
 
 ## The goal
 
@@ -55,7 +55,8 @@ Identical content is stored once. Nothing in this stage deletes from that folder
 ```
 
 - `id` of the item never changes, so existing assignments keep working.
-- `files` always mirrors the current revision. Every existing reader keeps working.
+- `files` keeps its working names, and the current revision holds a stored copy of the same content (`from` names the working file). Every existing reader keeps working.
+- Only pictures are versioned; video and sound references are not.
 - A revision's pictures never change after it is made. A new picture is a new revision.
 - States: `candidate`, `approved`, `rejected`, `archived`. `current` always names an approved revision, or is absent.
 - Today's "use this picture" (`refgen.use`, `refgen.own`) becomes: make a revision, approve it, make it current.

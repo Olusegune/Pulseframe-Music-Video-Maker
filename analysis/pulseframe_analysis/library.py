@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from . import revisions
+from .projectlock import locked
 from .safe import sha1 as _sha1
 import json
 import os
@@ -138,12 +140,15 @@ def _mark_sheets(lib: dict) -> bool:
 
 
 def load(d: str) -> tuple[dict, dict]:
-    p = _read(os.path.join(d, "project.json"), {})
-    had = isinstance(p.get("library"), dict)
-    lib = migrate(p)
-    fixed = _mark_sheets(lib)
-    if not had or sync_legacy(p, lib) or fixed:
-        _write(os.path.join(d, "project.json"), p)
+    with locked(d):
+        p = _read(os.path.join(d, "project.json"), {})
+        had = isinstance(p.get("library"), dict)
+        lib = migrate(p)
+        fixed = _mark_sheets(lib)
+        synced = sync_legacy(p, lib)
+        noted = revisions.record(d, lib)
+        if not had or synced or fixed or noted:
+            _write(os.path.join(d, "project.json"), p)
     return p, lib
 
 
@@ -238,7 +243,8 @@ def fit_to_model(refs: list[dict], limits: dict) -> tuple[list[dict], list[str]]
     return kept, dropped
 
 
-def save_library(d: str, p: dict, lib: dict) -> dict:
+def save_library(d: str, p: dict, lib: dict, sources: dict | None = None) -> dict:
+    revisions.record(d, lib, sources)
     p["library"] = lib
     _write(os.path.join(d, "project.json"), p)
     return lib
