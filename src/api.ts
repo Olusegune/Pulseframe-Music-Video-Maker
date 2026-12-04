@@ -100,7 +100,7 @@ export const AUTO_IMAGE_MODEL: Record<string, string> = {
 
 export type Style = { id: string; name: string; group: string; description: string; prompt: string; avoid: string; fit?: string };
 export type LookStrength = "subtle" | "standard" | "strict";
-export type Look = { style: string; notes?: string; prompt?: string; avoid?: string; strength?: LookStrength; [more: string]: unknown };
+export type Look = { style: string; notes?: string; prompt?: string; avoid?: string; strength?: LookStrength; skin?: "on" | "off"; [more: string]: unknown };
 export type LookCheck = { look: { id: string; name: string; family: "real" | "unsure" | "stylised" }; strength: LookStrength;
   items: { id: string; name: string; kind: string; picture: string; state: "match" | "other" | "unrecorded" | "yours" | "free" }[];
   counts: Record<"match" | "other" | "unrecorded" | "yours", number>; flagged_shots: string[]; redraw: string[]; lead: string | null; advice: string };
@@ -411,6 +411,7 @@ export const api = {
   storyboard: (dir: string) => invoke<Board>("library", { dir, action: "storyboard", data: {} }),
   thumbs: (dir: string, srcs: string[]) => invoke<Record<string, string | null>>("library", { dir, action: "thumbs", data: { srcs } }),
   appReady: () => invoke<void>("app_ready"),
+  bootStep: (step: "ui" | "engine" | "projects", state: "ok" | "setup" | "failed") => invoke<void>("boot_step", { step, state }),
   engineStatus: () => invoke<{ ready: boolean; dev: boolean; gpu: boolean }>("engine_status"),
   engineSetupSize: () => invoke<number>("engine_setup_size"),
   setupEngine: () => invoke<{ ready: boolean }>("setup_engine"),

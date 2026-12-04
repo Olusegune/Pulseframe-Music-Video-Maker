@@ -104,12 +104,29 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
           {tab === "brain" && <BrainPanel openaiKey={status.openai} openrouterKey={!!status.openrouter} googleKey={!!status.google} />}
           {tab === "computer" && <>
             <InterfaceSize />
+            <OpeningPicture />
             <ComfyPanel />
             <LocalModelsPanel />
           </>}
           {tab === "updates" && <UpdateRow />}
         </div>
       </Sheet>
+  );
+}
+
+/** Which opening screen to show. The splash window reads the same stored choice. */
+function OpeningPicture() {
+  const [pin, setPin] = useState(() => { try { return localStorage.getItem("pf-splash-pin") ?? ""; } catch { return ""; } });
+  const choose = (v: string) => { setPin(v); try { if (v) localStorage.setItem("pf-splash-pin", v); else localStorage.removeItem("pf-splash-pin"); } catch { /* the choice lasts only for this window */ } };
+  return (
+    <section className="key-group" aria-label="Opening picture">
+      <h3>Opening picture <span className="dim">shown while PULSEFRAME starts</span></h3>
+      <select className="text-input" aria-label="Opening picture" value={pin} onChange={(e) => choose(e.target.value)}>
+        <option value="">Take turns</option>
+        <option value="studio">Direct music into motion</option>
+        <option value="classic">From song to screen</option>
+      </select>
+    </section>
   );
 }
 

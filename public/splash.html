@@ -7,7 +7,10 @@
   /* One calm picture (the wordmark, its tagline and the artwork; no paragraph and no row of steps) fades in; the version and what is new in it are written over its empty top-left corner.
      ~0.45 s the first time, ~0.2 s for frequent launches, a still frame with reduced motion. The main window replaces this as soon as it is ready. */
   html, body { margin: 0; height: 100%; background: #05070a; overflow: hidden; cursor: default; user-select: none; }
-  .art { position: absolute; inset: 0; background: #05070a url("onboarding/splash_pulseframe.webp") center / contain no-repeat; opacity: 0; }
+  .art { position: absolute; inset: 0; background: #05070a center / contain no-repeat; opacity: 0; }
+  /* The openings take turns (the script picks one). Each says where its version badge sits, so it never lands on that picture's own wordmark. */
+  .art-classic .art { background-image: url("onboarding/splash_pulseframe.webp"); }
+  .art-studio .art { background-color: #151413; background-image: url("onboarding/splash_studio.webp"); }
   .play .art { animation: fade 450ms ease-out forwards; }
   .play.quick .art { animation-duration: 200ms; }
   .still .art { opacity: 1; }
@@ -15,16 +18,21 @@
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .ver { position: absolute; left: 7.6%; top: 16.5%; display: flex; flex-direction: column; gap: 7px; opacity: 0;
     font: 400 clamp(11px, 1.25vw, 15px)/1.4 "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", -apple-system, sans-serif; color: rgba(244,247,250,.86); text-shadow: 0 1px 10px rgba(0,0,0,.85); }
+  .art-studio .ver { top: 8%; left: 4.5%; }
   .play .ver { animation: rise 380ms cubic-bezier(.2,.8,.2,1) 420ms forwards; }
   .play.quick .ver { animation-duration: 220ms; animation-delay: 120ms; }
   .still .ver { opacity: 1; }
   .ver .pill { align-self: flex-start; padding: 3px 11px; border: 1px solid rgba(232,180,92,.75); border-radius: 999px; background: rgba(5,7,10,.55); color: #f4d28f; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: .86em; backdrop-filter: blur(4px); }
   .ver .pill span { color: rgba(244,247,250,.6); font-weight: 400; letter-spacing: .06em; margin-left: 8px; }
   @media (prefers-reduced-motion: reduce) { .play .art, .play .ver { animation: none !important; opacity: 1; } }
-  /* Close and guide buttons (softly rounded, like every button in the app), and a hairline that runs down while the splash is up */
-  .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: #e8b45c; transform-origin: left; animation: run 4.5s linear forwards; opacity: .75; }
-  @keyframes run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-  @media (prefers-reduced-motion: reduce) { .bar { animation: none; transform: scaleX(0); } }
+  /* What the app is doing now, and how far it has got. The bar moves only when the app reports a step done: it is never run on a timer. */
+  .load { position: absolute; left: 4.5%; bottom: 8.5%; width: 25.4%; display: flex; flex-direction: column; gap: 10px; color: rgba(244,247,250,.9);
+    font: 400 clamp(11px, 1.35vw, 16px)/1.4 "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", -apple-system, sans-serif; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+  .track { height: 4px; border-radius: 999px; background: rgba(244,247,250,.18); overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #c9964a, #f4d28f); transition: width 350ms cubic-bezier(.2,.8,.2,1); }
+  .ready .art { cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+  /* Close and guide buttons (softly rounded, like every button in the app) */
   .x, .guide { position: absolute; z-index: 5; border: 1px solid rgba(244,247,250,.22); background: rgba(5,7,10,.38); color: rgba(244,247,250,.8); border-radius: 6px; cursor: pointer; font: 600 12.5px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif; letter-spacing: .04em; backdrop-filter: blur(4px); }
   .x { top: 12px; right: 12px; width: 34px; height: 34px; font-size: 16px; }
   .guide { right: 14px; bottom: 12px; height: 28px; padding: 0 12px; font-size: 11.5px; }
@@ -33,11 +41,14 @@
 </style>
 </head>
 <body>
-<div class="art" role="img" aria-label="PULSEFRAME, the AI music video maker. From song to screen. Import, analyze, design, generate, edit and export."></div>
+<div class="art" id="art" role="img" aria-label="PULSEFRAME"></div>
 <div class="ver" id="ver" aria-live="polite"></div>
 <button class="x" id="x" type="button" aria-label="Close this and open the app" title="Close (Esc)">&#x2715;</button>
 <button class="guide" id="guide" type="button" title="Open the guide: how PULSEFRAME works, with pictures">Open the guide</button>
-<div class="bar" aria-hidden="true"></div>
+<div class="load">
+  <div id="status" role="status" aria-live="polite">Preparing your studio</div>
+  <div class="track" id="track" role="progressbar" aria-label="Opening progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill" id="fill"></div></div>
+</div>
 <script>
   // Frequent launches get the short version; reduced motion gets the finished frame.
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches, quick = false;
@@ -46,7 +57,47 @@
     quick = Date.now() - last < 3 * 86400000;
     localStorage.setItem("pf-splash-last", String(Date.now()));
   } catch (e) {}
-  document.body.className = reduce ? "still" : quick ? "play quick" : "play";
+  // Which opening this time: the one chosen in Settings, otherwise any other than the last one shown.
+  var ARTS = {
+    classic: "PULSEFRAME, the AI music video maker. From song to screen.",
+    studio: "PULSEFRAME. Direct music into motion."
+  };
+  var names = Object.keys(ARTS), art = names[0];
+  try {
+    var pin = localStorage.getItem("pf-splash-pin"), prev = localStorage.getItem("pf-splash-art");
+    var others = names.filter(function (n) { return n !== prev; });
+    art = names.indexOf(pin) >= 0 ? pin : others[Math.floor(Math.random() * others.length)];
+    localStorage.setItem("pf-splash-art", art);
+  } catch (e) {}
+  document.body.className = (reduce ? "still" : quick ? "play quick" : "play") + " art-" + art;
+  document.getElementById("art").setAttribute("aria-label", ARTS[art]);
+  // The real steps of opening. The app reports each one (boot_step); this window only reads them.
+  var STEPS = [
+    { id: "ui", doing: "Preparing your studio", setup: "", failed: "The window could not be drawn" },
+    { id: "engine", doing: "Checking the engine", setup: "The engine needs setting up", failed: "The engine check failed" },
+    { id: "projects", doing: "Reading your projects", setup: "", failed: "Your projects could not be read" }
+  ];
+  var ready = false;
+  function showProgress(state) {
+    var done = STEPS.filter(function (s) { return state && state[s.id]; });
+    var next = STEPS.filter(function (s) { return !(state && state[s.id]); })[0];
+    var trouble = done.map(function (s) { return state[s.id] === "ok" ? "" : s[state[s.id]] || ""; }).filter(Boolean);
+    var pct = Math.round(100 * done.length / STEPS.length);
+    var text = next ? next.doing : trouble.length ? trouble.join(". ") : "Studio ready. Click to open.";
+    document.getElementById("fill").style.width = pct + "%";
+    document.getElementById("track").setAttribute("aria-valuenow", String(pct));
+    var line = document.getElementById("status");
+    if (line.textContent !== text) line.textContent = text;
+    ready = !next;
+    document.body.classList.toggle("ready", ready);
+    return ready;
+  }
+  function poll() {
+    var ask;
+    try { ask = window.__TAURI_INTERNALS__.invoke("splash_state"); } catch (e) { return; }
+    ask.then(function (state) { if (!showProgress(state)) setTimeout(poll, 120); }, function () {});
+  }
+  poll();
   // The version and what is new in it come from version.json, which ships beside this page (a test keeps it in step with package.json).
   fetch("version.json").then(function (r) { return r.json(); }).then(function (v) {
     var box = document.getElementById("ver"), pill = document.createElement("div");
@@ -58,6 +109,7 @@
   function closeSplash(guide) {
     try { window.__TAURI_INTERNALS__.invoke("splash_close", { guide: !!guide }); } catch (e) {}
   }
+  document.getElementById("art").addEventListener("click", function () { if (ready) closeSplash(false); });
   document.getElementById("x").addEventListener("click", function () { closeSplash(false); });
   document.getElementById("guide").addEventListener("click", function () { closeSplash(true); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSplash(false); });

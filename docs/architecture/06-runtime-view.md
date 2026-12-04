@@ -18,6 +18,7 @@ sequenceDiagram
     U->>S: setup_engine (download about 2 GB, checksums)
     S-->>U: engine-progress events
   end
+  U->>S: boot_step (interface, engine, projects), read by the splash progress bar
   U->>S: app_ready (after the first paint)
   S->>S: wait for the splash minimum, set the dark theme, show the main window, close the splash
   U->>S: list_projects, hidden_count

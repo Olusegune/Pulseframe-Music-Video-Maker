@@ -74,7 +74,8 @@ def collect(d: str) -> list[dict]:
                     sev = "major" if i.get("severity") == "major" else "minor"
                     add(sid, "take review", sev, f"{(i.get('kind') or 'issue').replace('_', ' ').capitalize()} in the take",
                         i.get("detail", ""), i.get("fix", ""), "video", take["id"], ["accept", "ignore", "fix", "regenerate"])
-                if rv.get("status") == "unchecked" or not rv.get("reviewed"):
+                blind = rv.get("status") == "good" and "visual" in rv and rv["visual"] is None     # reviews saved before "good" meant looked at
+                if rv.get("status") == "unchecked" or blind or not rv.get("reviewed"):
                     unchecked.append(sid)
         # 2. the approved keyframe's check
         ref = kfs.get(sid)

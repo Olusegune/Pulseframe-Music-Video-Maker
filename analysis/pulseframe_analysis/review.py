@@ -168,6 +168,18 @@ def visual(d: str, project: dict, shot: dict, take: str, need: float) -> dict | 
     return out
 
 
+def coverage(technical_issues: list[dict], seen: dict | None, error: str | None, acting_asked: bool) -> dict:
+    """What was actually checked, kept apart: "passed" and "findings" mean a check ran; "unable" means it was tried and failed; "not_run" means nobody looked."""
+    def of(issues):
+        return "findings" if issues else "passed"
+    if seen is None:
+        visual = "unable" if error else "not_run"
+        return {"technical": of(technical_issues), "visual": visual, "performance": visual if acting_asked else "not_run"}
+    issues = seen.get("issues") or []
+    return {"technical": of(technical_issues), "visual": of(issues),
+            "performance": of([i for i in issues if i.get("kind") == "performance"]) if acting_asked else "not_run"}
+
+
 def review_job(d: str, job: dict, project: dict, shot: dict) -> dict:
     take = os.path.join(d, job["output"])
     need = shot["end"] - shot["start"]
@@ -179,14 +191,17 @@ def review_job(d: str, job: dict, project: dict, shot: dict) -> dict:
         except Exception as e:  # review must never break rendering
             from .director import openai_error
             result["visual_error"] = openai_error(e)
-    all_issues = issues + ((result["visual"] or {}).get("issues") or [])
+    seen, error = result["visual"], result.get("visual_error")
+    all_issues = issues + ((seen or {}).get("issues") or [])
     result["issues"] = all_issues
+    # "good" is only ever said about a take somebody looked at
     result["status"] = ("needs_attention" if any(i["severity"] == "major" for i in all_issues)
-                        else "minor" if all_issues else "unchecked" if result.get("visual_error") else "good")
-    result["summary"] = (result["visual"] or {}).get("summary") or (
+                        else "minor" if all_issues else "unchecked" if seen is None else "good")
+    result["coverage"] = coverage(issues, seen, error, performance_brief(d, shot) is not None)
+    result["summary"] = (seen or {}).get("summary") or (
         all_issues[0]["detail"] if all_issues
-        else f"Technical checks passed; not checked visually. {result['visual_error']}" if result.get("visual_error")
-        else "Looks good.")
+        else f"Technical checks passed; not checked visually. {error or 'No model that can see pictures is set up.'}" if seen is None
+        else "No problems found in the frames checked.")
     result["fixes"] = [i["fix"] for i in all_issues if i.get("fix")]
     return result
 

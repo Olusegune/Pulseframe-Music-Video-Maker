@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.62.0 (2026-12-04)
+
+- **Two opening screens.** A new one, "Direct music into motion", takes turns with "From song to screen". Settings, This computer, can keep one.
+- **A real progress bar on the opening screen.** It moves when the interface, the engine check and the project list have actually finished, says so if one of them failed, and offers a click to open once all three are done. It replaces the countdown line.
+- **Fix, Review:** a take that nobody looked at (no model that can see pictures) is now "Not checked visually", no longer "Looks good", including takes reviewed by earlier versions. Each new review records technical, visual and performance coverage separately.
+- **Fix, prompts:** realistic skin pores are asked for only on photographic looks. Feature 3D, rotoscope, custom and "match my references" looks keep their own surfaces unless you choose otherwise under Look, Skin detail. This changes the prompts of existing projects using those looks.
+
 ## 1.61.2 (2026-11-02)
 
 - **Fix, Colour Studio:** the LUT section (choose a look-up table, its strength, and Add a .cube file) was the last item in the sliders column of a height-limited panel, so it sat out of sight behind a scroll that was easy to miss and LUTs looked missing. It is now the first section, open when the sheet opens.

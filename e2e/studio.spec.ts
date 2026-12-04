@@ -75,6 +75,15 @@ test.describe("the Studio's top bar", () => {
     expect(over).toBeLessThanOrEqual(1);
     await expect(page.locator(".topbar .btn.hero")).toBeVisible();
   });
+
+  test("still fits the narrowest window when the system font runs wide", async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await openStudio(page);
+    await page.addStyleTag({ content: "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }" });
+    const over = await page.locator(".topbar").evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(over).toBeLessThanOrEqual(1);
+    await expect(page.locator(".topbar .btn.hero")).toBeVisible();
+  });
 });
 
 test.describe("the left rail", () => {

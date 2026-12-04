@@ -327,6 +327,31 @@ const SPLASH_MIN: std::time::Duration = std::time::Duration::from_millis(4500);
 static SPLASH_SKIP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static OPEN_GUIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// How far opening has got, for the splash's progress bar: the main window reports each step as it really finishes. 0 = not yet.
+const BOOT_STEPS: [&str; 3] = ["ui", "engine", "projects"];
+const BOOT_STATES: [&str; 3] = ["ok", "setup", "failed"];
+static BOOT: [std::sync::atomic::AtomicU8; 3] = [std::sync::atomic::AtomicU8::new(0), std::sync::atomic::AtomicU8::new(0), std::sync::atomic::AtomicU8::new(0)];
+
+/// Only the known step and state names are accepted; anything else is ignored.
+#[tauri::command]
+fn boot_step(step: String, state: String) {
+    if let (Some(i), Some(s)) = (BOOT_STEPS.iter().position(|x| *x == step), BOOT_STATES.iter().position(|x| *x == state)) {
+        BOOT[i].store(s as u8 + 1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+fn splash_state() -> Value {
+    let mut out = serde_json::Map::new();
+    for (i, name) in BOOT_STEPS.iter().enumerate() {
+        let n = BOOT[i].load(std::sync::atomic::Ordering::Relaxed) as usize;
+        if n > 0 {
+            out.insert((*name).into(), json!(BOOT_STATES[n - 1]));
+        }
+    }
+    Value::Object(out)
+}
+
 /// The window is dark (tauri.conf.json says so) but on Windows the menu bar under the title bar was drawn white. Ask for the dark theme explicitly, then take the menu off and
 /// put it back so the system paints it again. Whether this is enough has to be looked at in the real window: the page preview has no native menu.
 fn dark_chrome(w: &tauri::WebviewWindow) {
@@ -3012,7 +3037,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            key_status, set_key, delete_key, splash_close, read_text, list_projects, create_project, load_project,
+            key_status, set_key, delete_key, splash_close, boot_step, splash_state, read_text, list_projects, create_project, load_project,
             analyze_project, direct_project, ensure_renderer, render_catalog, model_manifest, render_preview,
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,

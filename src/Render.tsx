@@ -1,4 +1,5 @@
 import { FinalPrompt } from "./FinalPrompt";
+import { reviewSummary } from "./reviewSwap";
 import { Sheet } from "./Sheet";
 import { LookCheck } from "./LookCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -297,7 +298,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
               {j.error && <div className="take-err">{j.error}</div>}
               {j.state === "ready" && j.review?.reviewed && (
                 <div className={`take-err ${needsAttention(j) ? "warn" : ""}`}>
-                  {j.review.accepted ? "Kept by you. " : ""}{j.review.summary}
+                  {j.review.accepted ? "Kept by you. " : ""}{reviewSummary(j.review)}
                   {needsAttention(j) && <ul className="ri-issues">{(j.review.issues ?? []).map((i, k) => <li key={k}>{i.detail}</li>)}</ul>}
                 </div>)}
               {j.state === "ready" && shot.revised && j.created < shot.revised && j.kind !== "lipsync" &&

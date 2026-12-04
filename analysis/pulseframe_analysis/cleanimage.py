@@ -2,13 +2,16 @@
 beauty-filter skin and heavy grain or noise. The guard asks for the opposite, as a negative prompt where the model has one and as plain wording where it does not.
 
 It is overridable: `project["clean_image"] = {"enabled": false}` turns it off; `{"warm": true}` / `{"grain": true}` / `{"skin": false}` let a project keep a deliberate warm
-grade, film grain or stylised skin. A look that wants those (film, nostalgia, sepia, vintage, grain in the look's own words) relaxes the matching part by itself.
+grade, film grain or stylised skin. Pores are asked for only where the look is photographic: a stylised look keeps its own materials. The Look sheet's
+"Skin detail" choice (`project["look"]["skin"]` = "on" / "off") overrides that. A look that wants those (film, nostalgia, sepia, vintage, grain in the look's own words) relaxes the matching part by itself.
 """
 from __future__ import annotations
 
 import re
 
-SKIN_LOOKS = {"auto", "custom", "", "photoreal-cgi", "live-action", "rotoscope", "feature-3d"}     # looks with realistic-looking people
+SKIN_LOOKS = {"photoreal-cgi", "live-action"}                  # looks whose people are meant to have photographic skin
+WRITTEN_LOOKS = {"auto", "custom", ""}                          # the look is the references or the filmmaker's words: skin texture only if the words ask for a photograph
+PHOTO_WORDS = re.compile(r"(?<!no )(?<!not )(?<!non-)\b(photo[- ]?real\w*|photographic|live[- ]action|realistic skin|skin pores)\b", re.I)
 GRAIN_LOOKS = {"live-action", "painterly", "paint-on-glass", "sand", "stop-motion", "hand-drawn-2d", "claymation", "puppet"}   # grain or texture is part of the look
 WARM_WORDS = re.compile(r"\b(sepia|vintage|warm[- ]toned|amber|golden[- ]hour|nostalgi\w*|retro|faded|polaroid|kodachrome|technicolou?r)\b", re.I)
 GRAIN_WORDS = re.compile(r"\b(grain\w*|film stock|16 ?mm|35 ?mm|super ?8|vhs|lo-?fi|gritty|noisy|noise)\b", re.I)
@@ -30,10 +33,16 @@ def parts(project: dict, look: dict | None = None) -> dict:
     o = _opts(project)
     if o.get("enabled") is False:
         return {"warm": False, "skin": False, "grain": False}
-    lid = (look or {}).get("id") or ""
+    lid = (look or {}).get("id") or (look or {}).get("style") or ""
+    chosen = project["look"].get("skin") if isinstance(project.get("look"), dict) else None
     text = " ".join(str(x) for x in ((look or {}).get("prompt"), project["look"].get("notes") if isinstance(project.get("look"), dict) else ""))
     warm = not (o.get("warm") is True or WARM_WORDS.search(text))
-    skin = bool(o["skin"]) if "skin" in o else lid in SKIN_LOOKS
+    if "skin" in o:
+        skin = bool(o["skin"])
+    elif chosen in ("on", "off"):
+        skin = chosen == "on"
+    else:
+        skin = lid in SKIN_LOOKS or (lid in WRITTEN_LOOKS and bool(PHOTO_WORDS.search(text)))
     grain = "on"
     if o.get("grain") is True or GRAIN_WORDS.search(text):
         grain = False
