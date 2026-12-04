@@ -89,6 +89,13 @@ def migrate(project: dict) -> dict:
     return lib
 
 
+def _swap_picture(files: list[str] | None, path: str) -> list[str]:
+    """`path` takes the place of the item's main picture; its other pictures and written specs stay."""
+    old = list(files or [])
+    main = next((f for f in old if media_kind(f) == "image"), None)
+    return [path] + [f for f in old if f not in (main, path)]
+
+
 def sync_legacy(project: dict, lib: dict) -> bool:
     """Materials (the simple checklist) still writes the older slots; bring new ones into the library."""
     refs = project.get("references") or {}
@@ -99,7 +106,7 @@ def sync_legacy(project: dict, lib: dict) -> bool:
             continue
         hit = next((i for i in lib["items"] if i["kind"] == "character" and i["name"].lower() == name.lower()), None)
         if hit:
-            hit["files"] = [path]
+            hit["files"] = _swap_picture(hit.get("files"), path)
         else:
             lib["items"].append({"id": "c_" + _sha1(name.encode()).hexdigest()[:8], "kind": "character",
                                  "name": name, "files": [path], "notes": ""})
@@ -111,7 +118,7 @@ def sync_legacy(project: dict, lib: dict) -> bool:
             continue
         hit = next((i for i in lib["items"] if i["id"] == iid), None)
         if hit:
-            hit["files"] = [path]
+            hit["files"] = _swap_picture(hit.get("files"), path)
         else:
             lib["items"].append({"id": iid, "kind": kind, "name": name, "files": [path], "notes": "", "sheet": True})
             if kind != "character":

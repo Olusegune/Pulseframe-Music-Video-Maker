@@ -450,6 +450,7 @@ def use(d: str, job_id: str) -> dict:
     keep = [f for f in it.get("files") or [] if library.media_kind(f) not in ("image",)]      # specs and other documents stay
     it["files"] = [j["output"]] + keep
     it["generated_from_spec"] = True
+    library._legacy_set(p, library._legacy_slot(p, it), it)          # or the older Materials slot brings the old picture back on the next open
     library.save_library(d, p, lib)
     _retire_others(store, j["asset_id"], j["id"])                                              # one chosen picture per item
     store.update(j, used=True, replaced=False)
@@ -487,6 +488,7 @@ def own(d: str, item_id: str, rel: str) -> dict:
         raise SystemExit("That reference is gone.")
     it["files"] = [rel] + [f for f in it.get("files") or [] if library.media_kind(f) != "image"]
     it.pop("generated_from_spec", None)
+    library._legacy_set(p, library._legacy_slot(p, it), it)
     library.save_library(d, p, lib)
     from .render import Store
     _retire_others(Store(d), item_id, None)
