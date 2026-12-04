@@ -398,6 +398,8 @@ def apply_swaps(d: str, shots=None) -> dict:
         elif isinstance(j.get("still_check"), dict) and j["still_check"].get("ok") is False:
             skipped.append({"shot": sid, "reason": "the new picture failed its check"})
         else:
+            from .library import pin_from_job
+            pin_from_job(d, sid, j)
             kf.setdefault(plan_name, {})[sid] = "project:" + j["output"]
             applied.append(sid)
     if applied:

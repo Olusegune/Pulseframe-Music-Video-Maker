@@ -83,9 +83,10 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
       setRemoved(null);
     } catch (e) { setErr(errorText(e)); }
   };
-  const remove = async (it: RefItem) => {
+  const remove = async (it: RefItem, pinned: string[] = []) => {
     setErr("");
-    if (!await ask(`Remove “${it.name}” from the library?\n\nShots stop using it. The picture stays in the project folder, and you can undo this right after.`, { ok: "Remove", danger: true })) return;
+    const held = pinned.length ? `These shots were approved with it and keep using its picture: ${pinned.join(", ")}. Other shots stop using it.` : "Shots stop using it.";
+    if (!await ask(`Remove “${it.name}” from the library?\n\n${held} The picture stays in the project folder, and you can undo this right after.`, { ok: "Remove", danger: true })) return;
     try { done(await api.library<Library>(dir, "delete", { id: it.id })); setRemoved({ id: it.id, name: it.name }); }
     catch (e) { setErr(errorText(e)); }
   };

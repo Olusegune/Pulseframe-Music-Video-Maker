@@ -189,7 +189,7 @@ export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: b
 export type EngineEvent = { task: string; event: string; job?: unknown; stage?: string; progress?: number; message?: string; [k: string]: unknown };
 
 export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
-export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean };
+export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean; roles?: Record<string, string> };
 export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
 export type ModelInput = { role: "first_frame" | "reference" | "end_frame" | "audio"; label: string; path: string | null; sent: boolean };
 export type UpscaleTool = { id: string; provider: "kie" | "fal"; model: string; media: "image" | "video"; label: string; blurb: string; ready: boolean; factors: number[] };
@@ -202,12 +202,13 @@ export type ChangesSince = { has_take: boolean; same: boolean; changes: TakeChan
 export type DanceIssue = { kind: "close" | "nobody" | "short" | "long" | "off_beat"; text: string; fix: string };
 export type DanceCheck = { dance_shots: number; clean: number; note: string; shots: { shot: string; start: number; end: number; framing: string; issues: DanceIssue[] }[] };
 export type Library = { items: RefItem[]; assign: { project: string[]; scenes: Record<string, { add?: string[]; remove?: string[] }>;
-  shots: Record<string, { add?: string[]; remove?: string[] }> } };
+  shots: Record<string, { add?: string[]; remove?: string[] }> }; pinned?: Record<string, string[]>; behind?: Record<string, string[]> };
+export type Affected = { id: string; name: string; current: string | null; shots: { id: string; picture: string | null; locked: boolean; approved: boolean; assumed: boolean }[] };
 export type ShotStatus = "planned" | "queued" | "generating" | "ready" | "failed" | "needs_review" | "locked";
 export type Version = { id: string; n: number; state: string; provider: string; model: string; output: string | null; kind: string;
   created: number; error?: string | null; error_kind?: string | null; cost?: number | null; cost_unit?: string | null; estimate_usd?: number | null; approved: boolean;
   review?: Job["review"]; media_kind?: "image" | "video" | null; motion?: string | null };
-export type BoardShot = { id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
+export type BoardShot = { earlier?: string[]; id: string; scene: number; heading?: string; start: number; end: number; framing?: string; beat: string;
   performers: string[]; status: ShotStatus; locked: boolean; approved: string | null; end_mode?: "none" | "own" | "next"; thumb_src: string | null;
   thumb_source: "render" | "keyframe" | "storyboard" | "placeholder"; preview: string | null; keyframe: string | null;
   transition?: string; transition_s?: number | null; fit?: FitChoice | null; take_seconds?: number | null; preview_drift?: { amp: number; period: number } | null; preview_kind?: "image" | "video" | null; preview_motion?: string | null; keyframe_check?: "fail" | "look" | "pass" | null; keyframe_model?: string | null;
@@ -270,7 +271,7 @@ export type BudgetStatus = { balances: Record<string, Balance>;
 
 /** The engine commands that change a shot's settings and can be undone (shothistory.py): after one of them succeeds the Studio is told, so it can offer Undo. */
 const TRACKED: Record<string, string[]> = {
-  library: ["approve", "approve_keyframes", "choose_keyframe", "lock"],
+  library: ["approve", "approve_keyframes", "choose_keyframe", "lock", "adopt", "follow_latest"],
   frames: ["set", "start", "chain", "choose", "use_image", "use_start"],
   compose: ["set_motion", "clear_motion", "prompt_set", "library_use"],
 };

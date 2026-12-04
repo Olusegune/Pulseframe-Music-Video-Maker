@@ -1,8 +1,9 @@
 {
-  "version": "1.62.1",
+  "version": "1.63.0",
   "date": "4 Dec 2026",
   "notes": [
-    "Fix: choosing another picture never writes over one you already have",
-    "Fix: a picture chosen for a character stays chosen"
+    "Approved shots keep the pictures they were made with",
+    "See which shots a new picture affects, and move only the ones you choose",
+    "Say what each reference picture is for"
   ]
 }
