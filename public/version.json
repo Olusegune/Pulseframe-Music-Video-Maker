@@ -1,8 +1,8 @@
 {
-  "version": "1.61.2",
-  "date": "2 Nov 2026",
+  "version": "1.62.0",
+  "date": "4 Dec 2026",
   "notes": [
-    "Fix: the LUT section in Colour Studio is now the first thing in the panel, not hidden below the sliders",
-    "Fix: Ask the director no longer stops with a JSON error on a local or OpenRouter model"
+    "Two opening screens that take turns, with a real progress bar",
+    "Fix: a take nobody looked at is now Not checked visually, not Looks good"
   ]
 }

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.62.0 (2026-12-04)
 
 - **Two opening screens.** A new one, "Direct music into motion", takes turns with "From song to screen". Settings, This computer, can keep one.
 - **A real progress bar on the opening screen.** It moves when the interface, the engine check and the project list have actually finished, says so if one of them failed, and offers a click to open once all three are done. It replaces the countdown line.
