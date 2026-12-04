@@ -18,6 +18,7 @@ Nothing here creates a second workflow: every part lands where the app already k
 """
 from __future__ import annotations
 
+import filecmp
 import json
 import os
 import re
@@ -204,9 +205,16 @@ def _copy(d: str, src: str) -> str:
     dest_dir = os.path.join(d, "assets", "producer")
     os.makedirs(dest_dir, exist_ok=True)
     name = re.sub(r"[^\w.\-]+", "_", os.path.basename(src))
-    dest = os.path.join(dest_dir, name)
-    if not os.path.exists(dest):
-        shutil.copy2(src, dest)
+    stem, ext = os.path.splitext(name)
+    n = 2
+    while True:          # the same content is kept once; a different file of the same name is kept beside it, never mistaken for it or written over it
+        dest = os.path.join(dest_dir, name)
+        if not os.path.exists(dest):
+            shutil.copy2(src, dest)
+            break
+        if filecmp.cmp(src, dest, shallow=False):
+            break
+        name, n = f"{stem}_{n}{ext}", n + 1
     return f"assets/producer/{name}"
 
 

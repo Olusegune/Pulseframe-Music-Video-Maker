@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.62.1 (2026-12-04)
+
+- **Fix, your pictures are kept:** choosing a new character picture or sheet no longer writes over the old file, and adding or importing a different file with the same name no longer reuses the earlier one.
+- **Fix:** a picture chosen for a character on the Pictures step is no longer swapped back to the older Materials picture the next time the project opens.
+- **Fix:** replacing a character's picture in Materials keeps that character's other pictures and written specs.
+
 ## 1.62.0 (2026-12-04)
 
 - **Two opening screens.** A new one, "Direct music into motion", takes turns with "From song to screen". Settings, This computer, can keep one.

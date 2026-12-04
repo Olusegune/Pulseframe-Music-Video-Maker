@@ -592,7 +592,7 @@ def _look(d: str, shot_id: str, grade: dict | None):
     from .export import ffmpeg
     from .library import chosen_take, shot_state
     from .planio import load_plan
-    from .safe import check_id, inside
+    from .safe import check_id, inside, sha1 as _sha1
     shot_id = check_id(shot_id, "shot")
     plan_name, plan = load_plan(d)
     scene = next((sc for sc in plan.get("scenes", []) for sh in sc.get("shots", []) if sh.get("id") == shot_id), None)
@@ -613,7 +613,7 @@ def _look(d: str, shot_id: str, grade: dict | None):
     extra = ",".join(c for c in (_chain_of(d, st, x) for x in grades) if c)
     out_dir = os.path.join(d, "cache", "grade_preview")
     os.makedirs(out_dir, exist_ok=True)
-    key = hashlib.sha1(json.dumps([src, os.path.getmtime(src), base, extra], default=str).encode()).hexdigest()[:12]
+    key = _sha1(json.dumps([src, os.path.getmtime(src), base, extra], default=str).encode()).hexdigest()[:12]
     return shot_id, src, take.get("media_kind") == "image", base, extra, out_dir, key
 
 

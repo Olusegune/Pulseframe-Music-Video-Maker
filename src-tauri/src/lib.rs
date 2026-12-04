@@ -2628,6 +2628,42 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
     update_project(&d, Value::Object(patch))
 }
 
+/// True when the two files hold exactly the same bytes.
+fn same_content(a: &Path, b: &Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    if fs::metadata(a)?.len() != fs::metadata(b)?.len() {
+        return Ok(false);
+    }
+    let (mut a, mut b) = (std::io::BufReader::new(fs::File::open(a)?), std::io::BufReader::new(fs::File::open(b)?));
+    let (mut x, mut y) = ([0u8; 65536], [0u8; 65536]);
+    loop {
+        let n = a.read(&mut x)?;
+        if n == 0 {
+            return Ok(true);
+        }
+        b.read_exact(&mut y[..n])?;
+        if x[..n] != y[..n] {
+            return Ok(false);
+        }
+    }
+}
+
+/// Copy `src` into `dir` as `stem.ext` and return the file name used. Nothing already there is ever written over: the same content is reused, and a
+/// different file of that name gets the next free number.
+fn copy_keeping(src: &Path, dir: &Path, stem: &str, ext: &str) -> std::io::Result<String> {
+    let mut name = format!("{stem}.{ext}");
+    let mut n = 2;
+    while dir.join(&name).exists() {
+        if same_content(src, &dir.join(&name))? {
+            return Ok(name);
+        }
+        name = format!("{stem} {n}.{ext}");
+        n += 1;
+    }
+    fs::copy(src, dir.join(&name))?;
+    Ok(name)
+}
+
 /// Copy a user-chosen image, video or audio file into the project so renders can use it.
 /// Returns a `project:` reference that the renderer uploads to the provider when it's needed.
 #[tauri::command]
@@ -2648,18 +2684,7 @@ fn import_reference(dir: String, path: String) -> Result<Value, String> {
     let refs = d.join("assets").join("refs");
     fs::create_dir_all(&refs).map_err(err)?;
     let stem = slug(src.file_stem().and_then(|s| s.to_str()).unwrap_or("reference"));
-    let mut name = format!("{stem}.{ext}");
-    let mut n = 2;
-    while refs.join(&name).exists() {
-        if fs::metadata(refs.join(&name)).map(|m| m.len()).ok() == Some(meta.len()) {
-            break; // same file already imported
-        }
-        name = format!("{stem} {n}.{ext}");
-        n += 1;
-    }
-    if !refs.join(&name).exists() {
-        fs::copy(&src, refs.join(&name)).map_err(|e| format!("Couldn't copy the file: {e}"))?;
-    }
+    let name = copy_keeping(&src, &refs, &stem, &ext).map_err(|e| format!("Couldn't copy the file: {e}"))?;
     Ok(json!({"ref": format!("project:assets/refs/{name}"), "kind": kind, "name": name,
               "path": refs.join(&name).to_string_lossy()}))
 }
@@ -2700,8 +2725,8 @@ fn add_reference(dir: String, path: String, role: String, name: Option<String>) 
         "sets" => "sets_and_props".into(),
         _ => return Err("Unknown material type.".into()),
     };
-    let rel = format!("assets/refs/{base}.{ext}");
-    fs::copy(&src, d.join(&rel)).map_err(|e| format!("Couldn't copy the image: {e}"))?;
+    let name_used = copy_keeping(&src, &refs, &base, &ext).map_err(|e| format!("Couldn't copy the image: {e}"))?;
+    let rel = format!("assets/refs/{name_used}");
     let mut p = read_json(&d.join("project.json")).ok_or("Missing project file")?;
     if !p["references"].is_object() {
         p["references"] = json!({});
@@ -3077,6 +3102,23 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_copied_picture_never_writes_over_or_stands_in_for_another() {
+        let root = std::env::temp_dir().join(format!("pf-keep-{}", std::process::id()));
+        let dir = root.join("refs");
+        fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (root.join("a.png"), root.join("b.png"));
+        fs::write(&a, b"first picture").unwrap();
+        fs::write(&b, b"other picture").unwrap();          // same size, different content
+        assert_eq!(copy_keeping(&a, &dir, "ada", "png").unwrap(), "ada.png");
+        assert_eq!(copy_keeping(&b, &dir, "ada", "png").unwrap(), "ada 2.png");
+        assert_eq!(copy_keeping(&a, &dir, "ada", "png").unwrap(), "ada.png", "the same content is kept once");
+        assert_eq!(copy_keeping(&b, &dir, "ada", "png").unwrap(), "ada 2.png");
+        assert_eq!(fs::read(dir.join("ada.png")).unwrap(), b"first picture");
+        assert_eq!(fs::read(dir.join("ada 2.png")).unwrap(), b"other picture");
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn a_spend_token_is_single_use_bound_to_its_batch_and_expires() {
