@@ -190,7 +190,7 @@ export type EngineEvent = { task: string; event: string; job?: unknown; stage?: 
 
 export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
 export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean; roles?: Record<string, string>; current?: string; revisions?: Revision[]; views?: Record<string, string>; view_sheet?: string;
-  canonical?: boolean; locked_rules?: string[]; flexible_rules?: string[]; owner?: string; external_id?: string };
+  canonical?: boolean; locked_rules?: string[]; flexible_rules?: string[]; owner?: string; external_id?: string; prompt?: string };
 export type Revision = { id: string; state: string; at?: number; files: { path: string; from?: string }[]; source?: { how?: string; model?: string } };
 export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
 export type ModelInput = { role: "first_frame" | "reference" | "end_frame" | "audio"; label: string; path: string | null; sent: boolean };

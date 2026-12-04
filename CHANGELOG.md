@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.66.0 (2026-12-04)
+
+- **Describe an asset and generate it** on its own page in the Asset studio. You see the price and confirm before anything is sent; results appear there, and one replaces the main picture only when you press **Use this**. Views and added pictures stay.
+- **Bigger pictures:** assets show as large cards (or a list), and the main picture stays in view on every tab.
+- **Delete assets** from their card or page, or select several. You are told which shots use them, and you can undo.
+- **Create asset** is now a dialog that says what it is waiting for.
+
 ## 1.65.0 (2026-12-04)
 
 - **The Asset studio has a new layout:** search and filter the list, a large main picture with zoom and full screen, tabs for views, versions and details, and the shots that use an asset grouped by scene, beside its locked and flexible rules.
