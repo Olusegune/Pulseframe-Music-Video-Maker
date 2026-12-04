@@ -3,7 +3,7 @@ import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialo
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, type LoadedProject } from "./api";
 import { Home } from "./Home";
-import { showDirOf, isProducerPackage } from "./paths";
+import { showDirOf, isProducerPackage, notCarried } from "./paths";
 import { EngineSetup } from "./EngineSetup";
 import { clearPending, readPending } from "./pendingPresets";
 // Every screen except Home loads when it is first opened, so the first paint does not wait for the Studio, the guide and their pictures.
@@ -54,7 +54,7 @@ export default function App() {
     api.engineStatus().then((s) => { setEngine(s); booted("engine", s.ready ? "ok" : "setup"); }).catch(() => { setEngine({ ready: true, gpu: false }); booted("engine", "failed"); });
     api.listProjects().then(() => booted("projects")).catch(() => booted("projects", "failed"));
   }, [booted]);
-  const say = useCallback((t: string) => { setToast(t); setTimeout(() => setToast(""), 1800); }, []);
+  const say = useCallback((t: string, ms = 1800) => { setToast(t); setTimeout(() => setToast(""), ms); }, []);
 
   // First paint is done: swap the splash window for this one.
   useEffect(() => { booted("ui"); api.appReady().catch(() => {}); }, [booted]);
@@ -135,7 +135,7 @@ export default function App() {
             if (dest) {
               setToast("Packing the project into one file…");
               const r = await api.packProject(current.dir, dest);
-              say(`Saved ${r.files} files as one .pulse (${(r.bytes / 1e6).toFixed(0)} MB)`);
+              say(`Saved ${r.files} files as one .pulse (${(r.bytes / 1e6).toFixed(0)} MB)${notCarried(r.outside)}`, r.outside?.length ? 15000 : 1800);
               await revealItemInDir(r.path).catch(() => {});
             }
             break;

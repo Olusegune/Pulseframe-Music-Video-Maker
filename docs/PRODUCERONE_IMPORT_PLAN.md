@@ -1,6 +1,6 @@
 # Stage 4: ProducerOne import and portable projects
 
-Status: **step 1 is in ProducerOne pull request 151; step 2 is built; step 3 is not started.** Baseline: Pulseframe 1.64.0; ProducerOne `origin/main` as read on 2026-12-04.
+Status: **step 1 is in ProducerOne pull request 151; step 2 is built; step 3 is built.** Baseline: Pulseframe 1.64.0; ProducerOne `origin/main` as read on 2026-12-04.
 
 ## The goal
 
@@ -57,6 +57,12 @@ The ledger also puts the exporter's folder names (which can include their user n
 - A new project is made from the home screen (it still needs a song). An open project is updated from the Asset studio.
 - A re-import replaces ProducerOne's name, description and never rules on the item; pictures added in Pulseframe stay.
 - The fixture in the tests is the exporter's own sample, whose picture is not a real image, so the accepting path is tested with packages built in the test.
+
+### What step 3 found
+
+- Revisions, pins, views and queued pictures already survived a move.
+- The packed `project.json` held full folder paths of the song and package; they are now cut to file names.
+- Installed fonts and pictures outside the folder do not travel. They are listed in the message **after** packing, not before: the file is complete either way.
 
 ## Safety rules (a package comes from someone else)
 

@@ -10,3 +10,10 @@ export function showDirOf(dir: string): string | null {
 
 /** A PULSEFRAME Producer package: a .pfproducer or .zip file, or a folder's manifest.json. */
 export const isProducerPackage = (p: string) => /\.(pfproducer|zip)$|[\\/]manifest\.json$/i.test(p);
+
+/** For the message after packing: what the project uses that is not inside it, so another computer will not have it. */
+export function notCarried(outside: { what: string; name: string }[] = []): string {
+  if (!outside.length) return "";
+  const shown = outside.slice(0, 5).map((o) => `${o.what} (${o.name})`).join(", ");
+  return `. Not inside the file, so add them on the other computer: ${shown}${outside.length > 5 ? ` and ${outside.length - 5} more` : ""}`;
+}
