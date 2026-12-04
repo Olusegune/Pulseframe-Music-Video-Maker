@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.63.0 (2026-12-04)
 
 - **Approved shots keep their pictures.** Approving a keyframe or a take pins that shot to the pictures it was made with. Shots approved before this are pinned to the pictures they have now, marked as assumed. This changes what an approved shot sends when you replace a picture.
 - **A queued render sends what it was queued with**, even if you change a picture while it waits.
