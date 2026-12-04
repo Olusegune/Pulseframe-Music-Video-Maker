@@ -26,6 +26,7 @@ test.describe("accessibility (axe, WCAG 2.1 A and AA)", () => {
   test("the Studio", async ({ page }) => { await openStudio(page); await scan(page, "Studio"); });
   test("the Studio with a shot selected", async ({ page }) => { await openStudio(page); await selectShot(page); await scan(page, "Studio, shot selected"); });
   test("the Actions menu", async ({ page }) => { await openStudio(page); await page.getByRole("button", { name: /^Actions/ }).click(); await scan(page, "Actions menu", ".tb-actions"); });
+  test("the Asset studio", async ({ page }) => { await openStudio(page); await page.locator(".rail").getByRole("button", { name: /^Assets/ }).click(); await page.locator(".as-body").waitFor(); await scan(page, "Asset studio", ".asset-studio"); });
   test("the rail's More list", async ({ page }) => { await openStudio(page); await page.locator(".rail").getByRole("button", { name: /^More/ }).click(); await scan(page, "More list", ".rail-more-body"); });
   test("Settings", async ({ page }) => {
     await openStudio(page);

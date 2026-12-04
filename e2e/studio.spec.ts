@@ -93,7 +93,7 @@ test.describe("the left rail", () => {
     await expect(rail.locator(".rail-cap")).toHaveText("Keyframes");
     for (const t of ["Art style", "Scenes", "Acting", "Continuity", "Lighting"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();
     await expect(rail.getByRole("button", { name: "Supervisor" })).toHaveCount(0);           // a later step's tool is not on the rail yet
-    for (const t of ["Home", "Project", "Library", "Studio", "Check", "Review", "Export", "Settings"]) await expect(rail.getByRole("button", { name: new RegExp(`^${t}`) })).toBeVisible();
+    for (const t of ["Home", "Project", "Assets", "Studio", "Check", "Review", "Export", "Settings"]) await expect(rail.getByRole("button", { name: new RegExp(`^${t}`) })).toBeVisible();
     // nothing on it is greyed out
     await expect(rail.locator("button:disabled")).toHaveCount(0);
   });
@@ -183,9 +183,11 @@ test.describe("the inspector", () => {
 });
 
 test.describe("the reference library", () => {
+
   test("Edit opens in the card, a rename sticks, and Remove can be undone", async ({ page }) => {
     await openStudio(page);
-    await page.locator(".rail").getByRole("button", { name: /^Library/ }).click();
+    await page.locator(".rail").getByRole("button", { name: /^Assets/ }).click();
+    await page.getByRole("button", { name: "Open the library…" }).click();
     const card = page.locator(".lib-group", { hasText: "Sets" }).locator(".lib-item");
     await card.getByRole("button", { name: "Edit Night train platform" }).click();
     const name = card.getByRole("textbox", { name: "Name" });

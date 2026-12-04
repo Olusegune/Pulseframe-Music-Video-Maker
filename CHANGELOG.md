@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Asset studio** (left rail, Assets): each character, outfit, place, prop, lighting and style with its pictures and what each is for, earlier versions, and the shots that use it. The reference library opens from there.
+
 ## 1.63.0 (2026-12-04)
 
 - **Approved shots keep their pictures.** Approving a keyframe or a take pins that shot to the pictures it was made with. Shots approved before this are pinned to the pictures they have now, marked as assumed. This changes what an approved shot sends when you replace a picture.

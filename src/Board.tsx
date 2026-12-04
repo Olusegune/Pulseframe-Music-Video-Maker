@@ -278,10 +278,10 @@ const KIND_HINT: Record<RefKind, string> = {
   audio: "Sound to follow (models that accept reference audio).",
 };
 const KINDS = Object.keys(KIND_LABEL) as RefKind[];
-const ROLE_LABEL: [string, string][] = [["", "Everything about it"], ["identity", "Identity"], ["face", "Face only"], ["body", "Body and proportions only"],
+export const ROLE_LABEL: [string, string][] = [["", "Everything about it"], ["identity", "Identity"], ["face", "Face only"], ["body", "Body and proportions only"],
   ["wardrobe", "Clothes only"], ["location", "Location"], ["expression", "Expression only"], ["pose", "Pose only"], ["composition", "Framing only"]];
-const isPicture = (f: string) => /\.(png|jpe?g|webp|gif|bmp|tiff?|avif|jfif|svg)$/i.test(f);
-const MEDIA_EXT = ["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"];
+export const isPicture = (f: string) => /\.(png|jpe?g|webp|gif|bmp|tiff?|avif|jfif|svg)$/i.test(f);
+export const MEDIA_EXT = ["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"];
 
 /** Characters, sets, props, wardrobe, lighting, style, motion and audio references; project-wide or per scene. */
 export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
