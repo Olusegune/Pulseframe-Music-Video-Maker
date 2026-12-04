@@ -811,6 +811,7 @@ body:has(.overlay) .tour { visibility: hidden; }
   .topbar .icon-btn[aria-label="Full screen"] { display: none; }            /* F and the command palette still do it */
   .topbar .btn.hero { padding: 0 12px; }
   .topbar .mode-toggle button { padding: 5px 8px; }
+  .topbar > .route-chip.queue-chip { flex-shrink: 1; min-width: 40px; }   /* wider system fonts (Linux): the queue chip gives way, not the bar */
 }
 /* The rail's caption: which step the tools below belong to. */
 .rail .rail-cap { width: 60px; margin-top: 6px; padding: 6px 0 2px; text-align: center; font: 600 9.5px var(--font); letter-spacing: 0.02em; white-space: nowrap; text-transform: uppercase; color: var(--gold); border-top: 1px solid var(--line); }
