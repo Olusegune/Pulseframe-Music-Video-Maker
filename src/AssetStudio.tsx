@@ -5,6 +5,7 @@ import { AffectedShots } from "./AffectedShots";
 import { RemovedNote, useAssetOps } from "./AssetEdit";
 import { isPicture, KIND_LABEL, LibrarySheet, ROLE_LABEL } from "./Board";
 import { ProducerImport } from "./ProducerImport";
+import { Fold } from "./Fold";
 import { RefGenSheet } from "./RefGen";
 import { Sheet } from "./Sheet";
 import * as I from "./icons";
@@ -13,7 +14,18 @@ const KINDS: RefKind[] = ["character", "wardrobe", "set", "prop", "lighting", "s
 const PICTURES = ["png", "jpg", "jpeg", "webp"];
 const ANGLES: Partial<Record<RefKind, string[]>> = { character: ["front", "three_quarter", "side", "back", "face"], wardrobe: ["front", "back"], prop: ["front", "three_quarter", "side"] };
 const ANGLE: Record<string, string> = { front: "Front", three_quarter: "Three-quarter", side: "Side", back: "Back", face: "Face" };
+const GROUP: Partial<Record<RefKind, string>> = { character: "Characters", wardrobe: "Wardrobe", set: "Sets", prop: "Props", lighting: "Lighting", style: "Style" };
+const ALWAYS: RefKind[] = ["character", "wardrobe", "set", "prop"];
+const TABS = ["Overview", "Views", "Versions", "Details"] as const;
 const HOW: Record<string, string> = { generated: "Made here", chosen: "Chosen by you", found: "Added", imported: "Imported" };
+
+/** The library writes its rules into the notes as sentences; what is left is the description. */
+export function describeAsset(it: RefItem): string {
+  let text = it.notes ?? "";
+  if (it.locked_rules?.length) text = text.replace(`Locked: ${it.locked_rules.join("; ")}.`, "");
+  if (it.flexible_rules?.length) text = text.replace(`May vary: ${it.flexible_rules.join("; ")}.`, "");
+  return text.trim();
+}
 
 /** One asset at a time: its pictures and what each is for, every earlier version, and the shots that use it. Same library as the Library sheet. */
 export function AssetStudio({ dir, scenes, onClose, onChanged }: {
@@ -26,6 +38,15 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const [draft, setDraft] = useState<{ kind: RefKind; name: string } | null>(null);
   const [panel, setPanel] = useState<"make" | "views" | "library" | "affected" | "producerone" | null>(null);
   const [err, setErr] = useState("");
+  const [sceneOf, setSceneOf] = useState<Record<string, number>>({});
+  const [find, setFind] = useState("");
+  const [only, setOnly] = useState<RefKind | null>(null);
+  const [shut, setShut] = useState<RefKind[]>([]);
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
+  const [shown, setShown] = useState(0);
+  const [zoom, setZoom] = useState(false);
+  const [full, setFull] = useState(false);
+  const [allScenes, setAllScenes] = useState(false);
 
   const load = useCallback(() => {
     api.library<Library>(dir, "library").then(setLib).catch((e) => setErr(errorText(e)));
@@ -33,6 +54,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       const used: Record<string, string[]> = {};
       for (const s of b.shots) for (const r of s.references) (used[r.id] ??= []).push(s.id);
       setUsedIn(used);
+      setSceneOf(Object.fromEntries(b.shots.map((sh) => [sh.id, sh.scene])));
     }).catch(() => setUsedIn({}));                      // no shot list yet: nothing uses anything
   }, [dir]);
   useEffect(() => { load(); }, [load]);
@@ -81,18 +103,41 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
     const key = crypto.randomUUID().slice(0, 10);
     if (await call("upsert", { id: key, kind: draft.kind, name: draft.name, files: [] })) { setId(key); setDraft(null); }
   };
-  const img = (f: string | undefined, alt: string, size: number) => f && thumbs[f]
-    ? <img src={api.mediaUrl(`${dir}/${thumbs[f]}`)} alt={alt} width={size} height={size} style={{ objectFit: "contain", borderRadius: 8 }} />
-    : <span className="as-none" style={{ width: size, height: size }} role="img" aria-label={`${alt}: no picture`}>—</span>;
+  const thumb = (f: string | undefined, alt: string, cls: string) => f && thumbs[f]
+    ? <img className={cls} src={api.mediaUrl(`${dir}/${thumbs[f]}`)} alt={alt} />
+    : <span className={`as-none ${cls}`} role="img" aria-label={`${alt}: no picture`}><I.ImageIcon size={16} /></span>;
   const state = (r: Revision) => (r.id === it?.current ? "In use" : r.state === "rejected" ? "Rejected" : "Earlier");
+  const when = (r: Revision) => [HOW[r.source?.how ?? ""], r.at && new Date(r.at * 1000).toLocaleDateString(), `${r.files.length} ${r.files.length === 1 ? "picture" : "pictures"}`].filter(Boolean).join(" · ");
+  const pick = (i: RefItem) => { setId(i.id); setShown(0); setZoom(false); setAllScenes(false); };
+
+  const matches = items.filter((i) => i.name.toLowerCase().includes(find.trim().toLowerCase()));
+  const kinds = KINDS.filter((k) => ALWAYS.includes(k) || items.some((i) => i.kind === k));
+  const main = pictures[Math.min(shown, pictures.length - 1)];
+  const owner = it?.owner ? items.find((i) => i.external_id === it.owner) : undefined;
+  const used = (it && usedIn[it.id]) || [];
+  const approved = (it && lib?.pinned?.[it.id]) || [];
+  const behind = (it && lib?.behind?.[it.id]) || [];
+  const byScene = used.reduce<Record<number, string[]>>((o, s) => { (o[sceneOf[s] ?? 0] ??= []).push(s); return o; }, {});
+  const sceneRows = Object.entries(byScene).map(([n, ids]) => ({ n: Number(n), ids })).sort((a, b) => a.n - b.n);
+  const description = it ? describeAsset(it) : "";
+
+  const versions = (rows: Revision[]) => <ul className="as-history">{rows.map((r) => <li key={r.id}>{thumb(r.files[0]?.path, `${it!.name}, version ${r.id.slice(2)}`, "as-mini")}
+    <b className="num">v{Number(r.id.slice(2))}</b><span className={`as-badge ${r.id === it!.current ? "ok" : ""}`}>{state(r)}</span><span className="dim">{when(r)}</span></li>)}</ul>;
+  const viewCards = <ul className="as-views">{views.map((v) => <li key={v.angle}>{thumb(v.file, `${it?.name}, ${ANGLE[v.angle]} view`, "as-view")}
+    <span><b>{ANGLE[v.angle]}</b><span className={`as-badge ${v.file ? "ok" : "no"}`}>{v.file ? "Added" : "Missing"}</span></span></li>)}</ul>;
+  const makeViews = <button className="btn" onClick={() => setPanel("views")} title="You see the price before anything is sent">{toMake.length ? "Make views…" : "Make views again…"}</button>;
+  const pictureButtons = <div className="as-actions">
+    <button className="btn" onClick={addPicture}><I.ImageIcon size={15} /> Add my picture…</button>
+    {!!pictures.length && <button className="btn ghost" onClick={() => it && ops.replacePicture(it)}><I.Refresh size={15} /> Replace the main picture…</button>}
+  </div>;
 
   return (
     <Sheet onDismiss={onClose} label="Asset studio" className="asset-studio">
-      <div className="vs-head"><h2>Asset studio</h2><div style={{ flex: 1 }} />
+      <div className="as-top"><I.Layers size={22} /><h2>Asset studio</h2><div style={{ flex: 1 }} />
         <button className="btn ghost" onClick={() => setPanel("make")} title="Make pictures for assets that have none. You see the price before anything is sent.">Make missing pictures…</button>
-        <button className="btn ghost" onClick={() => setPanel("library")} title="Names, notes, scenes and removing">Open the library…</button>
         <button className="btn ghost" onClick={() => setPanel("producerone")} title="Bring in approved pictures from a ProducerOne package. Free, nothing is rendered.">Update from ProducerOne…</button>
-        <button className="btn" onClick={() => setDraft({ kind: "character", name: "" })}>Create asset</button>
+        <button className="btn" onClick={() => setPanel("library")} title="Names, notes, scenes and removing"><I.Folder size={15} /> Open the library…</button>
+        <button className="btn primary" onClick={() => setDraft({ kind: "character", name: "" })}>Create asset</button>
         <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
       {draft && <div className="as-draft">
         <select className="text-input" aria-label="Kind of asset" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as RefKind })}>
@@ -106,44 +151,109 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       {!lib ? <div className="dim">Loading…</div> : !it ? <p className="dim">No assets yet. Create a character first: they matter most.</p> :
         <div className="as-body">
           <nav className="as-list" aria-label="Assets">
-            {KINDS.filter((k) => items.some((i) => i.kind === k)).map((k) => <div key={k}><h3>{KIND_LABEL[k]}</h3>
-              {items.filter((i) => i.kind === k).map((i) => <button key={i.id} className={`as-item ${i.id === it.id ? "on" : ""}`} aria-current={i.id === it.id} onClick={() => setId(i.id)}>
-                {img(i.files.find(isPicture), "", 36)}<span>{i.name}</span></button>)}
-            </div>)}
+            <div className="as-find"><I.Search size={15} /><input type="search" aria-label="Find assets" placeholder="Find assets" value={find} onChange={(e) => setFind(e.target.value)} /></div>
+            <div className="as-chips" role="group" aria-label="Show">
+              <button aria-pressed={only === null} onClick={() => setOnly(null)}>All</button>
+              {kinds.map((k) => <button key={k} aria-pressed={only === k} onClick={() => setOnly(k)}>{GROUP[k]}</button>)}
+            </div>
+            {kinds.filter((k) => (only === null || only === k)).map((k) => {
+              const rows = matches.filter((i) => i.kind === k);
+              if (!rows.length) return null;
+              const open_ = !shut.includes(k);
+              return <div key={k} className="as-group">
+                <button className="as-group-head" aria-expanded={open_} onClick={() => setShut(open_ ? [...shut, k] : shut.filter((x) => x !== k))}>
+                  <I.Chevron size={14} /> {GROUP[k]} <span className="dim">({rows.length})</span></button>
+                {open_ && rows.map((i) => <button key={i.id} className={`as-item ${i.id === it.id ? "on" : ""}`} aria-current={i.id === it.id} onClick={() => pick(i)} title={i.name}>
+                  {thumb(i.files.find(isPicture), "", "as-face")}<span>{i.name}</span></button>)}
+              </div>;
+            })}
+            {!matches.length && <p className="dim">No asset is called that.</p>}
           </nav>
+
           <section className="as-main" aria-label={it.name}>
-            <h3>{it.name}</h3>
-            {it.notes && <p className="dim">{it.notes}</p>}
-            <div className="as-pictures">
-              {pictures.map((f, n) => <figure key={f}>{img(f, `${it.name}, picture ${n + 1}`, 180)}
-                <figcaption><select className="text-input" aria-label={`What picture ${n + 1} is for`} value={it.roles?.[f] ?? ""} disabled={it.sheet}
-                  onChange={(e) => call("set_role", { id: it.id, file: f, role: e.target.value })}>
-                  {ROLE_LABEL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></figcaption></figure>)}
-              {!pictures.length && <p className="dim">No picture yet. Add your own, or make one.</p>}
+            <div className="as-crumb dim">{GROUP[it.kind]}{owner ? <> / {owner.name}</> : null}</div>
+            <div className="as-title"><h3>{it.name}</h3>
+              {used.length > 0 && <span className="as-badge ok"><I.Check size={13} /> In this film</span>}
+              {it.canonical && <span className="as-badge gold"><I.Lock size={13} /> Canonical</span>}</div>
+            {description && <p className="as-desc">{description}</p>}
+            <div className="as-tabs" role="tablist" aria-label="About this asset">
+              {TABS.filter((t) => t !== "Views" || angles.length > 0).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
             </div>
-            <div className="sheet-actions">
-              <button className="btn" onClick={addPicture}>Add my picture…</button>
-              {!!pictures.length && <button className="btn ghost" onClick={() => ops.replacePicture(it)}>Replace the main picture…</button>}
-            </div>
-            {angles.length > 0 && !!pictures.length && <><h3>Views</h3>
-              <ul className="as-views">{views.map((v) => <li key={v.angle}>{img(v.file, `${it.name}, ${ANGLE[v.angle]} view`, 72)}<span className="dim">{ANGLE[v.angle]}</span></li>)}</ul>
-              <div className="sheet-actions">
-                <button className="btn" onClick={() => setPanel("views")} title="You see the price before anything is sent">{toMake.length ? "Make views…" : "Make views again…"}</button>
-                {made >= 2 && <button className="btn ghost" onClick={assemble} title="Side by side in one picture. Free, made on this computer.">Put views on a sheet</button>}
+
+            {(tab === "Overview" || (tab === "Views" && !angles.length)) && <div role="tabpanel" aria-label="Overview">
+              <div className="as-card">
+                <div className="as-card-head"><b>Main reference</b><div style={{ flex: 1 }} />
+                  {main && <><button className="btn small ghost" aria-pressed={zoom} onClick={() => setZoom(!zoom)}><I.Search size={14} /> Zoom</button>
+                    <button className="btn small ghost" onClick={() => setFull(true)}><I.Focus size={14} /> Full screen</button></>}
+                </div>
+                <div className={`as-stage ${zoom ? "zoomed" : ""}`} tabIndex={zoom ? 0 : -1}>
+                  {main ? <img src={api.mediaUrl(`${dir}/${main}`)} alt={`${it.name}, picture ${pictures.indexOf(main) + 1}`} />
+                    : <p className="dim">No picture yet. Add your own, or make one.</p>}
+                </div>
+                {pictures.length > 1 && <div className="as-strip">{pictures.map((f, n) => <button key={f} aria-pressed={f === main} aria-label={`Show picture ${n + 1}`} onClick={() => setShown(n)}>{thumb(f, "", "as-mini")}</button>)}</div>}
+                {pictureButtons}
               </div>
-              {it.view_sheet && thumbs[it.view_sheet] && <figure className="as-sheet"><img src={api.mediaUrl(`${dir}/${thumbs[it.view_sheet]}`)} alt={`${it.name}, view sheet`} />
-                <figcaption className="dim">For you to look at or share. Models are sent the separate views, not this sheet. <span className="num">{it.view_sheet}</span></figcaption></figure>}</>}
-            {history.length > 0 && <><h3>Versions</h3>
-              <ul className="as-history">{history.map((r) => <li key={r.id}>{img(r.files[0]?.path, `${it.name}, version ${r.id.slice(2)}`, 56)}
-                <b>{state(r)}</b><span className="dim">{[HOW[r.source?.how ?? ""], r.at && new Date(r.at * 1000).toLocaleDateString(), `${r.files.length} ${r.files.length === 1 ? "picture" : "pictures"}`].filter(Boolean).join(" · ")}</span></li>)}</ul></>}
+              {angles.length > 0 && !!pictures.length && <div className="as-card">
+                <div className="as-card-head"><b>Reference views</b><div style={{ flex: 1 }} />{makeViews}</div>
+                {viewCards}
+              </div>}
+              {history.length > 0 && <div className="as-card"><div className="as-card-head"><b>Version</b><div style={{ flex: 1 }} />
+                {history.length > 1 && <button className="btn small ghost" onClick={() => setTab("Versions")}>All {history.length} versions <I.ArrowRight size={13} /></button>}</div>
+                {versions(history.filter((r) => r.id === it.current).slice(0, 1))}</div>}
+            </div>}
+
+            {tab === "Views" && angles.length > 0 && <div role="tabpanel" aria-label="Views" className="as-card">
+              {pictures.length ? <>{viewCards}
+                <div className="as-actions">{makeViews}
+                  {made >= 2 && <button className="btn ghost" onClick={assemble} title="Side by side in one picture. Free, made on this computer.">Put views on a sheet</button>}</div>
+                {it.view_sheet && thumbs[it.view_sheet] && <figure className="as-sheet"><img src={api.mediaUrl(`${dir}/${thumbs[it.view_sheet]}`)} alt={`${it.name}, view sheet`} />
+                  <figcaption className="dim">For you to look at or share. Models are sent the separate views, not this sheet. <span className="num">{it.view_sheet}</span></figcaption></figure>}</>
+                : <p className="dim">Add a main picture first: views are made from it.</p>}
+            </div>}
+
+            {tab === "Versions" && <div role="tabpanel" aria-label="Versions" className="as-card">
+              {history.length ? versions(history) : <p className="dim">No versions yet.</p>}</div>}
+
+            {tab === "Details" && <div role="tabpanel" aria-label="Details" className="as-card">
+              <b>What each picture is for</b>
+              <div className="as-pictures">
+                {pictures.map((f, n) => <figure key={f}>{thumb(f, `${it.name}, picture ${n + 1}`, "as-role")}
+                  <figcaption><select className="text-input" aria-label={`What picture ${n + 1} is for`} value={it.roles?.[f] ?? ""} disabled={it.sheet}
+                    onChange={(e) => call("set_role", { id: it.id, file: f, role: e.target.value })}>
+                    {ROLE_LABEL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></figcaption></figure>)}
+                {!pictures.length && <p className="dim">No picture yet.</p>}
+              </div>
+              {it.notes && <><b>Notes sent with it</b><p className="dim">{it.notes}</p></>}
+              {pictureButtons}
+            </div>}
           </section>
+
           <aside className="as-side" aria-label="Used in this film">
-            <h3>Used in this film</h3>
-            <p>{usedIn[it.id]?.length ? <><b>{usedIn[it.id].length} {usedIn[it.id].length === 1 ? "shot" : "shots"}</b> <span className="num dim">{usedIn[it.id].join(", ")}</span></> : <span className="dim">No shot uses it yet.</span>}</p>
-            {!!lib.pinned?.[it.id]?.length && <p className="dim">Approved with it: <span className="num">{lib.pinned[it.id].join(", ")}</span></p>}
-            {!!lib.behind?.[it.id]?.length && <button className="btn" onClick={() => setPanel("affected")}>See version impact ({lib.behind[it.id].length})</button>}
+            <h3>Usage &amp; continuity</h3>
+            <div className="as-card">
+              {used.length ? <><b className="as-count">{used.length} {used.length === 1 ? "shot" : "shots"}</b>
+                <span className="dim">Across {sceneRows.length} {sceneRows.length === 1 ? "scene" : "scenes"}.</span></>
+                : <span className="dim">No shot uses it yet.</span>}
+              {(approved.length > 0 || behind.length > 0) && <div className="as-tally">
+                <span className="as-badge ok"><I.Check size={13} /> {approved.length} approved with it</span>
+                <span className={`as-badge ${behind.length ? "no" : ""}`}><I.Alert size={13} /> {behind.length} on an earlier version</span></div>}
+            </div>
+            {(allScenes ? sceneRows : sceneRows.slice(0, 3)).map((r) => <Fold key={`${it.id}-${r.n}`} id={`as-scene-${r.n}`} title={`Scene ${String(r.n).padStart(2, "0")}`} hint={`${r.ids.length} ${r.ids.length === 1 ? "shot" : "shots"}`}>
+              <span className="num dim">{r.ids.join(", ")}</span></Fold>)}
+            {sceneRows.length > 3 && <button className="as-link" onClick={() => setAllScenes(!allScenes)}>{allScenes ? "Show fewer" : "View all usage"} <I.ArrowRight size={13} /></button>}
+            {(!!it.locked_rules?.length || !!it.flexible_rules?.length) && <><h3>Continuity rules</h3>
+              <ul className="as-rules">
+                {it.locked_rules?.map((r) => <li key={`l-${r}`}><I.Lock size={14} /><span>{r}</span><b className="dim">Locked</b></li>)}
+                {it.flexible_rules?.map((r) => <li key={`f-${r}`}><I.Wave size={14} /><span>{r}</span><b className="dim">May vary</b></li>)}
+              </ul></>}
+            {behind.length > 0 ? <div className="as-card as-impact"><span><I.Info size={15} /> Some approved shots are still on an earlier version.</span>
+              <button className="btn primary" onClick={() => setPanel("affected")}>Review impact ({behind.length})</button></div>
+              : approved.length > 0 && <div className="as-card as-impact"><span><I.Info size={15} /> Replacing the picture makes a new version. Approved shots keep this one.</span></div>}
           </aside>
         </div>}
+      {full && it && main && <Sheet onDismiss={() => setFull(false)} label="Picture, full screen" className="as-full">
+        <button className="icon-btn" onClick={() => setFull(false)} aria-label="Close the picture"><I.Close size={18} /></button>
+        <img src={api.mediaUrl(`${dir}/${main}`)} alt={it.name} /></Sheet>}
       {panel === "make" && <RefGenSheet dir={dir} onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
       {panel === "views" && it && <RefGenSheet dir={dir} views={(toMake.length ? toMake : views).map((v) => `view_${v.angle}__${it.id}`)}
         onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
