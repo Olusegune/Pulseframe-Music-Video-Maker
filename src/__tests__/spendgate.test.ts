@@ -188,3 +188,8 @@ describe("who may queue paid work", () => {
     expect(t).not.toMatch(/onClick=\{go\}/);                                     // no button bypasses the sheet
   });
 });
+
+it("the lip-sync price window is given the project and shot it prices", async () => {
+  const { readFileSync } = await import("node:fs");
+  expect(readFileSync("src/Render.tsx", "utf8")).toMatch(/\{lipFor && <ConfirmRender[^>]*?[\s\S]*?dir=\{dir\} shots=\{\[shot\.id\]\}/);
+});

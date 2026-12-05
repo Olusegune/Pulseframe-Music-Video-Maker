@@ -1,8 +1,7 @@
 {
-  "version": "1.68.2",
+  "version": "1.68.3",
   "date": "4 Dec 2026",
   "notes": [
-    "Pricing what is left is given only the keys it needs",
-    "Lyric timing stays light on memory with very long pastes"
+    "Lip-sync this take now shows its price before you confirm"
   ]
 }

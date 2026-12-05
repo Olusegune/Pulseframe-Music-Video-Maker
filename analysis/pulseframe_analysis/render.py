@@ -3076,7 +3076,46 @@ def _waste(paid_s: float, used_s: float, over: list[dict], total_usd: float, unk
     return out
 
 
+def _with_kie_balance(out: dict) -> dict:
+    if out["provider"] == "kie" and os.environ.get("KIE_KEY"):
+        try:
+            r = requests.get("https://api.kie.ai/api/v1/chat/credit", headers={**UA, "Authorization": f"Bearer {os.environ['KIE_KEY']}"}, timeout=20)
+            out["kie_credits"] = r.json().get("data")
+        except requests.RequestException:
+            pass
+    return out
+
+
+def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | None) -> dict:
+    """The price of re-syncing takes: by the second of video, not a video render of the shot."""
+    model = model or AUTO_LIPSYNC.get(provider, "")
+    _, plan = _load_plan(d)
+    lengths = [s["end"] - s["start"] for s in (_shot(plan, sid)[0] for sid in shot_ids)]
+    name = model.split("/")[-1]
+    out = {"provider": provider, "model": model, "shots": len(shot_ids), "usd": None, "usd_known": 0.0, "unknown": len(shot_ids),
+           "basis": "The price of this lip-sync model is not published; check the provider before you go on."}
+    if provider == "fal":
+        price = _fal_price(model) or {}
+        if str(price.get("unit", "")).startswith("second") and price.get("unit_price"):
+            usd = round(float(price["unit_price"]) * sum(lengths), 2)
+            out.update(usd=usd, usd_known=usd, unknown=0, basis=f"${float(price['unit_price'])}/second × {sum(lengths):.1f} s")
+    elif provider == "kie":
+        jobs = Store(d).jobs
+        each = [kie_credits_for(jobs, model, secs) for secs in lengths]
+        if each and all(each):
+            from .budget import KIE_USD_PER_CREDIT
+            out["kie_credits_est"] = round(sum(each))
+            out["kie_usd_est"] = round(sum(each) * KIE_USD_PER_CREDIT, 2)
+            out["basis"] = f"≈{round(sum(each)):,} credits (≈${out['kie_usd_est']:.2f}), from what {name} cost before"
+        else:
+            out["basis"] = (f"{name} has not been used on this computer yet, so there is no price to show. "
+                            f"It is billed in Kie credits for {sum(lengths):.1f} s of video; the amount is recorded after it runs.")
+    return _with_kie_balance(out)
+
+
 def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video") -> dict:
+    if kind == "lipsync":
+        return lipsync_estimate(d, shot_ids, provider, model)
     project = _read(os.path.join(d, "project.json"), {})
     _, plan = _load_plan(d)
     man = manifest(provider, model or default_model(provider, kind))
@@ -3156,13 +3195,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             out["basis"] = (f"≈{lo} credits per shot" if lo == hi else f"≈{lo} to {hi} credits per shot, by clip length") \
                 + f" (what {man['model'].split('/')[-1]} cost before)" \
                 + (f": ≈{round(total_credits):,} in all" if len(each) > 1 else "")
-    if provider == "kie" and os.environ.get("KIE_KEY"):
-        try:
-            r = requests.get("https://api.kie.ai/api/v1/chat/credit", headers={**UA, "Authorization": f"Bearer {os.environ['KIE_KEY']}"}, timeout=20)
-            out["kie_credits"] = r.json().get("data")
-        except requests.RequestException:
-            pass
-    return out
+    return _with_kie_balance(out)
 
 
 def resolve(d: str, job_id: str, action: str) -> dict:

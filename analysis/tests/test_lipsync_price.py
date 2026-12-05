@@ -1,0 +1,31 @@
+"""A lip-sync pass is priced as one (by the second of video), never as a render of the shot, and never left without words."""
+from pulseframe_analysis import render
+
+SHOT = {"id": "S1", "start": 10.0, "end": 15.0}
+
+
+def _setup(monkeypatch, jobs):
+    monkeypatch.setattr(render, "_load_plan", lambda d: ("production", {}))
+    monkeypatch.setattr(render, "_shot", lambda plan, sid: (SHOT, {}))
+    monkeypatch.setattr(render, "kie_cost_memory", lambda: {})
+    monkeypatch.setattr(render, "Store", lambda d: type("S", (), {"jobs": jobs})())
+    monkeypatch.delenv("KIE_KEY", raising=False)
+
+
+def test_a_model_never_used_says_there_is_no_price(monkeypatch):
+    _setup(monkeypatch, [])
+    e = render.estimate("d", ["S1"], "kie", None, "lipsync")
+    assert e["usd"] is None and e["model"] == render.AUTO_LIPSYNC["kie"]
+    assert "no price to show" in e["basis"] and "5.0 s" in e["basis"]
+
+
+def test_kie_uses_what_the_model_cost_before(monkeypatch):
+    _setup(monkeypatch, [{"provider": "kie", "model": render.AUTO_LIPSYNC["kie"], "cost": 40.0}])
+    e = render.estimate("d", ["S1"], "kie", None, "lipsync")
+    assert e["kie_credits_est"] == 40 and "40 credits" in e["basis"]
+
+
+def test_fal_is_priced_by_the_second(monkeypatch):
+    _setup(monkeypatch, [])
+    monkeypatch.setattr(render, "_fal_price", lambda m: {"unit": "seconds", "unit_price": 0.13})
+    assert render.estimate("d", ["S1"], "fal", None, "lipsync")["usd"] == 0.65

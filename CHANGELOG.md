@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.68.3 (2026-12-04)
+
+- **Lip-sync this take showed an empty price box.** It now shows the estimate, or says plainly that there is no price yet, before you confirm.
+
 ## 1.68.2 (2026-12-04)
 
 - Pricing what is left to render is given only the fal, Kie, OpenAI and Google keys, not every saved key.

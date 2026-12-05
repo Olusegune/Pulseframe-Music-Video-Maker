@@ -194,3 +194,17 @@ describe("the price of keyframes", () => {
     expect(screen.queryByText(/never re-sends a render automatically/)).toBeNull();
   });
 });
+
+describe("the price of a lip-sync pass", () => {
+  it("is asked for and shown, even when the provider publishes none", async () => {
+    fake.on("render_estimate", () => ({ provider: "kie", model: "m", shots: 1, usd: null, usd_known: 0, unknown: 1, basis: "has not been used on this computer yet" }));
+    render(<ConfirmRender count={1} seconds={0} provider="kie" model="Lip sync" kind="lipsync" dir="/p" shots={["S04-04"]} modelId="m" onCancel={() => {}} onConfirm={() => {}} />);
+    expect(await screen.findByText(/has not been used on this computer yet/)).toBeInTheDocument();
+    expect(fake.called("render_estimate")[0].args).toMatchObject({ kind: "lipsync", shots: ["S04-04"] });
+  });
+
+  it("never leaves the price box blank", () => {
+    render(<ConfirmRender count={1} seconds={0} provider="kie" model="Lip sync" kind="lipsync" onCancel={() => {}} onConfirm={() => {}} />);
+    expect(screen.getByText(/could not be worked out here/)).toBeInTheDocument();
+  });
+});

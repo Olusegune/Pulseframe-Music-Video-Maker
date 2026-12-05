@@ -327,6 +327,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
       {lipFor && <ConfirmRender count={1} seconds={0} provider={lipProvider} kind="lipsync"
                                 model={`${AUTO_LIPSYNC_MODEL[lipProvider]} · re-syncs the mouth to the isolated vocal under this shot`}
+                                dir={dir} shots={[shot.id]} modelId={AUTO_LIPSYNC_MODEL[lipProvider]}
                                 onCancel={() => setLipFor(null)} onConfirm={lipsync} />}
       {confirm && <ConfirmRender count={1} seconds={Number(auto[manifest?.roles.duration ?? "duration"] ?? 0)}
                                  provider={provider} model={modelTitle} onCancel={() => setConfirm(false)} onConfirm={send}
@@ -427,7 +428,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
     return () => { live = false; };
   }, [dir, kind]);
   useEffect(() => {
-    if (!dir || !shots?.length || kind === "lipsync") return;
+    if (!dir || !shots?.length) return;
     api.renderEstimate(dir, shots, provider, modelId ?? null, kind).then(setEst).catch(() => setEstErr(true));
   }, [dir, shots, provider, modelId, kind]);
   const big = (est?.usd ?? 0) >= 25;
@@ -439,7 +440,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
           {count === 1 && seconds ? `${seconds} s of video, trimmed to the beat in the edit.` : ""}
         </p>
         <div className={`cost ${big ? "big" : ""}`}>
-          {!dir ? null : est ? (
+          {!dir ? <div className="dim">The price could not be worked out here.</div> : est ? (
             est.usd != null ? <>
               <div className="cost-n num">≈ ${est.usd.toFixed(2)}</div>
               <div className="dim">{count > 1 ? `about $${(est.usd / count).toFixed(2)} per shot · ` : ""}{est.basis}</div>
