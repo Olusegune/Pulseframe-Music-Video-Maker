@@ -21,6 +21,7 @@ import time
 import uuid
 
 from . import render as R
+from .projectlock import locked, writes
 
 # (id, provider, model, media, label, blurb). Kie first: it is the preferred provider. A tool is only offered when its provider's key is set.
 TOOLS = [
@@ -167,21 +168,19 @@ def start(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | N
         raise SystemExit(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
     run = {"id": uuid.uuid4().hex[:10], "tool": t["id"], "provider": t["provider"], "model": man["model"], "kind": kind, "shot": shot, "plan": plan_name, "source": src_id,
            "factor": factor, "state": "queued", "created": int(time.time()), "task": None, "meta": None, "output": None, "error": None, "cost": None}
-    items = load(d)
-    items.append(run)
-    _save(d, items)
+    with locked(d):
+        _save(d, [*load(d), run])
     emit(event="progress", stage=f"sending {shot} to {t['label']}")
     try:
         sub = p.submit(man["model"], payload)
     except R.RequestProblem as e:
-        run.update(state="failed", error=str(e))
-        _save(d, items)
+        _update(d, run, state="failed", error=str(e))
         raise SystemExit(str(e))
-    run.update(state="submitted", task=sub.pop("id"), meta=sub, submitted=int(time.time()))
-    _save(d, items)
+    _update(d, run, state="submitted", task=sub.pop("id"), meta=sub, submitted=int(time.time()))
     return run
 
 
+@writes
 def _update(d: str, run: dict, **kw) -> None:
     items = load(d)
     for it in items:
@@ -248,11 +247,12 @@ def _download(d: str, run: dict, res: dict, p) -> str:
 def _use_keyframe(d: str, run: dict, out: str) -> None:
     """The upscaled picture becomes the approved keyframe. Takes made from the old one are the same picture, so they are not marked out of date."""
     path = os.path.join(d, "keyframes.json")
-    data = R._read(path, {}) or {}
-    new = R.PROJECT_MEDIA + os.path.relpath(out, d).replace(os.sep, "/")
-    plan = data.setdefault(run["plan"], {})
-    plan[run["shot"]] = new
-    R._write(path, data)
+    with locked(d):
+        data = R._read(path, {}) or {}
+        new = R.PROJECT_MEDIA + os.path.relpath(out, d).replace(os.sep, "/")
+        plan = data.setdefault(run["plan"], {})
+        plan[run["shot"]] = new
+        R._write(path, data)
     store = R.Store(d)
     for j in store.jobs:
         if j.get("shot_id") == run["shot"] and j.get("keyframe_ref") == run["source"]:
@@ -296,6 +296,7 @@ def resume(d: str, provider=None) -> dict:
     return {"finished": done, "waiting": waiting, "failed": failed, "runs": load(d)[-20:]}
 
 
+@writes
 def revert(d: str, shot: str, kind: str) -> dict:
     """Back to the picture or take that was upscaled."""
     runs = [r for r in load(d) if r.get("shot") == shot and r.get("kind") == kind and r.get("state") == "ready"]

@@ -28,6 +28,7 @@ import sys
 from .acting import _estimate, _num, _read, _write, emit
 from .acting import _txt as _words
 from .projectlock import writes
+from .projectlock import locked
 
 FILE = "performance_director.json"
 SCHEMA_VERSION = 1
@@ -430,9 +431,10 @@ def emotion_write(d: str, notes: str = "") -> dict:
         brief["director_notes"] = _txt(notes, 400)
     out, model = _ask(EMOTION_SYSTEM, "emotion_map", EMOTION_SCHEMA, brief)
     new = clean_emotion_map([{**x, "source": "ai"} for x in out.get("segments") or [] if isinstance(x, dict)], _duration(d))
-    mine = [r for r in load(d)["emotion_map"] if r["source"] == "you"]
-    kept = [r for r in new if not any(_overlaps(r, m) for m in mine)]
-    emotion_set(d, [*mine, *kept])
+    with locked(d):
+        mine = [r for r in load(d)["emotion_map"] if r["source"] == "you"]
+        kept = [r for r in new if not any(_overlaps(r, m) for m in mine)]
+        emotion_set(d, [*mine, *kept])
     emit(event="progress", stage="done", progress=1.0)
     return {"written": len(kept), "kept_yours": len(mine), "model": model}
 
@@ -446,21 +448,22 @@ def profile_write(d: str, names=None, notes: str = "") -> dict:
         raise SystemExit("This project has no characters yet.")
     emit(event="progress", stage="writing character profiles", progress=0.1)
     out, model = _ask(PROFILE_SYSTEM, "profiles", PROFILE_SCHEMA, brief)
-    s = load(d)
-    known = {c["name"] for c in brief["characters"]}
-    done, skipped = [], []
-    for c in out.get("characters") or []:
-        n = _txt(c.get("name"), 60) if isinstance(c, dict) else ""
-        if n not in known:
-            continue
-        if s["profiles"].get(n, {}).get("source") == "you":      # a profile you wrote is never replaced by a draft
-            skipped.append(n)
-            continue
-        p = clean_profile({**c, "source": "ai"})
-        if p:
-            s["profiles"][n] = p
-            done.append(n)
-    save(d, s)
+    with locked(d):
+        s = load(d)
+        known = {c["name"] for c in brief["characters"]}
+        done, skipped = [], []
+        for c in out.get("characters") or []:
+            n = _txt(c.get("name"), 60) if isinstance(c, dict) else ""
+            if n not in known:
+                continue
+            if s["profiles"].get(n, {}).get("source") == "you":      # a profile you wrote is never replaced by a draft
+                skipped.append(n)
+                continue
+            p = clean_profile({**c, "source": "ai"})
+            if p:
+                s["profiles"][n] = p
+                done.append(n)
+        save(d, s)
     emit(event="progress", stage="done", progress=1.0)
     return {"written": done, "kept_yours": skipped, "model": model}
 
@@ -496,17 +499,18 @@ def _without_unasked_dance(d: str, s: dict, beats: list[dict], notes: str) -> tu
 
 
 def beats_write(d: str, names=None, notes: str = "") -> dict:
-    s = load(d)
-    if not s["emotion_map"]:
+    if not load(d)["emotion_map"]:
         raise SystemExit("Read the song's emotions first (or write the map yourself): the beats follow it.")
     emit(event="progress", stage="writing performance beats", progress=0.1)
     out, model = _ask(BEAT_SYSTEM, "beats", BEAT_SCHEMA, _brief_beats(d, _names(names), notes))
-    new = clean_beats([{**b, "source": "ai"} for b in out.get("beats") or [] if isinstance(b, dict)], _duration(d), _lines(d))
-    new, dropped = _without_unasked_dance(d, s, new, notes)
-    mine = [b for b in s["beats"] if b["source"] == "you"]
-    free = [b for b in new if not any(m["character"] == b["character"] and m["t"] < b["t"] + b["duration"] and m["t"] + m["duration"] > b["t"] for m in mine)]
-    s["beats"] = clean_beats([*mine, *free], _duration(d), _lines(d))
-    save(d, s)
+    with locked(d):
+        s = load(d)                                           # as it is now: you may have edited while the AI was writing
+        new = clean_beats([{**b, "source": "ai"} for b in out.get("beats") or [] if isinstance(b, dict)], _duration(d), _lines(d))
+        new, dropped = _without_unasked_dance(d, s, new, notes)
+        mine = [b for b in s["beats"] if b["source"] == "you"]
+        free = [b for b in new if not any(m["character"] == b["character"] and m["t"] < b["t"] + b["duration"] and m["t"] + m["duration"] > b["t"] for m in mine)]
+        s["beats"] = clean_beats([*mine, *free], _duration(d), _lines(d))
+        save(d, s)
     emit(event="progress", stage="done", progress=1.0)
     return {"written": len(free), "kept_yours": len(mine), "model": model, "dropped_dance": dropped}
 

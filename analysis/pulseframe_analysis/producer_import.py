@@ -31,6 +31,7 @@ import time
 import zipfile
 
 from . import productionone
+from .projectlock import writes
 
 KIND = {"characters": "character", "wardrobe": "wardrobe", "props": "prop", "environments": "set", "references": "style"}
 DANCE = re.compile(r"danc|choreo|groove|footwork", re.I)
@@ -252,6 +253,7 @@ def _text(root, mpath, ref) -> str:
     return ""
 
 
+@writes
 def apply(d: str, path: str, only: set | None = None, skip: set | None = None) -> dict:
     """Bring a package into project `d`. Safe to run again: items are updated by their plugin id, not duplicated."""
     from . import library
@@ -436,6 +438,7 @@ def _anchor(sh: dict, sm: dict, used_sections: dict) -> float | None:
     return None
 
 
+@writes
 def plan(d: str) -> dict:
     """Build production.json from the imported shots, keeping the plugin ids. Needs the song map."""
     m = _read(os.path.join(d, "assets", "producer", "manifest.json"))

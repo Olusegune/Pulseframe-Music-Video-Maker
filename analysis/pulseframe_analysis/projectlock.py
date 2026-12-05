@@ -75,6 +75,8 @@ def locked(d: str, wait: float = WAIT_S):
             held[0] += 1
         else:
             try:
+                if not os.path.isdir(d):
+                    raise OSError("no project folder")    # never make one just to lock it
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 f = open(path, "a+b")
             except (OSError, ValueError):         # a read-only or missing folder: there is nothing to protect, and the write itself will say what is wrong

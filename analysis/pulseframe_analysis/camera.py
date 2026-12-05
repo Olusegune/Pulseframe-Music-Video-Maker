@@ -20,6 +20,7 @@ import os
 import re
 import sys
 import time
+from .projectlock import writes
 
 # (id, label, wording sent to the model, regex that recognises it in the Director's text)
 SIZE = [
@@ -231,6 +232,7 @@ def get(d: str, shot_id: str) -> dict:
             "changed_since_take": bool(p and at and takes and newest < at)}
 
 
+@writes
 def set_picks(d: str, shot_ids: list[str], picks: dict) -> dict:
     """Set (or, with "" / null, clear) any of the groups on one or more shots."""
     from .planio import find_shot as _shot, load_plan as _load_plan
@@ -266,6 +268,7 @@ def set_picks(d: str, shot_ids: list[str], picks: dict) -> dict:
     return {"changed": ids, "shot": get(d, ids[0])}
 
 
+@writes
 def reset(d: str, shot_ids: list[str]) -> dict:
     data = _load(d)
     for s in shot_ids or []:

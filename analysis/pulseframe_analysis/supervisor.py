@@ -18,6 +18,7 @@ import json
 import os
 import sys
 import time
+from .projectlock import writes
 
 SEV_ORDER = {"major": 0, "minor": 1, "info": 2}
 
@@ -223,6 +224,7 @@ def listing(d: str) -> dict:
                                       "decided": len(out) - len(open_), "ready": majors == 0}}
 
 
+@writes
 def decide(d: str, item_id: str, action: str, provider: str | None = None, model: str | None = None, note: str = "") -> dict:
     from .render import enqueue
     items = {i["id"]: i for i in collect(d)}

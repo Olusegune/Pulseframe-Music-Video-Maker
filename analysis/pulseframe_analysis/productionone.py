@@ -18,6 +18,7 @@ import time
 import warnings
 
 from . import safe
+from .projectlock import writes
 
 FORMAT = "production-one-package"
 SCHEMA_VERSIONS = (2,)
@@ -169,6 +170,7 @@ def inspect(root: str, mpath: str, m: dict) -> dict:
                       for i, a in enumerate(use)]}
 
 
+@writes
 def apply(d: str, path: str, root: str, m: dict, copy, only: set | None = None, skip: set | None = None) -> dict:
     """Bring the usable assets into project `d`. `copy` is the importer's own never-overwrite copy into assets/producer/."""
     from . import library

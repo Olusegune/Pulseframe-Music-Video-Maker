@@ -28,6 +28,8 @@ import subprocess
 import sys
 import time
 import uuid
+from .projectlock import writes
+from .projectlock import locked
 
 MODEL = "fal-ai/minimax/speech-02-hd"
 VOICES = [  # MiniMax preset voices (fal schema, 2026-10-01)
@@ -118,6 +120,7 @@ def clean_voice(v: dict) -> dict:
     return clean
 
 
+@writes
 def set_voice(show: str, character: str, v: dict) -> dict:
     character = (character or "").strip()
     if not character:
@@ -136,6 +139,7 @@ def dialogue(scene: str) -> dict:
     return _read(os.path.join(scene, "dialogue.json"), {"setting": "", "lines": []}) or {"setting": "", "lines": []}
 
 
+@writes
 def set_dialogue(scene: str, x: dict) -> dict:
     """Replace the scene's lines (the editor sends the whole list). Each line: character, text, emotion, pause (s)."""
     cur = dialogue(scene)
@@ -188,6 +192,7 @@ def _recording_path(scene: str, ln: dict) -> str | None:
     return path if os.path.isfile(path) and _within(os.path.join(scene, "recordings"), path) else None
 
 
+@writes
 def set_recording(scene: str, line_id: str, src: str) -> dict:
     """Use the user's own recording for one line. The file is copied into the scene (the original is never touched) and must be
     audio that can be read, up to three minutes."""
@@ -221,6 +226,7 @@ def set_recording(scene: str, line_id: str, src: str) -> dict:
     return {**d, "stale": _stale(scene, d)}
 
 
+@writes
 def clear_recording(scene: str, line_id: str) -> dict:
     """Go back to the generated voice for this line. The copied recording stays in the scene's recordings folder."""
     d = dialogue(scene)
@@ -491,6 +497,7 @@ def native_seconds(text: str) -> float:
     return max(NATIVE_MIN, len(text.split()) / NATIVE_WPS)
 
 
+@writes
 def generate_native(scene: str) -> dict:
     """A scene the video model will speak itself: nothing is voiced or paid for. The lines get estimated timings and the scene a silent
     track of that length, so the Director can cut on the lines; the real sound comes from the rendered shots at export."""
@@ -555,14 +562,15 @@ def generate(scene: str) -> dict:
     tmp = os.path.join(scene, "song.tmp.wav")
     sf.write(tmp, np.stack([audio, audio], axis=1), RATE, subtype="PCM_16")
     os.replace(tmp, os.path.join(scene, "song.wav"))
-    d = dialogue(scene)
-    d["timings"] = timings
-    d["timings_native"] = False
-    d["generated"] = int(time.time())
-    _write(os.path.join(scene, "dialogue.json"), d)
-    p = _read(os.path.join(scene, "project.json"), {}) or {}
-    p.update({"song": "song.wav", "state": "new" if p.get("state") in (None, "dialogue") else p["state"], "dialogue": True})
-    _write(os.path.join(scene, "project.json"), p)
+    with locked(scene):
+        d = dialogue(scene)
+        d["timings"] = timings
+        d["timings_native"] = False
+        d["generated"] = int(time.time())
+        _write(os.path.join(scene, "dialogue.json"), d)
+        p = _read(os.path.join(scene, "project.json"), {}) or {}
+        p.update({"song": "song.wav", "state": "new" if p.get("state") in (None, "dialogue") else p["state"], "dialogue": True})
+        _write(os.path.join(scene, "project.json"), p)
     recorded = sum(1 for ln in plan if ln.get("recorded_file"))
     return {"duration": round(len(audio) / RATE, 2), "lines": len(timings), "voiced": len(todo), "recorded": recorded,
             "reused": len(plan) - len(todo) - recorded}

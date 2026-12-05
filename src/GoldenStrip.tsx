@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import * as I from "./icons";
 
 export type GoldenInput = {
@@ -31,9 +31,25 @@ export function goldenSteps(g: GoldenInput): { steps: Step[]; next: Step | null 
   return { steps, next: steps[firstOpen] ?? null };
 }
 
-export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onTip, onPrepare, onTest, look, onLook }: { input: GoldenInput; spent: number | null; budget: number | null; onGo: (step: string) => void; onTour?: () => void;
-  tip?: { text: string; label: string } | null; onTip?: () => void; onPrepare?: () => void; onTest?: () => void; look?: { title: string; more: number } | null; onLook?: () => void; test?: { id: string; why: string[] } | null }) {
+function readClosed(store: string): string[] {
+  try { const v = JSON.parse(localStorage.getItem(store) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }
+}
+
+export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onTip, onPrepare, onTest, look, onLook, projectKey = "" }: { input: GoldenInput; spent: number | null; budget: number | null; onGo: (step: string) => void; onTour?: () => void;
+  tip?: { text: string; label: string } | null; onTip?: () => void; onPrepare?: () => void; onTest?: () => void; look?: { title: string; more: number } | null; onLook?: () => void; test?: { id: string; why: string[] } | null; projectKey?: string }) {
   const { steps, next } = useMemo(() => goldenSteps(input), [input]);
+  // a note you close stays closed for this project, until what it says changes
+  const store = `pf-closed-notes:${projectKey}`;
+  const [closed, setClosed] = useState<{ store: string; notes: string[] }>({ store: "", notes: [] });
+  const notes: string[] = closed.store === store ? closed.notes : readClosed(store);
+  const close = (note: string) => {
+    const all = [...notes, note].slice(-20);
+    try { localStorage.setItem(store, JSON.stringify(all)); } catch { /* private mode: closed until the app restarts */ }
+    setClosed({ store, notes: all });
+  };
+  const tipNote = tip ? `tip:${tip.text}` : "";
+  const lookNote = look ? `look:${look.title}:${look.more}` : "";
+  const shut = (note: string, name: string) => <button className="icon-btn g-close" onClick={() => close(note)} aria-label={`Close the ${name} note`} title="Close this note"><I.Close size={14} /></button>;
   return (
     <>
     <nav className="golden" aria-label="Where you are in the production">
@@ -54,16 +70,18 @@ export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onT
         {spent !== null && <span className="g-spent num" title="Spent on this project so far">{`$${spent.toFixed(2)}`}{budget ? ` / $${budget.toFixed(0)}` : ""}</span>}
       </div>
     </nav>
-    {tip && (
+    {tip && !notes.includes(tipNote) && (
       <div className="g-test g-tip" role="note">
         <I.Sparkle size={13} /> <span>Next, free: {tip.text}</span>
         {onTip && <button className="btn small" onClick={onTip}>{tip.label}</button>}
         {onPrepare && <button className="btn small ghost" onClick={onPrepare} title="Listens to the voices, designs the dance if there is none and runs every free check. Nothing is sent or charged.">Prepare everything (free)</button>}
+        {shut(tipNote, "next step")}
       </div>)}
-    {look && (
+    {look && !notes.includes(lookNote) && (
       <div className="g-test g-look" role="note">
         <I.Lens size={13} /> <span>Look check: <b>{look.title}</b>{look.more > 0 ? ` (and ${look.more} more)` : ""}. Free to fix, and cheaper now than after the videos.</span>
         {onLook && <button className="btn small" onClick={onLook}>See it</button>}
+        {shut(lookNote, "look check")}
       </div>)}
     {test && next?.id === "video" && next.done === 0 && (
       <div className="g-test" role="note">

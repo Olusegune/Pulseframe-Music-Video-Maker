@@ -23,6 +23,7 @@ import subprocess
 import sys
 import time
 import uuid
+from .projectlock import writes
 
 SCHEMA = 1
 TRANSITIONS = ("cut", "black", "flow")
@@ -144,6 +145,7 @@ def _place(data: dict, item_id: str, act: int | None) -> None:
     a["items"].append(item_id)
 
 
+@writes
 def add_number(s: str, song: str | None, title: str, lyrics: str | None = None, act: int | None = None) -> dict:
     """A song: a normal project inside the show (the song is copied; the original is never touched). Without a song file
     (a number made from a script) it waits for one: see attach_song."""
@@ -173,6 +175,7 @@ def add_number(s: str, song: str | None, title: str, lyrics: str | None = None, 
     return {**status(s), "item": item_id, "dir": d}
 
 
+@writes
 def attach_song(s: str, item_id: str, song: str) -> dict:
     """Give a number that was made from a script its recorded song (copied in; the original is never touched)."""
     data = _show(s)
@@ -194,6 +197,7 @@ def attach_song(s: str, item_id: str, song: str) -> dict:
     return status(s)
 
 
+@writes
 def add_existing(s: str, project: str, act: int | None = None) -> dict:
     """An existing song project, copied in (the original stays exactly as it is)."""
     src = _read(os.path.join(project, "project.json"))
@@ -217,6 +221,7 @@ def add_existing(s: str, project: str, act: int | None = None) -> dict:
     return {**status(s), "item": item_id, "dir": d}
 
 
+@writes
 def add_scene(s: str, title: str, setting: str = "", act: int | None = None) -> dict:
     """A spoken scene: dialogue first (voices.py turns it into the scene's track), then the usual Studio."""
     data = _show(s)
@@ -234,6 +239,7 @@ def add_scene(s: str, title: str, setting: str = "", act: int | None = None) -> 
     return {**status(s), "item": item_id, "dir": d}
 
 
+@writes
 def add_intermission(s: str, title: str, seconds: float = 8.0, subtitle: str = "", act: int | None = None) -> dict:
     """An intermission: a title card (white on black, fading in and out) between acts or numbers. Music can be put under it
     with set_ambience. It is made when the show is exported, so it costs nothing."""
@@ -253,6 +259,7 @@ def add_intermission(s: str, title: str, seconds: float = 8.0, subtitle: str = "
     return {**status(s), "item": item_id, "dir": d}
 
 
+@writes
 def set_card(s: str, item_id: str, title: str | None = None, seconds: float | None = None, subtitle: str | None = None) -> dict:
     """Change an intermission's card: its title, its subtitle or how long it is shown."""
     from .show_finish import MAX_CARD, MIN_CARD
@@ -270,6 +277,7 @@ def set_card(s: str, item_id: str, title: str | None = None, seconds: float | No
     return status(s)
 
 
+@writes
 def set_ambience(s: str, item_id: str, file: str | None = None, volume_db: float = -18.0, clear: bool = False) -> dict:
     """Ambience or underscore under a spoken scene or an intermission: an audio file that loops under the item's own sound at a
     set level. It is mixed in when the show is exported; the item's own track is never changed."""
@@ -297,6 +305,7 @@ def set_ambience(s: str, item_id: str, file: str | None = None, volume_db: float
     return status(s)
 
 
+@writes
 def set_budget(s: str, usd: float | None) -> dict:
     """A spending cap for the whole show, in US dollars (nothing or 0 removes it). It is a guide on the show screen and the limit
     the show's overnight render stops at; each item's own renders still ask for confirmation at their price."""
@@ -314,6 +323,7 @@ def set_budget(s: str, usd: float | None) -> dict:
 
 # ---------------------------------------------------------------- arrange
 
+@writes
 def move(s: str, item_id: str, delta: int) -> dict:
     """Move an item earlier (-1) or later (+1) in the running order, across act boundaries."""
     data = _show(s)
@@ -341,6 +351,7 @@ def move(s: str, item_id: str, delta: int) -> dict:
     return status(s)
 
 
+@writes
 def set_act(s: str, item_id: str, act: int) -> dict:
     data = _show(s)
     if not 0 <= act < len(data["acts"]):
@@ -356,6 +367,7 @@ def set_act(s: str, item_id: str, act: int) -> dict:
     return status(s)
 
 
+@writes
 def remove_act(s: str, act: int) -> dict:
     """Take away an act. Only an empty act can go, so no number or scene is ever lost with it."""
     data = _show(s)
@@ -374,6 +386,7 @@ COSTUME_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 MAX_COSTUME = 25_000_000
 
 
+@writes
 def set_costume(s: str, act: int, character: str, image: str | None = None, note: str = "", clear: bool = False) -> dict:
     """A character's costume for one act: its reference image (and a note) replace the cast image for every item in
     that act, so a change of clothes is one setting, not a copy of the show. The cast itself is never changed."""
@@ -416,6 +429,7 @@ def _tidy(data: dict) -> None:
         data["items"][order[-1]]["transition"] = "cut"
 
 
+@writes
 def add_act(s: str, name: str | None = None) -> dict:
     data = _show(s)
     data["acts"].append({"name": (name or f"Act {len(data['acts']) + 1}").strip()[:60], "items": []})
@@ -423,6 +437,7 @@ def add_act(s: str, name: str | None = None) -> dict:
     return status(s)
 
 
+@writes
 def rename(s: str, item_id: str | None, title: str, act: int | None = None) -> dict:
     data = _show(s)
     title = title.strip()[:80]
@@ -443,6 +458,7 @@ def rename(s: str, item_id: str | None, title: str, act: int | None = None) -> d
     return status(s)
 
 
+@writes
 def set_transition(s: str, item_id: str, kind: str) -> dict:
     """How this item hands over to the next: cut, through black, or flow (its last shot ends on the next item's first frame)."""
     if kind not in TRANSITIONS:
@@ -478,6 +494,7 @@ def _flow_across(s: str, data: dict, item_id: str) -> None:
     frames.use_image(a, last[0], os.path.join(b, start[len(frames.PROJECT):]))
 
 
+@writes
 def remove(s: str, item_id: str) -> dict:
     """Take an item out of the show. Its folder is kept in <Show>/removed/ (nothing is deleted)."""
     data = _show(s)
@@ -498,6 +515,7 @@ def remove(s: str, item_id: str) -> dict:
 
 # ---------------------------------------------------------------- one cast, one world
 
+@writes
 def set_settings(s: str, x: dict) -> dict:
     data = _show(s)
     for k in SYNCED:
@@ -508,6 +526,7 @@ def set_settings(s: str, x: dict) -> dict:
     return status(s)
 
 
+@writes
 def sync(s: str) -> dict:
     """Push the show's cast, Bible, look, aspect ratio and routing into every item. Cast images are copied in, so each
     item also stands on its own. Items the cast no longer has are taken out of the item's library (their files stay)."""

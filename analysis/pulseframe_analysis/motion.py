@@ -22,6 +22,7 @@ import sys
 import uuid
 
 from . import layerkit as LK, overlays as O
+from .projectlock import writes
 
 PREFIX = "motion:"
 LYRIC_PREFIX = "motion:lyrics_"
@@ -278,6 +279,7 @@ def plan(d: str, pid: str, opt: dict | None = None) -> dict:
     return {"preset": pid, "count": len(made), "replaces": len(gone), "notes": notes, "sample": [{"text": o.get("text", ""), "start": o["start"], "end": o["end"], "anim": o["anim"], "kind": o["kind"]} for o in made[:SAMPLE]]}
 
 
+@writes
 def apply(d: str, pid: str, opt: dict | None = None) -> dict:
     made, notes = build(d, pid, opt)
     rule = _replaced(str(pid))
@@ -289,6 +291,7 @@ def apply(d: str, pid: str, opt: dict | None = None) -> dict:
     return {"made": len(made), "replaced": len(items) - len(keep), "notes": notes, "layers": O.resolve(d)}
 
 
+@writes
 def remove(d: str, pid: str) -> dict:
     if str(pid) not in BY_ID:
         raise SystemExit("That motion preset is not here.")

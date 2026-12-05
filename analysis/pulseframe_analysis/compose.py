@@ -21,6 +21,7 @@ import sys
 import time
 
 from .shothistory import tracked
+from .projectlock import writes
 
 NOWIN = 0x08000000 if sys.platform == "win32" else 0
 MOTION_EXT = (".mp4", ".mov")
@@ -108,6 +109,7 @@ def state(d: str, shot_id: str) -> dict:
     return out
 
 
+@writes
 @tracked("Change motion", lambda d, shot_id, *a, **k: [shot_id])
 def set_motion(d: str, shot_id: str, data: dict) -> dict:
     from .library import shot_state
@@ -152,6 +154,7 @@ def set_motion(d: str, shot_id: str, data: dict) -> dict:
     return state(d, shot_id)
 
 
+@writes
 @tracked("Clear motion", lambda d, shot_id, *a, **k: [shot_id])
 def clear_motion(d: str, shot_id: str) -> dict:
     all_ = _read(_path(d), {}) or {}
@@ -501,6 +504,7 @@ def prompt_get(d: str, shot_id: str) -> dict:
     return {"mode": "mine" if p.get("mode") == "mine" and str(p.get("text") or "").strip() else "auto", "text": str(p.get("text") or ""), "only": bool(p.get("only"))}
 
 
+@writes
 @tracked("Change take prompt", lambda d, shot_id, *a, **k: [shot_id])
 def prompt_set(d: str, shot_id: str, data: dict) -> dict:
     _shot(d, shot_id)
@@ -581,6 +585,7 @@ def final_get(d: str, shot_id: str, kind: str, provider: str, model: str) -> dic
             "references": [r.get("label") for r in (now.get("references") or [])]}
 
 
+@writes
 @tracked("Rewrite the whole prompt", lambda d, shot_id, *a, **k: [shot_id])
 def final_set(d: str, shot_id: str, kind: str, text) -> dict:
     """Keep the filmmaker's own prompt for this shot's keyframe image or video (None or empty goes back to PULSEFRAME's). It is used by every later render, exactly as written."""

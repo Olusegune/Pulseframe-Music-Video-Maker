@@ -22,6 +22,8 @@ import json
 import os
 import re
 import sys
+from .projectlock import writes
+from .projectlock import locked
 
 THRESHOLD = 7.0          # below this a keyframe is said to drift
 MAX_ANCHORS = 3
@@ -177,7 +179,7 @@ def run(d: str, shots: list[str] | None = None) -> dict:
     s = load(d)
     words = look_words(d)
     anchors = [a for a in (_safe_rel(d, x) for x in s["anchors"]) if a]
-    errors, done = [], 0
+    errors, done, scored = [], 0, {}
     for i, sid in enumerate(ids):
         print(json.dumps({"event": "progress", "stage": f"checking the look of {sid}", "progress": round(i / len(ids), 3)}), flush=True)
         try:
@@ -188,13 +190,17 @@ def run(d: str, shots: list[str] | None = None) -> dict:
                 break
             continue
         done += 1
-        s["scores"][sid] = {**res, "image": kf[sid], "model": model}
-    if not s["anchors"] or (not anchors and s["scores"]):
-        s["anchors"] = pick_anchors(s["scores"])
-    _write(_path(d), s)
+        s["scores"][sid] = scored[sid] = {**res, "image": kf[sid], "model": model}
+    with locked(d):
+        s = load(d)                                           # as it is now: reference pictures may have been chosen meanwhile
+        s["scores"].update(scored)
+        if not s["anchors"] or (not anchors and s["scores"]):
+            s["anchors"] = pick_anchors(s["scores"])
+        _write(_path(d), s)
     return {**status(d), "checked": done, "of": len(ids), "errors": errors, "model": model}
 
 
+@writes
 def set_anchors(d: str, x: dict) -> dict:
     s = load(d)
     if x.get("auto"):

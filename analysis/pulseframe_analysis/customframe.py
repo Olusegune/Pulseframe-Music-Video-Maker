@@ -19,6 +19,7 @@ import time
 
 from . import titlecard as T
 from .safe import check_id, file_part
+from .projectlock import writes
 
 MIN_LEN, MAX_LEN, KEEP = 0.5, 15.0, 1.0
 MODES = ("generate", "colour", "text", "picture", "clip")
@@ -61,6 +62,7 @@ def _copy_assignment(d: str, source: str, target: str) -> None:
         library.save_library(d, p, lib)
 
 
+@writes
 def give_cast(d: str, shot_id: str, from_shot: str | None = None) -> dict:
     """Give an added, generated frame the same people, place, wardrobe, light and references as a neighbouring shot, so a render shows YOUR cast and not people the model made up."""
     name, plan = T._plan(d)
@@ -82,6 +84,7 @@ def give_cast(d: str, shot_id: str, from_shot: str | None = None) -> dict:
     return {"shot": shot_id, "from": src["id"], "performers": list(shot.get("performers") or [])}
 
 
+@writes
 def remove(d: str, shot_id: str) -> dict:
     """Take away a frame added here (or an intro shot): the shot goes, the time it cut from a neighbour is given back, and its take and keyframe are
     let go (the files stay until you clean up). Only shots that were added by you can be removed."""
@@ -273,6 +276,7 @@ def _text_card(d: str, sid: str, spec: dict, words: str) -> str:
     return rel
 
 
+@writes
 def insert(d: str, spec: dict) -> dict:
     mode = spec.get("mode", "generate")
     if mode not in MODES:

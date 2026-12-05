@@ -33,6 +33,7 @@ import re
 import sys
 import time
 import uuid
+from .projectlock import writes
 
 MAX_BATCH = 40
 MAX_PROMPT = 1500
@@ -562,6 +563,7 @@ def status(d: str, restyle: list[str] | tuple = (), views: list[str] | tuple = (
                                                  for j in sorted(jobs, key=lambda x: x["created"], reverse=True)]}
 
 
+@writes
 def use(d: str, job_id: str) -> dict:
     """Make a finished picture the reference picture of its item. The item's written specs stay with it; a group picture it only
     shared with others is replaced for this item alone."""
@@ -611,6 +613,7 @@ def use(d: str, job_id: str) -> dict:
 SHEET_HEIGHT = 900
 
 
+@writes
 def sheet(d: str, item_id: str) -> dict:
     """Put an item's views side by side in one picture, for you to look at or send to someone. Made here, free. It is not sent to models,
     which copy a sheet's panels into single frames; the views themselves are the references."""
@@ -665,6 +668,7 @@ def _use_sheet(d: str, store, j: dict) -> dict:
     return status(d)
 
 
+@writes
 def own(d: str, item_id: str, rel: str) -> dict:
     """Use a picture of your own (already in the project) for a card, instead of making one. Its written specs stay with it."""
     from . import library

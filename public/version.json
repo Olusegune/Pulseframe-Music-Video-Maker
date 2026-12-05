@@ -1,7 +1,7 @@
 {
-  "version": "1.77.0",
+  "version": "1.78.0",
   "date": "5 Dec 2026",
   "notes": [
-    "A damaged project file is no longer replaced by an empty one, assets saved at the same moment are all kept, large projects open their direction and rehearsal screens much faster, and a style clash on the Proportions tab is fixed."
+    "Voices, Shot integrity and Scene direction are redesigned, the notes above the player can be closed, each asset has Create an image, and edits made at the same moment or while an AI step runs are no longer written over."
   ]
 }

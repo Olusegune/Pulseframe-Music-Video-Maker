@@ -54,6 +54,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const [cutting, setCutting] = useState(false);
   const [full, setFull] = useState(false);
   const [allScenes, setAllScenes] = useState(false);
+  const [missing, setMissing] = useState<number | null>(null);        // how many assets have no picture of their own
 
   const load = useCallback(() => {
     api.library<Library>(dir, "library").then(setLib).catch((e) => setErr(errorText(e)));
@@ -63,6 +64,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       setUsedIn(used);
       setSceneOf(Object.fromEntries(b.shots.map((sh) => [sh.id, sh.scene])));
     }).catch(() => setUsedIn({}));                      // no shot list yet: nothing uses anything
+    api.refgen<{ candidates: unknown[] }>(dir, "status", {}).then((s) => setMissing(Array.isArray(s?.candidates) ? s.candidates.length : null)).catch(() => setMissing(null));
   }, [dir]);
   useEffect(() => { load(); }, [load]);
   const changed = useCallback(() => { load(); onChanged(); }, [load, onChanged]);
@@ -142,6 +144,9 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
     <span><b>{ANGLE[v.angle]}</b><span className={`as-badge ${v.file ? "ok" : "no"}`}>{v.file ? "Added" : "Missing"}</span></span></li>)}</ul>;
   const makeViews = <button className="btn" onClick={() => setPanel("views")} title="You see the price before anything is sent">{toMake.length ? "Make views…" : "Make views again…"}</button>;
   const pictureButtons = <div className="as-actions">
+    {it && ["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
+      <button className="btn" onClick={() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }}
+        title="Write what it should look like and make a picture. You see the price first."><I.Sparkle size={15} /> Create an image…</button>}
     <button className="btn" onClick={addPicture}><I.ImageIcon size={15} /> Add my picture…</button>
     {!!pictures.length && <button className="btn ghost" onClick={() => it && ops.replacePicture(it)}><I.Refresh size={15} /> Replace the main picture…</button>}
     {!!pictures.length && <button className="btn ghost" onClick={() => setCutting(true)} title="Make a new asset from part of the picture shown. Free."><I.Focus size={15} /> Cut out a part…</button>}
@@ -150,7 +155,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   return (
     <Sheet onDismiss={onClose} label="Asset studio" className="asset-studio">
       <div className="as-top"><I.Layers size={22} /><h2>Asset studio</h2><div style={{ flex: 1 }} />
-        <button className="btn ghost" onClick={() => setPanel("make")} title="Make pictures for assets that have none. You see the price before anything is sent.">Make missing pictures…</button>
+        <button className="btn ghost" onClick={() => setPanel("make")} title="Make pictures for assets that have none. You see the price before anything is sent." disabled={missing === 0}>{missing === 0 ? "No pictures missing" : missing ? `Make missing pictures (${missing})…` : "Make missing pictures…"}</button>
         <button className="btn ghost" onClick={() => setPanel("import")} title="Bring in your own pictures or a ProducerOne package. Free, nothing is rendered.">Import…</button>
         <button className="btn" onClick={() => setPanel("library")} title="Names, notes, scenes and removing"><I.Folder size={15} /> Open the library…</button>
         <button className="btn primary" onClick={() => setCreating(true)}>Create asset</button>
@@ -227,8 +232,8 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
 
             {(tab === "Overview" || (tab === "Views" && !angles.length) || (tab === "Proportions" && !shaped)) && <div role="tabpanel" aria-label="Overview">
               {["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
-                <AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length} extensions={PICTURES}
-                  onSave={(prompt) => call("upsert", { id: it.id, kind: it.kind, name: it.name, prompt })} onChanged={() => { setShown(0); changed(); }} />}
+                <div className="as-create-image"><AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length} extensions={PICTURES}
+                  onSave={(prompt) => call("upsert", { id: it.id, kind: it.kind, name: it.name, prompt })} onChanged={() => { setShown(0); changed(); }} /></div>}
               {angles.length > 0 && !!pictures.length && <div className="as-card">
                 <div className="as-card-head"><b>Reference views</b><div style={{ flex: 1 }} />{makeViews}</div>
                 {viewCards}

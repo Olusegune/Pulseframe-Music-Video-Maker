@@ -666,7 +666,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)} tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
+        {plan && <GoldenStrip projectKey={project.dir} onTour={() => setTourOpen(true)} tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
           onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }}
           look={lookFound} onLook={() => { setSelectAll(true); setSelecting(true); }} test={testPick} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
           input={goldenIn}
@@ -824,7 +824,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
                                     else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else if (where === "keyframes") { setSelectAll(true); setSelecting(true); } else { setSel(null); setInspector(true); } }} />}
-      {agentOpen && <AgentSheet dir={project.dir} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {agentOpen && <AgentSheet dir={project.dir} onChat={() => { setAgentOpen(false); setChatOpen(true); }} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
                                    onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {queueOpen && <RenderQueueSheet dir={project.dir} jobs={jobs} shots={shots} onJob={(j) => mergeJobs([j])} onClose={() => setQueueOpen(false)} onReview={() => setReviewing(true)}

@@ -14,6 +14,7 @@ import time
 import uuid
 
 from .director import openai_error, DEFAULT_MODEL, _client, resolve_model
+from .projectlock import locked, writes
 
 EDITABLE = ["visual_prompt", "purpose", "emotion", "performance_intensity", "performance", "expression", "movement",
             "framing", "lens", "camera_movement", "camera_energy", "lighting", "environment", "wardrobe", "continuity"]
@@ -117,31 +118,35 @@ def run(d: str, instruction: str, selected: str | None, playhead: float | None) 
     )
     out = json.loads(resp.output_text)
     before, changed, now = {}, [], int(time.time())
-    for ch in out["changes"]:
-        s = shots.get(ch["shot_id"])
-        if not s or ch["shot_id"] not in scope or not ch["edits"]:
-            continue
-        before[s["id"]] = {k: s.get(k) for k in EDITABLE + ["revised"]}
-        for e in ch["edits"]:
-            v = e["value"]
-            if e["field"] == "performance_intensity":
-                try:
-                    v = max(1, min(10, int(float(v))))
-                except ValueError:
-                    continue
-            s[e["field"]] = v
-        s["revised"] = now
-        changed.append(s["id"])
-    if changed:
-        _write(path, plan)
-    hist = _read(os.path.join(d, "commands.json"), {"commands": []})
-    entry = {"id": uuid.uuid4().hex[:10], "at": now, "note": instruction, "summary": out["summary"],
-             "not_done": out["not_done"], "changed": changed, "before": before, "model": model}
-    hist["commands"].append(entry)
-    _write(os.path.join(d, "commands.json"), hist)
+    with locked(d):
+        plan = _read(path)                                    # as it is now: you may have edited shots while the AI was working
+        shots = {s["id"]: s for sc in plan["scenes"] for s in sc["shots"]}
+        for ch in out["changes"]:
+            s = shots.get(ch["shot_id"])
+            if not s or ch["shot_id"] not in scope or not ch["edits"]:
+                continue
+            before[s["id"]] = {k: s.get(k) for k in EDITABLE + ["revised"]}
+            for e in ch["edits"]:
+                v = e["value"]
+                if e["field"] == "performance_intensity":
+                    try:
+                        v = max(1, min(10, int(float(v))))
+                    except ValueError:
+                        continue
+                s[e["field"]] = v
+            s["revised"] = now
+            changed.append(s["id"])
+        if changed:
+            _write(path, plan)
+        hist = _read(os.path.join(d, "commands.json"), {"commands": []})
+        entry = {"id": uuid.uuid4().hex[:10], "at": now, "note": instruction, "summary": out["summary"],
+                 "not_done": out["not_done"], "changed": changed, "before": before, "model": model}
+        hist["commands"].append(entry)
+        _write(os.path.join(d, "commands.json"), hist)
     return {k: entry[k] for k in ("id", "summary", "not_done", "changed")}
 
 
+@writes
 def undo(d: str, command_id: str) -> dict:
     path = _plan_path(d)
     plan = _read(path)

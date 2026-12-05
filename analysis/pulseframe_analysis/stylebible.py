@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+from .projectlock import writes
 
 FIELDS = ("proportions", "palette", "lighting", "materials", "animation", "notes")
 LABEL = {"proportions": "Proportions", "palette": "Palette", "lighting": "Lighting", "materials": "Materials", "animation": "Animation", "notes": "Also"}
@@ -90,6 +91,7 @@ def read(d: str) -> dict:
             "bible": {k: str((look.get("bible") or {}).get(k) or "") for k in FIELDS}, "scenes": scenes, "shots": {k: v for k, v in (look.get("shots") or {}).items() if isinstance(v, str)}, "precedence": PRECEDENCE, "line": bible_line(project), "impact": impact(d, cur["id"])}
 
 
+@writes
 def set_bible(d: str, fields: dict) -> dict:
     project = _project(d)
     look = project.get("look") if isinstance(project.get("look"), dict) else {"style": "auto"}
@@ -110,6 +112,7 @@ def set_bible(d: str, fields: dict) -> dict:
     return read(d)
 
 
+@writes
 def set_scene(d: str, scene: int, style: str | None) -> dict:
     """Play one scene in another look (None goes back to the project look)."""
     from . import render
@@ -131,6 +134,7 @@ def set_scene(d: str, scene: int, style: str | None) -> dict:
     return read(d)
 
 
+@writes
 def set_shot(d: str, shot: str, style: str | None) -> dict:
     """Play one shot in another look than its scene's and the film's (None goes back). Older projects have no `shots` key and ignore it."""
     from . import render

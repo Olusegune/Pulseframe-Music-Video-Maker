@@ -19,6 +19,7 @@ import json
 import os
 import re
 import sys
+from .projectlock import writes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_TEXT = 300
@@ -174,6 +175,7 @@ def _save(d: str, style: dict | None) -> None:
     _write(path, p)
 
 
+@writes
 def set_style(d: str, x: dict) -> dict:
     if isinstance(x.get("custom"), dict):
         style = sanitize({**x["custom"], "id": "custom"})
@@ -192,6 +194,7 @@ def set_style(d: str, x: dict) -> dict:
     return {"style": style, "treatment": treatment(style), "look_note": note}
 
 
+@writes
 def clear(d: str) -> dict:
     _save(d, None)
     return {"style": None, "treatment": ""}

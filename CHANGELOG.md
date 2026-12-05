@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.78.0 (2026-12-05)
+
+- Redesigned Voices, Shot integrity and Scene direction: a list beside the thing selected, with search, filters and (in Voices) assigning several lines at once.
+- The two notes above the player can be closed.
+- The Asset studio has Create an image on each asset, and says when no pictures are missing.
+- Agent suggestions says where to talk to a connected AI program, and opens the director chat.
+- Fixed: edits made while an AI or slow step was running could be written over when it finished. Each now re-reads before saving. If you change the cast or world while the AI revises it, your changes are kept and the revision is not saved; shots planned from an older design are marked out of date.
+- Fixed: other changes made at the same moment (text layers, looks, captions, camera, grading, show, voices, plan edits and more) could undo each other; they now take turns. In a test, 10 layers added at once used to leave 3.
+
 ## 1.77.0 (2026-12-05)
 
 - Fixed: the Proportions tab shared style names with the prompt panel, which drew a stray line above it and could restyle it.

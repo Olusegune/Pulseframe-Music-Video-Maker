@@ -52,7 +52,7 @@ function ConnectAI({ dir }: { dir: string }) {
 }
 
 /** The suggestions an AI agent has made. Nothing here has changed the project yet: Apply does it, as one step you can undo. */
-export function AgentSheet({ dir, onClose, onChanged }: { dir: string; onClose: () => void; onChanged?: () => void }) {
+export function AgentSheet({ dir, onClose, onChanged, onChat }: { dir: string; onClose: () => void; onChanged?: () => void; onChat?: () => void }) {
   const [list, setList] = useState<AgentProposal[] | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -84,6 +84,10 @@ export function AgentSheet({ dir, onClose, onChanged }: { dir: string; onClose: 
     <Sheet onDismiss={onClose} label="Agent suggestions">
         <h2>Agent suggestions</h2>
         <p className="sub">An AI agent working on this project can only suggest. Nothing changes until you apply it, and applying is one step you can undo.</p>
+        <div className="ag-where">
+          <p><b>Where do I talk to it?</b> A connected program such as Claude is talked to in its own window, not here: type there, and what it suggests appears in this list. It cannot be handed pictures or files from there, so add those in Assets.</p>
+          {onChat && <p>To type inside PULSEFRAME, use the director chat. It uses the AI brain chosen in Settings. <button className="btn small" onClick={onChat}>Open the director chat</button></p>}
+        </div>
         {list && !pending.length && <p className="dim">Nothing is waiting for you.</p>}
         {pending.map((p) => (
           <div key={p.id} className="tw-row ag-row">
