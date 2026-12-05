@@ -5,7 +5,9 @@ import { api, errorText } from "./api";
 import * as I from "./icons";
 
 type Inspect = { title: string; counts: Record<string, number>; files: number; missing: { asset: string; file: string }[];
-  song_file: string | null; readiness: string | null; qa_report: string | null; without_images?: { name: string; kind: string }[]; lyrics_text?: string; shots_with_cues?: number };
+  song_file: string | null; readiness: string | null; qa_report: string | null; without_images?: { name: string; kind: string }[]; lyrics_text?: string; shots_with_cues?: number;
+  source?: "production-one"; mode?: "draft" | "verified"; skipped?: { name: string; why: string }[] };
+type Done = { added: string[]; updated: string[]; unchanged: string[]; skipped: { name: string; why: string }[] };
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 const LABEL: Record<string, string> = { characters: "characters", wardrobe: "wardrobe", props: "props", environments: "environments",
@@ -15,7 +17,10 @@ const LABEL: Record<string, string> = { characters: "characters", wardrobe: "war
 export { isProducerPackage } from "./paths";
 
 /** Import a PULSEFRAME Producer package → review → a normal project (listening, then the Studio). */
-export function ProducerImport({ onClose, onOpen, initial }: { onClose: () => void; onOpen: (dir: string) => void; initial?: string }) {
+export function ProducerImport({ onClose, onOpen, initial, into, onImported }: { onClose: () => void; onOpen: (dir: string) => void; initial?: string;
+  /** An open project to bring a ProducerOne package into, instead of making a new project. */
+  into?: string; onImported?: () => void }) {
+  const [done, setDone] = useState<Done | null>(null);
   const [pkg, setPkg] = useState("");
   const [info, setInfo] = useState<Inspect | null>(null);
   const [song, setSong] = useState("");
@@ -33,6 +38,13 @@ export function ProducerImport({ onClose, onOpen, initial }: { onClose: () => vo
   };
   const pickFolder = async () => { const f = await open({ directory: true }); if (typeof f === "string") read(f); };
   const pickSong = async () => { const f = await open({ filters: [{ name: "Song", extensions: AUDIO }] }); if (typeof f === "string") setSong(f); };
+  const update = async () => {
+    if (!info || !into) return;
+    setBusy("Adding the pictures to this project…"); setErr("");
+    try { setDone(await api.producer<Done>("apply", pkg, into)); onImported?.(); }
+    catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  const theirs = info?.source === "production-one";
   const go = async () => {
     if (!info || !song) return;
     setBusy("Creating the project…"); setErr("");
@@ -44,18 +56,27 @@ export function ProducerImport({ onClose, onOpen, initial }: { onClose: () => vo
     } catch (e) { setErr(errorText(e)); setBusy(""); }
   };
   return (
-    <Sheet onDismiss={() => !busy && onClose()} label="Import a production package" className="pi-sheet">
-        <div className="vs-head"><h2>Import a production package</h2><div style={{ flex: 1 }} />
+    <Sheet onDismiss={() => !busy && onClose()} label={into ? "Update from ProducerOne" : "Import a production package"} className="pi-sheet">
+        <div className="vs-head"><h2>{into ? "Update from ProducerOne" : "Import a production package"}</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close" disabled={!!busy}><I.Close size={18} /></button></div>
-        <p className="sub">From PULSEFRAME Producer (the ChatGPT plugin): a ZIP, a folder or a manifest. Characters, wardrobe, props and
+        {into ? <p className="sub">Choose a ProducerOne package (ZIP or folder). Approved, current pictures go to this project&apos;s Reference library.
+          A changed picture becomes a new version; approved shots keep the one they were made with. Nothing is rendered or billed.</p>
+        : <p className="sub">From PULSEFRAME Producer (the ChatGPT plugin): a ZIP, a folder or a manifest. Characters, wardrobe, props and
           places go to the Reference library; continuity rules to the Production Bible; choreography and acting to their characters; and
-          the shot plan is placed on your song. Everything stays editable, and nothing is rendered or billed.</p>
+          the shot plan is placed on your song. A ProducerOne package brings its approved pictures. Everything stays editable, and nothing is rendered or billed.</p>}
         {!info && <div className="wiz-row"><button className="btn primary" onClick={pickFile} disabled={!!busy}>Choose a ZIP or manifest…</button>
           <button className="btn ghost" onClick={pickFolder} disabled={!!busy}>Choose a folder…</button></div>}
         {info && <div className="pi-body">
           <div className="pi-title"><b>{info.title}</b>{info.readiness && <span className={`chip pi-ready ${info.readiness.startsWith("READY") ? (info.readiness === "READY" ? "ok" : "warn") : "no"}`}>{info.readiness}</span>}</div>
           <div className="pi-counts">{Object.entries(info.counts).filter(([, n]) => n > 0).map(([k, n]) => <span key={k}><b>{n}</b> {LABEL[k] ?? k}</span>)}
             {Object.values(info.counts).every((n) => !n) && <span className="dim">The package is empty.</span>}</div>
+          {theirs && <div className="dim">ProducerOne package{info.mode === "draft" ? ", marked draft" : ""}: {info.files} approved picture{info.files === 1 ? "" : "s"} to bring in.</div>}
+          {into && !theirs && <div className="pi-missing"><I.Alert size={13} /> This is not a ProducerOne package. Import it from the home screen, as a new project.</div>}
+          {!done && (info.skipped?.length ?? 0) > 0 && <LeftOut rows={info.skipped!} />}
+          {done && <div role="status">
+            <div>{done.added.length} added, {done.updated.length} updated, {done.unchanged.length} unchanged.</div>
+            {done.skipped.length > 0 && <LeftOut rows={done.skipped} />}
+          </div>}
           {info.qa_report && <div className="dim">Producer's note: {info.qa_report}</div>}
           {info.lyrics_text
             ? <div className="dim">Lyrics: included ({info.lyrics_text.split(/\r?\n/).filter((l) => l.trim() && !/^\[.*\]$/.test(l.trim())).length} lines); the song is aligned to them so shots land on their cues.</div>
@@ -69,21 +90,29 @@ export function ProducerImport({ onClose, onOpen, initial }: { onClose: () => vo
           {info.missing.length > 0 && <div className="pi-missing"><I.Alert size={13} /> {info.missing.length} file{info.missing.length === 1 ? "" : "s"} named in the package
             {info.missing.length === 1 ? " isn't" : " aren't"} in it: {info.missing.slice(0, 4).map((m) => `${m.asset} (${m.file.split(/[\\/]/).pop()})`).join(", ")}
             {info.missing.length > 4 ? "…" : ""}. You can still import; they're listed in the Production Supervisor to add later.</div>}
-          {!info.counts.shots && <div className="dim">No shot plan in this package: after importing, plan the shots in the Studio as usual
+          {!theirs && !info.counts.shots && <div className="dim">No shot plan in this package: after importing, plan the shots in the Studio as usual
             (Direct My Video, a script, or cut on the beat).</div>}
-          <div className="pi-song">
+          {!into && <div className="pi-song">
             <span className="wiz-label">Song</span>
             {song ? <span><b>{song.split(/[\\/]/).pop()}</b>{info.song_file === song ? <span className="dim"> · from the package</span> : null}</span>
               : <span className="dim">The package has no song file. Choose it:</span>}
             <button className="btn small ghost" onClick={pickSong} disabled={!!busy}>{song ? "Change" : "Choose the song…"}</button>
-          </div>
+          </div>}
           <div className="sheet-actions">
-            <button className="btn ghost" onClick={() => { setInfo(null); setPkg(""); }} disabled={!!busy}>Another package</button>
-            <button className="btn primary" onClick={go} disabled={!song || !!busy}>{busy || "Import"}</button>
+            <button className="btn ghost" onClick={() => { setInfo(null); setPkg(""); setDone(null); }} disabled={!!busy}>Another package</button>
+            {!into ? <button className="btn primary" onClick={go} disabled={!song || !!busy}>{busy || "Import"}</button>
+              : done ? <button className="btn primary" onClick={onClose}>Done</button>
+              : <button className="btn primary" onClick={update} disabled={!theirs || !info.files || !!busy}>{busy || "Add to this project"}</button>}
           </div>
         </div>}
         {busy && !info && <div className="dim">{busy}</div>}
         {err && <div className="error-text">{err}</div>}
       </Sheet>
   );
+}
+
+/** What a ProducerOne package holds that is not brought in, and why. */
+function LeftOut({ rows }: { rows: { name: string; why: string }[] }) {
+  return <div className="pi-missing"><I.Alert size={13} /> {rows.length} left out:
+    <ul>{rows.slice(0, 50).map((r, i) => <li key={i}>{r.name}: {r.why}</li>)}</ul>{rows.length > 50 && <span>and {rows.length - 50} more.</span>}</div>;
 }

@@ -1,6 +1,6 @@
 # Stage 4: ProducerOne import and portable projects
 
-Status: **proposed. No code yet.** Baseline: Pulseframe 1.64.0; ProducerOne `origin/main` as read on 2026-12-04.
+Status: **step 1 is in ProducerOne pull request 151; step 2 is built; step 3 is not started.** Baseline: Pulseframe 1.64.0; ProducerOne `origin/main` as read on 2026-12-04.
 
 ## The goal
 
@@ -50,6 +50,13 @@ The ledger also puts the exporter's folder names (which can include their user n
 ### 3. Portable projects
 
 `packer.py` already packs a project folder. What is missing is proof: a test that packs a project with revisions, pins and views, unpacks it elsewhere, and resolves every pinned picture. Fix whatever that finds. Anything a project points to outside its folder is listed before packing.
+
+### What step 2 does
+
+- Only assets are imported: no shots, song, choreography or Production Bible.
+- A new project is made from the home screen (it still needs a song). An open project is updated from the Asset studio.
+- A re-import replaces ProducerOne's name, description and never rules on the item; pictures added in Pulseframe stay.
+- The fixture in the tests is the exporter's own sample, whose picture is not a real image, so the accepting path is tested with packages built in the test.
 
 ## Safety rules (a package comes from someone else)
 

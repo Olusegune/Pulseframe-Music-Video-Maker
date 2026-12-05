@@ -14,6 +14,8 @@ Nothing here creates a second workflow: every part lands where the app already k
       is kept as external_id. Shots wait until the song has been analysed ("pending").
   qa + everything missing                                  -> an import report (shown in the Production Supervisor)
 
+A ProducerOne package (format "production-one-package") is a different thing from the same place: only its assets come across (productionone.py).
+
   python -m pulseframe_analysis.producer_import <inspect|apply|plan> <package|project> [<package>]
 """
 from __future__ import annotations
@@ -27,6 +29,8 @@ import sys
 import tempfile
 import time
 import zipfile
+
+from . import productionone
 
 KIND = {"characters": "character", "wardrobe": "wardrobe", "props": "prop", "environments": "set", "references": "style"}
 DANCE = re.compile(r"danc|choreo|groove|footwork", re.I)
@@ -86,10 +90,17 @@ def open_package(path: str) -> tuple[str, str, dict]:
                     raise SystemExit("That package contains an unsafe path and was not opened.")
             z.extractall(root)
     elif os.path.isfile(path):
+        data = productionone.read_manifest(path)
+        if data:                      # ProducerOne keeps its manifest in Manifests/, and names pictures from the folder above it
+            return os.path.dirname(os.path.dirname(os.path.abspath(path))), path, data
         data = _read(path)
         if not _is_manifest(data):
             raise SystemExit(_explain(os.path.basename(path), data))
         return os.path.dirname(path), path, data
+    theirs = os.path.join(root, productionone.MANIFEST)
+    data = productionone.read_manifest(theirs)
+    if data:
+        return root, theirs, data
     found = []
     for dirpath, _, files in os.walk(root):
         for f in files:
@@ -173,9 +184,20 @@ def package_lyrics(root: str, mpath: str, m: dict) -> str:
     return ""
 
 
+def _discard(root: str) -> None:
+    """Delete a folder open_package unpacked into. Anything the person chose is left alone."""
+    if os.path.basename(root).startswith("pf_producer_") and os.path.dirname(os.path.abspath(root)) == os.path.abspath(tempfile.gettempdir()):
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def inspect(path: str) -> dict:
     """What a package contains and what is missing, without changing anything."""
     root, mpath, m = open_package(path)
+    if productionone.is_package(m):
+        try:
+            return productionone.inspect(root, mpath, m)
+        finally:
+            _discard(root)
     a = m.get("assets") or {}
     missing, files = [], 0
     for group in KIND:
@@ -234,6 +256,11 @@ def apply(d: str, path: str) -> dict:
     """Bring a package into project `d`. Safe to run again: items are updated by their plugin id, not duplicated."""
     from . import library
     root, mpath, m = open_package(path)
+    if productionone.is_package(m):
+        try:
+            return productionone.apply(d, path, root, m, _copy)
+        finally:
+            _discard(root)
     report = {"at": int(time.time()), "package": os.path.basename(path), "missing_files": [], "unknown_refs": [], "without_images": without_images(m),
               "untimed_shots": [], "readiness": (m.get("qa") or {}).get("readiness"), "qa_report": (m.get("qa") or {}).get("report"),
               "imported": {}}
