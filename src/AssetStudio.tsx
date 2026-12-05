@@ -102,12 +102,13 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
     setErr("");
     try { await api.refgen(dir, "sheet", { id: it.id }); changed(); } catch (e) { setErr(errorText(e)); }
   };
-  const create = async (kind: RefKind, name: string) => {
-    const key = crypto.randomUUID().slice(0, 10);
-    try { setLib(await api.library<Library>(dir, "upsert", { id: key, kind, name, files: [] })); } catch (e) { return errorText(e); }
+  const create = async (key: string, kind: RefKind, name: string, prompt: string) => {
+    try { setLib(await api.library<Library>(dir, "upsert", { id: key, kind, name, files: [], ...(prompt && { prompt }) })); } catch (e) { return errorText(e); }
     changed(); window.dispatchEvent(new Event("pf-library-changed"));
-    setId(key); setFind(""); setOnly(null); setShut((s) => s.filter((k) => k !== kind)); setTab("Overview"); setShown(0); setCreating(false);
     return "";
+  };
+  const created = (key: string, kind: RefKind) => {          // shown only now, so its page finds the picture that was just queued
+    setId(key); setFind(""); setOnly(null); setShut((s) => s.filter((k) => k !== kind)); setTab("Overview"); setShown(0); setCreating(false);
   };
   const thumb = (f: string | undefined, alt: string, cls: string) => f && thumbs[f]
     ? <img className={cls} src={api.mediaUrl(`${dir}/${thumbs[f]}`)} alt={alt} />
@@ -277,7 +278,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       {full && it && main && <Sheet onDismiss={() => setFull(false)} label="Picture, full screen" className="as-full">
         <button className="icon-btn" onClick={() => setFull(false)} aria-label="Close the picture"><I.Close size={18} /></button>
         <img src={api.mediaUrl(`${dir}/${main}`)} alt={it.name} /></Sheet>}
-      {creating && <AssetCreate kinds={KINDS} kindLabel={KIND_LABEL} onCreate={create} onClose={() => setCreating(false)} />}
+      {creating && <AssetCreate dir={dir} kinds={KINDS} kindLabel={KIND_LABEL} extensions={PICTURES} onCreate={create} onDone={created} onClose={() => setCreating(false)} />}
       {panel === "make" && <RefGenSheet dir={dir} onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
       {panel === "views" && it && <RefGenSheet dir={dir} views={(toMake.length ? toMake : views).map((v) => `view_${v.angle}__${it.id}`)}
         onClose={() => { setPanel(null); load(); }} onChanged={changed} />}

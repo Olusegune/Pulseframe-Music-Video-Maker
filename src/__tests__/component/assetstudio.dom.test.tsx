@@ -47,7 +47,7 @@ describe("the asset studio", () => {
     await waitFor(() => expect(calls("set_role")[0]?.args?.data).toEqual({ id: "c1", file: "a.png", role: "pose" }));
     await userEvent.click(screen.getByRole("button", { name: "Create asset" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Name of the asset" }), "Rooftop");
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create without a picture" }));
     await waitFor(() => expect(calls("upsert")[0]?.args?.data).toMatchObject({ kind: "character", name: "Rooftop", files: [] }));
   });
 
@@ -72,12 +72,42 @@ describe("the asset studio", () => {
     studio();
     await userEvent.click(await screen.findByRole("button", { name: "Create asset" }));
     const dialog = screen.getByRole("dialog", { name: "Create an asset" });
-    expect(within(dialog).getByRole("button", { name: "Create" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Create without a picture" })).toBeDisabled();
     expect(dialog).toHaveTextContent("Type a name to continue.");
     await userEvent.click(within(dialog).getByRole("button", { name: "Prop" }));
     await userEvent.type(within(dialog).getByRole("textbox", { name: "Name of the asset" }), "Lamp{Enter}");
     await waitFor(() => expect(calls("upsert")[0]?.args?.data).toMatchObject({ kind: "prop", name: "Lamp" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create an asset" })).toBeNull());
+  });
+
+  it("creates and generates from the Create window, only after the price, with help writing the words", async () => {
+    fake.on("refgen", (a) => (a?.action === "estimate" ? { usd: 0.05, basis: "", title: "Test model", shape: "16:9" }
+      : a?.action === "improve" ? { prompt: "A tall brass lamp", source: "ai", add: [] } : { candidates: [], jobs: [] }));
+    fake.on("key_status", () => ({ kie: true }));
+    fake.on("render_catalog", () => []);
+    vi.mocked(ask).mockClear();
+    vi.mocked(ask).mockResolvedValueOnce(false);
+    studio();
+    await userEvent.click(await screen.findByRole("button", { name: "Create asset" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Create an asset" }));
+    await userEvent.type(dialog.getByRole("textbox", { name: "Name of the asset" }), "Lamp");
+    await userEvent.type(dialog.getByRole("textbox", { name: "Describe it" }), "lamp");
+    await userEvent.click(dialog.getByRole("button", { name: "Help me write it" }));
+    await userEvent.click(await dialog.findByRole("button", { name: "Use this wording" }));
+    expect(dialog.getByRole("textbox", { name: "Describe it" })).toHaveValue("A tall brass lamp");
+    await userEvent.selectOptions(dialog.getByRole("combobox", { name: "Picture shape" }), "3:2");
+    expect(await dialog.findByText("This model makes 16:9, the nearest to 3:2.")).toBeInTheDocument();
+    const go = dialog.getByRole("button", { name: "Create and generate…" });
+    await waitFor(() => expect(go).toBeEnabled());
+    const queued = () => fake.called("refgen").filter((c) => c.args?.action === "queue");
+    await userEvent.click(go);
+    expect(vi.mocked(ask).mock.lastCall?.[0]).toContain("about $0.05");
+    expect(calls("upsert")).toHaveLength(0);
+    expect(queued()).toHaveLength(0);
+    await userEvent.click(go);
+    await waitFor(() => expect(queued()).toHaveLength(1));
+    const key = calls("upsert")[0].args?.data as { id: string };
+    expect(queued()[0].args?.data).toMatchObject({ ids: [key.id], confirmed: true, prompts: { [key.id]: { text: "A tall brass lamp", shape: "3:2" } } });
   });
 
   it("generates from your own words only after the price is confirmed", async () => {

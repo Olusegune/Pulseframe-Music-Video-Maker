@@ -11,6 +11,16 @@ export function useStyles(): Style[] {
   return styles;
 }
 
+/** The preview picture on a style card (public/styles/<id>.webp). It only illustrates the style: it is never sent to a model. A missing one leaves a blank frame, never another style's picture. */
+function StylePreview({ id }: { id: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="look-pic" aria-hidden="true">
+      {!failed && <img src={`/styles/${id}.webp`} alt="" width={384} height={256} loading="lazy" decoding="async" onError={() => setFailed(true)} />}
+    </span>
+  );
+}
+
 export const normalizeLook = (l: Look | string | undefined): Look =>
   !l ? { style: "auto" } : typeof l === "string" ? { style: "auto", notes: l } : l;
 
@@ -65,6 +75,7 @@ export function LookPicker({ value, director, dir, onCancel, onSave, onRedraw }:
               <div className="look-grid" role="radiogroup" aria-label={g}>
                 {list.map((s) => (
                   <button key={s.id} role="radio" aria-checked={sel === s.id} className={`look-card ${sel === s.id ? "on" : ""}`} onClick={() => pick(s.id)}>
+                    <StylePreview id={s.id} />
                     <span className="ln"><Badge icon={lookGlyph(s.id, s.name)} size={18} />{s.name}</span>
                     <span className="ld">{s.description}</span>
                     {s.fit && <span className="lf">{s.fit}</span>}
