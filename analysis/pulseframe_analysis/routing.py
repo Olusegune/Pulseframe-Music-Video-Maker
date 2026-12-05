@@ -195,16 +195,17 @@ def batch_usd(d: str, shot_ids: list[str], provider: str, model: str | None, kin
 def pending_usd(d: str) -> float:
     """Queued and in-flight renders not yet counted as spent (they will be)."""
     from .budget import KIE_USD_PER_CREDIT
-    from .render import kie_cost_memory
+    from .render import _seconds_of, kie_credits_for
     jobs = _read(os.path.join(d, "jobs.json"), {"jobs": []})["jobs"]
-    mem, total = kie_cost_memory(), 0.0
+    total = 0.0
     for j in jobs:
         if j["state"] not in ("queued", "submitting") or j["provider"] in ("comfyui", "own"):
             continue
         if j.get("estimate_usd") is not None:
             total += float(j["estimate_usd"])
-        elif j["provider"] == "kie" and mem.get(j["model"]):
-            total += mem[j["model"]] * KIE_USD_PER_CREDIT
+        elif j["provider"] == "kie" and (per := kie_credits_for(jobs, j["model"], 0.0 if j.get("kind") == "image" else
+                                         _seconds_of((j.get("payload") or {}).get("duration")) or (j.get("shot_end", 0) - j.get("shot_start", 0)))):
+            total += per * KIE_USD_PER_CREDIT
         else:
             total += FALLBACK_USD.get(j.get("kind", "video"), 1.0)
     return round(total, 2)

@@ -2828,7 +2828,7 @@ def _check(d: str, store: Store, p, j: dict) -> None:
                          error="The provider sent back something that isn't a picture. It may still have been billed: check your provider dashboard.")
             return
     if j["provider"] == "kie" and res.get("cost"):
-        remember_kie_cost(j["model"], float(res["cost"]))
+        remember_kie_cost(j["model"], float(res["cost"]), _seconds_of((j.get("payload") or {}).get("duration")))
     saved = _save_last_frame(d, j, res.get("last_frame_url")) if res.get("last_frame_url") else None
     store.update(j, state="ready", output=os.path.relpath(out, d).replace(os.sep, "/"), output_url=res["url"],
                  cost=res.get("cost"), cost_unit=res.get("cost_unit"), finished=int(time.time()), **({"last_frame_image": saved} if saved else {}))
@@ -3016,11 +3016,38 @@ def kie_cost_memory() -> dict:
     return mem
 
 
-def remember_kie_cost(model: str, credits: float) -> None:
+def _seconds_of(value) -> float:
+    try:
+        return float(str(value).rstrip("s"))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def kie_credits_for(jobs: list[dict], model: str, seconds: float = 0.0) -> float | None:
+    """What one render of this length is likely to cost on Kie, from what the model charged before. Kie charges by clip
+    length (a 10 s clip costs more than a 6 s one), so a longer clip is never priced as a shorter one. `seconds` 0: a picture."""
+    seen = [(_seconds_of((j.get("payload") or {}).get("duration")), float(j["cost"])) for j in jobs
+            if j.get("provider") == "kie" and j.get("model") == model and j.get("cost")]
+    mem = kie_cost_memory()
+    seen += [(_seconds_of(k.rsplit("@", 1)[1]), float(v)) for k, v in mem.items() if k.startswith(model + "@")]
+    timed = [(s, c) for s, c in seen if s > 0]
+    if seconds > 0 and timed:
+        covering = [s for s, _ in timed if s >= seconds - 0.01]
+        at = min(covering) if covering else max(s for s, _ in timed)
+        costs = sorted(c for s, c in timed if s == at)
+        return costs[len(costs) // 2] * max(1.0, seconds / at)
+    costs = sorted(c for _, c in seen)
+    per = costs[len(costs) // 2] if costs else mem.get(model)
+    return per * max(1.0, seconds / 6.0) if per else per   # length unknown for what was seen: assume it was a short clip
+
+
+def remember_kie_cost(model: str, credits: float, seconds: float = 0.0) -> None:
     path = os.path.join(CACHE_DIR, "kie_costs.json")
     mem = _read(path, {}) or {}
     old = mem.get(model)
     mem[model] = round(credits if old is None else 0.7 * old + 0.3 * credits, 1)   # smooth: durations vary per shot
+    if seconds > 0:
+        mem[f"{model}@{seconds:g}"] = round(credits, 1)
     try:
         os.makedirs(CACHE_DIR, exist_ok=True)
         _write(path, mem)
@@ -3061,6 +3088,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     swapped, no_end, blocked_native, native_shots, crowded_native = [], [], [], 0, []
     paid_s = used_s = 0.0
     over: list[dict] = []
+    lengths: list[tuple[str, float]] = []   # the model and clip length each shot is really sent with: Kie's price follows both
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
         sman, srefs = man, refs
@@ -3077,6 +3105,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
         payload = compile_request(shot, scene, plan, project, sman, srefs, native=native_for(d, shot, sman) if kind == "video" else None,
                                   said=_said_for(d, shot, plan, sman) if kind == "video" else None)
         e = estimate_payload(provider, sman["model"], sman, payload)
+        lengths.append((sman["model"], _seconds_of(payload.get(sman["roles"]["duration"])) if "duration" in sman["roles"] else 0.0))
         if kind == "video" and native_problem(d, shot, sman):
             blocked_native.append(sid)
         if "audio" in sman["roles"] and payload.get(sman["roles"]["audio"]) is True:
@@ -3116,13 +3145,17 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
                               + (f" {len(crowded_native)} of them ({', '.join(crowded_native[:4])}{'…' if len(crowded_native) > 4 else ''}) hold more speech than "
                                  "fits, so the model may rush or cut it off: shorten the lines or split the shot." if crowded_native else "")} if native_shots else {})}
     if provider == "kie":   # Kie publishes no per-model price: estimate from what this model actually cost before
-        seen = [float(j["cost"]) for j in Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
-        per = sorted(seen)[len(seen) // 2] if seen else kie_cost_memory().get(man["model"])
-        if per:
+        jobs = Store(d).jobs
+        each = [kie_credits_for(jobs, m, secs) or kie_credits_for(jobs, man["model"], secs) for m, secs in lengths]
+        if each and all(each):
             from .budget import KIE_USD_PER_CREDIT
-            out["kie_credits_est"] = round(per * len(shot_ids))
-            out["kie_usd_est"] = round(per * len(shot_ids) * KIE_USD_PER_CREDIT, 2)       # a rough dollar figure, so Kie and fal can be compared
-            out["basis"] = f"≈{round(per)} credits per shot (what {man['model'].split('/')[-1]} cost before)"
+            total_credits = sum(each)
+            lo, hi = round(min(each)), round(max(each))
+            out["kie_credits_est"] = round(total_credits)
+            out["kie_usd_est"] = round(total_credits * KIE_USD_PER_CREDIT, 2)       # a rough dollar figure, so Kie and fal can be compared
+            out["basis"] = (f"≈{lo} credits per shot" if lo == hi else f"≈{lo} to {hi} credits per shot, by clip length") \
+                + f" (what {man['model'].split('/')[-1]} cost before)" \
+                + (f": ≈{round(total_credits):,} in all" if len(each) > 1 else "")
     if provider == "kie" and os.environ.get("KIE_KEY"):
         try:
             r = requests.get("https://api.kie.ai/api/v1/chat/credit", headers={**UA, "Authorization": f"Bearer {os.environ['KIE_KEY']}"}, timeout=20)

@@ -409,6 +409,9 @@ function InputWidget({ f, value, onChange }: { f: ManifestInput; value: unknown;
 
 // ---------------------------------------------------------------- confirmation
 
+/** Said wherever keyframes are priced: the engine re-makes one that fails its check (stills.after_still), and that is billed too. */
+export const REMAKE_NOTE = "With the AI keyframe check on, a still that fails it is made again once and billed again, so this can cost up to twice as much.";
+
 export function ConfirmRender({ count, seconds, provider, model, onCancel, onConfirm, onTestFirst, dir, shots, modelId, kind = "video" }: {
   count: number; seconds: number; provider: string; model: string; onCancel: () => void; onConfirm: () => void;
   onTestFirst?: () => void;      // given: offers to render one shot first, to see the look before paying for the rest
@@ -456,8 +459,8 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
           Close this and press <b>Check</b> to see where each is dealt with, or render anyway.</div>}
         {kind === "video" && dir && !!shots?.length && <LookCheck quiet dir={dir} shots={shots} signature={shots.join("|")} />}
         {est?.waste_note && <p className="fr-note warn">{est.waste_note}{est.wasted_usd ? ` About $${est.wasted_usd.toFixed(2)} of this price is for footage that will not appear.` : ""}</p>}
-        <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. PULSEFRAME sends each shot once and never
-          re-sends a render automatically.</p>
+        <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. {kind === "image" && provider !== "comfyui" ? REMAKE_NOTE
+          : "PULSEFRAME sends each shot once and never re-sends a render automatically."}</p>
         <div className="sheet-actions">
           <button className="btn ghost" onClick={onCancel}>Cancel</button>
           {onTestFirst && count > 1 && <button className="btn" onClick={onTestFirst} title="Render one shot, look at it, then decide about the rest">Test one shot first</button>}

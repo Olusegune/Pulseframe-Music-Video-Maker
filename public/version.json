@@ -1,8 +1,9 @@
 {
-  "version": "1.68.0",
+  "version": "1.68.1",
   "date": "4 Dec 2026",
   "notes": [
-    "An asset's page now has the writing helper, reference pictures and shape choice",
-    "Refine a result to make the next one from it"
+    "Kie video prices and the budget limit now follow clip length",
+    "Keyframe prices say a failed still is made again and billed",
+    "Close-ups are sent the right sets; script and lyric reading fixed"
   ]
 }

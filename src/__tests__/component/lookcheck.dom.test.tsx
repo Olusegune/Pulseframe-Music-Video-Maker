@@ -184,3 +184,13 @@ describe("comparing faces (opt-in, not free)", () => {
     expect(screen.queryByRole("button", { name: /Compare faces/ })).toBeNull();
   });
 });
+
+describe("the price of keyframes", () => {
+  beforeEach(() => { fake.on("render_estimate", () => ({ provider: "kie", model: "m", shots: 1, usd: 0.02, usd_known: 0.02, unknown: 0, basis: "x" })); fake.on("checkup", () => ({ items: [] })); });
+
+  it("says that a still failing the check is made again and billed again", () => {
+    render(<ConfirmRender count={1} seconds={0} provider="kie" model="Nano Banana" kind="image" onCancel={() => {}} onConfirm={() => {}} />);
+    expect(screen.getByText(/made again once and billed again/)).toBeInTheDocument();
+    expect(screen.queryByText(/never re-sends a render automatically/)).toBeNull();
+  });
+});

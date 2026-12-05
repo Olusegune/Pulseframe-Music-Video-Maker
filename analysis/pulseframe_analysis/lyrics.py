@@ -6,7 +6,6 @@ sequences and read timestamps off the matches.
 """
 from __future__ import annotations
 
-import difflib
 import os
 import re
 import sys
@@ -155,27 +154,60 @@ def transcribe_words(audio: str, prompt: str = "", model_size: str = "large-v3")
     return [(w.word, w.start, w.end) for seg in segments for w in seg.words]
 
 
+def _ordered_matches(a: list[str], b: list[str]) -> list[tuple[int, int]]:
+    """The pairs (lyric word, heard word) that match the most words in order across the whole song, favouring unbroken runs.
+    Taking the longest identical block first (difflib) pairs a first chorus with the second one and leaves the verse between them no time."""
+    n, m = len(a), len(b)
+    run = [[0.0] * (m + 1) for _ in range(n + 1)]       # best score ending in a match here
+    best = [[0.0] * (m + 1) for _ in range(n + 1)]      # best score so far
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            if a[i - 1] == b[j - 1]:
+                run[i][j] = 1.0 + max(run[i - 1][j - 1] + 0.5 if run[i - 1][j - 1] else 0.0, best[i - 1][j - 1])
+            best[i][j] = max(best[i - 1][j], best[i][j - 1], run[i][j])
+    pairs: list[tuple[int, int]] = []
+    i, j, in_run = n, m, False
+    while i > 0 and j > 0:
+        if in_run or (run[i][j] and best[i][j] == run[i][j]):
+            pairs.append((i - 1, j - 1))
+            before = run[i - 1][j - 1]
+            in_run = bool(before) and run[i][j] == 1.0 + before + 0.5
+            i, j = i - 1, j - 1
+        elif best[i - 1][j] >= best[i][j - 1]:
+            i -= 1
+        else:
+            j -= 1
+    return pairs[::-1]
+
+
 def align(sections: list[LyricSection], words: list[tuple[str, float, float]]) -> float:
     """Fill line start/end in place. Returns fraction of lyric words matched."""
     lyric_tokens: list[tuple[str, LyricLine]] = [(t, ln) for s in sections for ln in s.lines for t in _tokens(ln.text)]
     heard: list[tuple[str, float, float]] = [(t, a, b) for w, a, b in words for t in _tokens(w)]
-    sm = difflib.SequenceMatcher(a=[t for t, _ in lyric_tokens], b=[t for t, _, _ in heard], autojunk=False)
     matched = 0
-    for blk in sm.get_matching_blocks():
-        for k in range(blk.size):
-            _, line = lyric_tokens[blk.a + k]
-            _, a, b = heard[blk.b + k]
-            line.start = a if line.start is None else min(line.start, a)
-            line.end = b if line.end is None else max(line.end, b)
-            matched += 1
-    # Interpolate lines that received no matches between their timed neighbours.
+    for i, j in _ordered_matches([t for t, _ in lyric_tokens], [t for t, _, _ in heard]):
+        _, line = lyric_tokens[i]
+        _, a, b = heard[j]
+        line.start = a if line.start is None else min(line.start, a)
+        line.end = b if line.end is None else max(line.end, b)
+        matched += 1
+    # Lines that received no matches share the gap between their timed neighbours, in order.
     lines = [ln for s in sections for ln in s.lines]
-    for i, ln in enumerate(lines):
-        if ln.start is None:
-            prev = next((lines[j].end for j in range(i - 1, -1, -1) if lines[j].end is not None), None)
-            nxt = next((lines[j].start for j in range(i + 1, len(lines)) if lines[j].start is not None), None)
-            if prev is not None and nxt is not None:
-                ln.start, ln.end = prev, nxt
+    i = 0
+    while i < len(lines):
+        if lines[i].start is not None:
+            i += 1
+            continue
+        k = i
+        while k < len(lines) and lines[k].start is None:
+            k += 1
+        prev = lines[i - 1].end if i else None
+        nxt = lines[k].start if k < len(lines) else None
+        if prev is not None and nxt is not None:
+            step = max(0.0, nxt - prev) / (k - i)
+            for n, ln in enumerate(lines[i:k]):
+                ln.start, ln.end = prev + n * step, prev + (n + 1) * step
+        i = k
     # A stray early match stretches a line across an instrumental gap; clamp outliers to the
     # line's own tail, which is anchored by its last matched words.
     spans = sorted(ln.end - ln.start for ln in lines if ln.start is not None)

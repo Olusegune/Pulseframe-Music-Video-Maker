@@ -63,7 +63,8 @@ def read_script(path: str) -> str:
         pages = PdfReader(path).pages
         if len(pages) > MAX_PAGES:
             raise SystemExit(f"That script has {len(pages)} pages; {MAX_PAGES} is the most PULSEFRAME reads.")
-        return "\n".join(p.extract_text() or "" for p in pages)
+        from .pdftext import pdf_text
+        return pdf_text(path, pages)
     if ext not in TEXT:
         raise SystemExit("Use a text, Markdown or PDF file for the script.")
     if size > MAX_BYTES:

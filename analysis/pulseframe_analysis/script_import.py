@@ -28,6 +28,8 @@ SHOT_TYPES = [  # (pattern, framing, duration weight)
 MOVES = [r"tracking", r"push", r"pullback|pull back", r"dolly", r"handheld", r"steadicam", r"circl", r"crane|aerial",
          r"static", r"match cut", r"long-lens"]
 
+from .mentions import named
+
 
 @dataclass
 class Character:
@@ -82,16 +84,16 @@ class Scene:
 def read_raw(path: str) -> str:
     """The script with its lines kept (the strict reader flattens them)."""
     if path.lower().endswith(".pdf"):
-        from pypdf import PdfReader
-        return "\n".join(p.extract_text() or "" for p in PdfReader(path).pages)
+        from .pdftext import pdf_text
+        return pdf_text(path)
     with open(path, encoding="utf-8") as f:
         return f.read()
 
 
 def read_text(path: str) -> str:
     if path.lower().endswith(".pdf"):
-        from pypdf import PdfReader
-        text = "\n".join(p.extract_text() or "" for p in PdfReader(path).pages)
+        from .pdftext import pdf_text
+        text = pdf_text(path)
     else:
         with open(path, encoding="utf-8") as f:
             text = f.read()
@@ -148,7 +150,7 @@ def _make_shot(scene: Scene, n: int, desc: str, names: list[str]) -> Shot:
     moves = [m.split("|")[0] for m in MOVES if re.search(m, low)]
     performers = []
     for name in names:  # "Young Sege" must not also count as "Sege"
-        if name.lower() in low.replace("young sege", "" if name == "Sege" else "young sege"):
+        if named(name, re.sub("(?i)young sege", " ", desc) if name == "Sege" else desc):  # "Young Sege" is not also "Sege"
             performers.append(name)
     if not performers and re.search(r"\b(his|he|him)\b", low) and "Sege" in scene.characters:
         performers = ["Sege"]

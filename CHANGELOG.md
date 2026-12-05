@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.68.1 (2026-12-04)
+
+- **Kie video prices now follow clip length.** A shot longer than the short clip is billed more; the estimate and the budget limit now count that.
+- The price window for keyframes says that a still failing the AI check is made again once and billed again.
+- A shot that names no set or prop is sent only what its scene names, not every sheet in the film.
+- Scripts: PDFs with one word per line are read, labels sharing a line are split, and a cast or set name inside another word is no longer matched.
+- Lyrics: repeated choruses are timed in order. The new project steps show every section tag.
+- The cards in Plan & budget no longer ask for a key you have already added.
+
 ## 1.68.0 (2026-12-04)
 
 - An asset's own page now has the writing helper, reference pictures and shape choice, and **Refine** on a result makes a new one from it.
