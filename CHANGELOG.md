@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.72.0 (2026-12-05)
+
+- A shot with a character, where neither it nor its scene names a set or prop, is no longer sent every one in the library; the character's own picture is no longer crowded out. Add the set to the shot or scene to send it.
+- **Cut out a part**: draw a box on any asset picture, such as a reference board, and make that part a new asset. Free; the original is not changed.
+
 ## 1.71.0 (2026-12-05)
 
 - Under **What each picture is for**, a picture can be marked **Reference board**: the model is told not to copy its panels or text, and a video that starts from an approved keyframe is not sent it.

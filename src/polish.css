@@ -1059,3 +1059,11 @@ body:has(.overlay) .tour { visibility: hidden; }
 .as-full img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 @media (max-width: 1250px) { .as-body { grid-template-columns: 280px minmax(0, 1fr) 240px; } .as-body > * { padding: var(--sp-3); } }
 @media (max-width: 900px) { .as-body { display: block; overflow-y: auto; } .as-body > * { overflow: visible; } .as-list { border-right: 0; max-height: 40vh; overflow-y: auto; } .as-side { border-left: 0; border-top: 1px solid var(--hairline); } }
+
+/* cutting part of a picture out: the box is measured against the picture itself, so the picture is never letterboxed */
+.sheet.as-crop { width: min(1100px, calc(100vw - 32px)); }
+.as-crop-stage { display: flex; justify-content: center; background: var(--obsidian); border-radius: 10px; }
+.as-crop-picture { position: relative; display: inline-block; cursor: crosshair; touch-action: none; user-select: none; line-height: 0; }
+.as-crop-picture img { max-width: 100%; max-height: 55vh; }
+.as-crop-box { position: absolute; border: 2px solid var(--warning); box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.as-crop-num { width: 70px; }

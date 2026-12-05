@@ -7,6 +7,7 @@ import { AssetPrompt } from "./AssetPrompt";
 import { RemovedNote, useAssetOps } from "./AssetEdit";
 import { isPicture, KIND_LABEL, LibrarySheet, ROLE_LABEL } from "./Board";
 import { AssetImport } from "./AssetImport";
+import { CropBoard } from "./CropBoard";
 import { Fold } from "./Fold";
 import { RefGenSheet } from "./RefGen";
 import { Sheet } from "./Sheet";
@@ -49,6 +50,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
   const [shown, setShown] = useState(0);
   const [zoom, setZoom] = useState(false);
+  const [cutting, setCutting] = useState(false);
   const [full, setFull] = useState(false);
   const [allScenes, setAllScenes] = useState(false);
 
@@ -140,6 +142,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const pictureButtons = <div className="as-actions">
     <button className="btn" onClick={addPicture}><I.ImageIcon size={15} /> Add my picture…</button>
     {!!pictures.length && <button className="btn ghost" onClick={() => it && ops.replacePicture(it)}><I.Refresh size={15} /> Replace the main picture…</button>}
+    {!!pictures.length && <button className="btn ghost" onClick={() => setCutting(true)} title="Make a new asset from part of the picture shown. Free."><I.Focus size={15} /> Cut out a part…</button>}
   </div>;
 
   return (
@@ -284,6 +287,8 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       {full && it && main && <Sheet onDismiss={() => setFull(false)} label="Picture, full screen" className="as-full">
         <button className="icon-btn" onClick={() => setFull(false)} aria-label="Close the picture"><I.Close size={18} /></button>
         <img src={api.mediaUrl(`${dir}/${main}`)} alt={it.name} /></Sheet>}
+      {cutting && it && main && <CropBoard dir={dir} item={it} file={main} kinds={KINDS} kindLabel={KIND_LABEL} onClose={() => setCutting(false)}
+        onCut={(l) => { setLib(l); changed(); window.dispatchEvent(new Event("pf-library-changed")); }} />}
       {creating && <AssetCreate dir={dir} kinds={KINDS} kindLabel={KIND_LABEL} extensions={PICTURES} onCreate={create} onDone={created} onClose={() => setCreating(false)} />}
       {panel === "make" && <RefGenSheet dir={dir} onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
       {panel === "views" && it && <RefGenSheet dir={dir} views={(toMake.length ? toMake : views).map((v) => `view_${v.angle}__${it.id}`)}

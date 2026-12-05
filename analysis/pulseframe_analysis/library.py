@@ -360,13 +360,14 @@ def shot_items(lib: dict, shot: dict, scene_number, around: str = "") -> list[di
             source[it["id"]] = "performer"
     chosen = [by_id[i] for i in ids if i in by_id]
     # Sets and props given to the whole film: a shot that names some of them is sent those, not every sheet there is.
-    # A shot that names none (a close-up) goes by what the rest of its scene names.
+    # A shot that names none (a close-up) goes by what the rest of its scene names. When neither names one and someone is in the shot, none of several is
+    # sent: a pile of places leaves the character as one picture in ten, and the face drifts. One set or prop for the whole film still goes.
     text = shot.get("description") or ""
     for kind in ("set", "prop"):
         pool = [c for c in chosen if c["kind"] == kind and source.get(c["id"], "project") == "project" and not c.get("sheet")]
         names = [c["name"] for c in pool]
         hit = places_named(names, text) or places_named(names, around)
-        if hit:
+        if hit or (performers and len(pool) > 1):
             drop = {c["id"] for c in pool if c["name"] not in hit}
             chosen = [c for c in chosen if c["id"] not in drop]
     has_own = any(c["kind"] == "character" and not c.get("sheet") for c in chosen)
@@ -597,6 +598,45 @@ def replace(d: str, item_id: str, file: str, index: int | None = 0) -> dict:
     it["files"] = list(dict.fromkeys(files))
     _legacy_set(p, slot, it)
     return save_library(d, p, lib)
+
+
+def crop(d: str, item_id: str, file: str, box, kind: str, name: str) -> dict:
+    """Cut part of one of a reference's pictures out into a new reference of its own. `box` is [left, top, width, height] as shares (0 to 1)
+    of the picture as it is shown. The original is not changed. Free, on this computer."""
+    import warnings
+
+    from PIL import Image, ImageOps
+
+    from . import safe
+    it = next((i for i in load(d)[1]["items"] if i["id"] == item_id), None)
+    full = safe.inside(d, file) if it and file in (it.get("files") or []) and media_kind(file) == "image" else None
+    if not full or not os.path.isfile(full):
+        raise SystemExit("That picture is no longer part of the reference.")
+    try:
+        left, top, wide, high = (float(v) for v in box)
+    except (TypeError, ValueError):
+        raise SystemExit("Mark the part to cut out first.")
+    if not (0 <= left < 1 and 0 <= top < 1 and 0 < wide <= 1 - left + 1e-6 and 0 < high <= 1 - top + 1e-6):
+        raise SystemExit("Mark the part to cut out inside the picture.")
+    rel = f"assets/refs/crop_{uuid.uuid4().hex[:12]}.png"
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(full) as im:
+                im = ImageOps.exif_transpose(im)                 # the way the screen showed it
+                w, h = im.size
+                part = im.crop((round(left * w), round(top * h), min(w, round((left + wide) * w)), min(h, round((top + high) * h))))
+                if min(part.size) < 64:
+                    raise SystemExit("That part is too small to be a useful reference (under 64 pixels). Mark a larger one.")
+                os.makedirs(os.path.join(d, "assets", "refs"), exist_ok=True)
+                part.convert("RGBA" if "A" in part.getbands() or "transparency" in im.info else "RGB").save(os.path.join(d, rel))
+    except (OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise SystemExit("That picture could not be opened to cut from.")
+    try:
+        return upsert(d, {"kind": kind, "name": name, "files": [rel]})
+    except SystemExit:
+        os.remove(os.path.join(d, rel))                          # refused (a name already taken): leave nothing behind
+        raise
 
 
 TRASH_MAX = 30
@@ -1058,7 +1098,7 @@ def main(argv: list[str]) -> int:
                                        "approve", "approve_latest", "lock", "shot_refs",
                                        "pending_keyframes", "approve_keyframes", "bible",
                                        "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore",
-                                       "affected", "adopt", "follow_latest", "set_role", "merge"])
+                                       "affected", "adopt", "follow_latest", "set_role", "merge", "crop"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -1108,6 +1148,8 @@ def main(argv: list[str]) -> int:
             res = set_keyframe_flag(d, data["job"], bool(data.get("on", True)))
         elif a.action == "merge":
             res = merge(d, data["keep"], data["id"])
+        elif a.action == "crop":
+            res = crop(d, data["id"], data["file"], data.get("box"), data.get("kind") or "", data.get("name") or "")
         elif a.action == "set_role":
             res = set_role(d, data["id"], data["file"], data.get("role") or "")
         elif a.action == "affected":
