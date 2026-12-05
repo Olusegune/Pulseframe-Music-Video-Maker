@@ -36,6 +36,7 @@ import uuid
 MAX_BATCH = 40
 MAX_PROMPT = 1500
 MAX_NOTE = 300
+MAX_OWN = 1300                                     # your own prompt; leaves room for the plain-background and no-text endings
 CHOREO = "choreo_"
 SAFE_ID = re.compile(r"[a-z0-9_]{1,60}")
 VISUAL = ("character", "wardrobe", "prop", "set")
@@ -204,10 +205,40 @@ def view_candidates(d: str, views: list[str] | tuple, notes: dict | None = None)
     return out
 
 
-def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None, restyle: list[str] | tuple = (), views: list[str] | tuple = ()) -> list[dict]:
+def prompt_candidates(d: str, prompts: dict) -> list[dict]:
+    """A picture from the person's own words, for any character, outfit, prop or place, whether or not it has a picture already.
+    `prompts` is {item id: {"text": ..., "use_picture": bool}}; the current main picture is shown unless use_picture is false."""
+    from .library import load
+    _, lib = load(d)
+    items = {i["id"]: i for i in lib.get("items") or []}
+    out = []
+    for item_id, asked in prompts.items():
+        it = items.get(item_id)
+        if not it or it.get("kind") not in VISUAL or not isinstance(asked, dict):
+            continue
+        text = " ".join(str(asked.get("text") or "").split())
+        if not text:
+            raise SystemExit("Describe the picture first. Nothing was sent.")
+        if len(text) > MAX_OWN:
+            raise SystemExit(f"Keep the description under {MAX_OWN} characters. Nothing was sent.")
+        made = set((it.get("views") or {}).values())
+        main = next((f for f in _images(d, it) if f not in made), None)
+        refs = [{"path": main, "label": f"the current picture of {it['name']}: keep the same identity, design and art style unless the description says otherwise"}] \
+            if main and asked.get("use_picture", True) else []
+        kind = it["kind"]
+        end = "" if text.endswith((".", "!", "?")) else "."
+        out.append({"id": item_id, "name": it["name"], "kind": kind, "reason": "your description", "prompt": text + end + PLAIN[kind] + NO_TEXT,
+                    "prompt_from": "your own words", "refs": refs, "owner": "", "owner_ready": True, "own": True})
+    return out
+
+
+def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None, restyle: list[str] | tuple = (), views: list[str] | tuple = (),
+               prompts: dict | None = None) -> list[dict]:
     """What is missing a picture: items with no picture at all, and characters who appear only in a picture shared with others.
     `redo` names pictures that were made here and are to be made again (with an optional note per picture); your own pictures are never offered.
     `restyle` names pictures (yours or made here) to be redrawn in the project's look: the current picture is shown only for who or what it is, never for how it is drawn."""
+    if prompts:
+        return prompt_candidates(d, prompts)
     if views:
         return view_candidates(d, views, notes)
     from .library import load
@@ -320,9 +351,9 @@ def _man_and_aspect(provider: str, model: str, kind: str) -> tuple[dict, str | N
 
 
 def estimate(d: str, ids: list[str], provider: str, model: str, redo: list[str] | tuple = (), notes: dict | None = None, restyle: list[str] | tuple = (),
-             views: list[str] | tuple = ()) -> dict:
+             views: list[str] | tuple = (), prompts: dict | None = None) -> dict:
     from . import render as R
-    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle, views)}
+    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle, views, prompts)}
     chosen = [cands[i] for i in ids if i in cands]
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
@@ -379,7 +410,8 @@ def _guard(d: str, provider: str, usd: float | None) -> None:
 
 
 def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = False, redo: list[str] | tuple = (), notes: dict | None = None,
-          draft: bool = False, cap_usd: float | None = None, restyle: list[str] | tuple = (), views: list[str] | tuple = ()) -> dict:
+          draft: bool = False, cap_usd: float | None = None, restyle: list[str] | tuple = (), views: list[str] | tuple = (),
+          prompts: dict | None = None) -> dict:
     """Create one image job per picture. Needs confirmed=True (the screen shows the price first). `cap_usd` refuses a batch whose known price is
     above it; `draft` asks for the model's cheaper quality where it has one."""
     from . import render as R
@@ -394,11 +426,11 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
             raise SystemExit("The spend limit is not a valid amount. Nothing was sent.")
     if len(ids) > MAX_BATCH:
         raise SystemExit(f"Make at most {MAX_BATCH} pictures at a time.")
-    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle, views)}
+    cands = {c["id"]: c for c in candidates(d, redo, notes, restyle, views, prompts)}
     chosen = [cands[i] for i in dict.fromkeys(ids) if i in cands]
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
-    est = estimate(d, [c["id"] for c in chosen], provider, model, redo, notes, restyle, views)
+    est = estimate(d, [c["id"] for c in chosen], provider, model, redo, notes, restyle, views, prompts)
     if cap_usd is not None and est.get("usd") is not None and est["usd"] > cap_usd + 1e-9:
         raise SystemExit(f"This would cost about ${est['usd']:.2f}, which is over your limit of ${cap_usd:.2f}. Nothing was sent.")
     _guard(d, provider, est.get("usd"))
@@ -415,6 +447,8 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
                "asset_prompt": c["prompt"], "asset_refs": c["refs"], "asset_aspect": aspect, "asset_draft": bool(draft), "overrides": {}, "fix_notes": [], "look": look_now,
                "state": "queued", "provider_job_id": None, "attempts": 0, "created": int(time.time()), "updated": int(time.time()),
                "output": None, "error": None, "cost": None}
+        if c.get("own"):
+            job["asset_own"] = True
         store.jobs.append(job)
         made.append(job)
     store.save()
@@ -500,7 +534,12 @@ def use(d: str, job_id: str) -> dict:
         _retire_others(store, j["asset_id"], j["id"])
         store.update(j, used=True, replaced=False)
         return status(d)
-    keep = [f for f in it.get("files") or [] if library.media_kind(f) not in ("image",)]      # specs and other documents stay
+    if j.get("asset_own"):                      # made from your own words: only the main picture is swapped, views and added pictures stay
+        made = set((it.get("views") or {}).values())
+        main = next((f for f in _images(d, it) if f not in made), None)
+        keep = [f for f in it.get("files") or [] if f not in (main, j["output"])]
+    else:
+        keep = [f for f in it.get("files") or [] if library.media_kind(f) not in ("image",)]  # specs and other documents stay
     it["files"] = [j["output"]] + keep
     it["generated_from_spec"] = True
     library._legacy_set(p, library._legacy_slot(p, it), it)          # or the older Materials slot brings the old picture back on the next open
@@ -661,10 +700,10 @@ def main(argv: list[str]) -> int:
         if a.action == "candidates":
             res = candidates(a.project)
         elif a.action == "estimate":
-            res = estimate(a.project, x["ids"], x["provider"], x["model"], x.get("redo") or [], x.get("notes") or {}, x.get("restyle") or [], x.get("views") or [])
+            res = estimate(a.project, x["ids"], x["provider"], x["model"], x.get("redo") or [], x.get("notes") or {}, x.get("restyle") or [], x.get("views") or [], x.get("prompts") or None)
         elif a.action == "queue":
             res = queue(a.project, x["ids"], x["provider"], x["model"], bool(x.get("confirmed")), x.get("redo") or [], x.get("notes") or {},
-                        bool(x.get("draft")), x.get("cap_usd"), x.get("restyle") or [], x.get("views") or [])
+                        bool(x.get("draft")), x.get("cap_usd"), x.get("restyle") or [], x.get("views") or [], x.get("prompts") or None)
         elif a.action == "use":
             res = use(a.project, x["job"])
         elif a.action == "discard":

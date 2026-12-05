@@ -68,7 +68,7 @@ export function AssetEditor({ dir, item, kinds, kindLabel, extensions, onSave, o
  */
 export function useAssetOps(dir: string, extensions: string[], apply: (lib: Library | null) => void) {
   const [err, setErr] = useState("");
-  const [removed, setRemoved] = useState<{ id: string; name: string } | null>(null);
+  const [removed, setRemoved] = useState<{ ids: string[]; name: string } | null>(null);
   const done = useCallback((lib: Library | null) => { apply(lib); window.dispatchEvent(new Event("pf-library-changed")); }, [apply]);
 
   /** Choose another picture; the name, notes, id and every scene or shot it is used in stay. The old file stays in the project folder. */
@@ -83,20 +83,34 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
       setRemoved(null);
     } catch (e) { setErr(errorText(e)); }
   };
-  const remove = async (it: RefItem, pinned: string[] = []) => {
+  const remove = async (it: RefItem, pinned: string[] = [], used: string[] = []) => {
     setErr("");
-    const held = pinned.length ? `These shots were approved with it and keep using its picture: ${pinned.join(", ")}. Other shots stop using it.` : "Shots stop using it.";
+    const others = used.filter((s) => !pinned.includes(s));
+    const held = pinned.length ? `These shots were approved with it and keep using its picture: ${pinned.join(", ")}. ${others.length ? `These stop using it: ${others.join(", ")}.` : "Other shots stop using it."}`
+      : others.length ? `These shots stop using it: ${others.join(", ")}.` : "Shots stop using it.";
     if (!await ask(`Remove “${it.name}” from the library?\n\n${held} The picture stays in the project folder, and you can undo this right after.`, { ok: "Remove", danger: true })) return;
-    try { done(await api.library<Library>(dir, "delete", { id: it.id })); setRemoved({ id: it.id, name: it.name }); }
+    try { done(await api.library<Library>(dir, "delete", { id: it.id })); setRemoved({ ids: [it.id], name: it.name }); }
     catch (e) { setErr(errorText(e)); }
+  };
+  /** Several at once, after one question. Each is removed the same way as one, so Undo brings them all back. */
+  const removeMany = async (list: RefItem[], used: string[] = []) => {
+    if (!list.length) return false;
+    setErr("");
+    const shots = used.length ? `${used.length} ${used.length === 1 ? "shot uses" : "shots use"} them: ${used.join(", ")}. Shots approved with one keep its picture.` : "No shot uses them.";
+    if (!await ask(`Remove ${list.length} ${list.length === 1 ? "asset" : "assets"} from the library?\n\n${list.map((i) => i.name).join(", ")}\n\n${shots} The pictures stay in the project folder, and you can undo this right after.`, { ok: "Remove", danger: true })) return false;
+    const ids: string[] = [];
+    try { for (const i of list) { done(await api.library<Library>(dir, "delete", { id: i.id })); ids.push(i.id); } }
+    catch (e) { setErr(errorText(e)); }
+    if (ids.length) setRemoved({ ids, name: ids.length === 1 ? list[0].name : `${ids.length} assets` });
+    return true;
   };
   const undo = async () => {
     if (!removed) return;
     setErr("");
-    try { done(await api.library<Library>(dir, "restore", { id: removed.id })); setRemoved(null); }
+    try { for (const id of [...removed.ids].reverse()) done(await api.library<Library>(dir, "restore", { id })); setRemoved(null); }
     catch (e) { setErr(errorText(e)); setRemoved(null); }
   };
-  return { err, setErr, removed, dismiss: () => setRemoved(null), replacePicture, remove, undo };
+  return { err, setErr, removed, dismiss: () => setRemoved(null), replacePicture, remove, removeMany, undo };
 }
 
 /** "Removed X. Undo": stays until you do something else. */

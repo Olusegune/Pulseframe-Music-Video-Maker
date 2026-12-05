@@ -1,9 +1,9 @@
 {
-  "version": "1.65.0",
+  "version": "1.66.0",
   "date": "4 Dec 2026",
   "notes": [
-    "A new Asset studio layout with search, a large picture and usage by scene",
-    "Import approved pictures from a ProducerOne package",
-    "A packed project no longer carries your folder paths"
+    "Describe an asset and generate it on its own page, with the price confirmed first",
+    "Bigger asset cards, and delete one or several with Undo",
+    "Create asset is now a clear dialog"
   ]
 }

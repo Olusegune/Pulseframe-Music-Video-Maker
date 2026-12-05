@@ -522,8 +522,10 @@ def upsert(d: str, item: dict) -> dict:
         raise SystemExit("Choose what kind of reference this is.")
     if not (item.get("name") or "").strip():
         raise SystemExit("Give the reference a name.")
-    item = {k: item.get(k) for k in ("id", "kind", "name", "files", "notes") if item.get(k) is not None}
+    item = {k: item.get(k) for k in ("id", "kind", "name", "files", "notes", "prompt") if item.get(k) is not None}
     item["name"] = " ".join(item["name"].split())[:80]
+    if "prompt" in item:
+        item["prompt"] = str(item["prompt"]).strip()[:1300]
     if "files" in item:
         kept = _project_files(d, item["files"])
         if item["files"] and not kept:

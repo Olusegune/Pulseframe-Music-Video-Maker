@@ -65,7 +65,7 @@ describe("Home on a first visit", () => {
 
 describe("Home with projects", () => {
   it("leads with the latest project, whatever order the list comes in, and carries on from it", async () => {
-    fake.on("list_projects", () => [project("Older one", 10 * DAY), project("Newest one", 3600), project("Middle one", 2 * DAY, "analyzed")]);
+    fake.on("list_projects", () => [project("Older one", 10 * DAY), project("Newest one", 0), project("Middle one", 2 * DAY, "analyzed")]);
     const p = props();
     const user = userEvent.setup();
     render(<Home {...p} />);

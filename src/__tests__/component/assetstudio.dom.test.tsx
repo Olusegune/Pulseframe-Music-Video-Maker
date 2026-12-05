@@ -8,8 +8,10 @@ import { fake } from "./backend";
 vi.mock("@tauri-apps/api/core", async () => (await import("./backend")).fakeCore());
 vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: async () => () => {} }) }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(async () => null) }));
+vi.mock("../../ask", () => ({ ask: vi.fn(async () => true) }));
 
 import { AssetStudio, describeAsset } from "../../AssetStudio";
+import { ask } from "../../ask";
 
 const lib = {
   items: [{ id: "c1", kind: "character", name: "Ada", files: ["a.png"], current: "r_02",
@@ -53,17 +55,64 @@ describe("the asset studio", () => {
     studio();
     const list = await screen.findByRole("navigation", { name: "Assets" });
     await userEvent.type(within(list).getByRole("searchbox", { name: "Find assets" }), "micro");
-    expect(within(list).queryByRole("button", { name: /Ada/ })).toBeNull();
-    expect(within(list).getByRole("button", { name: /Microphone/ })).toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: "Ada" })).toBeNull();
+    expect(within(list).getByRole("button", { name: "Microphone" })).toBeInTheDocument();
     await userEvent.clear(within(list).getByRole("searchbox"));
     await userEvent.click(within(list).getByRole("button", { name: "Props" }));
-    expect(within(list).queryByRole("button", { name: /Ada/ })).toBeNull();
+    expect(within(list).queryByRole("button", { name: "Ada" })).toBeNull();
     expect(await screen.findByText("Scene 01")).toBeInTheDocument();
   });
 
   it("shows locked and flexible rules without repeating them in the description", () => {
     const item = { id: "x", kind: "wardrobe" as const, name: "Gown", files: [], locked_rules: ["green silk"], flexible_rules: ["folds"], notes: "Locked: green silk. May vary: folds. A ceremonial gown." };
     expect(describeAsset(item)).toBe("A ceremonial gown.");
+  });
+
+  it("says why Create is greyed out, and creates from the dialog with Enter", async () => {
+    studio();
+    await userEvent.click(await screen.findByRole("button", { name: "Create asset" }));
+    const dialog = screen.getByRole("dialog", { name: "Create an asset" });
+    expect(within(dialog).getByRole("button", { name: "Create" })).toBeDisabled();
+    expect(dialog).toHaveTextContent("Type a name to continue.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Prop" }));
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Name of the asset" }), "Lamp{Enter}");
+    await waitFor(() => expect(calls("upsert")[0]?.args?.data).toMatchObject({ kind: "prop", name: "Lamp" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create an asset" })).toBeNull());
+  });
+
+  it("generates from your own words only after the price is confirmed", async () => {
+    fake.on("refgen", (a) => (a?.action === "estimate" ? { usd: 0.05, basis: "", title: "Test model" } : { candidates: [], jobs: [] }));
+    fake.on("key_status", () => ({ kie: true }));
+    fake.on("render_catalog", () => []);
+    vi.mocked(ask).mockResolvedValueOnce(false);
+    studio();
+    const box = await screen.findByRole("textbox", { name: "Describe it" });
+    await userEvent.clear(box);
+    await userEvent.type(box, "Ada in a green coat");
+    const go = screen.getByRole("button", { name: "Generate…" });
+    await waitFor(() => expect(go).toBeEnabled());
+    const queued = () => fake.called("refgen").filter((c) => c.args?.action === "queue");
+    await userEvent.click(go);
+    expect(vi.mocked(ask).mock.lastCall?.[0]).toContain("about $0.05");
+    expect(queued()).toHaveLength(0);
+    await userEvent.click(go);
+    await waitFor(() => expect(queued()[0]?.args?.data).toMatchObject({ ids: ["c1"], confirmed: true, prompts: { c1: { text: "Ada in a green coat", use_picture: true } } }));
+  });
+
+  it("deletes one from its card, and several at once, with the shots named and a way back", async () => {
+    studio();
+    await userEvent.click(await screen.findByRole("button", { name: "Delete Ada" }));
+    expect(vi.mocked(ask).mock.lastCall?.[0]).toContain("S01-02");
+    await waitFor(() => expect(calls("delete")[0]?.args?.data).toEqual({ id: "c1" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls("restore")[0]?.args?.data).toEqual({ id: "c1" }));
+    await userEvent.click(screen.getByRole("button", { name: "Select" }));
+    const list = screen.getByRole("navigation", { name: "Assets" });
+    await userEvent.click(within(list).getByRole("button", { name: "Ada" }));
+    await userEvent.click(within(list).getByRole("button", { name: "Microphone" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete selected…" }));
+    await waitFor(() => expect(calls("delete").map((c) => c.args?.data)).toEqual([{ id: "c1" }, { id: "c1" }, { id: "p1" }]));
+    expect(await screen.findByText("Removed “2 assets”.")).toBeInTheDocument();
   });
 
   it("asks for views of the chosen asset only, and queues nothing by opening", async () => {
@@ -74,7 +123,7 @@ describe("the asset studio", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Make views…" }));
     await screen.findByRole("dialog", { name: "Make views" });
     const asked = fake.called("refgen").map((c) => c.args);
-    expect(asked[0]).toMatchObject({ action: "status", data: { views: ["view_front__c1", "view_three_quarter__c1", "view_side__c1", "view_back__c1", "view_face__c1"] } });
+    expect(asked.find((a) => (a?.data as { views?: string[] })?.views)).toMatchObject({ action: "status", data: { views: ["view_front__c1", "view_three_quarter__c1", "view_side__c1", "view_back__c1", "view_face__c1"] } });
     expect(asked.some((a) => a?.action === "queue")).toBe(false);
   });
 });
