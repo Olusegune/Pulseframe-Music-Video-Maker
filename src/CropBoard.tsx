@@ -16,6 +16,7 @@ export function CropBoard({ dir, item, file, kinds, kindLabel, onClose, onCut }:
   const [from, setFrom] = useState<[number, number] | null>(null);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<RefKind>(item.kind);
+  const [to, setTo] = useState<"new" | "main" | "add">("new");
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<string[]>([]);
   const [err, setErr] = useState("");
@@ -28,19 +29,19 @@ export function CropBoard({ dir, item, file, kinds, kindLabel, onClose, onCut }:
     const [x, y] = at(e);
     setBox([Math.min(x, from[0]), Math.min(y, from[1]), Math.abs(x - from[0]), Math.abs(y - from[1])]);
   };
-  const ready = box[2] > 0 && box[3] > 0 && !!name.trim() && !busy;
+  const ready = box[2] > 0 && box[3] > 0 && (to !== "new" || !!name.trim()) && !busy;
   const cut = async () => {
     setBusy(true); setErr("");
     try {
-      onCut(await api.library<Library>(dir, "crop", { id: item.id, file, box, kind, name: name.trim() }));
-      setMade((m) => [...m, name.trim()]); setName(""); setBox([0, 0, 0, 0]);
+      onCut(await api.library<Library>(dir, "crop", { id: item.id, file, box, ...(to === "new" ? { kind, name: name.trim() } : { to }) }));
+      setMade((m) => [...m, to === "new" ? name.trim() : to === "main" ? `${item.name}'s main picture` : `a picture of ${item.name}`]); setName(""); setBox([0, 0, 0, 0]);
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <Sheet onDismiss={() => !busy && onClose()} label="Cut out a part" className="as-crop">
       <div className="vs-head"><h2>Cut out a part</h2><div style={{ flex: 1 }} />
         <button className="icon-btn" onClick={onClose} aria-label="Close" disabled={busy}><I.Close size={18} /></button></div>
-      <p className="sub">Drag a box round one character, outfit or object. It becomes a new asset; this picture stays as it is. Free.</p>
+      <p className="sub">Drag a box round one character, outfit or object. This picture is not changed. Free.</p>
       <div className="as-crop-stage">
         <div className="as-crop-picture" onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); const p = at(e); setFrom(p); setBox([p[0], p[1], 0, 0]); }}
           onPointerMove={drag} onPointerUp={() => setFrom(null)} onPointerCancel={() => setFrom(null)}>
@@ -50,16 +51,23 @@ export function CropBoard({ dir, item, file, kinds, kindLabel, onClose, onCut }:
       </div>
       <div className="wiz-row">{SIDES.map((s, n) => <label key={s}>{s} % <input className="text-input as-crop-num" type="number" min={0} max={100} value={Math.round(box[n] * 100)} disabled={busy}
         onChange={(e) => setBox((b) => { const next = [...b] as Box; next[n] = Number(e.target.value) / 100; return fit(next); })} /></label>)}</div>
-      <div className="wiz-row">
+      {!item.sheet && <div className="wiz-row"><span className="wiz-label">Save as</span>
+        <select className="text-input as-merge" aria-label="Save as" value={to} disabled={busy} onChange={(e) => setTo(e.target.value as typeof to)}>
+          <option value="new">A new asset</option>
+          <option value="main">{item.name}&apos;s main picture</option>
+          <option value="add">Another picture of {item.name}</option>
+        </select></div>}
+      {to === "main" && <p className="dim">The picture you cut from stays on {item.name}, marked as a reference board. Shots already approved keep what they were made with.</p>}
+      {to === "new" && <div className="wiz-row">
         <input className="text-input" aria-label="Name of the new asset" placeholder="Name of the new asset" value={name} maxLength={80} disabled={busy} onChange={(e) => setName(e.target.value)} />
         <select className="text-input as-merge" aria-label="What the new asset is" value={kind} disabled={busy} onChange={(e) => setKind(e.target.value as RefKind)}>
           {kinds.map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}</select>
-      </div>
+      </div>}
       {made.length > 0 && <div role="status">Added: {made.join(", ")}.</div>}
       {err && <div className="error-text" role="alert">{err}</div>}
       <div className="sheet-actions">
         <button className="btn ghost" onClick={onClose} disabled={busy}>{made.length ? "Done" : "Cancel"}</button>
-        <button className="btn primary" onClick={cut} disabled={!ready}>{busy ? "Cutting…" : "Make it an asset"}</button>
+        <button className="btn primary" onClick={cut} disabled={!ready}>{busy ? "Cutting…" : to === "new" ? "Make it an asset" : "Save the cut"}</button>
       </div>
     </Sheet>
   );

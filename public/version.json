@@ -1,8 +1,7 @@
 {
-  "version": "1.72.0",
+  "version": "1.73.0",
   "date": "5 Dec 2026",
   "notes": [
-    "Cut one character or outfit out of a reference board into its own asset",
-    "Unnamed sets and props no longer crowd out a character's picture"
+    "Save a cut-out as a character's own main picture"
   ]
 }

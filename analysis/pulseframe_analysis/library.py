@@ -600,9 +600,10 @@ def replace(d: str, item_id: str, file: str, index: int | None = 0) -> dict:
     return save_library(d, p, lib)
 
 
-def crop(d: str, item_id: str, file: str, box, kind: str, name: str) -> dict:
+def crop(d: str, item_id: str, file: str, box, kind: str, name: str, to: str = "new") -> dict:
     """Cut part of one of a reference's pictures out into a new reference of its own. `box` is [left, top, width, height] as shares (0 to 1)
-    of the picture as it is shown. The original is not changed. Free, on this computer."""
+    of the picture as it is shown. The original file is not changed. `to`: "new" makes the new reference; "main" puts the cut first among this
+    reference's own pictures (and marks what it was cut from as a reference board, if it had no purpose yet); "add" puts it last. Free, on this computer."""
     import warnings
 
     from PIL import Image, ImageOps
@@ -612,6 +613,8 @@ def crop(d: str, item_id: str, file: str, box, kind: str, name: str) -> dict:
     full = safe.inside(d, file) if it and file in (it.get("files") or []) and media_kind(file) == "image" else None
     if not full or not os.path.isfile(full):
         raise SystemExit("That picture is no longer part of the reference.")
+    if to not in ("new", "main", "add") or (to != "new" and it.get("sheet")):
+        raise SystemExit("A part of a combined sheet can only become a new asset.")
     try:
         left, top, wide, high = (float(v) for v in box)
     except (TypeError, ValueError):
@@ -632,6 +635,18 @@ def crop(d: str, item_id: str, file: str, box, kind: str, name: str) -> dict:
                 part.convert("RGBA" if "A" in part.getbands() or "transparency" in im.info else "RGB").save(os.path.join(d, rel))
     except (OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise SystemExit("That picture could not be opened to cut from.")
+    if to != "new":
+        p, lib = load(d)
+        it = next(i for i in lib["items"] if i["id"] == item_id)
+        slot = _legacy_slot(p, it)
+        files = list(it.get("files") or [])
+        it["files"] = [rel] + files if to == "main" else files + [rel]
+        if to == "main":
+            roles = it["roles"] if isinstance(it.get("roles"), dict) else {}
+            roles.setdefault(file, "board")
+            it["roles"] = roles
+        _legacy_set(p, slot, it)
+        return save_library(d, p, lib)
     try:
         return upsert(d, {"kind": kind, "name": name, "files": [rel]})
     except SystemExit:
@@ -1149,7 +1164,7 @@ def main(argv: list[str]) -> int:
         elif a.action == "merge":
             res = merge(d, data["keep"], data["id"])
         elif a.action == "crop":
-            res = crop(d, data["id"], data["file"], data.get("box"), data.get("kind") or "", data.get("name") or "")
+            res = crop(d, data["id"], data["file"], data.get("box"), data.get("kind") or "", data.get("name") or "", data.get("to") or "new")
         elif a.action == "set_role":
             res = set_role(d, data["id"], data["file"], data.get("role") or "")
         elif a.action == "affected":

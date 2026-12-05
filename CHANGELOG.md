@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.73.0 (2026-12-05)
+
+- **Cut out a part** can save the cut as the asset's own main picture, or as another picture of it, as well as a new asset.
+
 ## 1.72.0 (2026-12-05)
 
 - A shot with a character, where neither it nor its scene names a set or prop, is no longer sent every one in the library; the character's own picture is no longer crowded out. Add the set to the shot or scene to send it.

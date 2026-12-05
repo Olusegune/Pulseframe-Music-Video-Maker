@@ -21,5 +21,12 @@ describe("cutting part of a board out", () => {
     fireEvent.click(go);
     expect(await screen.findByText("Added: Ben.")).toBeTruthy();
     expect(run).toHaveBeenCalledWith("C:/film", "crop", { id: "b", file: "a.png", box: [0.5, 0, 0.5, 1], kind: "character", name: "Ben" });
+    fireEvent.change(screen.getByLabelText("Save as"), { target: { value: "main" } });
+    expect(screen.queryByLabelText("Name of the new asset")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Width %"), { target: { value: "20" } });
+    fireEvent.change(screen.getByLabelText("Height %"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the cut" }));
+    expect(await screen.findByText("Added: Ben, Cast's main picture.")).toBeTruthy();
+    expect(run).toHaveBeenLastCalledWith("C:/film", "crop", { id: "b", file: "a.png", box: [0, 0, 0.2, 0.2], to: "main" });
   });
 });

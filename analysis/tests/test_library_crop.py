@@ -44,3 +44,15 @@ def test_refused_without_leaving_a_file(tmp_path, box, name, file):
     with pytest.raises(SystemExit):
         cut(d, box, name, file)
     assert crops(d) == []
+
+
+def test_the_cut_can_become_the_assets_own_main_picture(tmp_path):
+    d = board(tmp_path)
+    lib = library.crop(d, "b", "assets/refs/board.png", [0, 0, 0.5, 1], "", "", "main")
+    [cast] = [i for i in lib["items"] if i["id"] == "b"]
+    assert cast["files"][0].startswith("assets/refs/crop_") and cast["files"][1] == "assets/refs/board.png"
+    assert cast["roles"] == {"assets/refs/board.png": "board"}
+    lib = library.crop(d, "b", "assets/refs/board.png", [0.5, 0, 0.5, 1], "", "", "add")
+    assert len(next(i for i in lib["items"] if i["id"] == "b")["files"]) == 3
+    with pytest.raises(SystemExit):
+        library.crop(d, "b", "assets/refs/board.png", [0, 0, 1, 1], "", "", "elsewhere")
