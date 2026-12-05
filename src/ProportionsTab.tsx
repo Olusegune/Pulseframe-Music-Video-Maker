@@ -52,6 +52,7 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
     </div>
     {P.warnings(p).map((w) => <p key={w.message} className="dim pp-warn">{w.message}</p>)}
     <b>Words sent with this character</b>
+    <span className="dim">A shot set to send only your own words does not get them.</span>
     <p className="pp-words">{words || "None: this is an ordinary human shape, so nothing is added."}</p>
     <div className="as-actions">
       {saved && <button className="btn ghost" onClick={async () => { if (await onSave(null, "")) { setP(P.createProfile(item.id)); setDirty(false); } }}>Remove proportions</button>}

@@ -65,10 +65,11 @@ export type Estimate = { provider: string; model: string; shots: number; usd: nu
   unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number; unheard_shots?: string[];
   native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[];
   paid_s?: number; used_s?: number; wasted_s?: number; wasted_pct?: number; wasted_usd?: number; waste_note?: string; longer_than_shot_count?: number };
-export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };
+export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string; at_s?: number; constraint?: string; sure?: "high" | "medium" | "low" };
+export type Checked = "passed" | "findings" | "unable" | "not_run";
 export type Review = {
   reviewed: boolean; status?: "good" | "minor" | "needs_attention" | "unchecked"; summary?: string; issues?: ReviewIssue[];
-  fixes?: string[]; visual?: { model: string } | null; visual_error?: string; accepted?: boolean; error?: string;
+  fixes?: string[]; visual?: { model: string; frames_at?: number[] } | null; visual_error?: string; coverage?: { technical: Checked; visual: Checked; performance: Checked }; accepted?: boolean; error?: string;
 };
 export type ManifestInput = {
   name: string; type: string; items: string | null; enum: (string | number)[] | null; default: unknown; max_length?: number | null;

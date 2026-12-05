@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Sheet } from "./Sheet";
-import { api, errorText, fmtTime, type Job, type KeyStatus, type Shot } from "./api";
+import { api, errorText, fmtTime, type Job, type KeyStatus, type Shot, type ReviewIssue } from "./api";
 import { ConfirmRender, PROVIDER_NAME } from "./Render";
 import * as I from "./icons";
 import { QueueBanner, useQueue } from "./RenderQueue";
-import { reviewHeadline, splitIssues, swapHeadline, upgradesFor, VERDICT_WORDS, inUseTake, verdictOf, reviewSummary } from "./reviewSwap";
+import { reviewHeadline, splitIssues, swapHeadline, upgradesFor, VERDICT_WORDS, inUseTake, verdictOf, reviewSummary, checkedLine, evidenceLine } from "./reviewSwap";
 
 /** A ready take whose review found something and the user hasn't accepted it. */
 export const needsAttention = (j?: Job) =>
@@ -178,6 +178,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                     <span className="dim rv-model">{PROVIDER_NAME[u.next.provider] ?? u.next.provider} · {u.next.model.split("/").slice(-2).join("/")}</span></div>
                   <div className="rv-sum">{reviewSummary(u.next.review) ?? (u.verdict === "checking" ? "The new version is being checked now." : "")}</div>
                   {(u.verdict === "minor" || u.verdict === "major") && <Issues issues={u.next.review?.issues} />}
+                  {checkedLine(u.next.review) && <div className="dim rv-checked">{checkedLine(u.next.review)}</div>}
                   <div className="rv-actions">
                     <button className="btn small primary" disabled={swapping} onClick={() => swap([u])}>Use new version</button>
                     <button className="btn small ghost" disabled={swapping} onClick={() => keepOld(u)}>Keep the old one</button>
@@ -204,6 +205,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                     </div>
                     <div className="rv-sum">{reviewSummary(job.review)}</div>
                     <Issues issues={job.review!.issues} />
+                    {checkedLine(job.review) && <div className="dim rv-checked">{checkedLine(job.review)}</div>}
                     <div className="rv-actions">
                       {fixing(shot.id) ? <span className="chip gen"><span className="spin sm" /> Fixing: re-rendering</span> : upgradeOf.has(shot.id) ? <button className="btn small primary" disabled={swapping} onClick={() => { setFilter("new"); }}>New version ready: see it</button> : <button className="btn small primary" onClick={() => setConfirm([shot.id])}>Fix</button>}
                       <button className="btn small ghost" onClick={() => accept([shot.id])}>Keep</button>
@@ -243,10 +245,10 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
 }
 
 /** What the check found: the most serious thing in one line, and the rest one click away. */
-function Issues({ issues }: { issues?: { kind: string; severity: string; detail: string }[] }) {
+function Issues({ issues }: { issues?: ReviewIssue[] }) {
   const { first, rest } = splitIssues(issues);
   if (!first) return null;
-  const row = (i: { kind: string; severity: string; detail: string }, k: number) => <li key={k} className={i.severity}><i aria-hidden="true" /><span><b>{KIND[i.kind] ?? i.kind}</b> {i.detail}</span></li>;
+  const row = (i: ReviewIssue, k: number) => <li key={k} className={i.severity}><i aria-hidden="true" /><span><b>{KIND[i.kind] ?? i.kind}</b> {i.detail}{evidenceLine(i) && <small className="dim rv-evidence">{evidenceLine(i)}</small>}</span></li>;
   return (
     <div className="rv-issues-wrap">
       <ul className="rv-issues">{row(first, 0)}</ul>

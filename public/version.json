@@ -1,8 +1,8 @@
 {
-  "version": "1.75.0",
+  "version": "1.76.0",
   "date": "5 Dec 2026",
   "notes": [
-    "Characters have a Proportions tab: body and face shape, apart from the art style",
-    "Their words go into reference pictures, keyframes and video prompts"
+    "Review says what was checked, and when and why each finding was raised",
+    "Rehearsal shows what each shot is directed to do and what nobody has given"
   ]
 }

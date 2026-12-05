@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorText } from "./api";
 import { clock } from "./PerformanceDirector";
+import { Fold } from "./Fold";
 import * as I from "./icons";
 
-export type RhCard = { shot: string; scene: number | null; start: number; end: number; image: string | null; people: string[]; caption: string; directed: boolean; mode: string; beats: { t: number; text: string }[] };
+export type RhCard = { shot: string; scene: number | null; start: number; end: number; image: string | null; people: string[]; caption: string; directed: boolean; mode: string; beats: { t: number; text: string }[];
+  direction?: { fields: { key: string; label: string; value: string; from: string }[]; missing: string[]; references: { name: string; role: string; file: string }[] } };
 export type RhPlan = { start: number; end: number; duration: number; song: string | null; cards: RhCard[]; lyrics: { start: number; end: number; text: string }[];
   markers: { t: number; duration: number; character: string; action: string; hold: boolean }[]; sections: { name: string; start: number; end: number }[]; missing_pictures: string[]; cost_usd: number; honest: string };
 export type RhDrafts = { shots: string[]; options: { label: string; provider: string; model: string; per_shot_usd: number; total_usd: number; proven: boolean; note: string }[]; unpriced: string[]; how: string };
@@ -114,7 +116,12 @@ export function RehearsalPanel({ dir, songPath }: { dir: string; songPath: strin
           <div className="rh-info" aria-live="polite">
             {card && <><div className="pd-cardtop"><b>{card.shot}</b><span className="dim">{card.mode} · {card.people.join(", ") || "no one named"}</span>{!card.directed && <span className="pd-src weak">no acting direction yet</span>}</div>
               {beatAt(card, t) && <p className="rh-beat"><I.Mask size={14} /> {beatAt(card, t)}</p>}
-              <p className="pd-words dim">{card.caption}</p></>}
+              <p className="pd-words dim">{card.caption}</p>
+              {card.direction && <Fold id="rh-direction" title="What this shot is directed to do" hint={card.direction.missing.length ? `${card.direction.missing.length} not given` : ""}>
+                <dl className="rh-direction">{card.direction.fields.map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{f.value} <small className="dim">({f.from})</small></dd></div>)}</dl>
+                {card.direction.missing.length > 0 && <p className="dim">Nobody has given: {card.direction.missing.join(", ")}.</p>}
+                {card.direction.references.length > 0 && <p className="dim">Expression and pose pictures: {card.direction.references.map((r) => `${r.name} (${r.role})`).join(", ")}.</p>}
+              </Fold>}</>}
           </div>
           <input type="range" className="rh-scrub" min={plan.start} max={plan.end} step={0.1} value={Math.min(plan.end, Math.max(plan.start, t))} onChange={(e) => seek(Number(e.target.value))} aria-label="Position in the song" aria-valuetext={clock(t)} />
           <div className="rh-track" aria-hidden="true">{plan.markers.map((m, i) => <i key={i} className={m.hold ? "hold" : ""} style={{ left: `${((m.t - plan.start) / Math.max(0.1, plan.end - plan.start)) * 100}%` }} />)}</div>

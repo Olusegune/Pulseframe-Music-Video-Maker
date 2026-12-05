@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.76.0 (2026-12-05)
+
+- Rehearsal shows what each shot is directed to do, who decided each value, and what nobody has given. The reviewer is told the same decided values.
+- Review says what was and was not checked, and each picture finding shows when it was seen, what had been asked and how sure the checker is. The same number of frames is looked at, placed just after planned changes of action.
+
 ## 1.75.0 (2026-12-05)
 
 - Characters have a **Proportions** tab: set body and face proportions apart from the art style. Their words go into that character's reference pictures, keyframes and video prompts.
