@@ -1130,9 +1130,9 @@ async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -
 /// Reference library, storyboard, versions and thumbnails (pulseframe_analysis.library). Nothing billable.
 #[tauri::command]
 async fn library(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 23] = ["storyboard", "thumbs", "library", "upsert", "delete", "replace", "restore", "assign", "reset", "approve", "approve_latest", "lock",
+    const ACTIONS: [&str; 24] = ["storyboard", "thumbs", "library", "upsert", "delete", "replace", "restore", "assign", "reset", "approve", "approve_latest", "lock",
                                  "shot_refs", "pending_keyframes", "approve_keyframes", "bible", "keyframe_options", "choose_keyframe", "reject_keyframe",
-                                 "affected", "adopt", "follow_latest", "set_role"];
+                                 "affected", "adopt", "follow_latest", "set_role", "merge"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown library action.".into());
     }
@@ -1768,13 +1768,20 @@ async fn overnight(app: AppHandle, dir: String, action: String, spend_token: Opt
 /// PULSEFRAME Producer packages (pulseframe_analysis.producer_import): inspect a package (free, read-only) or apply it
 /// to a project. Shots are placed on the song by apply when it has been analysed, otherwise right after analysis.
 #[tauri::command]
-async fn producer(app: AppHandle, action: String, path: String, dir: Option<String>) -> Result<Value, String> {
+async fn producer(app: AppHandle, action: String, path: String, dir: Option<String>, only: Option<Vec<String>>, skip: Option<Vec<String>>) -> Result<Value, String> {
     let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.producer_import".into()];
     match action.as_str() {
         "inspect" => { args.extend(["inspect".into(), path]); }
         "apply" => {
             let d = project_dir(&dir.ok_or("Which project?")?)?.to_string_lossy().to_string();
             args.extend(["apply".into(), d, path]);
+            for (flag, ids) in [("--only", only), ("--skip", skip)] {
+                let Some(ids) = ids else { continue };
+                if ids.is_empty() || ids.len() > 1000 || !ids.iter().all(|i| i.len() <= 30 && i.starts_with("p1_") && i.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+                    return Err("That selection could not be read.".into());
+                }
+                args.extend([flag.into(), ids.join(",")]);
+            }
         }
         _ => return Err("Unknown action.".into()),
     }

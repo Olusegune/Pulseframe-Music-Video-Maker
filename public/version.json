@@ -1,8 +1,8 @@
 {
-  "version": "1.69.0",
+  "version": "1.70.0",
   "date": "4 Dec 2026",
   "notes": [
-    "The price window warns when a model cannot hear a singing shot",
-    "You can stop failed keyframes being made again"
+    "One Import button in Asset studio: your pictures or a ProducerOne package, and you choose what comes in",
+    "Merge a duplicate asset into the one you keep"
   ]
 }

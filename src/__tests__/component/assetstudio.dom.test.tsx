@@ -177,3 +177,14 @@ describe("the asset studio", () => {
     expect(asked.some((a) => a?.action === "queue")).toBe(false);
   });
 });
+
+describe("merging a duplicate asset", () => {
+  it("asks first, then keeps the one on screen and removes the other", async () => {
+    const two = { ...lib, items: [...lib.items, { id: "c2", kind: "character", name: "Ada copy", files: [] }] };
+    fake.on("library", (a) => (a?.action === "storyboard" ? { shots: [] } : a?.action === "thumbs" ? {} : two));
+    studio();
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Merge a duplicate into this asset" }), "c2");
+    await waitFor(() => expect(calls("merge")[0]?.args?.data).toEqual({ keep: "c1", id: "c2" }));
+    expect(ask).toHaveBeenCalled();
+  });
+});

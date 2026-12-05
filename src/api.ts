@@ -341,7 +341,8 @@ export const api = {
     invoke<T>("spoken", { dir, action, data }),
   fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
   songgen: <T = SongMade>(action: "plan" | "make" | "presets", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
-  producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
+  producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null, pick: { only?: string[]; skip?: string[] } = {}) =>
+    invoke<T>("producer", { action, path, dir, ...pick }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split" | "changes", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
   upscale: <T = unknown>(dir: string, action: "tools" | "status" | "resume" | "revert" | "run", data: Record<string, unknown> = {}) => invoke<T>("upscale", { dir, action, data }),
   track: (dir: string) => invoke<TrackStats>("track", { dir, action: "stats" }),

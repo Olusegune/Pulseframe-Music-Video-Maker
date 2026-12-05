@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.70.0 (2026-12-04)
+
+- Asset studio: one **Import** button for your own pictures and ProducerOne packages, with a preview where you choose what comes in.
+- **Merge a duplicate** asset into the one you keep.
+
 ## 1.69.0 (2026-12-04)
 
 - The price window names singing shots that are going to a model that cannot hear the song, before you pay.

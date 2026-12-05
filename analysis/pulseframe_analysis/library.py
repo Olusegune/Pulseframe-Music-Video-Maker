@@ -635,6 +635,44 @@ def delete(d: str, item_id: str) -> dict:
     return save_library(d, p, lib)
 
 
+def merge(d: str, keep_id: str, gone_id: str) -> dict:
+    """Two entries for one thing: the kept one takes the other's pictures and scene and shot assignments, then the other is removed the usual way (so `restore` brings it back).
+    Refused where it could change what an approved shot is made from, or leave a shot plan naming someone who is no longer there."""
+    p, lib = load(d)
+    keep = next((i for i in lib["items"] if i["id"] == keep_id), None)
+    gone = next((i for i in lib["items"] if i["id"] == gone_id), None)
+    if not keep or not gone or keep is gone:
+        raise SystemExit("Choose two different references that are both in the library.")
+    if keep["kind"] != gone["kind"] or keep.get("sheet") or gone.get("sheet"):
+        raise SystemExit("Only two references of the same kind can be merged, and not a combined sheet.")
+    held = sorted(sid for sid, st in shot_state(d).items() if gone_id in _pins(st))
+    if held:
+        raise SystemExit(f"Approved shots are held to {gone['name']}'s pictures ({', '.join(held[:5])}). Keep that one and merge the other into it instead.")
+    if gone["kind"] == "character":
+        try:
+            _, plan = _plan(d)
+        except (SystemExit, OSError, ValueError):
+            plan = {"scenes": []}
+        named = gone["name"].strip().lower()
+        if any(named == str(n).strip().lower() for sc in plan.get("scenes", []) for sh in sc.get("shots", []) for n in sh.get("performers") or []):
+            raise SystemExit(f"The shot plan names {gone['name']}. Keep that one and merge the other into it, or change the performers first.")
+    slot = _legacy_slot(p, keep)
+    keep["files"] = list(dict.fromkeys((keep.get("files") or []) + _project_files(d, gone.get("files"))))
+    for f, role in (gone.get("roles") or {}).items():
+        keep.setdefault("roles", {}).setdefault(f, role)
+    _legacy_set(p, slot, keep)
+    a = lib["assign"]
+    if gone_id in a.get("project", []) and keep_id not in a["project"]:
+        a["project"].append(keep_id)
+    for scope in ("scenes", "shots"):
+        for ch in (a.get(scope) or {}).values():
+            # only where the other was added: "taken out of this shot" said about the duplicate must not take the kept one out of it
+            if gone_id in ch.get("add", []) and keep_id not in ch["add"] + ch.get("remove", []):
+                ch["add"].append(keep_id)
+    save_library(d, p, lib)
+    return delete(d, gone_id)
+
+
 def restore(d: str, item_id: str) -> dict:
     """Undo a `delete`: the reference comes back where it was in the list, with the same id and the same assignments."""
     p, lib = load(d)
@@ -1019,7 +1057,7 @@ def main(argv: list[str]) -> int:
                                        "approve", "approve_latest", "lock", "shot_refs",
                                        "pending_keyframes", "approve_keyframes", "bible",
                                        "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore",
-                                       "affected", "adopt", "follow_latest", "set_role"])
+                                       "affected", "adopt", "follow_latest", "set_role", "merge"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -1067,6 +1105,8 @@ def main(argv: list[str]) -> int:
             res = choose_keyframe(d, data["shot"], data["job"])
         elif a.action == "reject_keyframe":
             res = set_keyframe_flag(d, data["job"], bool(data.get("on", True)))
+        elif a.action == "merge":
+            res = merge(d, data["keep"], data["id"])
         elif a.action == "set_role":
             res = set_role(d, data["id"], data["file"], data.get("role") or "")
         elif a.action == "affected":
