@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.77.0 (2026-12-05)
+
+- Fixed: the Proportions tab shared style names with the prompt panel, which drew a stray line above it and could restyle it.
+- The guide has pictures of the Proportions tab, the rehearsal's shot direction and the review evidence.
+- Fixed: assets saved at the same moment could undo each other; asset, acting and performance saves now take turns.
+- Fixed: a damaged project.json was replaced by an empty one when the library was opened. It is now left alone with a plain message, and any damaged settings file is copied aside before something saves over it.
+- Faster on large projects: on a 600-shot test the direction overview went from 52 s to 6 s and the whole-song rehearsal from 53 s to 9 s.
+
 ## 1.76.0 (2026-12-05)
 
 - Rehearsal shows what each shot is directed to do, who decided each value, and what nobody has given. The reviewer is told the same decided values.

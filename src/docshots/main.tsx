@@ -68,6 +68,9 @@ import "../polish.css";
 import "../takewindow.css";
 import "../corners.css";
 
+import { AssetStudio } from "../AssetStudio";
+import { createProfile, describe } from "../proportions/proportions";
+
 const DIR = "/src/docshots/img";
 (window as unknown as { __PF_MOCK__: boolean }).__PF_MOCK__ = true;
 const q = new URLSearchParams(location.search);
@@ -82,7 +85,7 @@ const issue = (kind: string, severity: "minor" | "major", detail: string) => ({ 
 const mk = (id: string, shot: string, created: number, over: Record<string, unknown> = {}): Job => ({ id, shot_id: shot, plan: "production", provider: "kie", model: "bytedance/seedance-2", state: "ready", kind: "video", output: `v${(created % 3) + 1}.mp4`, created, updated: created, overrides: {}, cost: 50, cost_unit: "credits", ...over } as unknown as Job);
 const reviewJobs: Job[] = [
   mk("a1", "S01-03", 100, { review: { reviewed: true, status: "good", summary: "Looks good.", issues: [] } }),
-  mk("a2", "S01-03", 200, { review: { reviewed: true, status: "needs_attention", summary: "The mood is strong, but the shot is framed as a full facial close-up instead of the specified ear-cheek-jaw detail.", issues: [issue("framing", "major", "The frames show Sege's full face and eyes, with a lot of bedroom background, rather than a tight close-up on his ear, cheek, beard, and jaw."), issue("wardrobe", "minor", "Sege's green outer shirt collar is prominent, while the shot calls for the white undershirt collar visible against his neck."), issue("anatomy", "major", "The held hands are fused into one mass; the fingers can't be told apart.")] } }),
+  mk("a2", "S01-03", 200, { review: { reviewed: true, status: "needs_attention", coverage: { technical: "passed", visual: "findings", performance: "not_run" }, summary: "The mood is strong, but the shot is framed as a full facial close-up instead of the specified ear-cheek-jaw detail.", issues: [{ ...issue("framing", "major", "The frames show Sege's full face and eyes, with a lot of bedroom background, rather than a tight close-up on his ear, cheek, beard, and jaw."), at_s: 1.2, constraint: "a tight close-up on his ear and jaw", sure: "high" }, issue("wardrobe", "minor", "Sege's green outer shirt collar is prominent, while the shot calls for the white undershirt collar visible against his neck."), issue("anatomy", "major", "The held hands are fused into one mass; the fingers can't be told apart.")] } }),
   mk("b1", "S02-02", 100, { review: { reviewed: true, status: "good", summary: "Looks good.", issues: [] } }),
   mk("b2", "S02-02", 200, { review: { reviewed: true, status: "needs_attention", summary: "The emotional beat is present, but the shot is too wide and the scar is not clearly revealed.", issues: [issue("framing", "major", "This is a medium view of Sege from the waist up, not the requested static close-up on his hand, open shirt edge, and scar."), issue("wardrobe", "minor", "The white undershirt covers most of Sege's chest, so the open linen shirt does not clearly reveal the faint scar.")] } }),
   mk("c1", "S01-01", 100, { review: { reviewed: true, status: "needs_attention", summary: "Sege's hands look wrong in this take.", issues: [issue("anatomy", "major", "Fingers on the left hand are fused.")] } }),
@@ -242,7 +245,10 @@ mockIPC((cmd, a) => {
           ["picture", "Right picture shown", "pass", "65 shots compared with their takes: each shows the part the plan says (6 nearly still or very short shots could not be told apart)."], ["black", "Unplanned black", "pass", "No black stretch beyond the planned dips and gaps."],
           ["frozen", "Frozen picture", "pass", "No frozen picture."], ["media", "Media present", "pass", "All 76 planned shots have a take that can be read."], ["sync", "Sound starts with the song", "pass", "The first sound is at 0.30 s in the song and 0.30 s in the film, within one frame."]] as [string, string, string, string][])
           .map(([id, title, status, summary]) => ({ id, title, status, summary, details: id === "lost" ? [{ shot: "S01-01" }, { shot: "S01-02" }] : [] })) } };
-    case "library": if (x.action === "library") return { items: [
+    case "library": if (scene === "proportions" && x.action === "library") {
+        const profile = createProfile("c1", "elongated");
+        return { items: [{ id: "c1", kind: "character", name: "Sege", files: ["s1.png"], notes: "Mid-thirties, linen shirt, bracelet", proportions: { profile, words: describe(profile) } }], assign: { project: ["c1"], scenes: {}, shots: {} } };
+      } else if (x.action === "library") return { items: [
         { id: "c1", kind: "character", name: "Sege", files: ["s1.png", "s2.png"], notes: "Mid-thirties, linen shirt, bracelet", sheet: true }, { id: "c2", kind: "character", name: "Amara", files: ["s3.png"], sheet: true },
         { id: "s1", kind: "set", name: "Kitchen, morning", files: ["s4.png"], notes: "Warm light, radio on" }, { id: "s2", kind: "set", name: "Night train platform", files: ["s5.png"] },
         { id: "p1", kind: "prop", name: "Red toy car", files: ["s6.png"] }, { id: "st1", kind: "style", name: "Painterly warm", files: ["s2.png"] }],
@@ -424,7 +430,10 @@ mockIPC((cmd, a) => {
         case "overview": return { shots, modes, presets, overrides: { project: {} } };
         case "preset": case "reset": case "mode_set": return { ok: true };
         case "rehearsal": return { start: 0, end: 120, duration: 120, song: null, sections: [{ name: "Verse 1", start: 0, end: 30 }, { name: "Chorus 1", start: 30, end: 50 }, { name: "Bridge", start: 80, end: 100 }],
-          cards: [{ shot: "S01-01", scene: 1, start: 3, end: 11, image: null, people: ["Sege", "Amara"], caption: text1, directed: true, mode: "Sings inside the story", beats: [{ t: 1, text: "Sege glances toward the door, then back at Amara" }] },
+          cards: [{ shot: "S01-01", scene: 1, start: 0, end: 11,
+            direction: { fields: [{ key: "mode", label: "Kind of moment", value: "Sings inside the story", from: "worked out" }, { key: "inner", label: "Felt", value: "Sege: terrified the relationship will collapse", from: "your choice" },
+              { key: "outer", label: "Shown", value: "Sege: easy confidence", from: "your choice" }, { key: "response", label: "Does", value: "glances toward the door, then back at Amara", from: "accepted proposal" },
+              { key: "camera", label: "Camera", value: "Medium close-up", from: "shot plan" }], missing: [], references: [] }, image: null, people: ["Sege", "Amara"], caption: text1, directed: true, mode: "Sings inside the story", beats: [{ t: 1, text: "Sege glances toward the door, then back at Amara" }] },
             { shot: "S02-01", scene: 2, start: 31, end: 38, image: null, people: ["Sege"], caption: "Sege alone in the room.", directed: false, mode: "Stillness", beats: [] }],
           lyrics: lines, markers: [{ t: 4, duration: 5, character: "Sege", action: "glances toward the door", hold: false }, { t: 88, duration: 4, character: "Sege", action: "slow breath", hold: true }], missing_pictures: ["S01-01", "S02-01"], cost_usd: 0,
           honest: "A rehearsal shows timing and acting intent with stills and the song. It cannot show motion, lip-sync or how a video model will act: only a real take can." };
@@ -454,6 +463,7 @@ const keys = { openai: true, fal: true, kie: true, google: false, elevenlabs: fa
 const take = (id: string, _shot: string, n: number, over: Record<string, unknown> = {}) => ({ id, n, state: "ready", provider: "kie", model: "bytedance/seedance-2", output: `v${n}.mp4`, kind: "video", created: n, cost: n === 1 ? 50 : 38, cost_unit: "credits", approved: n === 1, ...over });
 const card = (children: ReactNode, width = 480) => <div className="sheet glass" style={{ width }}>{children}</div>;
 const scenes: Record<string, () => ReactNode> = {
+  proportions: () => <AssetStudio dir={DIR} scenes={[]} onClose={noop} onChanged={noop} />,
   layers: () => <div style={{ width: 380, padding: 16 }} className="glass"><LayersPanel dir={DIR} selected="l1" onSelect={noop} onClose={noop} time={3} docked /></div>,
   layerlanes: () => <div style={{ width: 900, height: 120, position: "relative", background: "#10131a", overflow: "hidden" }}><LayerLanes dir={DIR} pps={40} duration={30} selected="l1" onSelect={noop} snap={[]} top={0} time={3} onSeek={noop} /></div>,
   library: () => <LibrarySheet dir={DIR} scenes={[{ number: 1, heading: "BEDROOM - BEFORE DAWN" }, { number: 2, heading: "KITCHEN - MORNING" }, { number: 3, heading: "MARKET - DAY" }]} onClose={noop} onChanged={noop} />,

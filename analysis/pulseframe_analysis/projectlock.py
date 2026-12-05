@@ -14,6 +14,7 @@ waiting forever.
 from __future__ import annotations
 
 import contextlib
+import functools
 import os
 import sys
 import threading
@@ -53,6 +54,15 @@ def _release(f) -> None:
             fcntl.flock(f.fileno(), fcntl.LOCK_UN)
     finally:
         f.close()
+
+
+def writes(fn):
+    """For a function whose first argument is the project folder and which reads a file, changes it and saves it: the whole call holds the lock."""
+    @functools.wraps(fn)
+    def held(d, *args, **kwargs):
+        with locked(d):
+            return fn(d, *args, **kwargs)
+    return held
 
 
 @contextlib.contextmanager

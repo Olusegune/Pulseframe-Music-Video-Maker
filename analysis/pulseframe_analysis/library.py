@@ -15,7 +15,7 @@ import argparse
 import hashlib
 from .mentions import places_named
 from . import revisions
-from .projectlock import locked
+from .projectlock import locked, writes
 from .safe import sha1 as _sha1
 import json
 import os
@@ -140,7 +140,14 @@ def _mark_sheets(lib: dict) -> bool:
     return changed
 
 
+def _refuse_damaged(d: str) -> None:
+    path = os.path.join(d, "project.json")
+    if os.path.isfile(path) and os.path.getsize(path) and not isinstance(_read(path, None), dict):
+        raise SystemExit("This project's settings file (project.json) is damaged, so nothing was changed. Restore it from a backup or a copy of the project.")
+
+
 def load(d: str) -> tuple[dict, dict]:
+    _refuse_damaged(d)
     with locked(d):
         p = _read(os.path.join(d, "project.json"), {})
         had = isinstance(p.get("library"), dict)
@@ -292,6 +299,7 @@ def affected(d: str, item_id: str) -> dict:
     return {"id": item_id, "name": it["name"], "current": _picture_of(d, it, it.get("current")), "shots": shots}
 
 
+@writes
 @tracked("Use the new picture", lambda d, item_id, shots, **k: list(shots))
 def adopt(d: str, item_id: str, shots: list[str]) -> dict:
     """Move these shots' pin to the item's current picture. Keyframes, takes and approvals stay. Locked shots are left alone."""
@@ -310,6 +318,7 @@ def adopt(d: str, item_id: str, shots: list[str]) -> dict:
     return {"changed": done}
 
 
+@writes
 @tracked("Follow the latest pictures", lambda d, shots, **k: list(shots))
 def follow_latest(d: str, shots: list[str]) -> dict:
     """Remove these shots' pins, so they use whatever is current. Locked shots are left alone."""
@@ -462,6 +471,7 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None,
     return sorted(out, key=lambda r: ROLE_ORDER.get(r["role"], 0))
 
 
+@writes
 def set_role(d: str, item_id: str, file: str, role: str) -> dict:
     """Say what one picture of a reference is for ("" for nothing in particular)."""
     p, lib = load(d)
@@ -543,6 +553,7 @@ def _project_files(d: str, files) -> list[str]:
     return out
 
 
+@writes
 def upsert(d: str, item: dict) -> dict:
     """Add a reference, or change one (same id): its name, kind, notes and files. Its id, and so where it is assigned, never changes."""
     p, lib = load(d)
@@ -578,6 +589,7 @@ def upsert(d: str, item: dict) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
 def replace(d: str, item_id: str, file: str, index: int | None = 0) -> dict:
     """Swap one picture of a reference for another (default: the first), or add one (index None). The id and every place it is assigned stay as they were.
     The old file stays in the project folder."""
@@ -600,6 +612,7 @@ def replace(d: str, item_id: str, file: str, index: int | None = 0) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
 def crop(d: str, item_id: str, file: str, box, kind: str, name: str, to: str = "new") -> dict:
     """Cut part of one of a reference's pictures out into a new reference of its own. `box` is [left, top, width, height] as shares (0 to 1)
     of the picture as it is shown. The original file is not changed. `to`: "new" makes the new reference; "main" puts the cut first among this
@@ -657,6 +670,7 @@ def crop(d: str, item_id: str, file: str, box, kind: str, name: str, to: str = "
 MAX_SHAPE_WORDS, MAX_SHAPE_PROFILE = 1500, 20_000
 
 
+@writes
 def set_proportions(d: str, item_id: str, profile, words) -> dict:
     """Keep (or, with no profile, remove) a character's body and face proportions: the screen's saved profile, and the words that go into prompts."""
     p, lib = load(d)
@@ -685,6 +699,7 @@ def shape_words(project: dict, name: str) -> str:
 TRASH_MAX = 30
 
 
+@writes
 def delete(d: str, item_id: str) -> dict:
     """Take a reference out of the library. What it was (and where it was assigned) is kept so `restore` can put it back; its files stay in the project folder."""
     p, lib = load(d)
@@ -719,6 +734,7 @@ def delete(d: str, item_id: str) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
 def merge(d: str, keep_id: str, gone_id: str) -> dict:
     """Two entries for one thing: the kept one takes the other's pictures and scene and shot assignments, then the other is removed the usual way (so `restore` brings it back).
     Refused where it could change what an approved shot is made from, or leave a shot plan naming someone who is no longer there."""
@@ -757,6 +773,7 @@ def merge(d: str, keep_id: str, gone_id: str) -> dict:
     return delete(d, gone_id)
 
 
+@writes
 def restore(d: str, item_id: str) -> dict:
     """Undo a `delete`: the reference comes back where it was in the list, with the same id and the same assignments."""
     p, lib = load(d)
@@ -788,6 +805,7 @@ def restore(d: str, item_id: str) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
 def assign(d: str, scope: str, key: str | None, item_id: str, on: bool) -> dict:
     """Turn a reference on or off at project, scene or shot level (scene/shot record overrides)."""
     p, lib = load(d)
@@ -808,6 +826,7 @@ def assign(d: str, scope: str, key: str | None, item_id: str, on: bool) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
 def reset(d: str, scope: str, key: str, item_id: str) -> dict:
     """Drop a scene/shot override so the item inherits again."""
     p, lib = load(d)
@@ -866,6 +885,7 @@ def _plan_shot_ids(d: str) -> list[str]:
         return []
 
 
+@writes
 @tracked("Approve take", lambda d, shot_id, *a, **k: [shot_id])
 def approve(d: str, shot_id: str, job_id: str | None) -> dict:
     if shot_state(d).get(shot_id, {}).get("locked"):
@@ -915,6 +935,7 @@ def pending_keyframes(d: str, shots: list[str] | None = None) -> dict:
     return out
 
 
+@writes
 @tracked("Approve keyframes", lambda d, shots=None, **k: list(shots) if shots else _plan_shot_ids(d))
 def approve_keyframes(d: str, shots: list[str] | None = None) -> dict:
     """Approve the newest keyframe for every shot that has none yet. Never replaces an approved keyframe."""
@@ -949,6 +970,7 @@ def keyframe_options(d: str, shots: list[str]) -> dict:
     return out
 
 
+@writes
 @tracked("Choose keyframe", lambda d, shot_id, *a, **k: [shot_id])
 def choose_keyframe(d: str, shot_id: str, job_id: str) -> dict:
     """Make this still the shot's keyframe (where its video starts). The earlier choice stays among the options."""
@@ -968,6 +990,7 @@ def choose_keyframe(d: str, shot_id: str, job_id: str) -> dict:
     return {"shot": shot_id, "keyframe": j["output"]}
 
 
+@writes
 def set_keyframe_flag(d: str, job_id: str, rejected: bool) -> dict:
     """Reject (or restore) one keyframe option. Nothing is deleted; a rejected still is only hidden from automatic picks."""
     path = os.path.join(d, "jobs.json")
@@ -1122,6 +1145,7 @@ def thumbs(d: str, srcs: list[str]) -> dict:
 BIBLE_FIELDS = ("world", "rules", "palette", "avoid")
 
 
+@writes
 def bible(d: str, new: dict | None = None) -> dict:
     """Production Bible basics: the world, its rules, the palette and what never appears. Every shot's prompt carries them."""
     path = os.path.join(d, "project.json")

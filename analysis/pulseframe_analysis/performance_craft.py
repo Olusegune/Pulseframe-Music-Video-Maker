@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import re
 
+from .projectlock import writes
 from .acting import _num, _read, _txt
 
 MODES = ("sing_camera", "sing_world", "acting", "instrumental", "dance", "movement", "dialogue", "still")
@@ -130,6 +131,7 @@ def scope_shots(d: str, scope: str, key: str | None) -> list[dict]:
     return [s for s in shots if str(s.get("id")) == str(key)]
 
 
+@writes
 def apply_preset(d: str, preset: str, scope: str = "project", key: str | None = None) -> dict:
     """Apply one creative control to the project, a scene, a character or a shot. It changes the named settings in force there, and it reaches the existing acting profile and dance choice too:
     'more restrained' moves the acting profile one step quieter, 'less dancing' marks the shots in reach as never dancing. Nothing is sent anywhere and nothing is spent."""
@@ -185,6 +187,7 @@ def _shift(profile: str, step: int) -> str:
     return PROFILE_ORDER[max(0, min(len(PROFILE_ORDER) - 1, i + step))]
 
 
+@writes
 def reset(d: str, scope: str = "project", key: str | None = None) -> dict:
     pd = _pd()
     s = pd.load(d)
@@ -198,6 +201,7 @@ def reset(d: str, scope: str = "project", key: str | None = None) -> dict:
     return {"overrides": s["overrides"]}
 
 
+@writes
 def set_mode(d: str, shot_id: str, mode: str | None) -> dict:
     """Choose a shot's kind of moment yourself (or, with None, go back to the automatic one). Yours always wins."""
     if mode is not None and mode not in MODES:

@@ -21,11 +21,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import pickle
 import re
 import sys
 
 from .acting import _estimate, _num, _read, _write, emit
 from .acting import _txt as _words
+from .projectlock import writes
 
 FILE = "performance_director.json"
 SCHEMA_VERSION = 1
@@ -170,7 +172,29 @@ def clean_beats(raw, duration: float, lines: list[dict]) -> list[dict]:
     return sorted(beats, key=lambda b: (b["t"], b["id"]))
 
 
+_loaded: dict[str, tuple[tuple, bytes]] = {}      # project -> (the files as they were, the cleaned result as our own pickle, never read from disk)
+
+
+def _stamp(path: str) -> tuple:
+    try:
+        s = os.stat(path)
+    except OSError:
+        return ()
+    return (s.st_mtime_ns, s.st_size, s.st_ino)
+
+
 def load(d: str) -> dict:
+    """The cleaned file. Cleaning every beat is the slow part and screens ask once or more per shot, so the result is kept until the file or the song map changes; each caller gets its own copy."""
+    stamp = (_stamp(_path(d)), _stamp(os.path.join(d, "songmap.json")))
+    kept = _loaded.get(d)
+    if not kept or kept[0] != stamp:
+        if len(_loaded) >= 4:
+            _loaded.clear()
+        _loaded[d] = kept = (stamp, pickle.dumps(_load(d)))
+    return pickle.loads(kept[1])          # nosec B301
+
+
+def _load(d: str) -> dict:
     s = _read(_path(d), {})
     s = s if isinstance(s, dict) else {}
     from . import performance_craft as craft
@@ -185,6 +209,7 @@ def save(d: str, s: dict) -> None:
 
 # ---------------------------------------------------------------- editing: your words always win
 
+@writes
 def emotion_set(d: str, segments) -> dict:
     """Replace the whole map with the cleaned segments sent (the screen sends the edited list). A row keeps the `source` it came with; one with none counts as yours, so an edit on the
     screen (which sends no source) takes a row over from the AI and it is never overwritten by a later AI read."""
@@ -194,6 +219,7 @@ def emotion_set(d: str, segments) -> dict:
     return {"emotion_map": s["emotion_map"]}
 
 
+@writes
 def profile_set(d: str, character: str, profile) -> dict:
     """Set (or, with None or an empty profile, clear) one character's profile. A profile sent without a source is yours."""
     name = _txt(character, 60)
@@ -209,6 +235,7 @@ def profile_set(d: str, character: str, profile) -> dict:
     return {"profiles": s["profiles"]}
 
 
+@writes
 def beats_set(d: str, beats) -> dict:
     s = load(d)
     s["beats"] = clean_beats(beats, _duration(d), _lines(d))
@@ -216,6 +243,7 @@ def beats_set(d: str, beats) -> dict:
     return {"beats": s["beats"]}
 
 
+@writes
 def beats_add(d: str, beat) -> dict:
     s = load(d)
     mine = [*s["beats"], {**(beat if isinstance(beat, dict) else {}), "id": _id((beat or {}).get("id") if isinstance(beat, dict) else None, f"b{len(s['beats']) + 1}")}]
@@ -224,6 +252,7 @@ def beats_add(d: str, beat) -> dict:
     return {"beats": s["beats"]}
 
 
+@writes
 def beats_remove(d: str, beat_id: str) -> dict:
     s = load(d)
     s["beats"] = [b for b in s["beats"] if b["id"] != str(beat_id)]

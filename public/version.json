@@ -1,8 +1,7 @@
 {
-  "version": "1.76.0",
+  "version": "1.77.0",
   "date": "5 Dec 2026",
   "notes": [
-    "Review says what was checked, and when and why each finding was raised",
-    "Rehearsal shows what each shot is directed to do and what nobody has given"
+    "A damaged project file is no longer replaced by an empty one, assets saved at the same moment are all kept, large projects open their direction and rehearsal screens much faster, and a style clash on the Proportions tab is fixed."
   ]
 }
