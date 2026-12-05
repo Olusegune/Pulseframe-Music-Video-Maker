@@ -3,6 +3,8 @@
 The working project stays a folder (fast, safe while rendering, easy to recover). A .pulse file is a zip of that
 folder: every song, image, video, take and setting, minus caches that are rebuilt on their own. Opening a .pulse
 unpacks it into the PULSEFRAME projects folder under a new name, so it never overwrites anything.
+Where the song or a package was imported from is kept as a file name only, so this computer's folders are not shared. Things the project uses that are not
+inside it (an installed font, a picture elsewhere on the computer) cannot travel; pack lists them under "outside".
 
   python -m pulseframe_analysis.packer pack <project_dir> <dest.pulse>
   python -m pulseframe_analysis.packer unpack <file.pulse> <projects_root>
@@ -71,6 +73,59 @@ def _files(d: str, nested: list | None = None):
                 yield os.path.join(root, f)
 
 
+ORIGINS = ("source_song", "producer_package")          # where something was imported from: nothing reads these paths back
+
+
+def _name(path: str) -> str:
+    return re.split(r"[\\/]", path)[-1]
+
+
+def outside(d: str) -> list[dict]:
+    """What the project uses that is not in its folder, so a copy on another computer will not have it."""
+    from .safe import inside
+    found: list[dict] = []
+
+    def note(what: str, name: str) -> None:
+        row = {"what": what, "name": name[:120]}
+        if row not in found:
+            found.append(row)
+
+    def read(name: str):
+        try:
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError, RecursionError):
+            return None
+
+    project = read("project.json")
+    library = project.get("library") if isinstance(project, dict) else None
+    for item in (library.get("items") or []) if isinstance(library, dict) else []:
+        for f in (item.get("files") or []) if isinstance(item, dict) else []:
+            if isinstance(f, str) and f and (os.path.isabs(f) or not inside(d, f)):
+                note(f"picture of {item.get('name') or 'a reference'}", _name(f))
+    fonts: set[str] = set()
+    stack = [read(f) for f in _state_files(d) if f.endswith(".json")]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, dict):
+            stack.extend(value.values())
+        elif isinstance(value, list):
+            stack.extend(value)
+        elif isinstance(value, str) and value.startswith("system:") and len(value) > 7:
+            fonts.add(_name(value[7:]))
+    for font in sorted(fonts):
+        note("installed font", font)
+    return found
+
+
+def _without_origins(path: str) -> str | None:
+    """project.json with import locations cut to file names, or None when there is nothing to change."""
+    with open(path, encoding="utf-8") as f:
+        project = json.load(f)
+    changed = {k: _name(project[k]) for k in ORIGINS if isinstance(project.get(k), str) and _name(project[k]) != project[k]}
+    return json.dumps({**project, **changed}, indent=2, ensure_ascii=False) if changed else None
+
+
 def pack(d: str, dest: str) -> dict:
     if not os.path.exists(os.path.join(d, "project.json")):
         raise SystemExit("That isn't a PULSEFRAME project.")
@@ -92,11 +147,15 @@ def pack(d: str, dest: str) -> dict:
         for f in files:
             rel = os.path.relpath(f, d).replace(os.sep, "/")
             comp = zipfile.ZIP_STORED if os.path.splitext(f)[1].lower() in STORED else zipfile.ZIP_DEFLATED
-            z.write(f, "project/" + rel, compress_type=comp)
+            clean = _without_origins(f) if rel == "project.json" else None
+            if clean is None:
+                z.write(f, "project/" + rel, compress_type=comp)
+            else:
+                z.writestr("project/" + rel, clean, compress_type=comp)
             done += sizes[f]
             emit(event="progress", stage="packing", progress=round(done / total, 3))
     os.replace(tmp, dest)
-    return {"path": dest, "files": len(files), "bytes": os.path.getsize(dest), "title": title, "left_out": left_out}
+    return {"path": dest, "files": len(files), "bytes": os.path.getsize(dest), "title": title, "left_out": left_out, "outside": outside(d)}
 
 
 def _unique(root: str, name: str) -> str:

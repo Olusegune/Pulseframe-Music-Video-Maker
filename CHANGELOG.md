@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A packed project (.pulse) no longer carries your folder paths** to the song and package it came from, only their file names. After saving one, you are told about anything it uses that is not inside it, such as an installed font.
 - **Import from ProducerOne:** approved, current pictures go to the reference library, from the home screen or, for an open project, from the Asset studio (**Update from ProducerOne**). Importing again adds a new version, and approved shots keep theirs. Anything left out is listed with the reason. Free; nothing is rendered. Needs a package exported by a ProducerOne that lists its pictures.
 
 ## 1.64.0 (2026-12-04)
