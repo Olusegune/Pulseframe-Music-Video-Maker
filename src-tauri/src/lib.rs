@@ -2414,14 +2414,16 @@ async fn fonts(app: AppHandle, dir: String, action: String, data: Value) -> Resu
 /// status. `queue` needs the price confirmed on screen first; the render runner then sends the jobs like any other image job.
 #[tauri::command]
 async fn refgen(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 9] = ["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet"];
+    const ACTIONS: [&str; 10] = ["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.refgen".into(), action.clone(), d, "--data".into(), data.to_string()];
     let app2 = app.clone();
-    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "refgen", &args, &provider_env())).await.map_err(err)??;
+    // the prompt helper talks only to the AI brain, so it gets that key and no render keys
+    let env = if action == "improve" { openai_env().unwrap_or_default() } else { provider_env() };
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "refgen", &args, &env)).await.map_err(err)??;
     if action == "queue" {
         ensure_renderer(app, dir);
     }

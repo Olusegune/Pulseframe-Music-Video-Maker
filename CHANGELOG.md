@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.67.0 (2026-12-04)
+
+- The Create asset window now does the whole job: description, a writing helper, up to three reference pictures, picture shape, provider and image model, with the price confirmed before anything is sent.
+- Every art style card in Look now shows a preview picture of the same scene in that style. The pictures are for choosing only and are never sent to a model.
+
 ## 1.66.0 (2026-12-04)
 
 - **Describe an asset and generate it** on its own page in the Asset studio. You see the price and confirm before anything is sent; results appear there, and one replaces the main picture only when you press **Use this**. Views and added pictures stay.

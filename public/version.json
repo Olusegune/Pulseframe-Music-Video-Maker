@@ -1,9 +1,8 @@
 {
-  "version": "1.66.0",
+  "version": "1.67.0",
   "date": "4 Dec 2026",
   "notes": [
-    "Describe an asset and generate it on its own page, with the price confirmed first",
-    "Bigger asset cards, and delete one or several with Undo",
-    "Create asset is now a clear dialog"
+    "Create an asset in one window: description with a writing helper, reference pictures, shape and image model",
+    "Every art style card now shows a preview picture"
   ]
 }
