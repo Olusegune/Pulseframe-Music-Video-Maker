@@ -9,6 +9,7 @@ import { kfLine, kfSummary, kfToMake } from "./kfBoardLogic";
 import { LookCheck } from "./LookCheck";
 import { ColourMatchSheet } from "./ColourMatch";
 import { TestShotSheet } from "./OneShotTest";
+import { REMAKE_NOTE } from "./Render";
 import { pickTestShot } from "./testShot";
 
 /** Select → keyframes → review → video: pay for video only where the still is already right.
@@ -114,7 +115,7 @@ export function SelectReview({ dir, shots, sections, initial, onClose, onQueued,
     const e = rr?.provider ? await api.renderEstimate(dir, [id], rr.provider, rr.model ?? null, "image").catch(() => null) : null;
     return ask(`Make a new keyframe for ${id} on ${rr?.label ?? rr?.model}.
 
-Cost: ${money(e, rr?.provider)}. Start?`);
+Cost: ${money(e, rr?.provider)}. Start?${remake}`);
   };
   /** Several stills again, to fix what the look check found: priced as one batch and confirmed like any other. */
   const rerollMany = async (shotIds: string[], note: string) => {
@@ -124,8 +125,11 @@ Cost: ${money(e, rr?.provider)}. Start?`);
     const e = await api.renderEstimate(dir, list, rr.provider, rr.model ?? null, "image").catch(() => null);
     if (await ask(`Make ${list.length} new still${list.length === 1 ? "" : "s"} on ${rr.label ?? rr.model}, asking for: ${note}.
 
-Cost: ${money(e, rr.provider)}. Nothing already approved is replaced. Start?`)) void queue(list, "image", 1, [note]);
+Cost: ${money(e, rr.provider)}. Nothing already approved is replaced. Start?${remake}`)) void queue(list, "image", 1, [note]);
   };
+  const remake = route?.image.provider === "comfyui" ? "" : `
+
+${REMAKE_NOTE}`;
   const queue = async (shotIds: string[], k: "image" | "video", n: number, fix: string[] = []) => {
     const rr = route?.[k];
     if (!rr?.provider) { setErr(rr?.reason ?? "No renderer is set up for this. Settings → Keys, or ComfyUI."); return false; }
@@ -201,8 +205,8 @@ Cost: ${money(e, rr.provider)}. Nothing already approved is replaced. Start?`)) 
               <div style={{ flex: 1 }} />
               {sum.choose > 0 && <button className="btn small" disabled={!!busy} title="Approve the newest keyframe of every shot that has none chosen yet. Approved ones are never replaced."
                 onClick={() => act(() => api.library(dir, "approve_keyframes", { shots: ids }))}>Approve all {sum.choose} ready</button>}
-              {failed.length > 0 && <button className="btn small" disabled={!!busy} onClick={async () => await ask(`Try ${failed.length} failed keyframe${failed.length === 1 ? "" : "s"} again on ${r?.label ?? r?.model}.\n\nCost: ${money(est, r?.provider)}. Start?`) && queue(failed, "image", 1)}>Retry {failed.length} failed</button>}
-              {redo.length > 0 && <button className="btn small primary" disabled={!!busy || !r?.provider} onClick={async () => await ask(`Make ${redo.length * variants} stills (${variants} per shot) for the ${redo.length} shots that have none, on ${r?.label ?? r?.model}.\n\nCost: ${money(est, r?.provider)}. Nothing already approved is touched. Start?`) && queue(redo, "image", variants)}>Make the {redo.length} missing</button>}
+              {failed.length > 0 && <button className="btn small" disabled={!!busy} onClick={async () => await ask(`Try ${failed.length} failed keyframe${failed.length === 1 ? "" : "s"} again on ${r?.label ?? r?.model}.\n\nCost: ${money(est, r?.provider)}. Start?${remake}`) && queue(failed, "image", 1)}>Retry {failed.length} failed</button>}
+              {redo.length > 0 && <button className="btn small primary" disabled={!!busy || !r?.provider} onClick={async () => await ask(`Make ${redo.length * variants} stills (${variants} per shot) for the ${redo.length} shots that have none, on ${r?.label ?? r?.model}.\n\nCost: ${money(est, r?.provider)}. Nothing already approved is touched. Start?${remake}`) && queue(redo, "image", variants)}>Make the {redo.length} missing</button>}
               <div className="kb-view" role="group" aria-label="View">
                 <button className={view === "sheet" ? "on" : ""} aria-pressed={view === "sheet"} onClick={() => setView("sheet")}>Contact sheet</button>
                 <button className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>One by one</button>
@@ -262,7 +266,7 @@ Cost: ${money(e, rr.provider)}. Nothing already approved is replaced. Start?`)) 
             <button className="btn" disabled={!!busy || !needKf.length || !r?.provider}
                     onClick={async () => await ask(`Make ${needKf.length * variants} stills (${variants} per shot) on ${r?.label ?? r?.model}.
 
-Cost: ${money(est, r?.provider)}. Start?`) && queue(needKf, "image", variants)}>
+Cost: ${money(est, r?.provider)}. Start?${remake}`) && queue(needKf, "image", variants)}>
               {busy === "image" ? "Queuing…" : `Make stills for ${needKf.length} shot${needKf.length === 1 ? "" : "s"}`}</button>
             <button className="btn primary" disabled={!chosenN} onClick={() => setStep("video")}>Next: video ({chosenN})</button>
           </div>

@@ -70,4 +70,15 @@ test.describe("the new-project wizard", () => {
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   });
+
+  test("the lyrics step shows every section tag, not only the first eight", async ({ page }) => {
+    await showHomeWith(page, []);
+    await stubWizardBackend(page);
+    await page.getByRole("button", { name: /New project/ }).click();
+    await page.getByRole("button", { name: "Choose Music" }).click();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    const names = ["Intro", "Verse 1", "Pre-Chorus", "Chorus", "Verse 2", "Pre-Chorus", "Chorus", "Bridge", "Final Chorus", "Outro"];
+    await page.getByRole("textbox", { name: "Lyrics" }).fill(names.map((n) => `[${n}]\nA line`).join("\n"));
+    await expect(page.locator(".wiz-tag")).toHaveText(names);
+  });
 });

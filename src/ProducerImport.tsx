@@ -6,7 +6,8 @@ import * as I from "./icons";
 
 type Inspect = { title: string; counts: Record<string, number>; files: number; missing: { asset: string; file: string }[];
   song_file: string | null; readiness: string | null; qa_report: string | null; without_images?: { name: string; kind: string }[]; lyrics_text?: string; shots_with_cues?: number;
-  source?: "production-one"; mode?: "draft" | "verified"; skipped?: { name: string; why: string }[] };
+  source?: "production-one"; mode?: "draft" | "verified"; skipped?: { name: string; why: string }[];
+  items?: { id: string; name: string; kind: string; preview: string }[] };
 type Done = { added: string[]; updated: string[]; unchanged: string[]; skipped: { name: string; why: string }[] };
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
@@ -24,10 +25,11 @@ export function ProducerImport({ onClose, onOpen, initial, into, onImported }: {
   const [pkg, setPkg] = useState("");
   const [info, setInfo] = useState<Inspect | null>(null);
   const [song, setSong] = useState("");
+  const [out, setOut] = useState<string[]>([]);          // unticked, by id
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const read = async (path: string) => {
-    setBusy("Reading the package…"); setErr(""); setInfo(null);
+    setBusy("Reading the package…"); setErr(""); setInfo(null); setOut([]);
     try { const r = await api.producer<Inspect>("inspect", path); setPkg(path); setInfo(r); setSong(r.song_file ?? ""); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
@@ -41,10 +43,15 @@ export function ProducerImport({ onClose, onOpen, initial, into, onImported }: {
   const update = async () => {
     if (!info || !into) return;
     setBusy("Adding the pictures to this project…"); setErr("");
-    try { setDone(await api.producer<Done>("apply", pkg, into)); onImported?.(); }
+    // send whichever list is shorter: a long one would not fit on a command line
+    const ticked = (info.items ?? []).map((i) => i.id).filter((id) => !out.includes(id));
+    const pick = !out.length ? null : out.length <= ticked.length ? { skip: out } : { only: ticked };
+    try { setDone(await (pick ? api.producer<Done>("apply", pkg, into, pick) : api.producer<Done>("apply", pkg, into))); onImported?.(); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const theirs = info?.source === "production-one";
+  const choices = into && theirs ? info?.items ?? [] : [];
+  const picked = choices.length ? choices.length - out.length : info?.files ?? 0;
   const go = async () => {
     if (!info || !song) return;
     setBusy("Creating the project…"); setErr("");
@@ -72,6 +79,14 @@ export function ProducerImport({ onClose, onOpen, initial, into, onImported }: {
             {Object.values(info.counts).every((n) => !n) && <span className="dim">The package is empty.</span>}</div>
           {theirs && <div className="dim">ProducerOne package{info.mode === "draft" ? ", marked draft" : ""}: {info.files} approved picture{info.files === 1 ? "" : "s"} to bring in.</div>}
           {into && !theirs && <div className="pi-missing"><I.Alert size={13} /> This is not a ProducerOne package. Import it from the home screen, as a new project.</div>}
+          {!done && choices.length > 0 && <>
+            <div className="wiz-row"><span className="dim">{picked} of {choices.length} chosen</span>
+              <button className="btn small ghost" onClick={() => setOut(out.length ? [] : choices.map((c) => c.id))} disabled={!!busy}>{out.length ? "Choose all" : "Choose none"}</button></div>
+            <ul className="pi-pick">{choices.map((c) => <li key={c.id}><label>
+              <input type="checkbox" checked={!out.includes(c.id)} disabled={!!busy} onChange={() => setOut(out.includes(c.id) ? out.filter((x) => x !== c.id) : [...out, c.id])} />
+              {c.preview ? <img src={c.preview} alt="" /> : <span className="pi-noimg" aria-hidden="true"><I.ImageIcon size={16} /></span>}
+              <span>{c.name}</span><span className="dim">{c.kind}</span></label></li>)}</ul>
+          </>}
           {!done && (info.skipped?.length ?? 0) > 0 && <LeftOut rows={info.skipped!} />}
           {done && <div role="status">
             <div>{done.added.length} added, {done.updated.length} updated, {done.unchanged.length} unchanged.</div>
@@ -102,7 +117,7 @@ export function ProducerImport({ onClose, onOpen, initial, into, onImported }: {
             <button className="btn ghost" onClick={() => { setInfo(null); setPkg(""); setDone(null); }} disabled={!!busy}>Another package</button>
             {!into ? <button className="btn primary" onClick={go} disabled={!song || !!busy}>{busy || "Import"}</button>
               : done ? <button className="btn primary" onClick={onClose}>Done</button>
-              : <button className="btn primary" onClick={update} disabled={!theirs || !info.files || !!busy}>{busy || "Add to this project"}</button>}
+              : <button className="btn primary" onClick={update} disabled={!theirs || !picked || !!busy}>{busy || "Add to this project"}</button>}
           </div>
         </div>}
         {busy && !info && <div className="dim">{busy}</div>}

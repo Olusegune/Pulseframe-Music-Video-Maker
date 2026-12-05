@@ -34,7 +34,7 @@ export type ProjectSummary = { dir: string; title: string; state: string; modifi
 export type LoadedProject = {
   dir: string;
   project: { title: string; state: string; song: string; lyrics?: string; script?: string; aspect_ratio?: string; artist?: string; look?: Look | string;
-    quality?: ProjectSettings["quality"]; lip_sync?: ProjectSettings["lip_sync"]; onboarding?: Onboarding; source_song?: string };
+    quality?: ProjectSettings["quality"]; lip_sync?: ProjectSettings["lip_sync"]; keyframe_remake?: ProjectSettings["keyframe_remake"]; onboarding?: Onboarding; source_song?: string };
   song_path: string | null;
   song_map: SongMap | null;
   production: Plan | null;
@@ -60,9 +60,9 @@ export type Job = {
   extend_of?: string; extension_part?: string; end_frame?: string | null; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string; retry_note?: string; retried_as?: string | null; retry_of?: string; auto_retried?: boolean;
   still_check?: { ok: boolean | null; problems?: { kind: string; severity?: "minor" | "major"; detail: string }[]; fix?: string; error?: string; model?: string };
 };
-export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" | "silent" }; title: string };
+export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" | "silent" }; title: string; keyframe_remake: "auto" | "off" };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
-  unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number;
+  unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number; unheard_shots?: string[];
   native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[];
   paid_s?: number; used_s?: number; wasted_s?: number; wasted_pct?: number; wasted_usd?: number; waste_note?: string; longer_than_shot_count?: number };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };
@@ -341,7 +341,8 @@ export const api = {
     invoke<T>("spoken", { dir, action, data }),
   fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
   songgen: <T = SongMade>(action: "plan" | "make" | "presets", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
-  producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
+  producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null, pick: { only?: string[]; skip?: string[] } = {}) =>
+    invoke<T>("producer", { action, path, dir, ...pick }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split" | "changes", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
   upscale: <T = unknown>(dir: string, action: "tools" | "status" | "resume" | "revert" | "run", data: Record<string, unknown> = {}) => invoke<T>("upscale", { dir, action, data }),
   track: (dir: string) => invoke<TrackStats>("track", { dir, action: "stats" }),
@@ -478,7 +479,7 @@ export const api = {
     const spendToken = await invoke<string>("confirm_spend", { dir, shots, provider, kind });
     return invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob, spendToken });
   },
-  renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" = "video") =>
+  renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" | "lipsync" = "video") =>
     invoke<Estimate>("render_estimate", { dir, shots, provider, model, kind }),
   resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>

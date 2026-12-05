@@ -327,6 +327,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
       {lipFor && <ConfirmRender count={1} seconds={0} provider={lipProvider} kind="lipsync"
                                 model={`${AUTO_LIPSYNC_MODEL[lipProvider]} · re-syncs the mouth to the isolated vocal under this shot`}
+                                dir={dir} shots={[shot.id]} modelId={AUTO_LIPSYNC_MODEL[lipProvider]}
                                 onCancel={() => setLipFor(null)} onConfirm={lipsync} />}
       {confirm && <ConfirmRender count={1} seconds={Number(auto[manifest?.roles.duration ?? "duration"] ?? 0)}
                                  provider={provider} model={modelTitle} onCancel={() => setConfirm(false)} onConfirm={send}
@@ -409,6 +410,9 @@ function InputWidget({ f, value, onChange }: { f: ManifestInput; value: unknown;
 
 // ---------------------------------------------------------------- confirmation
 
+/** Said wherever keyframes are priced: the engine re-makes one that fails its check (stills.after_still), and that is billed too. */
+export const REMAKE_NOTE = "With the AI keyframe check on, a still that fails it is made again once and billed again, so this can cost up to twice as much. You can switch this off in the project settings, under Failed keyframe.";
+
 export function ConfirmRender({ count, seconds, provider, model, onCancel, onConfirm, onTestFirst, dir, shots, modelId, kind = "video" }: {
   count: number; seconds: number; provider: string; model: string; onCancel: () => void; onConfirm: () => void;
   onTestFirst?: () => void;      // given: offers to render one shot first, to see the look before paying for the rest
@@ -424,7 +428,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
     return () => { live = false; };
   }, [dir, kind]);
   useEffect(() => {
-    if (!dir || !shots?.length || kind === "lipsync") return;
+    if (!dir || !shots?.length) return;
     api.renderEstimate(dir, shots, provider, modelId ?? null, kind).then(setEst).catch(() => setEstErr(true));
   }, [dir, shots, provider, modelId, kind]);
   const big = (est?.usd ?? 0) >= 25;
@@ -436,7 +440,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
           {count === 1 && seconds ? `${seconds} s of video, trimmed to the beat in the edit.` : ""}
         </p>
         <div className={`cost ${big ? "big" : ""}`}>
-          {!dir ? null : est ? (
+          {!dir ? <div className="dim">The price could not be worked out here.</div> : est ? (
             est.usd != null ? <>
               <div className="cost-n num">≈ ${est.usd.toFixed(2)}</div>
               <div className="dim">{count > 1 ? `about $${(est.usd / count).toFixed(2)} per shot · ` : ""}{est.basis}</div>
@@ -455,9 +459,12 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
           <ul>{fixFirst.map((f) => <li key={f.title}>{f.title}{f.shots.length ? ` (${f.shots.slice(0, 4).join(", ")}${f.shots.length > 4 ? "…" : ""})` : ""}</li>)}</ul>
           Close this and press <b>Check</b> to see where each is dealt with, or render anyway.</div>}
         {kind === "video" && dir && !!shots?.length && <LookCheck quiet dir={dir} shots={shots} signature={shots.join("|")} />}
+        {kind === "video" && est?.unheard_shots?.length ? <p className="fr-note warn" role="alert"><b>
+          {est.unheard_shots.length === 1 ? `${est.unheard_shots[0]} has someone singing` : `${est.unheard_shots.length} of these shots have someone singing`}, and this model never hears the song.</b>{" "}
+          The mouth will not match the words. Choose a model that takes audio, or run <i>Lip-sync this take</i> afterwards (billed separately).</p> : null}
         {est?.waste_note && <p className="fr-note warn">{est.waste_note}{est.wasted_usd ? ` About $${est.wasted_usd.toFixed(2)} of this price is for footage that will not appear.` : ""}</p>}
-        <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. PULSEFRAME sends each shot once and never
-          re-sends a render automatically.</p>
+        <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. {kind === "image" && provider !== "comfyui" ? REMAKE_NOTE
+          : "PULSEFRAME sends each shot once and never re-sends a render automatically."}</p>
         <div className="sheet-actions">
           <button className="btn ghost" onClick={onCancel}>Cancel</button>
           {onTestFirst && count > 1 && <button className="btn" onClick={onTestFirst} title="Render one shot, look at it, then decide about the rest">Test one shot first</button>}

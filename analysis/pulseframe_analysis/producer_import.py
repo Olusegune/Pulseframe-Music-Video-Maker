@@ -252,13 +252,13 @@ def _text(root, mpath, ref) -> str:
     return ""
 
 
-def apply(d: str, path: str) -> dict:
+def apply(d: str, path: str, only: set | None = None, skip: set | None = None) -> dict:
     """Bring a package into project `d`. Safe to run again: items are updated by their plugin id, not duplicated."""
     from . import library
     root, mpath, m = open_package(path)
     if productionone.is_package(m):
         try:
-            return productionone.apply(d, path, root, m, _copy)
+            return productionone.apply(d, path, root, m, _copy, only, skip)
         finally:
             _discard(root)
     report = {"at": int(time.time()), "package": os.path.basename(path), "missing_files": [], "unknown_refs": [], "without_images": without_images(m),
@@ -566,7 +566,8 @@ def main(argv: list[str]) -> int:
         if argv[0] == "inspect":
             res = inspect(argv[1])
         elif argv[0] == "apply":
-            res = apply(argv[1], argv[2])
+            pick = {argv[i][2:]: set(argv[i + 1].split(",")) for i in range(3, len(argv) - 1, 2) if argv[i] in ("--only", "--skip")}
+            res = apply(argv[1], argv[2], **pick)
         elif argv[0] == "plan":
             res = plan(argv[1])
         else:

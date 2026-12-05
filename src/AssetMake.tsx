@@ -1,0 +1,74 @@
+import { useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { api, errorText, type RefKind } from "./api";
+import * as I from "./icons";
+
+/** The parts of "make a picture" shared by the Create window and an asset's own page: writing help, added reference pictures and shape. */
+
+export const SHAPES = [["", "Best for this kind"], ["1:1", "Square 1:1"], ["3:2", "Landscape 3:2"], ["2:3", "Portrait 2:3"], ["4:3", "Landscape 4:3"], ["3:4", "Portrait 3:4"], ["16:9", "Wide 16:9"], ["9:16", "Tall 9:16"]];
+export const MAX_REFS = 3;
+type Help = { prompt: string; source: "ai" | "template"; add: string[] };
+export type Sent = { shape?: string | null; refs_asked?: number; refs_sent?: number };
+
+/** What the model will not do as asked, in plain words. */
+export const sentNotes = (est: Sent | null, shape: string): string[] => [
+  est?.shape === null ? "This model chooses its own shape." : est?.shape && est.shape !== shape ? `This model makes ${est.shape}, the nearest to ${shape}.` : "",
+  est?.refs_asked && (est.refs_sent ?? 0) < est.refs_asked ? (est.refs_sent ? `This model looks at only ${est.refs_sent} of the ${est.refs_asked} pictures.` : "This model cannot look at pictures: choose an edit or image-to-image model.") : "",
+].filter(Boolean);
+
+/** "Help me write it": a suggestion shown beside your words, used only if you say so. */
+export function PromptHelp({ dir, kind, name, text, onUse, onError }: { dir: string; kind: RefKind; name: string; text: string; onUse: (t: string) => void; onError: (m: string) => void }) {
+  const [help, setHelp] = useState<(Help & { kind: RefKind }) | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ask = async () => {
+    setBusy(true); onError("");
+    try { const h = await api.refgen<Help>(dir, "improve", { kind, name: name.trim(), text: text.trim() }); setHelp(h?.prompt ? { ...h, kind } : null); }
+    catch (e) { onError(errorText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <div className="as-new-help">
+        <button type="button" className="btn sm ghost" disabled={busy || (!name.trim() && !text.trim())} onClick={ask}><I.Wand size={14} /> {busy ? "Thinking…" : "Help me write it"}</button>
+        <span className="dim">Uses your AI brain if one is set up (a cloud brain may charge a fraction of a cent).</span>
+      </div>
+      {help && help.kind === kind && <div className="as-card as-new-suggest" role="region" aria-label="Suggested description">
+        <b>{help.source === "ai" ? "Suggested wording" : "No AI brain answered, so here is a starting point"}</b>
+        <p>{help.prompt}</p>
+        {help.add.length > 0 && <p className="dim">Worth adding: {help.add.join(", ")}.</p>}
+        <div className="as-actions">
+          <button type="button" className="btn sm ghost" onClick={() => setHelp(null)}>Keep mine</button>
+          <button type="button" className="btn sm primary" onClick={() => { onUse(help.prompt); setHelp(null); }}>Use this wording</button>
+        </div>
+      </div>}
+    </>
+  );
+}
+
+export function RefPictures({ dir, refs, extensions, onChange, onError }: { dir: string; refs: string[]; extensions: string[]; onChange: (r: string[]) => void; onError: (m: string) => void }) {
+  const add = async () => {
+    onError("");
+    try {
+      const f = await open({ multiple: false, filters: [{ name: "Pictures", extensions }] });
+      if (typeof f !== "string") return;
+      const rel = (await api.importReference(dir, f)).ref.replace(/^project:/, "");
+      if (!refs.includes(rel)) onChange([...refs, rel].slice(0, MAX_REFS));
+    } catch (e) { onError(errorText(e)); }
+  };
+  return (
+    <div className="field"><span>Reference pictures <span className="dim">optional, up to {MAX_REFS}</span></span>
+      <div className="as-new-refs">
+        {refs.map((f, n) => <figure key={f}><img src={api.mediaUrl(`${dir}/${f}`)} alt={`Reference ${n + 1}`} />
+          <button type="button" className="icon-btn" aria-label={`Remove reference ${n + 1}`} onClick={() => onChange(refs.filter((x) => x !== f))}><I.Close size={12} /></button></figure>)}
+        {refs.length < MAX_REFS && <button type="button" className="btn sm ghost" onClick={add}><I.ImageIcon size={14} /> Add a picture…</button>}
+      </div>
+    </div>
+  );
+}
+
+export function ShapeSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="field"><span>Shape</span>
+      <select className="text-input" aria-label="Picture shape" value={value} onChange={(e) => onChange(e.target.value)}>
+        {SHAPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+  );
+}

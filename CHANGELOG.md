@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.70.0 (2026-12-04)
+
+- Asset studio: one **Import** button for your own pictures and ProducerOne packages, with a preview where you choose what comes in.
+- **Merge a duplicate** asset into the one you keep.
+
+## 1.69.0 (2026-12-04)
+
+- The price window names singing shots that are going to a model that cannot hear the song, before you pay.
+- New project setting **Failed keyframe**: make a still that fails its AI check again once (billed again, as before), or keep it and be told.
+
+## 1.68.3 (2026-12-04)
+
+- **Lip-sync this take showed an empty price box.** It now shows the estimate, or says plainly that there is no price yet, before you confirm.
+
+## 1.68.2 (2026-12-04)
+
+- Pricing what is left to render is given only the fal, Kie, OpenAI and Google keys, not every saved key.
+- A very long paste in the lyrics is matched without using a large amount of memory.
+
+## 1.68.1 (2026-12-04)
+
+- **Kie video prices now follow clip length.** A shot longer than the short clip is billed more; the estimate and the budget limit now count that.
+- The price window for keyframes says that a still failing the AI check is made again once and billed again.
+- A shot that names no set or prop is sent only what its scene names, not every sheet in the film.
+- Scripts: PDFs with one word per line are read, labels sharing a line are split, and a cast or set name inside another word is no longer matched.
+- Lyrics: repeated choruses are timed in order. The new project steps show every section tag.
+- The cards in Plan & budget no longer ask for a key you have already added.
+
+## 1.68.0 (2026-12-04)
+
+- An asset's own page now has the writing helper, reference pictures and shape choice, and **Refine** on a result makes a new one from it.
+
 ## 1.67.0 (2026-12-04)
 
 - The Create asset window now does the whole job: description, a writing helper, up to three reference pictures, picture shape, provider and image model, with the price confirmed before anything is sent.
