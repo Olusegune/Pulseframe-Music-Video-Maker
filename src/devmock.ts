@@ -279,6 +279,9 @@ const mockShotLooks: Record<string, string> = {};
           shots: [{ id: "S01-01", scene: 1, heading: "THE CITY" }, { id: "S01-02", scene: 1, heading: "THE CITY" }] };
       }
       case "director_chat": {
+        if (a.action === "history") return { messages: [] };
+        if (a.action === "clear") return { messages: [] };
+        if (a.action === "who") return { provider: "openai", name: "OpenAI", local: false, model: "" };
         const m = String((a.data as { message?: string }).message ?? "");
         if (/coogler/i.test(m)) return { reply: "I've proposed directing it in Ryan Coogler's manner: warm, close and community-minded. Apply it when you are ready; your look won't change.", mode: "propose", proposals: ["p1"],
           steps: [{ tool: "list_director_styles", status: "done" }, { tool: "set_director_style", args: { id: "coogler" }, status: "proposed", proposal: "p1" }] };

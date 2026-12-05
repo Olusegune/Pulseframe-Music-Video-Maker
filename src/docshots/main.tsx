@@ -35,7 +35,7 @@ import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
 import { DirectorStyleSheet } from "../DirectorStyle";
-import { DirectorChat } from "../DirectorChat";
+import { AssistantPanel } from "../AssistantPanel";
 import { HandFix } from "../HandFix";
 import { RoutingSheet } from "../Routing";
 import { SelectReview } from "../SelectReview";
@@ -221,7 +221,9 @@ mockIPC((cmd, a) => {
     case "agent_connect": return { python: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", engine: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine", project: "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", ready: true,
       desktop_config: JSON.stringify({ mcpServers: { pulseframe: { command: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", args: ["-m", "pulseframe_analysis.agentapi", "serve", "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", "--actor", "agent:claude"], env: { PYTHONPATH: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine" } } } }, null, 2),
       http_command: '"C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe" -m pulseframe_analysis.agentapi serve-http "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe" --port 8765' };
-    case "agent": return x.action === "proposals" ? { proposals: [
+    case "agent": if (x.action === "proposals" && location.search.includes("scene=directorchat")) return { proposals: [
+      { id: "p1", tool: "set_director_style", args: { id: "coogler" }, reason: "Warm, close and community-minded.", status: "pending", actor: "chat", created: now - 20 }] };
+      return x.action === "proposals" ? { proposals: [
       { id: "p1", tool: "set_take_window", args: { shots: ["S08-05"], fit: { mode: "tail" } }, reason: "The hug and the child dissolving come at the end of the take.", status: "pending", actor: "agent:claude", created: now - 300 },
       { id: "p2", tool: "render_shots", args: { shots: ["S08-05"], provider: "fal", model: "minimax-h3/image-to-video" }, reason: "The take never shows the child vanishing; ask for that beat alone.", status: "pending", actor: "agent:claude", created: now - 200, cost: { usd: null, shots: 1, provider: "fal" } },
       { id: "p3", tool: "set_take_window", args: { shots: ["S02-03", "S05-02"], fit: { mode: "tail" } }, reason: "", status: "applied", actor: "agent:claude", created: now - 4000 }] } : {};
@@ -279,6 +281,8 @@ mockIPC((cmd, a) => {
     case "lighting": return lightingPlan;
     case "cleanup": return cleanupScan;
     case "director_chat":
+      if (x.action === "history") return { messages: [] };
+      if (x.action === "who") return { provider: "openai", name: "OpenAI", local: false, model: "" };
       return { reply: "I've proposed directing it in Ryan Coogler's manner: warm, close and community-minded. Apply it when you are ready; your look won't change.", mode: "propose", proposals: ["p1"],
         steps: [{ tool: "list_director_styles", status: "done" }, { tool: "set_director_style", args: { id: "coogler" }, status: "proposed", proposal: "p1" }] };
     case "director_style": {
@@ -503,7 +507,7 @@ const scenes: Record<string, () => ReactNode> = {
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   directorstyle: () => <DirectorStyleSheet dir={DIR} onClose={noop} />,
-  directorchat: () => <DirectorChat dir={DIR} onClose={noop} onSuggestions={noop} />,
+  directorchat: () => <div style={{ height: "100vh", display: "flex", justifyContent: "flex-end" }}><AssistantPanel dir={DIR} open onOpen={noop} onFold={noop} /></div>,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,
   planbudget: () => <RoutingSheet dir={DIR} onClose={noop} />,
   lookcheck: () => card(<LookCheck dir={DIR} shots={ids} signature="S01-01=s1.png|S01-02=s2.png" onReroll={noop} />, 640),

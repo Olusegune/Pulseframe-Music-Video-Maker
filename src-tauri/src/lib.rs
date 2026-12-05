@@ -2058,13 +2058,15 @@ async fn guardian(app: AppHandle, dir: String, action: String) -> Result<Value, 
 /// is only ever a proposal with a price, so nothing here queues paid work; the answer to a proposal goes through `agent` (apply | reject) and its spend token. Uses the AI brain.
 #[tauri::command]
 async fn director_chat(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 2] = ["send", "tools"];
+    const ACTIONS: [&str; 5] = ["send", "tools", "history", "clear", "who"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
+    // Only a message needs a key, and only an AI brain's: the chat never holds the render or voice providers' keys.
+    let env = if action == "send" { provider_env_some(&["openai", "google"]) } else { vec![] };
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.directorchat".into(), action, d, "--data".into(), data.to_string()];
-    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "director_chat", &args, &provider_env())).await.map_err(err)?
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "director_chat", &args, &env)).await.map_err(err)?
 }
 
 /// Agent suggestions (pulseframe_analysis.agentapi): what an AI agent has proposed for this project, and the filmmaker's answer. proposals | apply | reject. Nothing an agent

@@ -1,7 +1,7 @@
 {
-  "version": "1.78.0",
+  "version": "1.79.0",
   "date": "5 Dec 2026",
   "notes": [
-    "Voices, Shot integrity and Scene direction are redesigned, the notes above the player can be closed, each asset has Create an image, and edits made at the same moment or while an AI step runs are no longer written over."
+    "Ask the director is now a panel at the right of the studio: answer its suggestions in the conversation, which is saved with the project, and see where your messages go."
   ]
 }

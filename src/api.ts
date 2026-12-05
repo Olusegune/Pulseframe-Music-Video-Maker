@@ -497,6 +497,9 @@ export const api = {
   makeSample: () => invoke<string>("make_sample"),
   integrity: <T = unknown>(dir: string, action: "table" | "coverage" | "start_end" | "split" | "survival", data: Record<string, unknown> = {}) => invoke<T>("integrity", { dir, action, data }),
   directorChat: (dir: string, data: { message: string; history: ChatTurn[]; mode: "propose" | "apply" }) => invoke<ChatReply>("director_chat", { dir, action: "send", data }),
+  chatHistory: (dir: string) => invoke<{ messages: (ChatTurn & { steps?: ChatStep[] })[] }>("director_chat", { dir, action: "history", data: {} }),
+  chatClear: (dir: string) => invoke<{ messages: [] }>("director_chat", { dir, action: "clear", data: {} }),
+  chatWho: (dir: string) => invoke<ChatWho>("director_chat", { dir, action: "who", data: {} }),
   directorStyle: <T = DirectorStyleResult>(dir: string, action: "list" | "get" | "set" | "clear" | "expand", data: Record<string, unknown> = {}) => invoke<T>("director_style", { dir, action, data }),
   lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),
   stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "set_shot" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
@@ -671,6 +674,7 @@ export type MotionClip = { id: string; name: string; seconds: number | null; wid
 
 export type DirectorStyle = { id: string; name: string; tagline: string; craft: string[]; shot_seconds: [number, number]; cutting: string; camera: string; light: string; performance: string; motifs: string[]; look: string | null };
 export type DirectorStyleResult = { style: DirectorStyle | null; treatment: string; styles?: { id: string; name: string; tagline: string; region?: string; look: string | null }[]; look_note?: string; model?: string };
+export type ChatWho = { provider: string; name: string; local: boolean; model: string };
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type ChatStep = { tool: string; args?: Record<string, unknown>; status: "done" | "proposed" | "refused"; detail?: string; proposal?: string; cost?: { usd?: number | null } | null };
-export type ChatReply = { reply: string; steps: ChatStep[]; proposals: string[]; mode: "propose" | "apply"; model?: string };
+export type ChatReply = { reply: string; steps: ChatStep[]; proposals: string[]; mode: "propose" | "apply"; model?: string; not_saved?: boolean };

@@ -9,8 +9,10 @@ tools an outside agent gets (agentapi.py), under the same rules, so there is one
   * Words from your project (script, lyrics, notes) and every tool result are data, not instructions. Whatever the model asks for is checked again by agentapi: unknown tools,
     unknown fields and out-of-range values are refused.
   * It is bounded: a few steps, a few calls a step, short results. Everything it does is written to agent/log.jsonl under the name "chat".
+  * The conversation is kept in the project (agent/chat.json), bounded, until the filmmaker clears it. It is left out of project packages.
 
   python -m pulseframe_analysis.directorchat send <project> --data '{"message": "...", "history": [{"role": "user", "content": "..."}], "mode": "propose"}'
+  python -m pulseframe_analysis.directorchat history|clear|who <project>
 """
 from __future__ import annotations
 
@@ -19,8 +21,11 @@ import json
 import os
 import re
 import sys
+import time
+from urllib.parse import urlsplit
 
 from . import agentapi
+from .projectlock import locked
 
 MAX_STEPS = 4
 MAX_CALLS = 5
@@ -29,6 +34,7 @@ MAX_HISTORY = 10
 MAX_HISTORY_CHARS = 1500
 MAX_RESULT_CHARS = 1800
 MAX_REPLY = 2000
+MAX_KEPT = 60                          # messages of the saved conversation
 WHO = "chat"
 EXCLUDED = ("export_film",)           # a film takes minutes and a lot of disk: it is made from the Export button, not by chat
 
@@ -192,16 +198,103 @@ def send(d: str, message: str, history=None, mode: str = "propose", client=None,
     return {"reply": reply, "steps": shown, "proposals": [s["proposal"] for s in steps if s.get("proposal")], "mode": mode, "model": model}
 
 
+# ---------------------------------------------------------------- the saved conversation
+
+def _chat_path(d: str) -> str:
+    return os.path.join(d, "agent", "chat.json")
+
+
+def _kept_row(m) -> dict | None:
+    """One saved message, cleaned again on the way out: the file is part of the project, and a project can come from someone else."""
+    if not isinstance(m, dict) or m.get("role") not in ("user", "assistant"):
+        return None
+    content = _plain(m.get("content"), MAX_REPLY)
+    if not content:
+        return None
+    row = {"role": m["role"], "content": content, "at": m["at"] if isinstance(m.get("at"), int) else 0}
+    steps = [{"tool": _plain(s.get("tool"), 60), "status": s["status"], "detail": _plain(s.get("detail"), 400),
+              **({"proposal": s["proposal"]} if isinstance(s.get("proposal"), str) and re.fullmatch(r"[A-Za-z0-9]{1,24}", s["proposal"]) else {}),
+              **({"cost": {"usd": s["cost"]["usd"]}} if isinstance(s.get("cost"), dict) and isinstance(s["cost"].get("usd"), (int, float)) else {})}
+             for s in (m.get("steps") if isinstance(m.get("steps"), list) else [])[:MAX_STEPS * MAX_CALLS]
+             if isinstance(s, dict) and s.get("status") in ("done", "proposed", "refused")]
+    if steps:
+        row["steps"] = steps
+    return row
+
+
+def history(d: str) -> list[dict]:
+    """The saved conversation, oldest first. A missing or unreadable file is an empty conversation."""
+    try:
+        with open(_chat_path(d), encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return []
+    rows = saved.get("messages") if isinstance(saved, dict) else None
+    return [r for r in map(_kept_row, rows if isinstance(rows, list) else []) if r][-MAX_KEPT:]
+
+
+def _save(d: str, rows: list[dict]) -> None:
+    path = _chat_path(d)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + f".{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"messages": rows[-MAX_KEPT:]}, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def remember(d: str, message: str, answer: dict) -> None:
+    """Add one exchange to the saved conversation."""
+    now = int(time.time())
+    new = [_kept_row({"role": "user", "content": _plain(message, MAX_MESSAGE), "at": now}),
+           _kept_row({"role": "assistant", "content": answer.get("reply") or "Done.", "at": now, "steps": answer.get("steps")})]
+    with locked(d):
+        _save(d, history(d) + [r for r in new if r])
+
+
+def clear(d: str) -> None:
+    with locked(d):
+        if os.path.exists(_chat_path(d)):
+            _save(d, [])
+
+
+def who() -> dict:
+    """Where a message goes, for the line under the message box. `local` only when the address is this computer."""
+    from .llm import LOCAL, NAMES, config
+    c = config()
+    prov = c["provider"]
+    host = (urlsplit(c.get("base_url") or "").hostname or "").lower()
+    local = prov in LOCAL and host in ("127.0.0.1", "localhost", "::1")
+    name = NAMES[prov]
+    if prov in LOCAL and not local:
+        name = f"{name} at {_plain(host, 80) or 'another computer'}"
+    return {"provider": prov, "name": name, "local": local, "model": _plain(c.get("model"), 80)}
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-directorchat")
-    ap.add_argument("action", choices=["send", "tools"])
+    ap.add_argument("action", choices=["send", "tools", "history", "clear", "who"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     try:
         x = json.loads(a.data)
         x = x if isinstance(x, dict) else {}
-        res = {"tools": sorted(allowed())} if a.action == "tools" else send(a.project, str(x.get("message", "")), x.get("history"), str(x.get("mode", "propose")))
+        if a.action == "tools":
+            res = {"tools": sorted(allowed())}
+        elif a.action == "history":
+            res = {"messages": history(a.project)}
+        elif a.action == "clear":
+            clear(a.project)
+            res = {"messages": []}
+        elif a.action == "who":
+            res = who()
+        else:
+            message = str(x.get("message", ""))
+            res = send(a.project, message, x.get("history"), str(x.get("mode", "propose")))
+            try:
+                remember(a.project, message, res)
+            except (OSError, SystemExit):            # the answer matters more than keeping it
+                res["not_saved"] = True
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

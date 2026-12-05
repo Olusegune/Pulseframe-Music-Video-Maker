@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.79.0 (2026-12-05)
+
+- Ask the director is now a panel docked at the right of the studio, instead of a window you open and close. Suggestions are answered in the conversation, including those from a connected program.
+- The conversation is saved with the project until you clear it, and is left out of project packages.
+- A line under the message box says where your message goes.
+- The assistant is no longer given your render or voice keys.
+
 ## 1.78.0 (2026-12-05)
 
 - Redesigned Voices, Shot integrity and Scene direction: a list beside the thing selected, with search, filters and (in Voices) assigning several lines at once.

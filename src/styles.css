@@ -141,7 +141,7 @@ textarea.text-input { min-height: 150px; resize: vertical; line-height: 1.55; }
 .reveal-map canvas { width: 100%; height: 190px; display: block; }
 
 /* ---------- studio layout ---------- */
-.studio { height: 100%; display: grid; grid-template-columns: 68px 1fr auto; grid-template-rows: 1fr auto; }
+.studio { height: 100%; display: grid; grid-template-columns: 68px 1fr auto auto; grid-template-rows: 1fr auto; }
 .rail { grid-row: 1 / span 2; background: var(--carbon); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; }
 .rail .logo { margin-bottom: 14px; color: var(--frost); }
