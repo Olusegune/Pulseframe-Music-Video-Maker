@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.71.0 (2026-12-05)
+
+- Under **What each picture is for**, a picture can be marked **Reference board**: the model is told not to copy its panels or text, and a video that starts from an approved keyframe is not sent it.
+
 ## 1.70.0 (2026-12-04)
 
 - Asset studio: one **Import** button for your own pictures and ProducerOne packages, with a preview where you choose what comes in.

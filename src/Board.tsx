@@ -279,7 +279,7 @@ const KIND_HINT: Record<RefKind, string> = {
 };
 const KINDS = Object.keys(KIND_LABEL) as RefKind[];
 export const ROLE_LABEL: [string, string][] = [["", "Everything about it"], ["identity", "Identity"], ["face", "Face only"], ["body", "Body and proportions only"],
-  ["wardrobe", "Clothes only"], ["location", "Location"], ["expression", "Expression only"], ["pose", "Pose only"], ["composition", "Framing only"]];
+  ["wardrobe", "Clothes only"], ["location", "Location"], ["expression", "Expression only"], ["pose", "Pose only"], ["composition", "Framing only"], ["board", "Reference board (many views)"]];
 export const isPicture = (f: string) => /\.(png|jpe?g|webp|gif|bmp|tiff?|avif|jfif|svg)$/i.test(f);
 export const MEDIA_EXT = ["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"];
 

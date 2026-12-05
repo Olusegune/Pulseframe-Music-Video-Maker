@@ -394,7 +394,8 @@ ROLES = {"identity": "identity reference for {name}: the same person or thing, w
          "location": "set / location reference: {name}",
          "expression": "expression reference: use only the expression, not the face, clothes or drawing style",
          "pose": "pose reference: use only the pose, not the face, clothes or drawing style",
-         "composition": "composition reference: use only the framing and layout, not the people, clothes or drawing style"}
+         "composition": "composition reference: use only the framing and layout, not the people, clothes or drawing style",
+         "board": "reference board for {name}, several views on one sheet: take the design from it, draw one of each, and do not copy its panels, text or layout"}
 ROLE_ORDER = {role: n for n, role in enumerate(ROLES)}        # who is sent first when a model takes fewer; no role counts as identity
 
 
@@ -456,7 +457,7 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None,
             seen[os.path.normcase(path)] = len(out)
             role = roles.get(f, "")
             said = ROLES[role].format(name=it["name"]) + (f" — {it['notes'][:120]}" if it.get("notes") else "") if role else label
-            out.append({"label": said, "path": path, "kind": it["kind"], "media": media_kind(f), "sheet": bool(it.get("sheet")), "names": [it["name"]], "role": role})
+            out.append({"label": said, "path": path, "kind": it["kind"], "media": media_kind(f), "sheet": bool(it.get("sheet")) or role == "board", "names": [it["name"]], "role": role})
     return sorted(out, key=lambda r: ROLE_ORDER.get(r["role"], 0))
 
 
