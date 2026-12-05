@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.75.0 (2026-12-05)
+
+- Characters have a **Proportions** tab: set body and face proportions apart from the art style. Their words go into that character's reference pictures, keyframes and video prompts.
+
 ## 1.74.0 (2026-12-05)
 
 - The video panel says which model is recommended for the shot and why, with **Use it**. The price is still shown and confirmed before anything is sent.

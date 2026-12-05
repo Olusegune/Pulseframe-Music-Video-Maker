@@ -28,6 +28,7 @@ test.describe("accessibility (axe, WCAG 2.1 A and AA)", () => {
   test("the Actions menu", async ({ page }) => { await openStudio(page); await page.getByRole("button", { name: /^Actions/ }).click(); await scan(page, "Actions menu", ".tb-actions"); });
   test("the Asset studio", async ({ page }) => { await openStudio(page); await page.locator(".rail").getByRole("button", { name: /^Assets/ }).click(); await page.locator(".as-body").waitFor(); await scan(page, "Asset studio", ".asset-studio"); });
   test("the rail's More list", async ({ page }) => { await openStudio(page); await page.locator(".rail").getByRole("button", { name: /^More/ }).click(); await scan(page, "More list", ".rail-more-body"); });
+  test("the Asset studio Proportions tab", async ({ page }) => { await openStudio(page); await page.locator(".rail").getByRole("button", { name: /^Assets/ }).click(); await page.getByRole("tab", { name: "Proportions" }).click(); await page.getByRole("combobox", { name: "Starting point" }).selectOption("elongated"); await page.locator(".pp").scrollIntoViewIfNeeded(); await page.screenshot({ path: "test-results/proportions.png" }); await scan(page, "Proportions tab", ".asset-studio"); });
   test("Settings", async ({ page }) => {
     await openStudio(page);
     await page.locator(".rail").getByRole("button", { name: "Settings" }).click();

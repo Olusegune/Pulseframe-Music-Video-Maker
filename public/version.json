@@ -1,8 +1,8 @@
 {
-  "version": "1.74.0",
+  "version": "1.75.0",
   "date": "5 Dec 2026",
   "notes": [
-    "The video panel recommends a model for the shot and says why",
-    "Model plans keep your film's picture model and warn when it cannot take every reference"
+    "Characters have a Proportions tab: body and face shape, apart from the art style",
+    "Their words go into reference pictures, keyframes and video prompts"
   ]
 }

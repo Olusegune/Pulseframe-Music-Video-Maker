@@ -983,6 +983,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
             look_ = (_character(plan, n).get("appearance") or "").split(". ")
             who.append(f"{n} ({'. '.join(look_[:2]).rstrip('.')})" if look_[0] and n.lower() not in locked_names else n)
         blocks.append((9, "Characters: " + "; ".join(who) + "."))
+        from .library import shape_words
+        shapes_ = [f"{n}. {w}" for n in shot["performers"] for w in [shape_words(project, n)] if w]
+        if shapes_:
+            blocks.append((9, " ".join(shapes_)))
     from .performance import direction as perf_direction
     perf = perf_direction(project, shot, video="duration" in roles)
     acting = acting_direction(shot, plan, perf and perf["play"])

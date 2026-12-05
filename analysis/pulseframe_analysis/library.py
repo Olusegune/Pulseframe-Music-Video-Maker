@@ -654,6 +654,34 @@ def crop(d: str, item_id: str, file: str, box, kind: str, name: str, to: str = "
         raise
 
 
+MAX_SHAPE_WORDS, MAX_SHAPE_PROFILE = 1500, 20_000
+
+
+def set_proportions(d: str, item_id: str, profile, words) -> dict:
+    """Keep (or, with no profile, remove) a character's body and face proportions: the screen's saved profile, and the words that go into prompts."""
+    p, lib = load(d)
+    it = next((i for i in lib["items"] if i["id"] == item_id), None)
+    if not it or it["kind"] != "character" or it.get("sheet"):
+        raise SystemExit("Proportions belong to one character.")
+    if profile is None:
+        it.pop("proportions", None)
+        return save_library(d, p, lib)
+    if not isinstance(profile, dict) or not isinstance(words, str) or len(json.dumps(profile)) > MAX_SHAPE_PROFILE:
+        raise SystemExit("Those proportions could not be read.")
+    it["proportions"] = {"profile": profile, "words": " ".join(words.split())[:MAX_SHAPE_WORDS]}
+    return save_library(d, p, lib)
+
+
+def shape_words(project: dict, name: str) -> str:
+    """The saved proportion words for the character of this name, or nothing."""
+    for i in ((project or {}).get("library") or {}).get("items") or []:
+        if i.get("kind") == "character" and not i.get("sheet") and str(i.get("name", "")).lower() == str(name).lower():
+            shape = i.get("proportions")
+            words = shape.get("words") if isinstance(shape, dict) else ""
+            return " ".join(words.split())[:MAX_SHAPE_WORDS] if isinstance(words, str) else ""
+    return ""
+
+
 TRASH_MAX = 30
 
 
@@ -1113,7 +1141,7 @@ def main(argv: list[str]) -> int:
                                        "approve", "approve_latest", "lock", "shot_refs",
                                        "pending_keyframes", "approve_keyframes", "bible",
                                        "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore",
-                                       "affected", "adopt", "follow_latest", "set_role", "merge", "crop"])
+                                       "affected", "adopt", "follow_latest", "set_role", "merge", "crop", "set_proportions"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -1163,6 +1191,8 @@ def main(argv: list[str]) -> int:
             res = set_keyframe_flag(d, data["job"], bool(data.get("on", True)))
         elif a.action == "merge":
             res = merge(d, data["keep"], data["id"])
+        elif a.action == "set_proportions":
+            res = set_proportions(d, data["id"], data.get("profile"), data.get("words") or "")
         elif a.action == "crop":
             res = crop(d, data["id"], data["file"], data.get("box"), data.get("kind") or "", data.get("name") or "", data.get("to") or "new")
         elif a.action == "set_role":

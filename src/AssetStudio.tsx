@@ -9,6 +9,7 @@ import { isPicture, KIND_LABEL, LibrarySheet, ROLE_LABEL } from "./Board";
 import { AssetImport } from "./AssetImport";
 import { CropBoard } from "./CropBoard";
 import { Fold } from "./Fold";
+import { ProportionsTab } from "./ProportionsTab";
 import { RefGenSheet } from "./RefGen";
 import { Sheet } from "./Sheet";
 import * as I from "./icons";
@@ -19,7 +20,7 @@ const ANGLES: Partial<Record<RefKind, string[]>> = { character: ["front", "three
 const ANGLE: Record<string, string> = { front: "Front", three_quarter: "Three-quarter", side: "Side", back: "Back", face: "Face" };
 const GROUP: Partial<Record<RefKind, string>> = { character: "Characters", wardrobe: "Wardrobe", set: "Sets", prop: "Props", lighting: "Lighting", style: "Style" };
 const ALWAYS: RefKind[] = ["character", "wardrobe", "set", "prop"];
-const TABS = ["Overview", "Views", "Versions", "Details"] as const;
+const TABS = ["Overview", "Views", "Proportions", "Versions", "Details"] as const;
 const HOW: Record<string, string> = { generated: "Made here", chosen: "Chosen by you", found: "Added", imported: "Imported" };
 
 /** The library writes its rules into the notes as sentences; what is left is the description. */
@@ -72,6 +73,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const pictures = it?.files.filter(isPicture) ?? [];
   const history = [...(it?.revisions ?? [])].reverse();
   const angles = (it && !it.sheet && ANGLES[it.kind]) || [];
+  const shaped = it?.kind === "character" && !it.sheet;
   const views = angles.map((a) => ({ angle: a, file: it?.views?.[a] && it.files.includes(it.views[a]) ? it.views[a] : undefined }));
   const made = views.filter((v) => v.file).length;
   const toMake = views.filter((v) => !v.file);
@@ -220,10 +222,10 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
               {pictureButtons}
             </div>
             <div className="as-tabs" role="tablist" aria-label="About this asset">
-              {TABS.filter((t) => t !== "Views" || angles.length > 0).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
+              {TABS.filter((t) => (t !== "Views" || angles.length > 0) && (t !== "Proportions" || shaped)).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
             </div>
 
-            {(tab === "Overview" || (tab === "Views" && !angles.length)) && <div role="tabpanel" aria-label="Overview">
+            {(tab === "Overview" || (tab === "Views" && !angles.length) || (tab === "Proportions" && !shaped)) && <div role="tabpanel" aria-label="Overview">
               {["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
                 <AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length} extensions={PICTURES}
                   onSave={(prompt) => call("upsert", { id: it.id, kind: it.kind, name: it.name, prompt })} onChanged={() => { setShown(0); changed(); }} />}
@@ -244,6 +246,9 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
                   <figcaption className="dim">For you to look at or share. Models are sent the separate views, not this sheet. <span className="num">{it.view_sheet}</span></figcaption></figure>}</>
                 : <p className="dim">Add a main picture first: views are made from it.</p>}
             </div>}
+
+            {tab === "Proportions" && shaped && <div role="tabpanel" aria-label="Proportions" className="as-card">
+              <ProportionsTab key={it.id} item={it} onSave={(profile, words) => call("set_proportions", { id: it.id, profile, words })} /></div>}
 
             {tab === "Versions" && <div role="tabpanel" aria-label="Versions" className="as-card">
               {history.length ? versions(history) : <p className="dim">No versions yet.</p>}</div>}
