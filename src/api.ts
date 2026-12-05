@@ -34,7 +34,7 @@ export type ProjectSummary = { dir: string; title: string; state: string; modifi
 export type LoadedProject = {
   dir: string;
   project: { title: string; state: string; song: string; lyrics?: string; script?: string; aspect_ratio?: string; artist?: string; look?: Look | string;
-    quality?: ProjectSettings["quality"]; lip_sync?: ProjectSettings["lip_sync"]; onboarding?: Onboarding; source_song?: string };
+    quality?: ProjectSettings["quality"]; lip_sync?: ProjectSettings["lip_sync"]; keyframe_remake?: ProjectSettings["keyframe_remake"]; onboarding?: Onboarding; source_song?: string };
   song_path: string | null;
   song_map: SongMap | null;
   production: Plan | null;
@@ -60,9 +60,9 @@ export type Job = {
   extend_of?: string; extension_part?: string; end_frame?: string | null; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string; retry_note?: string; retried_as?: string | null; retry_of?: string; auto_retried?: boolean;
   still_check?: { ok: boolean | null; problems?: { kind: string; severity?: "minor" | "major"; detail: string }[]; fix?: string; error?: string; model?: string };
 };
-export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" | "silent" }; title: string };
+export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" | "silent" }; title: string; keyframe_remake: "auto" | "off" };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
-  unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number;
+  unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number; unheard_shots?: string[];
   native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[];
   paid_s?: number; used_s?: number; wasted_s?: number; wasted_pct?: number; wasted_usd?: number; waste_note?: string; longer_than_shot_count?: number };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };

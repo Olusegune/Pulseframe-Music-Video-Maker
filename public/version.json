@@ -1,7 +1,8 @@
 {
-  "version": "1.68.3",
+  "version": "1.69.0",
   "date": "4 Dec 2026",
   "notes": [
-    "Lip-sync this take now shows its price before you confirm"
+    "The price window warns when a model cannot hear a singing shot",
+    "You can stop failed keyframes being made again"
   ]
 }

@@ -411,7 +411,7 @@ function InputWidget({ f, value, onChange }: { f: ManifestInput; value: unknown;
 // ---------------------------------------------------------------- confirmation
 
 /** Said wherever keyframes are priced: the engine re-makes one that fails its check (stills.after_still), and that is billed too. */
-export const REMAKE_NOTE = "With the AI keyframe check on, a still that fails it is made again once and billed again, so this can cost up to twice as much.";
+export const REMAKE_NOTE = "With the AI keyframe check on, a still that fails it is made again once and billed again, so this can cost up to twice as much. You can switch this off in the project settings, under Failed keyframe.";
 
 export function ConfirmRender({ count, seconds, provider, model, onCancel, onConfirm, onTestFirst, dir, shots, modelId, kind = "video" }: {
   count: number; seconds: number; provider: string; model: string; onCancel: () => void; onConfirm: () => void;
@@ -459,6 +459,9 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
           <ul>{fixFirst.map((f) => <li key={f.title}>{f.title}{f.shots.length ? ` (${f.shots.slice(0, 4).join(", ")}${f.shots.length > 4 ? "…" : ""})` : ""}</li>)}</ul>
           Close this and press <b>Check</b> to see where each is dealt with, or render anyway.</div>}
         {kind === "video" && dir && !!shots?.length && <LookCheck quiet dir={dir} shots={shots} signature={shots.join("|")} />}
+        {kind === "video" && est?.unheard_shots?.length ? <p className="fr-note warn" role="alert"><b>
+          {est.unheard_shots.length === 1 ? `${est.unheard_shots[0]} has someone singing` : `${est.unheard_shots.length} of these shots have someone singing`}, and this model never hears the song.</b>{" "}
+          The mouth will not match the words. Choose a model that takes audio, or run <i>Lip-sync this take</i> afterwards (billed separately).</p> : null}
         {est?.waste_note && <p className="fr-note warn">{est.waste_note}{est.wasted_usd ? ` About $${est.wasted_usd.toFixed(2)} of this price is for footage that will not appear.` : ""}</p>}
         <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. {kind === "image" && provider !== "comfyui" ? REMAKE_NOTE
           : "PULSEFRAME sends each shot once and never re-sends a render automatically."}</p>

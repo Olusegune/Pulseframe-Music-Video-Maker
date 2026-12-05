@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.69.0 (2026-12-04)
+
+- The price window names singing shots that are going to a model that cannot hear the song, before you pay.
+- New project setting **Failed keyframe**: make a still that fails its AI check again once (billed again, as before), or keep it and be told.
+
 ## 1.68.3 (2026-12-04)
 
 - **Lip-sync this take showed an empty price box.** It now shows the estimate, or says plainly that there is no price yet, before you confirm.

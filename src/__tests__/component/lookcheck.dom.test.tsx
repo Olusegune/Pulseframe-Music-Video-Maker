@@ -208,3 +208,12 @@ describe("the price of a lip-sync pass", () => {
     expect(screen.getByText(/could not be worked out here/)).toBeInTheDocument();
   });
 });
+
+describe("singing shots on a model that cannot hear", () => {
+  it("are named beside the price", async () => {
+    fake.on("checkup", () => ({ items: [] }));
+    fake.on("render_estimate", () => ({ provider: "kie", model: "m", shots: 1, usd: 0.15, usd_known: 0.15, unknown: 0, basis: "x", unheard_shots: ["S03-02"] }));
+    render(<ConfirmRender count={1} seconds={0} provider="kie" model="Hailuo" dir="/p" shots={["S03-02"]} modelId="m" onCancel={() => {}} onConfirm={() => {}} />);
+    expect(await screen.findByText(/S03-02 has someone singing/)).toBeInTheDocument();
+  });
+});

@@ -3113,6 +3113,15 @@ def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | No
     return _with_kie_balance(out)
 
 
+def never_hears_the_song(d: str, project: dict, plan: dict, shot: dict, man: dict, lip_prov: str | None) -> bool:
+    """Someone sings in this shot, the model takes no audio, and no lip-sync pass follows: the mouth will not match."""
+    if "ref_audio" in (man.get("roles") or {}) or project.get("lip_sync", "auto") == "off" or native_for(d, shot, man):
+        return False
+    if not singing(d, shot, plan):
+        return False
+    return not (lip_prov and wants_lipsync_pass(d, project, plan, shot))
+
+
 def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video") -> dict:
     if kind == "lipsync":
         return lipsync_estimate(d, shot_ids, provider, model)
@@ -3123,6 +3132,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     refs = [{"label": r["label"], "url": "x"} for r in _reference_files(d, project, None)]
     lip_prov = _lipsync_provider() if kind == "video" else None
     lip_shots = 0
+    unheard: list[str] = []
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     swapped, no_end, blocked_native, native_shots, crowded_native = [], [], [], 0, []
     paid_s = used_s = 0.0
@@ -3160,6 +3170,8 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             if e["usd"] is not None and le["usd"] is not None:
                 e = {**e, "usd": round(e["usd"] + le["usd"], 3)}
         per.append({"shot_id": sid, **e})
+        if kind == "video" and never_hears_the_song(d, project, plan, shot, sman, lip_prov):
+            unheard.append(sid)
         if kind == "video" and "duration" in sman["roles"]:          # what is paid for against what the film can show: the film shows the shot's own length and no more
             try:
                 paid = float(str(payload.get(sman["roles"]["duration"])).rstrip("s"))
@@ -3177,7 +3189,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             total += e["usd"]
     out = {"provider": provider, "model": man["model"], "shots": len(shot_ids), "usd": round(total, 2) if not unknown else None,
            "usd_known": round(total, 2), "unknown": unknown, "basis": per[0]["basis"] if per else "",
-           "lipsync_shots": lip_shots, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
+           "lipsync_shots": lip_shots, "unheard_shots": unheard, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
            "native_shots": native_shots, "native_crowded": crowded_native, **_waste(paid_s, used_s, over, total, unknown),
            **({"native_note": f"{native_shots} shot(s) are spoken by the model, so they are rendered with sound on. Some models charge more with "
                               "sound on than the listed price: treat this estimate as a minimum."

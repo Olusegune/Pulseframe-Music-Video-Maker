@@ -29,3 +29,14 @@ def test_fal_is_priced_by_the_second(monkeypatch):
     _setup(monkeypatch, [])
     monkeypatch.setattr(render, "_fal_price", lambda m: {"unit": "seconds", "unit_price": 0.13})
     assert render.estimate("d", ["S1"], "fal", None, "lipsync")["usd"] == 0.65
+
+
+def test_singing_shot_on_a_model_with_no_audio_input_is_flagged(monkeypatch):
+    monkeypatch.setattr(render, "native_for", lambda *a: None)
+    monkeypatch.setattr(render, "singing", lambda d, shot, plan: {"performer": "Neo"} if shot["id"] == "S1" else None)
+    deaf, hears = {"roles": {}}, {"roles": {"ref_audio": "audio_urls"}}
+    flag = lambda shot, man, project={}: render.never_hears_the_song("d", project, {}, shot, man, None)
+    assert flag(SHOT, deaf)
+    assert not flag(SHOT, hears)
+    assert not flag({"id": "S2"}, deaf)
+    assert not flag(SHOT, deaf, {"lip_sync": "off"})

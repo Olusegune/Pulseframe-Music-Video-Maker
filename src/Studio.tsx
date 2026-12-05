@@ -1454,12 +1454,13 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
     aspect_ratio: project.project.aspect_ratio ?? "16:9", quality: project.project.quality ?? "standard",
     lip_sync: project.project.lip_sync ?? "auto",
     vocalist: (project.project as { vocalist?: string }).vocalist ?? "onscreen",
+    keyframe_remake: project.project.keyframe_remake ?? "auto",
   });
   const [err, setErr] = useState("");
   const change = async (k: keyof typeof s, v: string) => {
     const next = { ...s, [k]: v };
     setS(next); setErr("");
-    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else if (k === "vocalist") await api.setProjectSettings(project.dir, { vocalist: v as "onscreen" | "offscreen" }); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
+    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else if (k === "vocalist") await api.setProjectSettings(project.dir, { vocalist: v as "onscreen" | "offscreen" }); else if (k === "keyframe_remake") await api.setProjectSettings(project.dir, { keyframe_remake: v as "auto" | "off" }); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
   };
   return (
     <div className="insp-section">
@@ -1483,6 +1484,11 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
         <select className="text-input" value={s.vocalist} onChange={(e) => change("vocalist", e.target.value)} aria-label="Who sings the vocal">
           <option value="onscreen">The people on screen (the lead, in medium shots and closer)</option>
           <option value="offscreen">A narrator or voice-over: nobody on screen sings</option>
+        </select>
+        <span className="k">Failed keyframe</span>
+        <select className="text-input" value={s.keyframe_remake} onChange={(e) => change("keyframe_remake", e.target.value)} aria-label="When a keyframe fails its check">
+          <option value="auto">Make it again once (billed again)</option>
+          <option value="off">Keep it and tell me</option>
         </select>
       </div>
       <p className="dim" style={{ marginTop: 6 }}>Applies to new takes. Each model uses its closest supported option.</p>

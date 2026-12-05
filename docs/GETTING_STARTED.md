@@ -231,6 +231,8 @@ Select a shot and the inspector has four tabs:
 - **Aspect**: 2.39:1, 21:9, 16:9, 4:3, 1:1, 4:5 or 9:16. You can also change it from the **Keyframe** and **Video** tabs (**Shape**), right beside the button. GPT Image 2 and 2.5 are asked for your exact shape (a 21:9 project gets a 21:9 picture). A model that can't make your shape is shown with a note ("Model makes 3:2: trimmed to 21:9") and its keyframe is trimmed to your shape afterwards, with the untrimmed original kept next to it. A 21:9 project exports as Cinema by default.
 - **Quality**: Draft (fastest, cheapest), Standard (720p), High (1080p) or Max (the best the model offers).
 - **Lip-sync**: on **Auto**, shots where a character sings are rendered with the matching slice of your song so the mouth follows the vocal. **Close-ups get a dedicated lip-sync pass** also re-syncs every singing close-up with a lip-sync model and your isolated vocal once it's rendered (the extra cost is included in the render price). **Off** turns lip-sync off.
+- **Singing shots on a model that cannot hear the song**: the price window names them before you pay.
+- **Failed keyframe** (project settings): a still that fails the AI check is made again once and billed again, or kept for you to decide.
 
 ### What gives the best results
 

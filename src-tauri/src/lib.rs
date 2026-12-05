@@ -2612,6 +2612,9 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
     if let Some(l) = settings["lip_sync"].as_str() {
         patch.insert("lip_sync".into(), json!(match l { "off" => "off", "closeups" => "closeups", _ => "auto" }));
     }
+    if let Some(k) = settings["keyframe_remake"].as_str() {
+        patch.insert("keyframe_remake".into(), json!(if k == "off" { "off" } else { "auto" }));
+    }
     // how a sung or spoken shot is made on a model that cannot take a first frame and the song's audio together: from the keyframe (the words only, the default) or from the audio
     if let Some(m) = settings["lip_sync_mode"].as_str() {
         patch.insert("lip_sync_mode".into(), json!(match m { "audio_first" => "audio_first", "auto" => "auto", _ => "first_frame" }));
