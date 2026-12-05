@@ -216,7 +216,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
 
             {(tab === "Overview" || (tab === "Views" && !angles.length)) && <div role="tabpanel" aria-label="Overview">
               {["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
-                <AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length}
+                <AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length} extensions={PICTURES}
                   onSave={(prompt) => call("upsert", { id: it.id, kind: it.kind, name: it.name, prompt })} onChanged={() => { setShown(0); changed(); }} />}
               {angles.length > 0 && !!pictures.length && <div className="as-card">
                 <div className="as-card-head"><b>Reference views</b><div style={{ flex: 1 }} />{makeViews}</div>

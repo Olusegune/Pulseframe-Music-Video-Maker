@@ -129,6 +129,26 @@ describe("the asset studio", () => {
     await waitFor(() => expect(queued()[0]?.args?.data).toMatchObject({ ids: ["c1"], confirmed: true, prompts: { c1: { text: "Ada in a green coat", use_picture: true } } }));
   });
 
+  it("refines a result: it becomes the reference, with help and a shape, on the asset's own page", async () => {
+    fake.on("refgen", (a) => (a?.action === "estimate" ? { usd: 0.05, basis: "", title: "Test model" }
+      : a?.action === "improve" ? { prompt: "Ada, better said", source: "ai", add: [] }
+      : { candidates: [], jobs: [{ id: "j1", asset_id: "c1", state: "ready", output: "generations/r.png" }] }));
+    fake.on("key_status", () => ({ kie: true }));
+    fake.on("render_catalog", () => []);
+    vi.mocked(ask).mockResolvedValueOnce(true);
+    studio();
+    await userEvent.click(await screen.findByRole("button", { name: "Refine" }));
+    expect(screen.getByRole("img", { name: "Reference 1" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Help me write it" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Use this wording" }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Picture shape" }), "1:1");
+    const go = screen.getByRole("button", { name: "Generate…" });
+    await waitFor(() => expect(go).toBeEnabled());
+    await userEvent.click(go);
+    await waitFor(() => expect(fake.called("refgen").find((c) => c.args?.action === "queue")?.args?.data)
+      .toMatchObject({ confirmed: true, prompts: { c1: { text: "Ada, better said", use_picture: false, refs: ["generations/r.png"], shape: "1:1" } } }));
+  });
+
   it("deletes one from its card, and several at once, with the shots named and a way back", async () => {
     studio();
     await userEvent.click(await screen.findByRole("button", { name: "Delete Ada" }));

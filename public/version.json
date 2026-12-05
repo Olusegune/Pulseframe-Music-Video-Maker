@@ -1,8 +1,8 @@
 {
-  "version": "1.67.0",
+  "version": "1.68.0",
   "date": "4 Dec 2026",
   "notes": [
-    "Create an asset in one window: description with a writing helper, reference pictures, shape and image model",
-    "Every art style card now shows a preview picture"
+    "An asset's page now has the writing helper, reference pictures and shape choice",
+    "Refine a result to make the next one from it"
   ]
 }

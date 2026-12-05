@@ -999,6 +999,7 @@ body:has(.overlay) .tour { visibility: hidden; }
 .as-results img, .as-results .rg-wait { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--obsidian); border-radius: 8px; }
 .as-empty { padding: var(--sp-4); }
 .sheet.as-new { width: min(720px, calc(100vw - 32px)); }
+.as-prompt .field { display: grid; gap: var(--sp-1); }
 .as-new textarea.text-input { width: 100%; min-height: 88px; }
 .as-new-help { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: 12px; }
 .as-new-suggest { margin-top: var(--sp-2); display: grid; gap: var(--sp-2); }

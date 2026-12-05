@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.68.0 (2026-12-04)
+
+- An asset's own page now has the writing helper, reference pictures and shape choice, and **Refine** on a result makes a new one from it.
+
 ## 1.67.0 (2026-12-04)
 
 - The Create asset window now does the whole job: description, a writing helper, up to three reference pictures, picture shape, provider and image model, with the price confirmed before anything is sent.
