@@ -1,9 +1,9 @@
 {
-  "version": "1.64.0",
+  "version": "1.65.0",
   "date": "4 Dec 2026",
   "notes": [
-    "Asset studio: pictures, earlier versions and where each asset is used",
-    "Make single views of an asset, with the price shown first",
-    "Put chosen views side by side on a sheet, free"
+    "A new Asset studio layout with search, a large picture and usage by scene",
+    "Import approved pictures from a ProducerOne package",
+    "A packed project no longer carries your folder paths"
   ]
 }
