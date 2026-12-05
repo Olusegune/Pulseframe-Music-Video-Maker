@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.68.2 (2026-12-04)
+
+- Pricing what is left to render is given only the fal, Kie, OpenAI and Google keys, not every saved key.
+- A very long paste in the lyrics is matched without using a large amount of memory.
+
 ## 1.68.1 (2026-12-04)
 
 - **Kie video prices now follow clip length.** A shot longer than the short clip is billed more; the estimate and the budget limit now count that.

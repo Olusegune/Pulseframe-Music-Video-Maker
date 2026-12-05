@@ -1,9 +1,8 @@
 {
-  "version": "1.68.1",
+  "version": "1.68.2",
   "date": "4 Dec 2026",
   "notes": [
-    "Kie video prices and the budget limit now follow clip length",
-    "Keyframe prices say a failed still is made again and billed",
-    "Close-ups are sent the right sets; script and lyric reading fixed"
+    "Pricing what is left is given only the keys it needs",
+    "Lyric timing stays light on memory with very long pastes"
   ]
 }

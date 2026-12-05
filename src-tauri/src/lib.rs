@@ -2194,7 +2194,7 @@ async fn guide(app: AppHandle, dir: String, action: String) -> Result<Value, Str
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.guide".into(), action.clone(), d];
     // pricing what is left needs to know which providers are connected, as Plan & budget does; the other actions get no keys
-    let env = if action == "finish" { provider_env() } else { vec![] };
+    let env = if action == "finish" { provider_env_some(&["fal", "kie", "openai", "google"]) } else { vec![] };
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "guide", &args, &env)).await.map_err(err)?
 }
 

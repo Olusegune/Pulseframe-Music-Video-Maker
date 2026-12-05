@@ -6,6 +6,7 @@ sequences and read timestamps off the matches.
 """
 from __future__ import annotations
 
+import difflib
 import os
 import re
 import sys
@@ -154,10 +155,16 @@ def transcribe_words(audio: str, prompt: str = "", model_size: str = "large-v3")
     return [(w.word, w.start, w.end) for seg in segments for w in seg.words]
 
 
+MAX_ALIGN_CELLS = 4_000_000      # about 2,000 x 2,000 words, several times a long song
+
+
 def _ordered_matches(a: list[str], b: list[str]) -> list[tuple[int, int]]:
     """The pairs (lyric word, heard word) that match the most words in order across the whole song, favouring unbroken runs.
     Taking the longest identical block first (difflib) pairs a first chorus with the second one and leaves the verse between them no time."""
     n, m = len(a), len(b)
+    if n * m > MAX_ALIGN_CELLS:   # a whole book pasted as lyrics must not take all the memory: difflib needs almost none
+        blocks = difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_matching_blocks()
+        return [(x.a + k, x.b + k) for x in blocks for k in range(x.size)]
     run = [[0.0] * (m + 1) for _ in range(n + 1)]       # best score ending in a match here
     best = [[0.0] * (m + 1) for _ in range(n + 1)]      # best score so far
     for i in range(1, n + 1):

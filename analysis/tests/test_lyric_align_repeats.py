@@ -43,3 +43,8 @@ def test_lines_nobody_heard_share_the_gap_instead_of_piling_up():
     L.align(secs, heard)
     a, b = secs[0].lines[1], secs[0].lines[2]
     assert a.start == 3 and b.end == 30 and a.end <= b.start and a.end > a.start and b.end > b.start
+
+
+def test_a_huge_paste_is_matched_without_the_big_table(monkeypatch):
+    monkeypatch.setattr(L, "MAX_ALIGN_CELLS", 4)
+    assert L._ordered_matches(["a", "b", "c"], ["a", "x", "c"]) == [(0, 0), (2, 2)]
