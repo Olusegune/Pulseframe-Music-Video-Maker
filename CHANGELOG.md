@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.74.0 (2026-12-05)
+
+- The video panel says which model is recommended for the shot and why, with **Use it**. The price is still shown and confirmed before anything is sent.
+- **Model plans** keep the picture model the film's stills were made with, and warn when shots send more pictures than it takes.
+
 ## 1.73.0 (2026-12-05)
 
 - **Cut out a part** can save the cut as the asset's own main picture, or as another picture of it, as well as a new asset.

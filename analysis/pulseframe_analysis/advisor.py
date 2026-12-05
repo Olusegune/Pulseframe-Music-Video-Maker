@@ -165,6 +165,74 @@ def image_model(plan: str, cands: list[dict]) -> dict | None:
     return min(pool, key=lambda m: (m["price_usd"] is None, _price(m), not m["verified"], not m["key"]))
 
 
+def film_image_model(d: str, cands: list[dict]) -> dict | None:
+    """The picture model this film's stills were mostly made with, if any. Switching part way draws people differently, so every plan keeps it."""
+    from .routing import consistency
+    used = consistency(d)["image_models"]
+    if not used:
+        return None
+    u = used[0]
+    known = next((m for m in cands if m["provider"] == u["provider"] and m["model"] == u["model"]), None)
+    if not known:
+        pr = price_info(u["provider"], u["model"])
+        known = {"label": u["label"], "provider": u["provider"], "model": u["model"], "tier": "standard", "price_usd": pr["usd"], "price_basis": pr["basis"]}
+    return {**known, "stills": u["count"]}
+
+
+def image_limit(provider: str, model: str) -> int | None:
+    """How many reference pictures a model takes, read from what is already saved on this computer. Nothing is fetched; None when unknown."""
+    from . import render
+    try:
+        if provider in ("google", "openai"):
+            man = render.manifest(provider, model)
+        else:
+            raw = _read(os.path.join(render.CACHE_DIR, f"{provider}__{re.sub(r'[^A-Za-z0-9._-]+', '_', model)}.json"))
+            if not raw:
+                return None
+            man = render._finish(raw["provider"], raw["model"], raw["title"], raw.get("category", ""), raw["inputs"])
+        return render.ref_limits(man, False)["image"] or None
+    except (Exception, SystemExit):                     # noqa: BLE001  advice only: an unreadable description is "not known"
+        return None
+
+
+def over_limit(d: str, shots: list[tuple[dict, object]], limit: int) -> list[str]:
+    """The shots that send more pictures than `limit`."""
+    from .library import reference_files
+    project = _read(os.path.join(d, "project.json"), {})
+    out = []
+    for sh, scene in shots:
+        try:
+            if sum(1 for r in reference_files(d, project, sh, scene) if r.get("media", "image") == "image") > limit:
+                out.append(sh["id"])
+        except (Exception, SystemExit):                 # noqa: BLE001
+            pass
+    return out
+
+
+NEED_WORDS = {"follows_song": "it follows the song's vocal", "end_frame": "it can land on an end picture"}
+
+
+def recommend(d: str, shot_id: str, providers: list[str]) -> dict:
+    """The video model for one shot, among the providers there is a key for, and why in plain words. Free; changes nothing."""
+    plan = _plan_doc(d)
+    found = next(((s, c.get("number")) for c in plan.get("scenes", []) for s in c.get("shots", []) if s["id"] == shot_id), None)
+    providers = [p for p in providers if p in ("kie", "fal", "google")]
+    if not found or not providers:
+        return {"model": None}
+    saved = (_read(os.path.join(d, "advisor.json"), {}) or {}).get("plan")
+    level = saved if saved in PLANS else "balanced"
+    k = shot_kinds(d, {**found[0], "scene": found[1]}, plan)
+    m, unmet = choose(level, registry("video", providers), k["needs"], k["kinds"])
+    if not m:
+        return {"model": None}
+    shot_words = ", ".join(x for x in k["kinds"] if x != "standard") or "an ordinary"
+    because = [f"this is {'an' if shot_words[0] in 'aeiou' else 'a'} {shot_words} shot" if shot_words != "an ordinary" else "this is an ordinary shot"]
+    because += [NEED_WORDS[n] for n in k["needs"] if n not in unmet]
+    return {"model": {"label": m["label"], "provider": m["provider"], "model": m["model"]}, "plan": PLANS[level], "why": "; ".join(because),
+            "warning": ("None of your providers has a model that follows the song's vocal; this one will not lip-sync." if "follows_song" in unmet else
+                        "None of your providers has a model that takes an end picture." if "end_frame" in unmet else "")}
+
+
 def _plan_doc(d: str) -> dict:
     for n in ("directed.json", "production.json"):
         doc = _read(os.path.join(d, n))
@@ -192,8 +260,25 @@ def advise(d: str, providers: list[str] | None = None) -> dict:
             shots.append({"shot": sh["id"], "scene": sc.get("number"), **k, "has_take": bool(take and take.get("media_kind") != "image"),
                           "has_keyframe": bool((_read(os.path.join(d, "keyframes.json"), {}) or {}).get(name, {}).get(sh["id"]))})
     plans = {}
+    film = film_image_model(d, images)
+    listed = [({**sh, "scene": sc.get("number")}, sc.get("number")) for sc in plan.get("scenes", []) for sh in sc.get("shots", [])]
+    crowded: dict[tuple, list[str]] = {}
     for pid, label in PLANS.items():
-        img = image_model(pid, images)
+        own = image_model(pid, images)
+        img = film or own
+        extra = []
+        if film and own and (own["provider"], own["model"]) != (film["provider"], film["model"]):
+            extra.append(f"Pictures stay on {film['label']}, which made {film['stills']} of this film's stills, so people keep the same look. "
+                         f"On its own this plan would pick {own['label']}; switching means making the stills again to match.")
+        if img:
+            key = (img["provider"], img["model"])
+            if key not in crowded:
+                limit = image_limit(*key)
+                crowded[key] = [limit, over_limit(d, listed, limit)] if limit else [None, []]
+            limit, over = crowded[key]
+            if over:
+                extra.append(f"{len(over)} shot{'s send' if len(over) > 1 else ' sends'} more than the {limit} pictures {img['label']} takes, so the last ones are left out: "
+                             f"{', '.join(over[:8])}{'…' if len(over) > 8 else ''}. Take unneeded sets or props off those shots.")
         rows, per_scene, models_used, unmet = [], {}, {}, []
         kf_usd = vid_usd = retries = 0.0
         for s in shots:
@@ -217,7 +302,7 @@ def advise(d: str, providers: list[str] | None = None) -> dict:
                       "per_scene": {str(k): v for k, v in sorted(per_scene.items(), key=lambda kv: str(kv[0]))}, "image_model": img and {"label": img["label"], "provider": img["provider"], "model": img["model"], "price_usd": img["price_usd"], "price_basis": img["price_basis"]},
                       "models_used": models_used, "unmet": unmet, "shots": rows, "reused": sum(1 for s in shots if s["has_take"]),
                       "keys_missing": sorted({r["model"]["provider"] for r in rows if r["model"] and not r["model"]["key"]}),
-                      "notes": ([f"{len(models_used)} different video models are used; a film made from many models can look uneven."] if len(models_used) > 3 else []) +
+                      "notes": extra + ([f"{len(models_used)} different video models are used; a film made from many models can look uneven."] if len(models_used) > 3 else []) +
                                ([f"{sum(1 for r in rows if r['model'] and r['model']['price_basis'] in ('assumed', 'seeded'))} shots use a price that is a starting figure or an assumption, not a charge or a published price."] if any(r["model"] and r["model"]["price_basis"] in ("assumed", "seeded") for r in rows) else [])}
     budget = float(((project.get("routing") or {}).get("budget_usd")) or 0) or None
     for p in plans.values():
@@ -257,13 +342,14 @@ def for_shot(d: str, shot_id: str) -> dict | None:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-advisor")
-    ap.add_argument("action", choices=["advise", "apply", "shot"])
+    ap.add_argument("action", choices=["advise", "apply", "shot", "recommend"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     try:
         x = json.loads(a.data)
-        res = {"advise": lambda: advise(a.project), "apply": lambda: apply(a.project, str(x.get("plan") or "")), "shot": lambda: for_shot(a.project, str(x.get("shot") or ""))}[a.action]()
+        res = {"advise": lambda: advise(a.project), "apply": lambda: apply(a.project, str(x.get("plan") or "")), "shot": lambda: for_shot(a.project, str(x.get("shot") or "")),
+               "recommend": lambda: recommend(a.project, str(x.get("shot") or ""), [str(p) for p in x.get("providers") or []])}[a.action]()
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:

@@ -499,7 +499,7 @@ export const api = {
   lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),
   stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "set_shot" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
-  advisor: (dir: string, action: "advise" | "apply" | "shot", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
+  advisor: (dir: string, action: "advise" | "apply" | "shot" | "recommend", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
   direction: <T = { project: { profile: string }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
   checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),

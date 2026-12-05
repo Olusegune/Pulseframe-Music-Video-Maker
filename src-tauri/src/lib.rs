@@ -2302,7 +2302,7 @@ async fn instruments(app: AppHandle, dir: String, action: String, data: Value) -
 /// Model plans (pulseframe_analysis.advisor): advise | apply | shot. `advise` is free and local; `apply` writes only the project's two model pins and advisor.json. Nothing is rendered or spent.
 #[tauri::command]
 async fn advisor(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 3] = ["advise", "apply", "shot"];
+    const ACTIONS: [&str; 4] = ["advise", "apply", "shot", "recommend"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

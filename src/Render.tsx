@@ -11,6 +11,7 @@ import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, PREMIUM_MODEL, errorText, type Lip
 import { ExtendCard } from "./Extend";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
+import { ModelAdvice } from "./ModelAdvice";
 import * as I from "./icons";
 import { needsAttention } from "./Review";
 import { MediaInput, mediaKind } from "./Media";
@@ -75,14 +76,16 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     if (!routed.current && p?.provider) { routed.current = true; setProvider(p.provider); setModel(p.model!); }   // incl. ComfyUI (Hybrid / Local First)
   }, [route]);
   const [premium, setPremium] = useState(() => { try { return localStorage.getItem(`pf-premium:${dir}`) === "1"; } catch { return false; } });   // Simple Mode: Seedance 2 on request
-  const choosePremium = (on: boolean) => { setPremium(on); try { localStorage.setItem(`pf-premium:${dir}`, on ? "1" : "0"); } catch { /* not kept */ } };
+  const choosePremium = (on: boolean) => { setAdvised(null); setPremium(on); try { localStorage.setItem(`pf-premium:${dir}`, on ? "1" : "0"); } catch { /* not kept */ } };
+  const [advised, setAdvised] = useState<{ provider: string; model: string } | null>(null);   // "Use it" on the recommendation
   useEffect(() => {
     if (director) return;
+    if (advised?.provider === provider) { setModel(advised.model); return; }
     const m = premium ? PREMIUM_MODEL[provider] : undefined;
     if (m) setModel(m);
     else if (route?.video.provider === provider && route.video.model) setModel(route.video.model);
     else setModel(AUTO_MODEL[provider] ?? "");
-  }, [director, premium, provider, route?.video.provider, route?.video.model]);
+  }, [director, premium, provider, route?.video.provider, route?.video.model, advised]);
   const [measured, setMeasured] = useState<{ confident: boolean; suggest: number; note: string } | "busy" | null>(null);
   const [nudge, setNudge] = useState(0);        // lip-sync: seconds the mouth is moved against the song when the film is exported
   useEffect(() => { let live = true; api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id }).then((r) => { if (live) setNudge(r.seconds); }).catch(() => {}); return () => { live = false; }; }, [dir, shot.id]);
@@ -216,7 +219,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
           <>
             <div className="seg" role="group" aria-label="Provider">
               {(["fal", "kie", "google", "comfyui"] as const).map((p) => (
-                <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_MODEL[p] ?? ""); setPins({}); }}>
+                <button key={p} className={provider === p ? "on" : ""} onClick={() => { setAdvised(null); setProvider(p); setModel(AUTO_MODEL[p] ?? ""); setPins({}); }}>
                   <i className={`key-dot ${p === "comfyui" || keys[p] ? "on" : ""}`} title={p === "comfyui" ? "Runs on your computer" : keys[p] ? "Key added" : "No key yet"} />
                   {PROVIDER_NAME[p]}
                 </button>
@@ -229,6 +232,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
               : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
           </>
         )}
+        <ModelAdvice dir={dir} shot={shot.id} keys={keys} provider={provider} model={chosen}
+                     onUse={(p, m) => { routed.current = true; setAdvised({ provider: p, model: m }); setProvider(p as typeof provider); setModel(m); setPins({}); }} />
         <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="video"
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
       </div>
