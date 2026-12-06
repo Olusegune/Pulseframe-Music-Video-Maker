@@ -1,7 +1,7 @@
 {
-  "version": "1.83.0",
-  "date": "5 Dec 2026",
+  "version": "1.83.1",
+  "date": "6 Dec 2026",
   "notes": [
-    "Edit my film: pick a style (Sleek, Kinetic, Cinematic, Minimal), read the cuts, transitions, footage and colour changes it would make, tick the ones you want and apply them as one undo step. Free, and the assistant can only suggest it."
+    "A safety review of pictures and files in Ask the director: an odd picture number from the AI brain no longer stops the chat, and a damaged or edited suggestion is refused when you press Apply."
   ]
 }

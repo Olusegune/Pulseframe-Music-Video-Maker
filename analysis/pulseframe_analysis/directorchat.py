@@ -239,7 +239,7 @@ def _run_call(d: str, call: dict, mode: str, tools: dict | None = None, pictures
     if name in agentapi.PICTURE_TOOLS:          # the model names a picture by its number; the name inside the project is put in here and is never taken from the model
         n = args.pop("picture", None)
         args.pop("file", None)
-        rel = (pictures or {}).get(int(n)) if isinstance(n, (int, str)) and str(n).strip().isdigit() else None
+        rel = (pictures or {}).get(int(n)) if isinstance(n, (int, str)) and re.fullmatch(r"[0-9]{1,3}", str(n).strip()) else None          # ASCII digits only: "²" is a digit to isdigit() but not to int()
         if not rel:
             return {"tool": name, "status": "refused", "detail": f"Give the number of an attached picture as picture: {sorted(pictures or {})}."}
         args["file"] = rel

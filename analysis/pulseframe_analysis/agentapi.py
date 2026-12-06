@@ -702,6 +702,9 @@ def apply_proposal(d: str, pid: str) -> dict:
             _write(_ppath(d), pend)
             raise ToolError("The shots changed after this was proposed, so it was not applied. Ask the agent to look again.")
         who = p["actor"] if ACTOR.fullmatch(str(p.get("actor", ""))) else "agent"
+        if p.get("tool") not in TOOLS or not isinstance(p.get("args"), dict):          # the file is part of the project, and a project can come from someone else
+            raise ToolError("That proposal is damaged, so it was not applied.")
+        _check(p["args"], TOOLS[p["tool"]]["inputSchema"])
         try:
             with _as(who):
                 res = TOOLS[p["tool"]]["fn"](d, {k: v for k, v in p["args"].items() if k != "reason"})

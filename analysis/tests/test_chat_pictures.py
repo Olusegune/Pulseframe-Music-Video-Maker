@@ -152,3 +152,25 @@ def test_a_failed_answer_keeps_no_picture_and_clearing_removes_old_ones(tmp_path
     DC.clear(d)
     AP.sweep(d)
     assert not _waiting_files(d)
+
+
+@pytest.mark.parametrize("n", ["²", "٣", "1" * 40, True, 1.5, [1], {"a": 1}], ids=["superscript", "arabic-digit", "huge", "bool", "float", "list", "dict"])
+def test_an_odd_picture_number_is_refused_not_a_crash(tmp_path, n):
+    d = _project_with_ada(tmp_path)
+    out, _ = _send(d, [("picture_for_asset", {"asset": "ada", "picture": n, "how": "main"})], [_picture(tmp_path)])
+    assert out["steps"][0]["status"] in ("refused", "proposed")          # told no, or taken as picture 1: never a crash
+
+
+def test_a_damaged_or_edited_suggestion_is_not_applied(tmp_path):
+    d = _project_with_ada(tmp_path)
+    out, _ = _send(d, [("picture_for_asset", {"asset": "ada", "picture": 1, "how": "main"})], [_picture(tmp_path)])
+    path = os.path.join(d, "agent", "proposals.json")
+    rows = json.load(open(path, encoding="utf-8"))
+    rows[-1]["args"]["how"] = "everything"
+    json.dump(rows, open(path, "w", encoding="utf-8"))
+    with pytest.raises(agentapi.ToolError):
+        agentapi.apply_proposal(d, out["proposals"][0])
+    rows[-1]["args"], rows[-1]["tool"] = {}, "no_such_tool"
+    json.dump(rows, open(path, "w", encoding="utf-8"))
+    with pytest.raises(agentapi.ToolError, match="damaged|no such proposal"):          # a stored suggestion naming a tool that is not there is dropped on reading or refused here
+        agentapi.apply_proposal(d, out["proposals"][0])

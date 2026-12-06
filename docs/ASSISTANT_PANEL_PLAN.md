@@ -81,3 +81,20 @@ Voice input, the assistant watching videos, and typing to the Claude app from in
 1. **Claude in the panel.** Today the model list has no direct Anthropic option. Recommended: first try a Claude model through OpenRouter, which needs no new code if it works with the chat, and add a direct option later if you want it.
 2. **Panel open by default?** Recommended: yes on wide windows, folded on narrow ones.
 3. **Save conversations?** Recommended: yes, per project, with Clear.
+
+## Security review of steps 3 and 4 (done)
+
+Offline only: the LLM-feature and file-handling questions walked against the code, `bandit` and `rafter secrets`; no remote `rafter run` (no credits).
+
+| Question | Answer, with where |
+|---|---|
+| Can words in a file or picture make the AI change something? | No change without Apply. A message with a file is forced to suggestion mode and offered no tool that acts alone (`directorchat.send`); picture tools and `edit_my_film` are always suggestions (`agentapi.ALWAYS_PROPOSE`). Tests: `test_chat_files`, `test_chat_pictures` |
+| Can the model name a path? | No. Pictures are numbers; the engine puts in the staged name, which must match `agent/pictures/<32 hex>.png/jpg` (`agentpictures.staged`). A suggestion edited to name another file is refused at Apply |
+| Is the file what it claims? | Pictures: content check, 20 MB, 60M pixels, three formats, saved again from pixels. Text: size, UTF-8/16 only, no NUL, control characters removed. A link cannot stand in for another kind of file (real path checked) |
+| Does anything reach a model it should not? | Only the message, the chosen files' text, a 1024 px copy of each picture and tool results. No paths, no keys; the chat process is given only the chosen brain's key |
+| Does a stored suggestion hold up? | **Fixed in this review:** Apply now checks again that the tool exists and the settings fit its schema, so a damaged or edited `proposals.json` (a project can come from someone else) is refused |
+| Do odd tool arguments crash the chat? | **Fixed in this review:** a picture number such as a superscript 2 raised an uncaught error and ended the turn; only ASCII digits are accepted now |
+| Money | No picture or file tool spends. Renders keep the spend token and the priced card |
+| Left on disk | Staged pictures are removed after the message unless a suggestion waits on them, and swept when the conversation is cleared. Left out of packages and shows |
+
+**Risks that remain:** a model can misread a picture or note and suggest the wrong thing (you approve); what goes to a cloud model is under that company's terms; no remote scan has been run.

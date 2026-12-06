@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.83.1 (2026-12-06)
+
+- Security review of the assistant's files and pictures (offline). Fixed: an odd picture number from the AI brain (such as a superscript 2) stopped the whole chat turn with an engine error; it is now refused plainly. A stored suggestion is checked again when you press Apply (the tool must exist and its settings must fit), so a damaged or edited suggestions file is refused instead of run. Tests added for both.
+
 ## 1.83.0 (2026-12-05)
 
 - Edit my film: a reviewed editing pass over the whole film in a style you choose (Sleek, Kinetic, Cinematic, Minimal). It moves cuts onto the beat, picks transitions from the song's sections, shows more of the takes and matches colour, then waits for your tick and Apply as one undo step. Free, made by rules on this computer, and the assistant can only suggest it.
