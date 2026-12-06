@@ -12,14 +12,14 @@ type Row = ChatTurn & { steps?: ChatStep[] };
 export const recipientLine = (w: ChatWho | null): string =>
   !w ? "Goes to the AI brain chosen in Settings." : w.local ? `Stays on this computer (${w.name}).` : `Goes to ${w.name}, with the project details it needs (a few cents).`;
 
-type Props = { dir: string; open: boolean; overlay?: boolean; focusAsk?: number; onOpen: () => void; onFold: () => void; onChanged?: () => void };
+type Props = { next?: React.ReactNode; dir: string; open: boolean; overlay?: boolean; focusAsk?: number; onOpen: () => void; onFold: () => void; onChanged?: () => void };
 
 /**
  * The assistant, docked beside the film: type, read what it did, and answer its suggestions in the same place. A change is only a suggestion unless "make changes straight away" is on;
  * a render is ALWAYS a suggestion with its price. Suggestions from a connected program (which is talked to in its own window) appear here too. Folded, it stays mounted, so a reply
  * on the way is not lost.
  */
-export function AssistantPanel({ dir, open, overlay, focusAsk, onOpen, onFold, onChanged }: Props) {
+export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onFold, onChanged }: Props) {
   const [rows, setRows] = useState<Row[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,6 +82,7 @@ export function AssistantPanel({ dir, open, overlay, focusAsk, onOpen, onFold, o
         {clearing && <span className="assist-sure">Clear it? <button className="btn small" onClick={clear}>Clear</button><button className="btn ghost small" onClick={() => setClearing(false)}>Keep</button></span>}
         <button className="icon-btn" onClick={onFold} aria-label="Fold the assistant away" aria-expanded={true}><I.Close /></button>
       </div>
+      {next}
       <div className="chat-log" role="log" aria-live="polite" aria-label="Conversation" tabIndex={0}>
         {loaded && !rows.length && <div className="chat-start"><p className="dim">Say what you want in your own words. It looks at your project, then suggests changes you can apply. Try:</p>
           <div className="chat-chips">{STARTERS.map((s) => <button key={s} className="chat-chip" disabled={busy} onClick={() => send(s)}>{s}</button>)}</div></div>}

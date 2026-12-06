@@ -1490,7 +1490,7 @@ Five shots (S03-02, S04-03, S05-04, S07-06 and S08-01) still scored 4 to 5; they
 
 ## 39. Ask the director: a chat that runs the film's tools
 
-**Ask the director** is the panel at the right of the studio. On a wide window it is open; on a narrower one, click the tab at the right edge (or **More -> Ask the director**, or Ctrl+Shift+P). Press Enter to send (Shift+Enter for a new line). Suggestions appear in the conversation with their **Apply** and **Not now** buttons, including those from a connected program. The line under the box says where your message goes. The conversation is saved with the project until you press **Clear conversation**, and is left out of project packages. 
+**Ask the director** is the panel at the right of the studio. On a wide window it is open; on a narrower one, click the tab at the right edge (or **More -> Ask the director**, or Ctrl+Shift+P). Press Enter to send (Shift+Enter for a new line). Suggestions appear in the conversation with their **Apply** and **Not now** buttons, including those from a connected program. The line under the box says where your message goes. The conversation is saved with the project until you press **Clear conversation**, and is left out of project packages. **What's next** shows one thing at a time (a one-shot test, a look check finding or the next free step) with its button and a close button; it sits at the top of the panel while the panel is open, and above the player otherwise. 
 
 Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the second chorus more energetic*, *What should I fix before I export?* The assistant looks at your open project, then acts through the same typed tools an outside AI agent gets, under the same rules.
 

@@ -27,5 +27,11 @@
 .chat-mode { font-size: 12px; }
 .chat-note { margin: 0; font-size: 12px; }
 .studio.focus .assist { display: none; }
+/* What's next, at the top of the panel */
+.assist .whats-next .g-test { margin: 0; }
+.assist .whats-next::before { content: "What's next"; display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--mist); }
+.assist .whats-next .g-test > svg { display: none; }
+.assist .whats-next .g-test > span { flex-basis: 100%; min-width: 0; order: -1; }
+.assist .whats-next .g-close { margin-left: auto; }
 /* the panel takes a column, which the window-width rules of the top bar do not know about: the command button gives way (Ctrl+Shift+P still opens it) */
 @media (max-width: 2100px) { .studio.assisted .topbar .cmd-btn { display: none; } }

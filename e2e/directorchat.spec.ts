@@ -47,6 +47,16 @@ test.describe("Ask the director, docked", () => {
     await expect(box).toBeFocused();
   });
 
+  test("what's next is in one place: above the player, or at the top of the panel when it is open", async ({ page }) => {
+    await openStudio(page);
+    const next = page.getByRole("region", { name: "What's next" });
+    await expect(next).toHaveCount(1);
+    await expect(page.locator("main .whats-next")).toHaveCount(1);
+    await page.getByRole("complementary", { name: "Assistant" }).getByRole("button", { name: /Ask the director/ }).click();
+    await expect(page.locator(".assist .whats-next")).toHaveCount(1);
+    await expect(next).toHaveCount(1);
+  });
+
   test("it has no serious accessibility problems", async ({ page }) => {
     const panel = await open(page);
     await panel.getByRole("button", { name: "Direct it like Ryan Coogler" }).click();

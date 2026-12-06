@@ -10,7 +10,7 @@ vi.mock("@tauri-apps/api/core", async () => (await import("./backend")).fakeCore
 import { VoicesSheet } from "../../Voices";
 import { IntegritySheet } from "../../Integrity";
 import { DirectionSheet } from "../../Direction";
-import { GoldenStrip } from "../../GoldenStrip";
+import { WhatsNext } from "../../WhatsNext";
 
 beforeEach(() => { fake.reset(); localStorage.clear(); });
 afterEach(cleanup);
@@ -58,17 +58,19 @@ it("shows one scene at a time and saves a chosen approach", async () => {
   expect(fake.called("direction")[1].args).toMatchObject({ action: "set", data: { scene: 2, mode: "full" } });
 });
 
-it("closes a note for this project and brings it back when what it says changes", async () => {
-  const input = { hasSong: true, shots: [{ id: "a" }], keyframes: {}, videoReady: new Set<string>(), pending: 0, people: { total: 0, withPicture: 0 }, exported: false };
-  const strip = (title: string, key = "/p") => <GoldenStrip input={input} spent={null} budget={null} onGo={() => {}} projectKey={key} look={{ title, more: 1 }} tip={{ text: "Say who sings.", label: "Open Voices" }} />;
-  const view = render(strip("Heavy grain"));
+it("shows one next thing at a time, closes it for this project, and brings it back when what it says changes", async () => {
+  const next = (title: string, key = "/p") => <WhatsNext projectKey={key} look={{ title, more: 1 }} tip={{ text: "Say who sings.", label: "Open Voices" }} />;
+  const view = render(next("Heavy grain"));
+  expect(screen.getAllByRole("note")).toHaveLength(1);
+  expect(screen.getByText("1 more after this")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Close the look check note" }));
+  expect(screen.getByText(/Say who sings/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Close the next step note" }));
   view.unmount();
-  const again = render(strip("Heavy grain"));
+  const again = render(next("Heavy grain"));
   expect(screen.queryAllByRole("note")).toHaveLength(0);
-  again.rerender(strip("Yellow cast"));
+  again.rerender(next("Yellow cast"));
   expect(screen.getByText("Yellow cast")).toBeInTheDocument();
-  again.rerender(strip("Heavy grain", "/other"));
-  expect(screen.getAllByRole("note")).toHaveLength(2);
+  again.rerender(next("Heavy grain", "/other"));
+  expect(screen.getByText("Heavy grain")).toBeInTheDocument();
 });

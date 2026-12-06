@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.80.0 (2026-12-05)
+
+- The notes above the player are now one What's next area that shows one thing at a time. While Ask the director is open it sits at the top of the panel.
+
 ## 1.79.1 (2026-12-05)
 
 - The assistant no longer writes a suggestion's internal code, and asked for a render without a model it uses the one the shot's take was made with instead of asking.

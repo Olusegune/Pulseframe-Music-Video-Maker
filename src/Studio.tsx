@@ -49,6 +49,7 @@ import { PerformanceDirectorSheet } from "./PerformanceDirector";
 import { PresetLibrarySheet } from "./PresetLibrary";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip, goldenSteps } from "./GoldenStrip";
+import { WhatsNext } from "./WhatsNext";
 import { primaryAction } from "./primaryAction";
 import { phaseOf, railLayout, type ToolId } from "./railTools";
 import { useDismiss } from "./useDismiss";
@@ -590,6 +591,22 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     catch (e) { setError(errorText(e)); }
   };
 
+  const goStep = (step: string) => {
+    const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
+    if (step.startsWith("test:")) open(step.slice(5), "video");
+    else if (step === "refs") setLibraryOpen(true);
+    else if (step === "export") setExporting(true);
+    else if (step === "keyframes") { setSelectAll(true); setSelecting(true); }
+    else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
+  };
+  const upNext = goldenSteps(goldenIn).next;
+  // one place for what to do next: at the top of the assistant while it is open, otherwise above the player
+  const whatsNext = plan && <WhatsNext projectKey={project.dir}
+    test={upNext?.id === "video" && upNext.done === 0 ? testPick : null} onOpenTest={(id) => goStep(`test:${id}`)} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined}
+    look={lookFound} onLook={() => { setSelectAll(true); setSelecting(true); }}
+    tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
+    onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }} />;
+
   return (
     <div className={`studio ${focus ? "focus" : ""} ${assistOpen && !assistOver ? "assisted" : ""}`}>
       {focus && <button className="btn ghost focus-exit" onClick={() => setFocusMode(false)}>Exit full screen (Esc)</button>}
@@ -674,18 +691,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip projectKey={project.dir} onTour={() => setTourOpen(true)} tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
-          onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }}
-          look={lookFound} onLook={() => { setSelectAll(true); setSelecting(true); }} test={testPick} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
-          input={goldenIn}
-          onGo={(step) => {
-            const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
-            if (step.startsWith("test:")) open(step.slice(5), "video");
-            else if (step === "refs") setLibraryOpen(true);
-            else if (step === "export") setExporting(true);
-            else if (step === "keyframes") { setSelectAll(true); setSelecting(true); }
-            else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
-          }} />}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null} input={goldenIn} onGo={goStep} />}
+        {!assistOpen && whatsNext}
 
         {!plan && onProduce && <div className="pr-callout">
           <span className="pr-callout-ic"><I.Sparkle size={20} /></span>
@@ -869,7 +876,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {testShot && !testing && !confirmAll && <TestShotWatch dir={project.dir} shot={testShot} job={latest.get(testShot)} remaining={toRender.filter((s) => s.id !== testShot).length}
         onApplyAll={() => setConfirmAll(true)} onChangeLook={() => setLookOpen(true)} onDismiss={() => setTestShot(null)} />}
       {filmOpen && <MakeMyFilmSheet dir={project.dir} onClose={() => setFilmOpen(false)} />}
-      <AssistantPanel key={`assist:${project.dir}`} dir={project.dir} open={assistOpen} overlay={assistOver} focusAsk={askNow} onOpen={askDirector} onFold={() => showAssist(false)} onChanged={() => { reloadBoard(); onReload(); }} />
+      <AssistantPanel key={`assist:${project.dir}`} next={whatsNext} dir={project.dir} open={assistOpen} overlay={assistOver} focusAsk={askNow} onOpen={askDirector} onFold={() => showAssist(false)} onChanged={() => { reloadBoard(); onReload(); }} />
       {dstyleOpen && <DirectorStyleSheet dir={project.dir} onClose={() => setDstyleOpen(false)} onChanged={onReload} />}
       {motionOpen && <MotionSheet dir={project.dir} onClose={() => setMotionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {cutsOpen && <EditCutsSheet dir={project.dir} initialShot={sel?.kind === "shot" ? sel.id : null} onClose={() => setCutsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
