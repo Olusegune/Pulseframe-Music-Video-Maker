@@ -193,6 +193,8 @@ describe("merging a duplicate asset", () => {
     await userEvent.click(await screen.findByRole("tab", { name: "Proportions" }));
     expect(screen.getByRole("button", { name: "Save proportions" })).toBeDisabled();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Starting point" }), "elongated");
+    expect(screen.getByRole("img", { name: "Illustration: Starting points." })).toBeInTheDocument();          // the supplied picture leads, and follows what was touched
+    await userEvent.click(screen.getByRole("tab", { name: "Diagram" }));
     expect(screen.getByRole("img", { name: "Diagram of the target proportions" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save proportions" }));
     await waitFor(() => expect(calls("set_proportions")[0]?.args?.data).toMatchObject({ id: "c1", profile: { preset: "elongated" }, words: expect.stringContaining("long legs") }));

@@ -42,8 +42,8 @@ test.describe("Ask the director, docked", () => {
     expect(await page.locator(".topbar").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);      // the top bar still fits beside it
     await page.getByRole("button", { name: "Fold the assistant away" }).click();
     const rail = page.locator(".rail");
-    await rail.getByRole("button", { name: /^More/ }).click();
-    await rail.locator(".rail-more-body").getByRole("button", { name: "Ask the director" }).click();
+    await rail.locator('.rail-fold:has-text("Plan")').click();
+    await rail.locator("#rail-group-plan").getByRole("button", { name: "Ask the director" }).click();
     await expect(box).toBeFocused();
   });
 

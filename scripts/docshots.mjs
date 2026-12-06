@@ -48,7 +48,7 @@ export const SHOTS = {
   home: { steps: `${openStudio} ${stubProjects("[]")} ${rail("Home")} ${wait(1500)}`, alt: "The Home screen on a first visit: drop a song, or choose Create from song or New project" },
   "home-returning": { steps: `${openStudio} ${stubProjects(SAMPLE_LIST)} ${rail("Home")} ${wait(1500)}`, alt: "The Home screen with projects: carry on with the last one, start something new, or open an earlier one" },
   actions: { steps: `${openStudio} ${actionsMenu}`, clip: ".topbar, .menu.tb-actions", alt: "The Studio's Actions menu" },
-  "rail-more": { steps: `${openStudio} document.querySelector(".rail-fold").click(); ${wait(600)}`, alt: "The left rail: the tools for the current step, and the rest under More" },
+  "rail-more": { steps: `${openStudio} document.querySelectorAll(".rail-fold")[3].click(); ${wait(600)}`, alt: "The left rail: Plan, Cast, Shots and Finish, with the group the film is at unfolded" },
   project: { steps: `${openStudio} { document.querySelector('[aria-label="Hide the timeline"]').click(); } ${wait(900)}`, clip: ".inspector", alt: "The Project panel: a summary, the materials checklist, the look, and folded sections" },
   "inspector-shot": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Shot")}`, clip: ".inspector", alt: "A shot's four tabs: Shot, Keyframe, Compose and Video" },
   studio: { steps: `${openStudio} ${pickShot("01-04")}`, alt: "The Studio: player, shots on the song's timeline, and the inspector" },

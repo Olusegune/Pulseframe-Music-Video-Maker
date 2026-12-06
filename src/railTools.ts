@@ -35,3 +35,27 @@ export function railLayout(i: { hasPlan: boolean; phase: Phase; promote?: ToolId
   const shown = available.filter((t) => wanted.includes(t) || (i.hasPlan && t === i.promote));
   return { caption: PHASE_CAPTION[i.hasPlan ? i.phase : "plan"], shown: wanted.filter((t) => shown.includes(t)).concat(shown.filter((t) => !wanted.includes(t))), more: available.filter((t) => !shown.includes(t)) };
 }
+
+/** The four groups the rail is made of. Every tool is in exactly one of them, so a tool is always found in the same place whatever step the film is at. */
+export type GroupId = "plan" | "cast" | "shots" | "finish";
+export const GROUPS: { id: GroupId; label: string; hint: string; tools: ToolId[] }[] = [
+  { id: "plan", label: "Plan", hint: "The look, the story and the plan for the film", tools: ["directions", "art", "dstyle", "scenes", "models", "film", "chat", "ai"] },
+  { id: "cast", label: "Cast", hint: "Who is in it: acting, voices, dance and instruments", tools: ["acting", "performance", "voices", "spoken", "dance", "instruments"] },
+  { id: "shots", label: "Shots", hint: "How each shot looks and holds together", tools: ["continuity", "lighting", "presets", "integrity", "supervisor"] },
+  { id: "finish", label: "Finish", hint: "Cuts, titles, colour and tidying up before export", tools: ["cuts", "motion", "layers", "grade", "colour", "cleanup"] },
+];
+
+export function groupOf(tool: ToolId): GroupId {
+  return (GROUPS.find((g) => g.tools.includes(tool)) ?? GROUPS[0]).id;
+}
+
+/** The rail as four groups. Before there is a shot plan only the tools that work without one are offered. `current` marks the group the film's next step belongs to (and the one a guide tip points at):
+ *  it starts unfolded and carries a dot; the others start folded. A group the filmmaker folded or unfolded stays as they left it (the Studio keeps that). */
+/** The one group each step of the work starts with unfolded: the plan with Plan, pictures and video with Shots, the end with Finish. Cast opens when the guide points at voices or dance. */
+export const GROUP_FOR: Record<Phase, GroupId> = { plan: "plan", keyframes: "shots", video: "shots", export: "finish" };
+
+export function railGroups(i: { hasPlan: boolean; phase: Phase; promote?: ToolId | null }): { id: GroupId; label: string; hint: string; tools: ToolId[]; current: boolean }[] {
+  const now = new Set<GroupId>([i.hasPlan ? GROUP_FOR[i.phase] : "plan"]);
+  if (i.hasPlan && i.promote) now.add(groupOf(i.promote));
+  return GROUPS.map((g) => ({ ...g, tools: g.tools.filter((t) => i.hasPlan || WITHOUT_PLAN.includes(t)), current: now.has(g.id) })).filter((g) => g.tools.length > 0);
+}

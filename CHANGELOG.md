@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.84.0 (2026-12-06)
+
+- The Studio's left rail is four groups: Plan, Cast, Shots and Finish. Every tool is in one group, always the same one; the group the film is at is unfolded and has a small gold dot, and a group you fold or unfold stays as you leave it. This replaces the changing list of tools plus the More fold. The guide, its rail picture and the tests are updated.
+- The Proportions tab now has the supplied proportion art: an Illustration that follows the control you move (with an Illustration or Diagram choice, the diagram drawn from the numbers one tab away) and small pictures beside the controls. It is decoration only: it says it is not drawn from your numbers, is not saved with a project and is never sent to a model.
+
 ## 1.83.1 (2026-12-06)
 
 - Security review of the assistant's files and pictures (offline). Fixed: an odd picture number from the AI brain (such as a superscript 2) stopped the whole chat turn with an engine error; it is now refused plainly. A stored suggestion is checked again when you press Apply (the tool must exist and its settings must fit), so a damaged or edited suggestions file is refused instead of run. Tests added for both.

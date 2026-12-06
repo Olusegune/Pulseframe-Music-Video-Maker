@@ -87,32 +87,35 @@ test.describe("the Studio's top bar", () => {
 });
 
 test.describe("the left rail", () => {
-  test("shows the tools for the step, named, and keeps the rest under More", async ({ page }) => {
+  test("is four groups, Plan, Cast, Shots and Finish, with the group the film is at unfolded and marked", async ({ page }) => {
     await openStudio(page);
     const rail = page.locator(".rail");
-    await expect(rail.locator(".rail-cap")).toHaveText("Keyframes");
-    for (const t of ["Art style", "Scenes", "Acting", "Continuity", "Lighting"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();
-    await expect(rail.getByRole("button", { name: "Supervisor" })).toHaveCount(0);           // a later step's tool is not on the rail yet
+    for (const g of ["Plan", "Cast", "Shots", "Finish"]) await expect(rail.locator(`.rail-fold:has-text("${g}")`)).toBeVisible();
+    await expect(rail.locator(".rail-now")).not.toHaveCount(0);                            // where the film is now
+    for (const t of ["Continuity", "Lighting", "Supervisor"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();           // the Shots group, where the film is
+    await expect(rail.getByRole("button", { name: "Colour Studio" })).toHaveCount(0);        // a group that is not the film's next step starts folded
+    await expect(rail.getByRole("button", { name: "Acting" })).toHaveCount(0);
     for (const t of ["Home", "Project", "Assets", "Studio", "Check", "Review", "Export", "Settings"]) await expect(rail.getByRole("button", { name: new RegExp(`^${t}`) })).toBeVisible();
     // nothing on it is greyed out
     await expect(rail.locator("button:disabled")).toHaveCount(0);
   });
 
-  test("More unfolds inside the rail, nothing floats over the shot, Export stays put, and a tool in it works", async ({ page }) => {
+  test("a group unfolds inside the rail, nothing floats over the shot, Export stays put, it stays as left, and a tool in it works", async ({ page }) => {
     await openStudio(page);
     const rail = page.locator(".rail");
     const exportBtn = rail.getByRole("button", { name: /^Export/ });
     const where = await exportBtn.boundingBox();
-    await rail.getByRole("button", { name: /^More/ }).click();
-    const list = rail.locator(".rail-more-body");
+    await rail.locator('.rail-fold:has-text("Finish")').click();
+    const list = rail.locator("#rail-group-finish");
     await expect(list).toBeVisible();
     expect(await exportBtn.boundingBox()).toEqual(where);
-    await expect(list.getByRole("button", { name: "Supervisor" })).toBeVisible();
-    await rail.getByRole("button", { name: "Fewer" }).click();
+    await expect(list.getByRole("button", { name: "Colour Studio" })).toBeVisible();
+    await rail.locator('.rail-fold:has-text("Finish")').click();
     await expect(list).toHaveCount(0);
-    await rail.getByRole("button", { name: /^More/ }).click();
-    await list.getByRole("button", { name: "Supervisor" }).click();
-    await expect(page.getByRole("dialog", { name: "Production Supervisor" })).toBeVisible();
+    await rail.locator('.rail-fold:has-text("Finish")').click();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pf-rail-groups") || "{}").finish)).toBe(true);          // the choice is remembered
+    await list.getByRole("button", { name: "Colour Studio" }).click();
+    await expect(page.getByRole("dialog", { name: "Colour Studio" })).toBeVisible();
   });
 });
 

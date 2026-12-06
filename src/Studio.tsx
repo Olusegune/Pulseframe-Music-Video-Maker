@@ -51,7 +51,7 @@ import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip, goldenSteps } from "./GoldenStrip";
 import { WhatsNext } from "./WhatsNext";
 import { primaryAction } from "./primaryAction";
-import { phaseOf, railLayout, type ToolId } from "./railTools";
+import { phaseOf, railGroups, type ToolId } from "./railTools";
 import { useDismiss } from "./useDismiss";
 import { pickTestShot } from "./testShot";
 import { Tour, tourSeen } from "./Tour";
@@ -539,8 +539,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     people: (() => { const ppl = (board?.library.items ?? []).filter((i) => i.kind === "character" && !i.sheet); return { total: ppl.length, withPicture: ppl.filter((i) => i.files.length > 0).length }; })(),
   };
   const nextStep = goldenSteps(goldenIn).next?.id ?? null;
-  // the left rail shows the tools of the step the film is at; the others are under More (the command palette reaches every one)
-  const rail = railLayout({ hasPlan: !!plan, phase: phaseOf(nextStep), promote: guideTip?.open === "voices" ? "voices" : guideTip?.open === "dance" ? "dance" : null });
+  // the left rail shows the tools of the step the film is at; the other tools are in the other groups (the command palette reaches every one)
+  const groups = railGroups({ hasPlan: !!plan, phase: phaseOf(nextStep), promote: guideTip?.open === "voices" ? "voices" : guideTip?.open === "dance" ? "dance" : null });
   const railTool: Record<ToolId, { icon: React.ReactNode; label: string; onClick: () => void; active?: boolean }> = {
     directions: { icon: <I.Mountain />, label: "Directions", onClick: () => setDlOpen(true) },
     art: { icon: <I.ImageIcon />, label: "Art style", onClick: () => setStyleOpen(true) },
@@ -617,9 +617,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Assets />} label="Assets" onClick={() => setAssetsOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
         <div className="rail-mid">
-          {rail.shown.length > 0 && <div className="rail-cap" role="presentation" title="The tools for the step you are on">{rail.caption}</div>}
-          {rail.shown.map((id) => <RailBtn key={id} {...railTool[id]} />)}
-          {rail.more.length > 0 && <RailMore title="The tools for the other steps" count={rail.more.length}>{rail.more.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailMore>}
+          {groups.map((g) => <RailGroup key={g.id} id={g.id} label={g.label} hint={g.hint} current={g.current} count={g.tools.length}>{g.tools.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailGroup>)}
         </div>
         {plan && <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} />}
         {plan && <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />}
@@ -1000,17 +998,19 @@ const aspectNum = (r?: string) => {
 };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "More" in the rail (ported by hand from FilmCrafter-2's rail): the tools for the other steps unfold in the rail itself, under a thin line, instead of floating over the shot.
- *  The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are; the choice is remembered. */
-const RAIL_MORE_KEY = "pf-rail-more";
-function RailMore({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(RAIL_MORE_KEY) === "1"; } catch { return false; } });
-  const toggle = () => setOpen((v) => { try { localStorage.setItem(RAIL_MORE_KEY, v ? "0" : "1"); } catch { /* remembering it is a convenience only */ } return !v; });
+/** One of the rail's four groups (Plan, Cast, Shots, Finish): its tools unfold in the rail itself instead of floating over the shot. The group the film's next step belongs to starts unfolded and carries a dot;
+ *  a group the filmmaker folds or unfolds stays that way. The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are. */
+const RAIL_GROUPS_KEY = "pf-rail-groups";
+function RailGroup({ id, label, hint, current, count, children }: { id: string; label: string; hint: string; current: boolean; count: number; children: React.ReactNode }) {
+  const saved = (): Record<string, boolean> => { try { const v = JSON.parse(localStorage.getItem(RAIL_GROUPS_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
+  const [choice, setChoice] = useState<boolean | undefined>(() => saved()[id]);
+  const open = choice ?? current;
+  const toggle = () => { const next = !open; setChoice(next); try { localStorage.setItem(RAIL_GROUPS_KEY, JSON.stringify({ ...saved(), [id]: next })); } catch { /* remembering it is a convenience only */ } };
   return (
-    <div className={`rail-group ${open ? "open" : ""}`}>
-      <button className="rail-fold" aria-expanded={open} aria-controls="rail-more-body" onClick={toggle} title={open ? "Fold the other tools away" : title}>
-        <span>{open ? "Fewer" : `More · ${count}`}</span><I.Chevron size={10} /></button>
-      {open && <div className="rail-more-body" id="rail-more-body" role="group" aria-label="More tools">{children}</div>}
+    <div className={`rail-group ${open ? "open" : ""}`} data-group={id}>
+      <button className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={toggle} title={`${hint}${current ? " (where the film is now)" : ""}`}>
+        <span>{label}</span>{current && <i className="rail-now" aria-label="where the film is now" />}<I.Chevron size={10} />{!open && <em className="rail-count" aria-hidden="true">{count}</em>}</button>
+      {open && <div className="rail-group-body" id={`rail-group-${id}`} role="group" aria-label={`${label} tools`}>{children}</div>}
     </div>);
 }
 
