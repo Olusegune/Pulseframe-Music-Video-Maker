@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.85.0 (2026-12-06)
+
+- The Proportions tab has a Character types section: eight cards (Cartoon villain, Brute, Imp, Gentle giant, Runway model, Sidekick, Gaunt noir, Elder) with the supplied sculptural pictures, each turning on the shape traits it stands for and off again, as a draft until you press Save. The six whole-body shape traits show their pictures too. The pictures are decoration only: not saved with a project and never sent to a model; each is matched to the engine's own preset by an explicit table.
+
 ## 1.84.0 (2026-12-06)
 
 - The Studio's left rail is four groups: Plan, Cast, Shots and Finish. Every tool is in one group, always the same one; the group the film is at is unfolded and has a small gold dot, and a group you fold or unfold stays as you leave it. This replaces the changing list of tools plus the More fold. The guide, its rail picture and the tests are updated.

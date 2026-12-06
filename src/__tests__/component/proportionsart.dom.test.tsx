@@ -32,3 +32,31 @@ describe("the Proportions tab's illustration", () => {
 });
 
 afterEach(cleanup);
+
+describe("the character types", () => {
+  it("are eight cards with the supplied pictures, decoration only, that turn their traits on and off as a draft", async () => {
+    const { container } = render(<ProportionsTab item={item} onSave={vi.fn(async () => true)} />);
+    const group = screen.getByRole("group", { name: "Character types" });
+    const cards = [...group.querySelectorAll("button")];
+    expect(cards).toHaveLength(8);
+    for (const c of cards) { expect(c.querySelector("img")?.getAttribute("alt")).toBe(""); expect(c).toHaveAttribute("aria-pressed", "false"); }
+    const brute = screen.getByRole("button", { name: "Brute" });
+    expect(brute.querySelector("img")).toHaveAttribute("src", "/art/sculpt/pf-proportion-brute.png");
+    expect(screen.getByRole("button", { name: "Save proportions" })).toBeDisabled();
+    await userEvent.click(brute);
+    expect(brute).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Save proportions" })).toBeEnabled();                    // a draft: nothing is saved until Save
+    expect(container.querySelector(".shp-words")?.textContent).not.toMatch(/^None/);
+    await userEvent.click(brute);
+    expect(brute).toHaveAttribute("aria-pressed", "false");
+    expect(container.querySelector(".shp-words")?.textContent).toMatch(/^None/);                         // taking it off again leaves the shape as it was
+  });
+
+  it("show a picture beside the whole-body shape traits that have one", async () => {
+    const { container } = render(<ProportionsTab item={item} onSave={vi.fn(async () => true)} />);
+    await userEvent.click(screen.getByText("Shape traits"));
+    const imgs = [...container.querySelectorAll("img.shp-icon-big")];
+    expect(imgs).toHaveLength(6);
+    for (const i of imgs) expect(i.getAttribute("src")).toMatch(/^\/art\/sculpt\/pf-proportion-/);
+  });
+});

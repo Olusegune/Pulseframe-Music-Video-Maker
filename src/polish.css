@@ -1136,3 +1136,12 @@ body:has(.overlay) .tour { visibility: hidden; }
 .shp-views button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .shp-art { width: 100%; max-width: 280px; height: auto; border-radius: 8px; background: var(--carbon); }
 .shp-figure { flex: 0 1 280px; }
+/* Sculptural preset art (public/art/sculpt): decoration on the character-type cards and the whole-body rows; a live gold outline marks what is on, never the picture itself */
+.shp-types-note { margin: 0 0 var(--sp-2); }
+.shp-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--sp-2); }
+.shp-type { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--carbon); color: var(--frost); font-size: 12px; text-align: center; cursor: pointer; }
+.shp-type img, .shp-type-blank { width: 96px; height: 96px; object-fit: contain; }
+.shp-type:hover { background: var(--graphite); }
+.shp-type.on { outline: 2px solid var(--gold); outline-offset: -2px; }
+.shp-type:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.shp-icon-big { width: 40px; height: 40px; }

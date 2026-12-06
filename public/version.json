@@ -1,8 +1,7 @@
 {
-  "version": "1.84.0",
+  "version": "1.85.0",
   "date": "6 Dec 2026",
   "notes": [
-    "The Studio's left rail is four groups: Plan, Cast, Shots and Finish, with the group the film is at unfolded.",
-    "The Proportions tab has your supplied illustrations, which follow the control you move, and small pictures beside the controls."
+    "Proportions has Character types: eight cards with your sculptural pictures (Cartoon villain, Brute, Imp, Gentle giant, Runway model, Sidekick, Gaunt noir, Elder) that turn their shape traits on and off as a draft until you press Save. The whole-body shape traits show their pictures too."
   ]
 }

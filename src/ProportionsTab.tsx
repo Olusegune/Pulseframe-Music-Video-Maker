@@ -4,6 +4,7 @@ import { Fold } from "./Fold";
 import * as P from "./proportions/proportions";
 import * as S from "./proportions/shapePresets";
 import { artFor, artUrl, iconFor, type ArtFocus } from "./proportions/art";
+import { RECIPE_ART, TRAIT_ART, sculptUrl } from "./proportions/sculptArt";
 
 /** A character's target shape. The words below the diagram are exactly what pictures and shots of them are asked for. Saving is free and changes no picture already made. */
 export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profile: P.ProportionProfile | null, words: string) => Promise<boolean> }) {
@@ -14,6 +15,8 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
   const [focus, setFocus] = useState<ArtFocus>(null);                  // the control last touched: the illustration follows it
   const change = (next: P.ProportionProfile) => { setP(next); setDirty(true); };
   const words = P.describe(p);
+  const typeOn = (r: S.Recipe) => r.traits.every(([id, level]) => S.hasTrait(p, id)?.level === level);
+  const toggleType = (r: S.Recipe) => change(typeOn(r) ? r.traits.reduce((acc, [id]) => S.removeTrait(acc, id), p) : S.applyRecipe(p, r.id));          // a draft until Save: taking it off again puts the traits back as they were
   const drawing = P.schematic(p);
   const control = (c: P.ControlSpec) => <label key={c.id} className="shp-row" title={c.measure}>
     <span className="shp-name">{iconFor(c.id) && <img className="shp-icon" src={artUrl(iconFor(c.id)!, 128)} alt="" width={28} height={28} />}{c.label}</span>
@@ -33,9 +36,17 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
           <span className="num dim">{p.stylization}</span></label>
         {P.controlSpecs.filter((c) => c.main).map(control)}
         <Fold id="pp-more" title="More controls">{P.controlSpecs.filter((c) => !c.main).map(control)}</Fold>
+        <Fold id="pp-types" title="Character types" defaultOpen hint={`${S.recipes.filter(typeOn).length} on`}>
+          <p className="dim shp-types-note">Each one sets several shape traits at once; they stay separate settings you can change below. Nothing is made or paid for by choosing one.</p>
+          <div className="shp-types" role="group" aria-label="Character types">
+            {S.recipes.map((r) => <button key={r.id} type="button" className={`shp-type ${typeOn(r) ? "on" : ""}`} aria-pressed={typeOn(r)} title={r.hint} onClick={() => toggleType(r)}>
+              {RECIPE_ART[r.id] ? <img src={sculptUrl(RECIPE_ART[r.id])} alt="" width={96} height={96} loading="lazy" /> : <span className="shp-type-blank" aria-hidden="true" />}
+              <span>{r.label}</span></button>)}
+          </div>
+        </Fold>
         <Fold id="pp-traits" title="Shape traits" hint={S.traitWords(p).length ? `${S.traitWords(p).length} on` : "none on"}>
           {(Object.keys(S.groupLabel) as S.PresetGroup[]).map((g) => <fieldset key={g} className="shp-group"><legend>{S.groupLabel[g]}</legend>
-            {S.shapePresets.filter((t) => t.group === g).map((t) => <label key={t.id} className="shp-row" title={t.hint}><span>{t.label}</span>
+            {S.shapePresets.filter((t) => t.group === g).map((t) => <label key={t.id} className="shp-row" title={t.hint}><span className="shp-name">{TRAIT_ART[t.id] && <img className="shp-icon shp-icon-big" src={sculptUrl(TRAIT_ART[t.id])} alt="" width={40} height={40} loading="lazy" />}{t.label}</span>
               <select className="text-input" aria-label={t.label} value={S.hasTrait(p, t.id)?.level ?? 0}
                 onChange={(e) => change(Number(e.target.value) ? S.applyTrait(p, t.id, Number(e.target.value) as S.Level) : S.removeTrait(p, t.id))}>
                 <option value={0}>Off</option>{S.LEVELS.map((l) => <option key={l} value={l}>{S.levelLabel[l]}</option>)}</select></label>)}
