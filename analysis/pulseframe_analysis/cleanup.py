@@ -18,6 +18,7 @@ import shutil
 import sys
 import time
 import uuid
+from .projectlock import writes
 
 GEN = "generations"
 TRASH = "trash"
@@ -189,6 +190,7 @@ def scan(d: str) -> dict:
     return {"items": items, "bytes": sum(i["size"] for i in items), "kept": kept, "rendering": _active(jobs), "trash": trash_info(d)}
 
 
+@writes
 def discard(d: str, paths: list) -> dict:
     """Move these files to a trash batch. Each one is checked again here: it must still be unused, inside generations, and an ordinary file."""
     jobs_all = _read(os.path.join(d, "jobs.json"), {"jobs": []})
@@ -237,6 +239,7 @@ def discard(d: str, paths: list) -> dict:
     return {"moved": len(moved), "bytes": sum(e["size"] for e in moved), "skipped": skipped, "scan": scan(d)}
 
 
+@writes
 def restore(d: str) -> dict:
     """Put every file in the trash back where it came from (a file whose place is taken again is left in the trash)."""
     root = os.path.join(d, TRASH)

@@ -106,3 +106,18 @@ def test_a_performance_issue_decides_the_status_and_its_fix_is_collected(d, monk
     monkeypatch.setattr(RV, "visual", lambda *a, **k: {"verdict": "minor", "summary": "Stiff.", "issues": [issue], "model": "m"})
     r = RV.review_job(str(tmp_path), {"output": "t.mp4"}, {}, SHOT)
     assert r["status"] == "minor" and r["fixes"] == [issue["fix"]] and r["issues"][0]["kind"] == "performance"
+
+
+def test_frames_are_placed_just_after_planned_changes_without_adding_any():
+    assert RV.sample_times(4.0, 3, []) == [0.67, 2.0, 3.33]
+    t = RV.sample_times(10.0, 5, [2.0, 6.5])
+    assert len(t) == 5 and t[0] == 1.0 and t[-1] == 9.0 and 2.3 in t and 6.8 in t
+    assert len(RV.sample_times(4.0, 3, [1, 2, 3, 3.5])) == 3
+
+
+def test_evidence_keeps_only_a_time_inside_the_shot_and_known_sureness():
+    base = {"kind": "look", "severity": "minor", "detail": "d", "fix": "f"}
+    assert RV.evidence({**base, "at_s": 2.5, "constraint": "  a  red coat ", "sure": "low"}, 4.0) == {**base, "at_s": 2.5, "constraint": "a red coat", "sure": "low"}
+    assert RV.evidence({**base, "at_s": 99, "constraint": "", "sure": "certain"}, 4.0) == base
+    assert RV.evidence({**base, "at_s": None, "constraint": None, "sure": None}, 4.0) == base
+

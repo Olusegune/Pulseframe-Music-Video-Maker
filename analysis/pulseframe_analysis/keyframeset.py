@@ -20,6 +20,8 @@ import sys
 import time
 
 from .shothistory import tracked
+from .projectlock import writes
+from .projectlock import locked
 
 CHECK_USD = 0.02            # about what one vision check costs; shown as a guide only
 CHECKS_FILE = "keyframe_checks.json"
@@ -170,10 +172,12 @@ def check_run(d: str, shots=None, again: bool = False) -> dict:
             continue
         res["anatomy_checked"] = True
         res["checked_at"] = int(time.time())
-        saved[c["rel"]] = res
-        if len(saved) > MAX_CHECKS:
-            saved = dict(list(saved.items())[-MAX_CHECKS:])
-        _write(path, saved)
+        with locked(d):
+            saved = checks(d)
+            saved[c["rel"]] = res
+            if len(saved) > MAX_CHECKS:
+                saved = dict(list(saved.items())[-MAX_CHECKS:])
+            _write(path, saved)
         summary["checked"] += 1
         s = check_state(res)
         if s == "fail":
@@ -374,6 +378,7 @@ def _all_shots(d: str, shots=None, *a, **k) -> list[str]:
         return []
 
 
+@writes
 @tracked("Use new keyframes", _all_shots)
 def apply_swaps(d: str, shots=None) -> dict:
     """Make the newest finished new keyframe of each shot its approved keyframe (all shots, or the ones given). One undoable step."""

@@ -16,6 +16,7 @@ import shutil
 import sys
 import time
 import uuid
+from .projectlock import locked, writes
 
 IMAGE_EXT = {"png", "jpg", "jpeg", "webp"}
 VIDEO_EXT = {"mp4", "mov", "webm", "m4v", "mkv"}
@@ -90,9 +91,10 @@ def import_media(d: str, shot_id: str, path: str, motion: str | None = None, rol
         from .render import _load_plan
         plan_name, _ = _load_plan(d)
         p = os.path.join(d, "keyframes.json")
-        kf = _read(p, {}) or {}
-        kf.setdefault(plan_name, {})[shot_id] = f"project:{rel}"
-        _write(p, kf)
+        with locked(d):
+            kf = _read(p, {}) or {}
+            kf.setdefault(plan_name, {})[shot_id] = f"project:{rel}"
+            _write(p, kf)
         return {"shot": shot_id, "keyframe": rel}
     return _add_take(d, shot_id, rel, kind, motion, os.path.basename(path))
 
@@ -172,6 +174,7 @@ def set_transition(d: str, shot_ids: list[str], transition: str, seconds=None) -
     return {"shots": shot_ids, "transition": transition, "seconds": secs}
 
 
+@writes
 def plan_from_song(d: str, bars: int = 4) -> dict:
     """A plain shot plan with no AI: one scene per song section, a new shot every `bars` bars (on the downbeat)."""
     if os.path.exists(os.path.join(d, "production.json")) or os.path.exists(os.path.join(d, "directed.json")):

@@ -424,7 +424,7 @@ function LyricsStage({ dir, register, onError }: { dir: string; register: Regist
         <textarea className="wiz-editor" value={text} onChange={(e) => setText(e.target.value)} spellCheck
                   aria-label="Lyrics" placeholder={"[Verse 1]\nFirst line of the song…\n\n[Chorus]\n…"} />
         <div className="wiz-editor-foot">
-          <span>{sections.length ? <>Sections: {sections.slice(0, 8).map((s, i) => <span key={i} className="wiz-tag">{s}</span>)}</> : "Tip: put [Verse], [Chorus], [Bridge] on their own lines."}</span>
+          <span>{sections.length ? <>Sections: {sections.map((s, i) => <span key={i} className="wiz-tag">{s}</span>)}</> : "Tip: put [Verse], [Chorus], [Bridge] on their own lines."}</span>
           <span className="num">{lines} line{lines === 1 ? "" : "s"}</span>
         </div>
       </div>

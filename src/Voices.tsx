@@ -28,20 +28,33 @@ export function voiceSummary(lines: Pick<VoiceLine, "singers" | "mode">[]): stri
   return named ? `${named} of ${lines.length} lines say who voices them. The rest are taken to be the lead's.` : "No line says who voices it yet, so every line is taken to be the lead's.";
 }
 
+/** A line's time as minutes and seconds. Pure. */
+export const clock = (s: number | null) => (s == null ? "–" : `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
+
+type Choice = { singers: string[]; mode: string };
+
 /** Voices: who sings, speaks or raps each lyric line. Say it once here (or in the lyrics themselves with [Chorus: Amara + Sege], (Sege, spoken) and so on) and the Director shows the right
  *  person, lip-sync moves the right mouths and speaks what is spoken, and the dance planner does not dance over speech. The audio can suggest sung or spoken; it never decides. */
 export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose: () => void; onChanged?: () => void }) {
   const [data, setData] = useState<VoiceList | null>(null);
-  const [edits, setEdits] = useState<Record<number, { singers: string[]; mode: string }>>({});
+  const [edits, setEdits] = useState<Record<number, Choice>>({});
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
+  const [find, setFind] = useState("");
+  const [section, setSection] = useState("");
+  const [show, setShow] = useState<"all" | "unnamed">("all");
+  const [person, setPerson] = useState("");
+  const [ticked, setTicked] = useState<number[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [bulkWho, setBulkWho] = useState("");
+  const [bulkMode, setBulkMode] = useState("");
 
   const load = useCallback(() => { api.singers(dir, "list").then(setData).catch((e) => setErr(errorText(e))); }, [dir]);
   useEffect(load, [load]);
 
-  const cur = (l: VoiceLine) => edits[l.index] ?? { singers: l.singers, mode: l.mode };
-  const change = (l: VoiceLine, patch: Partial<{ singers: string[]; mode: string }>) => setEdits((e) => ({ ...e, [l.index]: { ...cur(l), ...patch } }));
+  const cur = (l: VoiceLine): Choice => edits[l.index] ?? { singers: l.singers, mode: l.mode };
+  const change = (l: VoiceLine, patch: Partial<Choice>) => setEdits((e) => ({ ...e, [l.index]: { ...(e[l.index] ?? { singers: l.singers, mode: l.mode }), ...patch } }));
   const toggle = (l: VoiceLine, who: string) => { const s = cur(l).singers; change(l, { singers: s.includes(who) ? s.filter((x) => x !== who) : [...s, who] }); };
   const save = () => {
     setBusy("save"); setErr(""); setNote("");
@@ -63,7 +76,7 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
   const [who, setWho] = useState<Record<number, string>>({});
   const applyVoices = () => {
     if (!data) return;
-    const next: Record<number, { singers: string[]; mode: string }> = {};
+    const next: Record<number, Choice> = {};
     for (const l of data.lines) {
       const g = l.guess?.voice;
       const name = g === undefined ? "" : who[g];
@@ -74,51 +87,108 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
   };
   const dirty = Object.keys(edits).length > 0;
 
+  const all = data?.lines ?? [];
+  const cast = data?.cast ?? [];
+  const modes = data?.modes ?? [];
+  const sections = [...new Set(all.map((l) => l.section).filter(Boolean))];
+  const rows = all.filter((l) => (!section || l.section === section) && (show === "all" || (!cur(l).singers.length && !cur(l).mode))
+    && (!person || cur(l).singers.includes(person)) && l.text.toLowerCase().includes(find.trim().toLowerCase()));
+  const line = rows.find((l) => l.index === selected) ?? rows[0];
+  const marked = rows.filter((l) => ticked.includes(l.index));               // only lines on screen are ever changed together
+  const assign = () => {
+    for (const l of marked) change(l, { ...(bulkWho ? { singers: bulkWho === "-" ? [] : [bulkWho] } : {}), ...(bulkMode ? { mode: bulkMode === "-" ? "" : bulkMode } : {}) });
+    setNote(`${marked.length} ${marked.length === 1 ? "line" : "lines"} filled in. Press Save to keep them.`); setTicked([]);
+  };
+  const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const modeOptions = <><option value="">sung (default)</option>{modes.map((m) => <option key={m} value={m}>{MODE_LABEL[m] ?? m}</option>)}</>;
+
   return (
-    <Sheet onDismiss={onClose} label="Voices" className="vo-sheet">
-        <div className="rv-head">
-          <div><h2>Voices</h2><p className="sub" role="status">{data ? voiceSummary(data.lines) : "Loading…"}</p></div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+    <Sheet onDismiss={onClose} label="Voices" className="wb vo-sheet">
+      <div className="wb-head">
+        <div><h2>Voices</h2><p className="sub" role="status">{data ? voiceSummary(all) : "Loading…"}</p></div>
+        <div style={{ flex: 1 }} />
+        {all.some((l) => l.guess) && <button className="btn" onClick={accept}>Fill in the confident suggestions</button>}
+        <button className="btn" disabled={!!busy || !data?.has_vocals} onClick={listen} title={data?.has_vocals ? "Listen to the singing voice and suggest sung or spoken for each line" : "Needs the song to be listened to with its lyrics first"}><I.Sparkle size={14} /> {busy === "guess" ? "Listening…" : "Suggest from the audio"}</button>
+        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+      </div>
+      <p className="dim wb-help">Who sings, speaks or raps each line. It decides whose mouth moves, what the Director shows, and that spoken parts are acted and not danced. You can also write it in the lyrics:
+        <code> [Chorus: Amara + Sege]</code>, <code>(Sege, spoken) Yes, we know</code>.</p>
+      <div className="wb-bar">
+        <input type="search" className="text-input" aria-label="Search lyrics" placeholder="Search lyrics…" value={find} onChange={(e) => setFind(e.target.value)} />
+        <select className="text-input" aria-label="Section" value={section} onChange={(e) => setSection(e.target.value)}><option value="">All sections</option>{sections.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+        <select className="text-input" aria-label="Show lines" value={show} onChange={(e) => setShow(e.target.value as "all" | "unnamed")}><option value="all">All lines</option><option value="unnamed">Not yet said</option></select>
+        <div style={{ flex: 1 }} />
+        {marked.length > 0 && <>
+          <select className="text-input" aria-label="Performer for the ticked lines" value={bulkWho} onChange={(e) => setBulkWho(e.target.value)}>
+            <option value="">Performer: keep</option><option value="-">Lead (default)</option>{cast.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+          <select className="text-input" aria-label="Delivery for the ticked lines" value={bulkMode} onChange={(e) => setBulkMode(e.target.value)}>
+            <option value="">Delivery: keep</option><option value="-">sung (default)</option>{modes.map((m) => <option key={m} value={m}>{MODE_LABEL[m] ?? m}</option>)}</select>
+        </>}
+        <button className="btn primary" disabled={!marked.length || (!bulkWho && !bulkMode)} onClick={assign} title="Tick lines, then choose a performer or delivery">Assign selected{marked.length ? ` (${marked.length})` : ""}</button>
+      </div>
+      {data?.voices && voiceGroupsText(data.voices) && <p className="dim" role="status">{voiceGroupsText(data.voices)}</p>}
+      {data?.voices?.separable && (
+        <div className="vo-voices" role="group" aria-label="Who is each voice">
+          {data.voices.groups.map((g) => (
+            <label key={g.id} className="vo-voice">{g.id === 0 ? "The lower voice is" : "The higher voice is"}
+              <select value={who[g.id] ?? ""} onChange={(e) => setWho({ ...who, [g.id]: e.target.value })}>
+                <option value="">choose…</option>{cast.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>))}
+          <button className="btn small" disabled={!Object.values(who).some(Boolean)} onClick={applyVoices}>Give these lines their singer</button>
+        </div>)}
+      {err && <div className="error-text" role="alert">{err}</div>}
+      {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
+      {data && all.length === 0 && <p className="dim">Add the lyrics and let PULSEFRAME listen to the song, then come back.</p>}
+      <div className="wb-body vo-body">
+        <nav className="vo-cast" aria-label="Cast">
+          <b>Cast ({cast.length})</b>
+          <button aria-pressed={!person} onClick={() => setPerson("")}>Everyone</button>
+          {cast.map((n) => <button key={n} aria-pressed={person === n} onClick={() => setPerson(person === n ? "" : n)} title={`Show only the lines given to ${n}`}>
+            <span className="vo-face" aria-hidden="true">{initials(n)}</span><span>{n}</span><small className="num">{all.filter((l) => cur(l).singers.includes(n)).length}</small></button>)}
+        </nav>
+        <div className="wb-table" tabIndex={0}>
+          <table>
+            <thead><tr>
+              <th><input type="checkbox" aria-label="Tick every line shown" checked={!!rows.length && marked.length === rows.length} onChange={(e) => setTicked(e.target.checked ? rows.map((l) => l.index) : [])} /></th>
+              <th>Time</th><th>Lyric</th><th>Performer</th><th>Delivery</th></tr></thead>
+            <tbody>
+              {rows.map((l) => {
+                const c = cur(l);
+                return (
+                  <tr key={l.index} className={line?.index === l.index ? "on" : ""} onClick={() => setSelected(l.index)}>
+                    <td><input type="checkbox" aria-label={`Tick line ${l.index + 1}`} checked={ticked.includes(l.index)} onChange={(e) => setTicked(e.target.checked ? [...ticked, l.index] : ticked.filter((x) => x !== l.index))} /></td>
+                    <td className="num">{clock(l.start)}</td>
+                    <td><button className="wb-pick" aria-current={line?.index === l.index} onClick={() => setSelected(l.index)}>{l.text}</button>
+                      <small className="dim">{l.section}{guessNote({ guess: l.guess, mode: c.mode }) ? ` · ${guessNote({ guess: l.guess, mode: c.mode })}` : ""}</small></td>
+                    <td><select className="text-input" aria-label={`Who voices line ${l.index + 1}`} value={c.singers.length > 1 ? "+" : c.singers[0] ?? ""} onChange={(e) => change(l, { singers: e.target.value ? [e.target.value] : [] })}>
+                      <option value="">Lead (default)</option>{c.singers.length > 1 && <option value="+">{c.singers.join(" + ")}</option>}{cast.map((n) => <option key={n} value={n}>{n}</option>)}</select></td>
+                    <td><select className="text-input" aria-label={`How line ${l.index + 1} is voiced`} value={c.mode} onChange={(e) => change(l, { mode: e.target.value })}>{modeOptions}</select></td>
+                  </tr>);
+              })}
+            </tbody>
+          </table>
+          {data && all.length > 0 && rows.length === 0 && <p className="dim">No line matches.</p>}
         </div>
-        <p className="dim">Who sings, speaks or raps each line. It decides whose mouth moves, what the Director shows, and that spoken parts are acted and not danced. You can also write it in the lyrics:
-          <code> [Chorus: Amara + Sege]</code>, <code>[Bridge: spoken]</code>, <code>(Sege, spoken) Yes, we know</code>.</p>
-        <div className="ds-actions">
-          <button className="btn" disabled={!!busy || !data?.has_vocals} onClick={listen} title={data?.has_vocals ? "Listen to the singing voice and suggest sung or spoken for each line" : "Needs the song to be listened to with its lyrics first"}>{busy === "guess" ? "Listening…" : "Suggest from the audio"}</button>
-          {data?.lines.some((l) => l.guess) && <button className="btn" onClick={accept}>Fill in the confident suggestions</button>}
-        </div>
-        {data?.voices && voiceGroupsText(data.voices) && <p className="dim" role="status">{voiceGroupsText(data.voices)}</p>}
-        {data?.voices?.separable && (
-          <div className="vo-voices" role="group" aria-label="Who is each voice">
-            {data.voices.groups.map((g) => (
-              <label key={g.id} className="vo-voice">{g.id === 0 ? "The lower voice is" : "The higher voice is"}
-                <select value={who[g.id] ?? ""} onChange={(e) => setWho({ ...who, [g.id]: e.target.value })}>
-                  <option value="">choose…</option>{data.cast.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>))}
-            <button className="btn small" disabled={!Object.values(who).some(Boolean)} onClick={applyVoices}>Give these lines their singer</button>
-          </div>)}
-        {err && <div className="error-text" role="alert">{err}</div>}
-        {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
-        <div className="vo-list">
-          {(data?.lines ?? []).map((l) => (
-            <div key={l.index} className="vo-row">
-              <div className="vo-text"><b>{l.text}</b><span className="dim">{l.section}{l.start != null ? ` · ${l.start.toFixed(1)} s` : ""}</span>
-                {guessNote({ guess: l.guess, mode: cur(l).mode }) && <div className="dim vo-guess">{guessNote({ guess: l.guess, mode: cur(l).mode })}</div>}</div>
-              <div className="vo-ctl">
-                {(data?.cast ?? []).map((n) => (
-                  <button key={n} className={`chip ${cur(l).singers.includes(n) ? "on" : ""}`} aria-pressed={cur(l).singers.includes(n)} onClick={() => toggle(l, n)}>{n}</button>))}
-                <select aria-label={`How line ${l.index + 1} is voiced`} value={cur(l).mode} onChange={(e) => change(l, { mode: e.target.value })}>
-                  <option value="">sung (default)</option>
-                  {(data?.modes ?? []).map((m) => <option key={m} value={m}>{MODE_LABEL[m] ?? m}</option>)}
-                </select>
-              </div>
-            </div>))}
-          {data && data.lines.length === 0 && <p className="dim">Add the lyrics and let PULSEFRAME listen to the song, then come back.</p>}
-        </div>
-        <div className="rv-foot">
-          <span className="dim">The words and their timing are never changed here.</span>
-          <div style={{ flex: 1 }} />
-          <button className="btn primary" disabled={!dirty || !!busy} onClick={save}>{busy === "save" ? "Saving…" : dirty ? "Save" : "Saved"}</button>
-          <button className="btn" onClick={onClose}>Close</button>
-        </div>
-      </Sheet>
+        {line && <aside className="wb-side" aria-label="Selected line">
+          <h3>Selected line</h3>
+          <p className="num dim">{clock(line.start)} · {line.section}</p>
+          <p className="vo-quote">{line.text}</p>
+          <b>Performers</b>
+          <div className="vo-ctl" role="group" aria-label="Performers of the selected line">
+            {cast.map((n) => <button key={n} className={`chip ${cur(line).singers.includes(n) ? "on" : ""}`} aria-pressed={cur(line).singers.includes(n)} onClick={() => toggle(line, n)}>{n}</button>)}
+          </div>
+          <p className="dim">Choose more than one for a duet. With none chosen, the line is the lead's.</p>
+          <b>Delivery</b>
+          <select className="text-input" aria-label="Delivery of the selected line" value={cur(line).mode} onChange={(e) => change(line, { mode: e.target.value })}>{modeOptions}</select>
+          {guessNote({ guess: line.guess, mode: cur(line).mode }) && <p className="dim">{guessNote({ guess: line.guess, mode: cur(line).mode })}</p>}
+          <p className="dim"><I.Info size={14} /> This guides who is seen performing. It does not separate or replace the song's audio.</p>
+        </aside>}
+      </div>
+      <div className="wb-foot">
+        <span className="dim">{rows.length} {rows.length === 1 ? "line" : "lines"} in view. The words and their timing are never changed here.</span>
+        <div style={{ flex: 1 }} />
+        <button className="btn primary" disabled={!dirty || !!busy} onClick={save}>{busy === "save" ? "Saving…" : dirty ? "Save" : "Saved"}</button>
+        <button className="btn" onClick={onClose}>Close</button>
+      </div>
+    </Sheet>
   );
 }

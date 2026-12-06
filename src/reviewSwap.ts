@@ -46,6 +46,20 @@ export function verdictOf(j: Job): Verdict {
   return r.status === "needs_attention" ? "major" : "minor";
 }
 
+const CHECKED = { passed: "passed", findings: "found something", unable: "could not check", not_run: "not checked" } as const;
+/** What was actually looked at, in one line. Empty for reviews saved before this was recorded. */
+export function checkedLine(r: Job["review"]): string {
+  const c = r?.coverage;
+  if (!c) return "";
+  const frames = r?.visual?.frames_at?.length;
+  return `File: ${CHECKED[c.technical]} · Picture: ${CHECKED[c.visual]}${frames ? ` (${frames} still frames)` : ""} · Acting: ${CHECKED[c.performance]}`;
+}
+
+/** The evidence under a finding: when it was seen, what was asked, how sure the checker is. */
+export function evidenceLine(i: { at_s?: number; constraint?: string; sure?: string }): string {
+  return [i.at_s !== undefined && `Seen at ${i.at_s} s`, i.constraint && `Asked: ${i.constraint}`, i.sure && `Checker is ${i.sure === "high" ? "sure" : i.sure === "medium" ? "fairly sure" : "unsure"}`].filter(Boolean).join(" · ");
+}
+
 export const VERDICT_WORDS: Record<Verdict, string> = { good: "Looks good", minor: "Minor issues", major: "Still needs attention", checking: "Being checked", unchecked: "Not checked visually" };
 
 export type Upgrade<S> = { shot: S; cur: Job; next: Job; verdict: Verdict };

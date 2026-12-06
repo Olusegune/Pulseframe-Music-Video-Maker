@@ -983,6 +983,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
             look_ = (_character(plan, n).get("appearance") or "").split(". ")
             who.append(f"{n} ({'. '.join(look_[:2]).rstrip('.')})" if look_[0] and n.lower() not in locked_names else n)
         blocks.append((9, "Characters: " + "; ".join(who) + "."))
+        from .library import shape_words
+        shapes_ = [f"{n}. {w}" for n in shot["performers"] for w in [shape_words(project, n)] if w]
+        if shapes_:
+            blocks.append((9, " ".join(shapes_)))
     from .performance import direction as perf_direction
     perf = perf_direction(project, shot, video="duration" in roles)
     acting = acting_direction(shot, plan, perf and perf["play"])
@@ -2828,7 +2832,7 @@ def _check(d: str, store: Store, p, j: dict) -> None:
                          error="The provider sent back something that isn't a picture. It may still have been billed: check your provider dashboard.")
             return
     if j["provider"] == "kie" and res.get("cost"):
-        remember_kie_cost(j["model"], float(res["cost"]))
+        remember_kie_cost(j["model"], float(res["cost"]), _seconds_of((j.get("payload") or {}).get("duration")))
     saved = _save_last_frame(d, j, res.get("last_frame_url")) if res.get("last_frame_url") else None
     store.update(j, state="ready", output=os.path.relpath(out, d).replace(os.sep, "/"), output_url=res["url"],
                  cost=res.get("cost"), cost_unit=res.get("cost_unit"), finished=int(time.time()), **({"last_frame_image": saved} if saved else {}))
@@ -3016,11 +3020,38 @@ def kie_cost_memory() -> dict:
     return mem
 
 
-def remember_kie_cost(model: str, credits: float) -> None:
+def _seconds_of(value) -> float:
+    try:
+        return float(str(value).rstrip("s"))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def kie_credits_for(jobs: list[dict], model: str, seconds: float = 0.0) -> float | None:
+    """What one render of this length is likely to cost on Kie, from what the model charged before. Kie charges by clip
+    length (a 10 s clip costs more than a 6 s one), so a longer clip is never priced as a shorter one. `seconds` 0: a picture."""
+    seen = [(_seconds_of((j.get("payload") or {}).get("duration")), float(j["cost"])) for j in jobs
+            if j.get("provider") == "kie" and j.get("model") == model and j.get("cost")]
+    mem = kie_cost_memory()
+    seen += [(_seconds_of(k.rsplit("@", 1)[1]), float(v)) for k, v in mem.items() if k.startswith(model + "@")]
+    timed = [(s, c) for s, c in seen if s > 0]
+    if seconds > 0 and timed:
+        covering = [s for s, _ in timed if s >= seconds - 0.01]
+        at = min(covering) if covering else max(s for s, _ in timed)
+        costs = sorted(c for s, c in timed if s == at)
+        return costs[len(costs) // 2] * max(1.0, seconds / at)
+    costs = sorted(c for _, c in seen)
+    per = costs[len(costs) // 2] if costs else mem.get(model)
+    return per * max(1.0, seconds / 6.0) if per else per   # length unknown for what was seen: assume it was a short clip
+
+
+def remember_kie_cost(model: str, credits: float, seconds: float = 0.0) -> None:
     path = os.path.join(CACHE_DIR, "kie_costs.json")
     mem = _read(path, {}) or {}
     old = mem.get(model)
     mem[model] = round(credits if old is None else 0.7 * old + 0.3 * credits, 1)   # smooth: durations vary per shot
+    if seconds > 0:
+        mem[f"{model}@{seconds:g}"] = round(credits, 1)
     try:
         os.makedirs(CACHE_DIR, exist_ok=True)
         _write(path, mem)
@@ -3049,7 +3080,55 @@ def _waste(paid_s: float, used_s: float, over: list[dict], total_usd: float, unk
     return out
 
 
+def _with_kie_balance(out: dict) -> dict:
+    if out["provider"] == "kie" and os.environ.get("KIE_KEY"):
+        try:
+            r = requests.get("https://api.kie.ai/api/v1/chat/credit", headers={**UA, "Authorization": f"Bearer {os.environ['KIE_KEY']}"}, timeout=20)
+            out["kie_credits"] = r.json().get("data")
+        except requests.RequestException:
+            pass
+    return out
+
+
+def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | None) -> dict:
+    """The price of re-syncing takes: by the second of video, not a video render of the shot."""
+    model = model or AUTO_LIPSYNC.get(provider, "")
+    _, plan = _load_plan(d)
+    lengths = [s["end"] - s["start"] for s in (_shot(plan, sid)[0] for sid in shot_ids)]
+    name = model.split("/")[-1]
+    out = {"provider": provider, "model": model, "shots": len(shot_ids), "usd": None, "usd_known": 0.0, "unknown": len(shot_ids),
+           "basis": "The price of this lip-sync model is not published; check the provider before you go on."}
+    if provider == "fal":
+        price = _fal_price(model) or {}
+        if str(price.get("unit", "")).startswith("second") and price.get("unit_price"):
+            usd = round(float(price["unit_price"]) * sum(lengths), 2)
+            out.update(usd=usd, usd_known=usd, unknown=0, basis=f"${float(price['unit_price'])}/second × {sum(lengths):.1f} s")
+    elif provider == "kie":
+        jobs = Store(d).jobs
+        each = [kie_credits_for(jobs, model, secs) for secs in lengths]
+        if each and all(each):
+            from .budget import KIE_USD_PER_CREDIT
+            out["kie_credits_est"] = round(sum(each))
+            out["kie_usd_est"] = round(sum(each) * KIE_USD_PER_CREDIT, 2)
+            out["basis"] = f"≈{round(sum(each)):,} credits (≈${out['kie_usd_est']:.2f}), from what {name} cost before"
+        else:
+            out["basis"] = (f"{name} has not been used on this computer yet, so there is no price to show. "
+                            f"It is billed in Kie credits for {sum(lengths):.1f} s of video; the amount is recorded after it runs.")
+    return _with_kie_balance(out)
+
+
+def never_hears_the_song(d: str, project: dict, plan: dict, shot: dict, man: dict, lip_prov: str | None) -> bool:
+    """Someone sings in this shot, the model takes no audio, and no lip-sync pass follows: the mouth will not match."""
+    if "ref_audio" in (man.get("roles") or {}) or project.get("lip_sync", "auto") == "off" or native_for(d, shot, man):
+        return False
+    if not singing(d, shot, plan):
+        return False
+    return not (lip_prov and wants_lipsync_pass(d, project, plan, shot))
+
+
 def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video") -> dict:
+    if kind == "lipsync":
+        return lipsync_estimate(d, shot_ids, provider, model)
     project = _read(os.path.join(d, "project.json"), {})
     _, plan = _load_plan(d)
     man = manifest(provider, model or default_model(provider, kind))
@@ -3057,10 +3136,12 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     refs = [{"label": r["label"], "url": "x"} for r in _reference_files(d, project, None)]
     lip_prov = _lipsync_provider() if kind == "video" else None
     lip_shots = 0
+    unheard: list[str] = []
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     swapped, no_end, blocked_native, native_shots, crowded_native = [], [], [], 0, []
     paid_s = used_s = 0.0
     over: list[dict] = []
+    lengths: list[tuple[str, float]] = []   # the model and clip length each shot is really sent with: Kie's price follows both
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
         sman, srefs = man, refs
@@ -3077,6 +3158,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
         payload = compile_request(shot, scene, plan, project, sman, srefs, native=native_for(d, shot, sman) if kind == "video" else None,
                                   said=_said_for(d, shot, plan, sman) if kind == "video" else None)
         e = estimate_payload(provider, sman["model"], sman, payload)
+        lengths.append((sman["model"], _seconds_of(payload.get(sman["roles"]["duration"])) if "duration" in sman["roles"] else 0.0))
         if kind == "video" and native_problem(d, shot, sman):
             blocked_native.append(sid)
         if "audio" in sman["roles"] and payload.get(sman["roles"]["audio"]) is True:
@@ -3092,6 +3174,8 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             if e["usd"] is not None and le["usd"] is not None:
                 e = {**e, "usd": round(e["usd"] + le["usd"], 3)}
         per.append({"shot_id": sid, **e})
+        if kind == "video" and never_hears_the_song(d, project, plan, shot, sman, lip_prov):
+            unheard.append(sid)
         if kind == "video" and "duration" in sman["roles"]:          # what is paid for against what the film can show: the film shows the shot's own length and no more
             try:
                 paid = float(str(payload.get(sman["roles"]["duration"])).rstrip("s"))
@@ -3109,27 +3193,25 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             total += e["usd"]
     out = {"provider": provider, "model": man["model"], "shots": len(shot_ids), "usd": round(total, 2) if not unknown else None,
            "usd_known": round(total, 2), "unknown": unknown, "basis": per[0]["basis"] if per else "",
-           "lipsync_shots": lip_shots, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
+           "lipsync_shots": lip_shots, "unheard_shots": unheard, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
            "native_shots": native_shots, "native_crowded": crowded_native, **_waste(paid_s, used_s, over, total, unknown),
            **({"native_note": f"{native_shots} shot(s) are spoken by the model, so they are rendered with sound on. Some models charge more with "
                               "sound on than the listed price: treat this estimate as a minimum."
                               + (f" {len(crowded_native)} of them ({', '.join(crowded_native[:4])}{'…' if len(crowded_native) > 4 else ''}) hold more speech than "
                                  "fits, so the model may rush or cut it off: shorten the lines or split the shot." if crowded_native else "")} if native_shots else {})}
     if provider == "kie":   # Kie publishes no per-model price: estimate from what this model actually cost before
-        seen = [float(j["cost"]) for j in Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
-        per = sorted(seen)[len(seen) // 2] if seen else kie_cost_memory().get(man["model"])
-        if per:
+        jobs = Store(d).jobs
+        each = [kie_credits_for(jobs, m, secs) or kie_credits_for(jobs, man["model"], secs) for m, secs in lengths]
+        if each and all(each):
             from .budget import KIE_USD_PER_CREDIT
-            out["kie_credits_est"] = round(per * len(shot_ids))
-            out["kie_usd_est"] = round(per * len(shot_ids) * KIE_USD_PER_CREDIT, 2)       # a rough dollar figure, so Kie and fal can be compared
-            out["basis"] = f"≈{round(per)} credits per shot (what {man['model'].split('/')[-1]} cost before)"
-    if provider == "kie" and os.environ.get("KIE_KEY"):
-        try:
-            r = requests.get("https://api.kie.ai/api/v1/chat/credit", headers={**UA, "Authorization": f"Bearer {os.environ['KIE_KEY']}"}, timeout=20)
-            out["kie_credits"] = r.json().get("data")
-        except requests.RequestException:
-            pass
-    return out
+            total_credits = sum(each)
+            lo, hi = round(min(each)), round(max(each))
+            out["kie_credits_est"] = round(total_credits)
+            out["kie_usd_est"] = round(total_credits * KIE_USD_PER_CREDIT, 2)       # a rough dollar figure, so Kie and fal can be compared
+            out["basis"] = (f"≈{lo} credits per shot" if lo == hi else f"≈{lo} to {hi} credits per shot, by clip length") \
+                + f" (what {man['model'].split('/')[-1]} cost before)" \
+                + (f": ≈{round(total_credits):,} in all" if len(each) > 1 else "")
+    return _with_kie_balance(out)
 
 
 def resolve(d: str, job_id: str, action: str) -> dict:

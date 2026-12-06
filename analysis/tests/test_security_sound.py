@@ -24,7 +24,8 @@ def outside(d):
 
 
 def project_files(d):
-    return sorted(os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs)
+    # cache/.project.lock is the engine's own one-byte lock (its name never comes from the input), taken before the id is looked at
+    return sorted(os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs if f != ".project.lock")
 
 
 @pytest.mark.parametrize("bad", HOSTILE_IDS)

@@ -25,6 +25,7 @@ import sys
 import time
 
 from .shothistory import tracked
+from .projectlock import writes
 
 PROJECT = "project:"
 
@@ -239,6 +240,7 @@ def options(d: str, shot_ids: list[str]) -> dict:
     return out
 
 
+@writes
 def _store_end(d: str, shot_id: str, rel: str) -> dict:
     from .library import set_shot, shot_state
     if shot_state(d).get(shot_id, {}).get("locked"):
@@ -398,6 +400,7 @@ def support(d: str, provider: str, model: str, shot_ids: list[str]) -> dict:
     return out
 
 
+@writes
 @tracked("Use own start picture", lambda d, shot_id, *a, **k: [shot_id])
 def use_start_image(d: str, shot_id: str, path: str) -> dict:
     """Bring your own start frame (a Midjourney picture, a photograph, a painting): copied into the project and made this shot's keyframe. The original is never touched."""

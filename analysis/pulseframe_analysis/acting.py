@@ -21,6 +21,8 @@ import os
 import re
 import sys
 import time
+from .projectlock import writes
+from .projectlock import locked
 
 FILE = "acting.json"
 MAX_BEATS, MAX_POINTS, MAX_GESTURES = 6, 24, 8
@@ -149,6 +151,7 @@ def beats_get(d: str, shot_id: str) -> dict:
     return {"shot": shot_id, "seconds": round(_seconds(sh), 2), "beats": clean_beats(e.get("beats"), _seconds(sh)), "source": e.get("source") if e.get("source") in ("you", "director") else None}
 
 
+@writes
 def beats_set(d: str, shot_id: str, beats: list, source: str = "you") -> dict:
     sh = _shot(d, shot_id)
     cleaned = clean_beats(beats, _seconds(sh))
@@ -160,6 +163,7 @@ def beats_set(d: str, shot_id: str, beats: list, source: str = "you") -> dict:
     return beats_get(d, shot_id)
 
 
+@writes
 def beats_clear(d: str, shot_id: str) -> dict:
     _shot(d, shot_id)
     s = load(d)
@@ -221,6 +225,7 @@ def arc_get(d: str) -> dict:
             "arcs": {c: {"points": clean_arc((stored.get(c) or {}).get("points"), names), "source": (stored.get(c) or {}).get("source")} for c in chars}}
 
 
+@writes
 def arc_set(d: str, character: str, points: list, source: str = "you") -> dict:
     if character not in _characters(_plan(d)):
         raise SystemExit("That character is not in the plan.")
@@ -286,6 +291,7 @@ def clean_business(raw) -> list[dict]:
     return out[:MAX_GESTURES]
 
 
+@writes
 def business_set(d: str, character: str, items: list) -> dict:
     if character not in _characters(_plan(d)):
         raise SystemExit("That character is not in the plan.")
@@ -467,15 +473,16 @@ def arc_write(d: str, characters=None, notes: str = "") -> dict:
     except Exception as e:
         raise SystemExit(openai_error(e))
     names = [s["name"] for s in sections(d)]
-    s = load(d)
-    written = []
-    for c in out.get("characters") or []:
-        if isinstance(c, dict) and c.get("name") in chars:
-            pts = clean_arc(c.get("points"), names)
-            if pts:
-                s["arc"][c["name"]] = {"points": pts, "source": "director", "updated": int(time.time())}
-                written.append(c["name"])
-    save(d, s)
+    with locked(d):
+        s = load(d)
+        written = []
+        for c in out.get("characters") or []:
+            if isinstance(c, dict) and c.get("name") in chars:
+                pts = clean_arc(c.get("points"), names)
+                if pts:
+                    s["arc"][c["name"]] = {"points": pts, "source": "director", "updated": int(time.time())}
+                    written.append(c["name"])
+        save(d, s)
     emit(event="progress", stage="done", progress=1.0)
     return {"written": written, "model": model, **arc_get(d)}
 

@@ -24,6 +24,8 @@ import os
 import re
 import sys
 import time
+from .projectlock import writes
+from .projectlock import locked
 
 PLAN_DIR = "producer"
 PKG_DIR = "package"
@@ -427,11 +429,12 @@ def plan_assets(d: str, index: int | None = None, notes: str = "", cast: str = "
     assets = normalize_assets(raw, b)
     if not assets["characters"]:
         raise SystemExit("The planner didn't come back with a cast. Try again, or add a note about who is in the video.")
-    plan = load(d)
-    plan.update({"stage": "assets", "brief": {"direction_index": index, "concept": concept, "notes": _s(notes, 1500), "cast": cast, "dance": dance},
-                 "assets": assets, "shots": [], "shots_stale": False, "built": None, "model": raw.get("_model"), "warnings": []})
-    plan["history"] = (plan.get("history") or [])[-20:] + [{"at": int(time.time()), "what": "designed the cast and world"}]
-    save(d, plan)
+    with locked(d):
+        plan = load(d)
+        plan.update({"stage": "assets", "brief": {"direction_index": index, "concept": concept, "notes": _s(notes, 1500), "cast": cast, "dance": dance},
+                     "assets": assets, "shots": [], "shots_stale": False, "built": None, "model": raw.get("_model"), "warnings": []})
+        plan["history"] = (plan.get("history") or [])[-20:] + [{"at": int(time.time()), "what": "designed the cast and world"}]
+        save(d, plan)
     return view(d)
 
 
@@ -479,20 +482,25 @@ def revise_assets(d: str, instruction: str, only: dict | None = None) -> dict:
     new = normalize_assets(raw, b, previous=cur)
     if not new["characters"]:
         raise SystemExit("That change would have removed the whole cast, so nothing was changed.")
-    if only:
-        new = _keep_others(cur, new, only["group"], only["id"])
-    plan["assets"] = new
-    if plan["shots"]:
-        plan["shots_stale"] = True
-    plan["built"] = None if plan["shots_stale"] else plan["built"]
-    plan["history"] = (plan.get("history") or [])[-20:] + [{"at": int(time.time()), "what": f"revised: {note[:120]}"}]
-    save(d, plan)
+    with locked(d):
+        plan = load(d)                                        # as it is now: you may have edited while the AI was working
+        if only:
+            new = _keep_others(plan["assets"] or cur, new, only["group"], only["id"])
+        elif plan["assets"] != cur:
+            raise SystemExit("You changed the plan while the AI was revising it, so its revision was not saved and your changes are kept. Ask again to revise what you have now.")
+        plan["assets"] = new
+        if plan["shots"]:
+            plan["shots_stale"] = True
+        plan["built"] = None if plan["shots_stale"] else plan["built"]
+        plan["history"] = (plan.get("history") or [])[-20:] + [{"at": int(time.time()), "what": f"revised: {note[:120]}"}]
+        save(d, plan)
     return view(d)
 
 
 SHOT_TEXT = {"action": 500, "performance": 500, "framing": 100, "camera": 100, "lighting": 200}
 
 
+@writes
 def edit_shot(d: str, shot_id: str, patch: dict) -> dict:
     """Change one planned shot by hand (no model call): what happens, framing, camera, light, who is in it, where, which props. Its section
     must be approved again afterwards."""
@@ -521,6 +529,7 @@ def edit_shot(d: str, shot_id: str, patch: dict) -> dict:
     return view(d)
 
 
+@writes
 def approve_sections(d: str, sections: list, on: bool = True) -> dict:
     """Approve (or take back the approval of) whole sections of the shot list. Building needs every section approved."""
     plan = load(d)
@@ -603,6 +612,7 @@ def export_package(d: str, dest: str) -> dict:
     return {"path": dest, "pictures": len(extra), "bytes": os.path.getsize(dest)}
 
 
+@writes
 def edit_asset(d: str, group: str, aid: str, patch: dict) -> dict:
     """Change one card by hand (no model call). `group` is characters, props or environments, or 'world' for the project-wide fields."""
     plan = load(d)
@@ -639,6 +649,7 @@ def edit_asset(d: str, group: str, aid: str, patch: dict) -> dict:
     return view(d)
 
 
+@writes
 def remove_asset(d: str, group: str, aid: str) -> dict:
     plan = load(d)
     a = plan["assets"]
@@ -798,9 +809,11 @@ def plan_shots(d: str) -> dict:
         warns.append(f"{len(empty)} shot(s) have no action written.")
     if gaps:
         warns.append("No shots were planned for: " + ", ".join(gaps[:5]) + ".")
-    plan.update({"shots": shots, "stage": "shots", "shots_stale": False, "warnings": warns, "built": None, "approved": []})
-    plan["history"] = (plan.get("history") or [])[-20:] + [{"at": int(time.time()), "what": f"planned {len(shots)} shots"}]
-    save(d, plan)
+    with locked(d):
+        plan = load(d)                                        # as it is now; if the design changed while the AI worked, the shots are marked out of date
+        plan.update({"shots": shots, "stage": "shots", "shots_stale": plan["assets"] != a, "warnings": warns, "built": None, "approved": []})
+        plan["history"] = (plan.get("history") or [])[-20:] + [{"at": int(time.time()), "what": f"planned {len(shots)} shots"}]
+        save(d, plan)
     return view(d)
 
 
@@ -820,6 +833,7 @@ def _spec(kind: str, item: dict, a: dict, prompt: str) -> str:
     return "\n".join(lines)
 
 
+@writes
 def write_package(d: str, plan: dict) -> str:
     """The plan as a PULSEFRAME Producer package folder (the same shape the plugin writes). Returns its path."""
     a = plan["assets"]
@@ -890,6 +904,7 @@ def write_package(d: str, plan: dict) -> str:
     return root
 
 
+@writes
 def build(d: str, force: bool = False) -> dict:
     """Step 3: write the package and import it into this project (library, Production Bible, choreography, shot plan)."""
     from . import library, producer_import
@@ -924,6 +939,7 @@ def build(d: str, force: bool = False) -> dict:
     return {"report": plan["report"], "view": view(d)}
 
 
+@writes
 def reset(d: str) -> dict:
     plan = load(d)
     plan.update({"stage": "start", "assets": None, "shots": [], "shots_stale": False, "built": None, "warnings": [], "approved": []})

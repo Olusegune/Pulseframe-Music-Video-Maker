@@ -19,6 +19,8 @@ import statistics
 import subprocess
 import sys
 import time
+from .projectlock import writes
+from .projectlock import locked
 
 GRADE = "grade.json"
 MIN_GAIN, MAX_GAIN = 0.75, 1.35          # a correction never stretches or squeezes a channel more than this
@@ -223,9 +225,11 @@ def analyze(d: str, strength: float | None = None, reference: str | None = None)
     for sid, st in stats.items():
         if sid != ref_id and _distance(st, ref) >= IGNORE_BELOW:
             shots[sid] = _correction(st, ref, strength)
-    grade = {"neutralise": cur["neutralise"], "denoise": cur["denoise"], "enabled": cur["enabled"], "strength": strength, "reference": ref_id if ref_id in stats else None, "shots": shots, "stats": {k: {c: [round(x, 2) for x in v] for c, v in s.items()} for k, s in stats.items()},
-             "analysed": int(time.time())}
-    _write(os.path.join(d, GRADE), grade)
+    with locked(d):
+        cur = load(d)                                         # switches changed while the takes were read are kept
+        grade = {"neutralise": cur["neutralise"], "denoise": cur["denoise"], "enabled": cur["enabled"], "strength": strength, "reference": ref_id if ref_id in stats else None, "shots": shots, "stats": {k: {c: [round(x, 2) for x in v] for c, v in s.items()} for k, s in stats.items()},
+                 "analysed": int(time.time())}
+        _write(os.path.join(d, GRADE), grade)
     return state(d)
 
 
@@ -244,6 +248,7 @@ def state(d: str) -> dict:
             "cast": cast, "cast_found": bool(cast and cast["amount"] >= CAST_FLAG), "neutralise": _neutralise_on(g), "denoise": g["denoise"]}
 
 
+@writes
 def set_options(d: str, spec: dict) -> dict:
     """Turn the correction on or off for the export, change its strength or the reference shot (the corrections are worked out again)."""
     g = _read(os.path.join(d, GRADE), None)

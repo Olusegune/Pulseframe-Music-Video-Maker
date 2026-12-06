@@ -1,13 +1,37 @@
 """PULSEFRAME analysis engine."""
+import json as _json
 import os as _os
 import time as _time
 
 _replace = _os.replace
 
 
+def _keep_damaged(dst) -> None:
+    """A settings file that cannot be read looks empty to the code that opens it, and the next save would write that emptiness over it. Copy it aside first, so nothing is lost."""
+    path = _os.fsdecode(dst)
+    if not path.lower().endswith(".json"):
+        return
+    try:
+        with open(path, "rb") as f:
+            old = f.read()
+    except OSError:
+        return                                      # not there yet
+    if not old.strip():
+        return
+    try:
+        _json.loads(old.decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        try:
+            with open(f"{path}.damaged-{_time.time_ns()}", "xb") as f:
+                f.write(old)
+        except OSError:
+            pass
+
+
 def _replace_with_retry(src, dst, *a, **kw):
     """Every save writes a temp file and renames it over the real one. On Windows, a sync client, a virus scanner or the search indexer
     can hold the target open for a moment and the rename fails with WinError 32/5; trying again for a couple of seconds almost always works."""
+    _keep_damaged(dst)
     delay = 0.05
     for attempt in range(12):
         try:
@@ -19,8 +43,7 @@ def _replace_with_retry(src, dst, *a, **kw):
             delay = min(delay * 1.6, 0.4)
 
 
-if _os.name == "nt":
-    _os.replace = _replace_with_retry
+_os.replace = _replace_with_retry
 
 
 def _friendly_crash(exc_type, exc, tb):

@@ -184,3 +184,36 @@ describe("comparing faces (opt-in, not free)", () => {
     expect(screen.queryByRole("button", { name: /Compare faces/ })).toBeNull();
   });
 });
+
+describe("the price of keyframes", () => {
+  beforeEach(() => { fake.on("render_estimate", () => ({ provider: "kie", model: "m", shots: 1, usd: 0.02, usd_known: 0.02, unknown: 0, basis: "x" })); fake.on("checkup", () => ({ items: [] })); });
+
+  it("says that a still failing the check is made again and billed again", () => {
+    render(<ConfirmRender count={1} seconds={0} provider="kie" model="Nano Banana" kind="image" onCancel={() => {}} onConfirm={() => {}} />);
+    expect(screen.getByText(/made again once and billed again/)).toBeInTheDocument();
+    expect(screen.queryByText(/never re-sends a render automatically/)).toBeNull();
+  });
+});
+
+describe("the price of a lip-sync pass", () => {
+  it("is asked for and shown, even when the provider publishes none", async () => {
+    fake.on("render_estimate", () => ({ provider: "kie", model: "m", shots: 1, usd: null, usd_known: 0, unknown: 1, basis: "has not been used on this computer yet" }));
+    render(<ConfirmRender count={1} seconds={0} provider="kie" model="Lip sync" kind="lipsync" dir="/p" shots={["S04-04"]} modelId="m" onCancel={() => {}} onConfirm={() => {}} />);
+    expect(await screen.findByText(/has not been used on this computer yet/)).toBeInTheDocument();
+    expect(fake.called("render_estimate")[0].args).toMatchObject({ kind: "lipsync", shots: ["S04-04"] });
+  });
+
+  it("never leaves the price box blank", () => {
+    render(<ConfirmRender count={1} seconds={0} provider="kie" model="Lip sync" kind="lipsync" onCancel={() => {}} onConfirm={() => {}} />);
+    expect(screen.getByText(/could not be worked out here/)).toBeInTheDocument();
+  });
+});
+
+describe("singing shots on a model that cannot hear", () => {
+  it("are named beside the price", async () => {
+    fake.on("checkup", () => ({ items: [] }));
+    fake.on("render_estimate", () => ({ provider: "kie", model: "m", shots: 1, usd: 0.15, usd_known: 0.15, unknown: 0, basis: "x", unheard_shots: ["S03-02"] }));
+    render(<ConfirmRender count={1} seconds={0} provider="kie" model="Hailuo" dir="/p" shots={["S03-02"]} modelId="m" onCancel={() => {}} onConfirm={() => {}} />);
+    expect(await screen.findByText(/S03-02 has someone singing/)).toBeInTheDocument();
+  });
+});

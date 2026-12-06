@@ -91,3 +91,16 @@ def test_budget_fits():
     v = B.fits({"fal": 4.0, "kie": 500}, {"fal": {"known": True, "amount": -2, "unit": "usd"}, "kie": {"known": True, "amount": 400, "unit": "credits"}})
     assert v["fal"]["fits"] is None and "may be refused" in v["fal"]["reason"]   # undocumented figure: warn only
     assert v["kie"] == {"fits": False, "short": 100.0}
+
+
+def test_a_failed_still_is_not_made_again_when_switched_off(tmp_path, monkeypatch):
+    import json
+    from pulseframe_analysis import render, stills
+    (tmp_path / "project.json").write_text(json.dumps({"keyframe_remake": "off"}), encoding="utf-8")
+    monkeypatch.setattr(stills, "can_check", lambda: True)
+    monkeypatch.setattr(stills, "check", lambda d, j: {"ok": False, "problems": [{"kind": "text"}], "fix": "x"})
+    monkeypatch.setattr(render, "enqueue", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a paid re-make was queued")))
+    saved = {}
+    store = type("S", (), {"update": lambda self, job, **kw: saved.update(kw)})()
+    stills.after_still(str(tmp_path), store, {"shot_id": "S1", "provider": "kie", "model": "m"})
+    assert saved["still_check"]["ok"] is False

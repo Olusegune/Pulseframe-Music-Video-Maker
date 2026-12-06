@@ -22,6 +22,8 @@ import shutil
 import subprocess
 import sys
 import time
+from .projectlock import writes
+from .projectlock import locked
 
 SOUND = "sound.json"
 RATE = 44100
@@ -238,6 +240,7 @@ def customised(d: str) -> bool:
 
 # ---------------------------------------------------------------- what the app shows
 
+@writes
 def get(d: str, shot_id: str) -> dict:
     s = load(d)
     take = take_for(d, shot_id)
@@ -364,6 +367,7 @@ def _check_layer(layer: str, e: dict, d: str) -> None:
         raise SystemExit("This take's sound is split into voices and effects; use those layers.")
 
 
+@writes
 def set_layer(d: str, shot_id: str, layer: str, on: bool | None = None, gain: float | None | str = "keep") -> dict:
     s, e, take = _touch(d, shot_id)
     _check_layer(layer, e, d)
@@ -381,6 +385,7 @@ def set_layer(d: str, shot_id: str, layer: str, on: bool | None = None, gain: fl
     return get(d, shot_id)
 
 
+@writes
 def delete_layer(d: str, shot_id: str, layer: str) -> dict:
     """Take a layer out of this shot's sound. Reversible with `restore`; the take and the separated files are not touched."""
     s, e, take = _touch(d, shot_id)
@@ -392,6 +397,7 @@ def delete_layer(d: str, shot_id: str, layer: str) -> dict:
     return get(d, shot_id)
 
 
+@writes
 def restore_layer(d: str, shot_id: str, layer: str) -> dict:
     s, e, take = _touch(d, shot_id)
     _check_layer(layer, e, d)
@@ -402,6 +408,7 @@ def restore_layer(d: str, shot_id: str, layer: str) -> dict:
     return get(d, shot_id)
 
 
+@writes
 def reset(d: str, shot_id: str) -> dict:
     s = load(d)
     s["shots"].pop(shot_id, None)
@@ -465,14 +472,15 @@ def split(d: str, shot_id: str) -> dict:
             os.remove(mix)
         except OSError:
             pass
-    s, e, _ = _touch(d, shot_id)
-    was_on = _layer(e, "all", _native(d))
-    e["split"] = {"voice": os.path.relpath(voice, d).replace(os.sep, "/"), "other": os.path.relpath(other, d).replace(os.sep, "/")}
-    # splitting means you want to hear and choose: both parts start on (unless the whole sound had been deleted)
-    keep = not was_on["removed"]
-    for i in ("voice", "other"):
-        e["layers"][i] = {"on": keep, "gain": was_on["gain"] if was_on["gain"] is not None else 1.0, "removed": not keep}
-    save(d, s)
+    with locked(d):
+        s, e, _ = _touch(d, shot_id)
+        was_on = _layer(e, "all", _native(d))
+        e["split"] = {"voice": os.path.relpath(voice, d).replace(os.sep, "/"), "other": os.path.relpath(other, d).replace(os.sep, "/")}
+        # splitting means you want to hear and choose: both parts start on (unless the whole sound had been deleted)
+        keep = not was_on["removed"]
+        for i in ("voice", "other"):
+            e["layers"][i] = {"on": keep, "gain": was_on["gain"] if was_on["gain"] is not None else 1.0, "removed": not keep}
+        save(d, s)
     emit(event="progress", stage="done", progress=1.0)
     return get(d, shot_id)
 
@@ -489,6 +497,7 @@ def _fade(x, n: int):
     return x
 
 
+@writes
 def mix_track(d: str, items: list[dict], duration: float, song_path: str | None, out: str, spoken: list[dict] | None = None) -> dict | None:
     """The film's soundtrack, mixed from the song and each shot's own sound layers.
     items: [{'shot': id, 'start': s, 'end': s, 'take': job}] for the shots drawn into the film (start/end are where each sits on the whole song).

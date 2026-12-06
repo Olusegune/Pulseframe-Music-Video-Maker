@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type KeyStatus, type RefGenStatus, type RefItem } from "./api";
 import { ModelPicker } from "./ModelPicker";
 import { ask } from "./ask";
+import { MAX_REFS, PromptHelp, RefPictures, sentNotes, ShapeSelect, type Sent } from "./AssetMake";
 import * as I from "./icons";
 
 export const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"]] as const;
@@ -17,17 +18,20 @@ export const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.
  * Describe a picture and make it, on the asset's own page. The words are saved with the asset; nothing is sent before the price is
  * confirmed, and a result only becomes the picture when you press Use this.
  */
-export function AssetPrompt({ dir, item, initial, hasPicture, onSave, onChanged }: {
-  dir: string; item: RefItem; initial: string; hasPicture: boolean; onSave: (text: string) => void; onChanged: () => void;
+export function AssetPrompt({ dir, item, initial, hasPicture, extensions, onSave, onChanged }: {
+  dir: string; item: RefItem; initial: string; hasPicture: boolean; extensions: string[]; onSave: (text: string) => void; onChanged: () => void;
 }) {
   const [text, setText] = useState(item.prompt || initial);
   const [usePicture, setUsePicture] = useState(true);
+  const [refs, setRefs] = useState<string[]>([]);
+  const [shape, setShape] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
   const [provider, setProvider] = useState<string>("kie");
   const [model, setModel] = useState(AUTO_IMAGE_MODEL.kie);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [keys, setKeys] = useState<KeyStatus | null>(null);
   const [jobs, setJobs] = useState<RefGenStatus["jobs"]>([]);
-  const [est, setEst] = useState<Est | null>(null);
+  const [est, setEst] = useState<(Est & Sent) | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -42,21 +46,27 @@ export function AssetPrompt({ dir, item, initial, hasPicture, onSave, onChanged 
     return () => clearInterval(t);
   }, [working, load]);
 
-  const asked = () => ({ ids: [item.id], provider, model, prompts: { [item.id]: { text: text.trim(), use_picture: usePicture } } });
+  const asked = () => ({ ids: [item.id], provider, model, prompts: { [item.id]: { text: text.trim(), use_picture: usePicture, ...(refs.length && { refs }), ...(shape && { shape }) } } });
   const empty = !text.trim();
   useEffect(() => {                    // the price follows the model and what is sent along, not every keystroke
     setEst(null);
     if (empty || !model) return;
     let alive = true;
-    api.refgen<Est>(dir, "estimate", asked()).then((e) => alive && setEst(e)).catch(() => {});
+    api.refgen<Est & Sent>(dir, "estimate", asked()).then((e) => alive && setEst(e)).catch(() => {});
     return () => { alive = false; };
-  }, [dir, item.id, provider, model, usePicture, empty]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dir, item.id, provider, model, usePicture, refs, shape, empty]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = () => { if (text.trim() !== (item.prompt || initial).trim()) onSave(text.trim()); };
   const noKey = !!(keys && !keys[provider as keyof KeyStatus]);
+  const notes = sentNotes(est, shape);
+  const refine = (output: string) => {                 // the result is shown to the model in place of the current picture
+    setRefs((x) => [output, ...x.filter((r) => r !== output)].slice(0, MAX_REFS));
+    setUsePicture(false);
+    box.current?.focus();
+  };
   const generate = async () => {
     if (!est) return;
-    const ok = await ask(`Make a picture of “${item.name}” with ${est.title}?\n\nCost: ${price(est)}.${est.basis ? `\n${est.basis}.` : ""}\n\nNothing is sent until you press Make. You choose whether to use the result.`, { ok: "Make it" });
+    const ok = await ask(`Make a picture of “${item.name}” with ${est.title}?\n\nCost: ${price(est)}.${est.basis ? `\n${est.basis}.` : ""}${notes.length ? `\n${notes.join("\n")}` : ""}\n\nNothing is sent until you press Make. You choose whether to use the result.`, { ok: "Make it" });
     if (!ok) return;
     setBusy(true); setErr("");
     save();
@@ -72,14 +82,18 @@ export function AssetPrompt({ dir, item, initial, hasPicture, onSave, onChanged 
   return (
     <div className="as-card as-prompt">
       <label htmlFor="as-prompt-text"><b>Describe it</b></label>
-      <textarea id="as-prompt-text" className="text-input" value={text} maxLength={MAX_OWN} rows={5} onChange={(e) => setText(e.target.value)} onBlur={save}
+      <textarea ref={box} id="as-prompt-text" className="text-input" value={text} maxLength={MAX_OWN} rows={5} onChange={(e) => setText(e.target.value)} onBlur={save}
         placeholder="What it looks like: materials, colours, age, mood, art style…" />
+      <PromptHelp dir={dir} kind={item.kind} name={item.name} text={text} onUse={(t) => { setText(t); onSave(t); }} onError={setErr} />
+      <RefPictures dir={dir} refs={refs} extensions={extensions} onChange={setRefs} onError={setErr} />
+      <ShapeSelect value={shape} onChange={setShape} />
       <div className="as-prompt-row">
         <select className="text-input" aria-label="Image provider" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AUTO_IMAGE_MODEL[e.target.value]); }}>
           {PROVIDERS.map(([p, label]) => <option key={p} value={p}>{label}{keys && !keys[p as keyof KeyStatus] ? " (no key)" : ""}</option>)}</select>
         <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
       </div>
       {hasPicture && <label className="as-check"><input type="checkbox" checked={usePicture} onChange={(e) => setUsePicture(e.target.checked)} /> Show the model the current picture, to keep the design</label>}
+      {notes.map((n) => <p key={n} className="mp-warn" role="note">{n}</p>)}
       <div className="as-actions">
         <span className="dim">{empty ? "Write a description to generate." : noKey ? "Add this provider's key in Settings to use it." : working ? "A picture is being made." : est ? price(est) : "Working out the price…"}</span>
         <div style={{ flex: 1 }} />
@@ -94,6 +108,7 @@ export function AssetPrompt({ dir, item, initial, hasPicture, onSave, onChanged 
           {j.error && <span className="error-text">{j.error}</span>}
           <div className="as-actions">
             {j.state === "ready" && !j.used && <button className="btn sm primary" onClick={() => act("use", j.id)}>Use this</button>}
+            {j.state === "ready" && j.output && <button className="btn sm ghost" title="Make another from this one: change the words, then Generate" onClick={() => refine(j.output as string)}>Refine</button>}
             {!ACTIVE.includes(j.state) && !j.used && <button className="btn sm ghost" onClick={() => act("discard", j.id)}>Discard</button>}
           </div>
         </li>)}</ul></>}

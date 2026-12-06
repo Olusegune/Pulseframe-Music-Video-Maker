@@ -127,6 +127,9 @@ def after_still(d: str, store, job: dict) -> None:
     store.update(job, still_check=res)
     if res["ok"] or job.get("remake_of") or job.get("hand_fix"):
         return
+    if (_read(os.path.join(d, "project.json"), {}) or {}).get("keyframe_remake") == "off":   # the filmmaker pays for a second still only when they ask
+        emit(event="progress", stage=f"keyframe {job['shot_id']} failed its check; not re-made (switched off for this project)")
+        return
     kinds = {p["kind"] for p in res["problems"]}
     notes = [res["fix"]] if res["fix"] else []
     if kinds & {"collage", "text"}:

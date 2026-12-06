@@ -21,6 +21,7 @@ import time
 import uuid
 
 from . import overlays as O
+from .projectlock import writes
 
 GROUP = "card:intro"
 MAX_TITLE, MAX_SUB, MAX_PROMPT = 80, 120, 600
@@ -155,6 +156,7 @@ def _members(d: str) -> list[dict]:
     return [o for o in O.load(d) if o.get("group") == GROUP]
 
 
+@writes
 def remove(d: str) -> dict:
     """Take the intro card away (all of its parts)."""
     keep = [o for o in O.load(d) if o.get("group") != GROUP]
@@ -162,6 +164,7 @@ def remove(d: str) -> dict:
     return state(d)
 
 
+@writes
 def make(d: str, spec: dict) -> dict:
     """Create (or replace) the intro card from the settings."""
     c = clean(d, spec)

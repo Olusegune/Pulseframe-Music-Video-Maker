@@ -8,7 +8,9 @@ A package comes from someone else: its text is length-limited and never used as 
 """
 from __future__ import annotations
 
+import base64
 import hashlib
+import io
 import json
 import os
 import re
@@ -16,6 +18,7 @@ import time
 import warnings
 
 from . import safe
+from .projectlock import writes
 
 FORMAT = "production-one-package"
 SCHEMA_VERSIONS = (2,)
@@ -23,6 +26,7 @@ MANIFEST = os.path.join("Manifests", "asset_manifest.json")
 MAX_MANIFEST_BYTES = 20 * 1024 * 1024
 MAX_PICTURE_BYTES = 100 * 1024 * 1024
 MAX_ENTRIES = 2000
+MAX_PREVIEWS = 200      # the review screen shows a small picture for the first this many
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\- ]{0,119}")
 PROJECT_ID = re.compile(r"[A-Za-z0-9\-]{8,64}")
 PICTURE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif")
@@ -143,18 +147,35 @@ def _title(m: dict) -> str:
     return _clip(m.get("project"), 120) or "ProducerOne production"
 
 
+def _preview(path: str) -> str:
+    """A small picture of an already checked file, carried inside the result: a ZIP's folder is deleted once it has been read."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            im.thumbnail((96, 96))
+            out = io.BytesIO()
+            im.convert("RGB").save(out, "JPEG", quality=70)
+        return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode("ascii")
+    except Exception:
+        return ""
+
+
 def inspect(root: str, mpath: str, m: dict) -> dict:
     use, skipped = read(root, m)
     counts = {g: sum(1 for a in use if a["group"] == g) for g in ("characters", "wardrobe", "props", "environments")}
     return {"source": "production-one", "title": _title(m), "schema_version": m["schemaVersion"], "mode": "verified" if m.get("mode") == "verified" else "draft",
             "counts": counts, "files": len(use), "missing": [], "without_images": [], "skipped": skipped, "song_file": None, "song_known": False,
-            "lyrics_text": "", "shots_with_cues": 0, "readiness": None, "qa_report": None, "manifest": mpath}
+            "lyrics_text": "", "shots_with_cues": 0, "readiness": None, "qa_report": None, "manifest": mpath,
+            "items": [{"id": a["external_id"], "name": a["name"], "kind": a["kind"], "preview": _preview(a["file"]) if i < MAX_PREVIEWS else ""}
+                      for i, a in enumerate(use)]}
 
 
-def apply(d: str, path: str, root: str, m: dict, copy) -> dict:
+@writes
+def apply(d: str, path: str, root: str, m: dict, copy, only: set | None = None, skip: set | None = None) -> dict:
     """Bring the usable assets into project `d`. `copy` is the importer's own never-overwrite copy into assets/producer/."""
     from . import library
     use, skipped = read(root, m)
+    use = [a for a in use if (only is None or a["external_id"] in only) and a["external_id"] not in (skip or ())]      # what the person ticked
     p, lib = library.load(d)
     by_ext = {i.get("external_id"): i for i in lib["items"] if i.get("external_id")}
     added, updated, unchanged = [], [], []

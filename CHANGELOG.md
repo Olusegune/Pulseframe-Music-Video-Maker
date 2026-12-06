@@ -1,5 +1,118 @@
 # Changelog
 
+## 1.83.1 (2026-12-06)
+
+- Security review of the assistant's files and pictures (offline). Fixed: an odd picture number from the AI brain (such as a superscript 2) stopped the whole chat turn with an engine error; it is now refused plainly. A stored suggestion is checked again when you press Apply (the tool must exist and its settings must fit), so a damaged or edited suggestions file is refused instead of run. Tests added for both.
+
+## 1.83.0 (2026-12-05)
+
+- Edit my film: a reviewed editing pass over the whole film in a style you choose (Sleek, Kinetic, Cinematic, Minimal). It moves cuts onto the beat, picks transitions from the song's sections, shows more of the takes and matches colour, then waits for your tick and Apply as one undo step. Free, made by rules on this computer, and the assistant can only suggest it.
+
+## 1.82.1 (2026-12-05)
+
+- Ask the director now knows the format and allowed values of every tool setting, so changes such as take windows and transitions are no longer refused because it guessed wrong.
+
+## 1.82.0 (2026-12-05)
+
+- Ask the director accepts pictures (PNG, JPG, WebP). It can suggest using one for a character, set, prop or wardrobe, or as a shot's start or end picture; nothing changes until you press Apply. Pictures are saved without camera or location details.
+
+## 1.81.0 (2026-12-05)
+
+- Ask the director accepts text files (TXT, MD, LRC): Add file or drop them on the panel. Nothing is sent until Send, what is in a file is treated as information and never as instructions, and a message with a file can only suggest changes.
+- A suggestion to give the Director a note now shows the note's words.
+
+## 1.80.0 (2026-12-05)
+
+- The notes above the player are now one What's next area that shows one thing at a time. While Ask the director is open it sits at the top of the panel.
+
+## 1.79.1 (2026-12-05)
+
+- The assistant no longer writes a suggestion's internal code, and asked for a render without a model it uses the one the shot's take was made with instead of asking.
+- A suggestion you have answered no longer reads as waiting, and a director style suggestion shows the name.
+
+## 1.79.0 (2026-12-05)
+
+- Ask the director is now a panel docked at the right of the studio, instead of a window you open and close. Suggestions are answered in the conversation, including those from a connected program.
+- The conversation is saved with the project until you clear it, and is left out of project packages.
+- A line under the message box says where your message goes.
+- The assistant is no longer given your render or voice keys.
+
+## 1.78.0 (2026-12-05)
+
+- Redesigned Voices, Shot integrity and Scene direction: a list beside the thing selected, with search, filters and (in Voices) assigning several lines at once.
+- The two notes above the player can be closed.
+- The Asset studio has Create an image on each asset, and says when no pictures are missing.
+- Agent suggestions says where to talk to a connected AI program, and opens the director chat.
+- Fixed: edits made while an AI or slow step was running could be written over when it finished. Each now re-reads before saving. If you change the cast or world while the AI revises it, your changes are kept and the revision is not saved; shots planned from an older design are marked out of date.
+- Fixed: other changes made at the same moment (text layers, looks, captions, camera, grading, show, voices, plan edits and more) could undo each other; they now take turns. In a test, 10 layers added at once used to leave 3.
+
+## 1.77.0 (2026-12-05)
+
+- Fixed: the Proportions tab shared style names with the prompt panel, which drew a stray line above it and could restyle it.
+- The guide has pictures of the Proportions tab, the rehearsal's shot direction and the review evidence.
+- Fixed: assets saved at the same moment could undo each other; asset, acting and performance saves now take turns.
+- Fixed: a damaged project.json was replaced by an empty one when the library was opened. It is now left alone with a plain message, and any damaged settings file is copied aside before something saves over it.
+- Faster on large projects: on a 600-shot test the direction overview went from 52 s to 6 s and the whole-song rehearsal from 53 s to 9 s.
+
+## 1.76.0 (2026-12-05)
+
+- Rehearsal shows what each shot is directed to do, who decided each value, and what nobody has given. The reviewer is told the same decided values.
+- Review says what was and was not checked, and each picture finding shows when it was seen, what had been asked and how sure the checker is. The same number of frames is looked at, placed just after planned changes of action.
+
+## 1.75.0 (2026-12-05)
+
+- Characters have a **Proportions** tab: set body and face proportions apart from the art style. Their words go into that character's reference pictures, keyframes and video prompts.
+
+## 1.74.0 (2026-12-05)
+
+- The video panel says which model is recommended for the shot and why, with **Use it**. The price is still shown and confirmed before anything is sent.
+- **Model plans** keep the picture model the film's stills were made with, and warn when shots send more pictures than it takes.
+
+## 1.73.0 (2026-12-05)
+
+- **Cut out a part** can save the cut as the asset's own main picture, or as another picture of it, as well as a new asset.
+
+## 1.72.0 (2026-12-05)
+
+- A shot with a character, where neither it nor its scene names a set or prop, is no longer sent every one in the library; the character's own picture is no longer crowded out. Add the set to the shot or scene to send it.
+- **Cut out a part**: draw a box on any asset picture, such as a reference board, and make that part a new asset. Free; the original is not changed.
+
+## 1.71.0 (2026-12-05)
+
+- Under **What each picture is for**, a picture can be marked **Reference board**: the model is told not to copy its panels or text, and a video that starts from an approved keyframe is not sent it.
+
+## 1.70.0 (2026-12-04)
+
+- Asset studio: one **Import** button for your own pictures and ProducerOne packages, with a preview where you choose what comes in.
+- **Merge a duplicate** asset into the one you keep.
+
+## 1.69.0 (2026-12-04)
+
+- The price window names singing shots that are going to a model that cannot hear the song, before you pay.
+- New project setting **Failed keyframe**: make a still that fails its AI check again once (billed again, as before), or keep it and be told.
+
+## 1.68.3 (2026-12-04)
+
+- **Lip-sync this take showed an empty price box.** It now shows the estimate, or says plainly that there is no price yet, before you confirm.
+
+## 1.68.2 (2026-12-04)
+
+- Pricing what is left to render is given only the fal, Kie, OpenAI and Google keys, not every saved key.
+- A very long paste in the lyrics is matched without using a large amount of memory.
+
+## 1.68.1 (2026-12-04)
+
+- **Kie video prices now follow clip length.** A shot longer than the short clip is billed more; the estimate and the budget limit now count that.
+- The price window for keyframes says that a still failing the AI check is made again once and billed again.
+- A shot that names no set or prop is sent only what its scene names, not every sheet in the film.
+- Scripts: PDFs with one word per line are read, labels sharing a line are split, and a cast or set name inside another word is no longer matched.
+- Lyrics: repeated choruses are timed in order. The new project steps show every section tag.
+- The cards in Plan & budget no longer ask for a key you have already added.
+
+## 1.68.0 (2026-12-04)
+
+- An asset's own page now has the writing helper, reference pictures and shape choice, and **Refine** on a result makes a new one from it.
+
 ## 1.67.0 (2026-12-04)
 
 - The Create asset window now does the whole job: description, a writing helper, up to three reference pictures, picture shape, provider and image model, with the price confirmed before anything is sent.

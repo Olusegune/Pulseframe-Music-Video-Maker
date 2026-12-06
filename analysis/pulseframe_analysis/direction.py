@@ -22,6 +22,7 @@ import sys
 import time
 
 from .emotion import DANCE_ASK, HOOK, LOUD_PROFILES, MIN_ENERGY_RESTRAINED, QUIET_PROFILES, RESTRAIN, STORY, _hits, shot_text
+from .projectlock import writes
 
 MODES = ("naturalistic", "restrained", "expressive", "symbolic", "full")
 MODE_LABEL = {"naturalistic": "Naturalistic acting", "restrained": "Restrained, held back", "expressive": "Expressive movement", "symbolic": "Symbolic dance", "full": "Full choreography"}
@@ -151,6 +152,7 @@ def read_scenes(d: str) -> dict:
     return {"project": {"profile": profile}, "scenes": out, "made": int(time.time())}
 
 
+@writes
 def set_override(d: str, scene: int, mode: str | None) -> dict:
     """Choose how a scene is played, or None to go back to the reading. Kept in direction.json; never touches the plan."""
     if mode is not None and mode not in MODES:

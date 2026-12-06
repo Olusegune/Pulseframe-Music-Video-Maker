@@ -27,13 +27,16 @@ ISSUE_SCHEMA = {
         "summary": {"type": "string", "description": "One short sentence a director would say about the take."},
         "issues": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
-            "required": ["kind", "severity", "detail", "fix"],
+            "required": ["kind", "severity", "detail", "fix", "at_s", "constraint", "sure"],
             "properties": {
                 "kind": {"type": "string", "enum": ["character", "wardrobe", "environment", "look", "action",
                                                    "artifact", "anatomy", "text", "framing", "performance"]},
                 "severity": {"type": "string", "enum": ["minor", "major"]},
                 "detail": {"type": "string", "description": "What is wrong, in plain words, e.g. 'Sege has no beard'."},
                 "fix": {"type": "string", "description": "A short instruction to add to the render prompt to fix it."},
+                "at_s": {"type": ["number", "null"], "description": "The time of the frame that shows it best, from the frame labels; null if no single frame does."},
+                "constraint": {"type": "string", "description": "What the shot or the character sheet asked that this goes against, quoted briefly."},
+                "sure": {"type": "string", "enum": ["high", "medium", "low"], "description": "How sure you are, from these still frames alone."},
             }}},
     },
 }
@@ -54,6 +57,7 @@ Judge only what matters to a viewer. Report an issue only when you can see it:
   labelled with their time in the shot. Report it when a performer's face or body clearly shows another feeling than the intended one, when a beat that should be visible
   at its time is not, or when a performer is frozen (the same blank face and pose in every frame) in a shot that describes a change. Judge only what the frames show; a
   performer who is simply facing away, small in frame or out of frame is not a performance issue; report nothing about acting when nobody is in the shot.
+For each issue give at_s (the labelled time of the frame that shows it), constraint (what was asked) and sure. You see a few stills, not the clip: use low when motion or timing would decide it.
 Minor = noticeable but usable. Major = would break the video. If the take is usable, say good."""
 
 
@@ -87,12 +91,38 @@ def technical(path: str, need: float) -> list[dict]:
     return issues
 
 
-def _frames_at(path: str, need: float, n: int = 3) -> list[tuple[float, str]]:
+def sample_times(need: float, n: int, changes: list[float]) -> list[float]:
+    """n times to look at: the start, the end, just after each planned change of action, and evenly spread ones for the rest. The same number of frames as before, better placed."""
+    even = [need * (i + 0.5) / n for i in range(n)]
+    picked = [even[0], even[-1]]
+    for c in changes:
+        t = min(c + 0.3, even[-1])
+        if len(picked) < n and all(abs(t - p) > 0.25 for p in picked):
+            picked.append(t)
+    while len(picked) < n:
+        picked.append(max(even, key=lambda t: min(abs(t - p) for p in picked)))
+    return [round(t, 2) for t in sorted(picked)]
+
+
+def evidence(issue: dict, need: float) -> dict:
+    """The model's time, constraint and sureness, kept only in the shapes the screen expects."""
+    out = {k: v for k, v in issue.items() if k not in ("at_s", "constraint", "sure")}
+    t = issue.get("at_s")
+    if isinstance(t, (int, float)) and not isinstance(t, bool) and 0 <= t <= need:
+        out["at_s"] = round(float(t), 2)
+    c = issue.get("constraint")
+    if isinstance(c, str) and c.strip():
+        out["constraint"] = " ".join(c.split())[:200]
+    if issue.get("sure") in ("high", "medium", "low"):
+        out["sure"] = issue["sure"]
+    return out
+
+
+def _frames_at(path: str, need: float, n: int = 3, times: list[float] | None = None) -> list[tuple[float, str]]:
     """(seconds into the shot, JPEG as base64) for n frames spread over the part of the take that ends up in the edit."""
     out = []
     with tempfile.TemporaryDirectory() as tmp:
-        for i in range(n):
-            t = need * (i + 0.5) / n
+        for i, t in enumerate(times or [need * (k + 0.5) / n for k in range(n)]):
             f = os.path.join(tmp, f"f{i}.jpg")
             subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.2f}", "-i", path,
                             "-frames:v", "1", "-vf", "scale=768:-2", "-q:v", "4", f], creationflags=NO_WINDOW)
@@ -119,7 +149,15 @@ def performance_brief(d: str, shot: dict) -> dict | None:
     ask = {"emotion": shot.get("emotion"), "intensity_1_to_10": shot.get("performance_intensity"), "performance": shot.get("performance"), "expression": shot.get("expression"),
            "movement": shot.get("movement"), "beats": [{"from_s": b["t0"], "to_s": b["t1"], "what": b["what"], **{k: b[k] for k in ("face", "eyes", "hands", "breath") if b.get(k)}} for b in beats],
            "arc": arc}
-    return {k: v for k, v in ask.items() if v not in (None, "", [])} or None
+    ask = {k: v for k, v in ask.items() if v not in (None, "", [])}
+    if not ask:
+        return None
+    try:
+        from . import shot_direction
+        ask.update({k: v for k, v in shot_direction.settled(shot_direction.resolve(d, shot)).items() if k not in ask})
+    except Exception:                                 # direction that cannot be read must not stop the review
+        pass
+    return ask
 
 
 def _image(path: str, max_w: int = 1024) -> str:
@@ -152,7 +190,10 @@ def visual(d: str, project: dict, shot: dict, take: str, need: float) -> dict | 
              "wardrobe": shot.get("wardrobe"), "continuity": shot.get("continuity"),
              "look": resolve_look(project, shot.get("scene"), shot.get("id"))["prompt"], **({"acting_asked_for": acting_ask} if acting_ask else {})}
     content.append({"type": "input_text", "text": "Shot contract: " + json.dumps(brief, ensure_ascii=False) + "\nFrames from the take:"})
-    for t, f in _frames_at(take, need, 5 if acting_ask else 3):        # a performance needs more frames than a still life: the change over time is the point
+    n = 5 if acting_ask else 3          # a performance needs more frames than a still life: the change over time is the point
+    changes = [b["from_s"] for b in (acting_ask or {}).get("beats") or [] if 0 < b["from_s"] < need]
+    frames = _frames_at(take, need, n, times=sample_times(need, n, changes)) if changes else _frames_at(take, need, n)
+    for t, f in frames:
         content.append({"type": "input_text", "text": f"Frame at {t:g} s of {round(need, 1):g} s:"})
         content.append({"type": "input_image", "image_url": f"data:image/jpeg;base64,{f}"})
     resp = client.responses.create(
@@ -161,6 +202,8 @@ def visual(d: str, project: dict, shot: dict, take: str, need: float) -> dict | 
         text={"format": {"type": "json_schema", "name": "take_review", "schema": ISSUE_SCHEMA, "strict": True}},
     )
     out = json.loads(resp.output_text)
+    out["issues"] = [evidence(i, need) for i in out.get("issues") or [] if isinstance(i, dict)]
+    out["frames_at"] = [t for t, _ in frames]
     for i in out.get("issues") or []:                       # a flagged hand or limb carries the standard correction, so Fix asks for exactly that
         if isinstance(i, dict) and i.get("kind") == "anatomy":
             i["fix"] = with_fix(i.get("fix", ""))

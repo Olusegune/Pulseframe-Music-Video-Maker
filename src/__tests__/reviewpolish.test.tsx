@@ -73,3 +73,13 @@ describe("the Review sheet", () => {
     expect(html.match(/btn small ghost/g)!.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("what a review looked at", () => {
+  it("says each check apart, and nothing for an old review", async () => {
+    const { checkedLine, evidenceLine } = await import("../reviewSwap");
+    expect(checkedLine({ reviewed: true, coverage: { technical: "passed", visual: "unable", performance: "not_run" } })).toBe("File: passed · Picture: could not check · Acting: not checked");
+    expect(checkedLine({ reviewed: true })).toBe("");
+    expect(evidenceLine({ at_s: 0, constraint: "a trimmed beard", sure: "low" })).toBe("Seen at 0 s · Asked: a trimmed beard · Checker is unsure");
+    expect(evidenceLine({})).toBe("");
+  });
+});

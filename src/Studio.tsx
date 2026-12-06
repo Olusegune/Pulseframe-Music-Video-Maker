@@ -49,6 +49,7 @@ import { PerformanceDirectorSheet } from "./PerformanceDirector";
 import { PresetLibrarySheet } from "./PresetLibrary";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip, goldenSteps } from "./GoldenStrip";
+import { WhatsNext } from "./WhatsNext";
 import { primaryAction } from "./primaryAction";
 import { phaseOf, railLayout, type ToolId } from "./railTools";
 import { useDismiss } from "./useDismiss";
@@ -71,7 +72,7 @@ import { ColourStudioSheet } from "./ColourStudio";
 import { EditCutsSheet } from "./EditCuts";
 import { MotionSheet } from "./MotionPresets";
 import { DirectorStyleSheet } from "./DirectorStyle";
-import { DirectorChat } from "./DirectorChat";
+import { AssistantPanel } from "./AssistantPanel";
 import { MakeMyFilmSheet } from "./MakeMyFilm";
 import { beatGrid } from "./overlayMotion";
 import { UpgradePanel } from "./Upgrade";
@@ -219,7 +220,15 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [cutsOpen, setCutsOpen] = useState(false);
   const [motionOpen, setMotionOpen] = useState(false);
   const [dstyleOpen, setDstyleOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
+  const assistOver = useNarrow(1849);            // too narrow for a column of its own: it starts folded and slides over the studio
+  const [assistWide, setAssistWide] = useState(() => { try { return localStorage.getItem("pf-assist") !== "closed"; } catch { return true; } });
+  const [assistPop, setAssistPop] = useState(false);
+  const [askNow, setAskNow] = useState(0);
+  const assistOpen = assistOver ? assistPop : assistWide;
+  const showAssist = (on: boolean) => {
+    if (assistOver) setAssistPop(on); else { setAssistWide(on); try { localStorage.setItem("pf-assist", on ? "open" : "closed"); } catch { /* remembered for this visit only */ } }
+  };
+  const askDirector = () => { if (focus) setFocusMode(false); showAssist(true); setAskNow((n) => n + 1); };
   const [filmOpen, setFilmOpen] = useState(false);
   const [layerSel, setLayerSel] = useState<string | null>(null);
   const [focusLayer, setFocusLayer] = useState<Overlay | null>(null);
@@ -522,7 +531,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     }).catch(() => { if (live) setLookFound(null); }), 1500);
     return () => { live = false; clearTimeout(t); };
   }, [project.dir, plan, kfCount]);
-  const folded = useBarFold(barRef, [director, !!night?.active, Object.keys(pendingKf).length, shots.length, !!plan, project.directed, keys.fal, keys.kie, inspector, toRender.length]);
+  const folded = useBarFold(barRef, [director, !!night?.active, Object.keys(pendingKf).length, shots.length, !!plan, project.directed, keys.fal, keys.kie, inspector, toRender.length, assistOpen, assistOver]);
   const narrowBar = narrowWindow || folded;
   const goldenIn = {
     hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
@@ -553,7 +562,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     film: { icon: <I.Rocket />, label: "Make my film", onClick: () => setFilmOpen(true) },
     motion: { icon: <I.Sparkle />, label: "Motion", onClick: () => setMotionOpen(true) },
     dstyle: { icon: <I.Sparkle />, label: "Director style", onClick: () => setDstyleOpen(true) },
-    chat: { icon: <I.Sparkle />, label: "Ask the director", onClick: () => setChatOpen(true) },
+    chat: { icon: <I.Sparkle />, label: "Ask the director", onClick: askDirector },
     cuts: { icon: <I.Scissors />, label: "Edit cuts", onClick: () => setCutsOpen(true) },
     grade: { icon: <I.Sliders />, label: "Colour Studio", onClick: () => setGradeOpen(true) },
     colour: { icon: <I.Lens />, label: "Colour match", onClick: () => setColourOpen(true) },
@@ -582,8 +591,24 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     catch (e) { setError(errorText(e)); }
   };
 
+  const goStep = (step: string) => {
+    const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
+    if (step.startsWith("test:")) open(step.slice(5), "video");
+    else if (step === "refs") setLibraryOpen(true);
+    else if (step === "export") setExporting(true);
+    else if (step === "keyframes") { setSelectAll(true); setSelecting(true); }
+    else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
+  };
+  const upNext = goldenSteps(goldenIn).next;
+  // one place for what to do next: at the top of the assistant while it is open, otherwise above the player
+  const whatsNext = plan && <WhatsNext projectKey={project.dir}
+    test={upNext?.id === "video" && upNext.done === 0 ? testPick : null} onOpenTest={(id) => goStep(`test:${id}`)} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined}
+    look={lookFound} onLook={() => { setSelectAll(true); setSelecting(true); }}
+    tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
+    onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }} />;
+
   return (
-    <div className={`studio ${focus ? "focus" : ""}`}>
+    <div className={`studio ${focus ? "focus" : ""} ${assistOpen && !assistOver ? "assisted" : ""}`}>
       {focus && <button className="btn ghost focus-exit" onClick={() => setFocusMode(false)}>Exit full screen (Esc)</button>}
       <nav className="rail" aria-label="Main">
         <div className="logo"><I.Mark size={26} /></div>
@@ -666,18 +691,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)} tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
-          onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }}
-          look={lookFound} onLook={() => { setSelectAll(true); setSelecting(true); }} test={testPick} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
-          input={goldenIn}
-          onGo={(step) => {
-            const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
-            if (step.startsWith("test:")) open(step.slice(5), "video");
-            else if (step === "refs") setLibraryOpen(true);
-            else if (step === "export") setExporting(true);
-            else if (step === "keyframes") { setSelectAll(true); setSelecting(true); }
-            else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
-          }} />}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null} input={goldenIn} onGo={goStep} />}
+        {!assistOpen && whatsNext}
 
         {!plan && onProduce && <div className="pr-callout">
           <span className="pr-callout-ic"><I.Sparkle size={20} /></span>
@@ -722,7 +737,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         </div>
       </main>
 
-      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector" style={inspector ? { width: narrowBar ? Math.min(inspW, Math.max(300, Math.round(window.innerWidth * 0.31))) : inspW } : undefined}>
+      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector" style={inspector ? { width: narrowBar ? Math.min(inspW, Math.max(300, Math.round(window.innerWidth * 0.31) - 38)) : inspW } : undefined}>
         {inspector && <div className="insp-resize" onPointerDown={dragInspector} title="Drag to resize" role="separator" aria-orientation="vertical" />}
         {layersOpen && <LayersPanel docked dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
         <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
@@ -824,7 +839,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
                                     else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else if (where === "keyframes") { setSelectAll(true); setSelecting(true); } else { setSel(null); setInspector(true); } }} />}
-      {agentOpen && <AgentSheet dir={project.dir} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {agentOpen && <AgentSheet dir={project.dir} onChat={() => { setAgentOpen(false); askDirector(); }} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
                                    onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {queueOpen && <RenderQueueSheet dir={project.dir} jobs={jobs} shots={shots} onJob={(j) => mergeJobs([j])} onClose={() => setQueueOpen(false)} onReview={() => setReviewing(true)}
@@ -861,7 +876,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {testShot && !testing && !confirmAll && <TestShotWatch dir={project.dir} shot={testShot} job={latest.get(testShot)} remaining={toRender.filter((s) => s.id !== testShot).length}
         onApplyAll={() => setConfirmAll(true)} onChangeLook={() => setLookOpen(true)} onDismiss={() => setTestShot(null)} />}
       {filmOpen && <MakeMyFilmSheet dir={project.dir} onClose={() => setFilmOpen(false)} />}
-      {chatOpen && <DirectorChat dir={project.dir} onClose={() => setChatOpen(false)} onSuggestions={() => { setChatOpen(false); setAgentOpen(true); }} />}
+      <AssistantPanel key={`assist:${project.dir}`} next={whatsNext} dir={project.dir} open={assistOpen} overlay={assistOver} focusAsk={askNow} onOpen={askDirector} onFold={() => showAssist(false)} onChanged={() => { reloadBoard(); onReload(); }} />
       {dstyleOpen && <DirectorStyleSheet dir={project.dir} onClose={() => setDstyleOpen(false)} onChanged={onReload} />}
       {motionOpen && <MotionSheet dir={project.dir} onClose={() => setMotionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {cutsOpen && <EditCutsSheet dir={project.dir} initialShot={sel?.kind === "shot" ? sel.id : null} onClose={() => setCutsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
@@ -902,7 +917,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "instruments", label: "Instruments: show what the music plays", hint: "Say which instruments the song has and when; shots where one plays get a recommendation to show it being played", run: () => setInstOpen(true) },
           { id: "art-style", label: "Art style: the look and its rules", hint: "The style of the whole video, its proportions, palette, lighting, materials and animation rules, and a different look for one scene", run: () => setStyleOpen(true) },
           plan && { id: "make-my-film", label: "Make my film: keyframes, videos and export on the cloud, up to a spending limit", hint: "Prices the whole film first, asks for the most it may spend, checks that limit against what was really charged before every batch, and stops there", run: () => setFilmOpen(true) },
-          plan && { id: "chat", label: "Ask the director: say what you want", hint: "Chat with an assistant that looks at your project and suggests or makes changes with the film's own tools (direct it like a filmmaker, give a note, check before export). A change is a suggestion you apply; a render is only ever a suggestion with its price", run: () => setChatOpen(true) },
+          plan && { id: "chat", label: "Ask the director: say what you want", hint: "Chat with an assistant that looks at your project and suggests or makes changes with the film's own tools (direct it like a filmmaker, give a note, check before export). A change is a suggestion you apply; a render is only ever a suggestion with its price", run: askDirector },
           plan && { id: "dstyle", label: "Director style: direct in the manner of a filmmaker", hint: "Choose a manner (Coogler, Nolan, Villeneuve and others) or describe your own; only its craft (pace, camera, light, acting) reaches the Director, never a name, and your look is not changed (free to choose)", run: () => setDstyleOpen(true) },
           plan && { id: "motion", label: "Motion: animated lyrics, titles and section labels", hint: "Recipes that make ordinary layers from your song (lyrics that follow its energy, a title card, a lower third, end credits, section labels); you see what they would make first, and can change every layer by hand (free)", run: () => setMotionOpen(true) },
           plan && { id: "edit-cuts", label: "Edit cuts: move a cut on the song, reverse or freeze a shot", hint: "Move the cut between two shots (the film and the song keep their length), snap it to a beat, bar or phrase, play a shot backwards or hold its picture still, with undo (free; no take is touched)", run: () => setCutsOpen(true) },
@@ -1454,12 +1469,13 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
     aspect_ratio: project.project.aspect_ratio ?? "16:9", quality: project.project.quality ?? "standard",
     lip_sync: project.project.lip_sync ?? "auto",
     vocalist: (project.project as { vocalist?: string }).vocalist ?? "onscreen",
+    keyframe_remake: project.project.keyframe_remake ?? "auto",
   });
   const [err, setErr] = useState("");
   const change = async (k: keyof typeof s, v: string) => {
     const next = { ...s, [k]: v };
     setS(next); setErr("");
-    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else if (k === "vocalist") await api.setProjectSettings(project.dir, { vocalist: v as "onscreen" | "offscreen" }); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
+    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else if (k === "vocalist") await api.setProjectSettings(project.dir, { vocalist: v as "onscreen" | "offscreen" }); else if (k === "keyframe_remake") await api.setProjectSettings(project.dir, { keyframe_remake: v as "auto" | "off" }); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
   };
   return (
     <div className="insp-section">
@@ -1483,6 +1499,11 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
         <select className="text-input" value={s.vocalist} onChange={(e) => change("vocalist", e.target.value)} aria-label="Who sings the vocal">
           <option value="onscreen">The people on screen (the lead, in medium shots and closer)</option>
           <option value="offscreen">A narrator or voice-over: nobody on screen sings</option>
+        </select>
+        <span className="k">Failed keyframe</span>
+        <select className="text-input" value={s.keyframe_remake} onChange={(e) => change("keyframe_remake", e.target.value)} aria-label="When a keyframe fails its check">
+          <option value="auto">Make it again once (billed again)</option>
+          <option value="off">Keep it and tell me</option>
         </select>
       </div>
       <p className="dim" style={{ marginTop: 6 }}>Applies to new takes. Each model uses its closest supported option.</p>

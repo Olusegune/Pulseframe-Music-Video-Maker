@@ -1,8 +1,7 @@
 {
-  "version": "1.67.0",
-  "date": "4 Dec 2026",
+  "version": "1.83.1",
+  "date": "6 Dec 2026",
   "notes": [
-    "Create an asset in one window: description with a writing helper, reference pictures, shape and image model",
-    "Every art style card now shows a preview picture"
+    "A safety review of pictures and files in Ask the director: an odd picture number from the AI brain no longer stops the chat, and a damaged or edited suggestion is refused when you press Apply."
   ]
 }

@@ -48,7 +48,7 @@ def _song(d: str) -> str | None:
 
 
 def plan(d: str, start: float = 0.0, end: float | None = None) -> dict:
-    from . import performance_craft as craft, performance_director as pd
+    from . import performance_craft as craft, performance_director as pd, shot_direction
     name, p = _plan(d)
     sm = _read(os.path.join(d, "songmap.json"), {}) or {}
     total = _num(sm.get("duration"), 0.0, 0.0, 36000.0) or max((_num(sh.get("end"), 0.0, 0.0, 36000.0) for sc in p["scenes"] for sh in sc.get("shots", []) if isinstance(sh, dict)), default=0.0)
@@ -73,6 +73,7 @@ def plan(d: str, start: float = 0.0, end: float | None = None) -> dict:
             text = pd.shot_text(d, sh, "video")
             cards.append({"shot": sh["id"], "scene": sc.get("number"), "start": round(s0, 2), "end": round(s1, 2), "image": img,
                           "people": [x for x in sh.get("performers") or [] if isinstance(x, str)], "caption": text or _txt(sh.get("description"), 240), "directed": bool(text), "mode": mode["label"],
+                          "direction": {k: v for k, v in shot_direction.resolve(d, sh).items() if k in ("fields", "missing", "references")},
                           "beats": [{"t": x["rel_t0"], "text": _txt(" ".join(filter(None, [x["character"], "holds still" if x["hold"] and not x["action"] else x["action"]])), 120)}
                                     for x in pd.shot_beats(d, sh)]})
     cards.sort(key=lambda c: c["start"])

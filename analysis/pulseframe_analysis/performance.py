@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import sys
+from .projectlock import writes
 
 PROFILES = {
     "natural": {
@@ -156,6 +157,7 @@ def get(d: str) -> dict:
     return {"profiles": [{"id": k, "label": v["label"], "blurb": v["blurb"]} for k, v in PROFILES.items()], **settings(p), "dance": dance}
 
 
+@writes
 def set_(d: str, data: dict) -> dict:
     path = os.path.join(d, "project.json")
     p = _read(path, {})

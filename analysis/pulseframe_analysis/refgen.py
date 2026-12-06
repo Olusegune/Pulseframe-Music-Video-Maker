@@ -33,6 +33,7 @@ import re
 import sys
 import time
 import uuid
+from .projectlock import writes
 
 MAX_BATCH = 40
 MAX_PROMPT = 1500
@@ -118,7 +119,13 @@ def _built_prompt(project: dict, item: dict) -> str:
             "wardrobe": f"Outfit sheet for {name}: front and back views, laid out on a plain background.",
             "prop": f"Prop reference sheet: {name}. Front, side and three-quarter views with a simple scale cue.",
             "set": f"Establishing view of the place: {name}, the whole room or location, lit as in the story."}[kind]
-    return " ".join(x for x in (look.strip(), what, f"Design, keep exactly: {facts}." if facts else "") if x)
+    return " ".join(x for x in (look.strip(), what, f"Design, keep exactly: {facts}." if facts else "", _proportion_words(item)) if x)
+
+
+def _proportion_words(item: dict) -> str:
+    """A character's saved proportion words (library.set_proportions), or nothing."""
+    from .library import shape_words
+    return shape_words({"library": {"items": [item]}}, item.get("name", ""))
 
 
 def _project(d: str) -> dict:
@@ -201,7 +208,7 @@ def view_candidates(d: str, views: list[str] | tuple, notes: dict | None = None)
         subject = {"character": f"{it['name']}, one person, full body unless it is the face view, standing in a relaxed neutral pose",
                    "wardrobe": f"the outfit {it['name']}, laid out on its own", "prop": f"the prop {it['name']}, on its own"}[kind]
         facts = "; ".join(it.get("locked_rules") or []) or (it.get("notes") or "")
-        base = f"One single view of {subject}, {ANGLE_SAYS[angle]}. Exactly one picture of it, not a sheet and not several views." + (f" Design, keep exactly: {facts}." if facts else "")
+        base = f"One single view of {subject}, {ANGLE_SAYS[angle]}. Exactly one picture of it, not a sheet and not several views." + (f" Design, keep exactly: {facts}." if facts else "") + (f" {_proportion_words(it)}" if _proportion_words(it) else "")
         out.append({"id": vid, "name": f"{it['name']}, {label}", "kind": kind, "aspect_kind": "view", "reason": "made again" if angle in (it.get("views") or {}) else "no view yet",
                     "prompt": _clip(base + _note(notes, vid) + PLAIN[kind] + NO_TEXT), "prompt_from": "built from the item's notes",
                     "refs": [{"path": main, "label": f"{it['name']}: keep exactly this identity, design, materials and art style; change only the angle"}],
@@ -556,6 +563,7 @@ def status(d: str, restyle: list[str] | tuple = (), views: list[str] | tuple = (
                                                  for j in sorted(jobs, key=lambda x: x["created"], reverse=True)]}
 
 
+@writes
 def use(d: str, job_id: str) -> dict:
     """Make a finished picture the reference picture of its item. The item's written specs stay with it; a group picture it only
     shared with others is replaced for this item alone."""
@@ -605,6 +613,7 @@ def use(d: str, job_id: str) -> dict:
 SHEET_HEIGHT = 900
 
 
+@writes
 def sheet(d: str, item_id: str) -> dict:
     """Put an item's views side by side in one picture, for you to look at or send to someone. Made here, free. It is not sent to models,
     which copy a sheet's panels into single frames; the views themselves are the references."""
@@ -659,6 +668,7 @@ def _use_sheet(d: str, store, j: dict) -> dict:
     return status(d)
 
 
+@writes
 def own(d: str, item_id: str, rel: str) -> dict:
     """Use a picture of your own (already in the project) for a card, instead of making one. Its written specs stay with it."""
     from . import library

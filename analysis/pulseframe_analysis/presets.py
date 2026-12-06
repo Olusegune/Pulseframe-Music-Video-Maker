@@ -33,6 +33,7 @@ import sys
 import time
 
 from .acting import _num, _read, _txt, _write, emit
+from .projectlock import writes
 
 SCHEMA = 1
 TYPES = ("production", "treatment", "performance", "visual", "delivery")
@@ -164,6 +165,7 @@ def load_state(d: str) -> dict:
     return parse_state(_read(_path(d), {}))
 
 
+@writes
 def _write_state(d: str, change) -> dict:
     os.makedirs(root(d), exist_ok=True)
     cur = load_state(d)
@@ -267,12 +269,14 @@ def plan(d: str, stack: list[str], replace: list[str] | None = None) -> dict:
 
 # ---------------------------------------------------------------- applying and undoing
 
+@writes
 def _put_project(d: str, change) -> None:
     p = _project(d)
     change(p)
     _write(os.path.join(d, "project.json"), p)
 
 
+@writes
 def _set(d: str, key: str, value) -> None:
     from . import performance, performance_director as pd
     if key == "look":

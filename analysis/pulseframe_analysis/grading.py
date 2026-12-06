@@ -30,6 +30,7 @@ import os
 import subprocess
 import sys
 import time
+from .projectlock import writes
 
 SCHEMA = 1
 SPACES = ("rec709", "srgb", "log", "hdr_pq", "hdr_hlg", "dci_p3", "other")
@@ -328,6 +329,7 @@ def _cube_text(title: str, dims: int, size: int, rows) -> str:
     return "\n".join(head + [f"{r:.6f} {g:.6f} {b:.6f}" for r, g, b in rows]) + "\n"
 
 
+@writes
 def lut_import(d: str, path: str, name: str = "", kind: str = "creative", space_in: str = "rec709", space_out: str = "rec709") -> dict:
     """Take a LUT file you picked: checked, then copied in by the hash of its content. Reading it changes nothing of yours."""
     if kind not in ("creative", "technical"):
@@ -369,6 +371,7 @@ def _lut_users(cur: dict, lid: str) -> list[str]:
     return [f"{s} {k}".strip() for s, table in tables for k, g in table.items() if (g.get("lut") or {}).get("id") == lid]
 
 
+@writes
 def lut_remove(d: str, lid: str) -> dict:
     def change(cur):
         if lid not in cur["luts"]:
@@ -384,6 +387,7 @@ def lut_remove(d: str, lid: str) -> dict:
     return out
 
 
+@writes
 def lut_favorite(d: str, lid: str, on: bool) -> dict:
     def change(cur):
         if lid not in cur["luts"]:
@@ -503,6 +507,7 @@ def _scope_ok(scope: str, key) -> str:
     return k
 
 
+@writes
 def set_grade(d: str, scope: str, key, grade: dict) -> dict:
     k = _scope_ok(scope, key)
     g = clean_grade(grade)
@@ -528,6 +533,7 @@ def clear_grade(d: str, scope: str, key) -> dict:
     return set_grade(d, scope, key, {})
 
 
+@writes
 def preset_save(d: str, name: str, scope: str, key) -> dict:
     nm = " ".join(str(name or "").split())[:60]
     if not nm:
@@ -547,6 +553,7 @@ def preset_apply(d: str, name: str, scope: str, key) -> dict:
     return set_grade(d, scope, key, p)
 
 
+@writes
 def preset_delete(d: str, name: str) -> dict:
     def change(cur):
         if str(name) not in cur["presets"]:
@@ -555,6 +562,7 @@ def preset_delete(d: str, name: str) -> dict:
     return _save(d, change, "deleted a saved look")
 
 
+@writes
 def undo(d: str) -> dict:
     """Put back what the last change replaced: a grade or a saved look."""
     cur = load(d)
@@ -570,6 +578,7 @@ def undo(d: str) -> dict:
     return state(d)
 
 
+@writes
 def redo(d: str) -> dict:
     """Do again what was just undone (until a new change is made)."""
     cur = load(d)
