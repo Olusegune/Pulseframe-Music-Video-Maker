@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.83.0 (2026-12-05)
+
+- Edit my film: a reviewed editing pass over the whole film in a style you choose (Sleek, Kinetic, Cinematic, Minimal). It moves cuts onto the beat, picks transitions from the song's sections, shows more of the takes and matches colour, then waits for your tick and Apply as one undo step. Free, made by rules on this computer, and the assistant can only suggest it.
+
 ## 1.82.1 (2026-12-05)
 
 - Ask the director now knows the format and allowed values of every tool setting, so changes such as take windows and transitions are no longer refused because it guessed wrong.

@@ -69,15 +69,16 @@ export function useSuggestions(dir: string, onChanged?: () => void) {
 export type Suggestions = ReturnType<typeof useSuggestions>;
 
 /** One waiting suggestion with its two answers. A render shows its price before it can be started. */
-export function SuggestionCard({ p, s, dir }: { p: AgentProposal; s: Suggestions; dir?: string }) {
+export function SuggestionCard({ p, s, dir, onReview }: { p: AgentProposal; s: Suggestions; dir?: string; onReview?: (p: AgentProposal) => void }) {
   const usd = p.cost?.usd ?? s.priced[p.id];
+  const review = p.tool === "edit_my_film" && !!onReview;          // an editing pass is read and ticked in its own sheet; its Apply is there
   const picture = dir ? waitingPicture(p) : null;
   return (
     <div className="tw-row ag-row">
       {picture && <img className="ag-picture" src={api.mediaUrl(`${dir}/${picture}`)} alt="The picture this suggestion uses" />}
       <div><b>{proposalText(p)}</b>{p.reason && <div className="dim">{p.reason}</div>}<div className="dim">from {p.actor === "chat" ? "this assistant" : p.actor}</div></div>
       <button className="btn small" disabled={!!s.busy} onClick={() => s.answer(p, "reject")}>Not now</button>
-      {p.tool === "render_shots" && usd == null
+      {p.tool === "edit_my_film" && !onReview ? <span className="dim">Review it in Ask the director</span> : review ? <button className="btn small primary" disabled={!!s.busy} onClick={() => onReview!(p)}>Review the changes</button> : p.tool === "render_shots" && usd == null
         ? <button className="btn small primary" disabled={!!s.busy} onClick={() => s.getPrice(p)}>{s.busy === p.id ? "Working out the price…" : "Show the price"}</button>
         : <button className="btn small primary" disabled={!!s.busy} onClick={() => s.answer(p, "apply")}>{s.busy === p.id ? "Applying…" : p.tool === "render_shots" ? `Render (about $${(usd as number).toFixed(2)})` : "Apply"}</button>}
     </div>

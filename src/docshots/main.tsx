@@ -35,6 +35,7 @@ import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
 import { DirectorStyleSheet } from "../DirectorStyle";
+import { EditPassSheet } from "../EditPassSheet";
 import { AssistantPanel } from "../AssistantPanel";
 import { HandFix } from "../HandFix";
 import { RoutingSheet } from "../Routing";
@@ -210,6 +211,17 @@ mockIPC((cmd, a) => {
         { id: "approve", kind: "export", level: "note", title: "55 shots use the newest take because none was approved", detail: "That is fine if the newest is the one you want. Approve the takes you chose so a later render never replaces them.", shots: [], more: 0, open: "review", label: "Open Review" },
         { id: "climax", kind: "climax_pace", level: "note", title: "The high point (Final Chorus) is cut no faster than the rest", detail: "A climax usually cuts faster than what leads to it.", shots: ["S09-01", "S09-02", "S09-03"], more: 0, open: "review_cut" },
         { id: "identity", kind: "continuity", level: "note", title: "A character may look different in 3 shots", detail: "The wardrobe notes of the shots in a scene do not agree.", shots: ["S02-05", "S02-06", "S06-06"], more: 0, open: "review_cut" }] };
+    case "edit_pass": return x.action === "styles" ? { styles: [{ id: "sleek", label: "Sleek", blurb: "Cuts on the beat. Dissolves only where the song changes section. Nothing showy." },
+        { id: "kinetic", label: "Kinetic", blurb: "Cuts on the bar. A flash where the music lifts, a whip on a loud accent, a dissolve where it drops." },
+        { id: "cinematic", label: "Cinematic", blurb: "Fewer, longer cuts on the bar. Slow dissolves where the music changes or is quiet. Shots end on their last frame." },
+        { id: "minimal", label: "Minimal", blurb: "Fix only what is wrong: cuts that clearly miss the beat, and footage the film throws away. Adds nothing." }] }
+      : { id: "abc1234567", style: "sleek", label: "Sleek", scenes: [1, 2, 3], needs: [{ kind: "busy", title: "3 shots ask more than their time can show", shots: ["S08-05", "S06-03", "S02-04"], open: "pacing" }, { kind: "continuity", title: "2 continuity warnings (a character may look different between shots)", shots: ["S02-05", "S06-06"], open: "continuity" }],
+        numbers: { cuts_on_beat: { before: 38, after: 81 }, footage_left_out_s: { before: 41.2, after: 6.4 }, transition_kinds: { before: 5, after: 2 } },
+        items: [{ id: "001", group: "cuts", shots: ["S01-03", "S01-04"], what: "Move the cut between S01-03 and S01-04 from 12.46 s to 12.50 s", why: "It lands on the bar (40 ms away).", before: "12.46 s", after: "12.50 s" },
+          { id: "002", group: "cuts", shots: ["S03-01", "S03-02"], what: "Move the cut between S03-01 and S03-02 from 31.83 s to 32.00 s", why: "It lands on the beat (170 ms away).", before: "31.83 s", after: "32.00 s" },
+          { id: "003", group: "transitions", shots: ["S05-01"], what: "S05-01: dissolve in (0.6 s)", why: "The music drops here (energy 8 to 4).", before: "cut", after: "dissolve" },
+          { id: "004", group: "footage", shots: ["S08-05"], what: "S08-05: show the end of the take", why: "The last thing in the shot is its payoff, so the film shows the end of the take. 1.9 s of footage is left out now; 0.0 s after.", before: "1.9 s left out", after: "less left out" },
+          { id: "005", group: "colour", shots: [], what: "Match the colour of the shots to each other", why: "AI takes of one scene differ in brightness and tint. Matching is applied only when the film is made; no take is changed.", before: "off", after: "on" }] };
     case "confirm_spend": return "docshot-token";
     case "keyframe_check": if (x.action === "faces_plan") return { people: { Sege: 5, Amara: 3 }, pictures: 8, can: true, reason: "", empty: "" };
       return { checked: 8, total: 8, ok: false, faces_compared: false, cast: { name: "yellow", amount: 0.09 }, findings: [
@@ -507,6 +519,7 @@ const scenes: Record<string, () => ReactNode> = {
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   directorstyle: () => <DirectorStyleSheet dir={DIR} onClose={noop} />,
+  editpass: () => <EditPassSheet dir={DIR} onClose={noop} />,
   directorchat: () => <div style={{ height: "100vh", display: "flex", justifyContent: "flex-end" }}><AssistantPanel dir={DIR} open onOpen={noop} onFold={noop} /></div>,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,
   planbudget: () => <RoutingSheet dir={DIR} onClose={noop} />,

@@ -58,6 +58,7 @@ HTTP_EXCLUDED = ("export_film",)   # over HTTP: a film takes minutes and a lot o
 TOOLS: dict[str, dict] = {}
 # Tools that use a picture the filmmaker gave the assistant in the app. Only the chat offers them (not an outside program), and they only ever suggest.
 PICTURE_TOOLS = ("picture_for_asset", "new_asset_from_picture", "picture_for_shot")
+ALWAYS_PROPOSE = PICTURE_TOOLS + ("edit_my_film",)          # these never act at once, in any mode: the filmmaker reviews and applies
 
 
 class ToolError(Exception):
@@ -341,6 +342,30 @@ def _picture_for_shot(d: str, a: dict) -> dict:
     return {"shot": a["shot"], "as": a["as"]}
 
 
+_STYLE = {"type": "string", "enum": ["sleek", "kinetic", "cinematic", "minimal"], "description": "sleek: cuts on the beat, dissolves at section changes. kinetic: cuts on the bar, flashes and whips. cinematic: fewer, longer cuts, slow dissolves. minimal: fix only what is wrong."}
+_SCENE = {"type": "integer", "minimum": 1, "maximum": 10000, "description": "Only this scene number (they start at 1); leave this out for the whole film, never 0."}
+
+
+@tool("plan_edit", "Look at what an editing pass would do to the film in a style, without changing anything: how many cuts, transitions, footage and colour changes, before and after numbers, and what it cannot change.",
+      {"style": _STYLE, "scene": _SCENE}, ["style"])
+def _plan_edit(d: str, a: dict) -> dict:
+    from . import editpass
+    p = editpass.plan(d, a["style"], {"scene": a["scene"]} if "scene" in a else None)
+    return {"style": p["style"], "changes": p["groups"], "numbers": p["numbers"], "needs_you": [n["title"] for n in p["needs"]], "examples": [i["what"] for i in p["items"][:6]]}
+
+
+@tool("edit_my_film", "Ask for an editing pass over the film, in a style: cuts moved onto the music, transitions to fit its sections, less footage left out, colour matched. Only a suggestion: the filmmaker "
+      "reviews every change, ticks what to keep and applies them as one undo step. Free. Say what you looked at with plan_edit first.",
+      {"style": _STYLE, "scene": _SCENE, "reason": {"type": "string", "maxLength": 400}}, ["style", "reason"], tier="write")
+def _edit_my_film(d: str, a: dict) -> dict:
+    """Runs only when the filmmaker applies the suggestion (the sheet applies the ticked changes itself): the whole pass as it is now."""
+    from . import editpass
+    made = editpass.make(d, a["style"], {"scene": a["scene"]} if "scene" in a else None)
+    if not made["items"]:
+        return {"applied": 0, "skipped": [], "note": "There was nothing to change in that style."}
+    return editpass.apply(d, made["id"])
+
+
 def says(d: str, p: dict) -> str | None:
     """What a picture suggestion would do, in words made from the suggestion itself every time it is shown (never stored words, which could say something else)."""
     name, a = p.get("tool"), p.get("args") if isinstance(p.get("args"), dict) else {}
@@ -350,6 +375,9 @@ def says(d: str, p: dict) -> str | None:
         return f"Add this picture to {who}" if a.get("how") == "add" else f"Use this picture as {who}'s picture"
     if name == "new_asset_from_picture":
         return f"New {str(a.get('kind'))[:20]} from this picture, called {str(a.get('name'))[:80]}"
+    if name == "edit_my_film":
+        part = f" (scene {a['scene']})" if isinstance(a.get("scene"), int) else ""
+        return f"Edit the film{part} in a {str(a.get('style'))[:20]} style: review the changes, keep the ones you like"
     if name == "picture_for_shot":
         return f"Use this picture as the {'end' if a.get('as') == 'end' else 'start'} picture of {str(a.get('shot'))[:32]}"
     return None
@@ -621,7 +649,7 @@ def call(d: str, name: str, args: dict | None, mode: str = "propose", who: str =
     t = TOOLS[name]
     _check(args, t["inputSchema"])
     _current_actor = who
-    if t["tier"] == "spend" or name in PICTURE_TOOLS or (t["tier"] == "write" and mode == "propose"):
+    if t["tier"] == "spend" or name in ALWAYS_PROPOSE or (t["tier"] == "write" and mode == "propose"):
         out = _propose(d, name, args, who)
         _log(d, who, name, args, f"proposed {out['proposal']}")
         return out

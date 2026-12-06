@@ -4,6 +4,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errorText, type ChatStep, type ChatTurn, type ChatWho } from "./api";
 import { historyFor, stepLine } from "./chatView";
 import { SuggestionCard, useSuggestions } from "./Suggestions";
+import { EditPassSheet } from "./EditPassSheet";
 import * as I from "./icons";
 import "./directorchat.css";
 
@@ -36,6 +37,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
   const [loaded, setLoaded] = useState(false);
   const [files, setFiles] = useState<Attached[]>([]);
   const [over, setOver] = useState(false);
+  const [edit, setEdit] = useState<{ style?: string; scene?: number; proposal?: string } | null>(null);
   const panel = useRef<HTMLElement>(null);
   const asked = useRef(false);
   const end = useRef<HTMLDivElement>(null);
@@ -109,6 +111,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
       if (direct && r.steps?.some((s) => s.status === "done")) onChanged?.();
     } catch (e) { setErr(errorText(e)); setText(m); } finally { setBusy(false); }
   };
+  const reviewPass = (p: { id: string; args: { style?: string; scene?: number } }) => setEdit({ style: p.args.style, scene: typeof p.args.scene === "number" ? p.args.scene : undefined, proposal: p.id });
   const clear = async () => {
     setClearing(false); setErr("");
     try { await api.chatClear(dir); setRows([]); } catch (e) { setErr(errorText(e)); }
@@ -133,17 +136,17 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
       {next}
       <div className="chat-log" role="log" aria-live="polite" aria-label="Conversation" tabIndex={0}>
         {loaded && !rows.length && <div className="chat-start"><p className="dim">Say what you want in your own words. It looks at your project, then suggests changes you can apply. Try:</p>
-          <div className="chat-chips">{STARTERS.map((s) => <button key={s} className="chat-chip" disabled={busy} onClick={() => send(s)}>{s}</button>)}</div></div>}
+          <div className="chat-chips"><button className="chat-chip primary" disabled={busy} onClick={() => setEdit({})}>Edit my film…</button>{STARTERS.map((s) => <button key={s} className="chat-chip" disabled={busy} onClick={() => send(s)}>{s}</button>)}</div></div>}
         {rows.map((r, i) => (
           <div key={i} className={`chat-msg ${r.role}`}>
             <p>{r.content}</p>
             {!!r.files?.length && <div className="chat-files dim">Attached: {r.files.join(", ")}</div>}
             {!!r.steps?.length && <ul className="chat-steps">{r.steps.map((s, j) => { const st = sug.list?.find((x) => x.id === s.proposal)?.status; return <li key={j} className={s.status}>{stepLine(s, st && st !== "pending" ? st : undefined)}</li>; })}</ul>}
-            {(r.steps ?? []).map((s) => { const p = pending.find((x) => x.id === s.proposal); return p ? <SuggestionCard key={p.id} p={p} s={sug} dir={dir} /> : null; })}
+            {(r.steps ?? []).map((s) => { const p = pending.find((x) => x.id === s.proposal); return p ? <SuggestionCard key={p.id} p={p} s={sug} dir={dir} onReview={reviewPass} /> : null; })}
           </div>))}
         {others.length > 0 && <section className="assist-others" aria-label="Also waiting for you">
           <h3>Also waiting for you</h3>
-          {others.map((p) => <SuggestionCard key={p.id} p={p} s={sug} dir={dir} />)}</section>}
+          {others.map((p) => <SuggestionCard key={p.id} p={p} s={sug} dir={dir} onReview={reviewPass} />)}</section>}
         {busy && <p className="dim" role="status"><span className="spin sm" /> Thinking…</p>}
         <div ref={end} />
       </div>
@@ -157,12 +160,14 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
           onFocus={lookWho} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
         <div className="chat-buttons">
+          <button className="btn ghost small" type="button" onClick={() => setEdit({})} disabled={busy}>Edit my film…</button>
           <button className="btn ghost small" type="button" onClick={pick} disabled={busy || files.length >= MAX_FILES} title="Add a picture (PNG, JPG, WebP) or a text file (TXT, MD, LRC), or drop one on this panel. Nothing is sent until you press Send.">Add file</button>
           <button className="btn primary" type="submit" disabled={busy || !loaded || text.trim().length < 2}>Send</button>
         </div>
       </form>
       <p className="dim chat-note">{recipientLine(who)}{files.length > 0 ? ` ${files.length === 1 ? "The file" : `The ${files.length} files`} (text, or a small copy of a picture) ${files.length === 1 ? "goes" : "go"} with it.` : ""} It can mistake things, so read what it says it did.</p>
       <label className="ly-check chat-mode"><input type="checkbox" checked={direct && !mustAsk} disabled={mustAsk} onChange={(e) => setDirect(e.target.checked)} /> {files.length > 0 ? "With a file attached, every change waits for your Apply" : fileRead ? "A file was read here, so changes wait for your Apply (Clear conversation to change that)" : "Make changes straight away (each is one undo step; renders are never started from here)"}</label>
+      {edit && <EditPassSheet dir={dir} style={edit.style} scene={edit.scene} proposal={edit.proposal} onClose={() => { setEdit(null); sug.load(); }} onChanged={onChanged} />}
     </aside>
   );
 }

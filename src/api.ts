@@ -153,9 +153,13 @@ export type DanceRef = { file: string; note: string; added: number };
 export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
 export type DancePlanResult = { signature: { id: string; name: string }; shots: number; skipped?: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
 export type AgentConnect = { python: string; engine: string; project: string; ready: boolean; desktop_config: string; http_command: string };
-export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string; kind?: "video" | "image" }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; says?: string; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
+export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; style?: string; scene?: number; fit?: FitChoice; take_id?: string; provider?: string; model?: string; kind?: "video" | "image" }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; says?: string; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
 export type PacingShot = { shot: string; scene: number | null; start: number; seconds: number; beats: string[]; budget: number; fits: boolean; needs_s: number; take_seconds: number | null; issues: string[];
   advice?: { focus_beat: number; focus_text: string; or_lengthen_to_s: number; message: string } };
+export type EditStyle = { id: string; label: string; blurb: string };
+export type EditPassItem = { id: string; group: "cuts" | "transitions" | "footage" | "colour"; shots: string[]; what: string; why: string; before: string; after: string };
+export type EditPassPlan = { id: string; style: string; label: string; items: EditPassItem[]; needs: { kind: string; title: string; shots: string[]; open: string | null }[]; scenes: number[];
+  numbers: { cuts_on_beat: { before: number | null; after: number | null }; footage_left_out_s: { before: number; after: number }; transition_kinds: { before: number; after: number } } };
 export type PacingReport = { shots: PacingShot[]; summary: { shots: number; too_many_beats: number; clip_longer: number; short: number } };
 export type VersionInfo = { id: string; name: string; at: number; auto: boolean; files: number };
 export type VersionDiff = { a: string; b: string; count: number; same: boolean; changes: { shot: string | null; what: string; a: string; b: string }[] };
@@ -509,6 +513,7 @@ export const api = {
   direction: <T = { project: { profile: string }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
   checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
+  editPass: <T = unknown>(dir: string, action: "styles" | "plan" | "apply" | "undo", data: Record<string, unknown> = {}) => invoke<T>("edit_pass", { dir, action, data }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
   versions: <T = unknown>(dir: string, action: "list" | "save" | "restore" | "diff" | "compare" | "remove", data: Record<string, unknown> = {}) => invoke<T>("versions", { dir, action, data }),
   directorsReview: <T = DirectorsReview>(dir: string, action: "review" | "propose", data: Record<string, unknown> = {}) => invoke<T>("directors_review", { dir, action, data }),

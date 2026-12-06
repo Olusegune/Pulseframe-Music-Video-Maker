@@ -43,3 +43,14 @@
 
 .chat-chips-files img { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; }
 .ag-picture { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 6px; }
+
+.chat-chip.primary { border-color: var(--signal); color: var(--signal-bright); }
+.editpass .ep-styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 10px 0; }
+.editpass .ep-style { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--graphite); color: var(--frost); cursor: pointer; font-size: 12.5px; }
+.editpass .ep-style.on { border-color: var(--signal); background: var(--signal-wash); }
+.editpass .ep-scope { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12.5px; }
+.editpass .ep-numbers { list-style: none; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }
+.editpass .ep-group h3 { margin: 12px 0 4px; font-size: 13px; }
+.editpass .ep-item { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: 12.5px; line-height: 1.4; cursor: pointer; }
+.editpass .ep-item input { margin-top: 3px; }
+.editpass .ep-done { margin: 12px 0; }

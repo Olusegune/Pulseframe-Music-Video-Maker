@@ -1,7 +1,7 @@
 {
-  "version": "1.82.1",
+  "version": "1.83.0",
   "date": "5 Dec 2026",
   "notes": [
-    "Ask the director now knows the format of every tool setting, so take windows and transitions are no longer refused because it guessed wrong."
+    "Edit my film: pick a style (Sleek, Kinetic, Cinematic, Minimal), read the cuts, transitions, footage and colour changes it would make, tick the ones you want and apply them as one undo step. Free, and the assistant can only suggest it."
   ]
 }
