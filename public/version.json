@@ -1,7 +1,7 @@
 {
-  "version": "1.85.0",
+  "version": "1.85.1",
   "date": "6 Dec 2026",
   "notes": [
-    "Proportions has Character types: eight cards with your sculptural pictures (Cartoon villain, Brute, Imp, Gentle giant, Runway model, Sidekick, Gaunt noir, Elder) that turn their shape traits on and off as a draft until you press Save. The whole-body shape traits show their pictures too."
+    "More Proportions presets show your pictures where they are the same idea: the starting points Large-headed, Long-limbed, Compact and Elongated, and the Fashion-tall trait. Presets with no supplied picture show none."
   ]
 }

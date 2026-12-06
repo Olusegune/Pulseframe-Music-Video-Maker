@@ -52,11 +52,21 @@ describe("the character types", () => {
     expect(container.querySelector(".shp-words")?.textContent).toMatch(/^None/);                         // taking it off again leaves the shape as it was
   });
 
+  it("show the starting point's own picture when there is one, and the shared presets icon when there is not", async () => {
+    const { container } = render(<ProportionsTab item={item} onSave={vi.fn(async () => true)} />);
+    const row = () => container.querySelector(".shp-row .shp-icon")!.getAttribute("src");
+    expect(row()).toBe("/art/prop/128/proportion-presets.png");                                       // Natural: no picture supplied
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Starting point" }), "compact");
+    expect(row()).toBe("/art/sculpt/pf-proportion-stocky.png");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Starting point" }), "angular");
+    expect(row()).toBe("/art/prop/128/proportion-presets.png");                                       // nothing borrowed from a different idea
+  });
+
   it("show a picture beside the whole-body shape traits that have one", async () => {
     const { container } = render(<ProportionsTab item={item} onSave={vi.fn(async () => true)} />);
     await userEvent.click(screen.getByText("Shape traits"));
     const imgs = [...container.querySelectorAll("img.shp-icon-big")];
-    expect(imgs).toHaveLength(6);
+    expect(imgs).toHaveLength(7);
     for (const i of imgs) expect(i.getAttribute("src")).toMatch(/^\/art\/sculpt\/pf-proportion-/);
   });
 });

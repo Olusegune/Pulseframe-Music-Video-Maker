@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.85.1 (2026-12-06)
+
+- More of the Proportions presets show your pictures, only where the picture is the same idea: the starting points Large-headed (Big head), Long-limbed (Long limbs), Compact (Stocky) and Elongated (Runway model), and the Fashion-tall trait (Runway model). Natural, Angular, Rounded, Custom, Child proportions, Heavy-set and the rest of the body-part and face presets have no supplied picture and show none; none is borrowed from a different shape.
+
 ## 1.85.0 (2026-12-06)
 
 - The Proportions tab has a Character types section: eight cards (Cartoon villain, Brute, Imp, Gentle giant, Runway model, Sidekick, Gaunt noir, Elder) with the supplied sculptural pictures, each turning on the shape traits it stands for and off again, as a draft until you press Save. The six whole-body shape traits show their pictures too. The pictures are decoration only: not saved with a project and never sent to a model; each is matched to the engine's own preset by an explicit table.

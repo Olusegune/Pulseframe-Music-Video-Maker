@@ -4,7 +4,7 @@ import { Fold } from "./Fold";
 import * as P from "./proportions/proportions";
 import * as S from "./proportions/shapePresets";
 import { artFor, artUrl, iconFor, type ArtFocus } from "./proportions/art";
-import { RECIPE_ART, TRAIT_ART, sculptUrl } from "./proportions/sculptArt";
+import { RECIPE_ART, START_ART, TRAIT_ART, sculptUrl } from "./proportions/sculptArt";
 
 /** A character's target shape. The words below the diagram are exactly what pictures and shots of them are asked for. Saving is free and changes no picture already made. */
 export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profile: P.ProportionProfile | null, words: string) => Promise<boolean> }) {
@@ -28,7 +28,7 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
     <p className="dim">The shape this character should keep, apart from the art style. A model is asked for it; nothing can force it, and no picture is measured.</p>
     <div className="shp-cols">
       <div className="shp-controls">
-        <label className="shp-row"><span className="shp-name"><img className="shp-icon" src={artUrl("proportion-presets", 128)} alt="" width={28} height={28} />Starting point</span>
+        <label className="shp-row"><span className="shp-name">{START_ART[p.preset] ? <img className="shp-icon shp-icon-big" src={sculptUrl(START_ART[p.preset])} alt="" width={40} height={40} /> : <img className="shp-icon" src={artUrl("proportion-presets", 128)} alt="" width={28} height={28} />}Starting point</span>
           <select className="text-input" aria-label="Starting point" value={p.preset} onChange={(e) => { setFocus("preset"); change(P.setPreset(p, e.target.value as P.PresetId)); }}>
             {P.presets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
         <label className="shp-row"><span>Stylization</span>
