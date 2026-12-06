@@ -87,7 +87,7 @@ describe("the docked assistant", () => {
     expect(sent("send")).toHaveLength(0);
     expect(screen.getByRole("checkbox")).toBeDisabled();
     expect(screen.getByRole("checkbox")).not.toBeChecked();
-    expect(screen.getByText(/The text of the file goes with it/)).toBeInTheDocument();
+    expect(screen.getByText(/The file \(text, or a small copy of a picture\) goes with it/)).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: "Your message" }), "use this{Enter}");
     expect(await screen.findByText("Read it.")).toBeInTheDocument();
     expect(sent("send")[0].args).toMatchObject({ data: { message: "use this", mode: "propose", files: ["C:/x/notes.txt"] } });
@@ -107,6 +107,24 @@ describe("the docked assistant", () => {
     chosen.drop!({ payload: { type: "drop", paths: ["C:/x.pdf"], position: { x: 200, y: 100 } } });
     expect(await screen.findByRole("alert")).toHaveTextContent("only text files");
     expect(screen.queryByRole("list", { name: "Files to send" })).not.toBeInTheDocument();
+  });
+
+  it("shows a little copy of an added picture, and the picture a suggestion uses", async () => {
+    const thumb = "data:image/jpeg;base64,AAAA", file = `agent/pictures/${"a".repeat(32)}.jpg`;
+    (window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__ = true;
+    fake.on("director_chat", (a) => (a?.action === "attach" ? { name: "face.jpg", cut: false, chars: 0, thumb } : a?.action === "history" ? { messages: [] } : {}));
+    fake.on("agent", () => ({ proposals: [{ id: "p1", tool: "picture_for_asset", args: { asset: "ada", file }, says: "Use this picture as Ada's picture", reason: "", status: "pending", actor: "chat", created: 1 },
+      { id: "p2", tool: "picture_for_shot", args: { shot: "S01-01", file: "../../secret.png" }, says: "Use this picture as the start picture of S01-01", reason: "", status: "pending", actor: "chat", created: 2 }] }));
+    render(panel());
+    expect(await screen.findByText("Use this picture as Ada's picture")).toBeInTheDocument();
+    const shown = screen.getAllByRole("img", { name: "The picture this suggestion uses" });
+    expect(shown).toHaveLength(1);                                                        // a name the engine would not make is never loaded
+    expect(shown[0]).toHaveAttribute("src", `/p/${file}`);
+    chosen.paths = ["C:/x/face.jpg"];
+    await userEvent.setup().click(screen.getByRole("button", { name: "Add file" }));
+    const chips = await screen.findByRole("list", { name: "Files to send" });
+    expect(chips.querySelector("img")).toHaveAttribute("src", thumb);
+    delete (window as unknown as { __PF_MOCK__?: boolean }).__PF_MOCK__;
   });
 
   it("shows the words of a note a suggestion would give the Director", async () => {

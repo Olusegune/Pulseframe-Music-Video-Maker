@@ -23,9 +23,9 @@ def _style(d):
 
 
 @pytest.mark.parametrize("name, content, why", [
-    ("notes.json", "{}", "only text files"),
-    ("keys.env", "A=1", "only text files"),
-    ("script.pdf", "%PDF", "only text files"),
+    ("notes.json", "{}", "text files"),
+    ("keys.env", "A=1", "text files"),
+    ("script.pdf", "%PDF", "text files"),
     ("big.txt", "x" * (DC.MAX_FILE_BYTES + 1), "too large"),
     ("binary.txt", b"abc\x00def", "not a text file"),
     ("latin.txt", b"caf\xe9 \xff\x81", "not plain text"),

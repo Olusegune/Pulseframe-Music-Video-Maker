@@ -9,9 +9,10 @@ import "./directorchat.css";
 
 const STARTERS = ["Direct it like Ryan Coogler", "What should I fix before I export?", "Make the second chorus more energetic", "What styles from Nigeria and South Korea can I use?"];
 type Row = ChatTurn & { steps?: ChatStep[]; files?: string[] };
-type Attached = { path: string; name: string; cut: boolean };
+type Attached = { path: string; name: string; cut: boolean; thumb?: string };
 const MAX_FILES = 4;
 const TEXT_EXT = ["txt", "md", "lrc"];
+const PICTURE_EXT = ["png", "jpg", "jpeg", "webp"];
 
 /** Pure: where a message goes, in words. */
 export const recipientLine = (w: ChatWho | null): string =>
@@ -66,14 +67,14 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
     const got: Attached[] = [];
     for (const path of paths.filter((p) => !have.has(p))) {
       if (files.length + got.length >= MAX_FILES) { setErr(`Add at most ${MAX_FILES} files to one message.`); break; }
-      try { const f = await api.chatAttach(dir, path); got.push({ path, name: f.name, cut: f.cut }); } catch (e) { setErr(errorText(e)); }
+      try { const f = await api.chatAttach(dir, path); got.push({ path, name: f.name, cut: f.cut, thumb: f.thumb?.startsWith("data:image/jpeg;base64,") ? f.thumb : undefined }); } catch (e) { setErr(errorText(e)); }
     }
     if (got.length) setFiles((cur) => [...cur, ...got.filter((g) => !cur.some((c) => c.path === g.path))].slice(0, MAX_FILES));
   };
   const addRef = useRef(add);
   addRef.current = add;
   const pick = async () => {
-    const f = await pickFiles({ multiple: true, filters: [{ name: "Text files", extensions: TEXT_EXT }] });
+    const f = await pickFiles({ multiple: true, filters: [{ name: "Pictures and text files", extensions: [...PICTURE_EXT, ...TEXT_EXT] }] });
     if (f) add(Array.isArray(f) ? f : [f]);
   };
   useEffect(() => {                                              // files dropped on the panel (and only there, and not while a window is over it)
@@ -138,17 +139,17 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
             <p>{r.content}</p>
             {!!r.files?.length && <div className="chat-files dim">Attached: {r.files.join(", ")}</div>}
             {!!r.steps?.length && <ul className="chat-steps">{r.steps.map((s, j) => { const st = sug.list?.find((x) => x.id === s.proposal)?.status; return <li key={j} className={s.status}>{stepLine(s, st && st !== "pending" ? st : undefined)}</li>; })}</ul>}
-            {(r.steps ?? []).map((s) => { const p = pending.find((x) => x.id === s.proposal); return p ? <SuggestionCard key={p.id} p={p} s={sug} /> : null; })}
+            {(r.steps ?? []).map((s) => { const p = pending.find((x) => x.id === s.proposal); return p ? <SuggestionCard key={p.id} p={p} s={sug} dir={dir} /> : null; })}
           </div>))}
         {others.length > 0 && <section className="assist-others" aria-label="Also waiting for you">
           <h3>Also waiting for you</h3>
-          {others.map((p) => <SuggestionCard key={p.id} p={p} s={sug} />)}</section>}
+          {others.map((p) => <SuggestionCard key={p.id} p={p} s={sug} dir={dir} />)}</section>}
         {busy && <p className="dim" role="status"><span className="spin sm" /> Thinking…</p>}
         <div ref={end} />
       </div>
       {(err || sug.error) && <div className="error-text" role="alert">{err || sug.error}</div>}
       {files.length > 0 && <ul className="chat-chips-files" aria-label="Files to send">
-        {files.map((f) => <li key={f.path}><span title={f.cut ? "Only the first part of this file will be sent." : undefined}>{f.name}{f.cut ? " (first part only)" : ""}</span>
+        {files.map((f) => <li key={f.path}>{f.thumb && <img src={f.thumb} alt="" />}<span title={f.cut ? "Only the first part of this file will be sent." : undefined}>{f.name}{f.cut ? " (first part only)" : ""}</span>
           <button className="icon-btn" onClick={() => setFiles((cur) => cur.filter((c) => c.path !== f.path))} disabled={busy} aria-label={`Remove ${f.name}`}><I.Close size={12} /></button></li>)}
       </ul>}
       <form className="chat-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
@@ -156,11 +157,11 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
           onFocus={lookWho} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
         <div className="chat-buttons">
-          <button className="btn ghost small" type="button" onClick={pick} disabled={busy || files.length >= MAX_FILES} title="Add a text file (TXT, MD or LRC), or drop one on this panel. Nothing is sent until you press Send.">Add file</button>
+          <button className="btn ghost small" type="button" onClick={pick} disabled={busy || files.length >= MAX_FILES} title="Add a picture (PNG, JPG, WebP) or a text file (TXT, MD, LRC), or drop one on this panel. Nothing is sent until you press Send.">Add file</button>
           <button className="btn primary" type="submit" disabled={busy || !loaded || text.trim().length < 2}>Send</button>
         </div>
       </form>
-      <p className="dim chat-note">{recipientLine(who)}{files.length > 0 ? ` The text of ${files.length === 1 ? "the file" : `the ${files.length} files`} goes with it.` : ""} It can mistake things, so read what it says it did.</p>
+      <p className="dim chat-note">{recipientLine(who)}{files.length > 0 ? ` ${files.length === 1 ? "The file" : `The ${files.length} files`} (text, or a small copy of a picture) ${files.length === 1 ? "goes" : "go"} with it.` : ""} It can mistake things, so read what it says it did.</p>
       <label className="ly-check chat-mode"><input type="checkbox" checked={direct && !mustAsk} disabled={mustAsk} onChange={(e) => setDirect(e.target.checked)} /> {files.length > 0 ? "With a file attached, every change waits for your Apply" : fileRead ? "A file was read here, so changes wait for your Apply (Clear conversation to change that)" : "Make changes straight away (each is one undo step; renders are never started from here)"}</label>
     </aside>
   );

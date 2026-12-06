@@ -1,7 +1,7 @@
 {
-  "version": "1.81.0",
+  "version": "1.82.0",
   "date": "5 Dec 2026",
   "notes": [
-    "Ask the director accepts text files: add or drop notes or lyrics. Nothing is sent until you press Send, and a file can only lead to suggestions."
+    "Ask the director accepts pictures: add or drop one and it can suggest using it for a character, set, prop, wardrobe or a shot. Nothing changes until you press Apply."
   ]
 }

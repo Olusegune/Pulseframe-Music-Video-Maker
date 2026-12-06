@@ -177,7 +177,7 @@ def test_the_mcp_server_speaks_the_protocol(tmp_path):
              {"jsonrpc": "2.0", "id": 6, "method": "nope"}, "not json", {"jsonrpc": "2.0", "id": 7, "method": "ping"})
     by = {m.get("id"): m for m in r}
     assert by[1]["result"]["protocolVersion"] == "2025-03-26" and "tools" in by[1]["result"]["capabilities"] and "proposals" in by[1]["result"]["instructions"]
-    assert {t["name"] for t in by[2]["result"]["tools"]} == set(agentapi.TOOLS)
+    assert {t["name"] for t in by[2]["result"]["tools"]} == set(agentapi.TOOLS) - set(agentapi.PICTURE_TOOLS)          # pictures are only given to the assistant in the app
     assert json.loads(by[3]["result"]["content"][0]["text"])["shots"] == 4 and by[3]["result"]["isError"] is False
     assert json.loads(by[4]["result"]["content"][0]["text"])["status"] == "pending"
     assert by[5]["result"]["isError"] is True and "shot name" in by[5]["result"]["content"][0]["text"]

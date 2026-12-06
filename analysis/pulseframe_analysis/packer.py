@@ -69,7 +69,7 @@ def _files(d: str, nested: list | None = None):
             keep.append(x)
         dirs[:] = keep
         for f in files:
-            if not SKIP_FILES.search(f) and not (f.startswith("chat.json") and os.path.relpath(root, d) == "agent"):      # the conversation with the assistant stays here
+            if not SKIP_FILES.search(f) and not (f.startswith("chat.json") and os.path.relpath(root, d) == "agent") and os.path.relpath(root, d).replace(os.sep, "/") != "agent/pictures":      # the conversation with the assistant stays here
                 yield os.path.join(root, f)
 
 
@@ -195,7 +195,7 @@ def unpack(path: str, root: str) -> dict:
             target = os.path.realpath(os.path.join(dest, n[len("project/"):]))
             if not target.startswith(real + os.sep):   # never write outside the new project folder
                 raise SystemExit("That .pulse file contains an unsafe path and was not opened.")
-            if os.path.relpath(target, real).replace(os.sep, "/").lower().startswith("agent/chat.json"):
+            if os.path.relpath(target, real).replace(os.sep, "/").lower().startswith(("agent/chat.json", "agent/pictures/")):
                 continue                          # a conversation from someone else could put words in your mouth
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with z.open(n) as src, open(target, "wb") as out:

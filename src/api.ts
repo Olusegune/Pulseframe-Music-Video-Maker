@@ -153,7 +153,7 @@ export type DanceRef = { file: string; note: string; added: number };
 export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
 export type DancePlanResult = { signature: { id: string; name: string }; shots: number; skipped?: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
 export type AgentConnect = { python: string; engine: string; project: string; ready: boolean; desktop_config: string; http_command: string };
-export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string; kind?: "video" | "image" }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
+export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string; kind?: "video" | "image" }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; says?: string; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
 export type PacingShot = { shot: string; scene: number | null; start: number; seconds: number; beats: string[]; budget: number; fits: boolean; needs_s: number; take_seconds: number | null; issues: string[];
   advice?: { focus_beat: number; focus_text: string; or_lengthen_to_s: number; message: string } };
 export type PacingReport = { shots: PacingShot[]; summary: { shots: number; too_many_beats: number; clip_longer: number; short: number } };
@@ -499,7 +499,7 @@ export const api = {
   directorChat: (dir: string, data: { message: string; history: ChatTurn[]; mode: "propose" | "apply"; files?: string[] }) => invoke<ChatReply>("director_chat", { dir, action: "send", data }),
   chatHistory: (dir: string) => invoke<{ messages: (ChatTurn & { steps?: ChatStep[]; files?: string[] })[] }>("director_chat", { dir, action: "history", data: {} }),
   chatClear: (dir: string) => invoke<{ messages: [] }>("director_chat", { dir, action: "clear", data: {} }),
-  chatAttach: (dir: string, path: string) => invoke<{ name: string; cut: boolean; chars: number }>("director_chat", { dir, action: "attach", data: { path } }),
+  chatAttach: (dir: string, path: string) => invoke<{ name: string; cut: boolean; chars: number; thumb?: string }>("director_chat", { dir, action: "attach", data: { path } }),
   chatWho: (dir: string) => invoke<ChatWho>("director_chat", { dir, action: "who", data: {} }),
   directorStyle: <T = DirectorStyleResult>(dir: string, action: "list" | "get" | "set" | "clear" | "expand", data: Record<string, unknown> = {}) => invoke<T>("director_style", { dir, action, data }),
   lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),

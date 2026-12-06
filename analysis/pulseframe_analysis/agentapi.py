@@ -30,6 +30,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import sys
 import threading
 import time
@@ -55,6 +56,8 @@ PROVIDERS = ["fal", "kie", "google", "comfyui"]
 HTTP_EXCLUDED = ("export_film",)   # over HTTP: a film takes minutes and a lot of disk, and a web client's request would time out
 
 TOOLS: dict[str, dict] = {}
+# Tools that use a picture the filmmaker gave the assistant in the app. Only the chat offers them (not an outside program), and they only ever suggest.
+PICTURE_TOOLS = ("picture_for_asset", "new_asset_from_picture", "picture_for_shot")
 
 
 class ToolError(Exception):
@@ -261,7 +264,100 @@ def _shot_prompt(d: str, a: dict) -> dict:
 
 @tool("list_proposals", "The changes proposed so far and what became of them.")
 def _list_proposals(d: str, a: dict) -> dict:
-    return {"proposals": [{k: p[k] for k in ("id", "tool", "args", "reason", "status", "actor", "created")} for p in _proposals(d)[-50:]]}
+    return {"proposals": [{**{k: p[k] for k in ("id", "tool", "reason", "status", "actor", "created")},
+                           "args": {k: v for k, v in p["args"].items() if k != "file"}} for p in _proposals(d)[-50:]]}          # no file names
+
+
+@tool("list_assets", "The characters, sets, props and wardrobe of this film: id, kind, name, and whether it has a picture.")
+def _list_assets(d: str, a: dict) -> dict:
+    return {"assets": [{"id": i["id"], "kind": i["kind"], "name": i.get("name"), "has_picture": bool(i.get("files"))} for i in _assets(d)][:MAX_SHOTS]}
+
+
+def _assets(d: str) -> list[dict]:
+    from . import library
+    from .refgen import VISUAL
+    return [i for i in library.load(d)[1].get("items") or [] if i.get("kind") in VISUAL]
+
+
+def _asset(d: str, item_id: str) -> dict:
+    it = next((i for i in _assets(d) if i["id"] == item_id), None)
+    if not it:
+        raise ToolError("There is no such character, set, prop or wardrobe. Use list_assets for the ids.")
+    return it
+
+
+def _own_copy(d: str, rel: str) -> str:
+    """A waiting picture copied to where the project keeps its reference pictures."""
+    from . import agentpictures
+    full = agentpictures.staged(d, rel)
+    out = f"assets/refs/chat_{uuid.uuid4().hex[:12]}{os.path.splitext(full)[1]}"
+    os.makedirs(os.path.join(d, "assets", "refs"), exist_ok=True)
+    shutil.copy2(full, os.path.join(d, out))
+    return out
+
+
+_FILE = {"type": "string", "maxLength": 80, "description": "The attached picture."}
+
+
+@tool("picture_for_asset", "Use an attached picture for a character, set, prop or wardrobe that already exists (list_assets gives ids). how: main replaces its picture, add keeps the others too. Give a reason.",
+      {"asset": {"type": "string", "maxLength": 64}, "file": _FILE, "how": {"type": "string", "enum": ["main", "add"]}, "reason": {"type": "string", "maxLength": 400}},
+      ["asset", "file", "how", "reason"], tier="write")
+def _picture_for_asset(d: str, a: dict) -> dict:
+    from . import library, refgen
+    _asset(d, a["asset"])
+    rel = _own_copy(d, a["file"])
+    if a["how"] == "main":
+        refgen.own(d, a["asset"], rel)
+    else:
+        library.replace(d, a["asset"], rel, None)
+    return {"asset": a["asset"], "how": a["how"]}
+
+
+@tool("new_asset_from_picture", "Make a new character, set, prop or wardrobe from an attached picture. Give a reason.",
+      {"kind": {"type": "string", "enum": ["character", "set", "prop", "wardrobe"]}, "name": {"type": "string", "maxLength": 80}, "file": _FILE, "reason": {"type": "string", "maxLength": 400}},
+      ["kind", "name", "file", "reason"], tier="write")
+def _new_asset_from_picture(d: str, a: dict) -> dict:
+    from . import library
+    rel = _own_copy(d, a["file"])
+    try:
+        library.upsert(d, {"kind": a["kind"], "name": a["name"], "files": [rel]})
+    except SystemExit:
+        os.remove(os.path.join(d, rel))
+        raise
+    return {"kind": a["kind"], "name": a["name"]}
+
+
+@tool("picture_for_shot", "Use an attached picture as a shot's start picture (its keyframe) or its end picture. Give a reason.",
+      {"shot": SHOT, "file": _FILE, "as": {"type": "string", "enum": ["start", "end"]}, "reason": {"type": "string", "maxLength": 400}},
+      ["shot", "file", "as", "reason"], tier="write")
+def _picture_for_shot(d: str, a: dict) -> dict:
+    from . import agentpictures, frames
+    from .library import shot_state
+    _known(d, [a["shot"]])
+    if shot_state(d).get(a["shot"], {}).get("locked"):
+        raise ToolError(f"{a['shot']} is locked. Unlock it to change its pictures.")
+    full = agentpictures.staged(d, a["file"])
+    (frames.use_start_image if a["as"] == "start" else frames.use_image)(d, a["shot"], full)
+    return {"shot": a["shot"], "as": a["as"]}
+
+
+def says(d: str, p: dict) -> str | None:
+    """What a picture suggestion would do, in words made from the suggestion itself every time it is shown (never stored words, which could say something else)."""
+    name, a = p.get("tool"), p.get("args") if isinstance(p.get("args"), dict) else {}
+    if name == "picture_for_asset":
+        it = next((i for i in _assets(d) if i["id"] == a.get("asset")), None)
+        who = str(it.get("name") if it else "an asset that is gone")[:80]
+        return f"Add this picture to {who}" if a.get("how") == "add" else f"Use this picture as {who}'s picture"
+    if name == "new_asset_from_picture":
+        return f"New {str(a.get('kind'))[:20]} from this picture, called {str(a.get('name'))[:80]}"
+    if name == "picture_for_shot":
+        return f"Use this picture as the {'end' if a.get('as') == 'end' else 'start'} picture of {str(a.get('shot'))[:32]}"
+    return None
+
+
+def shown_proposals(d: str) -> list[dict]:
+    """The suggestions as the app lists them, picture ones with their words."""
+    return [{**p, **({"says": s} if (s := says(d, p)) else {})} for p in _proposals(d)]
 
 
 @tool("set_take_window", "Choose which part of a take the shot shows, for one or more shots. Changes the film's picture for those shots; one undo step.",
@@ -525,7 +621,7 @@ def call(d: str, name: str, args: dict | None, mode: str = "propose", who: str =
     t = TOOLS[name]
     _check(args, t["inputSchema"])
     _current_actor = who
-    if t["tier"] == "spend" or (t["tier"] == "write" and mode == "propose"):
+    if t["tier"] == "spend" or name in PICTURE_TOOLS or (t["tier"] == "write" and mode == "propose"):
         out = _propose(d, name, args, who)
         _log(d, who, name, args, f"proposed {out['proposal']}")
         return out
@@ -607,7 +703,7 @@ def tools_list(exclude: tuple = ()) -> list[dict]:
     """The tools, with the hints a client uses to decide how much to ask before calling one (read tools only look; no tool deletes)."""
     return [{"name": t["name"], "description": t["description"], "inputSchema": t["inputSchema"],
              "annotations": {"readOnlyHint": t["tier"] == "read", "destructiveHint": False, "idempotentHint": t["tier"] in ("read", "write"), "openWorldHint": False}}
-            for t in TOOLS.values() if t["name"] not in exclude]
+            for t in TOOLS.values() if t["name"] not in exclude and t["name"] not in PICTURE_TOOLS]
 
 
 def handle(d: str, msg: dict, mode: str, who: str, exclude: tuple = (), quiet: bool = False) -> dict | None:
@@ -630,7 +726,7 @@ def handle(d: str, msg: dict, mode: str, who: str, exclude: tuple = (), quiet: b
     if method == "tools/call":
         p = msg.get("params") or {}
         try:
-            if p.get("name") in exclude:
+            if p.get("name") in exclude or p.get("name") in PICTURE_TOOLS:
                 raise ToolError("That tool is not offered over this connection.")
             res = call(d, p.get("name", ""), p.get("arguments"), mode, who)
             return ok({"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "isError": False})
@@ -828,7 +924,7 @@ def main(argv: list[str]) -> int:
             data = json.loads(a.data)
             res = call(d, a.name or "", data, a.mode, a.actor)
         elif a.action == "proposals":
-            res = _list_proposals(d, {})
+            res = {"proposals": [{k: p[k] for k in ("id", "tool", "args", "reason", "status", "actor", "created", "says") if k in p} for p in shown_proposals(d)[-50:]]}
         elif a.action == "apply":
             res = apply_proposal(d, a.name or "")
         else:

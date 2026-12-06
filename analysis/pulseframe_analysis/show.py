@@ -207,7 +207,7 @@ def add_existing(s: str, project: str, act: int | None = None) -> dict:
     title = src.get("title") or os.path.basename(project)
     rel = _new_item_dir(s, data, title)
     d = os.path.join(s, rel)
-    shutil.copytree(project, d, dirs_exist_ok=True, ignore=lambda _p, names: [n for n in names if n in SKIP_COPY or n.endswith(".pulseframe") or n.startswith("chat.json")])
+    shutil.copytree(project, d, dirs_exist_ok=True, ignore=lambda _p, names: [n for n in names if n in SKIP_COPY or n.endswith(".pulseframe") or n.startswith("chat.json") or (n == "pictures" and os.path.basename(_p) == "agent")])
     for sub in ("cache", "exports", "thumbnails"):
         os.makedirs(os.path.join(d, sub), exist_ok=True)
     item_id = uuid.uuid4().hex[:8]

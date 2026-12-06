@@ -53,7 +53,7 @@ export function AgentSheet({ dir, onClose, onChanged, onChat }: { dir: string; o
           {onChat && <p>To type inside PULSEFRAME, use Ask the director, the panel on the right. It uses the AI brain chosen in Settings. <button className="btn small" onClick={onChat}>Open the panel</button></p>}
         </div>
         {list && !pending.length && <p className="dim">Nothing is waiting for you.</p>}
-        {pending.map((p) => <SuggestionCard key={p.id} p={p} s={sug} />)}
+        {pending.map((p) => <SuggestionCard key={p.id} p={p} s={sug} dir={dir} />)}
         <details style={{ marginTop: 12 }}><summary className="dim">Connect an AI program (Claude, ChatGPT, …)</summary><ConnectAI dir={dir} /></details>
         {past.length > 0 && <details style={{ marginTop: 12 }}><summary className="dim">Earlier suggestions</summary>
           {past.map((p) => <div key={p.id} className="dim">{proposalText(p)}: {p.status === "stale" ? "not applied, the shot had changed" : p.status}</div>)}</details>}

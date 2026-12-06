@@ -4,6 +4,7 @@ import { MODE_LABEL, type FitMode } from "./takeWindowMath";
 
 /** What a proposal would do, in a sentence the filmmaker can answer yes or no to. */
 export function proposalText(p: AgentProposal): string {
+  if (p.says) return p.says;          // a picture suggestion: the engine words it from the suggestion itself
   const shots = p.args.shots ?? (p.args.shot ? [p.args.shot] : []);
   const words = p.tool.replace(/_/g, " ");
   const note = (p.args as { note?: unknown }).note;
@@ -20,6 +21,12 @@ export function proposalText(p: AgentProposal): string {
   if (p.tool === "render_shots") return `Render ${where} on ${p.args.provider ?? "a provider"}${p.args.model ? ` (${p.args.model})` : ""}${p.cost?.usd != null ? `: about $${p.cost.usd.toFixed(2)}` : ""}`;
   if (p.tool === "approve_take") return `Approve a take for ${where}`;
   return `${words} on ${where}`;
+}
+
+/** Pure: the waiting picture a suggestion uses, only when it is a name the engine makes (the suggestion is part of the project, which can come from someone else). */
+export function waitingPicture(p: AgentProposal): string | null {
+  const f = (p.args as { file?: unknown }).file;
+  return typeof f === "string" && /^agent\/pictures\/[0-9a-f]{32}\.(png|jpg)$/.test(f) ? f : null;
 }
 
 const CHANGED = "pf-suggestions-changed";
@@ -62,10 +69,12 @@ export function useSuggestions(dir: string, onChanged?: () => void) {
 export type Suggestions = ReturnType<typeof useSuggestions>;
 
 /** One waiting suggestion with its two answers. A render shows its price before it can be started. */
-export function SuggestionCard({ p, s }: { p: AgentProposal; s: Suggestions }) {
+export function SuggestionCard({ p, s, dir }: { p: AgentProposal; s: Suggestions; dir?: string }) {
   const usd = p.cost?.usd ?? s.priced[p.id];
+  const picture = dir ? waitingPicture(p) : null;
   return (
     <div className="tw-row ag-row">
+      {picture && <img className="ag-picture" src={api.mediaUrl(`${dir}/${picture}`)} alt="The picture this suggestion uses" />}
       <div><b>{proposalText(p)}</b>{p.reason && <div className="dim">{p.reason}</div>}<div className="dim">from {p.actor === "chat" ? "this assistant" : p.actor}</div></div>
       <button className="btn small" disabled={!!s.busy} onClick={() => s.answer(p, "reject")}>Not now</button>
       {p.tool === "render_shots" && usd == null

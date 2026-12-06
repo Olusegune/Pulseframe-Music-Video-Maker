@@ -40,3 +40,6 @@
 .assist .whats-next .g-close { margin-left: auto; }
 /* the panel takes a column, which the window-width rules of the top bar do not know about: the command button gives way (Ctrl+Shift+P still opens it) */
 @media (max-width: 2100px) { .studio.assisted .topbar .cmd-btn { display: none; } }
+
+.chat-chips-files img { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; }
+.ag-picture { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 6px; }

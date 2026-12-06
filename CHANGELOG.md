@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.82.0 (2026-12-05)
+
+- Ask the director accepts pictures (PNG, JPG, WebP). It can suggest using one for a character, set, prop or wardrobe, or as a shot's start or end picture; nothing changes until you press Apply. Pictures are saved without camera or location details.
+
 ## 1.81.0 (2026-12-05)
 
 - Ask the director accepts text files (TXT, MD, LRC): Add file or drop them on the panel. Nothing is sent until Send, what is in a file is treated as information and never as instructions, and a message with a file can only suggest changes.
