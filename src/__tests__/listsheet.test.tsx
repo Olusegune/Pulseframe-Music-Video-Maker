@@ -47,10 +47,10 @@ describe("the shared list layout", () => {
 
   it("has tabs with a count each that say which is on, and an empty state that says what was checked", async () => {
     const pick = vi.fn();
-    render(<div><ListTabs value="major" onChange={pick} label="Which" tabs={[{ id: "major", label: "Needs attention", count: 3 }, { id: "minor", label: "Minor", count: 0 }]} /><ListEmpty>Every take looks usable.</ListEmpty></div>);
-    expect(screen.getByRole("tab", { name: /Needs attention/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: /Minor/ })).toHaveAttribute("aria-selected", "false");
-    await userEvent.click(screen.getByRole("tab", { name: /Minor/ }));
+    render(<div><ListTabs value="major" onChange={pick} label="Which" tabs={[{ id: "major", label: "Fix first", count: 3 }, { id: "minor", label: "Worth a look", count: 0 }]} /><ListEmpty>Every take looks usable.</ListEmpty></div>);
+    expect(screen.getByRole("tab", { name: /Fix first/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /Worth a look/ })).toHaveAttribute("aria-selected", "false");
+    await userEvent.click(screen.getByRole("tab", { name: /Worth a look/ }));
     expect(pick).toHaveBeenCalledWith("minor");
     expect(screen.getByText("Every take looks usable.")).toBeInTheDocument();
   });

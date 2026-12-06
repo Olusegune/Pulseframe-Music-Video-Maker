@@ -79,7 +79,7 @@ const SCENES = {
   makefilmstopped: ["make-my-film-stopped.png", "scene=makefilmstopped"],
   performancecontrols: ["performance-controls.png", "scene=performancedirector&click=Shots%20%26%20controls"],
   rehearsal: ["rehearsal.png", "scene=performancedirector&click=Rehearsal&click=What this shot", { width: 968, height: 1010 }],
-  proportions: ["proportions.png", "scene=proportions&click=Proportions", { width: 1400, height: 2500 }],
+  proportions: ["proportions.png", "scene=proportions&click=Proportions", { width: 1400, height: 3500 }],
   advisor: ["model-plans.png", "scene=advisor"],
   videotab: ["video-tab.png", "scene=videotab"],
   motionlib: ["motionlibrary.png", "scene=compose&click=Motion"],

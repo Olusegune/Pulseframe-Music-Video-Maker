@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.88.0 (2026-12-06)
+
+- Shape traits are redone with the supplied pictures: 44 picture cards in three groups (Whole body, Body parts, Face & features) with a search across all of them, a strength for traits you switch on, and a Target summary listing what is on, counting changes not yet saved, with Reset to saved and Turn all off. Switching, searching and opening change no value; a trait that pulls against one that is on replaces it and says so. The older whole-body row pictures are gone from the app.
+- Plainer words: "provider" is "service" on screen, and Review uses the same Fix first / Worth a look as Check my video.
+
 ## 1.87.0 (2026-12-06)
 
 - New: **Watch my film** (Finish group on the rail, or the command palette). Pick a part of the film (up to two minutes) and an AI, Google Gemini with your own key, watches a small preview of it with its sound and writes notes by time: what looks or sounds wrong, cuts that feel off, what works. The sheet says who gets what, what is kept and the estimated price before anything is sent, and nothing is sent until you press the main button. The notes are words only and nothing in your film changes; each names its shots. Design and limits: docs/WATCH_MY_FILM_PLAN.md.

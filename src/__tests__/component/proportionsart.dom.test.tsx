@@ -62,11 +62,4 @@ describe("the character types", () => {
     expect(row()).toBe("/art/prop/128/proportion-presets.png");                                       // nothing borrowed from a different idea
   });
 
-  it("show a picture beside the whole-body shape traits that have one", async () => {
-    const { container } = render(<ProportionsTab item={item} onSave={vi.fn(async () => true)} />);
-    await userEvent.click(screen.getByText("Shape traits"));
-    const imgs = [...container.querySelectorAll("img.shp-icon-big")];
-    expect(imgs).toHaveLength(7);
-    for (const i of imgs) expect(i.getAttribute("src")).toMatch(/^\/art\/sculpt\/pf-proportion-/);
-  });
 });

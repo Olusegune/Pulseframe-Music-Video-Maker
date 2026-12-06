@@ -26,7 +26,7 @@ import { saveFrame, sentShape } from "./frame";
 
 const ERROR_LABEL: Record<string, string> = {
   auth: "Key rejected", credits: "Out of credits", invalid: "Setting not accepted", unavailable: "Model unavailable",
-  rate_limit: "Provider busy", timeout: "Timed out", policy: "Content filter", service: "Provider error",
+  rate_limit: "Service busy", timeout: "Timed out", policy: "Content filter", service: "Service error",
   download: "Download failed", missing_input: "Missing input",
 };
 
@@ -318,7 +318,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                 </div>)}
               {(j.state === "failed" || j.state === "uncertain") && (
                 <div className="take-actions">
-                  {j.provider_job_id && <button className="btn small" title="The provider already has this render: ask for the result again (no charge)"
+                  {j.provider_job_id && <button className="btn small" title="The service already has this render: ask for the result again (no charge)"
                                                  onClick={() => resolve(j, "recheck")}>Check again (no charge)</button>}
                   <button className="btn small" onClick={() => resolve(j, "retry")}>{j.state === "uncertain" ? "Send again" : "Retry"}</button>
                   <button className="btn ghost small" onClick={() => resolve(j, "dismiss")}>Dismiss</button>

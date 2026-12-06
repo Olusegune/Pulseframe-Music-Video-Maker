@@ -65,7 +65,7 @@ export function ModelPicker({ catalog, value, onChange, onBlur, label, id, onRef
           </select>
         )}
         {onRefresh && <button type="button" className="btn sm ghost" disabled={busy} onClick={async () => { setBusy(true); try { await onRefresh(); } finally { setBusy(false); } }}
-                              title="Ask the provider for its current list: shows models added today">{busy ? "Refreshing…" : "Refresh list"}</button>}
+                              title="Ask the service for its current list: shows models added today">{busy ? "Refreshing…" : "Refresh list"}</button>}
       </div>
       {picked && picked.sees === false && (
         <p className="mp-warn" role="note">This model only reads words: it cannot see your character sheets or style pictures, so faces and the look can drift. For keyframes, pick an edit or image-to-image model (marked above).</p>

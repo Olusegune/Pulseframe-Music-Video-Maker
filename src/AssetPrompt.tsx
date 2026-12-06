@@ -7,7 +7,7 @@ import * as I from "./icons";
 
 export const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"]] as const;
 const ACTIVE = ["queued", "submitting", "submitted"];
-const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: "Check provider" };
+const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: "Check service" };
 export const MAX_OWN = 1300;       // the engine's limit for your own description
 
 export type Est = { usd: number | null; kie_credits_est?: number; basis: string; title: string };
@@ -88,14 +88,14 @@ export function AssetPrompt({ dir, item, initial, hasPicture, extensions, onSave
       <RefPictures dir={dir} refs={refs} extensions={extensions} onChange={setRefs} onError={setErr} />
       <ShapeSelect value={shape} onChange={setShape} />
       <div className="as-prompt-row">
-        <select className="text-input" aria-label="Image provider" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AUTO_IMAGE_MODEL[e.target.value]); }}>
+        <select className="text-input" aria-label="Image service" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AUTO_IMAGE_MODEL[e.target.value]); }}>
           {PROVIDERS.map(([p, label]) => <option key={p} value={p}>{label}{keys && !keys[p as keyof KeyStatus] ? " (no key)" : ""}</option>)}</select>
         <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
       </div>
       {hasPicture && <label className="as-check"><input type="checkbox" checked={usePicture} onChange={(e) => setUsePicture(e.target.checked)} /> Show the model the current picture, to keep the design</label>}
       {notes.map((n) => <p key={n} className="mp-warn" role="note">{n}</p>)}
       <div className="as-actions">
-        <span className="dim">{empty ? "Write a description to generate." : noKey ? "Add this provider's key in Settings to use it." : working ? "A picture is being made." : est ? price(est) : "Working out the price…"}</span>
+        <span className="dim">{empty ? "Write a description to generate." : noKey ? "Add this service's key in Settings to use it." : working ? "A picture is being made." : est ? price(est) : "Working out the price…"}</span>
         <div style={{ flex: 1 }} />
         <button className="btn primary" onClick={generate} disabled={empty || !est || busy || working || noKey}><I.ImageIcon size={15} /> {busy ? "Sending…" : "Generate…"}</button>
       </div>

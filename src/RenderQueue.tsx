@@ -66,7 +66,7 @@ export function RenderProgress({ job, jobs }: { job: Job; jobs: Job[] }) {
       <div className="q-live-head"><span className="spin sm" /> <b>{row.phase === "waiting" ? "Waiting its turn" : row.label}</b>
         <span className="dim num">{row.elapsed != null ? `${fmtDuration(row.elapsed)} so far` : `waiting ${fmtDuration(now - job.created)}`}{usual ? ` · usually about ${fmtDuration(usual)} on this model${job.end_frame ? " with a start and end frame" : ""}` : ""}</span></div>
       <Bar row={row} />
-      <p className="dim">{job.end_frame ? "Videos made between two pictures take longer than ordinary ones, and the provider may keep it waiting in its own queue first. " : ""}You can leave this screen: renders keep going, and the finished take appears in Takes.</p>
+      <p className="dim">{job.end_frame ? "Videos made between two pictures take longer than ordinary ones, and the service may keep it waiting in its own queue first. " : ""}You can leave this screen: renders keep going, and the finished take appears in Takes.</p>
     </div>
   );
 }

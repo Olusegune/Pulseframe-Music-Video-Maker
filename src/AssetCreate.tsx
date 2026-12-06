@@ -68,7 +68,7 @@ export function AssetCreate({ dir, kinds, kindLabel, extensions, onCreate, onDon
     catch (x) { setErr(`“${name.trim()}” was created, but no picture was started. ${errorText(x)}`); setBusy(false); }
   };
 
-  const why = !named ? "Type a name to continue." : !visual ? "" : !described ? "Describe it to generate a picture." : noKey ? "Add this provider's key in Settings to generate." : est ? price(est) : "Working out the price…";
+  const why = !named ? "Type a name to continue." : !visual ? "" : !described ? "Describe it to generate a picture." : noKey ? "Add this service's key in Settings to generate." : est ? price(est) : "Working out the price…";
   return (
     <Sheet onDismiss={onClose} label="Create an asset" className="as-new" onSubmit={create}>
       <h2>Create an asset</h2>
@@ -88,8 +88,8 @@ export function AssetCreate({ dir, kinds, kindLabel, extensions, onCreate, onDon
 
         <div className="as-new-row">
           <ShapeSelect value={shape} onChange={setShape} />
-          <label className="field"><span>Provider</span>
-            <select className="text-input" aria-label="Image provider" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AUTO_IMAGE_MODEL[e.target.value]); }}>
+          <label className="field"><span>Service</span>
+            <select className="text-input" aria-label="Image service" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AUTO_IMAGE_MODEL[e.target.value]); }}>
               {PROVIDERS.map(([p, label]) => <option key={p} value={p}>{label}{keys && !keys[p as keyof KeyStatus] ? " (no key)" : ""}</option>)}</select></label>
         </div>
         <div className="field"><span>Image model</span>

@@ -157,7 +157,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
           <ListEmpty>{rendered.length ? (good === rendered.length ? "Every take looks usable." : "No problems were flagged, but not every take has been checked by eye.") : queue.active ? "Nothing has finished yet. Takes show up here as they do." : "Nothing rendered yet."}</ListEmpty>
         ) : <>
           <ListTabs value={filter} onChange={(k) => { setFilter(k as Filter); setPicked(new Set()); }} label="Which takes to show"
-                    tabs={[...(upgrades.length ? [{ id: "new", label: "New versions", count: upgrades.length }] : []), { id: "major", label: "Needs attention", count: major.length }, { id: "minor", label: "Minor", count: minor.length }, { id: "all", label: "All flagged", count: flagged.length }]} />
+                    tabs={[...(upgrades.length ? [{ id: "new", label: "New versions", count: upgrades.length }] : []), { id: "major", label: "Fix first", count: major.length }, { id: "minor", label: "Worth a look", count: minor.length }, { id: "all", label: "All flagged", count: flagged.length }]} />
           {filter === "new" ? <div className="review-list">
             {upgrades.length > 0 && <div className="rv-listhead">
               <div><b>{swapHeadline(upgrades).title}</b><span className="dim">{swapHeadline(upgrades).detail}</span></div>
@@ -201,7 +201,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                     <div className="rv-meta">
                       <span className="rv-id num">{shot.id}</span>
                       <span className="dim num">{fmtTime(shot.start)}</span>
-                      <span className={`rv-sev ${isMajor ? "major" : "minor"}`}><i />{isMajor ? "Needs attention" : "Minor"}</span>
+                      <span className={`rv-sev ${isMajor ? "major" : "minor"}`}><i />{isMajor ? "Fix first" : "Worth a look"}</span>
                       <span className="dim rv-model">{PROVIDER_NAME[job.provider] ?? job.provider} · {job.model.split("/").slice(-2).join("/")}</span>
                     </div>
                     <div className="rv-sum">{reviewSummary(job.review)}</div>
@@ -221,7 +221,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
         {error && <div className="error-text" role="alert">{error}</div>}
         {queued && <div className="note ok" role="status"><I.Check size={14} /> {queued}</div>}
         <p className="dim rv-note">Fix re-renders with the reviewer's corrections added. The current take stays until you choose the new version.
-          {filter !== "major" && minor.length > 0 && " Minor flags are usually fine to keep."}</p>
+          {filter !== "major" && minor.length > 0 && " Pictures marked Worth a look are usually fine to keep."}</p>
 
         {confirm && <ConfirmRender count={confirm.length} seconds={0} provider={tgtProvider(confirm[0])}
                                    model={target === "same" ? `${base(confirm[0]).model.split("/").slice(-2).join("/")} (the model that drew the flagged video), with the reviewer's corrections` : `${tgt.label}, with the reviewer's corrections`}

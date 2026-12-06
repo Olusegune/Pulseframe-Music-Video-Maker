@@ -490,7 +490,7 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
       {children}
       <div className="fr-cta">
         <button className="btn primary" disabled={!canRender} onClick={() => setConfirm(true)}
-                title={step.step !== "ready" ? step.text : !hasKey ? "Add a provider key in Settings first" : undefined}>
+                title={step.step !== "ready" ? step.text : !hasKey ? "Add a service key in Settings first" : undefined}>
           Render start → end</button>
         {step.step !== "ready" && <span className="dim">{step.step === "start" ? "Set the start frame first." : "Set the end frame to render both ends."}</span>}
       </div>

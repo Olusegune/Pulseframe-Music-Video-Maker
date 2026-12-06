@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { RefItem } from "./api";
 import { Fold } from "./Fold";
+import { ShapeTraits } from "./ShapeTraits";
 import * as P from "./proportions/proportions";
 import * as S from "./proportions/shapePresets";
 import { artFor, artUrl, iconFor, type ArtFocus } from "./proportions/art";
-import { RECIPE_ART, START_ART, TRAIT_ART, sculptUrl } from "./proportions/sculptArt";
+import { RECIPE_ART, START_ART, sculptUrl } from "./proportions/sculptArt";
 
 /** A character's target shape. The words below the diagram are exactly what pictures and shots of them are asked for. Saving is free and changes no picture already made. */
 export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profile: P.ProportionProfile | null, words: string) => Promise<boolean> }) {
@@ -13,6 +14,7 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
   const [dirty, setDirty] = useState(false);
   const [view, setView] = useState<"art" | "diagram">("art");          // the supplied illustration leads; the diagram drawn from the numbers is one tab away
   const [focus, setFocus] = useState<ArtFocus>(null);                  // the control last touched: the illustration follows it
+  const savedProfile = useMemo(() => P.readProfile(saved?.profile, item.id), [saved, item.id]);
   const change = (next: P.ProportionProfile) => { setP(next); setDirty(true); };
   const words = P.describe(p);
   const typeOn = (r: S.Recipe) => r.traits.every(([id, level]) => S.hasTrait(p, id)?.level === level);
@@ -44,14 +46,6 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
               <span>{r.label}</span></button>)}
           </div>
         </Fold>
-        <Fold id="pp-traits" title="Shape traits" hint={S.traitWords(p).length ? `${S.traitWords(p).length} on` : "none on"}>
-          {(Object.keys(S.groupLabel) as S.PresetGroup[]).map((g) => <fieldset key={g} className="shp-group"><legend>{S.groupLabel[g]}</legend>
-            {S.shapePresets.filter((t) => t.group === g).map((t) => <label key={t.id} className="shp-row" title={t.hint}><span className="shp-name">{TRAIT_ART[t.id] && <img className="shp-icon shp-icon-big" src={sculptUrl(TRAIT_ART[t.id])} alt="" width={40} height={40} loading="lazy" />}{t.label}</span>
-              <select className="text-input" aria-label={t.label} value={S.hasTrait(p, t.id)?.level ?? 0}
-                onChange={(e) => change(Number(e.target.value) ? S.applyTrait(p, t.id, Number(e.target.value) as S.Level) : S.removeTrait(p, t.id))}>
-                <option value={0}>Off</option>{S.LEVELS.map((l) => <option key={l} value={l}>{S.levelLabel[l]}</option>)}</select></label>)}
-          </fieldset>)}
-        </Fold>
         <label className="shp-notes"><span>Anything else about the shape</span>
           <textarea className="text-input" rows={2} maxLength={P.MAX_SHAPE_NOTES} value={p.notes ?? ""} onChange={(e) => change({ ...p, notes: e.target.value })} /></label>
       </div>
@@ -71,6 +65,9 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
         <figcaption className="dim">A diagram of the numbers, not a picture of the character.</figcaption></>}
       </figure>
     </div>
+    <Fold id="pp-traits" title="Shape traits" defaultOpen hint={S.traitWords(p).length ? `${S.traitWords(p).length} on` : "none on"}>
+      <div className="st-wrap"><ShapeTraits p={p} saved={savedProfile} change={change} onReset={() => { setP(savedProfile); setDirty(false); }} /></div>
+    </Fold>
     {P.warnings(p).map((w) => <p key={w.message} className="dim shp-warn">{w.message}</p>)}
     <b>Words sent with this character</b>
     <span className="dim">A shot set to send only your own words does not get them.</span>

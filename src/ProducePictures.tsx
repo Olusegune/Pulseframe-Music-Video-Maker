@@ -126,7 +126,7 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
       <div className="pic-bar" role="group" aria-label="Picture settings">
         <div className="pic-bar-col">
           <span className="pr-label">Made with</span>
-          <div className="seg" role="group" aria-label="Image provider">
+          <div className="seg" role="group" aria-label="Image service">
             {PROVIDERS.map(([p, label]) => (
               <button key={p} className={provider === p ? "on" : ""} onClick={() => set({ provider: p, model: AUTO_IMAGE_MODEL[p] ?? "" })}>{label}{p !== "comfyui" && keys && !keys[p as keyof KeyStatus] && <span className="dim"> · no key</span>}</button>))}
           </div>
@@ -145,7 +145,7 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
         </div>
       </div>
       {local && !noFlow && <div className="note"><I.Info size={14} /> <span>Pictures are made one after another on your own computer, for free. You can start them and leave PULSEFRAME and ComfyUI running overnight; they will be waiting for your approval in the morning.</span></div>}
-      {noFlow && <div className="note warn"><I.Alert size={14} /> <span>No ComfyUI image workflow was found. Add one in Settings → ComfyUI, or choose another provider above.</span></div>}
+      {noFlow && <div className="note warn"><I.Alert size={14} /> <span>No ComfyUI image workflow was found. Add one in Settings → ComfyUI, or choose another service above.</span></div>}
       {noKey && <div className="note warn"><I.Alert size={14} /> <span>Add your {PROVIDERS.find((p) => p[0] === provider)?.[1]} key in Settings to use it, or pick another provider above.</span></div>}
 
       {GROUPS.map((g) => {

@@ -47,7 +47,7 @@ export function ExtendCard({ dir, shot, jobs, onQueued }: { dir: string; shot: S
         {busy ? "Rendering…" : `Extend by ${secs(info.suggest_seconds ?? 0)}…`}</button>}
       {confirm && <div className="sup-confirm" role="alertdialog" aria-label="Confirm extending">
         <span>Render <b>{secs(info.suggest_seconds ?? 0)}</b> more on <b>{info.model?.split("/").slice(-2).join("/")}</b>
-          {info.estimate_usd != null ? <>, about <b>${info.estimate_usd.toFixed(2)}</b></> : ", price shown by the provider afterwards"}.
+          {info.estimate_usd != null ? <>, about <b>${info.estimate_usd.toFixed(2)}</b></> : ", price shown by the service afterwards"}.
           Your current take stays in the video until you swap the longer one in (Review → New versions, or Takes → Use this one).</span>
         <button className="btn primary small" onClick={go}>Extend</button>
         <button className="btn ghost small" onClick={() => setConfirm(false)}>Cancel</button></div>}

@@ -7,7 +7,7 @@ import * as I from "./icons";
 
 const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"]] as const;
 const KIND: Record<string, string> = { character: "Character", wardrobe: "Outfit", prop: "Prop", set: "Place" };
-const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: "Check provider" };
+const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: "Check service" };
 const ACTIVE = ["queued", "submitting", "submitted"];
 
 type Est = { count: number; usd: number | null; kie_credits_est?: number; basis: string; title: string; uses?: { model: string; title: string; count: number }[] };
@@ -83,7 +83,7 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
         {!st ? <div className="dim">Loading…</div> : <>
           {st.candidates.length === 0 && <p className="dim">{again.views ? "Add a main picture first: views are made from it." : again.restyle ? "There is nothing to redraw." : "Nothing is missing a picture."}</p>}
           {st.candidates.length > 0 && <>
-            <div className="seg" role="group" aria-label="Image provider">
+            <div className="seg" role="group" aria-label="Image service">
               {PROVIDERS.map(([p, label]) => (
                 <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_IMAGE_MODEL[p]); }}>
                   {label}{keys && !keys[p as keyof KeyStatus] && <span className="dim"> · no key</span>}</button>))}

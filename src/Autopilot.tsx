@@ -321,7 +321,7 @@ ${est > 0 ? `They were estimated at about $${est.toFixed(2)} on ${PROVIDER_NAME[
                       <div className="ap-price">{gate.pricing ? "Pricing…" : gate.est?.usd != null ? `≈ $${gate.est.usd.toFixed(2)}` : gate.est?.kie_credits_est ? `≈ ${gate.est.kie_credits_est.toLocaleString()} Kie credits (≈ $${(gate.est.kie_credits_est * 0.005).toFixed(2)})` : "Price shown after rendering"}
                         {gate.kind === "image" && <span className="dim"> · keyframes that fail the check are re-made once (a few cents more)</span>}</div>
                       {fit && fit.fits === null && fit.reason && <div className="dim" style={{ color: "var(--warning)", fontSize: 12.5 }}>{fit.reason}</div>}
-                      {fit && fit.fits === false && <div className="error-text">{fit.reason ?? `Not enough balance (short by ${fit.short}). Top up or choose the other provider above.`}</div>}
+                      {fit && fit.fits === false && <div className="error-text">{fit.reason ?? `Not enough balance (short by ${fit.short}). Top up or choose the other service above.`}</div>}
                       {fit && fit.fits === false && gate.kind !== undefined && !splitPlan && <button className="btn ghost small" onClick={planSplit}>Split across Kie and fal</button>}
                       {splitPlan && <div className="ap-split">
                         {splitPlan.kie.length} on Kie (≈ {splitPlan.kie_credits.toLocaleString()} credits) · {splitPlan.fal.length} on fal

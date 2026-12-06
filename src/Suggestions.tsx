@@ -18,7 +18,7 @@ export function proposalText(p: AgentProposal): string {
     return `Show ${where} ${how}`;
   }
   if (p.tool === "clear_take_window") return `Show ${where} from the start of its take again`;
-  if (p.tool === "render_shots") return `Render ${where} on ${p.args.provider ?? "a provider"}${p.args.model ? ` (${p.args.model})` : ""}${p.cost?.usd != null ? `: about $${p.cost.usd.toFixed(2)}` : ""}`;
+  if (p.tool === "render_shots") return `Render ${where} on ${p.args.provider ?? "a service"}${p.args.model ? ` (${p.args.model})` : ""}${p.cost?.usd != null ? `: about $${p.cost.usd.toFixed(2)}` : ""}`;
   if (p.tool === "approve_take") return `Approve a take for ${where}`;
   return `${words} on ${where}`;
 }

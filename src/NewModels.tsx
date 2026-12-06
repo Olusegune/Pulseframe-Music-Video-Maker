@@ -62,7 +62,7 @@ export function NewModelsSheet({ dir, onClose, onChanged }: { dir: string; onClo
           {d && d.cloud.length === 0 && <p className="dim">Nothing found. Press Look for new models, or add a Kie.ai or fal.ai key in Settings.</p>}
         </div>
         {d?.notes.map((n) => <p key={n} className="dim" role="note">{n}</p>)}
-        <p className="dim">A model marked “Not yet proven here” has not been through a real render in PULSEFRAME: try one shot first. Prices are what the provider lists or what a render of that model cost here; some are only known after a render.</p>
+        <p className="dim">A model marked “Not yet proven here” has not been through a real render in PULSEFRAME: try one shot first. Prices are what the service lists or what a render of that model cost here; some are only known after a render.</p>
         <div className="rv-foot">
           <span className="dim">{d ? `Checked ${new Date(d.checked * 1000).toLocaleTimeString()}.` : ""}</span>
           <div style={{ flex: 1 }} />

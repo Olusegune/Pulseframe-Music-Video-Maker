@@ -1,7 +1,7 @@
 import type { ModelTrack, TrackStats } from "./api";
 import "./acting.css";
 
-const FAIL_WORDS: Record<string, string> = { credits: "out of credits", service: "provider busy or down", moderation: "refused by the provider's checks", timeout: "timed out", input: "input rejected", other: "other" };
+const FAIL_WORDS: Record<string, string> = { credits: "out of credits", service: "service busy or down", moderation: "refused by the service's checks", timeout: "timed out", input: "input rejected", other: "other" };
 
 /** The one line about the model picked: what it has done in this project. Words only, and only from what was recorded. */
 export function trackLine(m: ModelTrack | undefined, name: string): string {
