@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { open as pickFiles } from "@tauri-apps/plugin-dialog";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, errorText, type ChatStep, type ChatTurn, type ChatWho } from "./api";
 import { historyFor, stepLine } from "./chatView";
 import { SuggestionCard, useSuggestions } from "./Suggestions";
@@ -6,7 +8,10 @@ import * as I from "./icons";
 import "./directorchat.css";
 
 const STARTERS = ["Direct it like Ryan Coogler", "What should I fix before I export?", "Make the second chorus more energetic", "What styles from Nigeria and South Korea can I use?"];
-type Row = ChatTurn & { steps?: ChatStep[] };
+type Row = ChatTurn & { steps?: ChatStep[]; files?: string[] };
+type Attached = { path: string; name: string; cut: boolean };
+const MAX_FILES = 4;
+const TEXT_EXT = ["txt", "md", "lrc"];
 
 /** Pure: where a message goes, in words. */
 export const recipientLine = (w: ChatWho | null): string =>
@@ -28,6 +33,9 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
   const [who, setWho] = useState<ChatWho | null>(null);
   const [clearing, setClearing] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [files, setFiles] = useState<Attached[]>([]);
+  const [over, setOver] = useState(false);
+  const panel = useRef<HTMLElement>(null);
   const asked = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -45,16 +53,55 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
   useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [rows, busy, open, sug.list]);
 
   const pending = (sug.list ?? []).filter((p) => p.status === "pending");
+  // once a file has been read, its words may live on in the replies: changes keep waiting for Apply until the conversation is cleared
+  const fileRead = rows.slice(-10).some((r) => r.files?.length);
+  const mustAsk = files.length > 0 || fileRead;
   const inChat = new Set(rows.flatMap((r) => (r.steps ?? []).map((s) => s.proposal)));
   const others = pending.filter((p) => !inChat.has(p.id));
+
+  // a chosen file is only checked here; it is read and sent when Send is pressed
+  const add = async (paths: string[]) => {
+    setErr("");
+    const have = new Set(files.map((f) => f.path));
+    const got: Attached[] = [];
+    for (const path of paths.filter((p) => !have.has(p))) {
+      if (files.length + got.length >= MAX_FILES) { setErr(`Add at most ${MAX_FILES} files to one message.`); break; }
+      try { const f = await api.chatAttach(dir, path); got.push({ path, name: f.name, cut: f.cut }); } catch (e) { setErr(errorText(e)); }
+    }
+    if (got.length) setFiles((cur) => [...cur, ...got.filter((g) => !cur.some((c) => c.path === g.path))].slice(0, MAX_FILES));
+  };
+  const addRef = useRef(add);
+  addRef.current = add;
+  const pick = async () => {
+    const f = await pickFiles({ multiple: true, filters: [{ name: "Text files", extensions: TEXT_EXT }] });
+    if (f) add(Array.isArray(f) ? f : [f]);
+  };
+  useEffect(() => {                                              // files dropped on the panel (and only there, and not while a window is over it)
+    if (!open) return;
+    let off: (() => void) | undefined, dead = false;
+    try {
+      getCurrentWebview().onDragDropEvent((e) => {
+        const p = e.payload;
+        if (p.type === "leave") { setOver(false); return; }
+        const r = panel.current?.getBoundingClientRect(), scale = window.devicePixelRatio || 1;
+        const x = p.position.x / scale, y = p.position.y / scale;
+        const inside = !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && !document.querySelector(".overlay");
+        if (p.type === "over") { setOver(inside); return; }
+        if (p.type === "drop") { setOver(false); if (inside && p.paths.length) addRef.current(p.paths); }
+      }).then((u) => { if (dead) u(); else off = u; }).catch(() => {});
+    } catch { /* not inside the app window */ }
+    return () => { dead = true; off?.(); };
+  }, [open]);
 
   const send = async (message: string) => {
     const m = message.trim();
     if (m.length < 2 || busy || !loaded) return;
-    const before = rows;
-    setRows([...before, { role: "user", content: m }]); setText(""); setBusy(true); setErr(""); setClearing(false);
+    const before = rows, with_ = files;
+    setRows([...before, { role: "user", content: m, files: with_.map((f) => f.name) }]); setText(""); setBusy(true); setErr(""); setClearing(false);
     try {
-      const r = await api.directorChat(dir, { message: m, history: historyFor(before.map(({ role, content }) => ({ role, content }))), mode: direct ? "apply" : "propose" });
+      const r = await api.directorChat(dir, { message: m, history: historyFor(before.map(({ role, content, files: names }) => ({ role, content: names?.length ? `${content} (attached: ${names.join(", ")})` : content }))),
+        mode: direct && !with_.length && !fileRead ? "apply" : "propose", ...(with_.length ? { files: with_.map((f) => f.path) } : {}) });
+      setFiles([]);
       setRows((cur) => [...cur, { role: "assistant", content: r.reply, steps: r.steps }]);
       if (r.not_saved) setErr("That answer could not be saved with the project, so it will be gone when you close it.");
       sug.load();
@@ -75,7 +122,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
   );
 
   return (
-    <aside className={`assist ${overlay ? "over" : ""}`} aria-label="Assistant">
+    <aside ref={panel} className={`assist ${overlay ? "over" : ""} ${over ? "dropping" : ""}`} aria-label="Assistant">
       <div className="assist-head">
         <h2>Ask the director</h2>
         {rows.length > 0 && !clearing && <button className="btn ghost small" disabled={busy} onClick={() => setClearing(true)}>Clear conversation</button>}
@@ -89,6 +136,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
         {rows.map((r, i) => (
           <div key={i} className={`chat-msg ${r.role}`}>
             <p>{r.content}</p>
+            {!!r.files?.length && <div className="chat-files dim">Attached: {r.files.join(", ")}</div>}
             {!!r.steps?.length && <ul className="chat-steps">{r.steps.map((s, j) => { const st = sug.list?.find((x) => x.id === s.proposal)?.status; return <li key={j} className={s.status}>{stepLine(s, st && st !== "pending" ? st : undefined)}</li>; })}</ul>}
             {(r.steps ?? []).map((s) => { const p = pending.find((x) => x.id === s.proposal); return p ? <SuggestionCard key={p.id} p={p} s={sug} /> : null; })}
           </div>))}
@@ -99,14 +147,21 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
         <div ref={end} />
       </div>
       {(err || sug.error) && <div className="error-text" role="alert">{err || sug.error}</div>}
+      {files.length > 0 && <ul className="chat-chips-files" aria-label="Files to send">
+        {files.map((f) => <li key={f.path}><span title={f.cut ? "Only the first part of this file will be sent." : undefined}>{f.name}{f.cut ? " (first part only)" : ""}</span>
+          <button className="icon-btn" onClick={() => setFiles((cur) => cur.filter((c) => c.path !== f.path))} disabled={busy} aria-label={`Remove ${f.name}`}><I.Close size={12} /></button></li>)}
+      </ul>}
       <form className="chat-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <textarea ref={box} className="text-input" rows={3} value={text} maxLength={1200} placeholder="Direct it like… / make the chorus… / what's wrong with…" aria-label="Your message"
           onFocus={lookWho} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
-        <button className="btn primary" type="submit" disabled={busy || !loaded || text.trim().length < 2}>Send</button>
+        <div className="chat-buttons">
+          <button className="btn ghost small" type="button" onClick={pick} disabled={busy || files.length >= MAX_FILES} title="Add a text file (TXT, MD or LRC), or drop one on this panel. Nothing is sent until you press Send.">Add file</button>
+          <button className="btn primary" type="submit" disabled={busy || !loaded || text.trim().length < 2}>Send</button>
+        </div>
       </form>
-      <p className="dim chat-note">{recipientLine(who)} It can mistake things, so read what it says it did.</p>
-      <label className="ly-check chat-mode"><input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} /> Make changes straight away (each is one undo step; renders are never started from here)</label>
+      <p className="dim chat-note">{recipientLine(who)}{files.length > 0 ? ` The text of ${files.length === 1 ? "the file" : `the ${files.length} files`} goes with it.` : ""} It can mistake things, so read what it says it did.</p>
+      <label className="ly-check chat-mode"><input type="checkbox" checked={direct && !mustAsk} disabled={mustAsk} onChange={(e) => setDirect(e.target.checked)} /> {files.length > 0 ? "With a file attached, every change waits for your Apply" : fileRead ? "A file was read here, so changes wait for your Apply (Clear conversation to change that)" : "Make changes straight away (each is one undo step; renders are never started from here)"}</label>
     </aside>
   );
 }

@@ -2058,7 +2058,7 @@ async fn guardian(app: AppHandle, dir: String, action: String) -> Result<Value, 
 /// is only ever a proposal with a price, so nothing here queues paid work; the answer to a proposal goes through `agent` (apply | reject) and its spend token. Uses the AI brain.
 #[tauri::command]
 async fn director_chat(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 5] = ["send", "tools", "history", "clear", "who"];
+    const ACTIONS: [&str; 6] = ["send", "tools", "history", "clear", "who", "attach"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

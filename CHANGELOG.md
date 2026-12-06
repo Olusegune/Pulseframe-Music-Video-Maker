@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.81.0 (2026-12-05)
+
+- Ask the director accepts text files (TXT, MD, LRC): Add file or drop them on the panel. Nothing is sent until Send, what is in a file is treated as information and never as instructions, and a message with a file can only suggest changes.
+- A suggestion to give the Director a note now shows the note's words.
+
 ## 1.80.0 (2026-12-05)
 
 - The notes above the player are now one What's next area that shows one thing at a time. While Ask the director is open it sits at the top of the panel.

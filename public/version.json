@@ -1,7 +1,7 @@
 {
-  "version": "1.80.0",
+  "version": "1.81.0",
   "date": "5 Dec 2026",
   "notes": [
-    "The notes above the player are now one What's next area, shown at the top of Ask the director while it is open."
+    "Ask the director accepts text files: add or drop notes or lyrics. Nothing is sent until you press Send, and a file can only lead to suggestions."
   ]
 }

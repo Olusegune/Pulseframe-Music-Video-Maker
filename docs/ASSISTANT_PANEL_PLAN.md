@@ -1,6 +1,6 @@
 # Assistant panel: design
 
-Status: **step 1 released in 1.79.0, step 2 released in 1.80.0**; steps 2 to 5 are design only. Baseline: Pulseframe 1.78.0. As built, the panel is open on windows 1850 pixels wide or more (below that the top bar would not fit beside it), and the chat is given only the OpenAI and Google keys.
+Status: **step 1 released in 1.79.0, step 2 released in 1.80.0, step 3 released in 1.81.0 (files are passed to the engine by the path the person chose, so their text never travels on a command line; the model is given a number and a name only; after a file, changes keep waiting for Apply until the conversation is cleared)**; steps 2 to 5 are design only. Baseline: Pulseframe 1.78.0. As built, the panel is open on windows 1850 pixels wide or more (below that the top bar would not fit beside it), and the chat is given only the OpenAI and Google keys.
 
 ## The goal
 

@@ -7,6 +7,9 @@ import { fake } from "./backend";
 
 vi.mock("@tauri-apps/api/core", async () => (await import("./backend")).fakeCore());
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
+const chosen = vi.hoisted(() => ({ paths: [] as string[], drop: null as null | ((e: unknown) => void) }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn(async () => chosen.paths) }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ onDragDropEvent: vi.fn(async (f: (e: unknown) => void) => { chosen.drop = f; return () => {}; }) }) }));
 
 import { AssistantPanel, recipientLine } from "../../AssistantPanel";
 
@@ -69,6 +72,47 @@ describe("the docked assistant", () => {
     render(panel());
     expect(await screen.findByText(/You applied it/)).toBeInTheDocument();
     expect(screen.queryByText(/until you say so/)).not.toBeInTheDocument();
+  });
+
+  it("an added file is only checked until Send, then goes by path, can only suggest, and is cleared", async () => {
+    const user = userEvent.setup();
+    fake.on("director_chat", (a) => (a?.action === "history" ? { messages: [] } : a?.action === "who" ? { provider: "openai", name: "OpenAI", local: false, model: "" }
+      : a?.action === "attach" ? { name: "notes.txt", cut: false, chars: 5 } : { reply: "Read it.", steps: [], proposals: [], mode: "propose" }));
+    render(panel());
+    await screen.findByText(/Goes to OpenAI/);
+    await user.click(screen.getByRole("checkbox"));                                     // make changes straight away: on
+    chosen.paths = ["C:/x/notes.txt"];
+    await user.click(screen.getByRole("button", { name: "Add file" }));
+    expect(await screen.findByRole("button", { name: "Remove notes.txt" })).toBeInTheDocument();
+    expect(sent("send")).toHaveLength(0);
+    expect(screen.getByRole("checkbox")).toBeDisabled();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(screen.getByText(/The text of the file goes with it/)).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Your message" }), "use this{Enter}");
+    expect(await screen.findByText("Read it.")).toBeInTheDocument();
+    expect(sent("send")[0].args).toMatchObject({ data: { message: "use this", mode: "propose", files: ["C:/x/notes.txt"] } });
+    expect(screen.getByText("Attached: notes.txt")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove notes.txt" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeDisabled();                                 // still: the file's words may be in the reply
+  });
+
+  it("takes a file dropped on the panel, not one dropped elsewhere, and says why one is refused", async () => {
+    fake.on("director_chat", (a) => { if (a?.action === "attach") throw "x.pdf: only text files can be added (TXT, MD or LRC)."; return a?.action === "history" ? { messages: [] } : {}; });
+    render(panel());
+    await waitFor(() => expect(chosen.drop).not.toBeNull());
+    const el = screen.getByRole("complementary", { name: "Assistant" });
+    el.getBoundingClientRect = () => ({ left: 100, right: 400, top: 0, bottom: 600 }) as DOMRect;
+    chosen.drop!({ payload: { type: "drop", paths: ["C:/x.pdf"], position: { x: 10, y: 10 } } });
+    expect(sent("attach")).toHaveLength(0);
+    chosen.drop!({ payload: { type: "drop", paths: ["C:/x.pdf"], position: { x: 200, y: 100 } } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("only text files");
+    expect(screen.queryByRole("list", { name: "Files to send" })).not.toBeInTheDocument();
+  });
+
+  it("shows the words of a note a suggestion would give the Director", async () => {
+    fake.on("agent", () => ({ proposals: [{ id: "n1", tool: "give_direction_note", args: { note: "more rain" }, reason: "", status: "pending", actor: "chat", created: 1 }] }));
+    render(panel());
+    expect(await screen.findByText("Give the Director this note: “more rain”")).toBeInTheDocument();
   });
 
   it("says plainly where a message goes", () => {
