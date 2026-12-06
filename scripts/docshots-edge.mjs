@@ -57,6 +57,7 @@ const SCENES = {
   endframe: ["end-frame-flow.png", "scene=compose"],
   frameduo: ["frames-duo.png", "scene=frameduo"],
   checkup: ["checkup.png", "scene=checkup"],
+  watch: ["watch.png", "scene=watch"],
   dancestudio: ["dance-studio.png", "scene=dancestudio"],
   voices: ["voices.png", "scene=voices", { width: 1360, height: 900 }],
   newmodels: ["new-models.png", "scene=newmodels"],

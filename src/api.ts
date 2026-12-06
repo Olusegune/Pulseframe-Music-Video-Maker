@@ -102,6 +102,9 @@ export const AUTO_IMAGE_MODEL: Record<string, string> = {
 export type Style = { id: string; name: string; group: string; description: string; prompt: string; avoid: string; fit?: string };
 export type LookStrength = "subtle" | "standard" | "strict";
 export type Look = { style: string; notes?: string; prompt?: string; avoid?: string; strength?: LookStrength; skin?: "on" | "off"; [more: string]: unknown };
+export type WatchPlan = { recipient: string; model: string; start: number; end: number; seconds: number; usd: number; code: string; total: number; max_seconds: number; sends: string; keeps: string; changes: string };
+export type WatchFinding = { id: string; start: number; end: number; level: "fix" | "look" | "note"; kind: string; kind_label: string; title: string; detail: string; shots: string[] };
+export type WatchResult = { summary: string; findings: WatchFinding[]; start?: number; end?: number; model?: string; recipient?: string; usd_estimate?: number; at: string | null };
 export type LookCheck = { look: { id: string; name: string; family: "real" | "unsure" | "stylised" }; strength: LookStrength;
   items: { id: string; name: string; kind: string; picture: string; state: "match" | "other" | "unrecorded" | "yours" | "free" }[];
   counts: Record<"match" | "other" | "unrecorded" | "yours", number>; flagged_shots: string[]; redraw: string[]; lead: string | null; advice: string };
@@ -506,6 +509,10 @@ export const api = {
   chatAttach: (dir: string, path: string) => invoke<{ name: string; cut: boolean; chars: number; thumb?: string }>("director_chat", { dir, action: "attach", data: { path } }),
   chatWho: (dir: string) => invoke<ChatWho>("director_chat", { dir, action: "who", data: {} }),
   directorStyle: <T = DirectorStyleResult>(dir: string, action: "list" | "get" | "set" | "clear" | "expand", data: Record<string, unknown> = {}) => invoke<T>("director_style", { dir, action, data }),
+  watchPlan: (dir: string, start: number, end: number) => invoke<WatchPlan>("watch_film", { dir, action: "plan", data: { start, end } }),
+  watchRun: (dir: string, start: number, end: number, confirm: string) => invoke<WatchResult>("watch_film", { dir, action: "run", data: { start, end, confirm } }),
+  watchLast: (dir: string) => invoke<WatchResult>("watch_film", { dir, action: "last", data: {} }),
+  watchClear: (dir: string) => invoke<WatchResult>("watch_film", { dir, action: "clear", data: {} }),
   lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),
   stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "set_shot" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),

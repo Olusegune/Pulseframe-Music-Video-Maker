@@ -205,3 +205,23 @@ test.describe("the reference library", () => {
     await expect(page.locator(".lib-item", { hasText: "Rainy platform" })).toBeVisible();
   });
 });
+
+test.describe("Watch my film", () => {
+  test("is in the command palette, says who gets what and the price first, and shows notes worst first only after the press", async ({ page }) => {
+    await openStudio(page);
+    await page.keyboard.press("Control+Shift+KeyP");
+    await page.getByRole("combobox", { name: "Search commands and shots" }).fill("Watch my film");
+    await page.getByRole("option", { name: /Watch my film/ }).click();
+    const dlg = page.getByRole("dialog", { name: "Watch my film" });
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator("li", { hasText: "Goes to:" })).toContainText("Google Gemini");
+    await expect(dlg.locator("li", { hasText: "What changes:" })).toContainText("Nothing in your film");
+    await expect(dlg.getByRole("region", { name: "Fix first" })).toHaveCount(0);            // nothing is sent, so no notes yet
+    await dlg.getByRole("button", { name: /Send and watch \(/ }).click();
+    const fix = dlg.getByRole("region", { name: "Fix first" });
+    await expect(fix).toContainText("six fingers", { ignoreCase: true });
+    await expect(dlg.getByRole("region", { name: "For your information" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dlg).toHaveCount(0);
+  });
+});

@@ -49,7 +49,8 @@ export async function installMock() {
         ...(i === "song" ? { effective_gain: e.layers[i].gain ?? (anyTake ? 0.4 : 1), auto: e.layers[i].gain === null } : {}) })) };
   };
   const soundTouched: Record<string, true> = {};
-  let mockStyle: string | null = null;
+let mockWatched = false;
+let mockStyle: string | null = null;
 const mockShotLooks: Record<string, string> = {};
   const soundCall = (a: { action?: string; data?: Record<string, unknown> }) => {
     const d = (a.data ?? {}) as { shot?: string; layer?: string; on?: boolean; gain?: number | null };
@@ -295,6 +296,16 @@ const mockShotLooks: Record<string, string> = {};
           return { style: cur ? { ...cur, shot_seconds: cur.pace.shot_seconds, cutting: cur.pace.cutting } : null, treatment: "", look_note: "",
             styles: j.styles.map((s: { id: string; name: string; tagline: string; region?: string; look: string | null }) => ({ id: s.id, name: s.name, tagline: s.tagline, region: s.region, look: s.look })) };
         });
+      }
+      case "watch_film": {
+        if (a.action === "plan") { const st = Number(a.data?.start ?? 0), en = Number(a.data?.end ?? 60); return { recipient: "Google Gemini", model: "gemini-2.5-flash", start: st, end: en, seconds: en - st, usd: 0.01, code: "demo", total: 120, max_seconds: 120, sends: "A small preview of this part of the film (640 by 360) with its sound. No file names, no project files and no keys.", keeps: "Nothing is stored for you on Google's side by this app. The clip is deleted from this computer when it is done.", changes: "Nothing in your film. It only writes notes." }; }
+        if (a.action === "clear") { mockWatched = false; return { summary: "", findings: [], at: null }; }
+        if (a.action === "last" && !mockWatched) return { summary: "", findings: [], at: null };
+        mockWatched = true;
+        return { summary: "A short, lively clip. The singer's hand looks off for a moment and the cut at 0:12 lands a beat late.", at: "2026-12-06 12:00", findings: [
+          { id: "w1", start: 8, end: 10, level: "fix", kind: "picture", kind_label: "Picture", title: "The singer's hand has too many fingers", detail: "For about two seconds the hand on the microphone shows six fingers.", shots: ["S01-02"] },
+          { id: "w2", start: 12, end: 12.5, level: "look", kind: "cut", kind_label: "Cut", title: "The cut lands a beat late", detail: "The picture changes just after the drum hit.", shots: ["S01-03"] },
+          { id: "w3", start: 20, end: 24, level: "note", kind: "story", kind_label: "Story", title: "The chorus reads clearly", detail: "The change of place makes the song's turn easy to follow.", shots: ["S01-04"] }] };
       }
       case "lookcheck": return { look: { id: "claymation", name: "Claymation", family: "stylised" }, strength: "standard", counts: { match: 0, other: 0, unrecorded: 0, yours: 2 },
         items: [{ id: "c_sege", name: "Sege", kind: "character", picture: "assets/refs/character_sege.png", state: "yours" }], flagged_shots: ["S01-04"], redraw: ["c_sege"], lead: "c_sege",

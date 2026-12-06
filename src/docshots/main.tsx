@@ -16,6 +16,7 @@ import { AgentSheet } from "../AgentSheet";
 import { ExportSheet } from "../Export";
 import { FramesDuo } from "../Frames";
 import { CheckupSheet } from "../Checkup";
+import { WatchFilmSheet } from "../WatchFilm";
 import { DanceStudio } from "../DanceStudio";
 import { VoicesSheet } from "../Voices";
 import { NewModelsSheet } from "../NewModels";
@@ -202,6 +203,12 @@ mockIPC((cmd, a) => {
       if (x.action === "sheet") return { path: "dance_sheet.md", file: "dance_sheet.md", shots: 62, moves: 118 };
       return x.action === "plan" ? { plan: {}, signature: { id: "shaku-shaku", name: "Shaku Shaku" }, shots: 62, end_poses: 41, moves_used: 14, seconds_per_8_count: 4.44 } : { moves: mv, traditions: tr, refs: { "shaku-shaku": [{ file: "moves_refs/shaku-shaku-1.mp4", note: "from my teacher", added: 1 }] } };
     }
+    case "watch_film": return x.action === "plan" ? { recipient: "Google Gemini", model: "gemini-2.5-flash", start: 0, end: 60, seconds: 60, usd: 0.02, code: "demo", total: 148, max_seconds: 120,
+      sends: "A small preview of this part of the film (640 by 360) with its sound. No file names, no project files and no keys.", keeps: "Nothing is stored for you on Google's side by this app. The clip is deleted from this computer when it is done.", changes: "Nothing in your film. It only writes notes." }
+      : { summary: "A lively opening. One hand looks wrong and the first cut lands late.", at: "2026-12-06 12:00", start: 0, end: 60, findings: [
+        { id: "w1", start: 8, end: 10, level: "fix", kind: "picture", kind_label: "Picture", title: "The singer's hand has six fingers", detail: "For about two seconds the hand on the microphone shows six fingers.", shots: ["S01-02"] },
+        { id: "w2", start: 12, end: 13, level: "look", kind: "cut", kind_label: "Cut", title: "The cut lands a beat late", detail: "The picture changes just after the drum hit.", shots: ["S01-03"] },
+        { id: "w3", start: 20, end: 24, level: "note", kind: "story", kind_label: "Story", title: "The chorus reads clearly", detail: "The change of place makes the song's turn easy to follow.", shots: ["S01-04"] }] };
     case "checkup": return { clean: false, summary: { fix: 1, look: 3, note: 3 }, ran: [{ name: "Export check", ok: true, found: 2 }, { name: "Pacing", ok: true, found: 1 }, { name: "Director's review", ok: true, found: 3 }, { name: "Supervisor", ok: true, found: 1 }],
       items: [
         { id: "supervisor", kind: "supervisor", level: "fix", title: "12 serious findings are still open in the Supervisor", detail: "These are things the Supervisor found that would show in the film.", shots: [], more: 0, open: "supervisor", label: "Open the Supervisor" },
@@ -514,6 +521,7 @@ const scenes: Record<string, () => ReactNode> = {
   newmodels: () => <NewModelsSheet dir={DIR} onClose={noop} />,
   voices: () => <VoicesSheet dir={DIR} onClose={noop} onChanged={noop} />,
   dancestudio: () => <DanceStudio dir={DIR} onClose={noop} />,
+  watch: () => <WatchFilmSheet dir={DIR} onClose={noop} onShot={noop} />,
   checkup: () => <CheckupSheet dir={DIR} onClose={noop} onOpen={noop} onShot={noop} />,
   frameduo: () => <div className="sheet glass" style={{ width: 760 }}><FramesDuo dir={DIR} shot="S01-01" /></div>,
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,

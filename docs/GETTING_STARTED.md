@@ -103,6 +103,12 @@ Four free panels on the left rail shape the film before anything is spent.
 
 In Director Mode, **The exact prompt** under the keyframe and the video shows every word the model is given and lets you rewrite it. Your version is used exactly as written until you go back to PULSEFRAME's.
 
+### Watch my film
+
+**Watch my film** (Finish on the left rail, or the command palette) lets an AI watch a small preview of one part of your film, with its sound, and tell you what it saw and heard. Choose where the part starts and ends (up to two minutes). The sheet says who gets the clip (Google Gemini, with your own Google key), exactly what is sent, what is kept, and about what it will cost. Nothing is sent until you press **Send and watch**. The answer is a list of notes by time, worst first, each with its shots; it only writes notes and never changes your film. The preview is deleted from your computer when it is done.
+
+![Watch my film: the part, who gets it and the price, then notes by time with their shots](img/watch.png)
+
 ### Check my video
 
 **Check my video, Review and Continuity read the same way.** Each has the title with one plain sentence of what was found under it, its own buttons and Close at the top, a dim line saying what it is and what it will not do, the list, and a foot with a note on the left and the buttons on the right with the main one last. In every list a coloured dot says how urgent a row is: red for fix first, amber for worth a look, grey for information. A row's shots are buttons that take you to the shot.

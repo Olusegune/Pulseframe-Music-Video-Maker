@@ -74,6 +74,10 @@ Severity is the effect if it were exploited or went wrong, in this product's set
 6. An independent penetration test of the installed program, and a read of each provider's terms, before charging for it.
 7. Keep the scans running: `npm audit`, `cargo audit`, `pip-audit` and `bandit` are CI steps, and `.github/workflows/weekly-audit.yml` runs them every Monday so a new advisory is seen even when nothing was pushed; Dependabot (`.github/dependabot.yml`) proposes updates weekly.
 
+## 5b. Watch my film (1.87.0)
+
+The one place the film leaves the computer. Decisions and limits: [WATCH_MY_FILM_PLAN.md](WATCH_MY_FILM_PLAN.md). In short: only a press of the button after a sheet that names the recipient, the part and the price; the engine also refuses without the confirm code made for that exact part; a small preview clip sent inline and deleted afterwards; only the Google key reaches the process, in a header; the answer is untrusted and checked field by field, with shots worked out from times and never taken from it; notes only, no edits. Tests: `analysis/tests/test_watchfilm.py`, `src/__tests__/watchfilm.test.tsx`, the e2e in `e2e/studio.spec.ts`. Not done: the remote Rafter scan, and a run against the real service.
+
 ## 6. How to repeat this review
 
 ```

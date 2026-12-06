@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.87.0 (2026-12-06)
+
+- New: **Watch my film** (Finish group on the rail, or the command palette). Pick a part of the film (up to two minutes) and an AI, Google Gemini with your own key, watches a small preview of it with its sound and writes notes by time: what looks or sounds wrong, cuts that feel off, what works. The sheet says who gets what, what is kept and the estimated price before anything is sent, and nothing is sent until you press the main button. The notes are words only and nothing in your film changes; each names its shots. Design and limits: docs/WATCH_MY_FILM_PLAN.md.
+
 ## 1.86.0 (2026-12-06)
 
 - Check my video, Review and Continuity now share one list layout: the title with one sentence of what was found, the screen's buttons and Close at the top, a dim line of what it is, the list (groups with a count, rows with a dot for how urgent, the shots each is about as buttons, the thing to do), an empty state that says what was checked, and a foot with the main button last. Continuity now says in one line how many problems it found, and its problems look like the other two screens' rows. Nothing any of them does has changed.

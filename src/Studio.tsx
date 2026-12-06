@@ -22,6 +22,7 @@ import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
 import { AgentSheet } from "./AgentSheet";
 import { CheckupSheet } from "./Checkup";
+import { WatchFilmSheet } from "./WatchFilm";
 import { DanceStudio } from "./DanceStudio";
 import type { GuideTip, StyleBibleRead } from "./api";
 import { VoicesSheet } from "./Voices";
@@ -147,6 +148,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [lightOpen, setLightOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [watchOpen, setWatchOpen] = useState(false);
   const [danceOpen, setDanceOpen] = useState(false);
   const [prepareFirst, setPrepareFirst] = useState(false);
   const [guideTip, setGuideTip] = useState<GuideTip | null>(null);
@@ -556,6 +558,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     models: { icon: <I.Rocket />, label: "Model plans", onClick: () => setAdvisorOpen(true) },
     integrity: { icon: <I.Alert />, label: "Integrity", onClick: () => setIntegrityOpen(true) },
     supervisor: { icon: <I.Wand />, label: "Supervisor", onClick: () => setSupOpen(true) },
+    watch: { icon: <I.Eye />, label: "Watch", onClick: () => setWatchOpen(true) },
     ai: { icon: <I.Sparkle />, label: "AI", onClick: () => setAgentOpen(true) },
     layers: { icon: <I.Layers />, label: "Layers", onClick: () => setLayersOpen((v) => !v), active: layersOpen },
     lighting: { icon: <I.Light />, label: "Lighting", onClick: () => setLightOpen(true) },
@@ -833,6 +836,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {integrityOpen && <IntegritySheet dir={project.dir} onClose={() => setIntegrityOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); setIntegrityOpen(false); }} />}
       {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
+      {watchOpen && <WatchFilmSheet dir={project.dir} onClose={() => setWatchOpen(false)} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {checkOpen && <CheckupSheet dir={project.dir} prepareFirst={prepareFirst} onClose={() => { setCheckOpen(false); setPrepareFirst(false); }}
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
@@ -902,6 +906,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "colour", label: "Colour match", hint: "Even out brightness and colour between shots", run: () => setColourOpen(true) },
           plan && { id: "clean", label: "Clean up unused videos and pictures", run: () => setCleanOpen(true) },
           plan && { id: "frame", label: "Insert a frame", hint: "A card, picture, clip or generated shot", run: () => setFrameOpen(true) },
+          plan && { id: "watch", label: "Watch my film", hint: "An AI watches a small preview of one part of the film with its sound and writes notes (sends the preview to Google Gemini; shows the price first)", run: () => setWatchOpen(true) },
           plan && { id: "supervisor", label: "Supervisor", hint: "Checks of the whole film", run: () => setSupOpen(true) },
           plan && { id: "acting", label: "Acting", run: () => setPerfOpen(true) },
           plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },

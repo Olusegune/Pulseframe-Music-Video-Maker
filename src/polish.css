@@ -1170,3 +1170,11 @@ body:has(.overlay) .tour { visibility: hidden; }
 .ls-shots .chip { cursor: pointer; }
 .ls-empty { padding: var(--sp-5) 0; }
 .ls-note { font-size: 12.5px; flex: 0 1 220px; min-width: 0; }
+
+/* Watch my film: what will be sent, then the notes */
+.wf-ask { border: 1px solid var(--line, #3a3a44); border-radius: 10px; padding: 12px 14px; margin: 8px 0 12px; }
+.wf-part { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.wf-part label { display: grid; gap: 4px; font-size: 12px; }
+.wf-part input { width: 96px; }
+.wf-facts { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.wf-summary { margin: 4px 0 10px; }

@@ -4,12 +4,12 @@
  * (Ctrl+Shift+P) and the menus reach every tool whatever the rail shows. Pure, so the choice can be tested.
  */
 export type ToolId = "directions" | "art" | "scenes" | "acting" | "performance" | "presets" | "continuity" | "voices" | "spoken" | "dance" | "instruments" | "models"
-  | "integrity" | "supervisor" | "ai" | "layers" | "lighting" | "cuts" | "motion" | "dstyle" | "chat" | "film" | "grade" | "colour" | "cleanup";
+  | "integrity" | "supervisor" | "ai" | "layers" | "lighting" | "cuts" | "motion" | "dstyle" | "chat" | "film" | "grade" | "colour" | "cleanup" | "watch";
 export type Phase = "plan" | "keyframes" | "video" | "export";
 
 /** The order a tool has in the More fold. */
 export const TOOL_ORDER: ToolId[] = ["directions", "art", "scenes", "acting", "performance", "presets", "continuity", "voices", "spoken", "dance", "instruments", "models",
-  "integrity", "supervisor", "ai", "layers", "lighting", "cuts", "motion", "dstyle", "chat", "film", "grade", "colour", "cleanup"];
+  "integrity", "supervisor", "ai", "layers", "lighting", "cuts", "motion", "dstyle", "chat", "film", "grade", "colour", "cleanup", "watch"];
 
 /** Tools that work before there is a shot plan; every other one needs it. */
 export const WITHOUT_PLAN: ToolId[] = ["directions", "art"];
@@ -42,7 +42,7 @@ export const GROUPS: { id: GroupId; label: string; hint: string; tools: ToolId[]
   { id: "plan", label: "Plan", hint: "The look, the story and the plan for the film", tools: ["directions", "art", "dstyle", "scenes", "models", "film", "chat", "ai"] },
   { id: "cast", label: "Cast", hint: "Who is in it: acting, voices, dance and instruments", tools: ["acting", "performance", "voices", "spoken", "dance", "instruments"] },
   { id: "shots", label: "Shots", hint: "How each shot looks and holds together", tools: ["continuity", "lighting", "presets", "integrity", "supervisor"] },
-  { id: "finish", label: "Finish", hint: "Cuts, titles, colour and tidying up before export", tools: ["cuts", "motion", "layers", "grade", "colour", "cleanup"] },
+  { id: "finish", label: "Finish", hint: "Cuts, titles, colour and tidying up before export", tools: ["cuts", "motion", "layers", "grade", "colour", "cleanup", "watch"] },
 ];
 
 export function groupOf(tool: ToolId): GroupId {
