@@ -1,7 +1,7 @@
 {
-  "version": "1.82.0",
+  "version": "1.82.1",
   "date": "5 Dec 2026",
   "notes": [
-    "Ask the director accepts pictures: add or drop one and it can suggest using it for a character, set, prop, wardrobe or a shot. Nothing changes until you press Apply."
+    "Ask the director now knows the format of every tool setting, so take windows and transitions are no longer refused because it guessed wrong."
   ]
 }

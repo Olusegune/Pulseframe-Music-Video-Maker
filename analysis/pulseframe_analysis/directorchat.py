@@ -118,13 +118,34 @@ def allowed(pictures: bool = False) -> dict:
     return {k: v for k, v in agentapi.TOOLS.items() if k not in EXCLUDED and (pictures or k not in agentapi.PICTURE_TOOLS)}
 
 
+def _form(s: dict) -> str:
+    """What one argument must look like, in a few characters: the allowed values, the range, or the fields of an object."""
+    if "enum" in s:
+        return "|".join(str(v) for v in s["enum"])
+    t = s.get("type")
+    if t == "object":
+        return "{" + ", ".join(f"{k}{'*' if k in s.get('required', []) else ''}: {_form(v)}" for k, v in s.get("properties", {}).items()) + "}"
+    if t == "array":
+        return f"[{_form(s.get('items', {}))}, ...]"
+    if s.get("format") == "shot":
+        return '"S01-02"'
+    if t in ("number", "integer") and "minimum" in s and "maximum" in s:
+        return f"{t} {s['minimum']} to {s['maximum']}"
+    return {"string": "text", "number": "number", "integer": "whole number", "boolean": "true|false"}.get(t, "value")
+
+
+def arguments(t: dict) -> str:
+    """A tool's arguments with their forms, required ones starred."""
+    props, required = t["inputSchema"].get("properties", {}), t["inputSchema"].get("required", [])
+    return ", ".join(f"picture{'*' if k in required else ''}: number of an attached picture" if k == "file" and t["name"] in agentapi.PICTURE_TOOLS
+                     else f"{k}{'*' if k in required else ''}: {_form(v)}" for k, v in props.items() if k != "reason")
+
+
 def tool_text(tools: dict | None = None) -> str:
-    """The tools as compact lines for the model: name, tier, what it does, and its arguments."""
+    """The tools as compact lines for the model: name, tier, what it does, and its arguments with the form each must take."""
     out = []
     for name, t in sorted((allowed() if tools is None else tools).items()):
-        props = t["inputSchema"].get("properties", {})
-        args = ", ".join(f"{'picture' if k == 'file' else k}{'*' if k in t['inputSchema'].get('required', []) else ''}" for k in props if k != "reason")
-        out.append(f"- {name}({args}): {t['description']}")
+        out.append(f"- {name}({arguments(t)}): {t['description']}")
     return "\n".join(out)
 
 
@@ -224,7 +245,7 @@ def _run_call(d: str, call: dict, mode: str, tools: dict | None = None, pictures
     try:
         res = agentapi.call(d, name, args, mode=mode, who=WHO)
     except agentapi.ToolError as e:
-        return {"tool": name, "args": args, "status": "refused", "detail": _plain(e, 400)}
+        return {"tool": name, "args": args, "status": "refused", "detail": _plain(e, 400), "expected": arguments(tools[name])}          # told to the model, not shown
     except Exception as e:                                      # noqa: BLE001  (a tool that fails must not end the chat)
         return {"tool": name, "args": args, "status": "refused", "detail": _plain(f"That did not work: {e}", 300)}
     if isinstance(res, dict) and res.get("proposal"):
@@ -233,7 +254,7 @@ def _run_call(d: str, call: dict, mode: str, tools: dict | None = None, pictures
 
 
 def _result_text(step: dict) -> str:
-    body = {k: v for k, v in step.items() if k in ("tool", "status", "detail", "result", "cost")}          # not the proposal's code: it is of no use to the person
+    body = {k: v for k, v in step.items() if k in ("tool", "status", "detail", "expected", "result", "cost")}          # not the proposal's code: it is of no use to the person
     if step.get("status") == "proposed":
         body["detail"] = "Not applied. It is waiting under your reply with Apply and Not now buttons; nothing has changed or been spent."
     return json.dumps(body, ensure_ascii=False, default=str)[:MAX_RESULT_CHARS]

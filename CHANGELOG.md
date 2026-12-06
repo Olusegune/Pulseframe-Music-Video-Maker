@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.82.1 (2026-12-05)
+
+- Ask the director now knows the format and allowed values of every tool setting, so changes such as take windows and transitions are no longer refused because it guessed wrong.
+
 ## 1.82.0 (2026-12-05)
 
 - Ask the director accepts pictures (PNG, JPG, WebP). It can suggest using one for a character, set, prop or wardrobe, or as a shot's start or end picture; nothing changes until you press Apply. Pictures are saved without camera or location details.
