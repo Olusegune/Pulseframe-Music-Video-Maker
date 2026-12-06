@@ -49,6 +49,19 @@ def test_only_a_successful_message_is_kept(tmp_path, capsys, monkeypatch):
     assert DC.main(["history", d]) == 0 and DC.main(["clear", d]) == 0 and DC.history(d) == []
 
 
+def test_the_model_is_not_shown_a_proposals_code():
+    told = DC._result_text({"tool": "t", "status": "proposed", "proposal": "1733bd3666", "detail": "apply proposal 1733bd3666"})
+    assert "1733bd3666" not in told and "Apply and Not now" in told
+
+
+def test_empty_arguments_and_a_missing_reason_do_not_cause_a_refusal(tmp_path):
+    d = _project(tmp_path)
+    assert DC._run_call(d, {"tool": "list_shots", "args": '{"scene": null}'}, "propose")["status"] == "done"
+    shot = DC._run_call(d, {"tool": "list_shots", "args": "{}"}, "propose")["result"]["shots"][0]["shot"]
+    asked = DC._run_call(d, {"tool": "render_shots", "args": {"shots": [shot], "provider": "kie"}}, "apply")
+    assert asked["status"] == "proposed" and asked["args"]["reason"]          # still only a request, never a render
+
+
 def test_the_conversation_is_not_packed_with_the_project(tmp_path):
     d = _project(tmp_path)
     DC.remember(d, "private words", {"reply": "ok"})

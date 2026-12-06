@@ -64,6 +64,13 @@ describe("the docked assistant", () => {
     expect(fake.called("director_chat")).toHaveLength(0);
   });
 
+  it("once answered, the line no longer says it is waiting", async () => {
+    fake.on("agent", () => ({ proposals: [{ ...renderAsk, status: "applied" }] }));
+    render(panel());
+    expect(await screen.findByText(/You applied it/)).toBeInTheDocument();
+    expect(screen.queryByText(/until you say so/)).not.toBeInTheDocument();
+  });
+
   it("says plainly where a message goes", () => {
     expect(recipientLine({ provider: "openrouter", name: "OpenRouter", local: false, model: "m" })).toContain("Goes to OpenRouter");
     expect(recipientLine(null)).toContain("AI brain chosen in Settings");

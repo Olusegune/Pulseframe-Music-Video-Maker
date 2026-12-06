@@ -6,6 +6,7 @@ import { MODE_LABEL, type FitMode } from "./takeWindowMath";
 export function proposalText(p: AgentProposal): string {
   const shots = p.args.shots ?? (p.args.shot ? [p.args.shot] : []);
   const words = p.tool.replace(/_/g, " ");
+  if (p.tool === "set_director_style") { const id = String((p.args as { id?: unknown }).id ?? ""); return `Direct it in the manner of ${id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")}`; }
   if (!shots.length) { const id = (p.args as { id?: unknown }).id; return `${words.charAt(0).toUpperCase()}${words.slice(1)}${typeof id === "string" ? `: ${id}` : ""}`; }
   const where = shots.length === 1 ? shots[0] : `${shots.length} shots (${shots.slice(0, 3).join(", ")}${shots.length > 3 ? "…" : ""})`;
   if (p.tool === "set_take_window" && p.args.fit) {

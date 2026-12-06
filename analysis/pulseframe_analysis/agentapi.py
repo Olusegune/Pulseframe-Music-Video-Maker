@@ -153,7 +153,7 @@ def _list_shots(d: str, a: dict) -> dict:
         if "scene" in a and scene_of.get(r["shot"]) != a["scene"]:
             continue
         rows.append({"shot": r["shot"], "scene": scene_of.get(r["shot"]), "start": round(r["start"], 3), "end": round(r["end"], 3), "seconds": r["slot_s"], "what_happens": beats.get(r["shot"], ""),
-                     "has_take": bool(r["take"]), "take_seconds": r["take"]["seconds"] if r["take"] else None, "take_model": (r["take"] or {}).get("model"), "approved": r["approved"],
+                     "has_take": bool(r["take"]), "take_seconds": r["take"]["seconds"] if r["take"] else None, "take_model": (r["take"] or {}).get("model"), "take_provider": (r["take"] or {}).get("provider"), "approved": r["approved"],
                      "locked": r["locked"], "take_window": r["fit"], "footage_left_out_s": r["leftover_s"], "flags": r["flags"]})
     return {"shots": rows}
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.79.1 (2026-12-05)
+
+- The assistant no longer writes a suggestion's internal code, and asked for a render without a model it uses the one the shot's take was made with instead of asking.
+- A suggestion you have answered no longer reads as waiting, and a director style suggestion shows the name.
+
 ## 1.79.0 (2026-12-05)
 
 - Ask the director is now a panel docked at the right of the studio, instead of a window you open and close. Suggestions are answered in the conversation, including those from a connected program.

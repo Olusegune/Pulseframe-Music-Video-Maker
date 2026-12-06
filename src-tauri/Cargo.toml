@@ -1,6 +1,6 @@
 [package]
 name = "pulseframe"
-version = "1.79.0"
+version = "1.79.1"
 description = "PULSEFRAME: direct music into motion"
 authors = ["PULSEFRAME"]
 license-file = "../LICENSE.txt"

@@ -88,11 +88,8 @@ export function AssistantPanel({ dir, open, overlay, focusAsk, onOpen, onFold, o
         {rows.map((r, i) => (
           <div key={i} className={`chat-msg ${r.role}`}>
             <p>{r.content}</p>
-            {!!r.steps?.length && <ul className="chat-steps">{r.steps.map((s, j) => <li key={j} className={s.status}>{stepLine(s)}</li>)}</ul>}
-            {(r.steps ?? []).map((s) => { const p = s.proposal ? sug.list?.find((x) => x.id === s.proposal) : undefined;
-              if (!p) return null;
-              return p.status === "pending" ? <SuggestionCard key={p.id} p={p} s={sug} />
-                : <div key={p.id} className="assist-done dim">{p.status === "applied" ? "Applied." : p.status === "stale" ? "Not applied: the shot had changed." : "Not now."}</div>; })}
+            {!!r.steps?.length && <ul className="chat-steps">{r.steps.map((s, j) => { const st = sug.list?.find((x) => x.id === s.proposal)?.status; return <li key={j} className={s.status}>{stepLine(s, st && st !== "pending" ? st : undefined)}</li>; })}</ul>}
+            {(r.steps ?? []).map((s) => { const p = pending.find((x) => x.id === s.proposal); return p ? <SuggestionCard key={p.id} p={p} s={sug} /> : null; })}
           </div>))}
         {others.length > 0 && <section className="assist-others" aria-label="Also waiting for you">
           <h3>Also waiting for you</h3>
