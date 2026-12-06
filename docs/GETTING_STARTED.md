@@ -105,6 +105,8 @@ In Director Mode, **The exact prompt** under the keyframe and the video shows ev
 
 ### Check my video
 
+**Check my video, Review and Continuity read the same way.** Each has the title with one plain sentence of what was found under it, its own buttons and Close at the top, a dim line saying what it is and what it will not do, the list, and a foot with a note on the left and the buttons on the right with the main one last. In every list a coloured dot says how urgent a row is: red for fix first, amber for worth a look, grey for information. A row's shots are buttons that take you to the shot.
+
 ![Check my video: what to fix, what to look at, and notes, each with its shots and the button that deals with it](img/checkup.png)
 
 The **Check** button on the left rail (or *Check my video* in the command palette) runs every free check in one go: the Export check, pacing, the Director's review and the Supervisor. It lists what to do, worst first. Each item names its shots (click one to go to it) and has a button to the place that deals with it (Export, the Supervisor, the Director's review, the Render queue). It sends nothing, charges nothing and changes nothing, and takes about a second.

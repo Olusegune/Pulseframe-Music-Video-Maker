@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.86.0 (2026-12-06)
+
+- Check my video, Review and Continuity now share one list layout: the title with one sentence of what was found, the screen's buttons and Close at the top, a dim line of what it is, the list (groups with a count, rows with a dot for how urgent, the shots each is about as buttons, the thing to do), an empty state that says what was checked, and a foot with the main button last. Continuity now says in one line how many problems it found, and its problems look like the other two screens' rows. Nothing any of them does has changed.
+
 ## 1.85.1 (2026-12-06)
 
 - More of the Proportions presets show your pictures, only where the picture is the same idea: the starting points Large-headed (Big head), Long-limbed (Long limbs), Compact (Stocky) and Elongated (Runway model), and the Fashion-tall trait (Runway model). Natural, Angular, Rounded, Custom, Child proportions, Heavy-set and the rest of the body-part and face presets have no supplied picture and show none; none is borrowed from a different shape.

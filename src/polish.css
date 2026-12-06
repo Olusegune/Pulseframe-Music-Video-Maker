@@ -1145,3 +1145,28 @@ body:has(.overlay) .tour { visibility: hidden; }
 .shp-type.on { outline: 2px solid var(--gold); outline-offset: -2px; }
 .shp-type:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .shp-icon-big { width: 40px; height: 40px; }
+/* The shared list layout (ListSheet.tsx): Check my video, Review and Continuity */
+.ls-head { align-items: flex-start; gap: var(--sp-3); }
+.ls-title { flex: 1; min-width: 0; }
+.ls-title h2 { margin: 0; }
+.ls-status { margin: 2px 0 0; max-width: none; }
+.ls-actions { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.ls-intro { margin: 0 0 var(--sp-3); font-size: 12.5px; line-height: 1.5; }
+.ls-group { margin-bottom: var(--sp-4); }
+.ls-group-h { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--mist); margin: var(--sp-4) 0 var(--sp-2); }
+.ls-group-h .dim { margin-left: var(--sp-1); font-weight: 500; }
+.ls-row { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-2); border: 1px solid rgba(244, 247, 250, 0.1); border-radius: 8px; }
+.ls-row.compact { padding: var(--sp-2) var(--sp-3); }
+.ls-row.ls-fix { border-color: rgba(255, 122, 122, 0.45); background: rgba(255, 122, 122, 0.06); }
+.ls-row.ls-look { border-color: rgba(242, 201, 76, 0.3); }
+.ls-lead { flex: none; }
+.ls-main { flex: 1; min-width: 0; }
+.ls-row-title { display: flex; align-items: center; gap: 8px; }
+.ls-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--mist); }
+.ls-fix .ls-dot { background: #ff7a7a; } .ls-look .ls-dot { background: #f2c94c; } .ls-note .ls-dot { background: var(--mist); }
+.ls-detail { margin: 2px 0 var(--sp-2); font-size: 12.5px; line-height: 1.5; }
+.ls-row-actions { flex: none; display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.ls-shots { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ls-shots .chip { cursor: pointer; }
+.ls-empty { padding: var(--sp-5) 0; }
+.ls-note { font-size: 12.5px; flex: 0 1 220px; min-width: 0; }

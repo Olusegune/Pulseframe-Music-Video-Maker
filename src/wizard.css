@@ -718,3 +718,7 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 .pi-pick img, .pi-pick .pi-noimg { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; flex: none; display: grid; place-items: center; }
 .pi-pick .text-input { width: auto; min-width: 0; flex: 1; }
 .as-merge { width: auto; }
+.cont-issues { grid-column: 1 / -1; }
+.cont-issues .ls-row { margin-bottom: 4px; }
+.cont-kind { text-transform: capitalize; display: inline-flex; align-items: center; gap: 6px; }
+.cont-kind .chip { font-size: 10px; padding: 0 6px; }
