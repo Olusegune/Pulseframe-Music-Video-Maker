@@ -280,6 +280,17 @@ def chosen_route(d: str, shot_id: str) -> dict | None:
     return {"route": entry["route"], "version": entry["current"]}
 
 
+# the member of each family that does take a video, to name when the chosen one cannot (checked against each provider's schema, 2026-12-07)
+VIDEO_SIBLINGS = {"kie": {"kling": "kling/v4-flash-reference-to-video", "seedance": "bytedance/seedance-2", "wan": "wan/3-0-video", "happy": "happywan/video"},
+                  "fal": {"kling": "kling/v4/reference-to-video", "seedance": "bytedance/seedance-2.0/reference-to-video",
+                          "wan": "alibaba/wan-3.0/reference-to-video", "minimax": "minimax/h3/reference-to-video"}}
+
+
+def _sibling(man: dict) -> str:
+    mid = str(man.get("model", "")).lower()
+    return next((v for k, v in VIDEO_SIBLINGS.get(man.get("provider"), {}).items() if k in mid and v != mid), "")
+
+
 def route_refs(d: str, shot_id: str, use: dict, man: dict) -> list[dict]:
     """The references the chosen route adds to a request. Raises SystemExit when this model or this version cannot do it: nothing is ever swapped for something weaker."""
     from . import render
@@ -290,7 +301,9 @@ def route_refs(d: str, shot_id: str, use: dict, man: dict) -> list[dict]:
         raise SystemExit(f"The rough animation shot {shot_id} was to send is gone.")
     if use.get("route") == "video":
         if "ref_videos" not in roles:
-            raise SystemExit(stop.format(f"{name} takes no reference video, so the rough animation cannot be sent."))
+            other = _sibling(man)
+            hint = f" The model {other} does take one." if other else ""
+            raise SystemExit(stop.format(f"{name} takes no reference video, so the rough animation cannot be sent.{hint}"))
         path = safe.inside(d, row.get("video"))
         if not path or not os.path.isfile(path):
             raise SystemExit(f"The rough video of shot {shot_id} is missing from the project.")

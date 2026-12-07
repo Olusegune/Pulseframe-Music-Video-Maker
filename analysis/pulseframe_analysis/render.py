@@ -96,7 +96,7 @@ ROLE_NAMES = {
     "negative_prompt": ["negative_prompt"],
     "ref_images": ["image_urls", "reference_image_urls", "reference_images", "reference_image", "ref_image_urls",
                    "input_image_urls", "input_urls", "image_input"],
-    "ref_videos": ["video_urls", "reference_video_urls", "reference_videos"],
+    "ref_videos": ["video_urls", "reference_video_urls", "reference_videos", "reference_video"],
     "ref_audio": ["audio_urls", "reference_audio_urls"],
     "first_frame": ["image_url", "first_frame_url", "start_image_url", "first_image_url", "first_frame_image", "input_image"],
     "last_frame": ["end_image_url", "last_frame_url", "tail_image_url", "last_frame_image"],
@@ -185,13 +185,15 @@ def _finish(provider: str, model: str, title: str, category: str, fields: list[d
         if hit:
             roles[role] = hit
     types = {f["name"]: f.get("type") for f in fields}
+    if model.endswith("/video-to-video/reference") and "ref_videos" not in roles and "src_video" in roles:
+        roles["ref_videos"] = roles["src_video"]   # these take one clip, as the guide for a new shot rather than footage to edit
     for r in ("src_video", "src_audio", "ref_audio", "first_frame", "last_frame"):
         if r in roles and types.get(roles[r]) not in ("string", "array"):
             roles.pop(r)
     if "first_frame" in roles and roles["first_frame"] == roles.get("ref_images"):
         roles.pop("first_frame")
     text = " ".join(f["description"] for f in fields)
-    syntax = "@Image{n}" if "@Image" in text else "[Image {n}]" if "[Image" in text else None
+    syntax = "@image_{n}" if "@image_1" in text else "@Image{n}" if "@Image" in text else "[Image {n}]" if "[Image" in text else None
     man = {"schema_version": 1, "provider": provider, "model": model, "title": title, "category": category,
            "inputs": fields, "roles": roles, "ref_syntax": syntax, "fetched": int(time.time()),
            "caps": capabilities(fields, roles)}
@@ -1091,8 +1093,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     refs = [r for r in refs if r.get("media", "image") == "image"]
     image_refs = refs[: fields[roles["ref_images"]].get("max_items") or len(refs)] if "ref_images" in roles else []
     if motion_refs and "ref_videos" in roles:
-        named = str(man.get("model", "")).startswith("happywan/")          # it refers to what it is sent by position: Video1, Video2
-        blocks.append((10 if named else 7, "Motion references: " + "; ".join(f"Video{n} is the {r['label']}" if named else r["label"] for n, r in enumerate(motion_refs, 1)) + "."))
+        text = " ".join(f.get("description") or "" for f in man.get("inputs") or [])     # models that name what they are sent by position
+        tag = "@video_{}" if "@video_1" in text else "Video{}" if "Video1" in text or str(man.get("model", "")).startswith("happywan/") else None
+        blocks.append((10 if tag else 7, "Motion references: " + "; ".join(f"{tag.format(n)} is the {r['label']}" if tag else r["label"] for n, r in enumerate(motion_refs, 1)) + "."))
     if image_refs:
         ordinal = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"]
         tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {_ref_label(r['label'], shot.get('locked_design'))}" if man.get("ref_syntax")
@@ -2648,7 +2651,7 @@ SINGLE_IMAGE = {("kie", "pixverse/image-to-video")}
 
 # Models that accept a first frame OR reference images, never both (the provider refuses the request).
 EXCLUSIVE_FIRST_FRAME = {("kie", m) for m in ("bytedance/seedance-2", "bytedance/seedance-2-fast", "bytedance/seedance-2-mini", "bytedance/seedance-2-5")}
-EXCLUSIVE_WORDS = re.compile(r"cannot be used simultaneously|mutually exclusive|cannot be provided at the same time|cannot be used together", re.I)
+EXCLUSIVE_WORDS = re.compile(r"cannot be used simultaneously|mutually exclusive|cannot be provided at the same time|cannot be used together|cannot be provided together|cannot be combined with", re.I)
 
 
 def exclusive_by_docs(man: dict | None) -> bool:

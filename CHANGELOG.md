@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.98.0 (2026-12-07)
+
+- Rough animation as video reference: Wan 3.0 would have been sent the keyframe as a first frame beside the video, which its rules forbid; it now goes as a reference picture. Wan 2.7 reference-to-video and fal's Kling "video-to-video/reference" models are recognised.
+- Kling 4 and Wan are told about the video by the name they expect (`@video_1`, `Video1`).
+- When the chosen model takes no video (Kling 3.0, for example), the message names the one in its family that does.
+
 ## 1.97.1 (2026-12-07)
 
 - Kie.ai could fail a Happy Wan render with "File fetch failed" when reference pictures had spaces in their names. Files now go up under names without spaces.
