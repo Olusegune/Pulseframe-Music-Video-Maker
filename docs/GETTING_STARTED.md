@@ -337,6 +337,10 @@ Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotb
 
 ![Rehearsing a rough animation with the song (the picture here is a sample drawing)](img/rough-rehearsal.png)
 
+### New models
+
+The picture, video and lip-sync model lists come from Kie.ai and fal.ai themselves and are asked for again after six hours; **Refresh list** beside a model picker asks at once. With your own key, new OpenAI and Google models appear too, and new ElevenLabs voice models appear after you browse its voices. Music models, and models on this computer, change only with an update of PULSEFRAME. A newly listed model has not been tried here: check its first result before making many.
+
 ### References
 
 Open **Assets** on the left rail, then **Open the library**. Add images, clips or audio (drop them on the sheet or click **Add files…**) and say what each is: character, set, prop, wardrobe, lighting, style, motion (video) or audio.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.95.0 (2026-12-07)
+
+- **Happy Wan** (and Happy Wan Prime) on Kie.ai and fal.ai: listed and recommended. No real render with it has been made yet.
+- Model lists are asked for again after six hours, and the saved list is used if a service cannot be reached. With your key, new OpenAI and Google picture and video models appear, and new ElevenLabs voice models after you browse ElevenLabs voices.
+
 ## 1.94.0 (2026-12-07)
 
 - **Rehearse with the song**: play a shot's rough animation on the song's clock, with lyrics, cues and chosen frames, and see what does not line up. Free, and nothing in the project changes.

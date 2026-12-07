@@ -134,7 +134,7 @@ def read(d: str) -> dict:
         lines.append({**ln, "state": st, "duration": length, "end": round(float(ln.get("start") or 0) + length, 3) if length else None})
     names = sorted({*_cast(d), *(ln["character"] for ln in x["lines"])})
     return {"lines": lines, "voices": x["voices"], "muted": x["muted"], "speakers": names, "duration": dur, "presets": [{"id": i, "label": l} for i, l in V.VOICES],
-            "emotions": list(V.EMOTIONS), "eleven_models": [{"id": i, "label": l} for i, l in V.ELEVEN_MODELS], "eleven_key": bool(os.environ.get("ELEVENLABS_KEY")),
+            "emotions": list(V.EMOTIONS), "eleven_models": [{"id": i, "label": l} for i, l in V.eleven_models()], "eleven_key": bool(os.environ.get("ELEVENLABS_KEY")),
             "to_make": sum(1 for ln in lines if ln["state"] in ("to voice", "stale")), "missing_voice": sorted({ln["character"] for ln in lines if ln["state"] == "no voice"})}
 
 

@@ -1031,11 +1031,12 @@ static RERUN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 #[tauri::command]
 async fn render_catalog(app: AppHandle, provider: String, kind: Option<String>, refresh: Option<bool>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let env = provider_env_only(&provider);   // only that service's key, so it can say which models your account has
         let mut args: Vec<String> = vec!["--provider".into(), provider, "--kind".into(), kind.unwrap_or_else(|| "video".into())];
         if refresh.unwrap_or(false) {
             args.push("--refresh".into());   // ask the provider again instead of using today's saved list (to see a model added today)
         }
-        run_engine_result(&app, "catalog", &render_args("catalog", &args), &[])
+        run_engine_result(&app, "catalog", &render_args("catalog", &args), &env)
     }).await.map_err(err)?
 }
 

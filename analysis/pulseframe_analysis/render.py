@@ -522,7 +522,7 @@ def motion_catalog(provider: str, refresh: bool = False) -> list[dict]:
     os.makedirs(CACHE_DIR, exist_ok=True)
     path = os.path.join(CACHE_DIR, "catalog__kie__motion.json")
     raw = None
-    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
+    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < CATALOG_TTL:
         try:
             with open(path, encoding="utf-8") as f:
                 raw = json.load(f)
@@ -541,17 +541,38 @@ def motion_catalog(provider: str, refresh: bool = False) -> list[dict]:
     return sorted(items, key=lambda m: (m["rec"] is None, m["rec"] if m["rec"] is not None else 0, m.get("title", "")))
 
 
+CATALOG_TTL = 6 * 3600
+OPENAI_IMAGE_ID = re.compile(r"gpt-image-\d+(?:\.\d+)?(?:-[a-z]+)?")                       # not dated snapshots
+GOOGLE_ID = {"video": re.compile(r"veo-[\d.]+[a-z-]*"), "image": re.compile(r"gemini-[\d.]+-[a-z-]*image(?:-preview)?")}
+
+
+def _direct_ids(provider: str, kind: str) -> list[str]:
+    """Models the service itself lists for your key, so one added after this version of PULSEFRAME still appears. Nothing is generated. [] without a key or on any trouble."""
+    key = os.environ.get("PULSEFRAME_OPENAI_KEY" if provider == "openai" else "GEMINI_API_KEY")
+    if not key:
+        return []
+    try:
+        if provider == "openai":
+            rows = http_get("https://api.openai.com/v1/models", headers={"Authorization": f"Bearer {key}"}).json()["data"]
+            return sorted((r["id"] for r in rows if OPENAI_IMAGE_ID.fullmatch(r["id"])), reverse=True)
+        rows = http_get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1000}, headers={"x-goog-api-key": key}).json()["models"]
+        ids = (r["name"].removeprefix("models/") for r in rows)
+        return sorted((i for i in ids if GOOGLE_ID.get(kind) and GOOGLE_ID[kind].fullmatch(i)), reverse=True)
+    except (Exception, SystemExit):
+        return []
+
+
 def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[dict]:
     if kind == "motion":
         return motion_catalog(provider, refresh)
-    """Models a user can pick in Director Mode (kind: video | image | lipsync | upscale). Cached for a day (`refresh` asks the provider again, to see models added today).
+    """Models a user can pick in Director Mode (kind: video | image | lipsync | upscale). Saved for six hours, then asked for again (`refresh` asks now). When the provider cannot be reached, the saved list is used.
     Each entry also says whether the model can see your pictures, is good at text, is recommended or new (modelinfo.py)."""
     from . import modelinfo
     if provider == "comfyui":
         return _catalog(provider, kind)
     os.makedirs(CACHE_DIR, exist_ok=True)
     path = os.path.join(CACHE_DIR, f"catalog__{provider}__{kind}.json")
-    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
+    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < CATALOG_TTL:
         with open(path, encoding="utf-8") as f:
             cached = json.load(f)
         if (provider, kind) == ("kie", "video"):
@@ -559,7 +580,14 @@ def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[d
         if (provider, kind) == ("kie", "image"):
             cached = [m for m in cached if not modelinfo.is_image_tool(m["model"])]
         return modelinfo.decorate(_with_midjourney(provider, kind, cached), provider, kind, CACHE_DIR)
-    out = _catalog(provider, kind)
+    try:
+        out = _catalog(provider, kind)
+    except (Exception, SystemExit):
+        saved = None if refresh else _read(path, None)
+        if not saved:
+            raise
+        out = saved
+        return modelinfo.decorate(_with_midjourney(provider, kind, out), provider, kind, CACHE_DIR)
     if out:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(out, f)
@@ -568,15 +596,15 @@ def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[d
 
 def _catalog(provider: str, kind: str = "video") -> list[dict]:
     if provider == "openai":
-        return [{"provider": "openai", "model": m, "category": "image", "title": openai_manifest(m)["title"]}
-                for m in OPENAI_IMAGE_MODELS] if kind == "image" else []
+        ids = list(dict.fromkeys(OPENAI_IMAGE_MODELS + _direct_ids(provider, kind))) if kind == "image" else []
+        return [{"provider": "openai", "model": m, "category": "image", "title": openai_manifest(m)["title"]} for m in ids]
     if provider == "comfyui":
         from . import comfy
         return [{"provider": "comfyui", "model": w["model"], "category": f"workflow-{w['kind']}", "title": w["title"]}
                 for w in comfy.workflows() if w["kind"] == kind or kind == "lipsync"]
     if provider == "google":
-        return [{"provider": "google", "model": m, "category": k, "title": google_manifest(m)["title"]}
-                for m, k in GOOGLE_MODELS if k == kind]
+        ids = list(dict.fromkeys([m for m, k in GOOGLE_MODELS if k == kind] + _direct_ids(provider, kind)))
+        return [{"provider": "google", "model": m, "category": kind, "title": google_manifest(m)["title"]} for m in ids]
     if provider == "fal":
         out, seen = [], set()
         for cat in FAL_CATEGORIES.get(kind, FAL_CATEGORIES["video"]):

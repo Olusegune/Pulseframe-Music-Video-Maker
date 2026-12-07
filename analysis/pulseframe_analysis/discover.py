@@ -20,6 +20,7 @@ import time
 
 # families worth looking for: open-weight or budget video models (a name matches when the model id or title does)
 INTEREST = [
+    ("happywan", r"happy[-_ ]?wan", "Happy Wan"),      # before "wan", whose pattern would also match it
     ("wan", r"\bwan\b|wan[-_/ ]?\d", "Wan"),
     ("ltx", r"\bltx", "LTX"),
     ("hunyuan", r"hunyuan", "HunyuanVideo"),
