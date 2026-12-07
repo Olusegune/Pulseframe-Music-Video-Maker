@@ -25,7 +25,7 @@ describe("the Proportions tab's illustration", () => {
 
   it("puts a small picture beside the controls that have one, as decoration only (no text of its own)", () => {
     const { container } = render(<ProportionsTab item={item} onSave={vi.fn(async () => true)} />);
-    const icons = [...container.querySelectorAll("img.shp-icon")];
+    const icons = [...container.querySelectorAll(".sc-icon img")];
     expect(icons.length).toBeGreaterThanOrEqual(5);
     for (const i of icons) expect(i.getAttribute("alt")).toBe("");
   });
@@ -54,7 +54,7 @@ describe("the character types", () => {
 
   it("show the starting point's own picture when there is one, and the shared presets icon when there is not", async () => {
     const { container } = render(<ProportionsTab item={item} onSave={vi.fn(async () => true)} />);
-    const row = () => container.querySelector(".shp-row .shp-icon")!.getAttribute("src");
+    const row = () => container.querySelector(".sc-start .sc-icon img")!.getAttribute("src");
     expect(row()).toBe("/art/prop/128/proportion-presets.png");                                       // Natural: no picture supplied
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Starting point" }), "compact");
     expect(row()).toBe("/art/sculpt/pf-proportion-stocky.png");

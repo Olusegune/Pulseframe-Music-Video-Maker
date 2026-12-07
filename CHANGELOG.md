@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.90.0 (2026-12-06)
+
+- The Proportions sliders are redone as one tidy list: a Starting point card (starting point, stylization, rounded to angular), then Body and Face, each row the same four parts in the same four places (picture, name, slider, value) so nothing is out of line whether or not it has a picture. Numbers are in plain words (7.5 heads tall, 1 eye width, 50%, Neutral, Angular 40), a small mark on each track shows the Natural value, a control that has moved shows a button to put it back, and the less used controls fold away inside Body and Face. In a narrow panel each slider takes its own line below its name.
+
 ## 1.89.0 (2026-12-06)
 
 - Voices: every lyric line with a time now shows the shape of its sound and a play button, and the selected line has a larger shape and Hear this line, so you can hear a line before giving it a person. It plays that stretch from the singing voice alone when it has been separated from the song, otherwise from the whole song, and says which. Free and local: it only reads the song file.

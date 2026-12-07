@@ -2,10 +2,11 @@ import { useMemo, useState } from "react";
 import type { RefItem } from "./api";
 import { Fold } from "./Fold";
 import { ShapeTraits } from "./ShapeTraits";
+import { ShapeControls } from "./ShapeControls";
 import * as P from "./proportions/proportions";
 import * as S from "./proportions/shapePresets";
-import { artFor, artUrl, iconFor, type ArtFocus } from "./proportions/art";
-import { RECIPE_ART, START_ART, sculptUrl } from "./proportions/sculptArt";
+import { artFor, artUrl, type ArtFocus } from "./proportions/art";
+import { RECIPE_ART, sculptUrl } from "./proportions/sculptArt";
 
 /** A character's target shape. The words below the diagram are exactly what pictures and shots of them are asked for. Saving is free and changes no picture already made. */
 export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profile: P.ProportionProfile | null, words: string) => Promise<boolean> }) {
@@ -20,24 +21,11 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
   const typeOn = (r: S.Recipe) => r.traits.every(([id, level]) => S.hasTrait(p, id)?.level === level);
   const toggleType = (r: S.Recipe) => change(typeOn(r) ? r.traits.reduce((acc, [id]) => S.removeTrait(acc, id), p) : S.applyRecipe(p, r.id));          // a draft until Save: taking it off again puts the traits back as they were
   const drawing = P.schematic(p);
-  const control = (c: P.ControlSpec) => <label key={c.id} className="shp-row" title={c.measure}>
-    <span className="shp-name">{iconFor(c.id) && <img className="shp-icon" src={artUrl(iconFor(c.id)!, 128)} alt="" width={28} height={28} />}{c.label}</span>
-    <input type="range" min={c.min} max={c.max} step={c.step} value={p.controls[c.id].value} aria-label={c.label} onChange={(e) => { setFocus(c.id); change(P.setLinked(p, c.id, Number(e.target.value))); }} />
-    <span className="num dim">{p.controls[c.id].value} {c.shown ?? c.unit}</span>
-  </label>;
-
   return <div className="shp">
     <p className="dim">The shape this character should keep, apart from the art style. A model is asked for it; nothing can force it, and no picture is measured.</p>
     <div className="shp-cols">
       <div className="shp-controls">
-        <label className="shp-row"><span className="shp-name">{START_ART[p.preset] ? <img className="shp-icon shp-icon-big" src={sculptUrl(START_ART[p.preset])} alt="" width={40} height={40} /> : <img className="shp-icon" src={artUrl("proportion-presets", 128)} alt="" width={28} height={28} />}Starting point</span>
-          <select className="text-input" aria-label="Starting point" value={p.preset} onChange={(e) => { setFocus("preset"); change(P.setPreset(p, e.target.value as P.PresetId)); }}>
-            {P.presets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
-        <label className="shp-row"><span>Stylization</span>
-          <input type="range" min={0} max={100} value={p.stylization} aria-label="Stylization" onChange={(e) => change(P.setStylization(p, Number(e.target.value)))} />
-          <span className="num dim">{p.stylization}</span></label>
-        {P.controlSpecs.filter((c) => c.main).map(control)}
-        <Fold id="pp-more" title="More controls">{P.controlSpecs.filter((c) => !c.main).map(control)}</Fold>
+        <ShapeControls p={p} change={change} focus={setFocus} />
         <Fold id="pp-types" title="Character types" defaultOpen hint={`${S.recipes.filter(typeOn).length} on`}>
           <p className="dim shp-types-note">Each one sets several shape traits at once; they stay separate settings you can change below. Nothing is made or paid for by choosing one.</p>
           <div className="shp-types" role="group" aria-label="Character types">
