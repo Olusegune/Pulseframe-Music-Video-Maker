@@ -39,3 +39,11 @@ Setup 1.90.0 installed over 1.35.0 and the owner reported all four checks fine: 
 
 - Blender Shot Bridge (`docs/BLENDER_SHOT_BRIDGE_PLAN.md`) as an update.
 - Unused art: 61 pose icons, five control illustrations.
+
+## Where we stopped (2026-12-06, for the next machine)
+
+- Branch `feature/asset-refine`, PR 33 open and not merged. Latest release 1.90.0; everything since is docs only.
+- Installed-app test passed. Watch my film has **not** been run against real Gemini yet: it needs the owner to press "Send and watch" in the installed app (the key lives in that machine's OS credential store, so on a new PC the Google key must be added in the app first). Test copy of the film was made at `Desktop\Pulseframe_WatchTest_copy` on the old PC only; make a fresh copy of the real project there if needed. About 2 cents per minute of film.
+- Claude's computer-use tools were not available in the session, so no app clicking was done by Claude. A fresh session with Computer use switched on (Settings, System or Capabilities) could drive the app.
+- Memory notes live on the old PC only. This file and `docs/` are the record.
+- Order of what is left: Watch my film real run, $5 paid test render, code-signing certificate, merge PR 33, then Blender Shot Bridge after launch.
