@@ -337,6 +337,7 @@ const mockShotLooks: Record<string, string> = {};
         if (one && (m === preview.manifest.model || m === "bytedance/seedance-2.0/reference-to-video")) { const usd = m === preview.manifest.model ? 0.62 : 0.91; return { provider: "fal", model: m, shots: 1, usd, usd_known: usd, unknown: 0, basis: "4 s of video" }; }
         if (m === "kling") return { provider: "fal", model: m, shots: 1, usd: 0.56, usd_known: 0.56, unknown: 0, basis: "4 s (the shortest this model makes) × $0.14/s" };
         if (m.includes("seedance")) return { provider: "kie", model: m, shots: 1, usd: null, usd_known: 0, unknown: 1, kie_credits_est: 99, kie_usd_est: 0.49, basis: "≈99 credits per shot (what seedance-2 cost before)" };
+        if (one) return { provider: "fal", model: m, shots: 1, usd: 0.62, usd_known: 0.62, unknown: 0, basis: "4 s of video" };     // one shot never costs what the whole film does
       }
       // falls through to the project-wide estimate
       return { provider: "fal", model: preview.manifest.model, shots: 68, usd: 108.12, usd_known: 108.12, unknown: 0, basis: "≈113k tokens × $0.014/1,000 tokens" };
