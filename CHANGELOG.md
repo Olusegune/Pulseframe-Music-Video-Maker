@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.98.1 (2026-12-07)
+
+- The reference pictures in the Project panel can be folded away; the app remembers it.
+
 ## 1.98.0 (2026-12-07)
 
 - Rough animation as video reference: Wan 3.0 would have been sent the keyframe as a first frame beside the video, which its rules forbid; it now goes as a reference picture. Wan 2.7 reference-to-video and fal's Kling "video-to-video/reference" models are recognised.

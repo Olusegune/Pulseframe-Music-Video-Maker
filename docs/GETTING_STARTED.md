@@ -278,6 +278,10 @@ Leaving the Proportions tab, choosing another character or closing Asset studio 
 
 ### What gives the best results
 
+![The reference pictures in the Project panel, which can be folded away](img/reference-pictures.png)
+
+In the Project panel, click **Reference pictures** to fold them away or open them again.
+
 The **Materials** checklist (New Project sheet and the Studio's Project panel) shows what PULSEFRAME can use and what's missing:
 
 | Material | | Why it helps |
@@ -342,6 +346,8 @@ Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotb
 The picture, video and lip-sync model lists come from Kie.ai and fal.ai themselves and are asked for again after six hours; **Refresh list** beside a model picker asks at once. With your own key, new OpenAI and Google models appear too, and new ElevenLabs voice models appear after you browse its voices. Music models, and models on this computer, change only with an update of PULSEFRAME. A newly listed model has not been tried here: check its first result before making many.
 
 ### Sending it to the model
+
+On Kie.ai, Seedance 2, Kling 4 (reference to video), Wan 3.0 and Happy Wan take a video. Kling 3.0 and earlier image-to-video models do not.
 
 Under **When this shot is rendered**, choose:
 

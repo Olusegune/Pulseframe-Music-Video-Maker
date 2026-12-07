@@ -127,8 +127,9 @@ test.describe("the inspector", () => {
     await expect(body.locator(".proj-sum")).toContainText("Exit Plan");
     await expect(body.getByText("MATERIALS", { exact: false }).first()).toBeVisible();
     const folds = body.locator(".insp-fold summary");
-    await expect(folds.nth(0)).toContainText("Frame & quality");
-    await expect(folds.nth(1)).toContainText("Story and cast");
+    await expect(folds.nth(0)).toContainText("Reference pictures");
+    await expect(folds.nth(1)).toContainText("Frame & quality");
+    await expect(folds.nth(2)).toContainText("Story and cast");
     expect(await body.evaluate((el) => el.scrollHeight)).toBeLessThan(900);                  // it was about 1,400 px
     await expect(body.getByText("Renderer")).toHaveCount(0);                                 // a row that was always "Auto" is gone
   });
