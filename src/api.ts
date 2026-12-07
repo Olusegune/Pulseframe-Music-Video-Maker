@@ -63,7 +63,7 @@ export type Job = {
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" | "silent" }; title: string; keyframe_remake: "auto" | "off" };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
   unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number; unheard_shots?: string[];
-  native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[];
+  native_shots?: number; native_note?: string; rough_note?: string; native_blocked?: string[]; native_crowded?: string[];
   paid_s?: number; used_s?: number; wasted_s?: number; wasted_pct?: number; wasted_usd?: number; waste_note?: string; longer_than_shot_count?: number };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string; at_s?: number; constraint?: string; sure?: "high" | "medium" | "low" };
 export type Checked = "passed" | "findings" | "unable" | "not_run";
@@ -286,7 +286,10 @@ export type PrevisInspect = PrevisFacts & { stills: number; items: PrevisItem[] 
 export type PrevisVersion = PrevisFacts & { v: number; added: number; name: string; video: string; missing: boolean; stills: { file: string; frame: number }[] };
 export type PrevisRehearsal = { shot: string; version: number; video: string; seconds: number; start: number; end: number; planned: number; song: string | null; notes: string[];
   lyrics: { start: number; end: number; text: string }[]; cues: { t: number; text: string }[]; stills: { t: number; file: string }[] };
-export type PrevisStatus = { shot: string; current: number | null; versions: PrevisVersion[]; olderTakes: number; items: PrevisItem[] };
+export type PrevisRoute = "planning" | "frames" | "video";
+export type PrevisSent = { route: PrevisRoute; version: number; keyframe_as_reference?: boolean };
+export type PrevisCompare = { shot: string; version: number; rough: string; seconds: number; takes: { id: string; model: string; video: string; sent: PrevisSent | null }[]; review: "not run" };
+export type PrevisStatus = { shot: string; current: number | null; versions: PrevisVersion[]; olderTakes: number; items: PrevisItem[]; route?: PrevisRoute };
 
 export type Balance = { provider: string; amount: number | null; unit: "usd" | "credits" | null; known: boolean; usd?: number };
 export type BudgetStatus = { balances: Record<string, Balance>;
@@ -353,7 +356,7 @@ export const api = {
     invoke<T>("overlays", { dir, action, data }),
   refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet" | "improve" | "pack" | "pack_master", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
-  previs: <T = PrevisStatus>(dir: string, action: "status" | "inspect" | "attach" | "choose" | "map" | "rehearse", data: Record<string, unknown>) => invoke<T>("previs", { dir, action, data }),
+  previs: <T = PrevisStatus>(dir: string, action: "status" | "inspect" | "attach" | "choose" | "map" | "rehearse" | "route" | "compare", data: Record<string, unknown>) => invoke<T>("previs", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset" | "export" | "edit_shot" | "approve", data: Record<string, unknown> = {}) =>
     invoke<T>("producer_plan", { dir, action, data }),
   lighting: <T = LightingPlan>(dir: string, action: "plan" | "apply" | "undo" | "moods", data: Record<string, unknown> = {}) => invoke<T>("lighting", { dir, action, data }),

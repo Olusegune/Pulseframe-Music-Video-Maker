@@ -1789,10 +1789,10 @@ async fn producer(app: AppHandle, action: String, path: String, dir: Option<Stri
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "producer", &args, &[])).await.map_err(err)?
 }
 
-/// A shot's rough animation (pulseframe_analysis.previs): status | inspect | attach | choose | map | rehearse. Free and local; nothing is rendered, priced or sent.
+/// A shot's rough animation (pulseframe_analysis.previs): status | inspect | attach | choose | map | rehearse | route | compare. Free and local; nothing is rendered, priced or sent.
 #[tauri::command]
 async fn previs(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 6] = ["status", "inspect", "attach", "choose", "map", "rehearse"];
+    const ACTIONS: [&str; 8] = ["status", "inspect", "attach", "choose", "map", "rehearse", "route", "compare"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown rough animation action.".into());
     }

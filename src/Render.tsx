@@ -7,7 +7,7 @@ import { Takes } from "./Takes";
 import { FramesDuo } from "./Frames";
 import { draftModel, draftNote, draftPinsKey } from "./fastDraft";
 import { RenderProgress } from "./RenderQueue";
-import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, PREMIUM_MODEL, errorText, type LipMeasure, type CatalogItem, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
+import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, PREMIUM_MODEL, errorText, type LipMeasure, type CatalogItem, type PrevisSent, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { ExtendCard } from "./Extend";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
@@ -91,6 +91,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   useEffect(() => { let live = true; api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id }).then((r) => { if (live) setNudge(r.seconds); }).catch(() => {}); return () => { live = false; }; }, [dir, shot.id]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [catalogError, setCatalogError] = useState("");
+  const [rough, setRough] = useState<PrevisSent | null>(null);
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [auto, setAuto] = useState<Record<string, unknown>>({});
   const [pins, setPins] = useState<Record<string, unknown>>({});
@@ -150,7 +151,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     let live = true;
     setBusy("Reading model…"); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
-      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setLipNotes(r.lip_notes ?? []); setAudioFirst(!!r.audio_first); setSingSetting(r.sing_setting ?? "auto"); setVocalHeard(r.vocal_heard ?? 0); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []);
+      .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setLipNotes(r.lip_notes ?? []); setAudioFirst(!!r.audio_first); setSingSetting(r.sing_setting ?? "auto"); setVocalHeard(r.vocal_heard ?? 0); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []); setRough((r as { rough?: PrevisSent | null }).rough ?? null);
         setSentRefs(r.references ?? []); setInputs(r.inputs ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
       .catch((e) => live && setError(errorText(e)))
       .finally(() => live && setBusy(""));
@@ -264,6 +265,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
       {renderedOnce && <p className="dim" style={{ fontSize: 12 }}>
         A new render is added as another version. The take in the video stays until you choose another in Takes above (press “Use this take in the video”).</p>}
+      {rough && <div className="note" role="note"><I.Info size={14} /> This render is also sent {rough.route === "video" ? "the rough animation video" : "frames from the rough animation"} (version {rough.version}).
+        {rough.keyframe_as_reference ? " This model cannot take a start frame beside it, so your keyframe goes as a reference picture and the opening may differ from it." : ""}</div>}
       {problems.length > 0 && <div className="problems" role="alert">
         <b>This model can't render this shot yet</b>
         <ul>{problems.map((p) => <li key={p}>{p.split(":")[0]}</li>)}</ul>
@@ -461,6 +464,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
         {est?.native_blocked?.length ? <p className="error-text" role="alert">This model makes no sound, and {est.native_blocked.length === 1 ? "a shot" : `${est.native_blocked.length} shots`} here
           {" "}need{est.native_blocked.length === 1 ? "s" : ""} it: this scene's dialogue is spoken by the video model. Choose a model that makes sound (for example Veo 3.1 or Kling 2.6),
           or turn native dialogue off in the scene's dialogue.</p> : est?.native_note ? <p className="fr-note warn">{est.native_note}</p> : null}
+        {est?.rough_note ? <p className="fr-note warn">{est.rough_note}</p> : null}
         {fixFirst.length > 0 && <div className="fr-note warn" role="alert"><b>The free check found {fixFirst.length === 1 ? "something" : `${fixFirst.length} things`} to fix before you spend:</b>
           <ul>{fixFirst.map((f) => <li key={f.title}>{f.title}{f.shots.length ? ` (${f.shots.slice(0, 4).join(", ")}${f.shots.length > 4 ? "…" : ""})` : ""}</li>)}</ul>
           Close this and press <b>Check</b> to see where each is dealt with, or render anyway.</div>}

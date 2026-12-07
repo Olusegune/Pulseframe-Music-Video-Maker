@@ -1269,3 +1269,10 @@ body:has(.overlay) .tour { visibility: hidden; }
 .pack-progress { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--signal); border-radius: 8px; }
 .pack-progress progress { width: 100%; }
 .pack .as-results.pack-panels { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+
+.pv-route { border: 0; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.pv-route label .dim { display: block; margin-left: 22px; }
+.pv-compare { width: min(1100px, 94vw); max-height: 92vh; overflow: auto; }
+.pv-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 10px 0; }
+.pv-pair figure { margin: 0; }
+.pv-pair video { width: 100%; background: #000; }

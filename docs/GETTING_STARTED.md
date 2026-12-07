@@ -329,7 +329,7 @@ This places clips into shots. It is not a free-form timeline: to change where a 
 
 ### Rough animation: plan a shot with your own video
 
-Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotbridge` package or a plain `.mp4`, `.mov` or `.webm`. You are shown what is in it, and anything that does not match the shot, before you press **Attach**. Each attach is a new version; earlier ones are kept. It is free, and the rough animation is not sent to any model. To plan the shot in Blender, use the add-on below.
+Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotbridge` package or a plain `.mp4`, `.mov` or `.webm`. You are shown what is in it, and anything that does not match the shot, before you press **Attach**. Each attach is a new version; earlier ones are kept. Attaching is free. To plan the shot in Blender, use the add-on below.
 
 ![A shot's Rough animation section with a version attached](img/rough-animation.png)
 
@@ -340,6 +340,20 @@ Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotb
 ### New models
 
 The picture, video and lip-sync model lists come from Kie.ai and fal.ai themselves and are asked for again after six hours; **Refresh list** beside a model picker asks at once. With your own key, new OpenAI and Google models appear too, and new ElevenLabs voice models appear after you browse its voices. Music models, and models on this computer, change only with an update of PULSEFRAME. A newly listed model has not been tried here: check its first result before making many.
+
+### Sending it to the model
+
+Under **When this shot is rendered**, choose:
+
+- **Planning only** (the default): the model is sent nothing of it.
+- **Send its chosen frames**: they go as composition guides. Needs a `.shotbridge` package and a model that takes reference pictures.
+- **Send the video**: it goes as a motion reference. Needs a model that takes a reference video. Some services also bill the seconds of the video you send, so treat the price as a minimum.
+
+The **Video** tab says what will be sent. A model that cannot take your choice is refused before anything is queued; nothing weaker is sent in its place. Some models cannot take a start frame and a reference together: then your keyframe goes as a reference picture, and the opening may differ from it. A model follows a reference as far as it can; it may not copy it.
+
+![Choosing what a render is sent of the rough animation](img/rough-route.png)
+
+**Compare with a take** puts the rough animation beside a finished take. Nothing compares them for you.
 
 ### The Blender add-on
 

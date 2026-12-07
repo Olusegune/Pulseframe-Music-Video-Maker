@@ -2151,6 +2151,14 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
     frame_kind = overrides.pop("_frame", "start") if kind == "image" else "start"   # "end": stills for where the shot lands
     hand_fix = overrides.pop("_hand_fix", None) if kind == "image" else None         # handfix.py: redraw one part of the keyframe (the crop is the only reference)
     swap_in = overrides.pop("_swap_in", None)                                         # keyframeset.py: a new keyframe that waits beside the old until it is used
+    rough = {}
+    if kind == "video" and not (motion or extend_of):          # every shot is checked before any is queued
+        from . import previs
+        for sid in shot_ids:
+            use = previs.chosen_route(d, sid)
+            if use:
+                previs.route_refs(d, sid, use, man)
+                rough[sid] = use
     for sid in [s for s in shot_ids for _ in range(variants)]:
         if not hand_fix and sum(1 for j in store.jobs if j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider
                and j["model"] == man["model"] and j.get("kind", "video") == kind and j.get("frame", "start") == frame_kind
@@ -2215,6 +2223,8 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             extra["hand_fix"] = hand_fix
         if swap_in:
             extra["swap_in"] = str(swap_in)[:20]
+        if sid in rough:
+            extra["previs"] = rough[sid]
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
                "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": model_id,
                "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], **({"refs_only": True} if refs_only else {}), **({"note": note} if note else {}), **({"custom_prompt": custom_prompt, "prompt_only": prompt_only} if custom_prompt else {}), "look": resolve_look(project, (scene or {}).get("number"), sid)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
@@ -2441,7 +2451,13 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
             from . import stylescore
             have = {os.path.normcase(os.path.normpath(str(r.get("path", "")))) for r in ref_files}
             ref_files = ref_files + [a for a in stylescore.anchor_refs(d) if os.path.normcase(os.path.normpath(a["path"])) not in have]
-        ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf)))
+        if j.get("previs"):
+            from . import previs
+            try:
+                ref_files = previs.add_to(d, j["shot_id"], j["previs"], man, ref_files)
+            except SystemExit as e:
+                raise RequestProblem(f"Not sent (nothing was charged). {e}")
+        ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf) and not (j.get("previs") and _exclusive_model(man))))
     refs = [] if j.get("kind") == "lipsync" else _uploaded(d, p, ref_files)
     if j.get("kind") == "lipsync":
         src = next((x for x in store.jobs if x["id"] == j.get("source_job")), None)
@@ -2451,7 +2467,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     else:
         sung, said = _voice(d, shot, plan, man, p, bool(start_ref)) if j.get("kind", "video") == "video" else (None, None)
         if j.get("kind", "video") == "video":
-            refs = _with_keyframe(refs, start_ref, first=not audio_first(d, project, shot, plan, man))
+            refs = _with_keyframe(refs, start_ref, first=not (audio_first(d, project, shot, plan, man) or (j.get("previs") and _exclusive_model(man))))
             if j.get("end_frame") and man["caps"].get("last_frame"):
                 local = os.path.join(d, j["end_frame"][len(PROJECT_MEDIA):])
                 if not os.path.exists(local):
@@ -3249,6 +3265,12 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
                               "sound on than the listed price: treat this estimate as a minimum."
                               + (f" {len(crowded_native)} of them ({', '.join(crowded_native[:4])}{'…' if len(crowded_native) > 4 else ''}) hold more speech than "
                                  "fits, so the model may rush or cut it off: shorten the lines or split the shot." if crowded_native else "")} if native_shots else {})}
+    if kind == "video":
+        from . import previs
+        sending = [sid for sid in shot_ids if (previs.chosen_route(d, sid) or {}).get("route") == "video"]
+        if sending:
+            out["rough_note"] = (f"{len(sending)} shot(s) send their rough animation as a video. Some services also bill the seconds of a video you send, "
+                                 "so treat the price as a minimum.")
     if provider == "kie" and man["model"] not in KIE_PER_SECOND:   # no list price: estimate from what this model actually cost before
         jobs = Store(d).jobs
         each = [kie_credits_for(jobs, m, secs) or kie_credits_for(jobs, man["model"], secs) for m, secs in lengths]
@@ -3340,11 +3362,22 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
         files += _previous_shot_ref(d, plan_name, plan, shot_id)
     if kf:
         files = [r for r in files if not r.get("sheet")]
-    files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf)))
+    rough, rough_problem = None, None
+    if kind == "video":
+        from . import previs
+        use = previs.chosen_route(d, shot_id)
+        if use:
+            try:
+                files = previs.add_to(d, shot_id, use, man, files)
+                rough = {**use, "keyframe_as_reference": bool(kf and _exclusive_model(man))}
+            except SystemExit as e:
+                rough_problem = str(e)
+    moved = bool(rough and rough["keyframe_as_reference"])
+    files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf) and not moved))
     refs = [{"label": r["label"], "url": f"(upload) {os.path.basename(r['path'])}", "media": r.get("media", "image"),
              "path": os.path.relpath(r["path"], d).replace(os.sep, "/")} for r in files]
     af = kind == "video" and audio_first(d, project, shot, plan, man)
-    refs = _with_keyframe(refs, kf, first=not af)
+    refs = _with_keyframe(refs, kf, first=not (af or moved))
     if end and man["caps"].get("last_frame"):
         refs = refs + [{"label": "end frame", "url": f"(upload) {os.path.basename(end)}", "endframe": True,
                         "path": end[len(PROJECT_MEDIA):]}]
@@ -3354,7 +3387,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native, said, trace=prompt_blocks), refs)
     payload = exclusive_inputs(provider, man["model"], payload, man)
     blocked = native_problem(d, shot, man) if kind == "video" else None
-    return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
+    return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + [p for p in (blocked, rough_problem) if p], "rough": rough,
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
             "lip_sync": bool(sung), "lip_notes": lip_notes(shot, singing(d, shot, plan), refs, str(payload.get((man.get("roles") or {}).get("prompt", "prompt")) or "")), "singing": singing(d, shot, plan), "sing_setting": sing_setting(d, shot_id), "vocal_heard": round(_vocal_heard(d, shot), 1), "inputs": model_inputs(refs, payload, man, sung), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",

@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, errorText, type PrevisAssign, type PrevisInspect, type PrevisItem, type PrevisStatus } from "./api";
+import { api, errorText, type PrevisAssign, type PrevisInspect, type PrevisItem, type PrevisRoute, type PrevisStatus } from "./api";
 import { Fold } from "./Fold";
 import { Sheet } from "./Sheet";
 import { PrevisRehearsal } from "./PrevisRehearsal";
+import { PrevisCompare } from "./PrevisCompare";
+
+const ROUTES: [PrevisRoute, string, string][] = [
+  ["planning", "Planning only", "Nothing of it is sent to the model."],
+  ["frames", "Send its chosen frames", "As composition guides. Needs a package with chosen frames and a model that takes reference pictures."],
+  ["video", "Send the video", "As a motion reference. Needs a model that takes a reference video, and some services bill its seconds too."],
+];
 
 const facts = (x: { width: number; height: number; fps: number; seconds: number; camera: boolean }) =>
   `${x.width} x ${x.height}, ${x.fps} frames a second, ${x.seconds.toFixed(2)} s, ${x.camera ? "with camera data" : "no camera data"}`;
@@ -19,16 +26,17 @@ function Assign({ rows, items, pick, disabled }: { rows: PrevisAssign[]; items: 
       </select></label></li>))}</ul>;
 }
 
-/** A shot's rough animation: a .shotbridge package or a plain video, looked at before it is attached. Earlier versions are kept. Free: nothing is rendered or sent. */
+/** A shot's rough animation: a .shotbridge package or a plain video, looked at before it is attached. Earlier versions are kept. Nothing here renders or bills; the choice below says what a later render is sent. */
 export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
   const [st, setSt] = useState<PrevisStatus | null>(null);
   const [found, setFound] = useState<{ path: string; info: PrevisInspect } | null>(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [playing, setPlaying] = useState(false);
+  const [comparing, setComparing] = useState(false);
   useEffect(() => {
     let live = true;
-    setSt(null); setFound(null); setErr(""); setPlaying(false);
+    setSt(null); setFound(null); setErr(""); setPlaying(false); setComparing(false);
     api.previs(dir, "status", { shot: shotId }).then((s) => { if (live && s?.shot === shotId) setSt(s); }).catch((e) => { if (live) setErr(errorText(e)); });
     return () => { live = false; };
   }, [dir, shotId]);
@@ -47,12 +55,19 @@ export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
   return (
     <Fold id="shot-previs" title="Rough animation" hint={cur ? `version ${cur.v}` : "from Blender or any video"}>
       <div className="previs">
-        <p className="dim">Attach a rough version of this shot to plan it by. It is kept with the project; it is not sent to any model, and nothing is billed.</p>
+        <p className="dim">Attach a rough version of this shot to plan it by. It is kept with the project, and attaching costs nothing. No model is sent it unless you choose so below.</p>
         {cur && <div>
           {cur.missing ? <p className="error-text">The video of this version is missing from the project folder.</p>
             : <video key={cur.video} src={api.mediaUrl(`${dir}/${cur.video}`)} controls muted playsInline aria-label={`Rough animation, version ${cur.v}`} style={{ width: "100%" }} />}
           <p>{facts(cur)}</p>
           {!cur.missing && <button className="btn" onClick={() => { window.dispatchEvent(new CustomEvent("pf-pause")); setPlaying(true); }}>Rehearse with the song</button>}
+          {!cur.missing && <button className="btn ghost" onClick={() => { window.dispatchEvent(new CustomEvent("pf-pause")); setComparing(true); }}>Compare with a take</button>}
+          <fieldset className="pv-route" disabled={!!busy}>
+            <legend>When this shot is rendered</legend>
+            {ROUTES.map(([id, title, hint]) => <label key={id}><input type="radio" name={`pv-route-${shotId}`} checked={(st!.route ?? "planning") === id}
+              onChange={() => act("Saving…", async () => setSt(await api.previs(dir, "route", { shot: shotId, route: id })))} /> {title}<span className="dim">{hint}</span></label>)}
+            {(st!.route ?? "planning") !== "planning" && <p className="dim" role="note">The Video tab shows what the chosen model will be sent, or why it cannot be. A model follows a reference as far as it can: it may not copy it.</p>}
+          </fieldset>
           {cur.warnings.map((w) => <p className="dim" key={w}>{w}</p>)}
           {!!st!.olderTakes && <p className="warn-text">{st!.olderTakes} take{st!.olderTakes === 1 ? " was" : "s were"} made before this version was chosen.</p>}
           {!!cur.assignments.length && <Assign rows={cur.assignments} items={st!.items} disabled={!!busy}
@@ -68,6 +83,7 @@ export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
         {err && !found && <p className="error-text" role="alert">{err}</p>}
       </div>
       {playing && cur && createPortal(<PrevisRehearsal dir={dir} shotId={shotId} onClose={() => setPlaying(false)} />, document.body)}
+      {comparing && cur && createPortal(<PrevisCompare dir={dir} shotId={shotId} onClose={() => setComparing(false)} />, document.body)}
       {found && createPortal(<Sheet label="Attach rough animation" onDismiss={busy ? undefined : () => setFound(null)}>
         <h2>Attach to shot {shotId}</h2>
         <p>{facts(found.info)}{found.info.stills ? `, ${found.info.stills} chosen frame${found.info.stills === 1 ? "" : "s"}` : ""}</p>

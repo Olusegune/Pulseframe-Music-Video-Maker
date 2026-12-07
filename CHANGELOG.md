@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.97.0 (2026-12-07)
+
+- **Send the rough animation to the model**: per shot, choose planning only (default), its chosen frames or the video. The Video tab shows what goes; a model that cannot take it is refused before anything is queued.
+- **Compare with a take**: the rough animation beside a finished take. No automatic comparison is run, and it says so.
+- No paid render with a reference has been made yet.
+
 ## 1.96.0 (2026-12-07)
 
 - **Blender add-on** (`blender/pulseframe_shotbridge.py`): pick the camera and range, tag objects, and export a `.shotbridge` package with a preview, the camera on every frame and your markers as cues. A range with a camera cut is refused. Tested on Blender 5.2 only.

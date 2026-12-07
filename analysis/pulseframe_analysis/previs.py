@@ -254,6 +254,78 @@ def choose(d: str, shot_id: str, version: int | None) -> dict:
     return status(d, shot_id)
 
 
+ROUTES = ("planning", "frames", "video")
+
+
+@writes
+def set_route(d: str, shot_id: str, route: str) -> dict:
+    """What a render of this shot is sent of its rough animation. "planning" (the default): nothing."""
+    _shot(d, shot_id)
+    if route not in ROUTES:
+        raise SystemExit("Choose planning only, chosen frames or the video.")
+    s = _store(d)
+    entry = s["shots"].get(shot_id)
+    if not entry:
+        raise SystemExit("Attach a rough animation to this shot first.")
+    entry["route"] = route
+    _save(d, s)
+    return status(d, shot_id)
+
+
+def chosen_route(d: str, shot_id: str) -> dict | None:
+    """What a new render of this shot should carry: {"route", "version"}, or None when nothing is to be sent."""
+    entry = _store(d)["shots"].get(shot_id) or {}
+    if entry.get("route") not in ("frames", "video") or entry.get("current") is None:
+        return None
+    return {"route": entry["route"], "version": entry["current"]}
+
+
+def route_refs(d: str, shot_id: str, use: dict, man: dict) -> list[dict]:
+    """The references the chosen route adds to a request. Raises SystemExit when this model or this version cannot do it: nothing is ever swapped for something weaker."""
+    from . import render
+    row = next((v for v in (_store(d)["shots"].get(shot_id) or {}).get("versions", []) if v["v"] == use.get("version")), None)
+    name, roles = man.get("title") or man.get("model"), man.get("roles") or {}
+    stop = f"{{}} Choose another model, or set the rough animation of shot {shot_id} to Planning only (nothing has been charged)."
+    if not row:
+        raise SystemExit(f"The rough animation shot {shot_id} was to send is gone.")
+    if use.get("route") == "video":
+        if "ref_videos" not in roles:
+            raise SystemExit(stop.format(f"{name} takes no reference video, so the rough animation cannot be sent."))
+        path = safe.inside(d, row.get("video"))
+        if not path or not os.path.isfile(path):
+            raise SystemExit(f"The rough video of shot {shot_id} is missing from the project.")
+        return [{"label": "rough animation of this shot: follow its camera move, positions and timing only, never its plain grey look", "path": path,
+                 "media": "video", "kind": "rough", "sheet": False, "role": ""}]
+    if "ref_images" not in roles or render.frames_only(man):
+        raise SystemExit(stop.format(f"{name} takes no reference pictures (a picture there would become the first frame), so the chosen frames cannot be sent."))
+    paths = [p for p in (safe.inside(d, s.get("file")) for s in row.get("stills") or []) if p and os.path.isfile(p)]
+    if not paths:
+        raise SystemExit(stop.format("This rough animation has no chosen frames (a plain video has none)."))
+    return [{"label": "composition guide from the rough animation: copy its framing and positions only, never its plain grey look", "path": p,
+             "media": "image", "kind": "rough", "sheet": False, "role": ""} for p in paths[:2]]
+
+
+def add_to(d: str, shot_id: str, use: dict | None, man: dict, files: list[dict]) -> list[dict]:
+    """The shot's reference files with the rough animation's first in line, so a model's limit drops something else and says so."""
+    return route_refs(d, shot_id, use, man) + files if use else files
+
+
+def compare(d: str, shot_id: str) -> dict:
+    """The version in use beside the finished takes, for the eye. Nothing looks at them for you, and the answer says so."""
+    st = status(d, shot_id)
+    v = next((x for x in st["versions"] if x["v"] == st["current"]), None)
+    if not v or v["missing"]:
+        raise SystemExit("Attach a rough animation to this shot first.")
+    takes = []
+    for j in _read(os.path.join(d, "jobs.json"), {}).get("jobs") or []:
+        if j.get("shot_id") != shot_id or j.get("state") != "ready" or j.get("kind", "video") != "video":
+            continue
+        out = safe.inside(d, j.get("output"))
+        if out and os.path.isfile(out):
+            takes.append({"id": j.get("id"), "model": str(j.get("model", ""))[:120], "video": j["output"], "sent": j.get("previs")})
+    return {"shot": shot_id, "version": v["v"], "rough": v["video"], "seconds": v["seconds"], "takes": takes[::-1][:30], "review": "not run"}
+
+
 @writes
 def remap(d: str, shot_id: str, version: int, mapping: dict) -> dict:
     s = _store(d)
@@ -278,7 +350,8 @@ def status(d: str, shot_id: str) -> dict:
         video = safe.inside(d, v.get("video"))
         versions.append({**v, "video": v["video"] if video else "", "missing": not video or not os.path.isfile(video),
                          "stills": [s for s in v.get("stills") or [] if safe.inside(d, s.get("file"))]})
-    return {"shot": shot_id, "current": entry["current"], "versions": versions, "olderTakes": older, "items": _items(d)}
+    return {"shot": shot_id, "current": entry["current"], "versions": versions, "olderTakes": older, "items": _items(d),
+            "route": entry.get("route") if entry.get("route") in ROUTES else "planning"}
 
 
 def rehearse(d: str, shot_id: str) -> dict:
@@ -327,7 +400,7 @@ def rehearse(d: str, shot_id: str) -> dict:
 
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="pulseframe-previs")
-    p.add_argument("action", choices=["status", "inspect", "attach", "choose", "map", "rehearse"])
+    p.add_argument("action", choices=["status", "inspect", "attach", "choose", "map", "rehearse", "route", "compare"])
     p.add_argument("project")
     p.add_argument("--data", default="{}")
     a = p.parse_args(argv)
@@ -335,7 +408,8 @@ def main(argv: list[str]) -> int:
     d, shot = a.project, x.get("shot")
     run = {"status": lambda: status(d, shot), "inspect": lambda: inspect(d, shot, x.get("path")),
            "attach": lambda: attach(d, shot, x.get("path"), x.get("mapping")), "choose": lambda: choose(d, shot, x.get("version")),
-           "map": lambda: remap(d, shot, x.get("version"), x.get("mapping")), "rehearse": lambda: rehearse(d, shot)}[a.action]
+           "map": lambda: remap(d, shot, x.get("version"), x.get("mapping")), "rehearse": lambda: rehearse(d, shot),
+           "route": lambda: set_route(d, shot, x.get("route")), "compare": lambda: compare(d, shot)}[a.action]
     try:
         print(json.dumps({"event": "result", "data": run()}), flush=True)
     except SystemExit as e:

@@ -1,6 +1,6 @@
 # .shotbridge format, version 1
 
-Steps 1 to 4 of [the plan](../BLENDER_SHOT_BRIDGE_PLAN.md). Built: the format, a checker (`analysis/pulseframe_analysis/shotbridge.py`), an example, and attaching to a shot (`analysis/pulseframe_analysis/previs.py`; in the app: select a shot, then **Rough animation**). The Blender add-on is `blender/pulseframe_shotbridge.py` (tested headless on Blender 5.2, not 4.4). Not built: generation routes. No model is sent the rough animation.
+All five steps of [the plan](../BLENDER_SHOT_BRIDGE_PLAN.md). Built: the format, a checker (`analysis/pulseframe_analysis/shotbridge.py`), an example, and attaching to a shot (`analysis/pulseframe_analysis/previs.py`; in the app: select a shot, then **Rough animation**). The Blender add-on is `blender/pulseframe_shotbridge.py` (tested headless on Blender 5.2, not 4.4). Each shot chooses what a render is sent: nothing (the default), the chosen frames or the video. No paid render with either has been made yet.
 
 A `.shotbridge` file is a ZIP holding `manifest.json` and exactly the files it lists. See [the example manifest](example.manifest.json) and [the schema](../pulseframe_shotbridge.schema.json).
 
