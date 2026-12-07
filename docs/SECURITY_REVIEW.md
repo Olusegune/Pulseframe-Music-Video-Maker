@@ -78,6 +78,10 @@ Severity is the effect if it were exploited or went wrong, in this product's set
 
 The one place the film leaves the computer. Decisions and limits: [WATCH_MY_FILM_PLAN.md](WATCH_MY_FILM_PLAN.md). In short: only a press of the button after a sheet that names the recipient, the part and the price; the engine also refuses without the confirm code made for that exact part; a small preview clip sent inline and deleted afterwards; only the Google key reaches the process, in a header; the answer is untrusted and checked field by field, with shots worked out from times and never taken from it; notes only, no edits. Tests: `analysis/tests/test_watchfilm.py`, `src/__tests__/watchfilm.test.tsx`, the e2e in `e2e/studio.spec.ts`. Not done: the remote Rafter scan, and a run against the real service.
 
+## 5c. Launch without a fresh remote scan (decided 2026-12-06)
+
+The remote Rafter scan was attempted on 1.90.0 and refused: "Fast scan limit reached (1/1 used this billing period)". Nothing was scanned. The owner decided to launch without it. The last full remote scan is the one of 2026-10-08. Everything since (1.53 to 1.90.0) was covered by: the offline secrets scan (patterns only in the last run), `bandit` at medium and up (clean), `npm audit` (0), the security test group (416 passed), and the written reviews in sections 5b and in `ASSISTANT_PANEL_PLAN.md` ("Security review of steps 3 and 4"). `pip-audit` was not run (not installed). Run the remote scan when the quota resets or the plan is upgraded and record it here.
+
 ## 6. How to repeat this review
 
 ```
