@@ -72,6 +72,6 @@ See [the expanded QA report](QA_REPORT_2026-12-07.md) and [Claude continuation p
 ## Follow-up on 1.91.1 (December 7, 2026)
 
 - QA-01 to QA-05 addressed: serde_json 1.0.157 (plus five flagged Rust packages), filelock 4.3.0 and av 18.1.1, a guarded frames screen, `-/filter_complex` (overlay tests run on FFmpeg 7.1 and 9.0.2), and an offline guard for the engine tests, which caught one test reading docs.kie.ai.
-- Stylization: a real generation on 1.91.0 (nano-banana-edit) carried the style and proportions but returned a near copy of the old sheet at 1248 x 832. 1.91.1 defaults character sheets to Nano Banana Pro at 2K, leads with the proportions and drops "match the sheet" orders from the look notes. **Not yet verified with a real model.**
+- Stylization: a real generation on 1.91.0 (nano-banana-edit) carried the style and proportions but returned a near copy of the old sheet at 1248 x 832. 1.91.1 defaults character sheets to Nano Banana Pro at 2K, leads with the proportions and drops "match the sheet" orders from the look notes. **Confirmed by the owner with a real generation on 1.91.1:** the new proportions and style were applied and the sheet was large. One real result, not every model or character.
 - Checks on Windows: engine 3032 passed, 5 skipped; screen 987 passed; browser 63 passed; Rust 23 passed and Clippy clean; cargo audit no vulnerabilities, 11 warnings (unmaintained transitive crates and glib, Linux only).
 - Not checked: the installed-app journey on a copied project, macOS, signed installers, CI on this commit. Keep the PR draft.
