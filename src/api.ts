@@ -505,8 +505,8 @@ export const api = {
     const spendToken = await invoke<string>("confirm_spend", { dir, shots, provider, kind });
     return invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob, spendToken });
   },
-  renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" | "lipsync" = "video") =>
-    invoke<Estimate>("render_estimate", { dir, shots, provider, model, kind }),
+  renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" | "lipsync" = "video", overrides?: Record<string, unknown>) =>
+    invoke<Estimate>("render_estimate", { dir, shots, provider, model, kind, overrides }),
   resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),

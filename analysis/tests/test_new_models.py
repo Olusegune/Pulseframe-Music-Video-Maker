@@ -96,3 +96,10 @@ def test_happy_wan_on_kie_shows_its_list_price_by_resolution_and_length(cache):
     assert price(duration=12)["usd"] == 2.4          # no resolution chosen: Kie makes 1080P
     assert price(duration=5, reference_video_urls=["x"])["usd"] is None
     assert price(duration=-1)["usd"] is None
+
+
+def test_a_video_sent_to_happy_wan_is_priced_with_its_seconds(cache):
+    payload = {"duration": "5", "resolution": "720P", "reference_video_urls": ["x"]}
+    assert R.with_input_video({"usd": None}, "happywan/video", payload, 3.0)["usd"] == 0.8
+    assert R.with_input_video({"usd": None}, "happywan/video-prime", payload, 3.0)["usd"] == 0.952
+    assert R.with_input_video({"usd": 1}, "other/model", payload, 3.0) == {"usd": 1}

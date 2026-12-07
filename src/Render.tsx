@@ -138,7 +138,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const history = jobs.filter((j) => j.shot_id === shot.id && j.state !== "dismissed" && j.kind !== "image").sort((a, b) => b.created - a.created);
   const active = history.find((j) => ACTIVE_STATES.includes(j.state));
   const hasKey = provider === "comfyui" || keys[provider as keyof KeyStatus];
-  const est = useEstimate(dir, [shot.id], provider, model, "video", [frame, quality]);
+  const est = useEstimate(dir, [shot.id], provider, model, "video", [frame, quality], effPins);
 
   useEffect(() => { setPins({}); setTiming(null); }, [shot.id]);
   // Settle edits before asking the engine for a fresh preview.
@@ -338,7 +338,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                                 model={`${AUTO_LIPSYNC_MODEL[lipProvider]} · re-syncs the mouth to the isolated vocal under this shot`}
                                 dir={dir} shots={[shot.id]} modelId={AUTO_LIPSYNC_MODEL[lipProvider]}
                                 onCancel={() => setLipFor(null)} onConfirm={lipsync} />}
-      {confirm && <ConfirmRender count={1} seconds={Number(auto[manifest?.roles.duration ?? "duration"] ?? 0)}
+      {confirm && <ConfirmRender overrides={effPins} count={1} seconds={Number(auto[manifest?.roles.duration ?? "duration"] ?? 0)}
                                  provider={provider} model={modelTitle} onCancel={() => setConfirm(false)} onConfirm={send}
                                  dir={dir} shots={[shot.id]} modelId={model} />}
     </div>
@@ -422,10 +422,10 @@ function InputWidget({ f, value, onChange }: { f: ManifestInput; value: unknown;
 /** Said wherever keyframes are priced: the engine re-makes one that fails its check (stills.after_still), and that is billed too. */
 export const REMAKE_NOTE = "With the AI keyframe check on, a still that fails it is made again once and billed again, so this can cost up to twice as much. You can switch this off in the project settings, under Failed keyframe.";
 
-export function ConfirmRender({ count, seconds, provider, model, onCancel, onConfirm, onTestFirst, dir, shots, modelId, kind = "video" }: {
+export function ConfirmRender({ count, seconds, provider, model, onCancel, onConfirm, onTestFirst, dir, shots, modelId, kind = "video", overrides }: {
   count: number; seconds: number; provider: string; model: string; onCancel: () => void; onConfirm: () => void;
   onTestFirst?: () => void;      // given: offers to render one shot first, to see the look before paying for the rest
-  dir?: string; shots?: string[]; modelId?: string | null; kind?: "video" | "image" | "lipsync";
+  dir?: string; shots?: string[]; modelId?: string | null; kind?: "video" | "image" | "lipsync"; overrides?: Record<string, unknown>;
 }) {
   const [est, setEst] = useState<Estimate | null>(null);
   const [estErr, setEstErr] = useState(false);
@@ -438,8 +438,9 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
   }, [dir, kind]);
   useEffect(() => {
     if (!dir || !shots?.length) return;
-    api.renderEstimate(dir, shots, provider, modelId ?? null, kind).then(setEst).catch(() => setEstErr(true));
-  }, [dir, shots, provider, modelId, kind]);
+    api.renderEstimate(dir, shots, provider, modelId ?? null, kind, overrides).then(setEst).catch(() => setEstErr(true));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dir, shots, provider, modelId, kind, JSON.stringify(overrides ?? null)]);
   const big = (est?.usd ?? 0) >= 25;
   return (
     <Sheet onDismiss={onCancel} label="Confirm render" style={{ width: "min(500px, calc(100vw - 32px))" }}>

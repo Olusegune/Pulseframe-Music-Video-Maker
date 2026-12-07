@@ -1102,7 +1102,7 @@ async fn queue_render(app: AppHandle, dir: String, shots: Vec<String>, provider:
 /// Cost estimate from live provider prices (free; fetches prices only).
 #[tauri::command]
 async fn render_estimate(app: AppHandle, dir: String, shots: Vec<String>, provider: String, model: Option<String>,
-                         kind: Option<String>) -> Result<Value, String> {
+                         kind: Option<String>, overrides: Option<Value>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
     tauri::async_runtime::spawn_blocking(move || {
         let provider_for_env = provider.clone();
@@ -1111,6 +1111,10 @@ async fn render_estimate(app: AppHandle, dir: String, shots: Vec<String>, provid
         if let Some(m) = model.filter(|m| !m.is_empty()) {
             args.push("--model".into());
             args.push(m);
+        }
+        if let Some(o) = overrides.filter(|o| o.is_object()) {
+            args.push("--overrides".into());
+            args.push(o.to_string());
         }
         run_engine_result(&app, "estimate", &render_args("estimate", &args), &provider_env_only(&provider_for_env))
     }).await.map_err(err)?

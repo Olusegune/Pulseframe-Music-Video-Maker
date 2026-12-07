@@ -4,7 +4,7 @@
 
 - **Send the rough animation to the model**: per shot, choose planning only (default), its chosen frames or the video. The Video tab shows what goes; a model that cannot take it is refused before anything is queued.
 - **Compare with a take**: the rough animation beside a finished take. No automatic comparison is run, and it says so.
-- No paid render with a reference has been made yet.
+- The price on the Render button and its confirmation now follows the resolution and length you chose, and includes the seconds of a video sent to Happy Wan.
 
 ## 1.96.0 (2026-12-07)
 

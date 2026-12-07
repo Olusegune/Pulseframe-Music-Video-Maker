@@ -305,6 +305,17 @@ def route_refs(d: str, shot_id: str, use: dict, man: dict) -> list[dict]:
              "media": "image", "kind": "rough", "sheet": False, "role": ""} for p in paths[:2]]
 
 
+def sent_seconds(d: str, shot_id: str, use: dict | None) -> float:
+    """How long the video is that this choice sends; 0 when it sends no video."""
+    if not use or use.get("route") != "video":
+        return 0.0
+    row = next((v for v in (_store(d)["shots"].get(shot_id) or {}).get("versions", []) if v["v"] == use.get("version")), None)
+    try:
+        return max(0.0, float(row["seconds"]))
+    except (KeyError, TypeError, ValueError):
+        return 0.0
+
+
 def add_to(d: str, shot_id: str, use: dict | None, man: dict, files: list[dict]) -> list[dict]:
     """The shot's reference files with the rough animation's first in line, so a model's limit drops something else and says so."""
     return route_refs(d, shot_id, use, man) + files if use else files

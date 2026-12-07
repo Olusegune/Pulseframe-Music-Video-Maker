@@ -1091,7 +1091,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     refs = [r for r in refs if r.get("media", "image") == "image"]
     image_refs = refs[: fields[roles["ref_images"]].get("max_items") or len(refs)] if "ref_images" in roles else []
     if motion_refs and "ref_videos" in roles:
-        blocks.append((7, "Motion references: " + "; ".join(r["label"] for r in motion_refs) + "."))
+        named = str(man.get("model", "")).startswith("happywan/")          # it refers to what it is sent by position: Video1, Video2
+        blocks.append((10 if named else 7, "Motion references: " + "; ".join(f"Video{n} is the {r['label']}" if named else r["label"] for n, r in enumerate(motion_refs, 1)) + "."))
     if image_refs:
         ordinal = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"]
         tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {_ref_label(r['label'], shot.get('locked_design'))}" if man.get("ref_syntax")
@@ -2357,6 +2358,9 @@ def _submit_asset(d: str, store: Store, p, j: dict) -> None:
         raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
     try:
         est = estimate_payload(j["provider"], j["model"], man, payload)
+        if j.get("previs") and j["provider"] == "kie":
+            from . import previs
+            est = with_input_video(est, j["model"], payload, previs.sent_seconds(d, j["shot_id"], j["previs"]))
     except Exception:
         est = {"usd": None}
     store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"))   # intent first, then the billable call
@@ -3018,6 +3022,21 @@ KIE_PER_SECOND = {"happywan/video": {"480P": 0.05, "720P": 0.10, "1080P": 0.20},
                   "happywan/video-prime": {"480P": 0.068, "720P": 0.14, "1080P": 0.28}}
 
 
+KIE_INPUT_PER_SECOND = {"happywan/video": {"480P": 0.05, "720P": 0.10, "1080P": 0.20},      # a reference video, by the output's resolution
+                        "happywan/video-prime": {"480P": 0.0408, "720P": 0.084, "1080P": 0.168}}
+
+
+def with_input_video(e: dict, model: str, payload: dict, seconds: float) -> dict:
+    """The price of a Kie list-priced render that also sends a video of known length."""
+    if model not in KIE_PER_SECOND or not seconds:
+        return e
+    base = _kie_listed(model, {**payload, "reference_video_urls": None})
+    if base["usd"] is None:
+        return base
+    rate = KIE_INPUT_PER_SECOND[model][str(payload.get("resolution") or "1080P").upper()]
+    return {"usd": round(base["usd"] + rate * seconds, 3), "basis": f"{base['basis']} + ${rate}/s x {seconds:g}s of video sent"}
+
+
 def _kie_listed(model: str, payload: dict) -> dict:
     resolution = str(payload.get("resolution") or "1080P").upper()          # Kie's own default is the dearest
     rate = KIE_PER_SECOND[model].get(resolution)
@@ -3192,7 +3211,8 @@ def never_hears_the_song(d: str, project: dict, plan: dict, shot: dict, man: dic
     return not (lip_prov and wants_lipsync_pass(d, project, plan, shot))
 
 
-def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video") -> dict:
+def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video", overrides: dict | None = None) -> dict:
+    overrides = {k: v for k, v in (overrides or {}).items() if not k.startswith("_")}
     if kind == "lipsync":
         return lipsync_estimate(d, shot_ids, provider, model)
     project = _read(os.path.join(d, "project.json"), {})
@@ -3221,9 +3241,12 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
                 if not m["supports_end"]:
                     no_end.append(sid)
                 srefs = refs + [{"label": "end frame", "url": "x", "endframe": True}]
-        payload = compile_request(shot, scene, plan, project, sman, srefs, native=native_for(d, shot, sman) if kind == "video" else None,
+        payload = compile_request(shot, scene, plan, project, sman, srefs, overrides=overrides, native=native_for(d, shot, sman) if kind == "video" else None,
                                   said=_said_for(d, shot, plan, sman) if kind == "video" else None)
         e = estimate_payload(provider, sman["model"], sman, payload)
+        if kind == "video" and provider == "kie":
+            from . import previs
+            e = with_input_video(e, sman["model"], payload, previs.sent_seconds(d, sid, previs.chosen_route(d, sid)))
         lengths.append((sman["model"], _seconds_of(payload.get(sman["roles"]["duration"])) if "duration" in sman["roles"] else 0.0))
         if kind == "video" and native_problem(d, shot, sman):
             blocked_native.append(sid)
@@ -3409,7 +3432,7 @@ def main(argv: list[str]) -> int:
         s.add_argument("--kind", default="video", choices=["video", "image", "lipsync"]); s.add_argument("--source-job")
     r = sub.add_parser("run"); r.add_argument("project")
     es = sub.add_parser("estimate"); es.add_argument("project"); es.add_argument("--shots", required=True)
-    es.add_argument("--provider", required=True); es.add_argument("--model"); es.add_argument("--kind", default="video")
+    es.add_argument("--provider", required=True); es.add_argument("--model"); es.add_argument("--kind", default="video"); es.add_argument("--overrides", default="{}")
     rb = sub.add_parser("backlog"); rb.add_argument("project"); rb.add_argument("--run", action="store_true")
     rs = sub.add_parser("resolve"); rs.add_argument("project"); rs.add_argument("--job", required=True)
     rs.add_argument("--action", choices=["retry", "dismiss", "accept", "recheck", "cancel"], required=True)
@@ -3427,7 +3450,7 @@ def main(argv: list[str]) -> int:
         elif a.cmd == "run":
             run(a.project)
         elif a.cmd == "estimate":
-            emit(event="result", data=estimate(a.project, a.shots.split(","), a.provider, a.model, a.kind))
+            emit(event="result", data=estimate(a.project, a.shots.split(","), a.provider, a.model, a.kind, json.loads(a.overrides)))
         elif a.cmd == "backlog":   # count (free), or review them (--run: one AI look per take)
             if a.run:
                 review_pending(a.project)
