@@ -254,7 +254,7 @@ def choose(d: str, shot_id: str, version: int | None) -> dict:
     return status(d, shot_id)
 
 
-ROUTES = ("planning", "frames", "video")
+ROUTES = ("planning", "frames", "video", "words")
 
 
 @writes
@@ -262,7 +262,7 @@ def set_route(d: str, shot_id: str, route: str) -> dict:
     """What a render of this shot is sent of its rough animation. "planning" (the default): nothing."""
     _shot(d, shot_id)
     if route not in ROUTES:
-        raise SystemExit("Choose planning only, chosen frames or the video.")
+        raise SystemExit("Choose planning only, chosen frames, the video or the camera move in words.")
     s = _store(d)
     entry = s["shots"].get(shot_id)
     if not entry:
@@ -275,7 +275,7 @@ def set_route(d: str, shot_id: str, route: str) -> dict:
 def chosen_route(d: str, shot_id: str) -> dict | None:
     """What a new render of this shot should carry: {"route", "version"}, or None when nothing is to be sent."""
     entry = _store(d)["shots"].get(shot_id) or {}
-    if entry.get("route") not in ("frames", "video") or entry.get("current") is None:
+    if entry.get("route") not in ("frames", "video", "words") or entry.get("current") is None:
         return None
     return {"route": entry["route"], "version": entry["current"]}
 
@@ -291,6 +291,22 @@ def _sibling(man: dict) -> str:
     return next((v for k, v in VIDEO_SIBLINGS.get(man.get("provider"), {}).items() if k in mid and v != mid), "")
 
 
+def camera_words(d: str, video) -> str:
+    """The camera move of one version in words, from the package kept beside its video. "" for a plain video or unreadable camera data."""
+    from . import cameramove
+    path = safe.inside(d, video)
+    return cameramove.describe(_read(os.path.join(os.path.dirname(path), "manifest.json"), None)) if path else ""
+
+
+def with_words(d: str, shot: dict, use: dict | None) -> dict:
+    """The shot as it is to be prompted: on the words route it carries the rough camera move, which then replaces the plan's own."""
+    if not use or use.get("route") != "words":
+        return shot
+    row = next((v for v in (_store(d)["shots"].get(shot["id"]) or {}).get("versions", []) if v["v"] == use.get("version")), None)
+    words = camera_words(d, row.get("video")) if row else ""
+    return {**shot, "camera_words": words} if words else shot
+
+
 def route_refs(d: str, shot_id: str, use: dict, man: dict) -> list[dict]:
     """The references the chosen route adds to a request. Raises SystemExit when this model or this version cannot do it: nothing is ever swapped for something weaker."""
     from . import render
@@ -299,10 +315,14 @@ def route_refs(d: str, shot_id: str, use: dict, man: dict) -> list[dict]:
     stop = f"{{}} Choose another model, or set the rough animation of shot {shot_id} to Planning only (nothing has been charged)."
     if not row:
         raise SystemExit(f"The rough animation shot {shot_id} was to send is gone.")
+    if use.get("route") == "words":                   # no file goes: any model can be told
+        if not camera_words(d, row.get("video")):
+            raise SystemExit(stop.format("This rough animation has no camera data to describe (a plain video has none)."))
+        return []
     if use.get("route") == "video":
         if "ref_videos" not in roles:
             other = _sibling(man)
-            hint = f" The model {other} does take one." if other else ""
+            hint = f" The model {other} does take one." if other else " For a package with camera data you can choose Describe its camera move instead."
             raise SystemExit(stop.format(f"{name} takes no reference video, so the rough animation cannot be sent.{hint}"))
         path = safe.inside(d, row.get("video"))
         if not path or not os.path.isfile(path):
@@ -373,7 +393,8 @@ def status(d: str, shot_id: str) -> dict:
     for v in entry["versions"]:                       # a project from elsewhere may name any path: only files inside it are handed to the screen
         video = safe.inside(d, v.get("video"))
         versions.append({**v, "video": v["video"] if video else "", "missing": not video or not os.path.isfile(video),
-                         "stills": [s for s in v.get("stills") or [] if safe.inside(d, s.get("file"))]})
+                         "stills": [s for s in v.get("stills") or [] if safe.inside(d, s.get("file"))],
+                         "cameraWords": camera_words(d, v.get("video")) if v["v"] == entry["current"] else ""})
     return {"shot": shot_id, "current": entry["current"], "versions": versions, "olderTakes": older, "items": _items(d),
             "route": entry.get("route") if entry.get("route") in ROUTES else "planning"}
 

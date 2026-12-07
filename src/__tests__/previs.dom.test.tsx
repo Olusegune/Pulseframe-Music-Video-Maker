@@ -15,6 +15,7 @@ vi.mock("../api", () => ({
       if (action === "inspect") return { ...version, stills: 0, warnings: ["It runs 2.00 s; the shot is 3.00 s. Nothing is stretched."],
         assignments: [{ objectName: "SegeProxy", assetId: "x", role: "character", item: "r1" }], items: [{ id: "r1", kind: "character", name: "Sege" }] };
       if (action === "attach") return { shot: "S01-01", current: 1, versions: [version], olderTakes: 2, items: [] };
+      if (data.shot === "S02-01") return { shot: "S02-01", current: 1, route: action === "route" ? data.route : "planning", versions: [{ ...version, cameraWords: "The camera pushes in." }], olderTakes: 0, items: [] };
       return { shot: "S01-01", current: null, versions: [], olderTakes: 0, items: [] };
     }),
   },
@@ -42,6 +43,14 @@ describe("rough animation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Attach" }));
     expect(await screen.findByText(/2 takes were made before this version/)).toBeTruthy();
     expect(calls[2]).toEqual(["attach", { shot: "S01-01", path: "C:\\x\\a.shotbridge", mapping: { SegeProxy: null } }]);
+  });
+
+  it("shows the camera move in words and chooses to send it that way", async () => {
+    render(<Previs dir="C:\p" shotId="S02-01" />);
+    expect(await screen.findByText(/Its camera in words: “The camera pushes in\.”/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Describe its camera move/, hidden: true }));
+    await screen.findByText(/will be told or sent/);
+    expect(calls[calls.length - 1]).toEqual(["route", { shot: "S02-01", route: "words" }]);
   });
 
   it("Cancel attaches nothing", async () => {

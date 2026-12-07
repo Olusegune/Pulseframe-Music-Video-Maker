@@ -268,7 +268,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
       {renderedOnce && <p className="dim" style={{ fontSize: 12 }}>
         A new render is added as another version. The take in the video stays until you choose another in Takes above (press “Use this take in the video”).</p>}
-      {rough && <div className="note" role="note"><I.Info size={14} /> This render is also sent {rough.route === "video" ? "the rough animation video" : "frames from the rough animation"} (version {rough.version}).
+      {rough?.route === "words" && <div className="note" role="note"><I.Info size={14} /> The prompt describes the camera move from the rough animation (version {rough.version}): “{rough.words}” A model may not follow it exactly.</div>}
+      {rough && rough.route !== "words" && <div className="note" role="note"><I.Info size={14} /> This render is also sent {rough.route === "video" ? "the rough animation video" : "frames from the rough animation"} (version {rough.version}).
         {rough.keyframe_as_reference ? " This model cannot take a start frame beside it, so your keyframe goes as a reference picture and the opening may differ from it." : ""}</div>}
       {problems.length > 0 && <div className="problems" role="alert">
         <b>This model can't render this shot yet</b>

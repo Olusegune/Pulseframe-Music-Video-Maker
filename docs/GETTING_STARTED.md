@@ -351,12 +351,13 @@ The picture, video and lip-sync model lists come from Kie.ai and fal.ai themselv
 
 ### Sending it to the model
 
-On Kie.ai, Seedance 2, Kling 4 (reference to video), Wan 3.0 and Happy Wan take a video. Kling 3.0 and earlier image-to-video models do not.
+On Kie.ai, Seedance 2, Kling 4 (reference to video), Wan 3.0 and Happy Wan take a video. Kling 3.0 and earlier image-to-video models do not: for those, use **Describe its camera move**.
 
 Under **When this shot is rendered**, choose:
 
 - **Planning only** (the default): the model is sent nothing of it.
 - **Send its chosen frames**: they go as composition guides. Needs a `.shotbridge` package and a model that takes reference pictures.
+- **Describe its camera move**: the move is written into the prompt in words, such as *The camera pushes in, then pans left.* It works with any video model, including those that take no video, and replaces the shot's own camera movement for that render. It needs a `.shotbridge` package (a plain video has no camera data), and the section shows the sentence before you choose. Only the camera is described, not where people stand, and a model follows words less closely than a video.
 - **Send the video**: it goes as a motion reference. Needs a model that takes a reference video. Some services also bill the seconds of the video you send, so treat the price as a minimum.
 
 The **Video** tab says what will be sent. A model that cannot take your choice is refused before anything is queued; nothing weaker is sent in its place. Some models cannot take a start frame and a reference together: then your keyframe goes as a reference picture, and the opening may differ from it. A model follows a reference as far as it can; it may not copy it.

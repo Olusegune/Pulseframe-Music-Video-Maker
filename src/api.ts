@@ -283,11 +283,11 @@ export type PrevisAssign = { objectName: string; assetId: string; role: string; 
 export type PrevisFacts = { source: "package" | "video"; camera: boolean; seconds: number; shotSeconds: number; width: number; height: number; fps: number; frames: number;
   warnings: string[]; assignments: PrevisAssign[]; cues: { frame: number; text: string }[] };
 export type PrevisInspect = PrevisFacts & { stills: number; items: PrevisItem[] };
-export type PrevisVersion = PrevisFacts & { v: number; added: number; name: string; video: string; missing: boolean; stills: { file: string; frame: number }[] };
+export type PrevisVersion = PrevisFacts & { cameraWords?: string; v: number; added: number; name: string; video: string; missing: boolean; stills: { file: string; frame: number }[] };
 export type PrevisRehearsal = { shot: string; version: number; video: string; seconds: number; start: number; end: number; planned: number; song: string | null; notes: string[];
   lyrics: { start: number; end: number; text: string }[]; cues: { t: number; text: string }[]; stills: { t: number; file: string }[] };
-export type PrevisRoute = "planning" | "frames" | "video";
-export type PrevisSent = { route: PrevisRoute; version: number; keyframe_as_reference?: boolean };
+export type PrevisRoute = "planning" | "frames" | "video" | "words";
+export type PrevisSent = { route: PrevisRoute; version: number; keyframe_as_reference?: boolean; words?: string };
 export type PrevisCompare = { shot: string; version: number; rough: string; seconds: number; takes: { id: string; model: string; video: string; sent: PrevisSent | null }[]; review: "not run" };
 export type PrevisStatus = { shot: string; current: number | null; versions: PrevisVersion[]; olderTakes: number; items: PrevisItem[]; route?: PrevisRoute };
 

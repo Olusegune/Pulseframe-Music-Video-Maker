@@ -10,6 +10,7 @@ import { PrevisCompare } from "./PrevisCompare";
 const ROUTES: [PrevisRoute, string, string][] = [
   ["planning", "Planning only", "Nothing of it is sent to the model."],
   ["frames", "Send its chosen frames", "As composition guides. Needs a package with chosen frames and a model that takes reference pictures."],
+  ["words", "Describe its camera move", "In the prompt, in words, so any video model can follow it. Needs a package with camera data."],
   ["video", "Send the video", "As a motion reference. Needs a model that takes a reference video, and some services bill its seconds too."],
 ];
 
@@ -66,7 +67,8 @@ export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
             <legend>When this shot is rendered</legend>
             {ROUTES.map(([id, title, hint]) => <label key={id}><input type="radio" name={`pv-route-${shotId}`} checked={(st!.route ?? "planning") === id}
               onChange={() => act("Saving…", async () => setSt(await api.previs(dir, "route", { shot: shotId, route: id })))} /> {title}<span className="dim">{hint}</span></label>)}
-            {(st!.route ?? "planning") !== "planning" && <p className="dim" role="note">The Video tab shows what the chosen model will be sent, or why it cannot be. A model follows a reference as far as it can: it may not copy it.</p>}
+            <p className="dim" role="note">{cur.cameraWords ? <>Its camera in words: “{cur.cameraWords}”</> : "No camera data to put into words."}</p>
+            {(st!.route ?? "planning") !== "planning" && <p className="dim" role="note">The Video tab shows what the chosen model will be told or sent, or why it cannot be. A model follows a reference as far as it can: it may not copy it.</p>}
           </fieldset>
           {cur.warnings.map((w) => <p className="dim" key={w}>{w}</p>)}
           {!!st!.olderTakes && <p className="warn-text">{st!.olderTakes} take{st!.olderTakes === 1 ? " was" : "s were"} made before this version was chosen.</p>}

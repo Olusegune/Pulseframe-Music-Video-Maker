@@ -1074,11 +1074,14 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((9, shot["locked_design"]))
     if shot.get("continuity_notes") and not only:   # the shot's own continuity requirements
         blocks.append((8, "Continuity for this shot: " + "; ".join(n.rstrip(".") for n in shot["continuity_notes"]) + "."))
-    cam = [shot.get("framing"), shot.get("lens"), shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
+    rough_move = str(shot.get("camera_words") or "") if "duration" in roles else ""     # the rough animation's camera, said (previs.py)
+    cam = [shot.get("framing"), shot.get("lens"), None if rough_move else shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
     cam = [c for c in cam if c]
     if cam and not only:
         energy = f"; {shot['camera_energy']} energy" if shot.get("camera_energy") else ""
         blocks.append((7, "Camera: " + "; ".join(cam) + energy + "."))
+    if rough_move:                                             # chosen for this render, so it is said even when only your own words are sent
+        blocks.append((9, f"Camera move, follow this exactly: {rough_move}"))
     focus = "; ".join(x for x in (shot.get("focus"), shot.get("focus_motion") if "duration" in roles else None) if x)   # a rack focus needs time: video only
     if focus and not only:
         blocks.append((7, f"Focus: {focus.rstrip('.')}."))
@@ -2437,6 +2440,9 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
     shot, scene = _shot(plan, j["shot_id"])
     shot = _with_movement(d, shot)
+    if j.get("previs"):
+        from . import previs
+        shot = previs.with_words(d, shot, j["previs"])
     hf = j.get("hand_fix") if j.get("kind") == "image" else None
     if hf:   # redraw one part of a keyframe: the instruction is the whole prompt and the crop is the only picture
         shot = {"id": shot["id"], "start": shot["start"], "end": shot["end"], "performers": [], "beats": [], "visual_prompt": str(hf.get("instruction") or "")}
@@ -3426,7 +3432,9 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
         if use:
             try:
                 files = previs.add_to(d, shot_id, use, man, files)
-                rough = {**use, "keyframe_as_reference": bool(kf and _exclusive_model(man))}
+                shot = previs.with_words(d, shot, use)
+                rough = {**use, "keyframe_as_reference": bool(use["route"] != "words" and kf and _exclusive_model(man)),
+                         **({"words": shot["camera_words"]} if shot.get("camera_words") else {})}
             except SystemExit as e:
                 rough_problem = str(e)
     moved = bool(rough and rough["keyframe_as_reference"])

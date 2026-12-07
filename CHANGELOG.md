@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.102.0 (2026-12-07)
+
+- Rough animation: **Describe its camera move** writes the move into the prompt, for models that take no video.
+
 ## 1.101.1 (2026-12-07)
 
 - Side by side: a missing or damaged take no longer stops the other clips from starting again.

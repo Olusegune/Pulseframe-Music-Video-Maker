@@ -108,7 +108,7 @@ const mockShotLooks: Record<string, string> = {};
         const shot = String(a.data?.shot ?? "");
         if (a.action === "rehearse") return { shot, version: 1, video: "previs/video.mp4", seconds: 4, start: 11, end: 19, planned: 11, song: null, notes: ["The last 4.00 s of the shot have no rough picture."], lyrics: [], cues: [], stills: [] };
         if (a.action === "compare") return { shot, version: 1, rough: "previs/video.mp4", seconds: 4, review: "not run", takes: [{ id: "t1", model: "happywan/video", video: "generations/take.mp4", sent: { route: "video", version: 1 } }] };
-        return a.action === "inspect" ? null : { shot, current: 1, route: a.action === "route" ? a.data?.route : "planning", olderTakes: 0, items: [], versions: [{ v: 1, name: "rough.mp4", video: "previs/video.mp4", missing: false, stills: [], added: 1, source: "video", camera: false, seconds: 4, shotSeconds: 8, width: 1280, height: 720, fps: 24, frames: 96, warnings: [], cues: [], assignments: [] }] };
+        return a.action === "inspect" ? null : { shot, current: 1, route: a.action === "route" ? a.data?.route : "planning", olderTakes: 0, items: [], versions: [{ v: 1, cameraWords: "The camera pushes in, then pans left.", name: "rough.mp4", video: "previs/video.mp4", missing: false, stills: [], added: 1, source: "video", camera: false, seconds: 4, shotSeconds: 8, width: 1280, height: 720, fps: 24, frames: 96, warnings: [], cues: [], assignments: [] }] };
       }
       case "overlays": {
         const x = (a.data ?? {}) as Record<string, unknown> & { id?: string };
