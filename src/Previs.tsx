@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type PrevisAssign, type PrevisInspect, type PrevisItem, type PrevisStatus } from "./api";
 import { Fold } from "./Fold";
 import { Sheet } from "./Sheet";
+import { PrevisRehearsal } from "./PrevisRehearsal";
 
 const facts = (x: { width: number; height: number; fps: number; seconds: number; camera: boolean }) =>
   `${x.width} x ${x.height}, ${x.fps} frames a second, ${x.seconds.toFixed(2)} s, ${x.camera ? "with camera data" : "no camera data"}`;
@@ -23,9 +25,10 @@ export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
   const [found, setFound] = useState<{ path: string; info: PrevisInspect } | null>(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+  const [playing, setPlaying] = useState(false);
   useEffect(() => {
     let live = true;
-    setSt(null); setFound(null); setErr("");
+    setSt(null); setFound(null); setErr(""); setPlaying(false);
     api.previs(dir, "status", { shot: shotId }).then((s) => { if (live && s?.shot === shotId) setSt(s); }).catch((e) => { if (live) setErr(errorText(e)); });
     return () => { live = false; };
   }, [dir, shotId]);
@@ -49,6 +52,7 @@ export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
           {cur.missing ? <p className="error-text">The video of this version is missing from the project folder.</p>
             : <video key={cur.video} src={api.mediaUrl(`${dir}/${cur.video}`)} controls muted playsInline aria-label={`Rough animation, version ${cur.v}`} style={{ width: "100%" }} />}
           <p>{facts(cur)}</p>
+          {!cur.missing && <button className="btn" onClick={() => { window.dispatchEvent(new CustomEvent("pf-pause")); setPlaying(true); }}>Rehearse with the song</button>}
           {cur.warnings.map((w) => <p className="dim" key={w}>{w}</p>)}
           {!!st!.olderTakes && <p className="warn-text">{st!.olderTakes} take{st!.olderTakes === 1 ? " was" : "s were"} made before this version was chosen.</p>}
           {!!cur.assignments.length && <Assign rows={cur.assignments} items={st!.items} disabled={!!busy}
@@ -63,7 +67,8 @@ export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
         {busy && <p className="dim" role="status">{busy}</p>}
         {err && !found && <p className="error-text" role="alert">{err}</p>}
       </div>
-      {found && <Sheet label="Attach rough animation" onDismiss={busy ? undefined : () => setFound(null)}>
+      {playing && cur && createPortal(<PrevisRehearsal dir={dir} shotId={shotId} onClose={() => setPlaying(false)} />, document.body)}
+      {found && createPortal(<Sheet label="Attach rough animation" onDismiss={busy ? undefined : () => setFound(null)}>
         <h2>Attach to shot {shotId}</h2>
         <p>{facts(found.info)}{found.info.stills ? `, ${found.info.stills} chosen frame${found.info.stills === 1 ? "" : "s"}` : ""}</p>
         {found.info.warnings.map((w) => <p className="warn-text" key={w}>{w}</p>)}
@@ -74,7 +79,7 @@ export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
           <button className="btn primary" onClick={attach} disabled={!!busy}>Attach</button>
           <button className="btn ghost" onClick={() => setFound(null)} disabled={!!busy}>Cancel</button>
         </div>
-      </Sheet>}
+      </Sheet>, document.body)}
     </Fold>
   );
 }

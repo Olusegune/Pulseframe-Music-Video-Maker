@@ -241,6 +241,24 @@ Select a shot and the inspector has four tabs:
 
 **Apply the shape to a new sheet:** use **Save & generate a candidate…**, then choose **Character sheet** in Overview. The project art style and saved proportions are on by default; turn either off to use your description alone. Keep the current sheet as the identity reference, choose a model that accepts images, confirm the price, and open **Inspect full size** on the result. Check the face and every view, then choose **Use this**. The quick **Try this look** action can use lower quality; a full redraw is the final-sheet route. [Generation and review walkthrough](ASSET_STYLIZATION_HANDOFF.md).
 
+### Reference pack: expressions, poses and more
+
+**Generate** in a character's Overview makes one picture or one character sheet (usually the front, side and back with a head close-up). Expressions, poses, mouth shapes and details are made in the character's **Reference pack** tab.
+
+1. Open **Assets**, choose the character, then **Reference pack**.
+2. **Master picture:** pick the picture the pack is drawn from (a character sheet you like is fine), tick that it shows only this character and what it shows, approve anything that has to be inferred, then **Approve as master**.
+3. **Sheets and panels:** tick **Turnaround**, **Expressions**, **Poses**, **Vocal performance** or **Details**, all together or single panels. The price is shown, and nothing is sent until you press **Make them**.
+A line at the top of **Sheets and panels** counts what is being made and what is ready; pictures keep arriving while you do other things, so there is no need to press Generate again. A sheet with something to review opens by itself.
+
+4. **Approve** or **Discard** each panel as it comes back; **Retry…** remakes one panel.
+5. **Put approved panels on a sheet** sets a sheet's panels side by side, free.
+
+Each panel is a separate paid picture, so the whole pack is 33 pictures. The vocal shapes are for reference and are not timed lip-sync.
+
+![The Reference pack tab: choosing and approving the master picture](img/reference-pack.png)
+
+![After the master is approved: the five sheets, with their panels, the model and the price](img/reference-pack-sheets.png)
+
 Leaving the Proportions tab, choosing another character or closing Asset studio asks before discarding unsaved proportions. **Cancel** keeps the draft. Save must finish before navigation or further editing.
 
 ![Unsaved proportions are protected when switching tabs](img/proportions-unsaved.png)
@@ -308,6 +326,16 @@ You can use footage you made elsewhere (a render from another tool, a phone clip
 **Insert a frame.** To add something that is not one of the planned shots (a card, a held picture, a logo, an extra generated moment), use **Actions > Insert a frame…**. Choose **before** or **after** a shot, a length (0.5 to 15 seconds), and what it shows: **Generate it** (describe it, optionally start from your picture; you choose the model and see the price when you render it, like any shot), **Colour card** (a colour or gradient), **My picture** (with a camera move) or **My clip**. The new shot takes time the song already has: the empty stretch beside that shot first, and only what is still missing is cut from that shot (it keeps at least a second; a locked shot is never shortened). Nothing after it moves, so the film stays in sync. Afterwards it is an ordinary shot: edit its prompt, camera and model, render takes, add title text over it, and review it. To undo it, open **Insert a frame…** again: the frames you added are listed at the bottom with **Remove**. Removing a frame gives back any time it took from a neighbouring shot (if that shot has not been re-timed since); its picture or video files stay in the project until you use **Clean up**. Planned shots cannot be removed this way.
 
 This places clips into shots. It is not a free-form timeline: to change where a clip starts or ends in the film, change that shot's timing or cut the clip before adding it.
+
+### Rough animation: plan a shot with your own video
+
+Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotbridge` package or a plain `.mp4`, `.mov` or `.webm`. You are shown what is in it, and anything that does not match the shot, before you press **Attach**. Each attach is a new version; earlier ones are kept. It is free, and the rough animation is not sent to any model. The Blender add-on that writes `.shotbridge` packages is not available yet, so use a plain video for now.
+
+![A shot's Rough animation section with a version attached](img/rough-animation.png)
+
+**Rehearse with the song** plays it on the song's clock, muted, with the words sung under it, any cues and chosen frames, and says what does not line up. The song is never stretched and nothing in the project changes.
+
+![Rehearsing a rough animation with the song (the picture here is a sample drawing)](img/rough-rehearsal.png)
 
 ### References
 

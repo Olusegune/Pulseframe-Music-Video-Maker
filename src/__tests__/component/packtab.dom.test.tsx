@@ -43,4 +43,13 @@ describe("character reference pack", () => {
     expect(ask).toHaveBeenCalled();
     expect(sent("queue")).toHaveLength(0);
   });
+
+  it("says what is being made and opens a sheet that has something to review", async () => {
+    const panel = base.sheets[0].panels[0];
+    show({ ...base, master: { n: 1, file: "a.png", use_style: false, use_proportions: false, change: "" }, sheets: [{ ...base.sheets[0], panels: [
+      { ...panel, status: "generating" }, { ...panel, id: "pack_turnaround.side__c1", label: "Side", status: "review", job: { id: "j1", output: "o.png", error: null } }] }] });
+    expect(await screen.findByText("1 of 2 finished. This updates by itself; you can keep working.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(screen.getByText("Hide the turnaround panels")).toBeTruthy();
+  });
 });

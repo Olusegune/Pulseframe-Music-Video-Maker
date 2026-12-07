@@ -3,13 +3,14 @@
 Free and local: nothing here queues, prices or sends anything, and the rough animation is not given to any model. Files are copied to previs/<shot>/v<n>/ and
 listed in previs.json; the library and the takes are not changed.
 
-  python -m pulseframe_analysis.previs status|inspect|attach|choose|map <project> --data {...}
+  python -m pulseframe_analysis.previs status|inspect|attach|choose|map|rehearse <project> --data {...}
 """
 from __future__ import annotations
 
 import argparse
 import contextlib
 import json
+import math
 import os
 import re
 import shutil
@@ -273,9 +274,53 @@ def status(d: str, shot_id: str) -> dict:
     return {"shot": shot_id, "current": entry["current"], "versions": versions, "olderTakes": older, "items": _items(d)}
 
 
+def rehearse(d: str, shot_id: str) -> dict:
+    """The version in use laid on the song's clock: where it starts, the words sung under it, its cues and chosen frames, and what does not line up.
+    The song is never stretched or moved; only the rough picture is placed on it. Read-only."""
+    from . import rehearsal
+    shot = _shot(d, shot_id)
+    st = status(d, shot_id)
+    v = next((x for x in st["versions"] if x["v"] == st["current"]), None)
+    if not v or v["missing"]:
+        raise SystemExit("Attach a rough animation to this shot first.")
+    try:
+        start, end = float(shot["start"]), float(shot["end"])
+        seconds, fps, planned = float(v["seconds"]), float(v["frames"]) / float(v["seconds"]), float(v.get("songStart", shot["start"]))
+        if not all(map(math.isfinite, (start, end, seconds, fps, planned))) or end <= start or seconds <= 0 or planned < 0:
+            raise ValueError
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        raise SystemExit("This shot or its rough animation has no usable timing.")
+    video = safe.inside(d, v["video"])
+    manifest = _read(os.path.join(os.path.dirname(video), "manifest.json"), {}) or {}
+    first = (manifest.get("frames") or {}).get("start", 0)
+    at = lambda frame: round(max(0.0, (frame - first) / fps), 3)              # seconds into the rough video
+    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    low, high = min(start, planned), max(end, planned + seconds)
+    lines = []
+    for l in sm.get("lyrics") or []:
+        try:
+            a, b, text = float(l["start"]), float(l.get("end") or l["start"]), " ".join(str(l["text"]).split())[:160]
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        if text and a < high and b > low:
+            lines.append({"start": round(a, 2), "end": round(b, 2), "text": text})
+    notes = []
+    gap = (end - start) - seconds
+    if gap > 0.1:
+        notes.append(f"The last {gap:.2f} s of the shot have no rough picture.")
+    elif gap < -0.1:
+        notes.append(f"The rough video runs {-gap:.2f} s past the end of the shot.")
+    if abs(planned - start) > 0.1:
+        notes.append(f"It was planned to start at {planned:.2f} s in the song; the shot starts at {start:.2f} s.")
+    return {"shot": shot_id, "version": v["v"], "video": v["video"], "seconds": seconds, "start": round(start, 3), "end": round(end, 3), "planned": round(planned, 3),
+            "song": rehearsal._song(d), "lyrics": lines[:200], "notes": notes,
+            "cues": [{"t": at(c["frame"]), "text": c["text"]} for c in v.get("cues") or []],
+            "stills": [{"t": at(s["frame"]), "file": s["file"]} for s in v["stills"]]}
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="pulseframe-previs")
-    p.add_argument("action", choices=["status", "inspect", "attach", "choose", "map"])
+    p.add_argument("action", choices=["status", "inspect", "attach", "choose", "map", "rehearse"])
     p.add_argument("project")
     p.add_argument("--data", default="{}")
     a = p.parse_args(argv)
@@ -283,7 +328,7 @@ def main(argv: list[str]) -> int:
     d, shot = a.project, x.get("shot")
     run = {"status": lambda: status(d, shot), "inspect": lambda: inspect(d, shot, x.get("path")),
            "attach": lambda: attach(d, shot, x.get("path"), x.get("mapping")), "choose": lambda: choose(d, shot, x.get("version")),
-           "map": lambda: remap(d, shot, x.get("version"), x.get("mapping"))}[a.action]
+           "map": lambda: remap(d, shot, x.get("version"), x.get("mapping")), "rehearse": lambda: rehearse(d, shot)}[a.action]
     try:
         print(json.dumps({"event": "result", "data": run()}), flush=True)
     except SystemExit as e:

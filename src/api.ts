@@ -284,6 +284,8 @@ export type PrevisFacts = { source: "package" | "video"; camera: boolean; second
   warnings: string[]; assignments: PrevisAssign[]; cues: { frame: number; text: string }[] };
 export type PrevisInspect = PrevisFacts & { stills: number; items: PrevisItem[] };
 export type PrevisVersion = PrevisFacts & { v: number; added: number; name: string; video: string; missing: boolean; stills: { file: string; frame: number }[] };
+export type PrevisRehearsal = { shot: string; version: number; video: string; seconds: number; start: number; end: number; planned: number; song: string | null; notes: string[];
+  lyrics: { start: number; end: number; text: string }[]; cues: { t: number; text: string }[]; stills: { t: number; file: string }[] };
 export type PrevisStatus = { shot: string; current: number | null; versions: PrevisVersion[]; olderTakes: number; items: PrevisItem[] };
 
 export type Balance = { provider: string; amount: number | null; unit: "usd" | "credits" | null; known: boolean; usd?: number };
@@ -351,7 +353,7 @@ export const api = {
     invoke<T>("overlays", { dir, action, data }),
   refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet" | "improve" | "pack" | "pack_master", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
-  previs: <T = PrevisStatus>(dir: string, action: "status" | "inspect" | "attach" | "choose" | "map", data: Record<string, unknown>) => invoke<T>("previs", { dir, action, data }),
+  previs: <T = PrevisStatus>(dir: string, action: "status" | "inspect" | "attach" | "choose" | "map" | "rehearse", data: Record<string, unknown>) => invoke<T>("previs", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset" | "export" | "edit_shot" | "approve", data: Record<string, unknown> = {}) =>
     invoke<T>("producer_plan", { dir, action, data }),
   lighting: <T = LightingPlan>(dir: string, action: "plan" | "apply" | "undo" | "moods", data: Record<string, unknown> = {}) => invoke<T>("lighting", { dir, action, data }),

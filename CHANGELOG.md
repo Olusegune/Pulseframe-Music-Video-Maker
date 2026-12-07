@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.94.0 (2026-12-07)
+
+- **Rehearse with the song**: play a shot's rough animation on the song's clock, with lyrics, cues and chosen frames, and see what does not line up. Free, and nothing in the project changes.
+- A character Overview now says where expression, pose, vocal and detail sheets are (the Reference pack tab). The master picture preview in that tab is no longer cut off.
+- The Reference pack now shows how many panels are being made, ready, failed and approved, with a progress bar, and opens a sheet that has something to review.
+- The guide covers the Reference pack, rough animations and rehearsal, with screenshots.
+
 ## 1.93.0 (2026-12-07)
 
 - A shot can have a rough animation: a `.shotbridge` package or a plain video (select a shot, **Rough animation**). It is checked and shown before attaching, objects can be linked to library assets, earlier versions are kept, and takes made before the version in use are counted. Free; it is not sent to any model. The Blender add-on is not built yet.

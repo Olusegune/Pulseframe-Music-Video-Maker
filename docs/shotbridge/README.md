@@ -1,6 +1,6 @@
 # .shotbridge format, version 1
 
-Steps 1 and 2 of [the plan](../BLENDER_SHOT_BRIDGE_PLAN.md). Built: the format, a checker (`analysis/pulseframe_analysis/shotbridge.py`), an example, and attaching to a shot (`analysis/pulseframe_analysis/previs.py`; in the app: select a shot, then **Rough animation**). Not built: rehearsal against the song, the Blender add-on, generation routes. No model is sent the rough animation.
+Steps 1 to 3 of [the plan](../BLENDER_SHOT_BRIDGE_PLAN.md). Built: the format, a checker (`analysis/pulseframe_analysis/shotbridge.py`), an example, and attaching to a shot (`analysis/pulseframe_analysis/previs.py`; in the app: select a shot, then **Rough animation**). Not built: the Blender add-on, generation routes. No model is sent the rough animation.
 
 A `.shotbridge` file is a ZIP holding `manifest.json` and exactly the files it lists. See [the example manifest](example.manifest.json) and [the schema](../pulseframe_shotbridge.schema.json).
 
@@ -17,6 +17,10 @@ A `.shotbridge` file is a ZIP holding `manifest.json` and exactly the files it l
 | `cues`, `stills` | Notes and chosen frames (`.png`, `.jpg`) inside the frame range |
 
 Limits: archive 600 MB, unpacked 800 MB, video 500 MB, 64 stills of 40 MB. Refused: other files (a `.blend` too), links, unsafe or repeated names, passwords, a wrong size or checksum, a file that is not what its name says.
+
+## Rehearsing
+
+**Rehearse with the song** plays the version in use on the song's clock, muted, from the shot's start (or from where the package planned it), with the lyric lines, cues and chosen frames, and says what does not line up. The song is never stretched and nothing is written.
 
 ## Attaching
 

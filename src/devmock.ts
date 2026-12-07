@@ -106,7 +106,8 @@ const mockShotLooks: Record<string, string> = {};
       }
       case "previs": {
         const shot = String(a.data?.shot ?? "");
-        return a.action === "inspect" ? null : { shot, current: null, versions: [], olderTakes: 0, items: [] };
+        if (a.action === "rehearse") return { shot, version: 1, video: "previs/video.mp4", seconds: 4, start: 11, end: 19, planned: 11, song: null, notes: ["The last 4.00 s of the shot have no rough picture."], lyrics: [], cues: [], stills: [] };
+        return a.action === "inspect" ? null : { shot, current: 1, olderTakes: 0, items: [], versions: [{ v: 1, name: "rough.mp4", video: "previs/video.mp4", missing: false, stills: [], added: 1, source: "video", camera: false, seconds: 4, shotSeconds: 8, width: 1280, height: 720, fps: 24, frames: 96, warnings: [], cues: [], assignments: [] }] };
       }
       case "overlays": {
         const x = (a.data ?? {}) as Record<string, unknown> & { id?: string };
@@ -339,7 +340,12 @@ const mockShotLooks: Record<string, string> = {};
           const panels = (sheet: string, names: string[]) => names.map((label, n) => ({ id: `pack_${sheet}.${n}__${id}`, key: String(n), label, status: "not_started", file: null, outdated: false, inferred: [], job: null }));
           return { name: "Sege", master: null, stale: false, pictures: ["assets/kf.png"], shared: {}, combined: false,
             shows: [{ id: "face", label: "The face clearly", unseen: "facial features" }, { id: "full_body", label: "The whole body, head to feet", unseen: "legs and footwear" }, { id: "side", label: "The side (profile)", unseen: "the profile" }, { id: "back", label: "The back", unseen: "the back of the hair and clothing" }],
-            sheets: [{ id: "turnaround", title: "Turnaround", contact_sheet: null, panels: panels("turnaround", ["Front", "Side", "Back"]) }] }; }
+            sheets: ([["turnaround", "Turnaround", ["Front", "Three-quarter front", "Side", "Three-quarter rear", "Back"]],
+              ["expressions", "Expressions", ["Neutral", "Joy", "Curiosity", "Surprise", "Sadness", "Anger", "Concern", "Determination"]],
+              ["poses", "Poses", ["Relaxed stance", "Walk", "Welcoming gesture", "Seated listening", "Surprised recoil", "Confident stance"]],
+              ["vocal", "Vocal performance", ["Rest", "M, B, P", "AH", "EE", "OO", "OH", "F, V", "Singing"]],
+              ["detail", "Details", ["Face close-up", "Hair from behind", "Hands", "Outfit and fabric", "Footwear", "Accessories"]]] as [string, string, string[]][])
+              .map(([sheet, title, names]) => ({ id: sheet, title, contact_sheet: null, panels: panels(sheet, names) })) }; }
         return null;
       default: return null;
     }

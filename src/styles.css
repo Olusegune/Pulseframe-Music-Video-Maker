@@ -133,6 +133,13 @@ textarea.text-input { min-height: 150px; resize: vertical; line-height: 1.55; }
 .error-text { color: var(--error); font-size: 13px; margin-top: 10px; }
 .warn-text { color: var(--warning); font-size: 13px; margin-top: 6px; }
 .previs { display: flex; flex-direction: column; gap: 8px; }
+.pv-rehearse { width: min(760px, 94vw); max-height: 92vh; overflow: auto; }
+.pv-stage { position: relative; background: #000; aspect-ratio: 16 / 9; max-height: 52vh; width: 100%; }
+.pv-stage video { width: 100%; height: 100%; object-fit: contain; }
+.pv-gap { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #b8bec9; }
+.pv-lyric { text-align: center; font-size: 17px; margin: 8px 0; }
+.pv-stills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.pv-stills img { height: 54px; display: block; }
 .pv-assign { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
 
 /* ---------- analysis reveal ---------- */

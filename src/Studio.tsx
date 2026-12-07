@@ -407,6 +407,13 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     return () => { a.pause(); audio.current = null; };
   }, [project.song_path]);
 
+  // a window with its own copy of the song asks the Studio's to stop first
+  useEffect(() => {
+    const stop = () => { audio.current?.pause(); setPlaying(false); };
+    window.addEventListener("pf-pause", stop);
+    return () => window.removeEventListener("pf-pause", stop);
+  }, []);
+
   useEffect(() => {
     if (audio.current) audio.current.volume = muted ? 0 : volume;
     try { localStorage.setItem("pf-volume", String(volume)); } catch { /* optional */ }

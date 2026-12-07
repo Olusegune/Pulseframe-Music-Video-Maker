@@ -240,6 +240,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
               {["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
                 <div className="as-create-image"><AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length} extensions={PICTURES}
                   onSave={(prompt) => call("upsert", { id: it.id, kind: it.kind, name: it.name, prompt })} onChanged={() => { setShown(0); changed(); }} /></div>}
+              {it.kind === "character" && !!pictures.length && <p className="dim">This makes one picture or character sheet. For expression, pose, vocal and detail sheets, use the <button className="link" onClick={() => selectTab("Reference pack")}>Reference pack tab</button>.</p>}
               {angles.length > 0 && !!pictures.length && <div className="as-card">
                 <div className="as-card-head"><b>Reference views</b><div style={{ flex: 1 }} />{makeViews}</div>
                 {viewCards}

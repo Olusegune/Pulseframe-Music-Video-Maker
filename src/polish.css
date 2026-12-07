@@ -1263,5 +1263,9 @@ body:has(.overlay) .tour { visibility: hidden; }
 .pack { display: grid; gap: var(--sp-3); }
 .pack fieldset { display: grid; gap: var(--sp-2); border: 0; margin: 0; padding: 0; }
 .pack fieldset > .asset-picture-open { max-width: 360px; }
+.pack .asset-picture-open img { width: 100%; height: auto; max-height: 360px; object-fit: contain; }
 .pack-sheet summary { cursor: pointer; }
+.pack > .as-actions { justify-content: flex-start; }
+.pack-progress { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--signal); border-radius: 8px; }
+.pack-progress progress { width: 100%; }
 .pack .as-results.pack-panels { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }

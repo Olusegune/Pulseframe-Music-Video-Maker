@@ -1,6 +1,6 @@
 # Blender Shot Bridge: plan
 
-Status: **steps 1 and 2 built (format, checker, import and attach; [shotbridge/](shotbridge/README.md)); steps 3 to 5 not built.** Decided for now: Blender 4.4 and 5.2; no `.blend` in packages. Baseline: Pulseframe 1.76.0 (commit 22dea6b). Plan a shot's camera, positions and timing in Blender, bring the rough animation into Pulseframe, and use it as a reference. The song stays the master clock. A reference guides a model; it cannot make the model reproduce it.
+Status: **steps 1 to 3 built (format, checker, import and attach, rehearsal; [shotbridge/](shotbridge/README.md)); steps 4 and 5 not built.** Decided for now: Blender 4.4 and 5.2; no `.blend` in packages. Baseline: Pulseframe 1.76.0 (commit 22dea6b). Plan a shot's camera, positions and timing in Blender, bring the rough animation into Pulseframe, and use it as a reference. The song stays the master clock. A reference guides a model; it cannot make the model reproduce it.
 
 ## What exists (read from the code, not tried end to end)
 

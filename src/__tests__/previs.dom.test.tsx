@@ -21,10 +21,18 @@ vi.mock("../api", () => ({
 }));
 
 import { Previs } from "../Previs";
+import { videoTime } from "../PrevisRehearsal";
 
 afterEach(() => { cleanup(); calls.length = 0; });
 
 describe("rough animation", () => {
+  it("places the picture on the song and has none outside it", () => {
+    expect(videoTime(10, 11, 4)).toBeNull();
+    expect(videoTime(11, 11, 4)).toBe(0);
+    expect(videoTime(14.5, 11, 4)).toBe(3.5);
+    expect(videoTime(15, 11, 4)).toBeNull();
+  });
+
   it("shows what a file holds before attaching, and attaches only on Attach", async () => {
     render(<Previs dir="C:\p" shotId="S01-01" />);
     fireEvent.click(await screen.findByRole("button", { name: "Choose a package or video…", hidden: true }));

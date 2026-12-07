@@ -110,6 +110,20 @@ def test_what_is_not_a_video_is_refused(project, tmp_path, name, content):
         PV.inspect(project, "S01-01", str(tmp_path / name))
 
 
+def test_rehearsing_places_it_on_the_song_and_changes_nothing(project, tmp_path):
+    with pytest.raises(SystemExit, match="Attach"):
+        PV.rehearse(project, "S01-01")
+    with open(os.path.join(project, "songmap.json"), "w", encoding="utf-8") as f:
+        json.dump({"duration": 60, "lyrics": [{"start": 0.5, "end": 1.5, "text": "under it"}, {"start": 30, "end": 31, "text": "elsewhere"}, {"text": "no time"}]}, f)
+    PV.attach(project, "S01-01", package(tmp_path, change=lambda m: (m["song"].update(startSeconds=5), m.update(cues=[{"frame": 3, "text": "turn"}]))))
+    before = snapshot(project)
+    r = PV.rehearse(project, "S01-01")
+    assert snapshot(project) == before
+    assert (r["start"], r["end"], r["planned"]) == (0, 2, 5) and r["lyrics"] == [{"start": 0.5, "end": 1.5, "text": "under it"}]
+    assert r["cues"] == [{"t": 0.083, "text": "turn"}] and r["stills"][0]["t"] == 0
+    assert any("no rough picture" in n for n in r["notes"]) and any("planned to start" in n for n in r["notes"])
+
+
 def test_an_unknown_shot_is_refused_and_outside_paths_are_not_handed_out(project, tmp_path):
     with pytest.raises(SystemExit):
         PV.inspect(project, "../x", package(tmp_path))

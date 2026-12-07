@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, AUTO_SHEET_MODEL, errorText, type CatalogItem, type RefItem } from "./api";
 import { ask } from "./ask";
 import { AssetPicture } from "./AssetPicture";
@@ -14,6 +14,13 @@ type Est = { count: number; title: string; usd: number | null; kie_credits_est?:
 const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["openai", "OpenAI"], ["google", "Google"]] as const;
 const SAYS = { not_started: "Not made", generating: "Being made…", review: "Ready for review", approved: "Approved", failed: "Failed" };
 const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : "a price this model doesn't publish";
+
+/** Pure: where a set of panels stands, in words ("" when none has been asked for). */
+export function progressWords(panels: PackPanel[]): string {
+  const n = (s: PackPanel["status"]) => panels.filter((p) => p.status === s).length;
+  return [[n("generating"), "being made"], [n("review"), "ready for you to review"], [n("failed"), "failed"], [n("approved"), "approved"]]
+    .filter(([count]) => count).map(([count, words]) => `${count} ${words}`).join(" · ");
+}
 
 /** One character's reference pack: approve a master picture, choose sheets and panels, see the price, then approve each panel by itself. */
 export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefItem; onCut: () => void; onShow: (file: string) => void }) {
@@ -34,6 +41,8 @@ export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefIt
   const [est, setEst] = useState<Est | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const progress = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => api.refgen<Pack>(dir, "pack", { id: item.id }).then((p) => { if (p?.sheets) setPack(p); }).catch((e) => setErr(errorText(e))), [dir, item.id]);
   useEffect(() => { load(); }, [load]);
@@ -73,8 +82,13 @@ export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefIt
     if (!ok) return;
     await api.refgen(dir, "queue", { ...request(ids), confirmed: true });
     setPicked([]); await load();
+    progress.current?.scrollIntoView?.({ block: "start" });
   });
   const act = (action: "use" | "discard", job: string) => run(async () => { await api.refgen(dir, action, { job }); await load(); });
+
+  const every = pack.sheets.flatMap((s) => s.panels);
+  const asked = every.filter((p) => p.status !== "not_started");
+  const making = every.filter((p) => p.status === "generating").length;
 
   return (
     <div className="pack">
@@ -110,13 +124,19 @@ export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefIt
 
       {pack.master && !editing && <>
         <h4>2. Sheets and panels</h4>
+        <div ref={progress}>{asked.length > 0 && <div className="pack-progress" role="status">
+          <b>{progressWords(every)}</b>
+          {making > 0 && <><progress max={asked.length} value={asked.length - making} aria-label="Panels finished" />
+            <span className="dim">{asked.length - making} of {asked.length} finished. This updates by itself; you can keep working.</span></>}
+        </div>}</div>
         {pack.sheets.map((s) => {
           const ids = s.panels.map((p) => p.id);
           const all = ids.every((id) => picked.includes(id));
           return <div key={s.id} className="pack-sheet">
             <label className="as-check"><input type="checkbox" checked={all} onChange={() => setPicked(all ? picked.filter((x) => !ids.includes(x)) : [...new Set([...picked, ...ids])])} /> <b>{s.title}</b>
-              <span className="dim">{s.panels.filter((p) => p.status === "approved").length} of {s.panels.length} approved</span></label>
-            <details><summary>{s.title} panels</summary>
+              <span className="dim">{progressWords(s.panels) || `${s.panels.length} panels, none made`}</span></label>
+            <details open={opened[s.id] ?? s.panels.some((p) => p.status === "review" || p.status === "failed")}>
+              <summary onClick={(e) => { e.preventDefault(); setOpened({ ...opened, [s.id]: !(e.currentTarget.parentElement as HTMLDetailsElement).open }); }}>{opened[s.id] ?? s.panels.some((p) => p.status === "review" || p.status === "failed") ? "Hide" : "Show"} the {s.title.toLowerCase()} panels</summary>
               {s.id === "vocal" && <p className="dim">Approximate mouth shapes for reference. This is not timed lip-sync.</p>}
               <ul className="as-results pack-panels">{s.panels.map((p) => <li key={p.id}>
                 <label className="as-check"><input type="checkbox" checked={picked.includes(p.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((x) => x !== p.id))} /> {p.label}</label>
@@ -142,7 +162,7 @@ export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefIt
         </div>
         <div className="as-actions">
           <span className="dim">{!picked.length ? "Choose the panels to make." : est ? `${est.count} pictures, ${price(est)}` : "Working out the price…"}</span>
-          <button className="btn primary" disabled={!picked.length || !est || busy} onClick={() => generate(picked)}>Generate…</button>
+          <button className="btn primary" disabled={!picked.length || !est || busy} onClick={() => generate(picked)}>{busy ? "Working…" : "Generate…"}</button>
         </div>
       </>}
     </div>
