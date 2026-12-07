@@ -184,7 +184,8 @@ mockIPC((cmd, a) => {
         { provider: "fal", model: "fal-ai/ltx-2.5/image-to-video", title: "LTX 2.5 Image to Video", family: "ltx", label: "LTX", new: true, known: false, price_usd: null, cheap: false },
         { provider: "kie", model: "hailuo/2-3-image-to-video-standard", title: "Hailuo 2.3 Standard", family: "hailuo", label: "Hailuo", new: false, known: true, price_usd: 0.15, cheap: true },
         { provider: "kie", model: "wan/3-0-video", title: "Wan 3.0 Video", family: "wan", label: "Wan", new: false, known: true, price_usd: 0.35, cheap: true }] };
-    case "singers": return { cast: ["Amara", "Sege", "Ife"], modes: ["sung", "spoken", "rap", "adlib", "both"], tagged: 2, has_vocals: true, lines: [
+    case "singers": if (x.action === "peaks") return { source: "voice", audio: "stems/htdemucs/song/vocals.wav", bars: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i), Array.from({ length: 40 }, (_, k) => Math.round(30 + 55 * Math.abs(Math.sin((k + i * 3) / 4.2)) * (0.6 + 0.4 * Math.sin(k / 9))))])) };
+      return { cast: ["Amara", "Sege", "Ife"], modes: ["sung", "spoken", "rap", "adlib", "both"], tagged: 2, has_vocals: true, lines: [
       { index: 0, section: "Verse 1", text: "She walks alone through the quiet house", start: 12.1, end: 16.4, singers: ["Amara"], mode: "sung", guess: { mode: "sung", steady: 0.88, sure: true } },
       { index: 1, section: "Verse 1", text: "Every room remembers her name", start: 16.4, end: 20.2, singers: [], mode: "", guess: { mode: "sung", steady: 0.8, sure: true } },
       { index: 2, section: "Chorus 1", text: "Come downstairs", start: 20.2, end: 23.0, singers: ["Amara", "Sege"], mode: "both", guess: { mode: "sung", steady: 0.9, sure: true } },

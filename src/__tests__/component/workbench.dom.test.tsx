@@ -26,9 +26,9 @@ it("gives the ticked lines one performer, keeps duets possible, and saves only o
   const side = screen.getByRole("complementary", { name: "Selected line" });
   await userEvent.click(within(side).getByRole("button", { name: "Zuri" }));
   expect(screen.getByLabelText("Who voices line 1")).toHaveDisplayValue("Neo + Zuri");
-  expect(fake.called("singers").map((c) => c.args?.action)).toEqual(["list"]);
+  expect(fake.called("singers").map((c) => c.args?.action).filter((a) => a !== "peaks")).toEqual(["list"]);          // hearing the lines asks for their shapes and changes nothing
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(fake.called("singers")[1].args).toMatchObject({ action: "set", data: { edits: [{ index: 0, singers: ["Neo", "Zuri"], mode: "" }, { index: 1, singers: ["Neo"], mode: "" }] } });
+  expect(fake.called("singers").find((c) => c.args?.action === "set")!.args).toMatchObject({ action: "set", data: { edits: [{ index: 0, singers: ["Neo", "Zuri"], mode: "" }, { index: 1, singers: ["Neo"], mode: "" }] } });
 });
 
 it("separates shots that need action from timing notes and shows the picked one", async () => {

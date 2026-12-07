@@ -66,6 +66,8 @@ The **Voices** button on the left rail (or *Voices* in the command palette) says
 
 It decides whose mouth moves in a shot, what the Director shows for the line, and that speech is acted and not danced.
 
+**Hear each line before you give it a person.** Every line with a time shows the shape of its sound and a play button (Hear line); the selected line has a larger shape and **Hear this line**. It plays only that line, from the singing voice on its own when PULSEFRAME has taken it out of the song, otherwise from the whole song (the sheet says which). Starting another line stops the first. It reads the song file on this computer and sends nothing anywhere.
+
 ### Insert a shot anywhere: cards, pictures, clips
 
 **+ Add → Shot…** on the timeline (or *Insert a frame* in the Actions menu) adds a new shot. Choose **At a moment** to put it anywhere in the song, even inside a shot (the shot is split there and put back together if you remove the frame), or **Next to a shot**. Choose what it shows: something generated, a colour card, a **Text card** (your words over a colour, gradient or picture, for example a card that reads *People get therapy.*), your picture or your clip. Everything but a generated shot is free. It is an ordinary shot afterwards.

@@ -2171,11 +2171,11 @@ async fn moves(app: AppHandle, dir: Option<String>, action: String, data: Value)
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "moves", &args, &[])).await.map_err(err)?
 }
 
-/// Voices (pulseframe_analysis.singers): who sings, speaks or raps each lyric line. list | set | guess | review. Free and local; `set` changes only the lines' singers and mode (never the words or
+/// Voices (pulseframe_analysis.singers): who sings, speaks or raps each lyric line. list | set | guess | review | peaks (the loudness shape of each line, to draw and play). Free and local; `set` changes only the lines' singers and mode (never the words or
 /// the timing) and `guess` only writes a suggestion beside each line.
 #[tauri::command]
 async fn singers(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 4] = ["list", "set", "guess", "review"];
+    const ACTIONS: [&str; 5] = ["list", "set", "guess", "review", "peaks"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

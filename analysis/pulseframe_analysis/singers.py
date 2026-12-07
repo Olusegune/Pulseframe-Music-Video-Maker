@@ -142,6 +142,47 @@ def cluster_voices(hz: list[float], k: int = 2) -> dict:
     return {"separable": gap >= SEPARABLE_SEMITONES and gap > 1.5 * spread and all(g["lines"] >= 1 for g in groups), "semitones": round(gap, 1), "groups": groups, "of": of}
 
 
+BARS = 40                      # how many bars draw one line
+MAX_LINES = 2000
+
+
+def bars_of(y, sr: int, start, end, top: float) -> list[int]:
+    """One lyric line as BARS loudness values from 0 to 100 (the loudest part of each slice, against `top`, the loud end of the whole track). A line with no usable time is all quiet. Pure."""
+    import numpy as np
+    try:
+        a, b = int(float(start) * sr), int(float(end) * sr)
+    except (TypeError, ValueError):
+        return [0] * BARS
+    seg = np.abs(y[max(0, a):max(0, b)])
+    if seg.size < BARS or top <= 0:
+        return [0] * BARS
+    cut = np.array_split(seg, BARS)
+    return [int(max(0, min(100, round(float(c.max()) / top * 100)))) for c in cut]
+
+
+def peaks(d: str) -> dict:
+    """What each lyric line sounds like, to draw and to play: BARS loudness values per line from the isolated voice when there is one, else from the song. Reads audio, writes nothing.
+    `audio` is the file to play (inside the project folder) and the lines' own start and end are where to play."""
+    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    lyrics = [l for l in (sm.get("lyrics") or [])][:MAX_LINES]
+    if not lyrics:
+        raise SystemExit("The song has no lyrics yet.")
+    wav, source = _vocals(d), "voice"
+    if not wav:
+        from . import safe
+        proj = _read(os.path.join(d, "project.json"), {}) or {}
+        wav, source = safe.inside(d, proj.get("song") or "song.wav"), "song"
+    if not wav or not os.path.isfile(wav):
+        raise SystemExit("There is no song file to listen to yet.")
+    import numpy as np
+    import librosa
+    sr = 8000
+    y, _ = librosa.load(wav, sr=sr, mono=True)
+    top = float(np.percentile(np.abs(y), 99.5)) if y.size else 0.0
+    rel = os.path.relpath(wav, d).replace(os.sep, "/")
+    return {"source": source, "audio": rel, "bars": {str(i): bars_of(y, sr, l.get("start"), l.get("end"), top) for i, l in enumerate(lyrics)}}
+
+
 def guess(d: str) -> dict:
     """Suggest sung or spoken for every lyric line from the isolated vocal. Writes only a `guess` beside each line (never `mode`), so nothing changes until the person accepts it."""
     sm = _read(os.path.join(d, "songmap.json"))
@@ -205,14 +246,14 @@ def spoken_share(d: str, shot: dict) -> float:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-singers")
-    ap.add_argument("action", choices=["list", "set", "guess", "review"])
+    ap.add_argument("action", choices=["list", "set", "guess", "review", "peaks"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     try:
         x = json.loads(a.data)
         res = {"list": lambda: listing(a.project), "set": lambda: set_lines(a.project, x.get("edits") or []), "guess": lambda: guess(a.project),
-               "review": lambda: {"items": review(a.project)}}[a.action]()
+               "review": lambda: {"items": review(a.project)}, "peaks": lambda: peaks(a.project)}[a.action]()
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:

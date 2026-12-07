@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.89.0 (2026-12-06)
+
+- Voices: every lyric line with a time now shows the shape of its sound and a play button, and the selected line has a larger shape and Hear this line, so you can hear a line before giving it a person. It plays that stretch from the singing voice alone when it has been separated from the song, otherwise from the whole song, and says which. Free and local: it only reads the song file.
+
 ## 1.88.0 (2026-12-06)
 
 - Shape traits are redone with the supplied pictures: 44 picture cards in three groups (Whole body, Body parts, Face & features) with a search across all of them, a strength for traits you switch on, and a Target summary listing what is on, counting changes not yet saved, with Reset to saved and Turn all off. Switching, searching and opening change no value; a trait that pulls against one that is on replaces it and says so. The older whole-body row pictures are gone from the app.

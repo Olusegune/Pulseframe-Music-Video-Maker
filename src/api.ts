@@ -123,6 +123,7 @@ export type DanceTradition = { id: string; name: string; region: string; bpm: [n
 export type DanceMove = { id: string; name: string; tradition: string; bpm: [number, number]; energy: number; counts: string; start_pose: string; motion: string; end_pose: string; note: string; tags: string[];
   confidence: "known" | "draft" | "yours"; restricted: boolean; mode: "solo" | "group" | "both"; custom?: boolean };
 export type VoiceLine = { index: number; section: string; text: string; start: number | null; end: number | null; singers: string[]; mode: string; guess?: { mode: string; steady: number; sure: boolean; voice?: number; hz?: number } | null };
+export type LinePeaks = { source: "voice" | "song"; audio: string; bars: Record<string, number[]> };
 export type VoiceGroups = { separable: boolean; semitones: number; groups: { id: number; hz: number; lines: number }[] };
 export type VoiceList = { lines: VoiceLine[]; cast: string[]; modes: string[]; tagged: number; has_vocals: boolean; changed?: number; guessed?: number; voices?: VoiceGroups };
 export type FoundModel = { provider: "kie" | "fal"; model: string; title: string; family: string; label: string; new: boolean; known: boolean; price_usd: number | null; cheap: boolean };
@@ -498,7 +499,7 @@ export const api = {
   /** `spendToken` (from `confirmSpend`) is needed to apply an agent's request to render; the shell checks it against the request's own shots and provider. */
   agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string, spendToken?: string | null) => invoke<T>("agent", { dir, action, id: id ?? null, spendToken: spendToken ?? null }),
   moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan" | "sheet" | "add_ref" | "remove_ref" | "clear_unfit", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),
-  singers: <T = VoiceList>(dir: string, action: "list" | "set" | "guess" | "review", data: Record<string, unknown> = {}) => invoke<T>("singers", { dir, action, data }),
+  singers: <T = VoiceList>(dir: string, action: "list" | "set" | "guess" | "review" | "peaks", data: Record<string, unknown> = {}) => invoke<T>("singers", { dir, action, data }),
   discover: (refresh = false) => invoke<Discovery>("discover", { refresh }),
   guide: <T = unknown>(dir: string, action: "tip" | "finish" | "prepare") => invoke<T>("guide", { dir, action }),
   makeSample: () => invoke<string>("make_sample"),

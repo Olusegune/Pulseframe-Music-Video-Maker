@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
-import { api, errorText, type VoiceGroups, type VoiceLine, type VoiceList } from "./api";
+import { api, errorText, type LinePeaks, type VoiceGroups, type VoiceLine, type VoiceList } from "./api";
+import { LineWave, useLinePlayer } from "./LineWave";
 import * as I from "./icons";
 
 export const MODE_LABEL: Record<string, string> = { sung: "sung", spoken: "spoken", rap: "rapped", adlib: "ad-lib", both: "together" };
@@ -50,8 +51,11 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
   const [bulkWho, setBulkWho] = useState("");
   const [bulkMode, setBulkMode] = useState("");
 
+  const [wave, setWave] = useState<LinePeaks | null>(null);
   const load = useCallback(() => { api.singers(dir, "list").then(setData).catch((e) => setErr(errorText(e))); }, [dir]);
   useEffect(load, [load]);
+  useEffect(() => { api.singers<LinePeaks>(dir, "peaks").then((r) => setWave(r && typeof r.bars === "object" && r.bars ? r : null)).catch(() => setWave(null)); }, [dir]);        // the shapes are a help: without a song file the sheet works as before
+  const player = useLinePlayer(wave ? api.mediaUrl(`${dir}/${wave.audio}`) : null);
 
   const cur = (l: VoiceLine): Choice => edits[l.index] ?? { singers: l.singers, mode: l.mode };
   const change = (l: VoiceLine, patch: Partial<Choice>) => setEdits((e) => ({ ...e, [l.index]: { ...(e[l.index] ?? { singers: l.singers, mode: l.mode }), ...patch } }));
@@ -149,7 +153,7 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
           <table>
             <thead><tr>
               <th><input type="checkbox" aria-label="Tick every line shown" checked={!!rows.length && marked.length === rows.length} onChange={(e) => setTicked(e.target.checked ? rows.map((l) => l.index) : [])} /></th>
-              <th>Time</th><th>Lyric</th><th>Performer</th><th>Delivery</th></tr></thead>
+              <th>Time</th><th>Sound</th><th>Lyric</th><th>Performer</th><th>Delivery</th></tr></thead>
             <tbody>
               {rows.map((l) => {
                 const c = cur(l);
@@ -157,6 +161,9 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
                   <tr key={l.index} className={line?.index === l.index ? "on" : ""} onClick={() => setSelected(l.index)}>
                     <td><input type="checkbox" aria-label={`Tick line ${l.index + 1}`} checked={ticked.includes(l.index)} onChange={(e) => setTicked(e.target.checked ? [...ticked, l.index] : ticked.filter((x) => x !== l.index))} /></td>
                     <td className="num">{clock(l.start)}</td>
+                    <td>{wave?.bars[String(l.index)] && l.start != null && l.end != null ? <div className="vo-sound">
+                      <button type="button" className="icon-btn" aria-label={player.playing === l.index ? `Stop line ${l.index + 1}` : `Hear line ${l.index + 1}`} onClick={(e) => { e.stopPropagation(); setSelected(l.index); player.play(l.index, l.start, l.end); }}>{player.playing === l.index ? <I.Pause size={14} /> : <I.Play size={14} />}</button>
+                      <LineWave bars={wave.bars[String(l.index)]} progress={player.playing === l.index ? player.progress : 0} label={`Loudness of line ${l.index + 1}`} /></div> : null}</td>
                     <td><button className="wb-pick" aria-current={line?.index === l.index} onClick={() => setSelected(l.index)}>{l.text}</button>
                       <small className="dim">{l.section}{guessNote({ guess: l.guess, mode: c.mode }) ? ` · ${guessNote({ guess: l.guess, mode: c.mode })}` : ""}</small></td>
                     <td><select className="text-input" aria-label={`Who voices line ${l.index + 1}`} value={c.singers.length > 1 ? "+" : c.singers[0] ?? ""} onChange={(e) => change(l, { singers: e.target.value ? [e.target.value] : [] })}>
@@ -172,6 +179,10 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
           <h3>Selected line</h3>
           <p className="num dim">{clock(line.start)} · {line.section}</p>
           <p className="vo-quote">{line.text}</p>
+          {wave?.bars[String(line.index)] && line.start != null && line.end != null && <div className="vo-hear">
+            <LineWave bars={wave.bars[String(line.index)]} progress={player.playing === line.index ? player.progress : 0} width={236} height={48} label="Loudness of the selected line" />
+            <button className="btn small" onClick={() => player.play(line.index, line.start, line.end)}>{player.playing === line.index ? <><I.Pause size={14} /> Stop</> : <><I.Play size={14} /> Hear this line</>}</button>
+            <span className="dim">{wave.source === "voice" ? "Only the singing voice, taken out of the song." : "The whole song: the voice has not been separated from it yet."}</span></div>}
           <b>Performers</b>
           <div className="vo-ctl" role="group" aria-label="Performers of the selected line">
             {cast.map((n) => <button key={n} className={`chip ${cur(line).singers.includes(n) ? "on" : ""}`} aria-pressed={cur(line).singers.includes(n)} onClick={() => toggle(line, n)}>{n}</button>)}

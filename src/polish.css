@@ -1210,3 +1210,10 @@ body:has(.overlay) .tour { visibility: hidden; }
 .st-sum-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .st-wrap { container-type: inline-size; }
 @container (max-width: 780px) { .st { grid-template-columns: minmax(0, 1fr); } }
+
+/* Voices: the shape of each line, and hearing it */
+.vo-sound { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.vo-sound .icon-btn { flex: none; }
+.lw rect { fill: #7a8696; }
+.lw rect.lw-done { fill: #DFBB73; }
+.vo-hear { display: grid; gap: 6px; margin: 6px 0 10px; }
