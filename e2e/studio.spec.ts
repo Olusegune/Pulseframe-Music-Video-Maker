@@ -194,6 +194,19 @@ test.describe("the inspector", () => {
     await expect(fold.getByText("Script source", { exact: false })).toBeVisible();
   });
 
+  test("one shot can be quoted on two models before anything is sent", async ({ page }) => {
+    await openStudio(page);
+    await selectShot(page);
+    await page.locator(".insp-tabs").getByRole("tab", { name: "Video" }).click();
+    await page.getByRole("button", { name: "Compare models…" }).click();
+    const sheet = page.getByRole("dialog", { name: /Compare models/ });
+    await sheet.getByRole("button", { name: "Add a model: none chosen" }).click();
+    await sheet.getByRole("button", { name: /^Kling 4 Reference/ }).click();
+    await expect(sheet.locator(".mc-list li")).toHaveCount(2);
+    await expect(sheet.getByRole("button", { name: "Render 2 takes" })).toBeEnabled();
+    await expect(sheet.locator(".cost")).toContainText("2 renders");
+  });
+
   test("the timeline has one Add menu for a shot or a layer", async ({ page }) => {
     await openStudio(page);
     await page.locator(".tl-add").getByRole("button", { name: /^\+ Add/ }).click();

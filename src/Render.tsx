@@ -4,6 +4,7 @@ import { Sheet } from "./Sheet";
 import { LookCheck } from "./LookCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
+import { ModelCompare } from "./ModelCompare";
 import { FramesDuo } from "./Frames";
 import { draftModel, draftNote, draftPinsKey } from "./fastDraft";
 import { RenderProgress } from "./RenderQueue";
@@ -101,6 +102,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const draftKey = draftPinsKey(draft, manifest, model);          // a string, so it only changes when the pins really do: a new manifest object on every reading must not look like a change (that made "Reading model…" flash for ever)
   const effPins = useMemo(() => ({ ...pins, ...(JSON.parse(draftKey) as Record<string, unknown>) }), [pins, draftKey]);
   const [confirm, setConfirm] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [showRaw, setShowRaw] = useState(false);
@@ -236,6 +238,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         )}
         <ModelAdvice dir={dir} shot={shot.id} keys={keys} provider={provider} model={chosen}
                      onUse={(p, m) => { routed.current = true; setAdvised({ provider: p, model: m }); setProvider(p as typeof provider); setModel(m); setPins({}); }} />
+        <button className="btn ghost small" onClick={() => setComparing(true)} disabled={!(keys.fal || keys.kie || keys.google)}><I.Film size={13} /> Compare models…</button>
         <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="video"
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
       </div>
@@ -285,6 +288,9 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                    onClick={() => setConfirm(true)}>{active ? "Rendering…" : renderedOnce ? "Render a new take" : "Render video"}</Cta>}
         </DockBar>
       </DockSlot>
+
+      {comparing && <ModelCompare dir={dir} shot={shot.id} jobs={history} keys={keys} start={{ provider, model: chosen }} approved={approvedTake}
+                                  onQueued={onQueued} onUse={() => onTakeChosen?.()} onClose={() => setComparing(false)} />}
 
       <FramesDuo dir={dir} shot={shot.id} />
 

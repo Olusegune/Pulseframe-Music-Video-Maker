@@ -260,7 +260,7 @@ const mockShotLooks: Record<string, string> = {};
       case "add_reference": case "remove_reference": return { cast: { Sege: "x.png" } };
       case "director_command": return new Promise((r) => setTimeout(() => r({ id: "c1", summary: "The second chorus is redirected with stronger physical urgency, faster camera language and higher performance intensity.", not_done: "", changed: ["S07-01", "S07-02", "S07-03", "S07-04"] }), 900));
       case "undo_command": return { id: "c1", restored: [] };
-      case "render_preview": return { ...preview, inputs: [
+      case "render_preview": return { ...preview, manifest: { ...preview.manifest, title: ({ "bytedance/seedance-2.0/reference-to-video": "Seedance 2.0", "kling/v4/reference-to-video": "Kling 4" } as Record<string, string>)[(args as { model?: string } | undefined)?.model ?? ""] ?? preview.manifest.title }, inputs: [
         { role: "first_frame", label: "Starts from this frame (your approved keyframe)", path: "assets/keyframes/S01-04.png", sent: true },
         { role: "reference", label: "reference for Sege", path: "assets/refs/character_sege.png", sent: false },
         { role: "reference", label: "reference for Amara", path: "assets/refs/character_amara.png", sent: false },
@@ -333,6 +333,8 @@ const mockShotLooks: Record<string, string> = {};
       case "save_project": return { saved: Date.now() / 1000 };
       case "render_estimate": {
         const m = (args as { model?: string } | undefined)?.model ?? "";
+        const one = (args as { shots?: string[] } | undefined)?.shots?.length === 1;
+        if (one && (m === preview.manifest.model || m === "bytedance/seedance-2.0/reference-to-video")) { const usd = m === preview.manifest.model ? 0.62 : 0.91; return { provider: "fal", model: m, shots: 1, usd, usd_known: usd, unknown: 0, basis: "4 s of video" }; }
         if (m === "kling") return { provider: "fal", model: m, shots: 1, usd: 0.56, usd_known: 0.56, unknown: 0, basis: "4 s (the shortest this model makes) × $0.14/s" };
         if (m.includes("seedance")) return { provider: "kie", model: m, shots: 1, usd: null, usd_known: 0, unknown: 1, kie_credits_est: 99, kie_usd_est: 0.49, basis: "≈99 credits per shot (what seedance-2 cost before)" };
       }

@@ -1287,3 +1287,17 @@ body:has(.overlay) .tour { visibility: hidden; }
 .pv-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 10px 0; }
 .pv-pair figure { margin: 0; }
 .pv-pair video { width: 100%; background: #000; }
+
+/* one shot on several models, side by side */
+.mc-sheet { width: min(920px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; }
+.mc-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.mc-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.mc-add { display: grid; gap: 8px; justify-items: start; margin-bottom: 12px; }
+.mc-add > div { width: 100%; }
+.mc-add > .seg { width: auto; }
+.mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 12px 0; }
+.mc-grid figure { margin: 0; min-width: 0; }
+.mc-grid video, .mc-wait { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; object-fit: contain; }
+.mc-wait { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: 12px; text-align: center; overflow: auto; }
+.mc-grid figcaption { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; }
+.mc-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

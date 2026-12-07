@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.101.0 (2026-12-07)
+
+- Compare models: render one shot on two to four models, with each price and the total shown first, then watch the takes side by side.
+
 ## 1.100.1 (2026-12-07)
 
 - Only one rail group can be open, even with choices saved by an earlier version.
