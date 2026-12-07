@@ -4,13 +4,15 @@ import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type KeyStatus, typ
 import { ModelPicker } from "./ModelPicker";
 import { ask } from "./ask";
 import * as I from "./icons";
+import { AssetPicture } from "./AssetPicture";
+import { sentNotes, type Sent } from "./AssetMake";
 
 const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"]] as const;
 const KIND: Record<string, string> = { character: "Character", wardrobe: "Outfit", prop: "Prop", set: "Place" };
 const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: "Check service" };
 const ACTIVE = ["queued", "submitting", "submitted"];
 
-type Est = { count: number; usd: number | null; kie_credits_est?: number; basis: string; title: string; uses?: { model: string; title: string; count: number }[] };
+type Est = Sent & { count: number; usd: number | null; kie_credits_est?: number; basis: string; title: string; uses?: { model: string; title: string; count: number }[] };
 
 /**
  * Make the pictures a package only described: characters who appear only in a group picture, and outfits, props and places with no
@@ -48,7 +50,7 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
     setEst(null);
     if (!ids.length || !model) return;
     let alive = true;
-    api.refgen<Est>(dir, "estimate", { ids, provider, model, ...again }).then((e) => alive && setEst(e)).catch(() => {});
+    api.refgen<Est>(dir, "estimate", { ids, provider, model, ...again }).then((e) => { if (alive) { setEst(e); setErr(""); } }).catch((e) => { if (alive) setErr(errorText(e)); });
     return () => { alive = false; };
   }, [dir, provider, model, ids.join(",")]);   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -64,18 +66,20 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
   };
   const act = async (action: "use" | "discard", job: string) => {
     setErr("");
-    try { setSt(await api.refgen(dir, action, { job })); if (action === "use") { onChanged(); window.dispatchEvent(new Event("pf-library-changed")); } }
+    try { await api.refgen(dir, action, { job }); await load(); if (action === "use") { onChanged(); window.dispatchEvent(new Event("pf-library-changed")); } }
     catch (e) { setErr(errorText(e)); }
   };
 
-  const ready = (st?.jobs ?? []).filter((j) => j.state === "ready" && !j.used);
+  const scoped = (st?.jobs ?? []).filter((j) => !again.restyle && !again.views || (again.restyle ?? again.views ?? []).includes(j.asset_id));
+  const ready = scoped.filter((j) => j.state === "ready" && !j.used);
   return (
     <Sheet onDismiss={onClose} label={again.views ? "Make views" : again.restyle ? "Redraw pictures in this look" : "Make missing pictures"} className="library-sheet">
         <div className="vs-head"><h2>{again.views ? "Make views" : again.restyle ? (draft ? "Try this look" : "Redraw in this look") : "Make missing pictures"}</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         {again.views ? <p className="sub">Each view is made as its own picture, shown the main picture so the design stays the same. Untick any you don't want.
           You see the price before anything is sent, and a view is only added when you press <b>Use this</b>.</p> : again.restyle ? <p className="sub">Each picture below is drawn again in your look. The current picture is shown to the model only for who or what it is, never for how it is drawn.
-          {draft ? " This is a cheap draft so you can see the look on your own character before spending more." : ""} Nothing replaces a reference until you press <b>Use this</b>.</p> :
+          {" Saved body and face proportions override the reference anatomy."}
+          {draft ? " This is a lower-quality test where the model supports it; use a full redraw for your final sheet." : ""} Nothing replaces a reference until you press <b>Use this</b>.</p> :
         <p className="sub">These characters, outfits, props and places have no picture of their own, so a model has nothing to look at for them. Each picture is made
           from the prompt the package wrote for it (or built from its notes), on the image model you choose, after you have seen the price. Nothing replaces a reference
           until you press <b>Use this</b>.</p>}
@@ -89,6 +93,7 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
                   {label}{keys && !keys[p as keyof KeyStatus] && <span className="dim"> · no key</span>}</button>))}
             </div>
             <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
+            {sentNotes(est, "").map((n) => <p className="mp-warn" key={n}>{n}</p>)}
             {est?.uses && est.uses.length > 1 && <p className="dim">Props and places have no picture to edit, so they use the text-to-image version:
               {" "}{est.uses.map((u) => `${u.count} on ${u.title}`).join(", ")}.</p>}
             <div className="lib-group">
@@ -112,12 +117,12 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
             </div>
             {keys && !keys[provider as keyof KeyStatus] && <p className="dim">Add your {PROVIDERS.find((p) => p[0] === provider)?.[1]} key in Settings to use it.</p>}
           </>}
-          {(st.jobs.length > 0) && <div className="lib-group">
+          {(scoped.length > 0) && <div className="lib-group">
             <h4>Pictures made{ready.length > 1 && <button className="link" style={{ marginLeft: 10 }} onClick={async () => { for (const j of ready) await act("use", j.id); }}>Use all {ready.length} ready</button>}</h4>
             <div className="rg-grid">
-              {st.jobs.map((j) => (
+              {scoped.map((j) => (
                 <div key={j.id} className={`rg-card ${j.used ? "used" : ""}`}>
-                  {j.state === "ready" && j.output ? <img src={api.mediaUrl(`${dir}/${j.output}`)} alt={`${j.asset_name}`} loading="lazy" />
+                  {j.state === "ready" && j.output ? <AssetPicture dir={dir} file={j.output} name={j.asset_name} />
                     : <div className="rg-wait">{ACTIVE.includes(j.state) ? <span className="spin" /> : <I.Alert size={16} />}</div>}
                   <div className="rg-meta"><b>{j.asset_name}</b>
                     <span className="dim">{j.used ? "In use" : STATE[j.state] ?? j.state}{j.cost ? ` · ${j.cost}${j.cost_unit === "credits" ? " credits" : ""}` : ""}</span>

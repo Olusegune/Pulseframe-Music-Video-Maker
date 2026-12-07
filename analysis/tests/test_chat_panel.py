@@ -5,7 +5,7 @@ import zipfile
 
 import pytest
 
-from pulseframe_analysis import directorchat as DC, llm, packer
+from pulseframe_analysis import directorchat as DC, llm, packer, render
 
 from .test_export_window import _project
 
@@ -54,12 +54,29 @@ def test_the_model_is_not_shown_a_proposals_code():
     assert "1733bd3666" not in told and "Apply and Not now" in told
 
 
-def test_empty_arguments_and_a_missing_reason_do_not_cause_a_refusal(tmp_path):
+def test_empty_arguments_and_a_missing_reason_do_not_cause_a_refusal(tmp_path, monkeypatch):
+    # Argument normalization is independent of the live Kie model catalogue.
+    monkeypatch.setattr(render, "estimate", lambda *a, **kw: {"usd": None})
+    queued = []
+    monkeypatch.setattr(render, "enqueue", lambda *a, **kw: queued.append(a))
     d = _project(tmp_path)
     assert DC._run_call(d, {"tool": "list_shots", "args": '{"scene": null}'}, "propose")["status"] == "done"
     shot = DC._run_call(d, {"tool": "list_shots", "args": "{}"}, "propose")["result"]["shots"][0]["shot"]
     asked = DC._run_call(d, {"tool": "render_shots", "args": {"shots": [shot], "provider": "kie"}}, "apply")
-    assert asked["status"] == "proposed" and asked["args"]["reason"]          # still only a request, never a render
+    assert asked["status"] == "proposed" and asked["args"]["reason"], asked
+    assert queued == []          # still only a request, never a render
+
+
+def test_an_unavailable_model_is_refused_without_queuing(tmp_path, monkeypatch):
+    d = _project(tmp_path)
+    def unavailable(*a, **kw):
+        raise SystemExit("Kie model not found: unavailable/model")
+    monkeypatch.setattr(render, "estimate", unavailable)
+    queued = []
+    monkeypatch.setattr(render, "enqueue", lambda *a, **kw: queued.append(a))
+    asked = DC._run_call(d, {"tool": "render_shots", "args": {"shots": ["S01-01"], "provider": "kie"}}, "apply")
+    assert asked["status"] == "refused" and "model not found" in asked["detail"]
+    assert queued == []
 
 
 def test_the_conversation_is_not_packed_with_the_project(tmp_path):

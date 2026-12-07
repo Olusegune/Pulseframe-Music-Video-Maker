@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Library, type RefItem, type RefKind, type Revision } from "./api";
 import { AffectedShots } from "./AffectedShots";
@@ -49,6 +49,11 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const [only, setOnly] = useState<RefKind | null>(null);
   const [shut, setShut] = useState<RefKind[]>([]);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
+  const shapeGuard = useRef<(() => Promise<boolean>) | null>(null);
+  const registerShapeGuard = useCallback((guard: (() => Promise<boolean>) | null) => { shapeGuard.current = guard; }, []);
+  const leave = async (action: () => void) => { if (await (shapeGuard.current?.() ?? true)) action(); };
+  const selectTab = (next: (typeof TABS)[number]) => { if (next !== tab) void leave(() => setTab(next)); };
+  const close = () => { void leave(onClose); };
   const [shown, setShown] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [cutting, setCutting] = useState(false);
@@ -121,7 +126,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
     : <span className={`as-none ${cls}`} {...(alt ? { role: "img", "aria-label": `${alt}: no picture` } : { "aria-hidden": true })}><I.ImageIcon size={16} /></span>;
   const state = (r: Revision) => (r.id === it?.current ? "In use" : r.state === "rejected" ? "Rejected" : "Earlier");
   const when = (r: Revision) => [HOW[r.source?.how ?? ""], r.at && new Date(r.at * 1000).toLocaleDateString(), `${r.files.length} ${r.files.length === 1 ? "picture" : "pictures"}`].filter(Boolean).join(" · ");
-  const pick = (i: RefItem) => { setId(i.id); setShown(0); setZoom(false); setAllScenes(false); };
+  const pick = (i: RefItem) => { if (i.id !== it?.id) void leave(() => { setId(i.id); setShown(0); setZoom(false); setAllScenes(false); }); };
 
   const matches = items.filter((i) => i.name.toLowerCase().includes(find.trim().toLowerCase()));
   const kinds = KINDS.filter((k) => ALWAYS.includes(k) || items.some((i) => i.kind === k));
@@ -135,7 +140,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const description = it ? describeAsset(it) : "";
   const starting = it ? [description || it.name, it.locked_rules?.length ? `Keep exactly: ${it.locked_rules.join("; ")}.` : ""].filter(Boolean).join(" ") : "";
   const usesOf = (ids: string[]) => [...new Set(ids.flatMap((x) => usedIn[x] ?? []))].sort();
-  const removeOne = (i: RefItem) => ops.remove(i, lib?.pinned?.[i.id] ?? [], usedIn[i.id] ?? []);
+  const removeOne = (i: RefItem) => leave(() => { void ops.remove(i, lib?.pinned?.[i.id] ?? [], usedIn[i.id] ?? []); });
   const mark = (x: string) => setMarked((m) => (m?.includes(x) ? m.filter((y) => y !== x) : [...(m ?? []), x]));
 
   const versions = (rows: Revision[]) => <ul className="as-history">{rows.map((r) => <li key={r.id}>{thumb(r.files[0]?.path, `${it!.name}, version ${r.id.slice(2)}`, "as-mini")}
@@ -145,7 +150,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const makeViews = <button className="btn" onClick={() => setPanel("views")} title="You see the price before anything is sent">{toMake.length ? "Make views…" : "Make views again…"}</button>;
   const pictureButtons = <div className="as-actions">
     {it && ["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
-      <button className="btn" onClick={() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }}
+      <button className="btn" onClick={() => { void leave(() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }); }}
         title="Write what it should look like and make a picture. You see the price first."><I.Sparkle size={15} /> Create an image…</button>}
     <button className="btn" onClick={addPicture}><I.ImageIcon size={15} /> Add my picture…</button>
     {!!pictures.length && <button className="btn ghost" onClick={() => it && ops.replacePicture(it)}><I.Refresh size={15} /> Replace the main picture…</button>}
@@ -153,13 +158,13 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   </div>;
 
   return (
-    <Sheet onDismiss={onClose} label="Asset studio" className="asset-studio">
+    <Sheet onDismiss={close} label="Asset studio" className="asset-studio">
       <div className="as-top"><I.Layers size={22} /><h2>Asset studio</h2><div style={{ flex: 1 }} />
-        <button className="btn ghost" onClick={() => setPanel("make")} title="Make pictures for assets that have none. You see the price before anything is sent." disabled={missing === 0}>{missing === 0 ? "No pictures missing" : missing ? `Make missing pictures (${missing})…` : "Make missing pictures…"}</button>
-        <button className="btn ghost" onClick={() => setPanel("import")} title="Bring in your own pictures or a ProducerOne package. Free, nothing is rendered.">Import…</button>
-        <button className="btn" onClick={() => setPanel("library")} title="Names, notes, scenes and removing"><I.Folder size={15} /> Open the library…</button>
-        <button className="btn primary" onClick={() => setCreating(true)}>Create asset</button>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
+        <button className="btn ghost" onClick={() => { void leave(() => setPanel("make")); }} title="Make pictures for assets that have none. You see the price before anything is sent." disabled={missing === 0}>{missing === 0 ? "No pictures missing" : missing ? `Make missing pictures (${missing})…` : "Make missing pictures…"}</button>
+        <button className="btn ghost" onClick={() => { void leave(() => setPanel("import")); }} title="Bring in your own pictures or a ProducerOne package. Free, nothing is rendered.">Import…</button>
+        <button className="btn" onClick={() => { void leave(() => setPanel("library")); }} title="Names, notes, scenes and removing"><I.Folder size={15} /> Open the library…</button>
+        <button className="btn primary" onClick={() => { void leave(() => setCreating(true)); }}>Create asset</button>
+        <button className="icon-btn" onClick={close} aria-label="Close"><I.Close size={18} /></button></div>
       {(err || ops.err) && <div className="error-text" role="alert">{err || ops.err}</div>}
       {ops.removed && <RemovedNote name={ops.removed.name} onUndo={ops.undo} onDismiss={ops.dismiss} />}
       {!lib ? <div className="dim">Loading…</div> : !it ? <p className="dim as-empty">No assets yet. Press Create asset, and start with a character: they matter most.</p> :
@@ -180,7 +185,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
             </div>
             {marked && <div className="as-listbar"><span className="dim">{marked.length} selected</span><div style={{ flex: 1 }} />
               <button className="btn small danger" disabled={!marked.length}
-                onClick={async () => { if (await ops.removeMany(items.filter((i) => marked.includes(i.id)), usesOf(marked))) setMarked(null); }}><I.Trash size={14} /> Delete selected…</button></div>}
+                onClick={() => { void leave(() => { void ops.removeMany(items.filter((i) => marked.includes(i.id)), usesOf(marked)).then((ok) => { if (ok) setMarked(null); }); }); }}><I.Trash size={14} /> Delete selected…</button></div>}
             {kinds.filter((k) => (only === null || only === k)).map((k) => {
               const rows = matches.filter((i) => i.kind === k);
               if (!rows.length) return null;
@@ -227,7 +232,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
               {pictureButtons}
             </div>
             <div className="as-tabs" role="tablist" aria-label="About this asset">
-              {TABS.filter((t) => (t !== "Views" || angles.length > 0) && (t !== "Proportions" || shaped)).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
+              {TABS.filter((t) => (t !== "Views" || angles.length > 0) && (t !== "Proportions" || shaped)).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => selectTab(t)}>{t}</button>)}
             </div>
 
             {(tab === "Overview" || (tab === "Views" && !angles.length) || (tab === "Proportions" && !shaped)) && <div role="tabpanel" aria-label="Overview">
@@ -239,7 +244,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
                 {viewCards}
               </div>}
               {history.length > 0 && <div className="as-card"><div className="as-card-head"><b>Version</b><div style={{ flex: 1 }} />
-                {history.length > 1 && <button className="btn small ghost" onClick={() => setTab("Versions")}>All {history.length} versions <I.ArrowRight size={13} /></button>}</div>
+                {history.length > 1 && <button className="btn small ghost" onClick={() => selectTab("Versions")}>All {history.length} versions <I.ArrowRight size={13} /></button>}</div>
                 {versions(history.filter((r) => r.id === it.current).slice(0, 1))}</div>}
             </div>}
 
@@ -253,7 +258,8 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
             </div>}
 
             {tab === "Proportions" && shaped && <div role="tabpanel" aria-label="Proportions" className="as-card">
-              <ProportionsTab key={it.id} item={it} onSave={(profile, words) => call("set_proportions", { id: it.id, profile, words })} /></div>}
+              <ProportionsTab key={it.id} item={it} registerLeaveGuard={registerShapeGuard} onSave={(profile, words) => call("set_proportions", { id: it.id, profile, words })}
+                onGenerate={() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }} /></div>}
 
             {tab === "Versions" && <div role="tabpanel" aria-label="Versions" className="as-card">
               {history.length ? versions(history) : <p className="dim">No versions yet.</p>}</div>}

@@ -98,6 +98,8 @@ export const AUTO_IMAGE_MODEL: Record<string, string> = {
   kie: "google/nano-banana-edit",
   google: "gemini-3.1-flash-image",
 };
+/** A character sheet needs a larger picture and a model that will really change the body, not copy the old sheet. */
+export const AUTO_SHEET_MODEL: Record<string, string> = { ...AUTO_IMAGE_MODEL, kie: "nano-banana-pro", fal: "fal-ai/nano-banana-pro/edit" };
 
 export type Style = { id: string; name: string; group: string; description: string; prompt: string; avoid: string; fit?: string };
 export type LookStrength = "subtle" | "standard" | "strict";

@@ -36,7 +36,7 @@ import uuid
 from .projectlock import writes
 
 MAX_BATCH = 40
-MAX_PROMPT = 1500
+MAX_PROMPT = 6000                                  # composed instructions: description + look + saved proportions
 MAX_NOTE = 300
 MAX_OWN = 1300                                     # your own prompt; leaves room for the plain-background and no-text endings
 SHAPES = ("1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16")   # the shapes you may ask for
@@ -128,6 +128,31 @@ def _proportion_words(item: dict) -> str:
     return shape_words({"library": {"items": [item]}}, item.get("name", ""))
 
 
+def _without_copy_orders(text: str) -> str:
+    """Drop sentences such as "Match the character sheet exactly: same character designs...": they order the model to copy the old body, against the new proportions."""
+    keep = [s for s in re.split(r"(?<=[.!?])\s+", text) if not (re.match(r"\s*match\b", s, re.I) and re.search(r"\b(sheet|reference|design|proportion)", s, re.I))]
+    return " ".join(keep)
+
+
+def _design_context(project: dict, item: dict, asked: dict) -> str:
+    """Saved design choices apply to asset generation too, unless explicitly opted out."""
+    from .render import resolve_look
+    parts = []
+    words = _proportion_words(item) if asked.get("use_proportions", True) else ""
+    if words:                                   # first: an editing model copies the reference's body unless the new one is the headline
+        parts.append(f"Redraw the character with a new body shape. Target body and face proportions: {words} These target proportions override the reference picture's anatomy; "
+                     "the change must be obvious at a glance; keep the character recognizable.")
+    if asked.get("use_style", True) and project.get("look"):
+        look = resolve_look(project)
+        if words:
+            look["prompt"] = _without_copy_orders(look.get("prompt") or "")
+        if look.get("prompt"):
+            parts.append(f"Target art style (overrides the rendering style of reference pictures): {look['prompt']}")
+        if look.get("avoid"):
+            parts.append(f"Never: {look['avoid']}.")
+    return " ".join(parts)
+
+
 def _project(d: str) -> dict:
     return _read(os.path.join(d, "project.json"), {}) or {}
 
@@ -210,8 +235,8 @@ def view_candidates(d: str, views: list[str] | tuple, notes: dict | None = None)
         facts = "; ".join(it.get("locked_rules") or []) or (it.get("notes") or "")
         base = f"One single view of {subject}, {ANGLE_SAYS[angle]}. Exactly one picture of it, not a sheet and not several views." + (f" Design, keep exactly: {facts}." if facts else "") + (f" {_proportion_words(it)}" if _proportion_words(it) else "")
         out.append({"id": vid, "name": f"{it['name']}, {label}", "kind": kind, "aspect_kind": "view", "reason": "made again" if angle in (it.get("views") or {}) else "no view yet",
-                    "prompt": _clip(base + _note(notes, vid) + PLAIN[kind] + NO_TEXT), "prompt_from": "built from the item's notes",
-                    "refs": [{"path": main, "label": f"{it['name']}: keep exactly this identity, design, materials and art style; change only the angle"}],
+                    "prompt": _clip(base + _note(notes, vid) + " " + _design_context(project, it, {}) + PLAIN[kind] + NO_TEXT), "prompt_from": "built from the item's notes",
+                    "refs": [{"path": main, "label": f"{it['name']}: preserve recognizable identity and outfit; target style and proportions in the instructions take precedence; use the requested angle"}],
                     "owner": "", "owner_ready": True})
     return out
 
@@ -221,7 +246,7 @@ def prompt_candidates(d: str, prompts: dict) -> list[dict]:
     `prompts` is {item id: {"text", "use_picture", "refs", "shape"}}: the current main picture is shown unless use_picture is false, `refs` are
     up to MAX_REFS pictures already in the project, `shape` is one of SHAPES. The id DRAFT (with "kind" and "name") prices an asset not made yet."""
     from .library import load
-    _, lib = load(d)
+    project, lib = load(d)
     items = {i["id"]: i for i in lib.get("items") or []}
     out = []
     for item_id, asked in prompts.items():
@@ -237,7 +262,7 @@ def prompt_candidates(d: str, prompts: dict) -> list[dict]:
             raise SystemExit(f"Keep the description under {MAX_OWN} characters. Nothing was sent.")
         made = set((it.get("views") or {}).values())
         main = next((f for f in _images(d, it) if f not in made), None)
-        refs = [{"path": main, "label": f"the current picture of {it['name']}: keep the same identity, design and art style unless the description says otherwise"}] \
+        refs = [{"path": main, "label": f"the current picture of {it['name']}: preserve recognizable face, skin tone, hair and outfit only, and do not copy its body shape or layout; target style and proportions in the instructions take precedence over this picture"}] \
             if main and asked.get("use_picture", True) else []
         refs += _added_refs(d, asked.get("refs"))
         shape = asked.get("shape") or None
@@ -245,8 +270,14 @@ def prompt_candidates(d: str, prompts: dict) -> list[dict]:
             raise SystemExit("Choose one of the listed shapes. Nothing was sent.")
         kind = it["kind"]
         end = "" if text.endswith((".", "!", "?")) else "."
-        out.append({"id": item_id, "name": it["name"], "kind": kind, "reason": "your description", "prompt": text + end + PLAIN[kind] + NO_TEXT,
-                    "prompt_from": "your own words", "refs": refs, "owner": "", "owner_ready": True, "own": True, "shape": shape})
+        context = _design_context(project, it, asked)
+        layout = asked.get("layout", "picture")
+        if layout not in ("picture", "sheet") or layout == "sheet" and kind != "character":
+            raise SystemExit("Choose a supported output layout. Nothing was sent.")
+        if layout == "sheet":
+            context += " Character reference sheet: large full-body front, side and back views plus a close face view, same recognizable character and target proportions in every view. Uncropped head and feet; clear spacing; no tiny figures or scene background."
+        out.append({"id": item_id, "name": it["name"], "kind": kind, "reason": "your description", "prompt": text + end + (" " + context if context else "") + PLAIN[kind] + NO_TEXT,
+                    "prompt_from": "your own words", "refs": refs, "owner": "", "owner_ready": True, "own": True, "shape": shape, "sheet": layout == "sheet"})
     return out
 
 
@@ -312,7 +343,7 @@ def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None, 
             continue                              # the outfit is already drawn on its owner's sheet (the same spec describes both)
         written = spec_prompt(d, it)
         base = written or _built_prompt(project, it)
-        prompt = _clip(base + _note(notes, it["id"]) + PLAIN[kind] + NO_TEXT)
+        prompt = _clip(base + _note(notes, it["id"]) + " " + _design_context(project, it, {}) + PLAIN[kind] + NO_TEXT)
         refs = []
         if again:
             refs = [{"path": f, "label": f"the current version of {it['name']}: keep this exact design, face and style, and change only what the note says"} for f in imgs[:1]]
@@ -351,7 +382,8 @@ def _restyle_candidate(d: str, project: dict, it: dict, picture: str, notes: dic
     kind = it["kind"]
     prompt = _clip(_built_prompt(project, it) + _note(notes, it["id"]) + (f" Draw it entirely as: {look['prompt']}" if look.get("prompt") else "")
                    + (f" Never: {look['avoid']}." if look.get("avoid") else "") + PLAIN[kind] + NO_TEXT)
-    ref = {"path": picture, "label": f"the current picture of {it['name']}: use it ONLY for who or what this is (face shape, hair, build, skin tone, outfit, proportions of the design); "
+    prompt += " " + _design_context(project, it, {})
+    ref = {"path": picture, "label": f"the current picture of {it['name']}: use it ONLY for who or what this is (recognizable face, hair, skin tone and outfit); target proportions override its anatomy; "
                                      f"do NOT copy how it is drawn, rendered, lit or textured; redraw it completely in the {name} look"}
     return {"id": it["id"], "name": it["name"], "kind": kind, "reason": "redrawn in this look", "prompt": prompt, "prompt_from": "the chosen look and the item's notes",
             "refs": [ref], "owner": "", "owner_ready": True, "restyle": True}
@@ -404,6 +436,8 @@ def estimate(d: str, ids: list[str], provider: str, model: str, redo: list[str] 
     used: dict[str, int] = {}
     for c in chosen:                                     # a picture with nothing to look at uses the text-to-image version of the model
         m = effective_model(provider, asked["model"], bool(c["refs"]))
+        if c["refs"] and "ref_images" not in R.manifest(provider, m)["roles"]:
+            raise SystemExit("This model cannot use reference pictures. Choose an image-editing or image-to-image model to preserve the character. Nothing was sent.")
         used[m] = used.get(m, 0) + 1
     usd, known, credits, basis = 0.0, True, 0.0, ""
     for m, n in used.items():
@@ -430,7 +464,7 @@ def estimate(d: str, ids: list[str], provider: str, model: str, redo: list[str] 
     out = {"count": len(chosen), "provider": provider, "model": asked["model"], "title": asked["title"],
            "usd": round(usd, 2) if known else None, "basis": basis,
            "uses": [{"model": m, "title": R.manifest(provider, m)["title"], "count": n} for m, n in used.items()]}
-    if len(chosen) == 1 and chosen[0].get("own"):                  # say what will really be sent
+    if len(chosen) == 1:                                         # say what will really be sent, including restyles and views
         from .library import fit_to_model
         man = R.manifest(provider, next(iter(used)))
         c = chosen[0]
@@ -505,6 +539,8 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
                "output": None, "error": None, "cost": None}
         if c.get("own"):
             job["asset_own"] = True
+            if c.get("sheet"):
+                job["asset_sheet"] = True
             if size_shape:
                 job["asset_size_shape"] = size_shape
         store.jobs.append(job)
@@ -531,8 +567,16 @@ def build_payload(d: str, p, j: dict, man: dict) -> dict:
         path = os.path.join(d, r["path"])
         if os.path.exists(path) and _inside(d, path):
             refs.append({"label": r["label"], "path": path, "media": "image"})
+        else:
+            raise SystemExit("The reference picture is missing from this project. Add it again. Nothing was sent.")
     from .library import fit_to_model
     refs, _ = fit_to_model(refs, R.ref_limits(man, False))
+    if j.get("asset_refs") and not refs:
+        raise SystemExit("The reference picture is missing or this model cannot use it. Add the picture again or choose an image-editing model. Nothing was sent.")
+    if refs and "ref_images" not in roles:
+        raise SystemExit("This model cannot use reference pictures. Choose an image-editing model. Nothing was sent.")
+    if refs:
+        payload[roles.get("prompt", "prompt")] += " Reference guidance: " + " ".join(f"Image {n}: {r['label']}." for n, r in enumerate(refs, 1))
     up = R._uploaded(d, p, refs) if refs else []
     if up and "ref_images" in roles:
         f = next(x for x in man["inputs"] if x["name"] == roles["ref_images"])
@@ -540,6 +584,9 @@ def build_payload(d: str, p, j: dict, man: dict) -> dict:
         payload[f["name"]] = urls if f["type"] == "array" else urls[0]
     if j.get("asset_aspect") and "aspect_ratio" in roles:
         payload[roles["aspect_ratio"]] = j["asset_aspect"]
+    # a sheet holds several views: at the smallest size each one is a thumbnail
+    if j.get("asset_sheet") and not j.get("asset_draft") and any(f["name"] == "resolution" and "2K" in (f.get("enum") or []) for f in man["inputs"]):
+        payload["resolution"] = "2K"
     if j.get("asset_size_shape"):
         payload["size"] = R.flex_size(j["asset_size_shape"], project.get("quality", "standard"))
     if j.get("asset_draft") and any(f["name"] == "quality" and "low" in (f.get("enum") or []) for f in man["inputs"]):

@@ -7,7 +7,7 @@ from PIL import Image
 
 from pulseframe_analysis import library, refgen, render as R
 
-from tests.test_refgen import proj  # noqa: F401
+from tests.test_refgen import _fake_manifest, proj  # noqa: F401
 
 
 def cara(d):
@@ -43,7 +43,9 @@ def test_nothing_is_queued_without_the_confirmation(proj):  # noqa: F811
     assert not [j for j in R.Store(proj).jobs if j.get("kind") == "asset"]
 
 
-def test_chosen_views_join_the_item_and_make_a_sheet_that_is_never_sent(proj):  # noqa: F811
+def test_chosen_views_join_the_item_and_make_a_sheet_that_is_never_sent(proj, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(R, "manifest", _fake_manifest)                     # the model list and price are stand-ins: nothing is read from the internet
+    monkeypatch.setattr(R, "estimate_payload", lambda *a: {"usd": 0.02, "basis": "test"})
     main = cara(proj)["files"][0]
     views = ids(proj, "back", "face")
     assert refgen.queue(proj, views, "kie", "google/nano-banana-edit", confirmed=True, views=views)["queued"] == 2

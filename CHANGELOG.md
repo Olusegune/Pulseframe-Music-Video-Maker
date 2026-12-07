@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.91.1 (2026-12-07)
+
+- Character sheets now start on Nano Banana Pro and are asked for at 2K (it costs more per picture; the price is shown first and the model can be changed).
+- Saved proportions lead the request, and "match the character sheet" sentences in the look notes are left out while they apply.
+- Results in the Asset studio are shown larger.
+
+## 1.91.0 (2026-12-07)
+
+- Includes the two sections below (recovery and draft safety; asset stylization and candidate review).
+- Layer export reads its filter graph with `-/filter_complex`, so it also works with FFmpeg 8 and newer.
+- A frames answer without the shot now shows a message instead of failing; late answers for another shot are dropped.
+- Dependencies: serde_json 1.0.157, filelock 4.3.0, av 18.1.1 and five other Rust packages that were flagged or withdrawn.
+- The engine tests are offline: outside connections are refused and saved keys cannot be read.
+
+## Unreleased — asset stylization and candidate review
+
+- Asset generation now carries the project's art style and the character's saved body/face proportions into requests made from descriptions, imported specs, restyles and reference views. The description form has explicit opt-outs and a character-sheet/single-picture layout choice.
+- Reference guidance reaches the image model's prompt, with target style/proportions taking precedence over the old sheet's rendering/anatomy. Missing references and models that cannot accept them are refused rather than silently generating without identity input.
+- Proportions offers Save & generate a candidate, leading to the priced generation form without buying anything. Saving alone still redraws nothing.
+- Generated results open the original file in a full-size viewer with pixel dimensions, fit/actual-pixel modes and keyboard dismissal. Redraw/view results and Use all are limited to the selected assets; model-estimate failures show a useful reason.
+
+## Unreleased — recovery and draft-safety audit fixes
+
+- Backup restore validates and stages the snapshot, removes later root state files (so an old production plan does not leave a newer directed plan active), and rolls back if replacement fails. Media stays untouched and the pre-restore backup remains available.
+- Re-saving a `.pulse` inside its project no longer includes the previous destination or partial archive.
+- Project locks serialize threads as well as processes while preserving same-thread nested calls.
+- Leaving unsaved proportions or voice assignments asks before discarding. Editing and dismissal are blocked while their saves are in flight.
+- The chat missing-reason regression uses a deterministic price fixture rather than the live Kie catalogue; a separate test preserves refusal for unavailable models. No paid-action guard was relaxed.
+
 ## 1.90.0 (2026-12-06)
 
 - The Proportions sliders are redone as one tidy list: a Starting point card (starting point, stylization, rounded to angular), then Body and Face, each row the same four parts in the same four places (picture, name, slider, value) so nothing is out of line whether or not it has a picture. Numbers are in plain words (7.5 heads tall, 1 eye width, 50%, Neutral, Angular 40), a small mark on each track shows the Natural value, a control that has moved shows a button to put it back, and the less used controls fold away inside Body and Face. In a narrow panel each slider takes its own line below its name.

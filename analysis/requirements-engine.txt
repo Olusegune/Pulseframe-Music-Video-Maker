@@ -6,7 +6,7 @@ annotated-types==0.8.0
 anyio==4.15.1
 asyncstdlib==3.14.0
 audioread==3.1.0
-av==18.1.0
+av==18.1.1
 backports.tarfile==1.2.0
 certifi==2026.10.19
 cffi==2.1.1
@@ -20,7 +20,7 @@ demucs==4.1.0
 einops==0.8.2
 fal_client==1.0.3
 faster-whisper==1.2.1
-filelock==4.2.1
+filelock==4.3.0
 flatbuffers==25.12.19
 fsspec==2026.9.0
 h11==0.16.0
