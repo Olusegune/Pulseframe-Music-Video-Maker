@@ -233,7 +233,7 @@ it("saves new proportions before opening generation, then sends both design swit
 it("inspects the original result in a separate viewer without approving it", async () => {
   fake.on("refgen", () => ({ candidates: [], jobs: [{ id: "j1", asset_id: "c1", state: "ready", output: "generations/full.png" }] }));
   studio();
-  await userEvent.click(await screen.findByRole("button", { name: "Inspect Result for Ada at full size" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Inspect full size: Result for Ada" }));
   const viewer = screen.getByRole("dialog", { name: "Inspect Result for Ada" });
   expect(within(viewer).getByRole("img", { name: "Full-size Result for Ada" })).toHaveAttribute("src", expect.stringContaining("generations/full.png"));
   await userEvent.click(within(viewer).getByRole("button", { name: "Actual pixels" }));

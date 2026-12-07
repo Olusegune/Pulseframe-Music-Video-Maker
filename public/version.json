@@ -1,7 +1,7 @@
 {
-  "version": "1.91.1",
+  "version": "1.92.0",
   "date": "7 Dec 2026",
   "notes": [
-    "A character's new pictures now follow the project's art style and saved proportions, and results open at full size. Backup restore and unsaved edits are safer, and layer export works with newer FFmpeg."
+    "Character reference pack: approve one picture of a character, then make turnaround, expression, pose, vocal and detail panels from it, and approve each one."
   ]
 }

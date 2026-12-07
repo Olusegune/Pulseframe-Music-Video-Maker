@@ -10,7 +10,7 @@ export function AssetPicture({ dir, file, name }: { dir: string; file: string; n
   const [size, setSize] = useState("");
   const src = api.mediaUrl(`${dir}/${file}`);
   return <>
-    <button type="button" className="asset-picture-open" aria-label={`Inspect ${name} at full size`} onClick={() => setOpen(true)}>
+    <button type="button" className="asset-picture-open" aria-label={`Inspect full size: ${name}`} onClick={() => setOpen(true)}>
       <img src={src} alt={name} loading="lazy" />
       <span>Inspect full size</span>
     </button>

@@ -331,6 +331,12 @@ const mockShotLooks: Record<string, string> = {};
       return { provider: "fal", model: preview.manifest.model, shots: 68, usd: 108.12, usd_known: 108.12, unknown: 0, basis: "≈113k tokens × $0.014/1,000 tokens" };
       case "export_project": return new Promise((r) => setTimeout(() => r({ loudness: { lufs: -14.6, range_lu: 6.2, true_peak_db: -1.3 }, path: "C:\Users\you\Documents\PULSEFRAME\Exit Plan.pulseframe\exports\Exit Plan - Cinema (draft).mp4", preset: "Cinema 2.39:1", width: 1920, height: 804, fps: 24, duration: 191.44, shots: 70, rendered: 2, draft: true }), 800));
       case "plugin:event|listen": return 1;
+      case "refgen": if (a.action === "pack") { const id = (a.data as { id: string }).id;
+          const panels = (sheet: string, names: string[]) => names.map((label, n) => ({ id: `pack_${sheet}.${n}__${id}`, key: String(n), label, status: "not_started", file: null, outdated: false, inferred: [], job: null }));
+          return { name: "Sege", master: null, stale: false, pictures: ["assets/kf.png"], shared: {}, combined: false,
+            shows: [{ id: "face", label: "The face clearly", unseen: "facial features" }, { id: "full_body", label: "The whole body, head to feet", unseen: "legs and footwear" }, { id: "side", label: "The side (profile)", unseen: "the profile" }, { id: "back", label: "The back", unseen: "the back of the hair and clothing" }],
+            sheets: [{ id: "turnaround", title: "Turnaround", contact_sheet: null, panels: panels("turnaround", ["Front", "Side", "Back"]) }] }; }
+        return null;
       default: return null;
     }
   });

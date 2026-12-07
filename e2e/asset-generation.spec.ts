@@ -7,7 +7,7 @@ for (const width of [1440, 720]) {
     await expect(page.getByRole("checkbox", { name: "Apply the project's art-style preset" })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: "Apply saved body & face proportions" })).toBeChecked();
     await expect(page.getByRole("combobox", { name: "Output layout" })).toHaveValue("sheet");
-    await page.getByRole("button", { name: "Inspect Result for Sege at full size" }).click();
+    await page.getByRole("button", { name: "Inspect full size: Result for Sege" }).click();
     const viewer = page.getByRole("dialog", { name: "Inspect Result for Sege" });
     await expect(viewer).toBeVisible();
     const bounds = await viewer.boundingBox();
@@ -24,7 +24,7 @@ for (const width of [1440, 720]) {
     await expect(viewer.locator(".asset-picture-canvas")).toHaveClass(/actual/);
     await page.keyboard.press("Escape");
     await expect(viewer).not.toBeVisible();
-    await expect(page.getByRole("button", { name: "Inspect Result for Sege at full size" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Inspect full size: Result for Sege" })).toBeFocused();
     await page.locator(".as-create-image").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `docs/img/asset-generation-settings-${width}.png` });
   });

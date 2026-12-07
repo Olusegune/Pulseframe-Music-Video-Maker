@@ -70,7 +70,7 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
     catch (e) { setErr(errorText(e)); }
   };
 
-  const scoped = (st?.jobs ?? []).filter((j) => !again.restyle && !again.views || (again.restyle ?? again.views ?? []).includes(j.asset_id));
+  const scoped = (st?.jobs ?? []).filter((j) => !j.asset_id?.startsWith("pack_")).filter((j) => !again.restyle && !again.views || (again.restyle ?? again.views ?? []).includes(j.asset_id));
   const ready = scoped.filter((j) => j.state === "ready" && !j.used);
   return (
     <Sheet onDismiss={onClose} label={again.views ? "Make views" : again.restyle ? "Redraw pictures in this look" : "Make missing pictures"} className="library-sheet">

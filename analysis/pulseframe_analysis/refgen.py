@@ -49,7 +49,7 @@ VIEW = "view_"                                      # a single view of an item: 
 ANGLES = {"character": ("front", "three_quarter", "side", "back", "face"), "wardrobe": ("front", "back"), "prop": ("front", "three_quarter", "side")}
 ANGLE_SAYS = {"front": "seen straight from the front", "three_quarter": "seen from a three-quarter angle", "side": "seen exactly from the side (profile)",
               "back": "seen from directly behind", "face": "as a close view of the face and shoulders, looking at the camera"}
-ASPECT = {"character": ("3:2", "4:3", "1:1"), "wardrobe": ("3:2", "4:3", "1:1"), "prop": ("1:1", "4:3", "3:2"), "set": ("16:9", "3:2", "4:3"), "choreo": ("3:2", "16:9", "4:3"), "view": ("2:3", "3:4", "1:1")}
+ASPECT = {"character": ("3:2", "4:3", "1:1"), "wardrobe": ("3:2", "4:3", "1:1"), "prop": ("1:1", "4:3", "3:2"), "set": ("16:9", "3:2", "4:3"), "choreo": ("3:2", "16:9", "4:3"), "view": ("2:3", "3:4", "1:1"), "portrait": ("1:1", "3:4", "4:3")}
 NO_TEXT = " No text, labels, captions, logos or watermarks anywhere in the picture."
 PLAIN = {"character": " Plain light neutral background.", "wardrobe": " Plain light neutral background.", "prop": " Plain white background.",
          "set": " No people.", "choreo": " Plain light neutral background."}
@@ -314,7 +314,8 @@ def candidates(d: str, redo: list[str] | tuple = (), notes: dict | None = None, 
     if prompts:
         return prompt_candidates(d, prompts)
     if views:
-        return view_candidates(d, views, notes)
+        from . import charpack
+        return view_candidates(d, views, notes) + charpack.candidates(d, views)
     from .library import load
     from .render import Store
     project, lib = load(d)
@@ -537,6 +538,8 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
                "asset_prompt": c["prompt"], "asset_refs": c["refs"], "asset_aspect": aspect, "asset_draft": bool(draft), "overrides": {}, "fix_notes": [], "look": look_now,
                "state": "queued", "provider_job_id": None, "attempts": 0, "created": int(time.time()), "updated": int(time.time()),
                "output": None, "error": None, "cost": None}
+        if c.get("design"):                                                # a reference pack panel: which master it was drawn from
+            job["asset_design"], job["asset_keep_look"] = c["design"], c["keep_look"]
         if c.get("own"):
             job["asset_own"] = True
             if c.get("sheet"):
@@ -557,7 +560,7 @@ def build_payload(d: str, p, j: dict, man: dict) -> dict:
     roles = man["roles"]
     from . import cleanimage as CLEAN
     project = _project(d)
-    look = R.resolve_look(project) if project.get("look") else {}
+    look = R.resolve_look(project) if project.get("look") and not j.get("asset_keep_look") else {}   # keeping the picture's own style: the project's look stays out
     clean = CLEAN.positive(project, look)
     payload: dict = {roles.get("prompt", "prompt"): f"{j['asset_prompt']} {clean}" if clean else j["asset_prompt"]}
     if "negative_prompt" in roles and CLEAN.negative_terms(project, look):
@@ -605,7 +608,7 @@ def verify_picture(path: str) -> None:
 def status(d: str, restyle: list[str] | tuple = (), views: list[str] | tuple = ()) -> dict:
     from . import render as R
     jobs = [j for j in R.Store(d).jobs if j.get("kind") == "asset" and j["state"] != "dismissed"]
-    return {"candidates": view_candidates(d, views) if views else [c for c in candidates(d, restyle=restyle) if c.get("restyle")] if restyle else candidates(d), "jobs": [{k: j.get(k) for k in ("id", "asset_id", "asset_name", "asset_kind", "state", "output", "error", "model",
+    return {"candidates": candidates(d, views=views) if views else [c for c in candidates(d, restyle=restyle) if c.get("restyle")] if restyle else candidates(d), "jobs": [{k: j.get(k) for k in ("id", "asset_id", "asset_name", "asset_kind", "state", "output", "error", "model",
                                                                         "provider", "cost", "cost_unit", "created", "used", "estimate_usd")}
                                                  for j in sorted(jobs, key=lambda x: x["created"], reverse=True)]}
 
@@ -625,6 +628,12 @@ def use(d: str, job_id: str) -> dict:
         raise SystemExit("That picture's file is missing.")
     if str(j["asset_id"]).startswith(CHOREO):
         return _use_sheet(d, store, j)
+    from . import charpack
+    if charpack.split(j["asset_id"])[0]:
+        charpack.adopt(d, j)
+        _retire_others(store, j["asset_id"], j["id"])
+        store.update(j, used=True, replaced=False)
+        return status(d)
     angle, owner_id = _view_parts(j["asset_id"])
     p, lib = library.load(d)
     it = next((i for i in lib["items"] if i["id"] == (owner_id or j["asset_id"])), None)
@@ -840,7 +849,7 @@ def improve(d: str, kind: str, name: str, text: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-refgen")
-    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve"])
+    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -864,7 +873,15 @@ def main(argv: list[str]) -> int:
         elif a.action == "improve":
             res = improve(a.project, str(x.get("kind") or ""), str(x.get("name") or ""), str(x.get("text") or ""))
         elif a.action == "sheet":
-            res = sheet(a.project, str(x["id"]))
+            from . import charpack
+            res = charpack.contact_sheet(a.project, str(x["id"]), str(x["pack"])) if x.get("pack") else sheet(a.project, str(x["id"]))
+        elif a.action == "pack":
+            from . import charpack
+            res = charpack.state(a.project, str(x["id"]))
+        elif a.action == "pack_master":
+            from . import charpack
+            res = charpack.set_master(a.project, str(x["id"]), str(x["file"]), x.get("shows") or [], bool(x.get("only_them")), str(x.get("inferred") or ""),
+                                      bool(x.get("use_style")), bool(x.get("use_proportions")), str(x.get("change") or ""))
         else:
             res = status(a.project, x.get("restyle") or [], x.get("views") or [])
         emit(event="result", data=res)

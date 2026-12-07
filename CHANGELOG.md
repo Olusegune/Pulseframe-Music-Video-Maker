@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.92.0 (2026-12-07)
+
+- **Character reference pack** (Asset studio, any character, Reference pack tab): turnaround (5), expressions (8), poses (6), vocal performance (8) and details (6), together or one at a time.
+- You approve a master picture first. You say whether it shows only that character (if not, cut them out) and what it shows; unseen parts are listed and the proposed design needs your approval.
+- The character keeps their look and art style unless you ask for a change. The price is shown first; each panel is generated, approved or retried by itself; approved panels can be put on a sheet on your computer.
+- Approved panels are kept with the character. They are not yet sent to shots, and the character's own pictures are not changed.
+
 ## 1.91.1 (2026-12-07)
 
 - Character sheets now start on Nano Banana Pro and are asked for at 2K (it costs more per picture; the price is shown first and the model can be changed).

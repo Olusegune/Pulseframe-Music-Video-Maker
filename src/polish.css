@@ -1260,3 +1260,8 @@ body:has(.overlay) .tour { visibility: hidden; }
 /* Original-file review overrides thumbnail rules inherited from result cards. */
 .as-results .asset-picture-canvas img, .rg-card .asset-picture-canvas img { width: auto; height: auto; aspect-ratio: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
 .as-results .asset-picture-canvas.actual img, .rg-card .asset-picture-canvas.actual img { max-width: none; max-height: none; }
+.pack { display: grid; gap: var(--sp-3); }
+.pack fieldset { display: grid; gap: var(--sp-2); border: 0; margin: 0; padding: 0; }
+.pack fieldset > .asset-picture-open { max-width: 360px; }
+.pack-sheet summary { cursor: pointer; }
+.pack .as-results.pack-panels { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }

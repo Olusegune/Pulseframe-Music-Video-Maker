@@ -8,6 +8,7 @@ import { RemovedNote, useAssetOps } from "./AssetEdit";
 import { isPicture, KIND_LABEL, LibrarySheet, ROLE_LABEL } from "./Board";
 import { AssetImport } from "./AssetImport";
 import { CropBoard } from "./CropBoard";
+import { PackTab } from "./PackTab";
 import { Fold } from "./Fold";
 import { ProportionsTab } from "./ProportionsTab";
 import { RefGenSheet } from "./RefGen";
@@ -20,7 +21,7 @@ const ANGLES: Partial<Record<RefKind, string[]>> = { character: ["front", "three
 const ANGLE: Record<string, string> = { front: "Front", three_quarter: "Three-quarter", side: "Side", back: "Back", face: "Face" };
 const GROUP: Partial<Record<RefKind, string>> = { character: "Characters", wardrobe: "Wardrobe", set: "Sets", prop: "Props", lighting: "Lighting", style: "Style" };
 const ALWAYS: RefKind[] = ["character", "wardrobe", "set", "prop"];
-const TABS = ["Overview", "Views", "Proportions", "Versions", "Details"] as const;
+const TABS = ["Overview", "Views", "Proportions", "Reference pack", "Versions", "Details"] as const;
 const HOW: Record<string, string> = { generated: "Made here", chosen: "Chosen by you", found: "Added", imported: "Imported" };
 
 /** The library writes its rules into the notes as sentences; what is left is the description. */
@@ -232,10 +233,10 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
               {pictureButtons}
             </div>
             <div className="as-tabs" role="tablist" aria-label="About this asset">
-              {TABS.filter((t) => (t !== "Views" || angles.length > 0) && (t !== "Proportions" || shaped)).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => selectTab(t)}>{t}</button>)}
+              {TABS.filter((t) => (t !== "Views" || angles.length > 0) && (t !== "Proportions" || shaped) && (t !== "Reference pack" || it.kind === "character")).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => selectTab(t)}>{t}</button>)}
             </div>
 
-            {(tab === "Overview" || (tab === "Views" && !angles.length) || (tab === "Proportions" && !shaped)) && <div role="tabpanel" aria-label="Overview">
+            {(tab === "Overview" || (tab === "Views" && !angles.length) || (tab === "Proportions" && !shaped) || (tab === "Reference pack" && it.kind !== "character")) && <div role="tabpanel" aria-label="Overview">
               {["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
                 <div className="as-create-image"><AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length} extensions={PICTURES}
                   onSave={(prompt) => call("upsert", { id: it.id, kind: it.kind, name: it.name, prompt })} onChanged={() => { setShown(0); changed(); }} /></div>}
@@ -260,6 +261,9 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
             {tab === "Proportions" && shaped && <div role="tabpanel" aria-label="Proportions" className="as-card">
               <ProportionsTab key={it.id} item={it} registerLeaveGuard={registerShapeGuard} onSave={(profile, words) => call("set_proportions", { id: it.id, profile, words })}
                 onGenerate={() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }} /></div>}
+
+            {tab === "Reference pack" && it.kind === "character" && <div role="tabpanel" aria-label="Reference pack" className="as-card">
+              <PackTab key={`${it.id}-${it.files.join("|")}`} dir={dir} item={it} onCut={() => setCutting(true)} onShow={(f) => setShown(Math.max(0, pictures.indexOf(f)))} /></div>}
 
             {tab === "Versions" && <div role="tabpanel" aria-label="Versions" className="as-card">
               {history.length ? versions(history) : <p className="dim">No versions yet.</p>}</div>}

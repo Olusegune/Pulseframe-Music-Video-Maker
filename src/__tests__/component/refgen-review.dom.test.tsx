@@ -16,7 +16,7 @@ const state = { candidates: [{ id: "c1", name: "Ada", kind: "character", reason:
 it("keeps redraw results and approvals scoped to the selected character, including after use", async () => {
   fake.on("refgen", (a) => a?.action === "estimate" ? { count: 1, usd: 0.05, title: "Image editor" } : state);
   render(<RefGenSheet dir="/project" restyle={["c1"]} onClose={() => {}} onChanged={() => {}} />);
-  await screen.findByRole("button", { name: "Inspect Ada at full size" });
+  await screen.findByRole("button", { name: "Inspect full size: Ada" });
   expect(screen.queryByRole("button", { name: /Inspect Other character/ })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Use this" }));
   await waitFor(() => expect(fake.called("refgen").filter((c) => c.args?.action === "status")).toHaveLength(2));
