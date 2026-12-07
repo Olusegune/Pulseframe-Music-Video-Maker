@@ -96,7 +96,7 @@ ROLE_NAMES = {
     "negative_prompt": ["negative_prompt"],
     "ref_images": ["image_urls", "reference_image_urls", "reference_images", "reference_image", "ref_image_urls",
                    "input_image_urls", "input_urls", "image_input"],
-    "ref_videos": ["video_urls", "reference_video_urls", "reference_videos"],
+    "ref_videos": ["video_urls", "reference_video_urls", "reference_videos", "reference_video"],
     "ref_audio": ["audio_urls", "reference_audio_urls"],
     "first_frame": ["image_url", "first_frame_url", "start_image_url", "first_image_url", "first_frame_image", "input_image"],
     "last_frame": ["end_image_url", "last_frame_url", "tail_image_url", "last_frame_image"],
@@ -185,13 +185,15 @@ def _finish(provider: str, model: str, title: str, category: str, fields: list[d
         if hit:
             roles[role] = hit
     types = {f["name"]: f.get("type") for f in fields}
+    if model.endswith("/video-to-video/reference") and "ref_videos" not in roles and "src_video" in roles:
+        roles["ref_videos"] = roles["src_video"]   # these take one clip, as the guide for a new shot rather than footage to edit
     for r in ("src_video", "src_audio", "ref_audio", "first_frame", "last_frame"):
         if r in roles and types.get(roles[r]) not in ("string", "array"):
             roles.pop(r)
     if "first_frame" in roles and roles["first_frame"] == roles.get("ref_images"):
         roles.pop("first_frame")
     text = " ".join(f["description"] for f in fields)
-    syntax = "@Image{n}" if "@Image" in text else "[Image {n}]" if "[Image" in text else None
+    syntax = "@image_{n}" if "@image_1" in text else "@Image{n}" if "@Image" in text else "[Image {n}]" if "[Image" in text else None
     man = {"schema_version": 1, "provider": provider, "model": model, "title": title, "category": category,
            "inputs": fields, "roles": roles, "ref_syntax": syntax, "fetched": int(time.time()),
            "caps": capabilities(fields, roles)}
@@ -522,7 +524,7 @@ def motion_catalog(provider: str, refresh: bool = False) -> list[dict]:
     os.makedirs(CACHE_DIR, exist_ok=True)
     path = os.path.join(CACHE_DIR, "catalog__kie__motion.json")
     raw = None
-    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
+    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < CATALOG_TTL:
         try:
             with open(path, encoding="utf-8") as f:
                 raw = json.load(f)
@@ -541,17 +543,58 @@ def motion_catalog(provider: str, refresh: bool = False) -> list[dict]:
     return sorted(items, key=lambda m: (m["rec"] is None, m["rec"] if m["rec"] is not None else 0, m.get("title", "")))
 
 
+CATALOG_TTL = 6 * 3600
+OPENAI_IMAGE_ID = re.compile(r"gpt-image-\d+(?:\.\d+)?(?:-[a-z]+)?")                       # not dated snapshots
+GOOGLE_ID = {"video": re.compile(r"veo-[\d.]+[a-z-]*"), "image": re.compile(r"gemini-[\d.]+-[a-z-]*image(?:-preview)?")}
+
+
+def _direct_ids(provider: str, kind: str) -> list[str]:
+    """Models the service itself lists for your key, so one added after this version of PULSEFRAME still appears. Nothing is generated. [] without a key or on any trouble."""
+    key = os.environ.get("PULSEFRAME_OPENAI_KEY" if provider == "openai" else "GEMINI_API_KEY")
+    if not key:
+        return []
+    try:
+        if provider == "openai":
+            rows = http_get("https://api.openai.com/v1/models", headers={"Authorization": f"Bearer {key}"}).json()["data"]
+            return sorted((r["id"] for r in rows if OPENAI_IMAGE_ID.fullmatch(r["id"])), reverse=True)
+        rows = http_get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1000}, headers={"x-goog-api-key": key}).json()["models"]
+        ids = (r["name"].removeprefix("models/") for r in rows)
+        return sorted((i for i in ids if GOOGLE_ID.get(kind) and GOOGLE_ID[kind].fullmatch(i)), reverse=True)
+    except (Exception, SystemExit):
+        return []
+
+
+def _mark_video(models: list[dict], provider: str) -> list[dict]:
+    """Say which video models can be sent a video, from the schemas already on this computer. A model whose schema has not been read yet is left unmarked."""
+    from . import previs
+    known = set(previs.VIDEO_SIBLINGS.get(provider, {}).values())
+    for m in models:
+        saved = _read(os.path.join(CACHE_DIR, f"{provider}__{re.sub(r'[^A-Za-z0-9._-]+', '_', m['model'])}.json"), None)
+        try:
+            takes = m["model"] in known or bool(saved) and "ref_videos" in _finish(provider, m["model"], "", "", saved["inputs"])["roles"]
+        except (KeyError, TypeError, ValueError, AttributeError):
+            takes = False
+        if takes:
+            m["video"] = True
+    return models
+
+
 def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[dict]:
+    out = _listed(provider, kind, refresh)
+    return _mark_video(out, provider) if kind == "video" else out
+
+
+def _listed(provider: str, kind: str, refresh: bool) -> list[dict]:
     if kind == "motion":
         return motion_catalog(provider, refresh)
-    """Models a user can pick in Director Mode (kind: video | image | lipsync | upscale). Cached for a day (`refresh` asks the provider again, to see models added today).
+    """Models a user can pick in Director Mode (kind: video | image | lipsync | upscale). Saved for six hours, then asked for again (`refresh` asks now). When the provider cannot be reached, the saved list is used.
     Each entry also says whether the model can see your pictures, is good at text, is recommended or new (modelinfo.py)."""
     from . import modelinfo
     if provider == "comfyui":
         return _catalog(provider, kind)
     os.makedirs(CACHE_DIR, exist_ok=True)
     path = os.path.join(CACHE_DIR, f"catalog__{provider}__{kind}.json")
-    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400:
+    if not refresh and os.path.exists(path) and time.time() - os.path.getmtime(path) < CATALOG_TTL:
         with open(path, encoding="utf-8") as f:
             cached = json.load(f)
         if (provider, kind) == ("kie", "video"):
@@ -559,7 +602,14 @@ def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[d
         if (provider, kind) == ("kie", "image"):
             cached = [m for m in cached if not modelinfo.is_image_tool(m["model"])]
         return modelinfo.decorate(_with_midjourney(provider, kind, cached), provider, kind, CACHE_DIR)
-    out = _catalog(provider, kind)
+    try:
+        out = _catalog(provider, kind)
+    except (Exception, SystemExit):
+        saved = None if refresh else _read(path, None)
+        if not saved:
+            raise
+        out = saved
+        return modelinfo.decorate(_with_midjourney(provider, kind, out), provider, kind, CACHE_DIR)
     if out:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(out, f)
@@ -568,24 +618,30 @@ def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[d
 
 def _catalog(provider: str, kind: str = "video") -> list[dict]:
     if provider == "openai":
-        return [{"provider": "openai", "model": m, "category": "image", "title": openai_manifest(m)["title"]}
-                for m in OPENAI_IMAGE_MODELS] if kind == "image" else []
+        ids = list(dict.fromkeys(OPENAI_IMAGE_MODELS + _direct_ids(provider, kind))) if kind == "image" else []
+        return [{"provider": "openai", "model": m, "category": "image", "title": openai_manifest(m)["title"]} for m in ids]
     if provider == "comfyui":
         from . import comfy
         return [{"provider": "comfyui", "model": w["model"], "category": f"workflow-{w['kind']}", "title": w["title"]}
                 for w in comfy.workflows() if w["kind"] == kind or kind == "lipsync"]
     if provider == "google":
-        return [{"provider": "google", "model": m, "category": k, "title": google_manifest(m)["title"]}
-                for m, k in GOOGLE_MODELS if k == kind]
+        ids = list(dict.fromkeys([m for m, k in GOOGLE_MODELS if k == kind] + _direct_ids(provider, kind)))
+        return [{"provider": "google", "model": m, "category": kind, "title": google_manifest(m)["title"]} for m in ids]
     if provider == "fal":
-        out, seen = [], set()
+        out, seen, headers = [], set(), _fal_headers()
         for cat in FAL_CATEGORIES.get(kind, FAL_CATEGORIES["video"]):
             cursor = None
             for _ in range(10):
                 params = {"category": cat, "limit": 100, "status": "active"}
                 if cursor:
                     params["cursor"] = cursor
-                r = http_get("https://api.fal.ai/v1/models", params=params, headers=_fal_headers()).json()
+                reply = http_get("https://api.fal.ai/v1/models", params=params, headers=headers)
+                if getattr(reply, "status_code", 200) in (401, 403) and "Authorization" in headers:
+                    headers = dict(UA)   # the list is public: a key fal will not take must not empty it
+                    reply = http_get("https://api.fal.ai/v1/models", params=params, headers=headers)
+                if getattr(reply, "status_code", 200) != 200:
+                    raise SystemExit(f"fal.ai did not send its model list (HTTP {reply.status_code}). Try Refresh list in a minute.")
+                r = reply.json()
                 for m in r.get("models", []):
                     if m["endpoint_id"] not in seen:
                         seen.add(m["endpoint_id"])
@@ -983,6 +1039,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
             look_ = (_character(plan, n).get("appearance") or "").split(". ")
             who.append(f"{n} ({'. '.join(look_[:2]).rstrip('.')})" if look_[0] and n.lower() not in locked_names else n)
         blocks.append((9, "Characters: " + "; ".join(who) + "."))
+        from .library import shape_words
+        shapes_ = [f"{n}. {w}" for n in shot["performers"] for w in [shape_words(project, n)] if w]
+        if shapes_:
+            blocks.append((9, " ".join(shapes_)))
     from .performance import direction as perf_direction
     perf = perf_direction(project, shot, video="duration" in roles)
     acting = acting_direction(shot, plan, perf and perf["play"])
@@ -1014,11 +1074,14 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         blocks.append((9, shot["locked_design"]))
     if shot.get("continuity_notes") and not only:   # the shot's own continuity requirements
         blocks.append((8, "Continuity for this shot: " + "; ".join(n.rstrip(".") for n in shot["continuity_notes"]) + "."))
-    cam = [shot.get("framing"), shot.get("lens"), shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
+    rough_move = str(shot.get("camera_words") or "") if "duration" in roles else ""     # the rough animation's camera, said (previs.py)
+    cam = [shot.get("framing"), shot.get("lens"), None if rough_move else shot.get("camera_movement") or ", ".join(shot.get("camera_moves", []))]
     cam = [c for c in cam if c]
     if cam and not only:
         energy = f"; {shot['camera_energy']} energy" if shot.get("camera_energy") else ""
         blocks.append((7, "Camera: " + "; ".join(cam) + energy + "."))
+    if rough_move:                                             # chosen for this render, so it is said even when only your own words are sent
+        blocks.append((9, f"Camera move, follow this exactly: {rough_move}"))
     focus = "; ".join(x for x in (shot.get("focus"), shot.get("focus_motion") if "duration" in roles else None) if x)   # a rack focus needs time: video only
     if focus and not only:
         blocks.append((7, f"Focus: {focus.rstrip('.')}."))
@@ -1053,7 +1116,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     refs = [r for r in refs if r.get("media", "image") == "image"]
     image_refs = refs[: fields[roles["ref_images"]].get("max_items") or len(refs)] if "ref_images" in roles else []
     if motion_refs and "ref_videos" in roles:
-        blocks.append((7, "Motion references: " + "; ".join(r["label"] for r in motion_refs) + "."))
+        text = " ".join(f.get("description") or "" for f in man.get("inputs") or [])     # models that name what they are sent by position
+        tag = "@video_{}" if "@video_1" in text else "Video{}" if "Video1" in text or str(man.get("model", "")).startswith("happywan/") else None
+        blocks.append((10 if tag else 7, "Motion references: " + "; ".join(f"{tag.format(n)} is the {r['label']}" if tag else r["label"] for n, r in enumerate(motion_refs, 1)) + "."))
     if image_refs:
         ordinal = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"]
         tags = [f"{man['ref_syntax'].format(n=i + 1)} is the {_ref_label(r['label'], shot.get('locked_design'))}" if man.get("ref_syntax")
@@ -1259,6 +1324,14 @@ class Fal:
         return {"state": "done", "url": url} if url else {"state": "failed", "error": "No video in the result."}
 
 
+def _upload_name(path: str, raw: bytes) -> str:
+    """The name a file gets at Kie, which becomes its link. No spaces (some models cannot fetch such a link), and the content's fingerprint,
+    because a second file under the same name (every rough animation is video.mp4) replaces the first."""
+    stem, ext = os.path.splitext(os.path.basename(path))
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._") or "file"
+    return f"{stem[:60]}_{hashlib.sha256(raw).hexdigest()[:12]}{ext.lower()}"
+
+
 def _fal_app(model: str) -> str:
     # Queue status/result live under the app id: owner/app (first two path segments).
     return "/".join(model.split("/")[:2])
@@ -1277,9 +1350,10 @@ class Kie:
     def upload(self, path: str) -> str:
         mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
         with open(path, "rb") as f:
-            data = f"data:{mime};base64," + base64.b64encode(f.read()).decode()
+            raw = f.read()
+        data = f"data:{mime};base64," + base64.b64encode(raw).decode()
         r = requests.post("https://kieai.redpandaai.co/api/file-base64-upload", headers=self.h, timeout=120,
-                          json={"base64Data": data, "uploadPath": "pulseframe", "fileName": os.path.basename(path)})
+                          json={"base64Data": data, "uploadPath": "pulseframe", "fileName": _upload_name(path, raw)})
         _raise(r)
         j = r.json()
         d = j.get("data", j)
@@ -1857,6 +1931,8 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
             digest = hashlib.sha256(fh.read()).hexdigest()[:16]
         key = f"{provider.name}:{digest}"
         hit = cache.get(key)
+        if hit and provider.name == "kie" and " " in hit["url"]:
+            hit = None   # uploaded under the old name, with spaces
         if hit and time.time() - hit["at"] > 3600 and not _still_there(hit["url"]):
             hit = None   # the provider already removed it: upload again rather than send a dead link
         if not hit or time.time() - hit["at"] > ttl:
@@ -2113,6 +2189,14 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
     frame_kind = overrides.pop("_frame", "start") if kind == "image" else "start"   # "end": stills for where the shot lands
     hand_fix = overrides.pop("_hand_fix", None) if kind == "image" else None         # handfix.py: redraw one part of the keyframe (the crop is the only reference)
     swap_in = overrides.pop("_swap_in", None)                                         # keyframeset.py: a new keyframe that waits beside the old until it is used
+    rough = {}
+    if kind == "video" and not (motion or extend_of):          # every shot is checked before any is queued
+        from . import previs
+        for sid in shot_ids:
+            use = previs.chosen_route(d, sid)
+            if use:
+                previs.route_refs(d, sid, use, man)
+                rough[sid] = use
     for sid in [s for s in shot_ids for _ in range(variants)]:
         if not hand_fix and sum(1 for j in store.jobs if j["shot_id"] == sid and j["plan"] == plan_name and j["provider"] == provider
                and j["model"] == man["model"] and j.get("kind", "video") == kind and j.get("frame", "start") == frame_kind
@@ -2177,6 +2261,8 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             extra["hand_fix"] = hand_fix
         if swap_in:
             extra["swap_in"] = str(swap_in)[:20]
+        if sid in rough:
+            extra["previs"] = rough[sid]
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
                "shot_start": shot["start"], "shot_end": shot["end"], "provider": provider, "model": model_id,
                "kind": kind, "source_job": source_job, "overrides": job_over or {}, "fix_notes": fix_notes or [], **({"refs_only": True} if refs_only else {}), **({"note": note} if note else {}), **({"custom_prompt": custom_prompt, "prompt_only": prompt_only} if custom_prompt else {}), "look": resolve_look(project, (scene or {}).get("number"), sid)["id"], "state": "queued", "provider_job_id": None, "attempts": 0,
@@ -2354,6 +2440,9 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
     shot, scene = _shot(plan, j["shot_id"])
     shot = _with_movement(d, shot)
+    if j.get("previs"):
+        from . import previs
+        shot = previs.with_words(d, shot, j["previs"])
     hf = j.get("hand_fix") if j.get("kind") == "image" else None
     if hf:   # redraw one part of a keyframe: the instruction is the whole prompt and the crop is the only picture
         shot = {"id": shot["id"], "start": shot["start"], "end": shot["end"], "performers": [], "beats": [], "visual_prompt": str(hf.get("instruction") or "")}
@@ -2403,7 +2492,13 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
             from . import stylescore
             have = {os.path.normcase(os.path.normpath(str(r.get("path", "")))) for r in ref_files}
             ref_files = ref_files + [a for a in stylescore.anchor_refs(d) if os.path.normcase(os.path.normpath(a["path"])) not in have]
-        ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf)))
+        if j.get("previs"):
+            from . import previs
+            try:
+                ref_files = previs.add_to(d, j["shot_id"], j["previs"], man, ref_files)
+            except SystemExit as e:
+                raise RequestProblem(f"Not sent (nothing was charged). {e}")
+        ref_files, _ = library.fit_to_model(ref_files, ref_limits(man, bool(kf) and not (j.get("previs") and _exclusive_model(man))))
     refs = [] if j.get("kind") == "lipsync" else _uploaded(d, p, ref_files)
     if j.get("kind") == "lipsync":
         src = next((x for x in store.jobs if x["id"] == j.get("source_job")), None)
@@ -2413,7 +2508,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     else:
         sung, said = _voice(d, shot, plan, man, p, bool(start_ref)) if j.get("kind", "video") == "video" else (None, None)
         if j.get("kind", "video") == "video":
-            refs = _with_keyframe(refs, start_ref, first=not audio_first(d, project, shot, plan, man))
+            refs = _with_keyframe(refs, start_ref, first=not (audio_first(d, project, shot, plan, man) or (j.get("previs") and _exclusive_model(man))))
             if j.get("end_frame") and man["caps"].get("last_frame"):
                 local = os.path.join(d, j["end_frame"][len(PROJECT_MEDIA):])
                 if not os.path.exists(local):
@@ -2438,6 +2533,9 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     # Persist intent BEFORE the billable call; the id is persisted the moment it returns.
     try:
         est = estimate_payload(j["provider"], j["model"], man, payload)
+        if j.get("previs") and j["provider"] == "kie":
+            from . import previs
+            est = with_input_video(est, j["model"], payload, previs.sent_seconds(d, j["shot_id"], j["previs"]))
     except Exception:
         est = {"usd": None}
     kf_used = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" and not j.get("refs_only") else None
@@ -2579,7 +2677,7 @@ SINGLE_IMAGE = {("kie", "pixverse/image-to-video")}
 
 # Models that accept a first frame OR reference images, never both (the provider refuses the request).
 EXCLUSIVE_FIRST_FRAME = {("kie", m) for m in ("bytedance/seedance-2", "bytedance/seedance-2-fast", "bytedance/seedance-2-mini", "bytedance/seedance-2-5")}
-EXCLUSIVE_WORDS = re.compile(r"cannot be used simultaneously|mutually exclusive|cannot be provided at the same time|cannot be used together", re.I)
+EXCLUSIVE_WORDS = re.compile(r"cannot be used simultaneously|mutually exclusive|cannot be provided at the same time|cannot be used together|cannot be provided together|cannot be combined with", re.I)
 
 
 def exclusive_by_docs(man: dict | None) -> bool:
@@ -2828,7 +2926,7 @@ def _check(d: str, store: Store, p, j: dict) -> None:
                          error="The provider sent back something that isn't a picture. It may still have been billed: check your provider dashboard.")
             return
     if j["provider"] == "kie" and res.get("cost"):
-        remember_kie_cost(j["model"], float(res["cost"]))
+        remember_kie_cost(j["model"], float(res["cost"]), _seconds_of((j.get("payload") or {}).get("duration")))
     saved = _save_last_frame(d, j, res.get("last_frame_url")) if res.get("last_frame_url") else None
     store.update(j, state="ready", output=os.path.relpath(out, d).replace(os.sep, "/"), output_url=res["url"],
                  cost=res.get("cost"), cost_unit=res.get("cost_unit"), finished=int(time.time()), **({"last_frame_image": saved} if saved else {}))
@@ -2959,7 +3057,38 @@ def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dic
     return e
 
 
+# Kie's listed dollars per second (kie.ai/pricing, read 2026-12-07; not a live lookup). A reference video's seconds are billed too.
+KIE_PER_SECOND = {"happywan/video": {"480P": 0.05, "720P": 0.10, "1080P": 0.20},
+                  "happywan/video-prime": {"480P": 0.068, "720P": 0.14, "1080P": 0.28}}
+
+
+KIE_INPUT_PER_SECOND = {"happywan/video": {"480P": 0.05, "720P": 0.10, "1080P": 0.20},      # a reference video, by the output's resolution
+                        "happywan/video-prime": {"480P": 0.0408, "720P": 0.084, "1080P": 0.168}}
+
+
+def with_input_video(e: dict, model: str, payload: dict, seconds: float) -> dict:
+    """The price of a Kie list-priced render that also sends a video of known length."""
+    if model not in KIE_PER_SECOND or not seconds:
+        return e
+    base = _kie_listed(model, {**payload, "reference_video_urls": None})
+    if base["usd"] is None:
+        return base
+    rate = KIE_INPUT_PER_SECOND[model][str(payload.get("resolution") or "1080P").upper()]
+    return {"usd": round(base["usd"] + rate * seconds, 3), "basis": f"{base['basis']} + ${rate}/s x {seconds:g}s of video sent"}
+
+
+def _kie_listed(model: str, payload: dict) -> dict:
+    resolution = str(payload.get("resolution") or "1080P").upper()          # Kie's own default is the dearest
+    rate = KIE_PER_SECOND[model].get(resolution)
+    secs = _seconds_of(payload.get("duration"))
+    if not rate or secs <= 0 or payload.get("reference_video_urls"):
+        return {"usd": None, "basis": "Kie bills this by the second, including any video sent with it; the exact amount is shown after the render."}
+    return {"usd": round(rate * secs, 3), "basis": f"${rate}/s x {secs:g}s at {resolution} (Kie's list price)"}
+
+
 def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dict:
+    if provider == "kie" and model in KIE_PER_SECOND:
+        return _kie_listed(model, payload)
     if provider == "comfyui":
         return {"usd": 0.0, "basis": "Runs on your ComfyUI: no provider charge."}
     if provider == "openai":
@@ -3016,11 +3145,38 @@ def kie_cost_memory() -> dict:
     return mem
 
 
-def remember_kie_cost(model: str, credits: float) -> None:
+def _seconds_of(value) -> float:
+    try:
+        return float(str(value).rstrip("s"))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def kie_credits_for(jobs: list[dict], model: str, seconds: float = 0.0) -> float | None:
+    """What one render of this length is likely to cost on Kie, from what the model charged before. Kie charges by clip
+    length (a 10 s clip costs more than a 6 s one), so a longer clip is never priced as a shorter one. `seconds` 0: a picture."""
+    seen = [(_seconds_of((j.get("payload") or {}).get("duration")), float(j["cost"])) for j in jobs
+            if j.get("provider") == "kie" and j.get("model") == model and j.get("cost")]
+    mem = kie_cost_memory()
+    seen += [(_seconds_of(k.rsplit("@", 1)[1]), float(v)) for k, v in mem.items() if k.startswith(model + "@")]
+    timed = [(s, c) for s, c in seen if s > 0]
+    if seconds > 0 and timed:
+        covering = [s for s, _ in timed if s >= seconds - 0.01]
+        at = min(covering) if covering else max(s for s, _ in timed)
+        costs = sorted(c for s, c in timed if s == at)
+        return costs[len(costs) // 2] * max(1.0, seconds / at)
+    costs = sorted(c for _, c in seen)
+    per = costs[len(costs) // 2] if costs else mem.get(model)
+    return per * max(1.0, seconds / 6.0) if per else per   # length unknown for what was seen: assume it was a short clip
+
+
+def remember_kie_cost(model: str, credits: float, seconds: float = 0.0) -> None:
     path = os.path.join(CACHE_DIR, "kie_costs.json")
     mem = _read(path, {}) or {}
     old = mem.get(model)
     mem[model] = round(credits if old is None else 0.7 * old + 0.3 * credits, 1)   # smooth: durations vary per shot
+    if seconds > 0:
+        mem[f"{model}@{seconds:g}"] = round(credits, 1)
     try:
         os.makedirs(CACHE_DIR, exist_ok=True)
         _write(path, mem)
@@ -3049,7 +3205,56 @@ def _waste(paid_s: float, used_s: float, over: list[dict], total_usd: float, unk
     return out
 
 
-def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video") -> dict:
+def _with_kie_balance(out: dict) -> dict:
+    if out["provider"] == "kie" and os.environ.get("KIE_KEY"):
+        try:
+            r = requests.get("https://api.kie.ai/api/v1/chat/credit", headers={**UA, "Authorization": f"Bearer {os.environ['KIE_KEY']}"}, timeout=20)
+            out["kie_credits"] = r.json().get("data")
+        except requests.RequestException:
+            pass
+    return out
+
+
+def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | None) -> dict:
+    """The price of re-syncing takes: by the second of video, not a video render of the shot."""
+    model = model or AUTO_LIPSYNC.get(provider, "")
+    _, plan = _load_plan(d)
+    lengths = [s["end"] - s["start"] for s in (_shot(plan, sid)[0] for sid in shot_ids)]
+    name = model.split("/")[-1]
+    out = {"provider": provider, "model": model, "shots": len(shot_ids), "usd": None, "usd_known": 0.0, "unknown": len(shot_ids),
+           "basis": "The price of this lip-sync model is not published; check the provider before you go on."}
+    if provider == "fal":
+        price = _fal_price(model) or {}
+        if str(price.get("unit", "")).startswith("second") and price.get("unit_price"):
+            usd = round(float(price["unit_price"]) * sum(lengths), 2)
+            out.update(usd=usd, usd_known=usd, unknown=0, basis=f"${float(price['unit_price'])}/second × {sum(lengths):.1f} s")
+    elif provider == "kie":
+        jobs = Store(d).jobs
+        each = [kie_credits_for(jobs, model, secs) for secs in lengths]
+        if each and all(each):
+            from .budget import KIE_USD_PER_CREDIT
+            out["kie_credits_est"] = round(sum(each))
+            out["kie_usd_est"] = round(sum(each) * KIE_USD_PER_CREDIT, 2)
+            out["basis"] = f"≈{round(sum(each)):,} credits (≈${out['kie_usd_est']:.2f}), from what {name} cost before"
+        else:
+            out["basis"] = (f"{name} has not been used on this computer yet, so there is no price to show. "
+                            f"It is billed in Kie credits for {sum(lengths):.1f} s of video; the amount is recorded after it runs.")
+    return _with_kie_balance(out)
+
+
+def never_hears_the_song(d: str, project: dict, plan: dict, shot: dict, man: dict, lip_prov: str | None) -> bool:
+    """Someone sings in this shot, the model takes no audio, and no lip-sync pass follows: the mouth will not match."""
+    if "ref_audio" in (man.get("roles") or {}) or project.get("lip_sync", "auto") == "off" or native_for(d, shot, man):
+        return False
+    if not singing(d, shot, plan):
+        return False
+    return not (lip_prov and wants_lipsync_pass(d, project, plan, shot))
+
+
+def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind: str = "video", overrides: dict | None = None) -> dict:
+    overrides = {k: v for k, v in (overrides or {}).items() if not k.startswith("_")}
+    if kind == "lipsync":
+        return lipsync_estimate(d, shot_ids, provider, model)
     project = _read(os.path.join(d, "project.json"), {})
     _, plan = _load_plan(d)
     man = manifest(provider, model or default_model(provider, kind))
@@ -3057,10 +3262,12 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     refs = [{"label": r["label"], "url": "x"} for r in _reference_files(d, project, None)]
     lip_prov = _lipsync_provider() if kind == "video" else None
     lip_shots = 0
+    unheard: list[str] = []
     plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
     swapped, no_end, blocked_native, native_shots, crowded_native = [], [], [], 0, []
     paid_s = used_s = 0.0
     over: list[dict] = []
+    lengths: list[tuple[str, float]] = []   # the model and clip length each shot is really sent with: Kie's price follows both
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
         sman, srefs = man, refs
@@ -3074,9 +3281,13 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
                 if not m["supports_end"]:
                     no_end.append(sid)
                 srefs = refs + [{"label": "end frame", "url": "x", "endframe": True}]
-        payload = compile_request(shot, scene, plan, project, sman, srefs, native=native_for(d, shot, sman) if kind == "video" else None,
+        payload = compile_request(shot, scene, plan, project, sman, srefs, overrides=overrides, native=native_for(d, shot, sman) if kind == "video" else None,
                                   said=_said_for(d, shot, plan, sman) if kind == "video" else None)
         e = estimate_payload(provider, sman["model"], sman, payload)
+        if kind == "video" and provider == "kie":
+            from . import previs
+            e = with_input_video(e, sman["model"], payload, previs.sent_seconds(d, sid, previs.chosen_route(d, sid)))
+        lengths.append((sman["model"], _seconds_of(payload.get(sman["roles"]["duration"])) if "duration" in sman["roles"] else 0.0))
         if kind == "video" and native_problem(d, shot, sman):
             blocked_native.append(sid)
         if "audio" in sman["roles"] and payload.get(sman["roles"]["audio"]) is True:
@@ -3092,6 +3303,8 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             if e["usd"] is not None and le["usd"] is not None:
                 e = {**e, "usd": round(e["usd"] + le["usd"], 3)}
         per.append({"shot_id": sid, **e})
+        if kind == "video" and never_hears_the_song(d, project, plan, shot, sman, lip_prov):
+            unheard.append(sid)
         if kind == "video" and "duration" in sman["roles"]:          # what is paid for against what the film can show: the film shows the shot's own length and no more
             try:
                 paid = float(str(payload.get(sman["roles"]["duration"])).rstrip("s"))
@@ -3109,27 +3322,31 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             total += e["usd"]
     out = {"provider": provider, "model": man["model"], "shots": len(shot_ids), "usd": round(total, 2) if not unknown else None,
            "usd_known": round(total, 2), "unknown": unknown, "basis": per[0]["basis"] if per else "",
-           "lipsync_shots": lip_shots, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
+           "lipsync_shots": lip_shots, "unheard_shots": unheard, "end_frame_models": swapped, "end_frame_unsupported": no_end, "native_blocked": blocked_native,
            "native_shots": native_shots, "native_crowded": crowded_native, **_waste(paid_s, used_s, over, total, unknown),
            **({"native_note": f"{native_shots} shot(s) are spoken by the model, so they are rendered with sound on. Some models charge more with "
                               "sound on than the listed price: treat this estimate as a minimum."
                               + (f" {len(crowded_native)} of them ({', '.join(crowded_native[:4])}{'…' if len(crowded_native) > 4 else ''}) hold more speech than "
                                  "fits, so the model may rush or cut it off: shorten the lines or split the shot." if crowded_native else "")} if native_shots else {})}
-    if provider == "kie":   # Kie publishes no per-model price: estimate from what this model actually cost before
-        seen = [float(j["cost"]) for j in Store(d).jobs if j["provider"] == "kie" and j["model"] == man["model"] and j.get("cost")]
-        per = sorted(seen)[len(seen) // 2] if seen else kie_cost_memory().get(man["model"])
-        if per:
+    if kind == "video":
+        from . import previs
+        sending = [sid for sid in shot_ids if (previs.chosen_route(d, sid) or {}).get("route") == "video"]
+        if sending:
+            out["rough_note"] = (f"{len(sending)} shot(s) send their rough animation as a video. Some services also bill the seconds of a video you send, "
+                                 "so treat the price as a minimum.")
+    if provider == "kie" and man["model"] not in KIE_PER_SECOND:   # no list price: estimate from what this model actually cost before
+        jobs = Store(d).jobs
+        each = [kie_credits_for(jobs, m, secs) or kie_credits_for(jobs, man["model"], secs) for m, secs in lengths]
+        if each and all(each):
             from .budget import KIE_USD_PER_CREDIT
-            out["kie_credits_est"] = round(per * len(shot_ids))
-            out["kie_usd_est"] = round(per * len(shot_ids) * KIE_USD_PER_CREDIT, 2)       # a rough dollar figure, so Kie and fal can be compared
-            out["basis"] = f"≈{round(per)} credits per shot (what {man['model'].split('/')[-1]} cost before)"
-    if provider == "kie" and os.environ.get("KIE_KEY"):
-        try:
-            r = requests.get("https://api.kie.ai/api/v1/chat/credit", headers={**UA, "Authorization": f"Bearer {os.environ['KIE_KEY']}"}, timeout=20)
-            out["kie_credits"] = r.json().get("data")
-        except requests.RequestException:
-            pass
-    return out
+            total_credits = sum(each)
+            lo, hi = round(min(each)), round(max(each))
+            out["kie_credits_est"] = round(total_credits)
+            out["kie_usd_est"] = round(total_credits * KIE_USD_PER_CREDIT, 2)       # a rough dollar figure, so Kie and fal can be compared
+            out["basis"] = (f"≈{lo} credits per shot" if lo == hi else f"≈{lo} to {hi} credits per shot, by clip length") \
+                + f" (what {man['model'].split('/')[-1]} cost before)" \
+                + (f": ≈{round(total_credits):,} in all" if len(each) > 1 else "")
+    return _with_kie_balance(out)
 
 
 def resolve(d: str, job_id: str, action: str) -> dict:
@@ -3208,11 +3425,24 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
         files += _previous_shot_ref(d, plan_name, plan, shot_id)
     if kf:
         files = [r for r in files if not r.get("sheet")]
-    files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf)))
+    rough, rough_problem = None, None
+    if kind == "video":
+        from . import previs
+        use = previs.chosen_route(d, shot_id)
+        if use:
+            try:
+                files = previs.add_to(d, shot_id, use, man, files)
+                shot = previs.with_words(d, shot, use)
+                rough = {**use, "keyframe_as_reference": bool(use["route"] != "words" and kf and _exclusive_model(man)),
+                         **({"words": shot["camera_words"]} if shot.get("camera_words") else {})}
+            except SystemExit as e:
+                rough_problem = str(e)
+    moved = bool(rough and rough["keyframe_as_reference"])
+    files, dropped = library.fit_to_model(files, ref_limits(man, bool(kf) and not moved))
     refs = [{"label": r["label"], "url": f"(upload) {os.path.basename(r['path'])}", "media": r.get("media", "image"),
              "path": os.path.relpath(r["path"], d).replace(os.sep, "/")} for r in files]
     af = kind == "video" and audio_first(d, project, shot, plan, man)
-    refs = _with_keyframe(refs, kf, first=not af)
+    refs = _with_keyframe(refs, kf, first=not (af or moved))
     if end and man["caps"].get("last_frame"):
         refs = refs + [{"label": "end frame", "url": f"(upload) {os.path.basename(end)}", "endframe": True,
                         "path": end[len(PROJECT_MEDIA):]}]
@@ -3222,7 +3452,7 @@ def preview(d: str, shot_id: str, provider: str, model: str | None, overrides: d
     payload = fill_required(man, compile_request(shot, scene, plan, project, man, refs, overrides, None, sung, native, said, trace=prompt_blocks), refs)
     payload = exclusive_inputs(provider, man["model"], payload, man)
     blocked = native_problem(d, shot, man) if kind == "video" else None
-    return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + ([blocked] if blocked else []),
+    return {"manifest": man, "payload": payload, "problems": validate_request(man, payload) + [p for p in (blocked, rough_problem) if p], "rough": rough,
             "native_dialogue": bool(native),
             "keyframe": kf, "end_frame": frame_info, "references": refs, "dropped_references": dropped,
             "lip_sync": bool(sung), "lip_notes": lip_notes(shot, singing(d, shot, plan), refs, str(payload.get((man.get("roles") or {}).get("prompt", "prompt")) or "")), "singing": singing(d, shot, plan), "sing_setting": sing_setting(d, shot_id), "vocal_heard": round(_vocal_heard(d, shot), 1), "inputs": model_inputs(refs, payload, man, sung), "prompt_blocks": prompt_blocks, "audio_first": af, "lip_sync_mode": project.get("lip_sync_mode") or "first_frame",
@@ -3244,7 +3474,7 @@ def main(argv: list[str]) -> int:
         s.add_argument("--kind", default="video", choices=["video", "image", "lipsync"]); s.add_argument("--source-job")
     r = sub.add_parser("run"); r.add_argument("project")
     es = sub.add_parser("estimate"); es.add_argument("project"); es.add_argument("--shots", required=True)
-    es.add_argument("--provider", required=True); es.add_argument("--model"); es.add_argument("--kind", default="video")
+    es.add_argument("--provider", required=True); es.add_argument("--model"); es.add_argument("--kind", default="video"); es.add_argument("--overrides", default="{}")
     rb = sub.add_parser("backlog"); rb.add_argument("project"); rb.add_argument("--run", action="store_true")
     rs = sub.add_parser("resolve"); rs.add_argument("project"); rs.add_argument("--job", required=True)
     rs.add_argument("--action", choices=["retry", "dismiss", "accept", "recheck", "cancel"], required=True)
@@ -3262,7 +3492,7 @@ def main(argv: list[str]) -> int:
         elif a.cmd == "run":
             run(a.project)
         elif a.cmd == "estimate":
-            emit(event="result", data=estimate(a.project, a.shots.split(","), a.provider, a.model, a.kind))
+            emit(event="result", data=estimate(a.project, a.shots.split(","), a.provider, a.model, a.kind, json.loads(a.overrides)))
         elif a.cmd == "backlog":   # count (free), or review them (--run: one AI look per take)
             if a.run:
                 review_pending(a.project)

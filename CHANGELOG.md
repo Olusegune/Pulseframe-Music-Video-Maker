@@ -1,5 +1,268 @@
 # Changelog
 
+## 1.102.0 (2026-12-07)
+
+- Rough animation: **Describe its camera move** writes the move into the prompt, for models that take no video.
+
+## 1.101.1 (2026-12-07)
+
+- Side by side: a missing or damaged take no longer stops the other clips from starting again.
+
+## 1.101.0 (2026-12-07)
+
+- Compare models: render one shot on two to four models, with each price and the total shown first, then watch the takes side by side.
+
+## 1.100.1 (2026-12-07)
+
+- Only one rail group can be open, even with choices saved by an earlier version.
+
+## 1.100.0 (2026-12-07)
+
+- A calmer top: finished steps shrink to a tick, and the amount spent shows once.
+- The left rail opens one group of tools at a time.
+- Press `\` to hide both side panels, and again to bring them back.
+
+## 1.99.1 (2026-12-07)
+
+- **Try the free sample project** stopped with "list index out of range". It now opens.
+- A song with lyrics of which not one line could be heard no longer stops the analysis; the sections found from the music are kept.
+
+## 1.99.0 (2026-12-07)
+
+- **One-row model picker**: the chosen model on one line; click for a search box, recommended models first, and a **takes video** mark with a filter.
+- **Ask the director starts folded.** Open it from the tab at the right edge; the app remembers if you leave it open.
+
+## 1.98.1 (2026-12-07)
+
+- The reference pictures in the Project panel can be folded away; the app remembers it.
+
+## 1.98.0 (2026-12-07)
+
+- Rough animation as video reference: Wan 3.0 would have been sent the keyframe as a first frame beside the video, which its rules forbid; it now goes as a reference picture. Wan 2.7 reference-to-video and fal's Kling "video-to-video/reference" models are recognised.
+- Kling 4 and Wan are told about the video by the name they expect (`@video_1`, `Video1`).
+- When the chosen model takes no video (Kling 3.0, for example), the message names the one in its family that does.
+
+## 1.97.1 (2026-12-07)
+
+- Kie.ai could fail a Happy Wan render with "File fetch failed" when reference pictures had spaces in their names. Files now go up under names without spaces.
+- Two files with the same name (every rough animation is `video.mp4`) no longer replace each other at Kie.
+- A render that sends a rough animation now keeps its estimated price in the job history.
+
+## 1.97.0 (2026-12-07)
+
+- **Send the rough animation to the model**: per shot, choose planning only (default), its chosen frames or the video. The Video tab shows what goes; a model that cannot take it is refused before anything is queued.
+- **Compare with a take**: the rough animation beside a finished take. No automatic comparison is run, and it says so.
+- The price on the Render button and its confirmation now follows the resolution and length you chose, and includes the seconds of a video sent to Happy Wan.
+
+## 1.96.0 (2026-12-07)
+
+- **Blender add-on** (`blender/pulseframe_shotbridge.py`): pick the camera and range, tag objects, and export a `.shotbridge` package with a preview, the camera on every frame and your markers as cues. A range with a camera cut is refused. Tested on Blender 5.2 only.
+- Happy Wan on Kie.ai now shows its list price before you render. Choose resolution and length first: left alone, it is 1080p at the shot's length.
+
+## 1.95.1 (2026-12-07)
+
+- The fal.ai model list no longer comes up empty when fal refuses the saved key for listing, and a list that cannot be loaded says why instead of staying on Loading models.
+- The two Happy Wan models on fal.ai are named apart (image to video, reference to video).
+
+## 1.95.0 (2026-12-07)
+
+- **Happy Wan** (and Happy Wan Prime) on Kie.ai and fal.ai: listed and recommended. No real render with it has been made yet.
+- Model lists are asked for again after six hours, and the saved list is used if a service cannot be reached. With your key, new OpenAI and Google picture and video models appear, and new ElevenLabs voice models after you browse ElevenLabs voices.
+
+## 1.94.0 (2026-12-07)
+
+- **Rehearse with the song**: play a shot's rough animation on the song's clock, with lyrics, cues and chosen frames, and see what does not line up. Free, and nothing in the project changes.
+- A character Overview now says where expression, pose, vocal and detail sheets are (the Reference pack tab). The master picture preview in that tab is no longer cut off.
+- The Reference pack now shows how many panels are being made, ready, failed and approved, with a progress bar, and opens a sheet that has something to review.
+- The guide covers the Reference pack, rough animations and rehearsal, with screenshots.
+
+## 1.93.0 (2026-12-07)
+
+- A shot can have a rough animation: a `.shotbridge` package or a plain video (select a shot, **Rough animation**). It is checked and shown before attaching, objects can be linked to library assets, earlier versions are kept, and takes made before the version in use are counted. Free; it is not sent to any model. The Blender add-on is not built yet.
+
+## 1.92.0 (2026-12-07)
+
+- **Character reference pack** (Asset studio, any character, Reference pack tab): turnaround (5), expressions (8), poses (6), vocal performance (8) and details (6), together or one at a time.
+- You approve a master picture first. You say whether it shows only that character (if not, cut them out) and what it shows; unseen parts are listed and the proposed design needs your approval.
+- The character keeps their look and art style unless you ask for a change. The price is shown first; each panel is generated, approved or retried by itself; approved panels can be put on a sheet on your computer.
+- Approved panels are kept with the character. They are not yet sent to shots, and the character's own pictures are not changed.
+
+## 1.91.1 (2026-12-07)
+
+- Character sheets now start on Nano Banana Pro and are asked for at 2K (it costs more per picture; the price is shown first and the model can be changed).
+- Saved proportions lead the request, and "match the character sheet" sentences in the look notes are left out while they apply.
+- Results in the Asset studio are shown larger.
+
+## 1.91.0 (2026-12-07)
+
+- Includes the two sections below (recovery and draft safety; asset stylization and candidate review).
+- Layer export reads its filter graph with `-/filter_complex`, so it also works with FFmpeg 8 and newer.
+- A frames answer without the shot now shows a message instead of failing; late answers for another shot are dropped.
+- Dependencies: serde_json 1.0.157, filelock 4.3.0, av 18.1.1 and five other Rust packages that were flagged or withdrawn.
+- The engine tests are offline: outside connections are refused and saved keys cannot be read.
+
+## Unreleased — asset stylization and candidate review
+
+- Asset generation now carries the project's art style and the character's saved body/face proportions into requests made from descriptions, imported specs, restyles and reference views. The description form has explicit opt-outs and a character-sheet/single-picture layout choice.
+- Reference guidance reaches the image model's prompt, with target style/proportions taking precedence over the old sheet's rendering/anatomy. Missing references and models that cannot accept them are refused rather than silently generating without identity input.
+- Proportions offers Save & generate a candidate, leading to the priced generation form without buying anything. Saving alone still redraws nothing.
+- Generated results open the original file in a full-size viewer with pixel dimensions, fit/actual-pixel modes and keyboard dismissal. Redraw/view results and Use all are limited to the selected assets; model-estimate failures show a useful reason.
+
+## Unreleased — recovery and draft-safety audit fixes
+
+- Backup restore validates and stages the snapshot, removes later root state files (so an old production plan does not leave a newer directed plan active), and rolls back if replacement fails. Media stays untouched and the pre-restore backup remains available.
+- Re-saving a `.pulse` inside its project no longer includes the previous destination or partial archive.
+- Project locks serialize threads as well as processes while preserving same-thread nested calls.
+- Leaving unsaved proportions or voice assignments asks before discarding. Editing and dismissal are blocked while their saves are in flight.
+- The chat missing-reason regression uses a deterministic price fixture rather than the live Kie catalogue; a separate test preserves refusal for unavailable models. No paid-action guard was relaxed.
+
+## 1.90.0 (2026-12-06)
+
+- The Proportions sliders are redone as one tidy list: a Starting point card (starting point, stylization, rounded to angular), then Body and Face, each row the same four parts in the same four places (picture, name, slider, value) so nothing is out of line whether or not it has a picture. Numbers are in plain words (7.5 heads tall, 1 eye width, 50%, Neutral, Angular 40), a small mark on each track shows the Natural value, a control that has moved shows a button to put it back, and the less used controls fold away inside Body and Face. In a narrow panel each slider takes its own line below its name.
+
+## 1.89.0 (2026-12-06)
+
+- Voices: every lyric line with a time now shows the shape of its sound and a play button, and the selected line has a larger shape and Hear this line, so you can hear a line before giving it a person. It plays that stretch from the singing voice alone when it has been separated from the song, otherwise from the whole song, and says which. Free and local: it only reads the song file.
+
+## 1.88.0 (2026-12-06)
+
+- Shape traits are redone with the supplied pictures: 44 picture cards in three groups (Whole body, Body parts, Face & features) with a search across all of them, a strength for traits you switch on, and a Target summary listing what is on, counting changes not yet saved, with Reset to saved and Turn all off. Switching, searching and opening change no value; a trait that pulls against one that is on replaces it and says so. The older whole-body row pictures are gone from the app.
+- Plainer words: "provider" is "service" on screen, and Review uses the same Fix first / Worth a look as Check my video.
+
+## 1.87.0 (2026-12-06)
+
+- New: **Watch my film** (Finish group on the rail, or the command palette). Pick a part of the film (up to two minutes) and an AI, Google Gemini with your own key, watches a small preview of it with its sound and writes notes by time: what looks or sounds wrong, cuts that feel off, what works. The sheet says who gets what, what is kept and the estimated price before anything is sent, and nothing is sent until you press the main button. The notes are words only and nothing in your film changes; each names its shots. Design and limits: docs/WATCH_MY_FILM_PLAN.md.
+
+## 1.86.0 (2026-12-06)
+
+- Check my video, Review and Continuity now share one list layout: the title with one sentence of what was found, the screen's buttons and Close at the top, a dim line of what it is, the list (groups with a count, rows with a dot for how urgent, the shots each is about as buttons, the thing to do), an empty state that says what was checked, and a foot with the main button last. Continuity now says in one line how many problems it found, and its problems look like the other two screens' rows. Nothing any of them does has changed.
+
+## 1.85.1 (2026-12-06)
+
+- More of the Proportions presets show your pictures, only where the picture is the same idea: the starting points Large-headed (Big head), Long-limbed (Long limbs), Compact (Stocky) and Elongated (Runway model), and the Fashion-tall trait (Runway model). Natural, Angular, Rounded, Custom, Child proportions, Heavy-set and the rest of the body-part and face presets have no supplied picture and show none; none is borrowed from a different shape.
+
+## 1.85.0 (2026-12-06)
+
+- The Proportions tab has a Character types section: eight cards (Cartoon villain, Brute, Imp, Gentle giant, Runway model, Sidekick, Gaunt noir, Elder) with the supplied sculptural pictures, each turning on the shape traits it stands for and off again, as a draft until you press Save. The six whole-body shape traits show their pictures too. The pictures are decoration only: not saved with a project and never sent to a model; each is matched to the engine's own preset by an explicit table.
+
+## 1.84.0 (2026-12-06)
+
+- The Studio's left rail is four groups: Plan, Cast, Shots and Finish. Every tool is in one group, always the same one; the group the film is at is unfolded and has a small gold dot, and a group you fold or unfold stays as you leave it. This replaces the changing list of tools plus the More fold. The guide, its rail picture and the tests are updated.
+- The Proportions tab now has the supplied proportion art: an Illustration that follows the control you move (with an Illustration or Diagram choice, the diagram drawn from the numbers one tab away) and small pictures beside the controls. It is decoration only: it says it is not drawn from your numbers, is not saved with a project and is never sent to a model.
+
+## 1.83.1 (2026-12-06)
+
+- Security review of the assistant's files and pictures (offline). Fixed: an odd picture number from the AI brain (such as a superscript 2) stopped the whole chat turn with an engine error; it is now refused plainly. A stored suggestion is checked again when you press Apply (the tool must exist and its settings must fit), so a damaged or edited suggestions file is refused instead of run. Tests added for both.
+
+## 1.83.0 (2026-12-05)
+
+- Edit my film: a reviewed editing pass over the whole film in a style you choose (Sleek, Kinetic, Cinematic, Minimal). It moves cuts onto the beat, picks transitions from the song's sections, shows more of the takes and matches colour, then waits for your tick and Apply as one undo step. Free, made by rules on this computer, and the assistant can only suggest it.
+
+## 1.82.1 (2026-12-05)
+
+- Ask the director now knows the format and allowed values of every tool setting, so changes such as take windows and transitions are no longer refused because it guessed wrong.
+
+## 1.82.0 (2026-12-05)
+
+- Ask the director accepts pictures (PNG, JPG, WebP). It can suggest using one for a character, set, prop or wardrobe, or as a shot's start or end picture; nothing changes until you press Apply. Pictures are saved without camera or location details.
+
+## 1.81.0 (2026-12-05)
+
+- Ask the director accepts text files (TXT, MD, LRC): Add file or drop them on the panel. Nothing is sent until Send, what is in a file is treated as information and never as instructions, and a message with a file can only suggest changes.
+- A suggestion to give the Director a note now shows the note's words.
+
+## 1.80.0 (2026-12-05)
+
+- The notes above the player are now one What's next area that shows one thing at a time. While Ask the director is open it sits at the top of the panel.
+
+## 1.79.1 (2026-12-05)
+
+- The assistant no longer writes a suggestion's internal code, and asked for a render without a model it uses the one the shot's take was made with instead of asking.
+- A suggestion you have answered no longer reads as waiting, and a director style suggestion shows the name.
+
+## 1.79.0 (2026-12-05)
+
+- Ask the director is now a panel docked at the right of the studio, instead of a window you open and close. Suggestions are answered in the conversation, including those from a connected program.
+- The conversation is saved with the project until you clear it, and is left out of project packages.
+- A line under the message box says where your message goes.
+- The assistant is no longer given your render or voice keys.
+
+## 1.78.0 (2026-12-05)
+
+- Redesigned Voices, Shot integrity and Scene direction: a list beside the thing selected, with search, filters and (in Voices) assigning several lines at once.
+- The two notes above the player can be closed.
+- The Asset studio has Create an image on each asset, and says when no pictures are missing.
+- Agent suggestions says where to talk to a connected AI program, and opens the director chat.
+- Fixed: edits made while an AI or slow step was running could be written over when it finished. Each now re-reads before saving. If you change the cast or world while the AI revises it, your changes are kept and the revision is not saved; shots planned from an older design are marked out of date.
+- Fixed: other changes made at the same moment (text layers, looks, captions, camera, grading, show, voices, plan edits and more) could undo each other; they now take turns. In a test, 10 layers added at once used to leave 3.
+
+## 1.77.0 (2026-12-05)
+
+- Fixed: the Proportions tab shared style names with the prompt panel, which drew a stray line above it and could restyle it.
+- The guide has pictures of the Proportions tab, the rehearsal's shot direction and the review evidence.
+- Fixed: assets saved at the same moment could undo each other; asset, acting and performance saves now take turns.
+- Fixed: a damaged project.json was replaced by an empty one when the library was opened. It is now left alone with a plain message, and any damaged settings file is copied aside before something saves over it.
+- Faster on large projects: on a 600-shot test the direction overview went from 52 s to 6 s and the whole-song rehearsal from 53 s to 9 s.
+
+## 1.76.0 (2026-12-05)
+
+- Rehearsal shows what each shot is directed to do, who decided each value, and what nobody has given. The reviewer is told the same decided values.
+- Review says what was and was not checked, and each picture finding shows when it was seen, what had been asked and how sure the checker is. The same number of frames is looked at, placed just after planned changes of action.
+
+## 1.75.0 (2026-12-05)
+
+- Characters have a **Proportions** tab: set body and face proportions apart from the art style. Their words go into that character's reference pictures, keyframes and video prompts.
+
+## 1.74.0 (2026-12-05)
+
+- The video panel says which model is recommended for the shot and why, with **Use it**. The price is still shown and confirmed before anything is sent.
+- **Model plans** keep the picture model the film's stills were made with, and warn when shots send more pictures than it takes.
+
+## 1.73.0 (2026-12-05)
+
+- **Cut out a part** can save the cut as the asset's own main picture, or as another picture of it, as well as a new asset.
+
+## 1.72.0 (2026-12-05)
+
+- A shot with a character, where neither it nor its scene names a set or prop, is no longer sent every one in the library; the character's own picture is no longer crowded out. Add the set to the shot or scene to send it.
+- **Cut out a part**: draw a box on any asset picture, such as a reference board, and make that part a new asset. Free; the original is not changed.
+
+## 1.71.0 (2026-12-05)
+
+- Under **What each picture is for**, a picture can be marked **Reference board**: the model is told not to copy its panels or text, and a video that starts from an approved keyframe is not sent it.
+
+## 1.70.0 (2026-12-04)
+
+- Asset studio: one **Import** button for your own pictures and ProducerOne packages, with a preview where you choose what comes in.
+- **Merge a duplicate** asset into the one you keep.
+
+## 1.69.0 (2026-12-04)
+
+- The price window names singing shots that are going to a model that cannot hear the song, before you pay.
+- New project setting **Failed keyframe**: make a still that fails its AI check again once (billed again, as before), or keep it and be told.
+
+## 1.68.3 (2026-12-04)
+
+- **Lip-sync this take showed an empty price box.** It now shows the estimate, or says plainly that there is no price yet, before you confirm.
+
+## 1.68.2 (2026-12-04)
+
+- Pricing what is left to render is given only the fal, Kie, OpenAI and Google keys, not every saved key.
+- A very long paste in the lyrics is matched without using a large amount of memory.
+
+## 1.68.1 (2026-12-04)
+
+- **Kie video prices now follow clip length.** A shot longer than the short clip is billed more; the estimate and the budget limit now count that.
+- The price window for keyframes says that a still failing the AI check is made again once and billed again.
+- A shot that names no set or prop is sent only what its scene names, not every sheet in the film.
+- Scripts: PDFs with one word per line are read, labels sharing a line are split, and a cast or set name inside another word is no longer matched.
+- Lyrics: repeated choruses are timed in order. The new project steps show every section tag.
+- The cards in Plan & budget no longer ask for a key you have already added.
+
+## 1.68.0 (2026-12-04)
+
+- An asset's own page now has the writing helper, reference pictures and shape choice, and **Refine** on a result makes a new one from it.
+
 ## 1.67.0 (2026-12-04)
 
 - The Create asset window now does the whole job: description, a writing helper, up to three reference pictures, picture shape, provider and image model, with the price confirmed before anything is sent.

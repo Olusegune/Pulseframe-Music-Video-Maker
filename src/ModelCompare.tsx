@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState } from "react";
+import { Sheet } from "./Sheet";
+import { ModelPicker } from "./ModelPicker";
+import { api, AUTO_MODEL, errorText, type CatalogItem, type Estimate, type Job, type KeyStatus } from "./api";
+import { shotPrice } from "./price";
+import * as I from "./icons";
+
+export const COMPARE_MAX = 4;
+const NAMES: Record<string, string> = { fal: "fal.ai", kie: "Kie.ai", google: "Google", comfyui: "ComfyUI" };
+const PROVIDERS = ["fal", "kie", "google", "comfyui"] as const;
+const ACTIVE = ["queued", "submitting", "submitted"];
+const isVideo = (p: string) => /\.(mp4|mov|webm|m4v)$/i.test(p);
+const keyOf = (m: { provider: string; model: string }) => `${m.provider}|${m.model}`;
+
+type Pick = { provider: string; model: string };
+type Quote = { title: string; est: Estimate | null; problem: string };
+
+/** The newest video take (or attempt) of one shot for each model it has been tried on, newest first, four at most. */
+export function perModel(jobs: Job[]): Job[] {
+  const seen = new Map<string, Job>();
+  for (const j of [...jobs].sort((a, b) => b.created - a.created))
+    if (j.state !== "dismissed" && (j.kind ?? "video") === "video" && !seen.has(keyOf(j))) seen.set(keyOf(j), j);
+  return Array.from(seen.values()).slice(0, COMPARE_MAX);
+}
+
+/** The total of the quotes. Models with no published price are counted apart, never as zero. */
+export function total(quotes: (Estimate | null)[]): { usd: number; rough: boolean; unpriced: number } {
+  let usd = 0, rough = false, unpriced = 0;
+  for (const e of quotes) {
+    if (e?.usd != null) usd += e.usd;
+    else if (e?.kie_usd_est != null) { usd += e.kie_usd_est; rough = true; }
+    else unpriced += 1;
+  }
+  return { usd, rough, unpriced };
+}
+
+/**
+ * One shot on several models, side by side. Every model is quoted (free) before anything is sent; the button that sends names how many renders it starts, and this sheet is their price
+ * confirmation. Each render takes its own one-use spend token (api.queueRender) at that click. The results stay as ordinary takes of the shot.
+ */
+export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued, onUse, onClose }: {
+  dir: string; shot: string; jobs: Job[]; keys: KeyStatus; start: Pick; approved: string | null;
+  onQueued: (jobs: Job[]) => void; onUse: () => void; onClose: () => void;
+}) {
+  const usable = PROVIDERS.filter((p) => p === "comfyui" || keys[p]);
+  const results = perModel(jobs);
+  const [view, setView] = useState<"pick" | "watch">(results.some((j) => ACTIVE.includes(j.state)) ? "watch" : "pick");
+  const [provider, setProvider] = useState<string>(usable.find((p) => p === start.provider) ?? usable[0]);
+  const [picks, setPicks] = useState<Pick[]>(() => (usable.includes(start.provider as (typeof PROVIDERS)[number]) && start.model ? [start] : []));
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [quotes, setQuotes] = useState<Record<string, Quote>>({});
+  const [sending, setSending] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const asked = useRef(new Set<string>());
+
+  useEffect(() => { let live = true; setCatalog([]); api.renderCatalog(provider).then((c) => live && setCatalog(c)).catch((e) => live && setErrors([errorText(e)])); return () => { live = false; }; }, [provider]);
+
+  // What each model would be sent and what it costs: both free.
+  useEffect(() => {
+    for (const p of picks) {
+      const k = keyOf(p);
+      if (asked.current.has(k)) continue;
+      asked.current.add(k);
+      Promise.all([api.renderPreview(dir, shot, p.provider, p.model, {}), api.renderEstimate(dir, [shot], p.provider, p.model, "video")])
+        .then(([pre, est]) => setQuotes((q) => ({ ...q, [k]: { title: pre.manifest.title, est,
+          problem: pre.problems?.length ? pre.problems.map((x) => x.split(":")[0]).join(", ") : est.native_blocked?.length ? "Makes no sound, and this shot is spoken by the model" : "" } })))
+        .catch((e) => setQuotes((q) => ({ ...q, [k]: { title: p.model, est: null, problem: errorText(e) } })));
+    }
+  }, [dir, shot, picks]);
+
+  const add = (model: string) => {
+    if (model && picks.length < COMPARE_MAX && !picks.some((p) => keyOf(p) === keyOf({ provider, model }))) setPicks([...picks, { provider, model }]);
+  };
+  const ready = picks.filter((p) => quotes[keyOf(p)] && !quotes[keyOf(p)].problem);
+  const checking = picks.some((p) => !quotes[keyOf(p)]);
+  const sum = total(ready.map((p) => quotes[keyOf(p)].est));
+
+  const send = async () => {
+    setSending(true); setErrors([]);
+    const failed: string[] = [];
+    let queued = 0;
+    for (const p of ready) {            // one at a time, so the budget check counts what is already queued
+      const name = quotes[keyOf(p)].title;
+      try {
+        const made = await api.queueRender(dir, [shot], p.provider, p.model, {});
+        if (made.length) { queued += made.length; onQueued(made); }
+        else failed.push(`${name}: nothing was queued (the shot is locked, undescribed, or already rendering on this model).`);
+      } catch (e) { failed.push(`${name}: ${errorText(e)}`); }
+    }
+    if (queued) { try { await api.ensureRenderer(dir); } catch (e) { failed.push(errorText(e)); } setView("watch"); }
+    setErrors(failed); setSending(false);
+  };
+
+  return (
+    <Sheet onDismiss={sending ? undefined : onClose} label={`Compare models for ${shot}`} className="mc-sheet">
+      <h2>Compare models · {shot}</h2>
+      {results.length > 0 && (
+        <div className="seg" role="group" aria-label="Compare view">
+          <button className={view === "pick" ? "on" : ""} onClick={() => setView("pick")}>Choose models</button>
+          <button className={view === "watch" ? "on" : ""} onClick={() => setView("watch")}>Side by side</button>
+        </div>)}
+      {view === "pick" ? <>
+        <p className="sub">The same shot and direction, rendered once on each model. Each one is a real, paid render.</p>
+        <ul className="mc-list" aria-label="Models to compare">
+          {picks.map((p) => {
+            const q = quotes[keyOf(p)];
+            return (
+              <li key={keyOf(p)}>
+                <div><b>{q?.title ?? p.model}</b> <span className="dim">{NAMES[p.provider]}</span>
+                  {q?.problem && <div className="error-text">{q.problem}. Left out.</div>}</div>
+                <span className="num">{q ? (q.problem ? "—" : shotPrice(q.est, "price not published")) : "Checking price…"}</span>
+                <button className="icon-btn" disabled={sending} onClick={() => setPicks(picks.filter((x) => x !== p))} aria-label={`Remove ${q?.title ?? p.model}`}><I.Close size={14} /></button>
+              </li>);
+          })}
+        </ul>
+        {picks.length < COMPARE_MAX && (
+          <div className="mc-add">
+            <div className="seg" role="group" aria-label="Provider to add from">
+              {usable.map((p) => <button key={p} className={provider === p ? "on" : ""} onClick={() => setProvider(p)}>{NAMES[p]}</button>)}
+            </div>
+            <ModelPicker catalog={catalog} value="" label="Add a model" onChange={add} />
+            {AUTO_MODEL[provider] && !picks.some((p) => keyOf(p) === keyOf({ provider, model: AUTO_MODEL[provider] })) &&
+              <button className="link" onClick={() => add(AUTO_MODEL[provider])}>Add the usual {NAMES[provider]} model</button>}
+          </div>)}
+        {ready.length > 0 && !checking && (
+          <div className="cost" role="status">
+            <div className="cost-n num">{sum.unpriced === ready.length ? "Price not published" : `≈ $${sum.usd.toFixed(2)}`}</div>
+            <div className="dim">{ready.length} render{ready.length === 1 ? "" : "s"}.{sum.rough ? " Kie figures are estimated from what it charged before." : ""}
+              {sum.unpriced > 0 && sum.unpriced < ready.length ? ` Plus ${sum.unpriced} with no published price.` : ""}</div>
+          </div>)}
+      </> : <SideBySide dir={dir} shot={shot} jobs={results} approved={approved} onUse={onUse} />}
+      {errors.map((e) => <div key={e} className="error-text" role="alert">{e}</div>)}
+      <div className="sheet-actions">
+        <button className="btn ghost" onClick={onClose} disabled={sending}>Close</button>
+        {view === "pick" && <button className="btn primary" disabled={sending || checking || ready.length < 2} onClick={send}
+                                    title={ready.length < 2 ? "Choose at least two models" : undefined}>
+          {sending ? "Queuing…" : ready.length < 2 ? "Choose at least two models" : `Render ${ready.length} takes`}</button>}
+      </div>
+    </Sheet>
+  );
+}
+
+/** The newest take from each model, started together. A shorter clip holds its last frame until the longest ends, then all start again. */
+function SideBySide({ dir, shot, jobs, approved, onUse }: { dir: string; shot: string; jobs: Job[]; approved: string | null; onUse: () => void }) {
+  const grid = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const videos = () => Array.from(grid.current?.querySelectorAll("video") ?? []);
+  const play = () => videos().forEach((v) => { v.currentTime = 0; v.play()?.catch(() => {}); });
+  const ended = () => { if (videos().every((v) => v.ended || v.error)) play(); };
+  const use = async (j: Job) => {
+    setBusy(true); setErr("");
+    try { await api.library(dir, "approve", { shot, job: j.id }); onUse(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <div className="mc-grid" ref={grid}>
+        {jobs.map((j) => {
+          const name = j.model.split("/").filter(Boolean).slice(-2).join("/");
+          return (
+            <figure key={j.id} aria-label={`${NAMES[j.provider] ?? j.provider} ${name}`}>
+              {j.state === "ready" && j.output && isVideo(j.output)
+                ? <video src={api.mediaUrl(`${dir}/${j.output}`)} muted playsInline preload="auto" onEnded={ended} />
+                : <div className="mc-wait">{ACTIVE.includes(j.state) ? <><span className="spin sm" /> Rendering…</> : j.error || "No video"}</div>}
+              <figcaption>
+                <span className="num">{name}</span><span className="dim">{NAMES[j.provider]}{j.cost != null ? ` · ${j.cost} ${j.cost_unit ?? ""}` : ""}</span>
+                {j.state === "ready" && (j.id === approved ? <span className="chip ready"><I.Check size={11} /> In the video</span>
+                  : <button className="btn small" disabled={busy} onClick={() => use(j)}>Use this one</button>)}
+              </figcaption>
+            </figure>);
+        })}
+      </div>
+      <div className="mc-controls">
+        <button className="btn" onClick={play}><I.Play size={14} /> Play all from the start</button>
+        <button className="btn ghost" onClick={() => videos().forEach((v) => v.pause())}>Pause</button>
+        <span className="dim">Muted. Use Takes to hear one.</span>
+      </div>
+      {err && <div className="error-text" role="alert">{err}</div>}
+    </>
+  );
+}

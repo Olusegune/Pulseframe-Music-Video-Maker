@@ -49,7 +49,8 @@ export async function installMock() {
         ...(i === "song" ? { effective_gain: e.layers[i].gain ?? (anyTake ? 0.4 : 1), auto: e.layers[i].gain === null } : {}) })) };
   };
   const soundTouched: Record<string, true> = {};
-  let mockStyle: string | null = null;
+let mockWatched = false;
+let mockStyle: string | null = null;
 const mockShotLooks: Record<string, string> = {};
   const soundCall = (a: { action?: string; data?: Record<string, unknown> }) => {
     const d = (a.data ?? {}) as { shot?: string; layer?: string; on?: boolean; gain?: number | null };
@@ -103,6 +104,12 @@ const mockShotLooks: Record<string, string> = {};
         else if (a.action !== "library" && a.action !== "assign" && a.action !== "reset") return null;
         return lib();
       }
+      case "previs": {
+        const shot = String(a.data?.shot ?? "");
+        if (a.action === "rehearse") return { shot, version: 1, video: "previs/video.mp4", seconds: 4, start: 11, end: 19, planned: 11, song: null, notes: ["The last 4.00 s of the shot have no rough picture."], lyrics: [], cues: [], stills: [] };
+        if (a.action === "compare") return { shot, version: 1, rough: "previs/video.mp4", seconds: 4, review: "not run", takes: [{ id: "t1", model: "happywan/video", video: "generations/take.mp4", sent: { route: "video", version: 1 } }] };
+        return a.action === "inspect" ? null : { shot, current: 1, route: a.action === "route" ? a.data?.route : "planning", olderTakes: 0, items: [], versions: [{ v: 1, cameraWords: "The camera pushes in, then pans left.", name: "rough.mp4", video: "previs/video.mp4", missing: false, stills: [], added: 1, source: "video", camera: false, seconds: 4, shotSeconds: 8, width: 1280, height: 720, fps: 24, frames: 96, warnings: [], cues: [], assignments: [] }] };
+      }
       case "overlays": {
         const x = (a.data ?? {}) as Record<string, unknown> & { id?: string };
         if (a.action === "update") overlays = overlays.map((o) => (o.id === x.id ? { ...o, ...x } : o));
@@ -114,11 +121,15 @@ const mockShotLooks: Record<string, string> = {};
         { kind: "first_frame", text: "The keyframe is no longer the first frame (it goes as a reference picture)." }, { kind: "audio", text: "The song's vocal is now sent for the mouth to follow." },
         { kind: "prompt_removed", text: "Sege lifts his head toward the door." }, { kind: "prompt_added", text: "Sege throws the door open, breath held." }] };
         return null;
-      case "frames": if (a.action === "get") return { "S01-04": { start: "assets/kf.png", start_mode: "keyframe", end: null, end_mode: "own", end_state: "", next: "S01-05", prev: "S01-03", next_has_start: false } };
-        if (a.action === "options") return { "S01-04": { chosen: null, options: [], active: 0 } };
-        if (a.action === "support") return { title: "Seedance 2 Reference to Video", shots: { "S01-04": { model: "bytedance/seedance-2.0/image-to-video", swapped: true, supports_end: true, proven: false, end: null } } };
+      case "frames": {
+        const asked = ((a.data ?? {}) as { shots?: string[] }).shots ?? ["S01-04"];
+        const each = <T,>(v: T) => Object.fromEntries(asked.map((id) => [id, v]));
+        if (a.action === "get") return each({ start: "assets/kf.png", start_mode: "keyframe", end: null, end_mode: "own", end_state: "", next: "S01-05", prev: "S01-03", next_has_start: false });
+        if (a.action === "options") return each({ chosen: null, options: [], active: 0 });
+        if (a.action === "support") return { title: "Seedance 2 Reference to Video", shots: each({ model: "bytedance/seedance-2.0/image-to-video", swapped: true, supports_end: true, proven: false, end: null }) };
         if (a.action === "extend_info") return { shot: "S01-04", can_extend: true, advice: ["This shot changes who or what is on screen. Set an end frame (Frames, “where it lands”) with the changed look: a model that is shown where the shot must end completes the change, which extending alone will not."],
           shot_seconds: 12, take_seconds: 8, short_seconds: 4, model_longest: 8, take: "j4", source_take: "j4", provider: "fal", model: "bytedance/seedance-2.0/reference-to-video", suggest_seconds: 4, will_cover: 12, estimate_usd: 0.9, lip_synced: false }; return null;
+      }
       case "supervisor": case "media": return a.action === "list" ? [] : null;
       case "shot_sound": return soundCall(a);
       case "routing": if (a.action === "pick") return { provider: "fal", model: "bytedance/seedance-2.0/reference-to-video", label: "Seedance 2 Reference to Video" };
@@ -249,12 +260,15 @@ const mockShotLooks: Record<string, string> = {};
       case "add_reference": case "remove_reference": return { cast: { Sege: "x.png" } };
       case "director_command": return new Promise((r) => setTimeout(() => r({ id: "c1", summary: "The second chorus is redirected with stronger physical urgency, faster camera language and higher performance intensity.", not_done: "", changed: ["S07-01", "S07-02", "S07-03", "S07-04"] }), 900));
       case "undo_command": return { id: "c1", restored: [] };
-      case "render_preview": return { ...preview, inputs: [
+      case "render_preview": return { ...preview, manifest: { ...preview.manifest, title: ({ "bytedance/seedance-2.0/reference-to-video": "Seedance 2.0", "kling/v4/reference-to-video": "Kling 4" } as Record<string, string>)[(args as { model?: string } | undefined)?.model ?? ""] ?? preview.manifest.title }, inputs: [
         { role: "first_frame", label: "Starts from this frame (your approved keyframe)", path: "assets/keyframes/S01-04.png", sent: true },
         { role: "reference", label: "reference for Sege", path: "assets/refs/character_sege.png", sent: false },
         { role: "reference", label: "reference for Amara", path: "assets/refs/character_amara.png", sent: false },
         { role: "audio", label: "The song's vocal under this shot, for Sege to follow", path: null, sent: true }] };
-      case "render_catalog": return [{ provider: "fal", model: preview.manifest.model, title: preview.manifest.title, category: "image-to-video" }];
+      case "render_catalog": return [{ provider: "fal", model: preview.manifest.model, title: preview.manifest.title, category: "image-to-video" },
+        { provider: "fal", model: "bytedance/seedance-2.0/reference-to-video", title: "Seedance 2.0 Reference To Video", category: "image-to-video", rec: 1, video: true },
+        { provider: "fal", model: "kling/v4/reference-to-video", title: "Kling 4 Reference To Video", category: "image-to-video", rec: 2, video: true, fresh: true },
+        { provider: "fal", model: "fal-ai/kling-video/v3/turbo/pro/image-to-video", title: "Kling 3.0 Turbo Pro", category: "image-to-video", rec: 3 }];
       case "queue_render": return [];
       case "confirm_spend": return "devmock-token";
       case "spend_plan": return { provider: "fal", kind: "video", shots: [], free: false };
@@ -279,6 +293,9 @@ const mockShotLooks: Record<string, string> = {};
           shots: [{ id: "S01-01", scene: 1, heading: "THE CITY" }, { id: "S01-02", scene: 1, heading: "THE CITY" }] };
       }
       case "director_chat": {
+        if (a.action === "history") return { messages: [] };
+        if (a.action === "clear") return { messages: [] };
+        if (a.action === "who") return { provider: "openai", name: "OpenAI", local: false, model: "" };
         const m = String((a.data as { message?: string }).message ?? "");
         if (/coogler/i.test(m)) return { reply: "I've proposed directing it in Ryan Coogler's manner: warm, close and community-minded. Apply it when you are ready; your look won't change.", mode: "propose", proposals: ["p1"],
           steps: [{ tool: "list_director_styles", status: "done" }, { tool: "set_director_style", args: { id: "coogler" }, status: "proposed", proposal: "p1" }] };
@@ -293,6 +310,16 @@ const mockShotLooks: Record<string, string> = {};
             styles: j.styles.map((s: { id: string; name: string; tagline: string; region?: string; look: string | null }) => ({ id: s.id, name: s.name, tagline: s.tagline, region: s.region, look: s.look })) };
         });
       }
+      case "watch_film": {
+        if (a.action === "plan") { const st = Number(a.data?.start ?? 0), en = Number(a.data?.end ?? 60); return { recipient: "Google Gemini", model: "gemini-2.5-flash", start: st, end: en, seconds: en - st, usd: 0.01, code: "demo", total: 120, max_seconds: 120, sends: "A small preview of this part of the film (640 by 360) with its sound. No file names, no project files and no keys.", keeps: "Nothing is stored for you on Google's side by this app. The clip is deleted from this computer when it is done.", changes: "Nothing in your film. It only writes notes." }; }
+        if (a.action === "clear") { mockWatched = false; return { summary: "", findings: [], at: null }; }
+        if (a.action === "last" && !mockWatched) return { summary: "", findings: [], at: null };
+        mockWatched = true;
+        return { summary: "A short, lively clip. The singer's hand looks off for a moment and the cut at 0:12 lands a beat late.", at: "2026-12-06 12:00", findings: [
+          { id: "w1", start: 8, end: 10, level: "fix", kind: "picture", kind_label: "Picture", title: "The singer's hand has too many fingers", detail: "For about two seconds the hand on the microphone shows six fingers.", shots: ["S01-02"] },
+          { id: "w2", start: 12, end: 12.5, level: "look", kind: "cut", kind_label: "Cut", title: "The cut lands a beat late", detail: "The picture changes just after the drum hit.", shots: ["S01-03"] },
+          { id: "w3", start: 20, end: 24, level: "note", kind: "story", kind_label: "Story", title: "The chorus reads clearly", detail: "The change of place makes the song's turn easy to follow.", shots: ["S01-04"] }] };
+      }
       case "lookcheck": return { look: { id: "claymation", name: "Claymation", family: "stylised" }, strength: "standard", counts: { match: 0, other: 0, unrecorded: 0, yours: 2 },
         items: [{ id: "c_sege", name: "Sege", kind: "character", picture: "assets/refs/character_sege.png", state: "yours" }], flagged_shots: ["S01-04"], redraw: ["c_sege"], lead: "c_sege",
         advice: "2 of your reference pictures were not made in the Claymation look (they are yours, or were made before looks were recorded). If they look unlike Claymation, redraw them: a picture is followed before the words. The director's review flagged the look in 1 take." };
@@ -306,6 +333,8 @@ const mockShotLooks: Record<string, string> = {};
       case "save_project": return { saved: Date.now() / 1000 };
       case "render_estimate": {
         const m = (args as { model?: string } | undefined)?.model ?? "";
+        const one = (args as { shots?: string[] } | undefined)?.shots?.length === 1;
+        if (one && (m === preview.manifest.model || m === "bytedance/seedance-2.0/reference-to-video")) { const usd = m === preview.manifest.model ? 0.62 : 0.91; return { provider: "fal", model: m, shots: 1, usd, usd_known: usd, unknown: 0, basis: "4 s of video" }; }
         if (m === "kling") return { provider: "fal", model: m, shots: 1, usd: 0.56, usd_known: 0.56, unknown: 0, basis: "4 s (the shortest this model makes) × $0.14/s" };
         if (m.includes("seedance")) return { provider: "kie", model: m, shots: 1, usd: null, usd_known: 0, unknown: 1, kie_credits_est: 99, kie_usd_est: 0.49, basis: "≈99 credits per shot (what seedance-2 cost before)" };
       }
@@ -313,6 +342,17 @@ const mockShotLooks: Record<string, string> = {};
       return { provider: "fal", model: preview.manifest.model, shots: 68, usd: 108.12, usd_known: 108.12, unknown: 0, basis: "≈113k tokens × $0.014/1,000 tokens" };
       case "export_project": return new Promise((r) => setTimeout(() => r({ loudness: { lufs: -14.6, range_lu: 6.2, true_peak_db: -1.3 }, path: "C:\Users\you\Documents\PULSEFRAME\Exit Plan.pulseframe\exports\Exit Plan - Cinema (draft).mp4", preset: "Cinema 2.39:1", width: 1920, height: 804, fps: 24, duration: 191.44, shots: 70, rendered: 2, draft: true }), 800));
       case "plugin:event|listen": return 1;
+      case "refgen": if (a.action === "pack") { const id = (a.data as { id: string }).id;
+          const panels = (sheet: string, names: string[]) => names.map((label, n) => ({ id: `pack_${sheet}.${n}__${id}`, key: String(n), label, status: "not_started", file: null, outdated: false, inferred: [], job: null }));
+          return { name: "Sege", master: null, stale: false, pictures: ["assets/kf.png"], shared: {}, combined: false,
+            shows: [{ id: "face", label: "The face clearly", unseen: "facial features" }, { id: "full_body", label: "The whole body, head to feet", unseen: "legs and footwear" }, { id: "side", label: "The side (profile)", unseen: "the profile" }, { id: "back", label: "The back", unseen: "the back of the hair and clothing" }],
+            sheets: ([["turnaround", "Turnaround", ["Front", "Three-quarter front", "Side", "Three-quarter rear", "Back"]],
+              ["expressions", "Expressions", ["Neutral", "Joy", "Curiosity", "Surprise", "Sadness", "Anger", "Concern", "Determination"]],
+              ["poses", "Poses", ["Relaxed stance", "Walk", "Welcoming gesture", "Seated listening", "Surprised recoil", "Confident stance"]],
+              ["vocal", "Vocal performance", ["Rest", "M, B, P", "AH", "EE", "OO", "OH", "F, V", "Singing"]],
+              ["detail", "Details", ["Face close-up", "Hair from behind", "Hands", "Outfit and fabric", "Footwear", "Accessories"]]] as [string, string, string[]][])
+              .map(([sheet, title, names]) => ({ id: sheet, title, contact_sheet: null, panels: panels(sheet, names) })) }; }
+        return null;
       default: return null;
     }
   });

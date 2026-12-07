@@ -76,7 +76,7 @@ def test_the_assistant_never_gets_export_or_anything_that_deletes_and_the_prompt
     assert "export_film" not in names and "render_shots" in names and "set_director_style" in names
     assert not [n for n in names if any(w in n for w in ("delete", "trash", "remove", "queue"))]
     text = DC.tool_text()
-    assert "export_film" not in text and "set_director_style(id*)" in text
+    assert "export_film" not in text and "set_director_style(id*: text)" in text
 
 
 def test_it_is_bounded_in_steps_and_calls(tmp_path):
@@ -195,3 +195,27 @@ def test_arguments_followed_by_words_are_read_from_the_first_object_and_junk_is_
         assert r["status"] in ("done", "refused"), bad
     assert DC._run_call(d, {"tool": "project_summary", "args": "*"}, "propose")["status"] == "refused"
 
+
+
+def test_the_model_is_told_the_form_of_every_argument():
+    from pulseframe_analysis import agentapi
+    from pulseframe_analysis import directorchat as DC
+    text = DC.tool_text()
+    assert "fit*: {mode*: head|tail|window|speed, in_s: number 0 to 3600, speed: number 0.5 to 4}" in text
+    for name, t in DC.allowed(pictures=True).items():
+        line = DC.tool_text({name: t})
+        for value in t["inputSchema"]["properties"].get("kind", {}).get("enum", []):
+            assert value in line
+    kinds = agentapi.TOOLS["set_transition"]["inputSchema"]["properties"]["kind"]["enum"]
+    assert "kind*: " + "|".join(kinds) in text
+    assert "picture*: number of an attached picture" in DC.tool_text(DC.allowed(pictures=True))
+
+
+def test_a_refused_call_tells_the_model_the_form_expected_but_not_the_person(tmp_path):
+    from pulseframe_analysis import directorchat as DC
+    from .test_export_window import _project
+    d = _project(tmp_path)
+    m = Scripted([{"reply": "ok", "calls": [("set_transition", {"shots": ["S01-01"], "kind": "fade"})]}, {"reply": "done", "calls": []}])
+    out = DC.send(d, "soften the cut", client=m, model="m")
+    assert out["steps"][0]["status"] == "refused" and "expected" not in out["steps"][0]
+    assert "kind*: cut|dissolve" in m.seen[1]["input"][-1]["content"]

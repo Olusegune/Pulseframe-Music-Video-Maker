@@ -28,6 +28,8 @@ import subprocess
 import sys
 import time
 import uuid
+from .projectlock import writes
+from .projectlock import locked
 
 MODEL = "fal-ai/minimax/speech-02-hd"
 VOICES = [  # MiniMax preset voices (fal schema, 2026-10-01)
@@ -41,6 +43,38 @@ VOICES = [  # MiniMax preset voices (fal schema, 2026-10-01)
 ELEVEN = "https://api.elevenlabs.io"
 ELEVEN_MODELS = [("eleven_multilingual_v2", "Multilingual v2 (steady, best for long lines)"), ("eleven_flash_v2_5", "Flash v2.5 (fast, half the credits)"),
                  ("eleven_v3", "v3 (most expressive; accepts [sad], [laughs]... in the words)")]
+
+
+def _eleven_cache() -> str:
+    from .render import CACHE_DIR
+    return os.path.join(CACHE_DIR, "eleven_models.json")
+
+
+def eleven_models() -> list[tuple[str, str]]:
+    """The models above, plus any voice model ElevenLabs has listed since (kept by refresh_eleven_models)."""
+    try:
+        with open(_eleven_cache(), encoding="utf-8") as f:
+            extra = [(str(i), str(l)[:80]) for i, l in json.load(f) if re.fullmatch(r"eleven_[a-z0-9_]{1,60}", str(i))]
+    except (OSError, ValueError, TypeError):
+        extra = []
+    have = {i for i, _ in ELEVEN_MODELS}
+    return ELEVEN_MODELS + [(i, l) for i, l in extra if i not in have]
+
+
+def refresh_eleven_models() -> None:
+    """Ask ElevenLabs which models speak. Free; any trouble leaves the saved list as it was."""
+    import requests
+    try:
+        rows = requests.get(f"{ELEVEN}/v1/models", headers=_eleven_headers(), timeout=15).json()
+        found = [[r["model_id"], r.get("name") or r["model_id"]] for r in rows if r.get("can_do_text_to_speech")]
+        if found:
+            os.makedirs(os.path.dirname(_eleven_cache()), exist_ok=True)
+            with open(_eleven_cache(), "w", encoding="utf-8") as f:
+                json.dump(found, f)
+    except (Exception, SystemExit):
+        pass
+
+
 ELEVEN_CREDITS = {"eleven_flash_v2_5": 0.5}          # credits per character; other models cost one
 ELEVEN_VOICE_ID = re.compile(r"[A-Za-z0-9]{8,40}")
 EMOTIONS = ("neutral", "happy", "sad", "angry", "fearful", "disgusted", "surprised")
@@ -90,7 +124,7 @@ def _show_of(scene: str) -> str:
 def voices(show: str) -> dict:
     data = _read(os.path.join(show, "show.json"), {}) or {}
     return {"voices": data.get("voices") or {}, "presets": [{"id": i, "label": l} for i, l in VOICES], "emotions": list(EMOTIONS),
-            "model": MODEL, "eleven_models": [{"id": i, "label": l} for i, l in ELEVEN_MODELS], "eleven_key": bool(os.environ.get("ELEVENLABS_KEY"))}
+            "model": MODEL, "eleven_models": [{"id": i, "label": l} for i, l in eleven_models()], "eleven_key": bool(os.environ.get("ELEVENLABS_KEY"))}
 
 
 def _num(v, lo: float, hi: float, default: float) -> float:
@@ -106,7 +140,7 @@ def clean_voice(v: dict) -> dict:
         vid = str(v.get("voice_id") or "")
         if not ELEVEN_VOICE_ID.fullmatch(vid):
             raise SystemExit("Choose a voice from your ElevenLabs library.")
-        model = v.get("model") if v.get("model") in {i for i, _ in ELEVEN_MODELS} else ELEVEN_MODELS[0][0]
+        model = v.get("model") if v.get("model") in {i for i, _ in eleven_models()} else ELEVEN_MODELS[0][0]
         clean = {"provider": "elevenlabs", "voice_id": vid, "voice_name": str(v.get("voice_name") or "")[:80], "model": model,
                  "stability": _num(v.get("stability"), 0, 1, 0.5), "similarity": _num(v.get("similarity"), 0, 1, 0.75),
                  "style": _num(v.get("style"), 0, 1, 0.0), "speed": _num(v.get("speed"), 0.7, 1.2, 1.0)}
@@ -118,6 +152,7 @@ def clean_voice(v: dict) -> dict:
     return clean
 
 
+@writes
 def set_voice(show: str, character: str, v: dict) -> dict:
     character = (character or "").strip()
     if not character:
@@ -136,6 +171,7 @@ def dialogue(scene: str) -> dict:
     return _read(os.path.join(scene, "dialogue.json"), {"setting": "", "lines": []}) or {"setting": "", "lines": []}
 
 
+@writes
 def set_dialogue(scene: str, x: dict) -> dict:
     """Replace the scene's lines (the editor sends the whole list). Each line: character, text, emotion, pause (s)."""
     cur = dialogue(scene)
@@ -188,6 +224,7 @@ def _recording_path(scene: str, ln: dict) -> str | None:
     return path if os.path.isfile(path) and _within(os.path.join(scene, "recordings"), path) else None
 
 
+@writes
 def set_recording(scene: str, line_id: str, src: str) -> dict:
     """Use the user's own recording for one line. The file is copied into the scene (the original is never touched) and must be
     audio that can be read, up to three minutes."""
@@ -221,6 +258,7 @@ def set_recording(scene: str, line_id: str, src: str) -> dict:
     return {**d, "stale": _stale(scene, d)}
 
 
+@writes
 def clear_recording(scene: str, line_id: str) -> dict:
     """Go back to the generated voice for this line. The copied recording stays in the scene's recordings folder."""
     d = dialogue(scene)
@@ -405,6 +443,7 @@ def eleven_voices(query: str = "", page_token: str | None = None) -> dict:
         params["search"] = query.strip()[:80]
     if page_token:
         params["next_page_token"] = str(page_token)[:400]
+    refresh_eleven_models()
     r = requests.get(f"{ELEVEN}/v2/voices", headers=_eleven_headers(), params=params, timeout=30)
     if r.status_code in (401, 403):
         raise SystemExit("ElevenLabs refused the key. Check it in Settings.")
@@ -491,6 +530,7 @@ def native_seconds(text: str) -> float:
     return max(NATIVE_MIN, len(text.split()) / NATIVE_WPS)
 
 
+@writes
 def generate_native(scene: str) -> dict:
     """A scene the video model will speak itself: nothing is voiced or paid for. The lines get estimated timings and the scene a silent
     track of that length, so the Director can cut on the lines; the real sound comes from the rendered shots at export."""
@@ -555,14 +595,15 @@ def generate(scene: str) -> dict:
     tmp = os.path.join(scene, "song.tmp.wav")
     sf.write(tmp, np.stack([audio, audio], axis=1), RATE, subtype="PCM_16")
     os.replace(tmp, os.path.join(scene, "song.wav"))
-    d = dialogue(scene)
-    d["timings"] = timings
-    d["timings_native"] = False
-    d["generated"] = int(time.time())
-    _write(os.path.join(scene, "dialogue.json"), d)
-    p = _read(os.path.join(scene, "project.json"), {}) or {}
-    p.update({"song": "song.wav", "state": "new" if p.get("state") in (None, "dialogue") else p["state"], "dialogue": True})
-    _write(os.path.join(scene, "project.json"), p)
+    with locked(scene):
+        d = dialogue(scene)
+        d["timings"] = timings
+        d["timings_native"] = False
+        d["generated"] = int(time.time())
+        _write(os.path.join(scene, "dialogue.json"), d)
+        p = _read(os.path.join(scene, "project.json"), {}) or {}
+        p.update({"song": "song.wav", "state": "new" if p.get("state") in (None, "dialogue") else p["state"], "dialogue": True})
+        _write(os.path.join(scene, "project.json"), p)
     recorded = sum(1 for ln in plan if ln.get("recorded_file"))
     return {"duration": round(len(audio) / RATE, 2), "lines": len(timings), "voiced": len(todo), "recorded": recorded,
             "reused": len(plan) - len(todo) - recorded}

@@ -1,3 +1,4 @@
+import { Fold } from "./Fold";
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Library, type LoadedProject } from "./api";
@@ -98,15 +99,17 @@ export function MaterialsPanel({ project, hasPlan, onChanged, onOpenLibrary }: {
     <div className="insp-section">
       <h4>Materials {missing ? <span className="mat-need recommended">{missing} to add</span> : null}</h4>
       <MaterialsChecklist items={items} compact />
-      {shown.length > 0 && <div className="ref-grid">
+      {shown.length > 0 && <Fold id="matpics" title="Reference pictures" hint={`${shown.length}`} defaultOpen>
+      <div className="ref-grid">
         {shown.slice(0, 9).map((i) => (
           <div key={i.id} className="ref-tile" title={`${i.name} · ${i.kind}`}>
             {thumbs[i.files[0]] ? <img src={api.mediaUrl(`${project.dir}/${thumbs[i.files[0]]}`)} alt={i.name} /> : <span className="dim">…</span>}
             <span>{i.name}</span>
           </div>
         ))}
-      </div>}
+      </div>
       {shown.length > 9 && <div className="dim" style={{ fontSize: 12 }}>+{shown.length - 9} more</div>}
+      </Fold>}
       <div className="key-row" style={{ marginTop: 8 }}>
         <input className="text-input" placeholder="Character name" aria-label="Character name" value={name} onChange={(e) => setName(e.target.value)} />
         <button className="btn small" onClick={addCharacter} disabled={!name.trim()}>Add image…</button>

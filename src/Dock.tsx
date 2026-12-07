@@ -67,16 +67,16 @@ export function priceLabel(e: Estimate | null | undefined): string {
 }
 
 /** The price of one render, kept up to date as the choices change (asked of the engine once the choices settle). */
-export function useEstimate(dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image", deps: unknown[] = []): Estimate | null {
+export function useEstimate(dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image", deps: unknown[] = [], overrides?: Record<string, unknown>): Estimate | null {
   const [est, setEst] = useState<Estimate | null>(null);
   const key = shots.join(",");
   useEffect(() => {
     if (!dir || !shots.length || !provider) return;
     let live = true;
-    const t = setTimeout(() => { api.renderEstimate(dir, shots, provider, model, kind).then((e) => live && setEst(e)).catch(() => live && setEst(null)); }, 350);
+    const t = setTimeout(() => { api.renderEstimate(dir, shots, provider, model, kind, overrides).then((e) => live && setEst(e)).catch(() => live && setEst(null)); }, 350);
     return () => { live = false; clearTimeout(t); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dir, key, provider, model, kind, ...deps]);
+  }, [dir, key, provider, model, kind, JSON.stringify(overrides ?? null), ...deps]);
   return est;
 }
 

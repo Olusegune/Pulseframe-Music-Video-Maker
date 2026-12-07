@@ -23,6 +23,7 @@ import time
 import uuid
 
 from . import overlays as O
+from .projectlock import writes
 
 STYLES_PATH = os.path.join(os.path.expanduser("~"), ".pulseframe", "layer_styles.json")
 TEMPLATES_PATH = os.path.join(os.path.expanduser("~"), ".pulseframe", "layer_templates.json")
@@ -82,6 +83,7 @@ def _name(raw) -> str:
     return n
 
 
+@writes
 def save_style(d: str, layer_id: str, name) -> dict:
     """Keep how this layer looks and moves under a name (the same name replaces the old style)."""
     n = _name(name)
@@ -110,6 +112,7 @@ def _look_for(style: dict, kind: str) -> dict:
     return {k: v for k, v in (style.get("look") or {}).items() if k in keep}
 
 
+@writes
 def apply_style(d: str, name, ids: list) -> dict:
     """Give these layers the saved style. Sizes carry over only between layers of the same kind; a font that is not available in this project is left out."""
     n = _name(name).lower()
@@ -148,6 +151,7 @@ def list_templates() -> dict:
     return {"templates": [{"name": t["name"], "layers": len(t["layers"]), "seconds": t.get("seconds", 0), "saved": t.get("saved", 0)} for t in _templates()]}
 
 
+@writes
 def template_save(d: str, ids: list, name) -> dict:
     """Keep these layers together under a name: what they say, how they look and move, where they sit, and when, relative to the first of them."""
     n = _name(name)
@@ -187,6 +191,7 @@ def template_delete(name) -> dict:
     return list_templates()
 
 
+@writes
 def template_apply(d: str, name, at) -> dict:
     """Put the template's layers down starting at `at` seconds. They are ordinary layers, in a group of their own, so one use can be removed again."""
     n = _name(name).lower()
@@ -217,6 +222,7 @@ def template_apply(d: str, name, at) -> dict:
     return {"made": len(made), "group": group, "layers": O.resolve(d), "seconds": tpl.get("seconds", 0)}
 
 
+@writes
 def template_remove_group(d: str, group) -> dict:
     g = str(group or "")
     if not g.startswith("tpl:"):
@@ -264,6 +270,7 @@ def line_times(lines: list[dict]) -> list[tuple[float, float]]:
     return out
 
 
+@writes
 def lyrics_layers(d: str, spec: dict) -> dict:
     """One text layer per lyric line, timed to the line. `style` (a saved name) or `from_layer` (a layer id) sets how they look; otherwise movement, position, size and colour."""
     lines = _lines(d)
@@ -303,6 +310,7 @@ def lyrics_layers(d: str, spec: dict) -> dict:
     return {"made": len(made), "layers": O.resolve(d), "captions_on": on}
 
 
+@writes
 def lyrics_remove(d: str) -> dict:
     items = O.load(d)
     keep = [o for o in items if o.get("group") != GROUP]

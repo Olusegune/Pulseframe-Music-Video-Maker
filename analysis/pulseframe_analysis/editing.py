@@ -21,6 +21,7 @@ import sys
 import time
 
 from .projectlock import locked
+from .projectlock import writes
 
 SCHEMA = 1
 FPS = 24
@@ -277,6 +278,7 @@ def _finite(v) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
 
 
+@writes
 def _apply(d: str, entry: dict, which: str, other: str) -> None:
     """Put `which` ('before' or 'after') back, but only where the project is still as `other` left it. The record may have come from a shared project, so every value is checked as if it were new."""
     if entry.get("kind") == "cut":

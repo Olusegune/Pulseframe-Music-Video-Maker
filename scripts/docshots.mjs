@@ -44,13 +44,32 @@ const SAMPLE_LIST = `(() => { const d = 86400, n = Math.floor(Date.now() / 1000)
 const actionsMenu = `{ const b = [...document.querySelectorAll(".topbar button")].find((x) => x.textContent.trim().startsWith("Actions")); if (!b) throw new Error("no Actions menu"); b.click(); } ${wait(600)}`;
 const scrollTo = (sel) => `document.querySelector(${JSON.stringify(sel)}).scrollIntoView({ block: "center" }); ${wait(500)}`;
 
+const standIn = `{ const c = document.createElement("canvas"); c.width = 640; c.height = 640; const g = c.getContext("2d"); g.fillStyle = "#e9e5dd"; g.fillRect(0, 0, 640, 640); g.fillStyle = "#8d8578";
+  g.beginPath(); g.arc(320, 170, 70, 0, 7); g.fill(); g.fillRect(240, 250, 160, 200); g.fillRect(250, 450, 55, 160); g.fillRect(335, 450, 55, 160);
+  for (const i of document.querySelectorAll("img")) if (!i.naturalWidth) i.src = c.toDataURL(); } ${wait(500)}`;
+const approvedPack = `{ const ti = window.__TAURI_INTERNALS__; const orig = ti.invoke.bind(ti); ti.invoke = async (c, a, o) => { const r = await orig(c, a, o); return c === "refgen" && a.action === "pack" && r ? { ...r, sheets: r.sheets.map((s, n) => ({ ...s, panels: s.panels.map((p, k) => n < 2 ? { ...p, status: n === 0 && k < 3 ? "approved" : "generating" } : p) })), master: { n: 1, file: r.pictures[0], use_style: false, use_proportions: false, change: "" } } : r; }; }`;
+const openRough = `${pickShot("01-04")} ${tab("Shot")} { document.querySelector(".previs").closest("details").querySelector("summary").click(); } ${wait(800)} ${scrollTo(".previs")}`;
+// the preview has no video file: a drawn stand-in for a blocked-out shot, so the screenshot shows where the picture goes
+const videoPoster = (sel) => `{ const c = document.createElement("canvas"); c.width = 1280; c.height = 720; const g = c.getContext("2d"); g.fillStyle = "#3a3f47"; g.fillRect(0, 0, 1280, 720); g.fillStyle = "#4a505a"; g.fillRect(0, 470, 1280, 250);
+  g.strokeStyle = "#6a717d"; for (let x = -640; x <= 1920; x += 160) { g.beginPath(); g.moveTo(640 + (x - 640) * 0.35, 470); g.lineTo(x, 720); g.stroke(); }
+  g.fillStyle = "#b9bec7"; for (const [x, s] of [[470, 1], [800, 0.8]]) { g.beginPath(); g.arc(x, 540 - 300 * s, 44 * s, 0, 7); g.fill(); g.fillRect(x - 55 * s, 540 - 250 * s, 110 * s, 250 * s); }
+  const v = document.querySelector(${JSON.stringify(sel)}); v.removeAttribute("src"); v.load(); v.poster = c.toDataURL(); v.style.visibility = "visible"; } ${wait(800)}`;
+
 export const SHOTS = {
+  "reference-pack": { steps: `${openStudio} ${rail("Assets")} ${tab("Reference pack")} ${wait(1200)} ${standIn} ${scrollTo(".pack h4")} document.querySelector(".pack").scrollIntoView({ block: "start" }); ${wait(500)}`, alt: "The Reference pack tab: choosing and approving the master picture" },
+  "reference-pack-sheets": { steps: `${openStudio} ${approvedPack} ${rail("Assets")} ${tab("Reference pack")} ${wait(1200)}  document.querySelector(".pack").scrollIntoView({ block: "start" }); ${wait(500)}`, alt: "The five sheets with their panels" },
+  "rough-animation": { steps: `${openStudio} ${openRough} ${videoPoster(".previs video")} document.querySelector(".previs").scrollIntoView({ block: "start" }); ${wait(500)}`, clip: ".inspector", alt: "A shot's Rough animation section with a version attached" },
+  "rough-route": { steps: `${openStudio} ${openRough} ${scrollTo(".pv-route")}`, clip: ".inspector", alt: "Choosing what a render is sent of the rough animation" },
+  "rough-rehearsal": { steps: `${openStudio} ${openRough} { const b = [...document.querySelectorAll(".previs button")].find((x) => x.textContent === "Rehearse with the song"); b.click(); } ${wait(1200)} ${videoPoster(".pv-stage video")}`, clip: ".pv-rehearse", alt: "Rehearsing a rough animation with the song" },
   home: { steps: `${openStudio} ${stubProjects("[]")} ${rail("Home")} ${wait(1500)}`, alt: "The Home screen on a first visit: drop a song, or choose Create from song or New project" },
   "home-returning": { steps: `${openStudio} ${stubProjects(SAMPLE_LIST)} ${rail("Home")} ${wait(1500)}`, alt: "The Home screen with projects: carry on with the last one, start something new, or open an earlier one" },
   actions: { steps: `${openStudio} ${actionsMenu}`, clip: ".topbar, .menu.tb-actions", alt: "The Studio's Actions menu" },
-  "rail-more": { steps: `${openStudio} document.querySelector(".rail-fold").click(); ${wait(600)}`, alt: "The left rail: the tools for the current step, and the rest under More" },
+  "rail-more": { steps: `${openStudio} document.querySelectorAll(".rail-fold")[3].click(); ${wait(600)}`, alt: "The left rail: Plan, Cast, Shots and Finish, with the group the film is at unfolded" },
   project: { steps: `${openStudio} { document.querySelector('[aria-label="Hide the timeline"]').click(); } ${wait(900)}`, clip: ".inspector", alt: "The Project panel: a summary, the materials checklist, the look, and folded sections" },
   "inspector-shot": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Shot")}`, clip: ".inspector", alt: "A shot's four tabs: Shot, Keyframe, Compose and Video" },
+  "reference-pictures": { steps: `${openStudio} ${scrollTo(".ref-grid")} for (const s of document.querySelectorAll(".ref-tile > .dim")) s.replaceWith(Object.assign(document.createElement("img"), { alt: "" })); ${standIn}`, clip: ".inspector", alt: "The reference pictures in the Project panel, which can be folded away" },
+  "model-picker": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${click("button", "Director Mode")} ${wait(800)} ${click('.inspector .mp-current[aria-label^="Model:"]')} document.querySelector('.inspector .mp-current[aria-label^="Model:"]').scrollIntoView({ block: "start" }); ${wait(600)}`, clip: ".inspector", alt: "The model picker open: search, recommended models and the takes video mark" },
+  "compare-models": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${click("button", "Compare models…")} ${click('.mc-sheet .mp-current')} ${click('.mc-sheet [title="bytedance/seedance-2.0/reference-to-video"]')} ${wait(1200)}`, clip: ".mc-sheet", alt: "Compare models: each model's price and the total, before anything is sent" },
   studio: { steps: `${openStudio} ${pickShot("01-04")}`, alt: "The Studio: player, shots on the song's timeline, and the inspector" },
   shortcuts: { steps: `${openStudio} window.dispatchEvent(new KeyboardEvent("keydown", { key: "?", shiftKey: true })); ${wait(700)}`, alt: "The keyboard shortcuts list (press ?)" },
   // screens that are not in the guide yet; used by the audit (PF_OUT=... node scripts/docshots.mjs export review ...)

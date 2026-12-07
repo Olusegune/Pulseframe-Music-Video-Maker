@@ -1,0 +1,77 @@
+import { useCallback, useEffect, useState } from "react";
+import { ListEmpty, ListGroup, ListRow, ListSheet, ShotChips } from "./ListSheet";
+import { api, errorText, type WatchPlan, type WatchResult } from "./api";
+
+const TITLE = { fix: "Fix first", look: "Worth a look", note: "For your information" } as const;
+
+/** 83.5 -> "1:24". Pure. */
+export function clock(s: number): string {
+  const t = Math.max(0, Math.round(s));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+}
+
+/** The price in words. Pure. */
+export function priceWords(usd: number): string {
+  return usd < 0.01 ? "under 1 cent" : `about $${usd.toFixed(2)}`;
+}
+
+/** Watch my film: a small preview of one part of the film, with its sound, goes to Google Gemini, which says what it saw and heard, by time.
+ *  The sheet is the confirmation: it says who gets what, for which part and at what price, and nothing is sent until the main button is pressed.
+ *  What comes back is notes only. Nothing in the film changes. */
+export function WatchFilmSheet({ dir, onClose, onShot }: { dir: string; onClose: () => void; onShot: (id: string) => void }) {
+  const [plan, setPlan] = useState<WatchPlan | null>(null);
+  const [from, setFrom] = useState("0");
+  const [to, setTo] = useState("60");
+  const [res, setRes] = useState<WatchResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  useEffect(() => { api.watchLast(dir).then((r) => { if (r.findings.length || r.summary) setRes(r); }).catch(() => undefined); }, [dir]);
+  useEffect(() => {
+    const a = Number(from), b = Number(to);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return;
+    const t = setTimeout(() => { api.watchPlan(dir, a, b).then((p) => { setPlan(p); setErr(""); }).catch((e) => setErr(errorText(e))); }, 250);
+    return () => clearTimeout(t);
+  }, [dir, from, to]);
+
+  const send = useCallback(() => {
+    if (!plan) return;
+    setBusy(true); setErr("");
+    api.watchRun(dir, plan.start, plan.end, plan.code).then(setRes).catch((e) => setErr(errorText(e))).finally(() => setBusy(false));
+  }, [dir, plan]);
+
+  const groups = (["fix", "look", "note"] as const).map((l) => ({ level: l, items: (res?.findings ?? []).filter((f) => f.level === l) })).filter((g) => g.items.length);
+  return (
+    <ListSheet label="Watch my film" title="Watch my film" className="wf-sheet" onClose={onClose}
+               status={busy ? "Watching…" : res?.at ? `Notes from ${res.at}${res.start != null ? `, ${clock(res.start)} to ${clock(res.end ?? 0)}` : ""}` : ""}
+               intro="An AI watches a small preview of one part of your film, with its sound, and tells you what it saw and heard. It only writes notes. Nothing in your film changes."
+               foot={<>
+                 {res && <button className="btn" disabled={busy} onClick={() => { api.watchClear(dir).then(() => setRes(null)).catch((e) => setErr(errorText(e))); }}>Clear the notes</button>}
+                 <button className="btn" onClick={onClose}>Close</button>
+                 <button className="btn primary" disabled={busy || !plan} onClick={send}>{busy ? "Watching…" : plan ? `Send and watch (${priceWords(plan.usd)})` : "Send and watch"}</button></>}>
+      <section className="wf-ask" aria-label="What will be sent">
+        <div className="wf-part">
+          <label>From (seconds)<input type="number" min={0} step={1} value={from} onChange={(e) => setFrom(e.target.value)} disabled={busy} /></label>
+          <label>To (seconds)<input type="number" min={0} step={1} value={to} onChange={(e) => setTo(e.target.value)} disabled={busy} /></label>
+          {plan && <span className="dim">{clock(plan.start)} to {clock(plan.end)} · {Math.round(plan.seconds)} s of {Math.round(plan.total)} s (up to {plan.max_seconds} s at once)</span>}
+        </div>
+        {plan && <ul className="wf-facts">
+          <li><b>Goes to:</b> {plan.recipient} ({plan.model}), with your own Google key.</li>
+          <li><b>What is sent:</b> {plan.sends}</li>
+          <li><b>What is kept:</b> {plan.keeps}</li>
+          <li><b>Price:</b> {priceWords(plan.usd)}, charged to your Google account. This is an estimate.</li>
+          <li><b>What changes:</b> {plan.changes}</li></ul>}
+      </section>
+      {busy && <div className="q-live"><span className="spin sm" /> Making the preview and waiting for the answer. This can take a minute.</div>}
+      {err && <div className="error-text" role="alert">{err}</div>}
+      {res?.summary && <p className="wf-summary" role="note"><b>In short:</b> {res.summary}</p>}
+      {groups.map((g) => (
+        <ListGroup key={g.level} title={TITLE[g.level]} count={g.items.length} tone={g.level}>
+          {g.items.map((f) => (
+            <ListRow key={f.id} tone={g.level} title={`${clock(f.start)}${f.end > f.start ? `–${clock(f.end)}` : ""}  ${f.title}`} detail={`${f.kind_label}. ${f.detail}`.trim()}
+                     shots={<ShotChips shots={f.shots} onShot={(s) => { onShot(s); onClose(); }} />} />))}
+        </ListGroup>))}
+      {res && !groups.length && <ListEmpty>Nothing came up in this part.</ListEmpty>}
+    </ListSheet>
+  );
+}

@@ -31,6 +31,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
     if (!routed.current && p?.provider && p.provider !== "comfyui") { routed.current = true; setProvider(p.provider); setModel(p.model!); }
   }, [route]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [catalogError, setCatalogError] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [fixHand, setFixHand] = useState(false);              // Fix a hand: redraw only the marked part of the approved keyframe
   const [error, setError] = useState("");
@@ -53,7 +54,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const ready = !!shownJob?.output && shownJob.state === "ready";
   const inUse = ready && shownRef === approved;
 
-  useEffect(() => { if (director) api.renderCatalog(provider, "image").then(setCatalog).catch(() => setCatalog([])); }, [director, provider]);
+  useEffect(() => { setCatalogError(""); if (director) api.renderCatalog(provider, "image").then(setCatalog).catch((e) => { setCatalog([]); setCatalogError(errorText(e)); }); }, [director, provider]);
   // What would be asked of the model (free; nothing is uploaded), so the shape and the choices can be shown beside the button.
   const [settled, setSettled] = useState(pins);
   useEffect(() => { const t = setTimeout(() => setSettled(pins), 400); return () => clearTimeout(t); }, [pins]);
@@ -129,14 +130,14 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
         <div className="set-title"><I.Sliders size={14} /> Settings</div>
         {director ? (
           <>
-            <div className="seg" role="group" aria-label="Image provider">
+            <div className="seg" role="group" aria-label="Image service">
               {(["fal", "kie", "google", "openai"] as const).map((p) => (
                 <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_IMAGE_MODEL[p]); setPins({}); }}>
                   <i className={`key-dot ${keys[p] ? "on" : ""}`} title={keys[p] ? "Key added" : "No key yet"} />{PROVIDER_NAME[p]}</button>
               ))}
             </div>
-            <ModelPicker catalog={catalog} value={model} onChange={(m) => { setModel(m); setPins({}); }} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
-            <div className="hint-row">{catalog.length ? `${catalog.length} image models` : "Loading models…"}</div>
+            <ModelPicker catalog={catalog} value={model} onChange={(m) => { setModel(m); setPins({}); }} label="Image model" onRefresh={async () => { setCatalog(await api.renderCatalog(provider, "image", true)); setCatalogError(""); }} />
+            <div className="hint-row">{catalog.length ? `${catalog.length} image models` : catalogError || "Loading models…"}</div>
           </>
         ) : (
           <div className="set-line"><I.Sparkle size={14} /> {PROVIDER_NAME[provider]} · {modelName} <span className="dim">· change in Director Mode</span></div>

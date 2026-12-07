@@ -28,6 +28,7 @@ import subprocess
 import sys
 import time
 import uuid
+from .projectlock import writes
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".svg")
@@ -108,6 +109,7 @@ def history(d: str) -> dict:
     return {"can_undo": bool(h["undo"]), "can_redo": bool(h["redo"]), "undo": len(h["undo"]), "redo": len(h["redo"])}
 
 
+@writes
 def undo(d: str) -> list[dict]:
     """Put the layers back as they were before the last change."""
     h = _history(d)
@@ -120,6 +122,7 @@ def undo(d: str) -> list[dict]:
     return resolve(d)
 
 
+@writes
 def redo(d: str) -> list[dict]:
     h = _history(d)
     if not h["redo"]:
@@ -575,7 +578,7 @@ def _pass(d: str, video: str, out: str, first_frame: int | None, frames: int | N
     if chains:
         with open(graph, "w", encoding="utf-8") as fh:       # the filter graph goes in a file: with dozens of layers it is far longer than a command line may be
             fh.write(";\n".join(chains))
-        cmd += ["-filter_complex_script", graph, "-map", f"[{prev}]"]
+        cmd += ["-/filter_complex", graph, "-map", f"[{prev}]"]
     else:                                                    # nothing is up during this slice: the film itself, encoded the same way so the slices join
         cmd += ["-map", "0:v"]
     cmd += ["-map", "0:a?", "-c:a", "copy"] if with_sound else ["-an"]
@@ -754,6 +757,7 @@ def _clean(d: str, x: dict, cur: dict | None = None) -> dict:
     return o
 
 
+@writes
 def add(d: str, x: dict) -> list[dict]:
     items = load(d)
     if len(items) >= MAX_OVERLAYS:
@@ -782,6 +786,7 @@ def add(d: str, x: dict) -> list[dict]:
     return resolve(d)
 
 
+@writes
 def update(d: str, oid: str, x: dict) -> list[dict]:
     items = load(d)
     i = next((k for k, o in enumerate(items) if o.get("id") == oid), None)
@@ -808,12 +813,14 @@ def update(d: str, oid: str, x: dict) -> list[dict]:
     return resolve(d)
 
 
+@writes
 def remove(d: str, oid: str) -> list[dict]:
     items = load(d)
     _save(d, [o for o in items if o.get("id") != oid])
     return resolve(d)
 
 
+@writes
 def reorder(d: str, oid: str, to) -> list[dict]:
     """Move a layer in the drawing order (the list order: the last one is drawn on top). `to` is up | down | top | bottom, or a list position."""
     items = load(d)
@@ -839,6 +846,7 @@ def reorder(d: str, oid: str, to) -> list[dict]:
     return resolve(d)
 
 
+@writes
 def duplicate(d: str, oid: str) -> list[dict]:
     """A copy of a layer just above it, nudged down a little so it can be seen."""
     items = load(d)
@@ -872,6 +880,7 @@ def preview(d: str, oid: str, W: int = 960, H: int = 540) -> dict:
     return {"path": os.path.relpath(out, d).replace(os.sep, "/")}
 
 
+@writes
 def sync_package(d: str) -> list[dict]:
     """Bring in the text signs a Producer package listed in overlay_map.json: {id, text, section, file}. Re-importing updates a sign's
     text and picture but keeps what you changed (timing, position, size, whether it is on)."""

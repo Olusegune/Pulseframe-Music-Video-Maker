@@ -1,8 +1,7 @@
 {
-  "version": "1.67.0",
-  "date": "4 Dec 2026",
+  "version": "1.102.0",
+  "date": "7 Dec 2026",
   "notes": [
-    "Create an asset in one window: description with a writing helper, reference pictures, shape and image model",
-    "Every art style card now shows a preview picture"
+    "Happy Wan video on Kie.ai and fal.ai, and model lists that refresh themselves so newly released models appear."
   ]
 }

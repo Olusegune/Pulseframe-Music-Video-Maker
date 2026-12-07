@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Library, type RefItem, type RefKind, type Revision } from "./api";
 import { AffectedShots } from "./AffectedShots";
@@ -6,8 +6,11 @@ import { AssetCreate } from "./AssetCreate";
 import { AssetPrompt } from "./AssetPrompt";
 import { RemovedNote, useAssetOps } from "./AssetEdit";
 import { isPicture, KIND_LABEL, LibrarySheet, ROLE_LABEL } from "./Board";
-import { ProducerImport } from "./ProducerImport";
+import { AssetImport } from "./AssetImport";
+import { CropBoard } from "./CropBoard";
+import { PackTab } from "./PackTab";
 import { Fold } from "./Fold";
+import { ProportionsTab } from "./ProportionsTab";
 import { RefGenSheet } from "./RefGen";
 import { Sheet } from "./Sheet";
 import * as I from "./icons";
@@ -18,7 +21,7 @@ const ANGLES: Partial<Record<RefKind, string[]>> = { character: ["front", "three
 const ANGLE: Record<string, string> = { front: "Front", three_quarter: "Three-quarter", side: "Side", back: "Back", face: "Face" };
 const GROUP: Partial<Record<RefKind, string>> = { character: "Characters", wardrobe: "Wardrobe", set: "Sets", prop: "Props", lighting: "Lighting", style: "Style" };
 const ALWAYS: RefKind[] = ["character", "wardrobe", "set", "prop"];
-const TABS = ["Overview", "Views", "Versions", "Details"] as const;
+const TABS = ["Overview", "Views", "Proportions", "Reference pack", "Versions", "Details"] as const;
 const HOW: Record<string, string> = { generated: "Made here", chosen: "Chosen by you", found: "Added", imported: "Imported" };
 
 /** The library writes its rules into the notes as sentences; what is left is the description. */
@@ -40,17 +43,24 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const [creating, setCreating] = useState(false);
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [marked, setMarked] = useState<string[] | null>(null);       // not null while choosing several to delete
-  const [panel, setPanel] = useState<"make" | "views" | "library" | "affected" | "producerone" | null>(null);
+  const [panel, setPanel] = useState<"make" | "views" | "library" | "affected" | "import" | null>(null);
   const [err, setErr] = useState("");
   const [sceneOf, setSceneOf] = useState<Record<string, number>>({});
   const [find, setFind] = useState("");
   const [only, setOnly] = useState<RefKind | null>(null);
   const [shut, setShut] = useState<RefKind[]>([]);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
+  const shapeGuard = useRef<(() => Promise<boolean>) | null>(null);
+  const registerShapeGuard = useCallback((guard: (() => Promise<boolean>) | null) => { shapeGuard.current = guard; }, []);
+  const leave = async (action: () => void) => { if (await (shapeGuard.current?.() ?? true)) action(); };
+  const selectTab = (next: (typeof TABS)[number]) => { if (next !== tab) void leave(() => setTab(next)); };
+  const close = () => { void leave(onClose); };
   const [shown, setShown] = useState(0);
   const [zoom, setZoom] = useState(false);
+  const [cutting, setCutting] = useState(false);
   const [full, setFull] = useState(false);
   const [allScenes, setAllScenes] = useState(false);
+  const [missing, setMissing] = useState<number | null>(null);        // how many assets have no picture of their own
 
   const load = useCallback(() => {
     api.library<Library>(dir, "library").then(setLib).catch((e) => setErr(errorText(e)));
@@ -60,6 +70,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       setUsedIn(used);
       setSceneOf(Object.fromEntries(b.shots.map((sh) => [sh.id, sh.scene])));
     }).catch(() => setUsedIn({}));                      // no shot list yet: nothing uses anything
+    api.refgen<{ candidates: unknown[] }>(dir, "status", {}).then((s) => setMissing(Array.isArray(s?.candidates) ? s.candidates.length : null)).catch(() => setMissing(null));
   }, [dir]);
   useEffect(() => { load(); }, [load]);
   const changed = useCallback(() => { load(); onChanged(); }, [load, onChanged]);
@@ -70,6 +81,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const pictures = it?.files.filter(isPicture) ?? [];
   const history = [...(it?.revisions ?? [])].reverse();
   const angles = (it && !it.sheet && ANGLES[it.kind]) || [];
+  const shaped = it?.kind === "character" && !it.sheet;
   const views = angles.map((a) => ({ angle: a, file: it?.views?.[a] && it.files.includes(it.views[a]) ? it.views[a] : undefined }));
   const made = views.filter((v) => v.file).length;
   const toMake = views.filter((v) => !v.file);
@@ -115,7 +127,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
     : <span className={`as-none ${cls}`} {...(alt ? { role: "img", "aria-label": `${alt}: no picture` } : { "aria-hidden": true })}><I.ImageIcon size={16} /></span>;
   const state = (r: Revision) => (r.id === it?.current ? "In use" : r.state === "rejected" ? "Rejected" : "Earlier");
   const when = (r: Revision) => [HOW[r.source?.how ?? ""], r.at && new Date(r.at * 1000).toLocaleDateString(), `${r.files.length} ${r.files.length === 1 ? "picture" : "pictures"}`].filter(Boolean).join(" · ");
-  const pick = (i: RefItem) => { setId(i.id); setShown(0); setZoom(false); setAllScenes(false); };
+  const pick = (i: RefItem) => { if (i.id !== it?.id) void leave(() => { setId(i.id); setShown(0); setZoom(false); setAllScenes(false); }); };
 
   const matches = items.filter((i) => i.name.toLowerCase().includes(find.trim().toLowerCase()));
   const kinds = KINDS.filter((k) => ALWAYS.includes(k) || items.some((i) => i.kind === k));
@@ -129,7 +141,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const description = it ? describeAsset(it) : "";
   const starting = it ? [description || it.name, it.locked_rules?.length ? `Keep exactly: ${it.locked_rules.join("; ")}.` : ""].filter(Boolean).join(" ") : "";
   const usesOf = (ids: string[]) => [...new Set(ids.flatMap((x) => usedIn[x] ?? []))].sort();
-  const removeOne = (i: RefItem) => ops.remove(i, lib?.pinned?.[i.id] ?? [], usedIn[i.id] ?? []);
+  const removeOne = (i: RefItem) => leave(() => { void ops.remove(i, lib?.pinned?.[i.id] ?? [], usedIn[i.id] ?? []); });
   const mark = (x: string) => setMarked((m) => (m?.includes(x) ? m.filter((y) => y !== x) : [...(m ?? []), x]));
 
   const versions = (rows: Revision[]) => <ul className="as-history">{rows.map((r) => <li key={r.id}>{thumb(r.files[0]?.path, `${it!.name}, version ${r.id.slice(2)}`, "as-mini")}
@@ -138,18 +150,22 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
     <span><b>{ANGLE[v.angle]}</b><span className={`as-badge ${v.file ? "ok" : "no"}`}>{v.file ? "Added" : "Missing"}</span></span></li>)}</ul>;
   const makeViews = <button className="btn" onClick={() => setPanel("views")} title="You see the price before anything is sent">{toMake.length ? "Make views…" : "Make views again…"}</button>;
   const pictureButtons = <div className="as-actions">
+    {it && ["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
+      <button className="btn" onClick={() => { void leave(() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }); }}
+        title="Write what it should look like and make a picture. You see the price first."><I.Sparkle size={15} /> Create an image…</button>}
     <button className="btn" onClick={addPicture}><I.ImageIcon size={15} /> Add my picture…</button>
     {!!pictures.length && <button className="btn ghost" onClick={() => it && ops.replacePicture(it)}><I.Refresh size={15} /> Replace the main picture…</button>}
+    {!!pictures.length && <button className="btn ghost" onClick={() => setCutting(true)} title="Make a new asset from part of the picture shown. Free."><I.Focus size={15} /> Cut out a part…</button>}
   </div>;
 
   return (
-    <Sheet onDismiss={onClose} label="Asset studio" className="asset-studio">
+    <Sheet onDismiss={close} label="Asset studio" className="asset-studio">
       <div className="as-top"><I.Layers size={22} /><h2>Asset studio</h2><div style={{ flex: 1 }} />
-        <button className="btn ghost" onClick={() => setPanel("make")} title="Make pictures for assets that have none. You see the price before anything is sent.">Make missing pictures…</button>
-        <button className="btn ghost" onClick={() => setPanel("producerone")} title="Bring in approved pictures from a ProducerOne package. Free, nothing is rendered.">Update from ProducerOne…</button>
-        <button className="btn" onClick={() => setPanel("library")} title="Names, notes, scenes and removing"><I.Folder size={15} /> Open the library…</button>
-        <button className="btn primary" onClick={() => setCreating(true)}>Create asset</button>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
+        <button className="btn ghost" onClick={() => { void leave(() => setPanel("make")); }} title="Make pictures for assets that have none. You see the price before anything is sent." disabled={missing === 0}>{missing === 0 ? "No pictures missing" : missing ? `Make missing pictures (${missing})…` : "Make missing pictures…"}</button>
+        <button className="btn ghost" onClick={() => { void leave(() => setPanel("import")); }} title="Bring in your own pictures or a ProducerOne package. Free, nothing is rendered.">Import…</button>
+        <button className="btn" onClick={() => { void leave(() => setPanel("library")); }} title="Names, notes, scenes and removing"><I.Folder size={15} /> Open the library…</button>
+        <button className="btn primary" onClick={() => { void leave(() => setCreating(true)); }}>Create asset</button>
+        <button className="icon-btn" onClick={close} aria-label="Close"><I.Close size={18} /></button></div>
       {(err || ops.err) && <div className="error-text" role="alert">{err || ops.err}</div>}
       {ops.removed && <RemovedNote name={ops.removed.name} onUndo={ops.undo} onDismiss={ops.dismiss} />}
       {!lib ? <div className="dim">Loading…</div> : !it ? <p className="dim as-empty">No assets yet. Press Create asset, and start with a character: they matter most.</p> :
@@ -170,7 +186,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
             </div>
             {marked && <div className="as-listbar"><span className="dim">{marked.length} selected</span><div style={{ flex: 1 }} />
               <button className="btn small danger" disabled={!marked.length}
-                onClick={async () => { if (await ops.removeMany(items.filter((i) => marked.includes(i.id)), usesOf(marked))) setMarked(null); }}><I.Trash size={14} /> Delete selected…</button></div>}
+                onClick={() => { void leave(() => { void ops.removeMany(items.filter((i) => marked.includes(i.id)), usesOf(marked)).then((ok) => { if (ok) setMarked(null); }); }); }}><I.Trash size={14} /> Delete selected…</button></div>}
             {kinds.filter((k) => (only === null || only === k)).map((k) => {
               const rows = matches.filter((i) => i.kind === k);
               if (!rows.length) return null;
@@ -196,6 +212,12 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
               {used.length > 0 && <span className="as-badge ok"><I.Check size={13} /> In this film</span>}
               {it.canonical && <span className="as-badge gold"><I.Lock size={13} /> Canonical</span>}
               <div style={{ flex: 1 }} />
+              {!it.sheet && items.some((i) => i.kind === it.kind && i.id !== it.id && !i.sheet) &&
+                <select className="text-input as-merge" aria-label="Merge a duplicate into this asset" value=""
+                  onChange={(e) => { const dup = items.find((i) => i.id === e.target.value); if (dup) ops.merge(it, dup); }}>
+                  <option value="">Merge a duplicate…</option>
+                  {items.filter((i) => i.kind === it.kind && i.id !== it.id && !i.sheet).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+                </select>}
               <button className="btn small ghost" onClick={() => removeOne(it)}><I.Trash size={14} /> Delete asset…</button></div>
             {description && <p className="as-desc">{description}</p>}
             <div className="as-card as-hero">
@@ -211,19 +233,20 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
               {pictureButtons}
             </div>
             <div className="as-tabs" role="tablist" aria-label="About this asset">
-              {TABS.filter((t) => t !== "Views" || angles.length > 0).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
+              {TABS.filter((t) => (t !== "Views" || angles.length > 0) && (t !== "Proportions" || shaped) && (t !== "Reference pack" || it.kind === "character")).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => selectTab(t)}>{t}</button>)}
             </div>
 
-            {(tab === "Overview" || (tab === "Views" && !angles.length)) && <div role="tabpanel" aria-label="Overview">
+            {(tab === "Overview" || (tab === "Views" && !angles.length) || (tab === "Proportions" && !shaped) || (tab === "Reference pack" && it.kind !== "character")) && <div role="tabpanel" aria-label="Overview">
               {["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
-                <AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length}
-                  onSave={(prompt) => call("upsert", { id: it.id, kind: it.kind, name: it.name, prompt })} onChanged={() => { setShown(0); changed(); }} />}
+                <div className="as-create-image"><AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length} extensions={PICTURES}
+                  onSave={(prompt) => call("upsert", { id: it.id, kind: it.kind, name: it.name, prompt })} onChanged={() => { setShown(0); changed(); }} /></div>}
+              {it.kind === "character" && !!pictures.length && <p className="dim">This makes one picture or character sheet. For expression, pose, vocal and detail sheets, use the <button className="link" onClick={() => selectTab("Reference pack")}>Reference pack tab</button>.</p>}
               {angles.length > 0 && !!pictures.length && <div className="as-card">
                 <div className="as-card-head"><b>Reference views</b><div style={{ flex: 1 }} />{makeViews}</div>
                 {viewCards}
               </div>}
               {history.length > 0 && <div className="as-card"><div className="as-card-head"><b>Version</b><div style={{ flex: 1 }} />
-                {history.length > 1 && <button className="btn small ghost" onClick={() => setTab("Versions")}>All {history.length} versions <I.ArrowRight size={13} /></button>}</div>
+                {history.length > 1 && <button className="btn small ghost" onClick={() => selectTab("Versions")}>All {history.length} versions <I.ArrowRight size={13} /></button>}</div>
                 {versions(history.filter((r) => r.id === it.current).slice(0, 1))}</div>}
             </div>}
 
@@ -235,6 +258,13 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
                   <figcaption className="dim">For you to look at or share. Models are sent the separate views, not this sheet. <span className="num">{it.view_sheet}</span></figcaption></figure>}</>
                 : <p className="dim">Add a main picture first: views are made from it.</p>}
             </div>}
+
+            {tab === "Proportions" && shaped && <div role="tabpanel" aria-label="Proportions" className="as-card">
+              <ProportionsTab key={it.id} item={it} registerLeaveGuard={registerShapeGuard} onSave={(profile, words) => call("set_proportions", { id: it.id, profile, words })}
+                onGenerate={() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }} /></div>}
+
+            {tab === "Reference pack" && it.kind === "character" && <div role="tabpanel" aria-label="Reference pack" className="as-card">
+              <PackTab key={`${it.id}-${it.files.join("|")}`} dir={dir} item={it} onCut={() => setCutting(true)} onShow={(f) => setShown(Math.max(0, pictures.indexOf(f)))} /></div>}
 
             {tab === "Versions" && <div role="tabpanel" aria-label="Versions" className="as-card">
               {history.length ? versions(history) : <p className="dim">No versions yet.</p>}</div>}
@@ -278,13 +308,15 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
       {full && it && main && <Sheet onDismiss={() => setFull(false)} label="Picture, full screen" className="as-full">
         <button className="icon-btn" onClick={() => setFull(false)} aria-label="Close the picture"><I.Close size={18} /></button>
         <img src={api.mediaUrl(`${dir}/${main}`)} alt={it.name} /></Sheet>}
+      {cutting && it && main && <CropBoard dir={dir} item={it} file={main} kinds={KINDS} kindLabel={KIND_LABEL} onClose={() => setCutting(false)}
+        onCut={(l) => { setLib(l); changed(); window.dispatchEvent(new Event("pf-library-changed")); }} />}
       {creating && <AssetCreate dir={dir} kinds={KINDS} kindLabel={KIND_LABEL} extensions={PICTURES} onCreate={create} onDone={created} onClose={() => setCreating(false)} />}
       {panel === "make" && <RefGenSheet dir={dir} onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
       {panel === "views" && it && <RefGenSheet dir={dir} views={(toMake.length ? toMake : views).map((v) => `view_${v.angle}__${it.id}`)}
         onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
       {panel === "library" && <LibrarySheet dir={dir} scenes={scenes} onClose={() => { setPanel(null); load(); }} onChanged={changed} />}
-      {panel === "producerone" && <ProducerImport into={dir} onOpen={() => {}} onClose={() => { setPanel(null); load(); }}
-        onImported={() => { changed(); window.dispatchEvent(new Event("pf-library-changed")); }} />}
+      {panel === "import" && <AssetImport dir={dir} kinds={KINDS} kindLabel={KIND_LABEL} extensions={PICTURES} startKind={it?.kind ?? "character"}
+        onClose={() => { setPanel(null); load(); }} onImported={() => { changed(); window.dispatchEvent(new Event("pf-library-changed")); }} />}
       {panel === "affected" && it && <AffectedShots dir={dir} itemId={it.id} onClose={() => setPanel(null)} onChanged={changed} />}
     </Sheet>
   );

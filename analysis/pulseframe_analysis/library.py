@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from .mentions import places_named
 from . import revisions
-from .projectlock import locked
+from .projectlock import locked, writes
 from .safe import sha1 as _sha1
 import json
 import os
@@ -139,7 +140,14 @@ def _mark_sheets(lib: dict) -> bool:
     return changed
 
 
+def _refuse_damaged(d: str) -> None:
+    path = os.path.join(d, "project.json")
+    if os.path.isfile(path) and os.path.getsize(path) and not isinstance(_read(path, None), dict):
+        raise SystemExit("This project's settings file (project.json) is damaged, so nothing was changed. Restore it from a backup or a copy of the project.")
+
+
 def load(d: str) -> tuple[dict, dict]:
+    _refuse_damaged(d)
     with locked(d):
         p = _read(os.path.join(d, "project.json"), {})
         had = isinstance(p.get("library"), dict)
@@ -169,9 +177,24 @@ def _shot_and_scene(d: str, shot_id: str) -> tuple[dict, object]:
     return {"id": shot_id, "performers": []}, None
 
 
-def refs_used(lib: dict, shot: dict, scene_number, pins: dict) -> list[dict]:
+def _scene_text(scene: dict) -> str:
+    return " ".join(s.get("description") or "" for s in scene.get("shots") or [])
+
+
+def scene_text(d: str, shot_id) -> str:
+    """Every description in the scene this shot belongs to ("" without a readable shot list)."""
+    try:
+        for sc in _plan(d)[1]["scenes"]:
+            if any(s["id"] == shot_id for s in sc["shots"]):
+                return _scene_text(sc)
+    except (OSError, KeyError, ValueError, TypeError, SystemExit):
+        pass
+    return ""
+
+
+def refs_used(lib: dict, shot: dict, scene_number, pins: dict, around: str = "") -> list[dict]:
     """Which revision of each of a shot's references is the one to send now: its pin, else the current one."""
-    items = shot_items(lib, shot, scene_number)
+    items = shot_items(lib, shot, scene_number, around)
     here = {i["id"] for i in items}
     items += [i for i in lib.get("items", []) if i["id"] in pins and i["id"] not in here and i["id"] not in {x["id"] for x in lib.get("items", [])}]
     out = []
@@ -190,7 +213,7 @@ def record_refs(d: str, lib: dict, shot: dict, scene_number) -> list[dict]:
     """What a job queued now is given. Pinned references that were since removed from the library are still included."""
     pins = _pins(shot_state(d).get(shot["id"], {}))
     removed = [t["item"] for t in _read(os.path.join(d, "project.json"), {}).get("library_trash") or [] if t["item"]["id"] in pins]
-    out = refs_used(lib, shot, scene_number, pins)
+    out = refs_used(lib, shot, scene_number, pins, scene_text(d, shot["id"]))
     for it in removed:
         rev = revisions.find(it, pins[it["id"]])
         if rev and not any(r["item"] == it["id"] for r in out):
@@ -212,7 +235,7 @@ def pin_from_job(d: str, shot_id: str, job: dict | None) -> None:
                 assumed.discard(r["item"])
     else:
         shot, scene = _shot_and_scene(d, shot_id)
-        for r in refs_used(lib, shot, scene, pins):
+        for r in refs_used(lib, shot, scene, pins, scene_text(d, shot_id)):
             if r["item"] not in pins:
                 pins[r["item"]] = r["rev"]
                 assumed.add(r["item"])
@@ -232,7 +255,7 @@ def _pin_approved(d: str, lib: dict) -> bool:
             for s in sc["shots"]:
                 st = state.get(s["id"], {})
                 if (st.get("approved") or kfs.get(s["id"])) and not st.get("pins"):
-                    pins = {r["item"]: r["rev"] for r in refs_used(lib, s, sc.get("number"), {})}
+                    pins = {r["item"]: r["rev"] for r in refs_used(lib, s, sc.get("number"), {}, _scene_text(sc))}
                     if pins:
                         set_shot(d, s["id"], pins=pins, pins_assumed=sorted(pins))
     except (OSError, KeyError, ValueError, TypeError, SystemExit):
@@ -276,6 +299,7 @@ def affected(d: str, item_id: str) -> dict:
     return {"id": item_id, "name": it["name"], "current": _picture_of(d, it, it.get("current")), "shots": shots}
 
 
+@writes
 @tracked("Use the new picture", lambda d, item_id, shots, **k: list(shots))
 def adopt(d: str, item_id: str, shots: list[str]) -> dict:
     """Move these shots' pin to the item's current picture. Keyframes, takes and approvals stay. Locked shots are left alone."""
@@ -294,6 +318,7 @@ def adopt(d: str, item_id: str, shots: list[str]) -> dict:
     return {"changed": done}
 
 
+@writes
 @tracked("Follow the latest pictures", lambda d, shots, **k: list(shots))
 def follow_latest(d: str, shots: list[str]) -> dict:
     """Remove these shots' pins, so they use whatever is current. Locked shots are left alone."""
@@ -320,7 +345,7 @@ def _apply(ids: list[str], change: dict | None) -> list[str]:
     return out + [i for i in (change.get("add") or []) if i not in out]
 
 
-def shot_items(lib: dict, shot: dict, scene_number) -> list[dict]:
+def shot_items(lib: dict, shot: dict, scene_number, around: str = "") -> list[dict]:
     """Effective reference items for a shot, in send-priority order, each tagged with where it came from."""
     by_id = {i["id"]: i for i in lib.get("items", [])}
     a = lib.get("assign") or {}
@@ -343,6 +368,17 @@ def shot_items(lib: dict, shot: dict, scene_number) -> list[dict]:
             ids.append(it["id"])
             source[it["id"]] = "performer"
     chosen = [by_id[i] for i in ids if i in by_id]
+    # Sets and props given to the whole film: a shot that names some of them is sent those, not every sheet there is.
+    # A shot that names none (a close-up) goes by what the rest of its scene names. When neither names one and someone is in the shot, none of several is
+    # sent: a pile of places leaves the character as one picture in ten, and the face drifts. One set or prop for the whole film still goes.
+    text = shot.get("description") or ""
+    for kind in ("set", "prop"):
+        pool = [c for c in chosen if c["kind"] == kind and source.get(c["id"], "project") == "project" and not c.get("sheet")]
+        names = [c["name"] for c in pool]
+        hit = places_named(names, text) or places_named(names, around)
+        if hit or (performers and len(pool) > 1):
+            drop = {c["id"] for c in pool if c["name"] not in hit}
+            chosen = [c for c in chosen if c["id"] not in drop]
     has_own = any(c["kind"] == "character" and not c.get("sheet") for c in chosen)
     if not has_own and performers and "sheet_characters" in by_id and "sheet_characters" not in removed \
             and "sheet_characters" not in ids:
@@ -368,7 +404,8 @@ ROLES = {"identity": "identity reference for {name}: the same person or thing, w
          "location": "set / location reference: {name}",
          "expression": "expression reference: use only the expression, not the face, clothes or drawing style",
          "pose": "pose reference: use only the pose, not the face, clothes or drawing style",
-         "composition": "composition reference: use only the framing and layout, not the people, clothes or drawing style"}
+         "composition": "composition reference: use only the framing and layout, not the people, clothes or drawing style",
+         "board": "reference board for {name}, several views on one sheet: take the design from it, draw one of each, and do not copy its panels, text or layout"}
 ROLE_ORDER = {role: n for n, role in enumerate(ROLES)}        # who is sent first when a model takes fewer; no role counts as identity
 
 
@@ -383,7 +420,7 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None,
     _mark_sheets(lib)
     shot = shot or {"id": "", "performers": []}
     out, seen = [], {}
-    items = shot_items(lib, shot, scene_number if scene_number is not None else shot.get("scene"))
+    items = shot_items(lib, shot, scene_number if scene_number is not None else shot.get("scene"), scene_text(d, shot.get("id")))
     if job_refs is None:
         wanted = _pins(shot_state(d).get(shot.get("id"), {}))
     else:
@@ -430,10 +467,11 @@ def reference_files(d: str, project: dict, shot: dict | None, scene_number=None,
             seen[os.path.normcase(path)] = len(out)
             role = roles.get(f, "")
             said = ROLES[role].format(name=it["name"]) + (f" — {it['notes'][:120]}" if it.get("notes") else "") if role else label
-            out.append({"label": said, "path": path, "kind": it["kind"], "media": media_kind(f), "sheet": bool(it.get("sheet")), "names": [it["name"]], "role": role})
+            out.append({"label": said, "path": path, "kind": it["kind"], "media": media_kind(f), "sheet": bool(it.get("sheet")) or role == "board", "names": [it["name"]], "role": role})
     return sorted(out, key=lambda r: ROLE_ORDER.get(r["role"], 0))
 
 
+@writes
 def set_role(d: str, item_id: str, file: str, role: str) -> dict:
     """Say what one picture of a reference is for ("" for nothing in particular)."""
     p, lib = load(d)
@@ -515,6 +553,7 @@ def _project_files(d: str, files) -> list[str]:
     return out
 
 
+@writes
 def upsert(d: str, item: dict) -> dict:
     """Add a reference, or change one (same id): its name, kind, notes and files. Its id, and so where it is assigned, never changes."""
     p, lib = load(d)
@@ -550,6 +589,7 @@ def upsert(d: str, item: dict) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
 def replace(d: str, item_id: str, file: str, index: int | None = 0) -> dict:
     """Swap one picture of a reference for another (default: the first), or add one (index None). The id and every place it is assigned stay as they were.
     The old file stays in the project folder."""
@@ -572,9 +612,94 @@ def replace(d: str, item_id: str, file: str, index: int | None = 0) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
+def crop(d: str, item_id: str, file: str, box, kind: str, name: str, to: str = "new") -> dict:
+    """Cut part of one of a reference's pictures out into a new reference of its own. `box` is [left, top, width, height] as shares (0 to 1)
+    of the picture as it is shown. The original file is not changed. `to`: "new" makes the new reference; "main" puts the cut first among this
+    reference's own pictures (and marks what it was cut from as a reference board, if it had no purpose yet); "add" puts it last. Free, on this computer."""
+    import warnings
+
+    from PIL import Image, ImageOps
+
+    from . import safe
+    it = next((i for i in load(d)[1]["items"] if i["id"] == item_id), None)
+    full = safe.inside(d, file) if it and file in (it.get("files") or []) and media_kind(file) == "image" else None
+    if not full or not os.path.isfile(full):
+        raise SystemExit("That picture is no longer part of the reference.")
+    if to not in ("new", "main", "add") or (to != "new" and it.get("sheet")):
+        raise SystemExit("A part of a combined sheet can only become a new asset.")
+    try:
+        left, top, wide, high = (float(v) for v in box)
+    except (TypeError, ValueError):
+        raise SystemExit("Mark the part to cut out first.")
+    if not (0 <= left < 1 and 0 <= top < 1 and 0 < wide <= 1 - left + 1e-6 and 0 < high <= 1 - top + 1e-6):
+        raise SystemExit("Mark the part to cut out inside the picture.")
+    rel = f"assets/refs/crop_{uuid.uuid4().hex[:12]}.png"
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(full) as im:
+                im = ImageOps.exif_transpose(im)                 # the way the screen showed it
+                w, h = im.size
+                part = im.crop((round(left * w), round(top * h), min(w, round((left + wide) * w)), min(h, round((top + high) * h))))
+                if min(part.size) < 64:
+                    raise SystemExit("That part is too small to be a useful reference (under 64 pixels). Mark a larger one.")
+                os.makedirs(os.path.join(d, "assets", "refs"), exist_ok=True)
+                part.convert("RGBA" if "A" in part.getbands() or "transparency" in im.info else "RGB").save(os.path.join(d, rel))
+    except (OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise SystemExit("That picture could not be opened to cut from.")
+    if to != "new":
+        p, lib = load(d)
+        it = next(i for i in lib["items"] if i["id"] == item_id)
+        slot = _legacy_slot(p, it)
+        files = list(it.get("files") or [])
+        it["files"] = [rel] + files if to == "main" else files + [rel]
+        if to == "main":
+            roles = it["roles"] if isinstance(it.get("roles"), dict) else {}
+            roles.setdefault(file, "board")
+            it["roles"] = roles
+        _legacy_set(p, slot, it)
+        return save_library(d, p, lib)
+    try:
+        return upsert(d, {"kind": kind, "name": name, "files": [rel]})
+    except SystemExit:
+        os.remove(os.path.join(d, rel))                          # refused (a name already taken): leave nothing behind
+        raise
+
+
+MAX_SHAPE_WORDS, MAX_SHAPE_PROFILE = 1500, 20_000
+
+
+@writes
+def set_proportions(d: str, item_id: str, profile, words) -> dict:
+    """Keep (or, with no profile, remove) a character's body and face proportions: the screen's saved profile, and the words that go into prompts."""
+    p, lib = load(d)
+    it = next((i for i in lib["items"] if i["id"] == item_id), None)
+    if not it or it["kind"] != "character" or it.get("sheet"):
+        raise SystemExit("Proportions belong to one character.")
+    if profile is None:
+        it.pop("proportions", None)
+        return save_library(d, p, lib)
+    if not isinstance(profile, dict) or not isinstance(words, str) or len(json.dumps(profile)) > MAX_SHAPE_PROFILE:
+        raise SystemExit("Those proportions could not be read.")
+    it["proportions"] = {"profile": profile, "words": " ".join(words.split())[:MAX_SHAPE_WORDS]}
+    return save_library(d, p, lib)
+
+
+def shape_words(project: dict, name: str) -> str:
+    """The saved proportion words for the character of this name, or nothing."""
+    for i in ((project or {}).get("library") or {}).get("items") or []:
+        if i.get("kind") == "character" and not i.get("sheet") and str(i.get("name", "")).lower() == str(name).lower():
+            shape = i.get("proportions")
+            words = shape.get("words") if isinstance(shape, dict) else ""
+            return " ".join(words.split())[:MAX_SHAPE_WORDS] if isinstance(words, str) else ""
+    return ""
+
+
 TRASH_MAX = 30
 
 
+@writes
 def delete(d: str, item_id: str) -> dict:
     """Take a reference out of the library. What it was (and where it was assigned) is kept so `restore` can put it back; its files stay in the project folder."""
     p, lib = load(d)
@@ -609,6 +734,46 @@ def delete(d: str, item_id: str) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
+def merge(d: str, keep_id: str, gone_id: str) -> dict:
+    """Two entries for one thing: the kept one takes the other's pictures and scene and shot assignments, then the other is removed the usual way (so `restore` brings it back).
+    Refused where it could change what an approved shot is made from, or leave a shot plan naming someone who is no longer there."""
+    p, lib = load(d)
+    keep = next((i for i in lib["items"] if i["id"] == keep_id), None)
+    gone = next((i for i in lib["items"] if i["id"] == gone_id), None)
+    if not keep or not gone or keep is gone:
+        raise SystemExit("Choose two different references that are both in the library.")
+    if keep["kind"] != gone["kind"] or keep.get("sheet") or gone.get("sheet"):
+        raise SystemExit("Only two references of the same kind can be merged, and not a combined sheet.")
+    held = sorted(sid for sid, st in shot_state(d).items() if gone_id in _pins(st))
+    if held:
+        raise SystemExit(f"Approved shots are held to {gone['name']}'s pictures ({', '.join(held[:5])}). Keep that one and merge the other into it instead.")
+    if gone["kind"] == "character":
+        try:
+            _, plan = _plan(d)
+        except (SystemExit, OSError, ValueError):
+            plan = {"scenes": []}
+        named = gone["name"].strip().lower()
+        if any(named == str(n).strip().lower() for sc in plan.get("scenes", []) for sh in sc.get("shots", []) for n in sh.get("performers") or []):
+            raise SystemExit(f"The shot plan names {gone['name']}. Keep that one and merge the other into it, or change the performers first.")
+    slot = _legacy_slot(p, keep)
+    keep["files"] = list(dict.fromkeys((keep.get("files") or []) + _project_files(d, gone.get("files"))))
+    for f, role in (gone.get("roles") or {}).items():
+        keep.setdefault("roles", {}).setdefault(f, role)
+    _legacy_set(p, slot, keep)
+    a = lib["assign"]
+    if gone_id in a.get("project", []) and keep_id not in a["project"]:
+        a["project"].append(keep_id)
+    for scope in ("scenes", "shots"):
+        for ch in (a.get(scope) or {}).values():
+            # only where the other was added: "taken out of this shot" said about the duplicate must not take the kept one out of it
+            if gone_id in ch.get("add", []) and keep_id not in ch["add"] + ch.get("remove", []):
+                ch["add"].append(keep_id)
+    save_library(d, p, lib)
+    return delete(d, gone_id)
+
+
+@writes
 def restore(d: str, item_id: str) -> dict:
     """Undo a `delete`: the reference comes back where it was in the list, with the same id and the same assignments."""
     p, lib = load(d)
@@ -640,6 +805,7 @@ def restore(d: str, item_id: str) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
 def assign(d: str, scope: str, key: str | None, item_id: str, on: bool) -> dict:
     """Turn a reference on or off at project, scene or shot level (scene/shot record overrides)."""
     p, lib = load(d)
@@ -660,6 +826,7 @@ def assign(d: str, scope: str, key: str | None, item_id: str, on: bool) -> dict:
     return save_library(d, p, lib)
 
 
+@writes
 def reset(d: str, scope: str, key: str, item_id: str) -> dict:
     """Drop a scene/shot override so the item inherits again."""
     p, lib = load(d)
@@ -718,6 +885,7 @@ def _plan_shot_ids(d: str) -> list[str]:
         return []
 
 
+@writes
 @tracked("Approve take", lambda d, shot_id, *a, **k: [shot_id])
 def approve(d: str, shot_id: str, job_id: str | None) -> dict:
     if shot_state(d).get(shot_id, {}).get("locked"):
@@ -767,6 +935,7 @@ def pending_keyframes(d: str, shots: list[str] | None = None) -> dict:
     return out
 
 
+@writes
 @tracked("Approve keyframes", lambda d, shots=None, **k: list(shots) if shots else _plan_shot_ids(d))
 def approve_keyframes(d: str, shots: list[str] | None = None) -> dict:
     """Approve the newest keyframe for every shot that has none yet. Never replaces an approved keyframe."""
@@ -801,6 +970,7 @@ def keyframe_options(d: str, shots: list[str]) -> dict:
     return out
 
 
+@writes
 @tracked("Choose keyframe", lambda d, shot_id, *a, **k: [shot_id])
 def choose_keyframe(d: str, shot_id: str, job_id: str) -> dict:
     """Make this still the shot's keyframe (where its video starts). The earlier choice stays among the options."""
@@ -820,6 +990,7 @@ def choose_keyframe(d: str, shot_id: str, job_id: str) -> dict:
     return {"shot": shot_id, "keyframe": j["output"]}
 
 
+@writes
 def set_keyframe_flag(d: str, job_id: str, rejected: bool) -> dict:
     """Reject (or restore) one keyframe option. Nothing is deleted; a rejected still is only hidden from automatic picks."""
     path = os.path.join(d, "jobs.json")
@@ -955,7 +1126,7 @@ def storyboard(d: str) -> dict:
                 "preview_drift": _drift(p, {**sh, "scene": sh.get("scene", sc.get("number"))}) if chosen and chosen.get("media_kind") == "image" else None,
                 "earlier": _earlier(lib, st, chosen or kf_job),
                 "references": [{"id": i["id"], "kind": i["kind"], "name": i["name"], "from": i["from"]}
-                               for i in shot_items(lib, sh, sc.get("number"))],
+                               for i in shot_items(lib, sh, sc.get("number"), _scene_text(sc))],
             })
     return {"plan": plan_name, "shots": shots, "library": lib}
 
@@ -974,6 +1145,7 @@ def thumbs(d: str, srcs: list[str]) -> dict:
 BIBLE_FIELDS = ("world", "rules", "palette", "avoid")
 
 
+@writes
 def bible(d: str, new: dict | None = None) -> dict:
     """Production Bible basics: the world, its rules, the palette and what never appears. Every shot's prompt carries them."""
     path = os.path.join(d, "project.json")
@@ -993,7 +1165,7 @@ def main(argv: list[str]) -> int:
                                        "approve", "approve_latest", "lock", "shot_refs",
                                        "pending_keyframes", "approve_keyframes", "bible",
                                        "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore",
-                                       "affected", "adopt", "follow_latest", "set_role"])
+                                       "affected", "adopt", "follow_latest", "set_role", "merge", "crop", "set_proportions"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -1041,6 +1213,12 @@ def main(argv: list[str]) -> int:
             res = choose_keyframe(d, data["shot"], data["job"])
         elif a.action == "reject_keyframe":
             res = set_keyframe_flag(d, data["job"], bool(data.get("on", True)))
+        elif a.action == "merge":
+            res = merge(d, data["keep"], data["id"])
+        elif a.action == "set_proportions":
+            res = set_proportions(d, data["id"], data.get("profile"), data.get("words") or "")
+        elif a.action == "crop":
+            res = crop(d, data["id"], data["file"], data.get("box"), data.get("kind") or "", data.get("name") or "", data.get("to") or "new")
         elif a.action == "set_role":
             res = set_role(d, data["id"], data["file"], data.get("role") or "")
         elif a.action == "affected":
@@ -1057,7 +1235,7 @@ def main(argv: list[str]) -> int:
             sh, sc = next(((s, c) for c in plan["scenes"] for s in c["shots"] if s["id"] == data["shot"]), (None, None))
             if not sh:
                 raise SystemExit("Shot not found.")
-            res = shot_items(lib, sh, sc.get("number"))
+            res = shot_items(lib, sh, sc.get("number"), _scene_text(sc))
         if isinstance(res, dict) and "items" in res and "assign" in res:     # the library: say which shots hold on to which pictures
             res = {**res, **pin_report(d, res)}
         emit(event="result", data=res)

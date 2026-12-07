@@ -18,6 +18,7 @@ import sys
 import time
 
 from .moves_data import MOVES, TRADITIONS
+from .projectlock import writes
 
 CUSTOM = "moves_custom.json"
 REFS = "moves_refs.json"
@@ -173,6 +174,7 @@ def _write(d: str, moves: list[dict]) -> None:
     os.replace(tmp, os.path.join(d, CUSTOM))
 
 
+@writes
 def add(d: str, data: dict) -> dict:
     m = validate(data)
     mine = [x for x in _custom(d) if x["id"] != m["id"]]
@@ -182,6 +184,7 @@ def add(d: str, data: dict) -> dict:
     return m
 
 
+@writes
 def remove(d: str, move_id: str) -> dict:
     mine = _custom(d)
     _write(d, [m for m in mine if m["id"] != move_id])

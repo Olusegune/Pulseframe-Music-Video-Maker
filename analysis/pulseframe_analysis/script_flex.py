@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import re
 
+from .mentions import named
+
 SLUG = re.compile(r"^(?:INT|EXT|INT\.?\s*/\s*EXT|EXT\.?\s*/\s*INT|I\s*/\s*E)\.?[\s\-—–]", re.I)
 SCENE_H = re.compile(r"^(?:SCENE|SEQUENCE|ACT)\s+(?:\d+[A-Za-z]?|[IVXLC]+|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINE|TEN)\b[\s:.\-—–]*(.*)$", re.I)
 SHOT_H = re.compile(r"^\(?\[?(?:SHOT|SH)\.?\s*#?\s*0*(\d+[A-Za-z]?)\]?\)?(?!\s*(?:minutes?|seconds?|hours?|days?|years?|times?|more)\b)[\s:.\-—–)]*(.*)$", re.I)
@@ -82,10 +84,18 @@ def labelled(c: str):
     return (KEY[key], key, m.group(2).strip()) if key in KEY else None
 
 
+def split_labels(line: str) -> list[str]:
+    """`CAMERA: push in   PERFORMANCE: calm` is two labelled lines. Only a line that already starts with a label is split, at later labels written in capitals."""
+    if not labelled(clean(line)):
+        return [line]
+    keys = "|".join(re.escape(k) for k in sorted(KEY, key=len, reverse=True))
+    return [part for part in re.split(rf"(?<=\s)(?=(?:\*\*)?(?:{keys})(?:\*\*)?\s*:)", line) if part.strip()]
+
+
 def parse_flexible(raw: str):
     """-> (meta, characters, scenes) like script_import.parse_script; scenes may be empty. `scenes[i].numbered` is how many of its shots had a number in the script."""
     from .script_import import Character, Scene, _make_shot
-    lines = raw.replace("\r\n", "\n").split("\n")
+    lines = [part for line in raw.replace("\r\n", "\n").split("\n") for part in split_labels(line)]
     meta: dict[str, str] = {}
     chars: list[Character] = []
     has_scene_h = any(SCENE_H.match(clean(l)) for l in lines)
@@ -267,11 +277,11 @@ def parse_flexible(raw: str):
             if b["numbered"]:
                 sc.numbered += 1
             sc.shots.append(sh)
-        blob = " ".join([sc.heading] + [s.description + " " + s.performance for s in sc.shots] + [sc.fields.get("CHARACTERS", ""), sc.fields.get("CHARACTER(S)", "")]).lower()
-        sc.characters = [n for n in names if n.lower() in blob]
+        blob = " ".join([sc.heading] + [s.description + " " + s.performance for s in sc.shots] + [sc.fields.get("CHARACTERS", ""), sc.fields.get("CHARACTER(S)", "")])
+        sc.characters = [n for n in names if named(n, blob)]
         for s in sc.shots:
             if not s.performers:
-                s.performers = [n for n in sc.characters if n.lower() in (s.description + " " + s.performance).lower()]
+                s.performers = [n for n in sc.characters if named(n, s.description + " " + s.performance)]
                 if not s.performers and len(sc.characters) == 1 and re.search(r"\b(he|his|him|she|her|they|their)\b", s.description.lower()):
                     s.performers = list(sc.characters)
     scenes = [sc for sc in scenes if sc.shots]

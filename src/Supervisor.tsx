@@ -26,7 +26,7 @@ type Batch = { key: string; label: string; ids: string[]; shots: string[]; kind:
   est: Estimate | null; pricing: boolean };
 
 const ACTION_LABEL = { accept: "Accept", ignore: "Ignore", fix: "Fix", regenerate: "Regenerate", recheck: "Check again (no charge)", title: "Add a title card", card: "Design the intro…" };
-const STATUS_LABEL: Record<string, string> = { recheck: "Checking with the provider…", accept: "Accepted", ignore: "Ignored", working: "Re-rendering…", done: "Re-rendered", failed: "Re-render failed" };
+const STATUS_LABEL: Record<string, string> = { recheck: "Checking with the service…", accept: "Accepted", ignore: "Ignored", working: "Re-rendering…", done: "Re-rendered", failed: "Re-render failed" };
 
 /** Production Supervisor: every finding in one queue, with Review / Accept / Fix / Regenerate / Ignore. */
 export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: string; onClose: () => void; onReview: (shot: string) => void; onChanged: () => void }) {
@@ -58,7 +58,7 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
   useEffect(() => { api.lipsyncCheck<{ shots: number }>(dir, "count").then(setLip).catch(() => {}); }, [dir]);
   const priceBatch = async (key: string, label: string, ids: string[], shots: string[], kind: string, action: "fix" | "regenerate", render?: Group["render"]) => {
     const pick = render ?? (kind === "image" ? route?.image : route?.video);
-    if (!pick?.provider) { setErr((pick as { reason?: string })?.reason ?? "No provider to render with. Check Plan & budget."); return; }
+    if (!pick?.provider) { setErr((pick as { reason?: string })?.reason ?? "No service to render with. Check Plan & budget."); return; }
     const b: Batch = { key, label, ids, shots, kind, action, provider: pick.provider, model: pick.model!, est: null, pricing: true };
     setBatch(b);
     const est = kind === "lipsync" ? null : await api.renderEstimate(dir, shots, b.provider, b.model, kind as "image" | "video").catch(() => null);
@@ -94,7 +94,7 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
 
   const price = async (item: Item, action: "fix" | "regenerate") => {
     const pick = item.kind === "lipsync" ? item.render : item.kind === "image" ? route?.image : route?.video;
-    if (!pick?.provider) { setErr((pick as { reason?: string } | null | undefined)?.reason ?? "No provider to render with. Check Plan & budget."); return; }
+    if (!pick?.provider) { setErr((pick as { reason?: string } | null | undefined)?.reason ?? "No service to render with. Check Plan & budget."); return; }
     const p: Pending = { item, action, provider: pick.provider, model: pick.model!, est: null, pricing: true };
     setPending(p);
     const est = item.kind === "lipsync" ? null : await api.renderEstimate(dir, [item.shot], p.provider, p.model, item.kind).catch(() => null);

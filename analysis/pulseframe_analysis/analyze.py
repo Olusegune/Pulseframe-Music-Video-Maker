@@ -225,13 +225,13 @@ def _apply_lyrics(sm: SongMap, audio: str, lyrics_path: str, work_dir: str) -> N
         m = (curve[:, 0] >= sec["start"]) & (curve[:, 0] < sec["end"])
         e = int(np.clip(round(1 + 9 * float(curve[m, 1].mean() if m.any() else 0)), 1, 10))
         out.append(Section(round(sec["start"], 2), round(sec["end"], 2), sec["label"], sec["tag"], e, _mood(e)))
-    sm.sections = out
+    sm.sections = out or sm.sections
     sm.lyrics = [{"section": s.tag, "text": ln.text,
                   "start": None if ln.start is None else round(ln.start, 2),
                   "end": None if ln.end is None else round(ln.end, 2),
                   **({"singers": ln.singers} if ln.singers else {}), **({"mode": ln.mode} if ln.mode else {})} for s in secs for ln in s.lines]
     sm.analyzer = "librosa-baseline+demucs+whisper-align"
-    emit("sections", 0.99, sections=[asdict(x) for x in out], lyrics=sm.lyrics)
+    emit("sections", 0.99, sections=[asdict(x) for x in sm.sections], lyrics=sm.lyrics)
 
 
 def _apply_dialogue(sm: SongMap, project_dir: str) -> bool:

@@ -6,14 +6,14 @@ test.describe("Director style", () => {
   async function open(page: import("@playwright/test").Page) {
     await openStudio(page);
     const rail = page.locator(".rail");
-    await rail.getByRole("button", { name: /^More/ }).click();
-    await rail.locator(".rail-more-body").getByRole("button", { name: "Director style" }).click();
+    await rail.locator('.rail-fold:has-text("Plan")').click();
+    await rail.locator("#rail-group-plan").getByRole("button", { name: "Director style" }).click();
     const dlg = page.getByRole("dialog", { name: "Director style" });
     await expect(dlg).toBeVisible();
     return dlg;
   }
 
-  test("opens from More, groups the filmmakers by region, and a style can be chosen and stopped", async ({ page }) => {
+  test("opens from the Plan group, groups the filmmakers by region, and a style can be chosen and stopped", async ({ page }) => {
     const dlg = await open(page);
     await expect(dlg.getByRole("region", { name: "Nigeria" })).toBeVisible();
     await expect(dlg.getByRole("region", { name: "South Korea" })).toBeVisible();

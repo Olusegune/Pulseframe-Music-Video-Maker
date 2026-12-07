@@ -24,7 +24,9 @@ export function IntegritySheet({ dir, onClose, onChanged, onShot }: { dir: strin
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
   const [look, setLook] = useState<Record<string, Survival>>({});
-  const [all, setAll] = useState(false);
+  const [tab, setTab] = useState<"action" | "notes" | "all" | null>(null);
+  const [find, setFind] = useState("");
+  const [picked, setPicked] = useState("");
   const load = useCallback(() => {
     Promise.all([api.integrity<IntegrityTable>(dir, "table"), api.integrity<IntegrityCoverage>(dir, "coverage")]).then(([a, b]) => { setT(a); setC(b); }).catch((e) => setErr(errorText(e)));
   }, [dir]);
@@ -48,40 +50,67 @@ export function IntegritySheet({ dir, onClose, onChanged, onShot }: { dir: strin
   };
 
   const flagged = new Map((c?.shots ?? []).map((s) => [s.shot, s]));
-  const rows = (t?.shots ?? []).filter((r) => all || r.issues.length > 0);
+  const every = t?.shots ?? [];
+  const needs = every.filter((r) => flagged.has(r.shot));
+  const notes = every.filter((r) => r.issues.length > 0 && !flagged.has(r.shot));
+  const view = tab ?? (needs.length ? "action" : "notes");               // open where there is something to do
+  const rows = (view === "action" ? needs : view === "notes" ? notes : every).filter((r) => r.shot.toLowerCase().includes(find.trim().toLowerCase()));
+  const r = rows.find((x) => x.shot === picked) ?? rows[0];
+  const f = r && flagged.get(r.shot);
+  const lk = r && look[r.shot];
+  const status = (shot: string, issues: number) => flagged.has(shot) ? <span className="as-badge no"><I.Alert size={12} /> Needs action</span>
+    : issues ? <span className="as-badge"><I.Info size={12} /> Timing note</span> : <span className="as-badge ok"><I.Check size={12} /> Adds up</span>;
+  const share = r && r.take_s ? Math.max(0, Math.min(100, ((r.used_s ?? 0) / r.take_s) * 100)) : 0;
+  const tile = (id: "action" | "notes" | "all", n: number, title: string, hint: string) =>
+    <button className={`wb-tile ${id === "action" ? (n ? "bad" : "good") : ""}`} aria-pressed={view === id} onClick={() => setTab(id)}><b>{n} {title}</b><small>{hint}</small></button>;
+
   return (
-    <Sheet onDismiss={onClose} label="Shot integrity" className="ig-sheet">
-        <div className="rv-head">
-          <div><h2>Shot integrity</h2><p className="sub" role="status">{t && c ? integritySummary(t, c) : "Looking at every shot…"}</p></div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
-        </div>
-        <p className="dim">A shot can lose its action before anything is exported: too many actions for its time, or a picture that shows only the last of them so the video starts from there. This checks the arithmetic and the prompts, free, before you pay for video.</p>
-        {err && <div className="error-text" role="alert">{err}</div>}
-        {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
-        <label className="ds-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show every shot, not only the ones with something to look at</label>
-        <div className="ig-list">
-          {rows.map((r) => {
-            const f = flagged.get(r.shot);
-            const lk = look[r.shot];
-            return (
-              <article key={r.shot} className={`ig-row ${r.issues.length ? "warn" : ""}`}>
-                <div className="ig-head">
-                  <button className="link" onClick={() => onShot?.(r.shot)}><b>{r.shot}</b></button>
-                  <span className="dim num">intended {secs(r.intended_s)} s · take {secs(r.take_s)} s · used {secs(r.used_s)} s{r.left_out_s ? ` · left out ${secs(r.left_out_s)} s` : ""}{r.held_s ? ` · held ${secs(r.held_s)} s` : ""}{r.actions ? ` · ${r.actions} actions` : ""}{r.model ? ` · ${r.model.split("/").pop()}` : ""}</span>
-                </div>
-                {r.issues.map((i) => <p key={i.kind} className="dim ig-issue">{i.text}</p>)}
-                {f && <div className="ig-btns">
-                  {f.repairs.includes("start_end") && <button className="btn small" disabled={!!busy} onClick={() => repair(r.shot, "start_end")}>Use Start and End frames</button>}
-                  {f.repairs.includes("split") && <button className="btn small" disabled={!!busy} onClick={() => repair(r.shot, "split")}>Split by actions</button>}
-                  {r.take_s != null && <button className="btn small ghost" disabled={!!busy} onClick={() => read(r.shot)}>{busy === r.shot ? "Looking…" : "Look at the take (AI)"}</button>}
-                </div>}
-                {lk && <div className="ig-look" role="status"><b>{lk.verdict === "all_present" ? "The actions are in the take." : lk.verdict === "unclear" ? "The frames were too alike to tell." : lk.verdict === "most_missing" ? "Most of the actions are missing from the take." : "Some of the actions are missing."}</b> {lk.detail}
-                  <ol>{lk.actions.map((a, i) => <li key={i} className={lk.seen[i] ? "ok" : "no"}>{lk.seen[i] ? "seen" : "not seen"}: {a}</li>)}</ol></div>}
-              </article>);
-          })}
+    <Sheet onDismiss={onClose} label="Shot integrity" className="wb ig-sheet">
+      <div className="wb-head">
+        <div><h2>Shot integrity</h2><p className="sub" role="status">{t && c ? integritySummary(t, c) : "Looking at every shot…"}</p></div>
+        <div style={{ flex: 1 }} />
+        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+      </div>
+      <p className="dim wb-help">Checks the timing and the prompts, free. It does not look at the pictures: for that, use "Look at the take (AI)" on a shot. Time left over in a take is usually just trimming, not a fault.</p>
+      {err && <div className="error-text" role="alert">{err}</div>}
+      {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
+      <div className="wb-tiles" role="group" aria-label="Show">
+        {tile("action", needs.length, "need action", "Too many actions, or starting at the wrong moment")}
+        {tile("notes", notes.length, "with notes", "Timing differences worth a look")}
+        {tile("all", every.length, "shots in all", "Show every shot")}
+      </div>
+      <div className="wb-bar"><input type="search" className="text-input" aria-label="Find a shot" placeholder="Find a shot, such as S02" value={find} onChange={(e) => setFind(e.target.value)} /></div>
+      <div className="wb-body ig-body">
+        <div className="wb-table" tabIndex={0}>
+          <table>
+            <thead><tr><th>Shot</th><th>Planned</th><th>Take</th><th>Used</th><th>Left out</th><th>Status</th></tr></thead>
+            <tbody>
+              {rows.map((x) => <tr key={x.shot} className={r?.shot === x.shot ? "on" : ""} onClick={() => setPicked(x.shot)}>
+                <td><button className="wb-pick" aria-current={r?.shot === x.shot} onClick={() => setPicked(x.shot)}>{x.shot}</button></td>
+                <td className="num">{secs(x.intended_s)}</td><td className="num">{secs(x.take_s)}</td><td className="num">{secs(x.used_s)}</td><td className="num">{secs(x.left_out_s || null)}</td>
+                <td>{status(x.shot, x.issues.length)}</td></tr>)}
+            </tbody>
+          </table>
           {t && rows.length === 0 && <p className="dim">Nothing to look at.</p>}
         </div>
-        <div className="rv-foot"><span className="dim">Every repair is one undoable step and never changes a take.</span><div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>Close</button></div>
-      </Sheet>
+        {r && <aside className="wb-side" aria-label={`Shot ${r.shot}`}>
+          <div className="wb-side-head"><h3>{r.shot}</h3>{status(r.shot, r.issues.length)}</div>
+          {r.issues.map((i) => <p key={i.kind} className="ig-issue">{i.text}</p>)}
+          {r.take_s != null && <>
+            <div className="ig-bar" role="img" aria-label={`The film uses ${secs(r.used_s)} of a ${secs(r.take_s)} second take`}><i style={{ width: `${share}%` }} /></div>
+            <p className="dim num">Used {secs(r.used_s)} s of {secs(r.take_s)} s{r.held_s ? ` · held ${secs(r.held_s)} s` : ""}</p></>}
+          <div className="ig-btns">
+            {onShot && <button className="btn small primary" onClick={() => onShot(r.shot)}>Open the shot</button>}
+            {f?.repairs.includes("start_end") && <button className="btn small" disabled={!!busy} onClick={() => repair(r.shot, "start_end")}>Use Start and End frames</button>}
+            {f?.repairs.includes("split") && <button className="btn small" disabled={!!busy} onClick={() => repair(r.shot, "split")}>Split by actions</button>}
+            {r.take_s != null && <button className="btn small ghost" disabled={!!busy} onClick={() => read(r.shot)}>{busy === r.shot ? "Looking…" : "Look at the take (AI)"}</button>}
+          </div>
+          {lk && <div className="ig-look" role="status"><b>{lk.verdict === "all_present" ? "The actions are in the take." : lk.verdict === "unclear" ? "The frames were too alike to tell." : lk.verdict === "most_missing" ? "Most of the actions are missing from the take." : "Some of the actions are missing."}</b> {lk.detail}
+            <ol>{lk.actions.map((a, i) => <li key={i} className={lk.seen[i] ? "ok" : "no"}>{lk.seen[i] ? "seen" : "not seen"}: {a}</li>)}</ol></div>}
+          <p className="dim num">{[r.actions ? `${r.actions} ${r.actions === 1 ? "action" : "actions"}` : "", r.model ? r.model.split("/").pop() : ""].filter(Boolean).join(" · ")}</p>
+        </aside>}
+      </div>
+      <div className="wb-foot"><span className="dim">Every repair is one undoable step and never changes a take.</span><div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>Close</button></div>
+    </Sheet>
   );
 }

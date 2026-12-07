@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PHASE_CAPTION, TOOLS_FOR, TOOL_ORDER, WITHOUT_PLAN, phaseOf, railLayout, type Phase } from "../railTools";
+import { GROUPS, GROUP_FOR, PHASE_CAPTION, TOOLS_FOR, TOOL_ORDER, WITHOUT_PLAN, groupOf, phaseOf, railGroups, railLayout, type Phase } from "../railTools";
 
 describe("the Studio's left rail", () => {
   it("shows only what works before there is a plan, and nothing under More", () => {
@@ -48,6 +48,38 @@ describe("the Studio's left rail", () => {
   it("every step has a caption and every tool a place", () => {
     for (const phase of Object.keys(TOOLS_FOR) as Phase[]) expect(PHASE_CAPTION[phase].length).toBeGreaterThan(2);
     expect(WITHOUT_PLAN.every((t) => TOOL_ORDER.includes(t))).toBe(true);
-    for (const t of TOOL_ORDER) expect(Object.values(TOOLS_FOR).some((l) => l.includes(t)) || t === "ai" || t === "performance" || t === "presets" || t === "dance" || t === "instruments" || t === "motion" || t === "dstyle" || t === "chat" || t === "film" || t === "voices" || t === "spoken" || t === "directions", t).toBe(true);
+    for (const t of TOOL_ORDER) expect(Object.values(TOOLS_FOR).some((l) => l.includes(t)) || t === "ai" || t === "watch" || t === "performance" || t === "presets" || t === "dance" || t === "instruments" || t === "motion" || t === "dstyle" || t === "chat" || t === "film" || t === "voices" || t === "spoken" || t === "directions", t).toBe(true);
+  });
+});
+
+describe("the rail's four groups", () => {
+  it("are Plan, Cast, Shots and Finish, and hold every tool exactly once", () => {
+    expect(GROUPS.map((g) => g.label)).toEqual(["Plan", "Cast", "Shots", "Finish"]);
+    const all = GROUPS.flatMap((g) => g.tools);
+    expect([...all].sort()).toEqual([...TOOL_ORDER].sort());
+    expect(new Set(all).size).toBe(TOOL_ORDER.length);
+    expect(groupOf("voices")).toBe("cast");
+    expect(groupOf("grade")).toBe("finish");
+  });
+
+  it("offer only the tools that work before there is a plan, and only the Plan group", () => {
+    const g = railGroups({ hasPlan: false, phase: "export" });
+    expect(g.map((x) => x.id)).toEqual(["plan"]);
+    expect(g[0].tools).toEqual(WITHOUT_PLAN);
+    expect(g[0].current).toBe(true);
+  });
+
+  it("mark one group for the film's next step, and offer every tool once there is a plan", () => {
+    for (const phase of Object.keys(TOOLS_FOR) as Phase[]) {
+      const g = railGroups({ hasPlan: true, phase });
+      expect(g.flatMap((x) => x.tools).sort()).toEqual([...TOOL_ORDER].sort());
+      expect(g.filter((x) => x.current).map((x) => x.id)).toEqual([GROUP_FOR[phase]]);
+    }
+    expect(railGroups({ hasPlan: true, phase: "export" }).find((x) => x.id === "finish")?.current).toBe(true);
+  });
+
+  it("also mark the group of a tool the guide recommends for now", () => {
+    expect(railGroups({ hasPlan: true, phase: "export", promote: "voices" }).filter((x) => x.current).map((x) => x.id)).toEqual(["cast", "finish"]);
+    expect(railGroups({ hasPlan: false, phase: "plan", promote: "voices" }).map((x) => x.id)).toEqual(["plan"]);
   });
 });

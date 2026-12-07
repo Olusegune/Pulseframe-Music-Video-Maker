@@ -27,6 +27,7 @@ import time
 
 from . import fit as fitmod
 from .shothistory import tracked
+from .projectlock import writes
 
 # sentences that tell the camera, the music or the editor what to do rather than what happens
 INSTRUCTION = re.compile(r"^(?:the )?(?:camera|music|lens|cut\b|fade|dissolve|transition|sfx|audio|sound)|^(?:no|hold|do not|don'?t|keep|let the)\b|^location:|^\(", re.I)
@@ -145,6 +146,7 @@ def _find(plan: dict, shot_id: str):
     raise SystemExit(f"There is no shot {shot_id}.")
 
 
+@writes
 @tracked("Start and end frames from the actions", lambda d, shot, *a, **k: [shot])
 def start_end(d: str, shot: str) -> dict:
     """Describe the shot's first moment as its start picture and its last as its end picture, so the video moves from one to the other. The original picture prompt is kept on the shot."""
@@ -170,6 +172,7 @@ def _snap(t: float, beats: list[float]) -> float:
     return near if abs(near - t) <= 0.4 else t
 
 
+@writes
 @tracked("Split a shot by its actions", lambda d, shot, *a, **k: [shot])
 def split(d: str, shot: str, parts: int | None = None) -> dict:
     """Cut a crowded shot into shots of a few actions each, in order. Every sentence is kept (instructions stay with the action before them), the song's clock is kept (nothing after moves), and the

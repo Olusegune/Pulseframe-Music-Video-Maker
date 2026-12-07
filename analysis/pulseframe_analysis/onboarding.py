@@ -292,8 +292,8 @@ def doc_text(path: str) -> dict:
     low = path.lower()
     try:
         if low.endswith(".pdf"):
-            from pypdf import PdfReader
-            text = "\n".join(p.extract_text() or "" for p in PdfReader(path).pages)
+            from .pdftext import pdf_text
+            text = pdf_text(path)
         elif low.endswith(".docx"):
             import zipfile
             with zipfile.ZipFile(path) as z:

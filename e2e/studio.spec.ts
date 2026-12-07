@@ -87,32 +87,53 @@ test.describe("the Studio's top bar", () => {
 });
 
 test.describe("the left rail", () => {
-  test("shows the tools for the step, named, and keeps the rest under More", async ({ page }) => {
+  test("opening a group folds the others, and the wide-view key hides both side panels and brings them back", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("pf-rail-groups", JSON.stringify({ cast: true, shots: true })));   // saved by an older version
+    await openStudio(page);
+    await expect(page.locator(".rail .rail-group.open")).toHaveCount(1);
+    const rail = page.locator(".rail");
+    await rail.locator('.rail-fold:has-text("Finish")').click();
+    await expect(rail.locator("#rail-group-finish")).toBeVisible();
+    await rail.locator('.rail-fold:has-text("Plan")').click();
+    await expect(rail.locator("#rail-group-finish")).toHaveCount(0);
+    await expect(rail.locator(".rail-group.open")).toHaveCount(1);
+    const inspector = page.locator("aside.inspector");
+    await page.locator("body").press("Backslash");
+    await expect(inspector).toHaveClass(/collapsed/);
+    await page.locator("body").press("Backslash");
+    await expect(inspector).not.toHaveClass(/collapsed/);
+    await expect(page.locator(".golden .g-spent")).toHaveCount(0);
+  });
+
+  test("is four groups, Plan, Cast, Shots and Finish, with the group the film is at unfolded and marked", async ({ page }) => {
     await openStudio(page);
     const rail = page.locator(".rail");
-    await expect(rail.locator(".rail-cap")).toHaveText("Keyframes");
-    for (const t of ["Art style", "Scenes", "Acting", "Continuity", "Lighting"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();
-    await expect(rail.getByRole("button", { name: "Supervisor" })).toHaveCount(0);           // a later step's tool is not on the rail yet
+    for (const g of ["Plan", "Cast", "Shots", "Finish"]) await expect(rail.locator(`.rail-fold:has-text("${g}")`)).toBeVisible();
+    await expect(rail.locator(".rail-now")).not.toHaveCount(0);                            // where the film is now
+    for (const t of ["Continuity", "Lighting", "Supervisor"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();           // the Shots group, where the film is
+    await expect(rail.getByRole("button", { name: "Colour Studio" })).toHaveCount(0);        // a group that is not the film's next step starts folded
+    await expect(rail.getByRole("button", { name: "Acting" })).toHaveCount(0);
     for (const t of ["Home", "Project", "Assets", "Studio", "Check", "Review", "Export", "Settings"]) await expect(rail.getByRole("button", { name: new RegExp(`^${t}`) })).toBeVisible();
     // nothing on it is greyed out
     await expect(rail.locator("button:disabled")).toHaveCount(0);
   });
 
-  test("More unfolds inside the rail, nothing floats over the shot, Export stays put, and a tool in it works", async ({ page }) => {
+  test("a group unfolds inside the rail, nothing floats over the shot, Export stays put, it stays as left, and a tool in it works", async ({ page }) => {
     await openStudio(page);
     const rail = page.locator(".rail");
     const exportBtn = rail.getByRole("button", { name: /^Export/ });
     const where = await exportBtn.boundingBox();
-    await rail.getByRole("button", { name: /^More/ }).click();
-    const list = rail.locator(".rail-more-body");
+    await rail.locator('.rail-fold:has-text("Finish")').click();
+    const list = rail.locator("#rail-group-finish");
     await expect(list).toBeVisible();
     expect(await exportBtn.boundingBox()).toEqual(where);
-    await expect(list.getByRole("button", { name: "Supervisor" })).toBeVisible();
-    await rail.getByRole("button", { name: "Fewer" }).click();
+    await expect(list.getByRole("button", { name: "Colour Studio" })).toBeVisible();
+    await rail.locator('.rail-fold:has-text("Finish")').click();
     await expect(list).toHaveCount(0);
-    await rail.getByRole("button", { name: /^More/ }).click();
-    await list.getByRole("button", { name: "Supervisor" }).click();
-    await expect(page.getByRole("dialog", { name: "Production Supervisor" })).toBeVisible();
+    await rail.locator('.rail-fold:has-text("Finish")').click();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pf-rail-groups") || "{}").finish)).toBe(true);          // the choice is remembered
+    await list.getByRole("button", { name: "Colour Studio" }).click();
+    await expect(page.getByRole("dialog", { name: "Colour Studio" })).toBeVisible();
   });
 });
 
@@ -124,8 +145,9 @@ test.describe("the inspector", () => {
     await expect(body.locator(".proj-sum")).toContainText("Exit Plan");
     await expect(body.getByText("MATERIALS", { exact: false }).first()).toBeVisible();
     const folds = body.locator(".insp-fold summary");
-    await expect(folds.nth(0)).toContainText("Frame & quality");
-    await expect(folds.nth(1)).toContainText("Story and cast");
+    await expect(folds.nth(0)).toContainText("Reference pictures");
+    await expect(folds.nth(1)).toContainText("Frame & quality");
+    await expect(folds.nth(2)).toContainText("Story and cast");
     expect(await body.evaluate((el) => el.scrollHeight)).toBeLessThan(900);                  // it was about 1,400 px
     await expect(body.getByText("Renderer")).toHaveCount(0);                                 // a row that was always "Auto" is gone
   });
@@ -172,6 +194,19 @@ test.describe("the inspector", () => {
     await expect(fold.getByText("Script source", { exact: false })).toBeVisible();
   });
 
+  test("one shot can be quoted on two models before anything is sent", async ({ page }) => {
+    await openStudio(page);
+    await selectShot(page);
+    await page.locator(".insp-tabs").getByRole("tab", { name: "Video" }).click();
+    await page.getByRole("button", { name: "Compare models…" }).click();
+    const sheet = page.getByRole("dialog", { name: /Compare models/ });
+    await sheet.getByRole("button", { name: "Add a model: none chosen" }).click();
+    await sheet.getByRole("button", { name: /^Kling 4 Reference/ }).click();
+    await expect(sheet.locator(".mc-list li")).toHaveCount(2);
+    await expect(sheet.getByRole("button", { name: "Render 2 takes" })).toBeEnabled();
+    await expect(sheet.locator(".cost")).toContainText("2 renders");
+  });
+
   test("the timeline has one Add menu for a shot or a layer", async ({ page }) => {
     await openStudio(page);
     await page.locator(".tl-add").getByRole("button", { name: /^\+ Add/ }).click();
@@ -200,5 +235,25 @@ test.describe("the reference library", () => {
     await expect(page.locator(".lib-item", { hasText: "Rainy platform" })).toHaveCount(0);
     await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
     await expect(page.locator(".lib-item", { hasText: "Rainy platform" })).toBeVisible();
+  });
+});
+
+test.describe("Watch my film", () => {
+  test("is in the command palette, says who gets what and the price first, and shows notes worst first only after the press", async ({ page }) => {
+    await openStudio(page);
+    await page.keyboard.press("Control+Shift+KeyP");
+    await page.getByRole("combobox", { name: "Search commands and shots" }).fill("Watch my film");
+    await page.getByRole("option", { name: /Watch my film/ }).click();
+    const dlg = page.getByRole("dialog", { name: "Watch my film" });
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator("li", { hasText: "Goes to:" })).toContainText("Google Gemini");
+    await expect(dlg.locator("li", { hasText: "What changes:" })).toContainText("Nothing in your film");
+    await expect(dlg.getByRole("region", { name: "Fix first" })).toHaveCount(0);            // nothing is sent, so no notes yet
+    await dlg.getByRole("button", { name: /Send and watch \(/ }).click();
+    const fix = dlg.getByRole("region", { name: "Fix first" });
+    await expect(fix).toContainText("six fingers", { ignoreCase: true });
+    await expect(dlg.getByRole("region", { name: "For your information" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dlg).toHaveCount(0);
   });
 });

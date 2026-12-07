@@ -18,6 +18,8 @@ import os
 import subprocess
 import sys
 import time
+from .projectlock import writes
+from .projectlock import locked
 
 SIDES = ("left", "center", "right")
 FACING = ("left", "right", "camera", "away")
@@ -76,6 +78,7 @@ def _default_scene(sc: dict) -> dict:
             "light": (first("lighting") or notes.get("LIGHTING") or "")[:400], "auto": True}
 
 
+@writes
 def derive(d: str) -> dict:
     """Fill in missing scenes (and new performers) from the plan; keeps everything the user has set."""
     _, plan = _plan(d)
@@ -92,6 +95,7 @@ def derive(d: str) -> dict:
     return save(d, c)
 
 
+@writes
 def set_scene(d: str, scene: str, data: dict) -> dict:
     c = load(d)
     cur = c["scenes"].setdefault(str(scene), {"enabled": True, "blocking": {}, "wardrobe": "", "light": ""})
@@ -106,6 +110,7 @@ def set_scene(d: str, scene: str, data: dict) -> dict:
     return save(d, c)
 
 
+@writes
 def set_shot(d: str, shot_id: str, data: dict) -> dict:
     c = load(d)
     cur = c["shots"].setdefault(shot_id, {})
@@ -224,9 +229,10 @@ def chain(d: str, shot_id: str) -> dict:
         if not last_frame_png(src, os.path.join(d, rel)):
             raise SystemExit("Couldn't read the last frame of the previous take.")
     kp = os.path.join(d, "keyframes.json")
-    kf = _read(kp, {}) or {}
-    kf.setdefault(plan_name, {})[shot_id] = f"project:{rel}"
-    _write(kp, kf)
+    with locked(d):
+        kf = _read(kp, {}) or {}
+        kf.setdefault(plan_name, {})[shot_id] = f"project:{rel}"
+        _write(kp, kf)
     set_shot(d, shot_id, {"continuous": True})
     return {"shot": shot_id, "from": prev, "keyframe": rel}
 
@@ -352,10 +358,11 @@ def ai_check(d: str, scenes: list | None = None) -> dict:
             errors.append(f"Scene {sc.get('number')}: {openai_error(e)}")
             if len(errors) >= 2 and not calls:
                 break
-    c = load(d)
-    keep = [x for x in (c.get("review") or {}).get("issues", []) if scenes and x.get("scene") not in scenes]
-    c["review"] = {"issues": keep + found, "ai_at": int(time.time()), "model": model}
-    save(d, c)
+    with locked(d):
+        c = load(d)
+        keep = [x for x in (c.get("review") or {}).get("issues", []) if scenes and x.get("scene") not in scenes]
+        c["review"] = {"issues": keep + found, "ai_at": int(time.time()), "model": model}
+        save(d, c)
     return {"issues": found, "calls": calls, "errors": errors, "model": model}
 
 

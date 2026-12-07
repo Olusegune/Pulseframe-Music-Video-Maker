@@ -16,6 +16,7 @@ import { AgentSheet } from "../AgentSheet";
 import { ExportSheet } from "../Export";
 import { FramesDuo } from "../Frames";
 import { CheckupSheet } from "../Checkup";
+import { WatchFilmSheet } from "../WatchFilm";
 import { DanceStudio } from "../DanceStudio";
 import { VoicesSheet } from "../Voices";
 import { NewModelsSheet } from "../NewModels";
@@ -35,7 +36,8 @@ import { RenderPanel } from "../Render";
 import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
 import { DirectorStyleSheet } from "../DirectorStyle";
-import { DirectorChat } from "../DirectorChat";
+import { EditPassSheet } from "../EditPassSheet";
+import { AssistantPanel } from "../AssistantPanel";
 import { HandFix } from "../HandFix";
 import { RoutingSheet } from "../Routing";
 import { SelectReview } from "../SelectReview";
@@ -68,6 +70,9 @@ import "../polish.css";
 import "../takewindow.css";
 import "../corners.css";
 
+import { AssetStudio } from "../AssetStudio";
+import { createProfile, describe } from "../proportions/proportions";
+
 const DIR = "/src/docshots/img";
 (window as unknown as { __PF_MOCK__: boolean }).__PF_MOCK__ = true;
 const q = new URLSearchParams(location.search);
@@ -82,7 +87,7 @@ const issue = (kind: string, severity: "minor" | "major", detail: string) => ({ 
 const mk = (id: string, shot: string, created: number, over: Record<string, unknown> = {}): Job => ({ id, shot_id: shot, plan: "production", provider: "kie", model: "bytedance/seedance-2", state: "ready", kind: "video", output: `v${(created % 3) + 1}.mp4`, created, updated: created, overrides: {}, cost: 50, cost_unit: "credits", ...over } as unknown as Job);
 const reviewJobs: Job[] = [
   mk("a1", "S01-03", 100, { review: { reviewed: true, status: "good", summary: "Looks good.", issues: [] } }),
-  mk("a2", "S01-03", 200, { review: { reviewed: true, status: "needs_attention", summary: "The mood is strong, but the shot is framed as a full facial close-up instead of the specified ear-cheek-jaw detail.", issues: [issue("framing", "major", "The frames show Sege's full face and eyes, with a lot of bedroom background, rather than a tight close-up on his ear, cheek, beard, and jaw."), issue("wardrobe", "minor", "Sege's green outer shirt collar is prominent, while the shot calls for the white undershirt collar visible against his neck."), issue("anatomy", "major", "The held hands are fused into one mass; the fingers can't be told apart.")] } }),
+  mk("a2", "S01-03", 200, { review: { reviewed: true, status: "needs_attention", coverage: { technical: "passed", visual: "findings", performance: "not_run" }, summary: "The mood is strong, but the shot is framed as a full facial close-up instead of the specified ear-cheek-jaw detail.", issues: [{ ...issue("framing", "major", "The frames show Sege's full face and eyes, with a lot of bedroom background, rather than a tight close-up on his ear, cheek, beard, and jaw."), at_s: 1.2, constraint: "a tight close-up on his ear and jaw", sure: "high" }, issue("wardrobe", "minor", "Sege's green outer shirt collar is prominent, while the shot calls for the white undershirt collar visible against his neck."), issue("anatomy", "major", "The held hands are fused into one mass; the fingers can't be told apart.")] } }),
   mk("b1", "S02-02", 100, { review: { reviewed: true, status: "good", summary: "Looks good.", issues: [] } }),
   mk("b2", "S02-02", 200, { review: { reviewed: true, status: "needs_attention", summary: "The emotional beat is present, but the shot is too wide and the scar is not clearly revealed.", issues: [issue("framing", "major", "This is a medium view of Sege from the waist up, not the requested static close-up on his hand, open shirt edge, and scar."), issue("wardrobe", "minor", "The white undershirt covers most of Sege's chest, so the open linen shirt does not clearly reveal the faint scar.")] } }),
   mk("c1", "S01-01", 100, { review: { reviewed: true, status: "needs_attention", summary: "Sege's hands look wrong in this take.", issues: [issue("anatomy", "major", "Fingers on the left hand are fused.")] } }),
@@ -126,6 +131,7 @@ mockIPC((cmd, a) => {
   const x = (a ?? {}) as { action?: string; data?: Record<string, unknown> };
   const seen = ((window as unknown as { __ipc?: Record<string, number> }).__ipc ??= {});      // how often each engine call was made, for the loop check (scripts/check-no-loop.mjs)
   seen[cmd] = (seen[cmd] ?? 0) + 1;
+  if (scene === "asset-generation" && cmd === "render_catalog") return [{ provider: "kie", model: "google/nano-banana-edit", title: "Example image editor", category: "image-to-image", sees: true, rec: 1 }];
   switch (cmd) {
     case "render_preview": {   // a NEW object every time, as the real engine's answer is; counted, so a loop of readings shows up (window.__previewCalls)
       (window as unknown as { __previewCalls: number }).__previewCalls = ((window as unknown as { __previewCalls?: number }).__previewCalls ?? 0) + 1;
@@ -167,7 +173,7 @@ mockIPC((cmd, a) => {
       { shot: "S01-01", scene: "City", intended_s: 11.04, take_s: 10.04, used_s: 10.04, left_out_s: 0, held_s: 1.0, model: "kling-2.6/image-to-video", actions: 6, issues: [{ kind: "held", text: "The take is 1.0 s short of the shot, so its last picture is held." }] },
       { shot: "S04-01", scene: "Apartment", intended_s: 6.5, take_s: null, used_s: null, left_out_s: null, held_s: null, model: null, actions: 6, issues: [{ kind: "no_take", text: "No take yet: the film shows a storyboard card." }] },
       { shot: "S08-03", scene: "Club", intended_s: 8.9, take_s: 9.04, used_s: 8.9, left_out_s: 0.12, held_s: 0, model: "bytedance/seedance-2-mini", actions: 2, issues: [] }] }
-      : x.action === "coverage" ? { flagged: 1, shots: [{ shot: "S06-02", scene: 6, actions: 13, seconds: 13.0, per_action: 1.0, repairs: ["start_end", "split"], issues: [] }] } : { into: ["S06-02", "S06-02s2", "S06-02s3"] };
+      : x.action === "coverage" ? { flagged: 1, shots: [{ shot: "S06-02", scene: 6, actions: 13, seconds: 13.0, per_action: 1.0, repairs: ["start_end", "split"], issues: [{ kind: "crowded", text: "13 actions in 13.0 s is about 1.0 s for each." }] }] } : { into: ["S06-02", "S06-02s2", "S06-02s3"] };
     case "guide": return x.action === "tip" ? { tip: { id: "dance", open: "dance", label: "Open Dance Studio", text: "Design the dance for your chorus: free, instant, and it goes into every dance shot's prompt." } }
       : x.action === "finish" ? { shots: 62, keyframes: 8, modes: { cheapest: { usd: 9.4, free: false, approx: false, label: "Hailuo", reason: "" }, balanced: { usd: 21.7, free: false, approx: false, label: "Kling", reason: "" },
         premium: { usd: 64.2, free: false, approx: false, label: "Seedance 2", reason: "" }, hybrid: { usd: 0.4, free: false, approx: false, label: "ComfyUI", reason: "" }, local: { usd: 0, free: true, approx: false, label: "ComfyUI", reason: "" } } }
@@ -179,7 +185,8 @@ mockIPC((cmd, a) => {
         { provider: "fal", model: "fal-ai/ltx-2.5/image-to-video", title: "LTX 2.5 Image to Video", family: "ltx", label: "LTX", new: true, known: false, price_usd: null, cheap: false },
         { provider: "kie", model: "hailuo/2-3-image-to-video-standard", title: "Hailuo 2.3 Standard", family: "hailuo", label: "Hailuo", new: false, known: true, price_usd: 0.15, cheap: true },
         { provider: "kie", model: "wan/3-0-video", title: "Wan 3.0 Video", family: "wan", label: "Wan", new: false, known: true, price_usd: 0.35, cheap: true }] };
-    case "singers": return { cast: ["Amara", "Sege", "Ife"], modes: ["sung", "spoken", "rap", "adlib", "both"], tagged: 2, has_vocals: true, lines: [
+    case "singers": if (x.action === "peaks") return { source: "voice", audio: "stems/htdemucs/song/vocals.wav", bars: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i), Array.from({ length: 40 }, (_, k) => Math.round(30 + 55 * Math.abs(Math.sin((k + i * 3) / 4.2)) * (0.6 + 0.4 * Math.sin(k / 9))))])) };
+      return { cast: ["Amara", "Sege", "Ife"], modes: ["sung", "spoken", "rap", "adlib", "both"], tagged: 2, has_vocals: true, lines: [
       { index: 0, section: "Verse 1", text: "She walks alone through the quiet house", start: 12.1, end: 16.4, singers: ["Amara"], mode: "sung", guess: { mode: "sung", steady: 0.88, sure: true } },
       { index: 1, section: "Verse 1", text: "Every room remembers her name", start: 16.4, end: 20.2, singers: [], mode: "", guess: { mode: "sung", steady: 0.8, sure: true } },
       { index: 2, section: "Chorus 1", text: "Come downstairs", start: 20.2, end: 23.0, singers: ["Amara", "Sege"], mode: "both", guess: { mode: "sung", steady: 0.9, sure: true } },
@@ -198,6 +205,12 @@ mockIPC((cmd, a) => {
       if (x.action === "sheet") return { path: "dance_sheet.md", file: "dance_sheet.md", shots: 62, moves: 118 };
       return x.action === "plan" ? { plan: {}, signature: { id: "shaku-shaku", name: "Shaku Shaku" }, shots: 62, end_poses: 41, moves_used: 14, seconds_per_8_count: 4.44 } : { moves: mv, traditions: tr, refs: { "shaku-shaku": [{ file: "moves_refs/shaku-shaku-1.mp4", note: "from my teacher", added: 1 }] } };
     }
+    case "watch_film": return x.action === "plan" ? { recipient: "Google Gemini", model: "gemini-2.5-flash", start: 0, end: 60, seconds: 60, usd: 0.02, code: "demo", total: 148, max_seconds: 120,
+      sends: "A small preview of this part of the film (640 by 360) with its sound. No file names, no project files and no keys.", keeps: "Nothing is stored for you on Google's side by this app. The clip is deleted from this computer when it is done.", changes: "Nothing in your film. It only writes notes." }
+      : { summary: "A lively opening. One hand looks wrong and the first cut lands late.", at: "2026-12-06 12:00", start: 0, end: 60, findings: [
+        { id: "w1", start: 8, end: 10, level: "fix", kind: "picture", kind_label: "Picture", title: "The singer's hand has six fingers", detail: "For about two seconds the hand on the microphone shows six fingers.", shots: ["S01-02"] },
+        { id: "w2", start: 12, end: 13, level: "look", kind: "cut", kind_label: "Cut", title: "The cut lands a beat late", detail: "The picture changes just after the drum hit.", shots: ["S01-03"] },
+        { id: "w3", start: 20, end: 24, level: "note", kind: "story", kind_label: "Story", title: "The chorus reads clearly", detail: "The change of place makes the song's turn easy to follow.", shots: ["S01-04"] }] };
     case "checkup": return { clean: false, summary: { fix: 1, look: 3, note: 3 }, ran: [{ name: "Export check", ok: true, found: 2 }, { name: "Pacing", ok: true, found: 1 }, { name: "Director's review", ok: true, found: 3 }, { name: "Supervisor", ok: true, found: 1 }],
       items: [
         { id: "supervisor", kind: "supervisor", level: "fix", title: "12 serious findings are still open in the Supervisor", detail: "These are things the Supervisor found that would show in the film.", shots: [], more: 0, open: "supervisor", label: "Open the Supervisor" },
@@ -207,6 +220,17 @@ mockIPC((cmd, a) => {
         { id: "approve", kind: "export", level: "note", title: "55 shots use the newest take because none was approved", detail: "That is fine if the newest is the one you want. Approve the takes you chose so a later render never replaces them.", shots: [], more: 0, open: "review", label: "Open Review" },
         { id: "climax", kind: "climax_pace", level: "note", title: "The high point (Final Chorus) is cut no faster than the rest", detail: "A climax usually cuts faster than what leads to it.", shots: ["S09-01", "S09-02", "S09-03"], more: 0, open: "review_cut" },
         { id: "identity", kind: "continuity", level: "note", title: "A character may look different in 3 shots", detail: "The wardrobe notes of the shots in a scene do not agree.", shots: ["S02-05", "S02-06", "S06-06"], more: 0, open: "review_cut" }] };
+    case "edit_pass": return x.action === "styles" ? { styles: [{ id: "sleek", label: "Sleek", blurb: "Cuts on the beat. Dissolves only where the song changes section. Nothing showy." },
+        { id: "kinetic", label: "Kinetic", blurb: "Cuts on the bar. A flash where the music lifts, a whip on a loud accent, a dissolve where it drops." },
+        { id: "cinematic", label: "Cinematic", blurb: "Fewer, longer cuts on the bar. Slow dissolves where the music changes or is quiet. Shots end on their last frame." },
+        { id: "minimal", label: "Minimal", blurb: "Fix only what is wrong: cuts that clearly miss the beat, and footage the film throws away. Adds nothing." }] }
+      : { id: "abc1234567", style: "sleek", label: "Sleek", scenes: [1, 2, 3], needs: [{ kind: "busy", title: "3 shots ask more than their time can show", shots: ["S08-05", "S06-03", "S02-04"], open: "pacing" }, { kind: "continuity", title: "2 continuity warnings (a character may look different between shots)", shots: ["S02-05", "S06-06"], open: "continuity" }],
+        numbers: { cuts_on_beat: { before: 38, after: 81 }, footage_left_out_s: { before: 41.2, after: 6.4 }, transition_kinds: { before: 5, after: 2 } },
+        items: [{ id: "001", group: "cuts", shots: ["S01-03", "S01-04"], what: "Move the cut between S01-03 and S01-04 from 12.46 s to 12.50 s", why: "It lands on the bar (40 ms away).", before: "12.46 s", after: "12.50 s" },
+          { id: "002", group: "cuts", shots: ["S03-01", "S03-02"], what: "Move the cut between S03-01 and S03-02 from 31.83 s to 32.00 s", why: "It lands on the beat (170 ms away).", before: "31.83 s", after: "32.00 s" },
+          { id: "003", group: "transitions", shots: ["S05-01"], what: "S05-01: dissolve in (0.6 s)", why: "The music drops here (energy 8 to 4).", before: "cut", after: "dissolve" },
+          { id: "004", group: "footage", shots: ["S08-05"], what: "S08-05: show the end of the take", why: "The last thing in the shot is its payoff, so the film shows the end of the take. 1.9 s of footage is left out now; 0.0 s after.", before: "1.9 s left out", after: "less left out" },
+          { id: "005", group: "colour", shots: [], what: "Match the colour of the shots to each other", why: "AI takes of one scene differ in brightness and tint. Matching is applied only when the film is made; no take is changed.", before: "off", after: "on" }] };
     case "confirm_spend": return "docshot-token";
     case "keyframe_check": if (x.action === "faces_plan") return { people: { Sege: 5, Amara: 3 }, pictures: 8, can: true, reason: "", empty: "" };
       return { checked: 8, total: 8, ok: false, faces_compared: false, cast: { name: "yellow", amount: 0.09 }, findings: [
@@ -218,7 +242,9 @@ mockIPC((cmd, a) => {
     case "agent_connect": return { python: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", engine: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine", project: "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", ready: true,
       desktop_config: JSON.stringify({ mcpServers: { pulseframe: { command: "C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe", args: ["-m", "pulseframe_analysis.agentapi", "serve", "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe", "--actor", "agent:claude"], env: { PYTHONPATH: "C:\\Users\\you\\AppData\\Local\\PULSEFRAME\\engine" } } } }, null, 2),
       http_command: '"C:\\Users\\you\\AppData\\Local\\com.pulseframe.app\\engine-env\\python.exe" -m pulseframe_analysis.agentapi serve-http "C:\\Users\\you\\Documents\\PULSEFRAME\\Exit Plan.pulseframe" --port 8765' };
-    case "agent": return x.action === "proposals" ? { proposals: [
+    case "agent": if (x.action === "proposals" && location.search.includes("scene=directorchat")) return { proposals: [
+      { id: "p1", tool: "set_director_style", args: { id: "coogler" }, reason: "Warm, close and community-minded.", status: "pending", actor: "chat", created: now - 20 }] };
+      return x.action === "proposals" ? { proposals: [
       { id: "p1", tool: "set_take_window", args: { shots: ["S08-05"], fit: { mode: "tail" } }, reason: "The hug and the child dissolving come at the end of the take.", status: "pending", actor: "agent:claude", created: now - 300 },
       { id: "p2", tool: "render_shots", args: { shots: ["S08-05"], provider: "fal", model: "minimax-h3/image-to-video" }, reason: "The take never shows the child vanishing; ask for that beat alone.", status: "pending", actor: "agent:claude", created: now - 200, cost: { usd: null, shots: 1, provider: "fal" } },
       { id: "p3", tool: "set_take_window", args: { shots: ["S02-03", "S05-02"], fit: { mode: "tail" } }, reason: "", status: "applied", actor: "agent:claude", created: now - 4000 }] } : {};
@@ -242,7 +268,12 @@ mockIPC((cmd, a) => {
           ["picture", "Right picture shown", "pass", "65 shots compared with their takes: each shows the part the plan says (6 nearly still or very short shots could not be told apart)."], ["black", "Unplanned black", "pass", "No black stretch beyond the planned dips and gaps."],
           ["frozen", "Frozen picture", "pass", "No frozen picture."], ["media", "Media present", "pass", "All 76 planned shots have a take that can be read."], ["sync", "Sound starts with the song", "pass", "The first sound is at 0.30 s in the song and 0.30 s in the film, within one frame."]] as [string, string, string, string][])
           .map(([id, title, status, summary]) => ({ id, title, status, summary, details: id === "lost" ? [{ shot: "S01-01" }, { shot: "S01-02" }] : [] })) } };
-    case "library": if (x.action === "library") return { items: [
+    case "refgen": if (scene === "asset-generation") return x.action === "estimate" ? { usd: 0.05, basis: "Documentation example only", title: "Example image editor", refs_asked: 1, refs_sent: 1 }
+      : { candidates: [], jobs: [{ id: "demo-result", asset_id: "c1", asset_name: "Sege", state: "ready", output: "s1.png", created: now }] }; return null;
+    case "library": if ((scene === "proportions" || scene === "asset-generation") && x.action === "library") {
+        const profile = createProfile("c1", "elongated");
+        return { items: [{ id: "c1", kind: "character", name: "Sege", files: ["s1.png"], notes: "Mid-thirties, linen shirt, bracelet", proportions: { profile, words: describe(profile) } }], assign: { project: ["c1"], scenes: {}, shots: {} } };
+      } else if (x.action === "library") return { items: [
         { id: "c1", kind: "character", name: "Sege", files: ["s1.png", "s2.png"], notes: "Mid-thirties, linen shirt, bracelet", sheet: true }, { id: "c2", kind: "character", name: "Amara", files: ["s3.png"], sheet: true },
         { id: "s1", kind: "set", name: "Kitchen, morning", files: ["s4.png"], notes: "Warm light, radio on" }, { id: "s2", kind: "set", name: "Night train platform", files: ["s5.png"] },
         { id: "p1", kind: "prop", name: "Red toy car", files: ["s6.png"] }, { id: "st1", kind: "style", name: "Painterly warm", files: ["s2.png"] }],
@@ -273,6 +304,8 @@ mockIPC((cmd, a) => {
     case "lighting": return lightingPlan;
     case "cleanup": return cleanupScan;
     case "director_chat":
+      if (x.action === "history") return { messages: [] };
+      if (x.action === "who") return { provider: "openai", name: "OpenAI", local: false, model: "" };
       return { reply: "I've proposed directing it in Ryan Coogler's manner: warm, close and community-minded. Apply it when you are ready; your look won't change.", mode: "propose", proposals: ["p1"],
         steps: [{ tool: "list_director_styles", status: "done" }, { tool: "set_director_style", args: { id: "coogler" }, status: "proposed", proposal: "p1" }] };
     case "director_style": {
@@ -424,7 +457,10 @@ mockIPC((cmd, a) => {
         case "overview": return { shots, modes, presets, overrides: { project: {} } };
         case "preset": case "reset": case "mode_set": return { ok: true };
         case "rehearsal": return { start: 0, end: 120, duration: 120, song: null, sections: [{ name: "Verse 1", start: 0, end: 30 }, { name: "Chorus 1", start: 30, end: 50 }, { name: "Bridge", start: 80, end: 100 }],
-          cards: [{ shot: "S01-01", scene: 1, start: 3, end: 11, image: null, people: ["Sege", "Amara"], caption: text1, directed: true, mode: "Sings inside the story", beats: [{ t: 1, text: "Sege glances toward the door, then back at Amara" }] },
+          cards: [{ shot: "S01-01", scene: 1, start: 0, end: 11,
+            direction: { fields: [{ key: "mode", label: "Kind of moment", value: "Sings inside the story", from: "worked out" }, { key: "inner", label: "Felt", value: "Sege: terrified the relationship will collapse", from: "your choice" },
+              { key: "outer", label: "Shown", value: "Sege: easy confidence", from: "your choice" }, { key: "response", label: "Does", value: "glances toward the door, then back at Amara", from: "accepted proposal" },
+              { key: "camera", label: "Camera", value: "Medium close-up", from: "shot plan" }], missing: [], references: [] }, image: null, people: ["Sege", "Amara"], caption: text1, directed: true, mode: "Sings inside the story", beats: [{ t: 1, text: "Sege glances toward the door, then back at Amara" }] },
             { shot: "S02-01", scene: 2, start: 31, end: 38, image: null, people: ["Sege"], caption: "Sege alone in the room.", directed: false, mode: "Stillness", beats: [] }],
           lyrics: lines, markers: [{ t: 4, duration: 5, character: "Sege", action: "glances toward the door", hold: false }, { t: 88, duration: 4, character: "Sege", action: "slow breath", hold: true }], missing_pictures: ["S01-01", "S02-01"], cost_usd: 0,
           honest: "A rehearsal shows timing and acting intent with stills and the song. It cannot show motion, lip-sync or how a video model will act: only a real take can." };
@@ -454,6 +490,8 @@ const keys = { openai: true, fal: true, kie: true, google: false, elevenlabs: fa
 const take = (id: string, _shot: string, n: number, over: Record<string, unknown> = {}) => ({ id, n, state: "ready", provider: "kie", model: "bytedance/seedance-2", output: `v${n}.mp4`, kind: "video", created: n, cost: n === 1 ? 50 : 38, cost_unit: "credits", approved: n === 1, ...over });
 const card = (children: ReactNode, width = 480) => <div className="sheet glass" style={{ width }}>{children}</div>;
 const scenes: Record<string, () => ReactNode> = {
+  "asset-generation": () => <AssetStudio dir={DIR} scenes={[]} onClose={noop} onChanged={noop} />,
+  proportions: () => <AssetStudio dir={DIR} scenes={[]} onClose={noop} onChanged={noop} />,
   layers: () => <div style={{ width: 380, padding: 16 }} className="glass"><LayersPanel dir={DIR} selected="l1" onSelect={noop} onClose={noop} time={3} docked /></div>,
   layerlanes: () => <div style={{ width: 900, height: 120, position: "relative", background: "#10131a", overflow: "hidden" }}><LayerLanes dir={DIR} pps={40} duration={30} selected="l1" onSelect={noop} snap={[]} top={0} time={3} onSeek={noop} /></div>,
   library: () => <LibrarySheet dir={DIR} scenes={[{ number: 1, heading: "BEDROOM - BEFORE DAWN" }, { number: 2, heading: "KITCHEN - MORNING" }, { number: 3, heading: "MARKET - DAY" }]} onClose={noop} onChanged={noop} />,
@@ -488,12 +526,14 @@ const scenes: Record<string, () => ReactNode> = {
   newmodels: () => <NewModelsSheet dir={DIR} onClose={noop} />,
   voices: () => <VoicesSheet dir={DIR} onClose={noop} onChanged={noop} />,
   dancestudio: () => <DanceStudio dir={DIR} onClose={noop} />,
+  watch: () => <WatchFilmSheet dir={DIR} onClose={noop} onShot={noop} />,
   checkup: () => <CheckupSheet dir={DIR} onClose={noop} onOpen={noop} onShot={noop} />,
   frameduo: () => <div className="sheet glass" style={{ width: 760 }}><FramesDuo dir={DIR} shot="S01-01" /></div>,
   retry: () => <RenderQueueSheet dir={DIR} jobs={queueJobs} shots={shots} onJob={noop} onShow={noop} onReview={noop} onClose={noop} />,
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   directorstyle: () => <DirectorStyleSheet dir={DIR} onClose={noop} />,
-  directorchat: () => <DirectorChat dir={DIR} onClose={noop} onSuggestions={noop} />,
+  editpass: () => <EditPassSheet dir={DIR} onClose={noop} />,
+  directorchat: () => <div style={{ height: "100vh", display: "flex", justifyContent: "flex-end" }}><AssistantPanel dir={DIR} open onOpen={noop} onFold={noop} /></div>,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,
   planbudget: () => <RoutingSheet dir={DIR} onClose={noop} />,
   lookcheck: () => card(<LookCheck dir={DIR} shots={ids} signature="S01-01=s1.png|S01-02=s2.png" onReroll={noop} />, 640),
@@ -514,7 +554,8 @@ function CompareLazy() {
   return <TakeCompare left={versions[0]} right={versions[1]} src={(v: { output: string | null }) => (v.output ? `${DIR}/${v.output}` : null)} busy={false} locked={false} onUse={noop} onSwap={noop} />;
 }
 
-document.body.classList.add("docshot");
+// This journey tests nested viewer overlays too, so keep the real fixed-dialog layout.
+if (scene !== "asset-generation") document.body.classList.add("docshot");
 const root = createRoot(document.getElementById("root")!);
 root.render(scenes[scene] ? scenes[scene]() : <p>Unknown scene: {scene}</p>);
 

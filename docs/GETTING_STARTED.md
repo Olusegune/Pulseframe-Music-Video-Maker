@@ -64,7 +64,13 @@ Once a dance is designed, **Write the 8-count sheet** saves it as `dance_sheet.m
 
 The **Voices** button on the left rail (or *Voices* in the command palette) says who sings, speaks or raps each lyric line. Press the names of the people who voice a line and choose *sung*, *spoken*, *rapped*, *ad-lib* or *together*. Lines with no one named are taken to be the lead's, as before. **Suggest from the audio** listens to the singing voice and suggests sung or spoken for each line; **Fill in the confident suggestions** accepts only the sure ones, and nothing is kept until you press **Save**. You can also write it in your lyrics before the song is listened to: `[Chorus: Amara + Sege]`, `[Bridge: spoken]`, `(Sege, spoken) Yes, we know`.
 
+Unsaved voice assignments stay as a draft until **Save**. Closing, Escape or clicking the backdrop asks before discarding them; **Cancel** keeps editing. While a save is in progress, assignments and closing are unavailable so later edits cannot be accidentally cleared.
+
+![An unsaved voice assignment is protected when closing](img/voices-unsaved.png)
+
 It decides whose mouth moves in a shot, what the Director shows for the line, and that speech is acted and not danced.
+
+**Hear each line before you give it a person.** Every line with a time shows the shape of its sound and a play button (Hear line); the selected line has a larger shape and **Hear this line**. It plays only that line, from the singing voice on its own when PULSEFRAME has taken it out of the song, otherwise from the whole song (the sheet says which). Starting another line stops the first. It reads the song file on this computer and sends nothing anywhere.
 
 ### Insert a shot anywhere: cards, pictures, clips
 
@@ -103,7 +109,15 @@ Four free panels on the left rail shape the film before anything is spent.
 
 In Director Mode, **The exact prompt** under the keyframe and the video shows every word the model is given and lets you rewrite it. Your version is used exactly as written until you go back to PULSEFRAME's.
 
+### Watch my film
+
+**Watch my film** (Finish on the left rail, or the command palette) lets an AI watch a small preview of one part of your film, with its sound, and tell you what it saw and heard. Choose where the part starts and ends (up to two minutes). The sheet says who gets the clip (Google Gemini, with your own Google key), exactly what is sent, what is kept, and about what it will cost. Nothing is sent until you press **Send and watch**. The answer is a list of notes by time, worst first, each with its shots; it only writes notes and never changes your film. The preview is deleted from your computer when it is done.
+
+![Watch my film: the part, who gets it and the price, then notes by time with their shots](img/watch.png)
+
 ### Check my video
+
+**Check my video, Review and Continuity read the same way.** Each has the title with one plain sentence of what was found under it, its own buttons and Close at the top, a dim line saying what it is and what it will not do, the list, and a foot with a note on the left and the buttons on the right with the main one last. In every list a coloured dot says how urgent a row is: red for fix first, amber for worth a look, grey for information. A row's shots are buttons that take you to the shot.
 
 ![Check my video: what to fix, what to look at, and notes, each with its shots and the button that deals with it](img/checkup.png)
 
@@ -196,7 +210,7 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 
 - **Viewer** (centre): the current shot at your project's frame, with the lyric as a subtitle. Rendered takes play in sync with the song.
 - **Top bar** (above the viewer): one orange button, always in the same place, that says the next thing to do. It reads *Direct My Video* until the shots are planned, then *Generate all keyframes*, *Render N shots* (or *Connect a renderer* if no key is set), and finally *Export video*. Everything else is in the **Actions** menu: Ask the Director, Autopilot, Select & review, Approve keyframes, Render, Direct again, adding your own media, and the overnight render. `Esc` or a click elsewhere closes the menu.
-- **Left rail:** Home, Project, Assets and Studio at the top; Check, Review, Export and Settings at the bottom (they appear once there is a shot plan). In between, a small set of tools for the step you are on, named above them (*Plan*, *Keyframes*, *Video*, *Export*): for example Art style, Scenes, Acting, Continuity and Lighting while you are making keyframes, and Integrity, Supervisor and Model plans while videos are being made. Every other tool (Directions, Voices, Dance, Instruments, AI, Layers, Colour match, Clean up...) is under **More**, which unfolds in the rail itself (press it again to fold it away; PULSEFRAME remembers your choice) while Check, Review, Export and Settings stay where they are; Voices or Dance move up to the rail when the guide suggests them. Before there is a plan, only Directions and Art style are shown. Every tool is also in the command palette (`Ctrl+Shift+P`), wherever the rail puts it.
+- **Left rail:** Home, Project, Assets and Studio at the top; Check, Review, Export and Settings at the bottom (they appear once there is a shot plan). In between are four groups of tools (opening one folds the others, so the rail stays short): **Plan** (Directions, Art style, Director style, Scenes, Model plans, Make my film, Ask the director, AI), **Cast** (Acting, Performance, Voices, Spoken lines, Dance, Instruments), **Shots** (Continuity, Lighting, Presets, Integrity, Supervisor) and **Finish** (Edit cuts, Motion, Layers, Colour Studio, Colour match, Clean up). The group the film is at is unfolded and has a small gold dot; press a group's name to unfold or fold it, and it stays the way you leave it. Each tool is always in the same group.
 - **Inspector** (right): with nothing selected it is the **Project**: its title and a one-line summary, the materials checklist, the look, and two folded sections (*Frame & quality* and *Story and cast*; a third, *Director notes*, in Director Mode). With a shot selected it has four tabs: **Shot** (what happens, the camera, the acting, continuity; the Director's notes and the script source are folded at the bottom), **Keyframe**, **Compose** and **Video** (which ends with *Your own picture or clip*). A folded section remembers whether you left it open.
 - **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
 ![The Studio: the shots on the song's timeline, the player, and the inspector for the selected shot](img/studio.png)
@@ -205,9 +219,9 @@ The **Actions** menu in the top bar, with Ask the Director first and the rest gr
 
 ![The Studio's Actions menu](img/actions.png)
 
-The left rail shows the tools for the step you are on; **More** unfolds the others right in the rail, under a thin line, instead of covering the shot:
+The left rail is four groups, **Plan**, **Cast**, **Shots** and **Finish**. The one the film is at is unfolded and marked with a gold dot; press any group's name to unfold or fold it, right in the rail, instead of covering the shot:
 
-![The left rail: the tools for the current step, and the rest under More](img/rail-more.png)
+![The left rail: Plan, Cast, Shots and Finish, with the group the film is at unfolded](img/rail-more.png)
 
 With nothing selected, the inspector is the **Project**: a summary, the materials checklist, the look, and folded sections for the frame and quality settings and for the story and cast.
 
@@ -221,7 +235,35 @@ Select a shot and the inspector has four tabs:
 
 ![The command palette, searching for an action](img/palette.png)
 
-- **Assets** (left rail): the Asset studio. Find an asset by name or kind on the left, as large cards or a list. **Create asset** makes a new one: name it, describe it (**Help me write it** suggests wording, using your AI brain if one is set up), add up to three reference pictures, choose a shape, provider and image model, then **Create and generate** (the price is shown and confirmed first) or **Create without a picture**. The middle shows its main picture (zoom or full screen) and, under **Describe it**, your own words for it: **Generate** shows the price, and a result replaces the picture only when you press **Use this**. Delete an asset from its card or its page, or press **Select** to remove several; you are told which shots use them and can undo. The **Views**, **Versions** and **Details** tabs follow (Details is where you say what each picture is for); the right shows the shots that use it, scene by scene, and its continuity rules. **Make views** makes single pictures of an asset from different angles (you see the price first), and **Put views on a sheet** sets them side by side for free. Its **Open the library** button gives the reference library. **Update from ProducerOne** brings approved, current pictures from a ProducerOne package into this project: a changed picture becomes a new version, approved shots keep theirs, and anything left out is listed with the reason. It is free. To start a new project from such a package, import it from the home screen and choose the song. See *References* below.
+- **Which model?** The video panel of a shot says which model is recommended and why; **Use it** only picks it, and the price is still shown before anything is sent. **Model plans** (left rail) does the same for the whole film, keeps the picture model your stills were made with so faces hold steady, and warns when shots send more pictures than that model takes. The recommendations come from rules about what each model can do, not from comparing their output.
+- **Assets** (left rail): the Asset studio. Find an asset by name or kind on the left, as large cards or a list. **Create asset** makes a new one: name it, describe it (**Help me write it** suggests wording, using your AI brain if one is set up), add up to three reference pictures, choose a shape, provider and image model, then **Create and generate** (the price is shown and confirmed first) or **Create without a picture**. The middle shows its main picture (zoom or full screen) and, under **Describe it**, your own words for it: **Generate** shows the price, and a result replaces the picture only when you press **Use this**. The same helper, reference pictures and shape choice are there, and **Refine** on a result makes the next one from it. If the same thing is in the library twice, **Merge a duplicate** on its page moves the other one's pictures and places onto it (you can undo; it is refused while approved shots are held to the other one). Mark a collage of many views as **Reference board** there: models are told not to copy its panels or text, and a video starting from an approved keyframe is not sent it. **Cut out a part** under the picture lets you drag a box round one character or outfit on a board and save it as its own asset, or as this asset's main picture (what you cut from stays, marked as a reference board) or another picture of it, free. Delete an asset from its card or its page, or press **Select** to remove several; you are told which shots use them and can undo. The **Views**, **Versions** and **Details** tabs follow (Details is where you say what each picture is for); the right shows the shots that use it, scene by scene, and its continuity rules. **Make views** makes single pictures of an asset from different angles (you see the price first), and **Put views on a sheet** sets them side by side for free. Its **Open the library** button gives the reference library. **Import** brings in your own pictures (pick several, then name each and say what it is; untick any you do not want) or a ProducerOne package. A package shows its approved, current pictures so you can choose which come in: a changed picture becomes a new version, approved shots keep theirs, and anything left out is listed with the reason. It is free. To start a new project from such a package, import it from the home screen and choose the song. See *References* below.
+- **Proportions** (a character in the Asset studio): say the shape the character should keep (starting point, stylization, sizes, shape traits). A supplied **Illustration** follows the control you move (legs show legs, eyes show eyes) with small pictures beside the controls; it is a concept picture of what the control changes, not drawn from your numbers and never sent to a model. **Character types** (Cartoon villain, Brute, Imp, Gentle giant, Runway model, Sidekick, Gaunt noir, Elder) are cards with a sculptural picture each: press one to turn on the several shape traits it stands for, press it again to take them off. They only change the draft until you press Save, and choosing one makes or pays for nothing. The sliders sit in three cards: the **Starting point** (with stylization and rounded to angular), **Body** and **Face**. Each row shows its name, the slider and its value in plain words; a small mark on the track is the Natural value, and a row that has moved shows a round arrow to put it back. The less used controls are under **More body controls** and **More face controls**. **Shape traits** are picture cards in three groups (Whole body, Body parts, Face & features), 44 in all. Press a picture to switch the trait on at the strength chosen above the cards (Subtle, Strong or Extreme), or pick the strength on the card; the search box looks across all three groups. Two traits that pull against each other (long legs and short legs, one head size) cannot both be on: choosing one replaces the other and you are told. The **Target summary** lists what is on with a strength each, counts the changes not yet saved, and has **Reset to saved** and **Turn all off**; both are drafts until **Save proportions**. The **Starting point** shows a picture when it is Large-headed, Long-limbed, Compact or Elongated. The **Diagram** tab draws the exact figure from the numbers, and the exact words are shown; **Save proportions** adds those words to that character's reference pictures, keyframes and video prompts. Saving is free and changes nothing already made. A shot set to send only your own words does not get them. A model is asked for the shape; it cannot be forced.
+
+**Apply the shape to a new sheet:** use **Save & generate a candidate…**, then choose **Character sheet** in Overview. The project art style and saved proportions are on by default; turn either off to use your description alone. Keep the current sheet as the identity reference, choose a model that accepts images, confirm the price, and open **Inspect full size** on the result. Check the face and every view, then choose **Use this**. The quick **Try this look** action can use lower quality; a full redraw is the final-sheet route. [Generation and review walkthrough](ASSET_STYLIZATION_HANDOFF.md).
+
+### Reference pack: expressions, poses and more
+
+**Generate** in a character's Overview makes one picture or one character sheet (usually the front, side and back with a head close-up). Expressions, poses, mouth shapes and details are made in the character's **Reference pack** tab.
+
+1. Open **Assets**, choose the character, then **Reference pack**.
+2. **Master picture:** pick the picture the pack is drawn from (a character sheet you like is fine), tick that it shows only this character and what it shows, approve anything that has to be inferred, then **Approve as master**.
+3. **Sheets and panels:** tick **Turnaround**, **Expressions**, **Poses**, **Vocal performance** or **Details**, all together or single panels. The price is shown, and nothing is sent until you press **Make them**.
+A line at the top of **Sheets and panels** counts what is being made and what is ready; pictures keep arriving while you do other things, so there is no need to press Generate again. A sheet with something to review opens by itself.
+
+4. **Approve** or **Discard** each panel as it comes back; **Retry…** remakes one panel.
+5. **Put approved panels on a sheet** sets a sheet's panels side by side, free.
+
+Each panel is a separate paid picture, so the whole pack is 33 pictures. The vocal shapes are for reference and are not timed lip-sync.
+
+![The Reference pack tab: choosing and approving the master picture](img/reference-pack.png)
+
+![After the master is approved: the five sheets, with their panels, the model and the price](img/reference-pack-sheets.png)
+
+Leaving the Proportions tab, choosing another character or closing Asset studio asks before discarding unsaved proportions. **Cancel** keeps the draft. Save must finish before navigation or further editing.
+
+![Unsaved proportions are protected when switching tabs](img/proportions-unsaved.png)
+
+![The Proportions tab: the starting point and sizes, the illustration, and the exact words sent](img/proportions.png)
 - **Golden Path strip** (under the title): Song, Plan, References, Keyframes, Video, Export, with how far along each is and which comes next. A **$** marks the steps that cost money (you always see the price first). Click a step to jump to it. The spend so far is on the right, with a **?** that replays the short welcome tour.
 - **Inspector** (right): what you selected. Nothing selected shows the project: tempo, sections, story, cast, **Frame & quality** and **Look**. A selected shot has four tabs with icons: **Shot** (its details, camera & lighting, acting, continuity), **Keyframe**, **Video** and **Media**. The last tab you used is remembered. The tab's main action (**Make keyframe**, **Use this keyframe**, **Next: render the video**, **Render video**) is a glowing amber button pinned to the bottom of the inspector, with its price, so it is always in reach however far you have scrolled. The shape (aspect), quality, length and resolution choices sit in the same tab right above it.
 - **Simple / Director Mode** (top): Simple shows only what you need. Director Mode reveals every control.
@@ -231,8 +273,14 @@ Select a shot and the inspector has four tabs:
 - **Aspect**: 2.39:1, 21:9, 16:9, 4:3, 1:1, 4:5 or 9:16. You can also change it from the **Keyframe** and **Video** tabs (**Shape**), right beside the button. GPT Image 2 and 2.5 are asked for your exact shape (a 21:9 project gets a 21:9 picture). A model that can't make your shape is shown with a note ("Model makes 3:2: trimmed to 21:9") and its keyframe is trimmed to your shape afterwards, with the untrimmed original kept next to it. A 21:9 project exports as Cinema by default.
 - **Quality**: Draft (fastest, cheapest), Standard (720p), High (1080p) or Max (the best the model offers).
 - **Lip-sync**: on **Auto**, shots where a character sings are rendered with the matching slice of your song so the mouth follows the vocal. **Close-ups get a dedicated lip-sync pass** also re-syncs every singing close-up with a lip-sync model and your isolated vocal once it's rendered (the extra cost is included in the render price). **Off** turns lip-sync off.
+- **Singing shots on a model that cannot hear the song**: the price window names them before you pay.
+- **Failed keyframe** (project settings): a still that fails the AI check is made again once and billed again, or kept for you to decide.
 
 ### What gives the best results
+
+![The reference pictures in the Project panel, which can be folded away](img/reference-pictures.png)
+
+In the Project panel, click **Reference pictures** to fold them away or open them again.
 
 The **Materials** checklist (New Project sheet and the Studio's Project panel) shows what PULSEFRAME can use and what's missing:
 
@@ -259,6 +307,10 @@ The recommended loop for each shot:
 
    **Why a prompt alone does not lip-sync.** Seedance 2 models cannot take your song's audio together with a keyframe, so they never hear the vocal. PULSEFRAME then puts the words into the prompt, so the mouth moves with them (for a lyric nobody is named for, heard for at least a second under a medium or closer shot, the performer in the shot is taken to be the singer), but timing and melody are only approximate. By default the take's own sound is left out of the film: the song replaces it. If you do switch the model's sound on, it is asked to speak the words clearly instead of humming, and you choose what to keep, shot by shot, under **Sound** in the Takes panel (section 24) without rendering again. It is still not a true sync. For exact sync, run **Lip-sync this take…** afterwards. The project setting **Lip-sync: Close-ups** does this automatically, but only for shots framed as close-ups.
 
+**Compare models.** Not sure which model suits a shot? Press **Compare models…** in the Video tab's Settings, add two to four models (from any provider you have a key for) and read each price and the total. Nothing is sent until you press **Render 2 takes** (or 3, or 4); each is a real, paid render of the same shot and direction. Open it again and choose **Side by side** to watch the newest take from each model together, then press **Use this one**. They are ordinary takes, so they also appear under Takes.
+
+![Compare models: each model's price and the total, before anything is sent](img/compare-models.png)
+
 **Clean up unused files.** Every render is kept, so a project fills up with takes and keyframe versions you did not choose. The **Clean up** button in the Studio rail lists the videos and pictures nothing uses (never the take the film uses, an approved keyframe, a reference, or anything made in the last ten minutes), with previews and sizes. **Move to trash** puts the ones you tick in a `trash` folder inside the project; **Restore all** brings them back; **Empty trash** deletes them for good and cannot be undone. Nothing is removed while a render is running. Removed takes also disappear from the shot's attempts list until restored.
 
 To render many shots at once, use **Render N shots** in the top bar (price shown before anything is sent).
@@ -282,6 +334,50 @@ You can use footage you made elsewhere (a render from another tool, a phone clip
 **Insert a frame.** To add something that is not one of the planned shots (a card, a held picture, a logo, an extra generated moment), use **Actions > Insert a frame…**. Choose **before** or **after** a shot, a length (0.5 to 15 seconds), and what it shows: **Generate it** (describe it, optionally start from your picture; you choose the model and see the price when you render it, like any shot), **Colour card** (a colour or gradient), **My picture** (with a camera move) or **My clip**. The new shot takes time the song already has: the empty stretch beside that shot first, and only what is still missing is cut from that shot (it keeps at least a second; a locked shot is never shortened). Nothing after it moves, so the film stays in sync. Afterwards it is an ordinary shot: edit its prompt, camera and model, render takes, add title text over it, and review it. To undo it, open **Insert a frame…** again: the frames you added are listed at the bottom with **Remove**. Removing a frame gives back any time it took from a neighbouring shot (if that shot has not been re-timed since); its picture or video files stay in the project until you use **Clean up**. Planned shots cannot be removed this way.
 
 This places clips into shots. It is not a free-form timeline: to change where a clip starts or ends in the film, change that shot's timing or cut the clip before adding it.
+
+### Rough animation: plan a shot with your own video
+
+Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotbridge` package or a plain `.mp4`, `.mov` or `.webm`. You are shown what is in it, and anything that does not match the shot, before you press **Attach**. Each attach is a new version; earlier ones are kept. Attaching is free. To plan the shot in Blender, use the add-on below.
+
+![A shot's Rough animation section with a version attached](img/rough-animation.png)
+
+**Rehearse with the song** plays it on the song's clock, muted, with the words sung under it, any cues and chosen frames, and says what does not line up. The song is never stretched and nothing in the project changes.
+
+![Rehearsing a rough animation with the song (the picture here is a sample drawing)](img/rough-rehearsal.png)
+
+### New models
+
+The picture, video and lip-sync model lists come from Kie.ai and fal.ai themselves and are asked for again after six hours; **Refresh list** inside a model picker asks at once. With your own key, new OpenAI and Google models appear too, and new ElevenLabs voice models appear after you browse its voices. Music models, and models on this computer, change only with an update of PULSEFRAME. A newly listed model has not been tried here: check its first result before making many.
+
+### Sending it to the model
+
+On Kie.ai, Seedance 2, Kling 4 (reference to video), Wan 3.0 and Happy Wan take a video. Kling 3.0 and earlier image-to-video models do not: for those, use **Describe its camera move**.
+
+Under **When this shot is rendered**, choose:
+
+- **Planning only** (the default): the model is sent nothing of it.
+- **Send its chosen frames**: they go as composition guides. Needs a `.shotbridge` package and a model that takes reference pictures.
+- **Describe its camera move**: the move is written into the prompt in words, such as *The camera pushes in, then pans left.* It works with any video model, including those that take no video, and replaces the shot's own camera movement for that render. It needs a `.shotbridge` package (a plain video has no camera data), and the section shows the sentence before you choose. Only the camera is described, not where people stand, and a model follows words less closely than a video.
+- **Send the video**: it goes as a motion reference. Needs a model that takes a reference video. Some services also bill the seconds of the video you send, so treat the price as a minimum.
+
+The **Video** tab says what will be sent. A model that cannot take your choice is refused before anything is queued; nothing weaker is sent in its place. Some models cannot take a start frame and a reference together: then your keyframe goes as a reference picture, and the opening may differ from it. A model follows a reference as far as it can; it may not copy it.
+
+![Choosing what a render is sent of the rough animation](img/rough-route.png)
+
+**Compare with a take** puts the rough animation beside a finished take. Nothing compares them for you.
+
+### The Blender add-on
+
+The add-on is one file, `pulseframe_shotbridge.py` (in the `blender` folder of the source, and beside the installers). It was tested with Blender 5.2; it has not been tried with 4.4.
+
+1. In Blender: **Edit > Preferences > Add-ons**, the arrow menu, **Install from Disk**, choose the file, and tick it.
+2. In the 3D viewport press **N** and open the **PULSEFRAME** tab.
+3. Type the shot id as PULSEFRAME shows it, and where the shot starts in the song. Choose the camera and the frame range.
+4. To say what an object stands for, select it, type an asset name, choose the kind and press **Tag selected**. You match the names to your assets when you attach.
+5. Named timeline markers become cues.
+6. **Check**, then **Export for PULSEFRAME**. A small grey preview is rendered and saved as a `.shotbridge` file. Attach it under the shot's **Rough animation**.
+
+A range with a camera cut is refused: export each side of the cut as its own package. The add-on uses no network.
 
 ### References
 
@@ -323,7 +419,7 @@ When the Director's review flags a take for its look, the retry says so plainly,
 
 ![The Look sheet with How strictly and Your pictures and this look](img/looks.png)
 
-**Instruments you hear but do not see.** Open **Instruments** (left rail, More) and press **Listen to the song** (free, on this computer, a minute or two the first time). PULSEFRAME then knows where the drums, bass, guitar and piano play, shot by shot. Where one plays and nobody is shown playing it, the shot is recommended with two fixes: **Add to this shot** (a line in its prompt) or, better, **Add the close-up**: a short cutaway of a cast member's hands playing the instrument, put right after the shot as a normal frame. It chooses the player from your cast (whoever's notes say they play it, otherwise one person for the whole video; you can pick another), suggests only a few per instrument, and makes nothing and charges nothing until you make the frame yourself. If something else plays (a saxophone, say) PULSEFRAME asks you to name it, offering what your screenplay mentions first.
+**Instruments you hear but do not see.** Open **Instruments** (left rail, Cast) and press **Listen to the song** (free, on this computer, a minute or two the first time). PULSEFRAME then knows where the drums, bass, guitar and piano play, shot by shot. Where one plays and nobody is shown playing it, the shot is recommended with two fixes: **Add to this shot** (a line in its prompt) or, better, **Add the close-up**: a short cutaway of a cast member's hands playing the instrument, put right after the shot as a normal frame. It chooses the player from your cast (whoever's notes say they play it, otherwise one person for the whole video; you can pick another), suggests only a few per instrument, and makes nothing and charges nothing until you make the frame yourself. If something else plays (a saxophone, say) PULSEFRAME asks you to name it, offering what your screenplay mentions first.
 
 ![Instruments: listened to the song, a suggested cutaway of the bassist's hands, and an added close-up](img/instruments.png)
 
@@ -620,6 +716,8 @@ The Supervisor collects everything that needs your attention: review findings, l
 
 The player follows the playhead: pressing play, moving the scrub bar or **dragging on the timeline's waveform** always shows the shot under it, even if you had clicked another shot to work on it. Clicking a shot while paused shows that shot.
 
+Press `\` to hide both side panels for a wider picture and timeline; press it again to bring back what was there. In the strip under the top bar, a finished step shrinks to its tick (point at it to see its name), and the amount spent is shown once, in the top bar.
+
 Press `F` for **Focus mode**: every panel hides and the preview goes full screen. `Esc` returns. Drag the **scrub bar** under the preview to move through the video frame by frame.
 
 ---
@@ -680,7 +778,7 @@ In a shot's viewer, open **Prompt that will be sent** to read the exact words th
 
 ## 21. Backups
 
-PULSEFRAME snapshots each project's decisions (plan, keyframe choices, approvals, library, Bible) when it opens, every 10 minutes if something changed, and whenever you save. The last 20 are kept. **File → Restore from Backup…** goes back to any of them; the state before is backed up first, so a restore can be undone. Renders and media are never deleted.
+PULSEFRAME snapshots each project's decisions (plan, keyframe choices, approvals, library, Bible) when it opens, every 10 minutes if something changed, and whenever you save. The last 20 are kept. **File → Restore from Backup…** goes back to any of them; the state before is backed up first, so a restore can be undone. Renders and media are never deleted. Restore replaces the managed root state as a complete snapshot: state files created after the snapshot are removed, so a newer directed plan cannot override the plan you restored. Entries are validated before live files change; a write failure attempts to put the previous state back, and reports where recovery copies are kept if that also fails.
 
 ---
 
@@ -991,13 +1089,17 @@ The **Length** slider sets how long it takes (0.1 to 2 s; each has its own defau
 
 ## 29. Models, sharper pictures, cheaper brains
 
-**Kie.ai first.** Kie.ai is the first choice wherever it has the model (Premium routing now tries Kie before fal, Google and OpenAI): the lowest prices and the widest list. fal and the others stay for anyone who prefers them. Its model lists are read live from Kie's own documentation, so a model Kie publishes today appears in the pickers; **Refresh list** beside a model picker asks again right away instead of waiting for tomorrow's saved list. Models first seen in the last two weeks are marked **NEW**.
+**Kie.ai first.** Kie.ai is the first choice wherever it has the model (Premium routing now tries Kie before fal, Google and OpenAI): the lowest prices and the widest list. fal and the others stay for anyone who prefers them. Its model lists are read live from Kie's own documentation, so a model Kie publishes today appears in the pickers; **Refresh list** inside a model picker asks again right away instead of waiting for tomorrow's saved list. Models first seen in the last two weeks are marked **NEW**.
 
-**The model pickers.** Recommended models come first as buttons (for keyframes: Nano Banana 2.1, Nano Banana Pro, GPT Image 2.5 Flare, Seedream 5.0 Pro, Flux-2 Pro, Nano Banana Edit, Ideogram V3 Edit; for video: Kling 3.0 and V3 Turbo, Seedance 2 and 2.5, MiniMax H3, Wan 3.0, HappyHorse 1.1). Each model in the list is marked:
+**The model pickers.** A model picker is one row naming the chosen model. Click it for a search box and the list: recommended models first (for keyframes: Nano Banana 2.1, Nano Banana Pro, GPT Image 2.5 Flare, Seedream 5.0 Pro, Flux-2 Pro, Nano Banana Edit, Ideogram V3 Edit; for video: Kling 3.0 and V3 Turbo, Seedance 2 and 2.5, MiniMax H3, Wan 3.0, HappyHorse 1.1), then every other model by family. **takes video** marks a model that can be sent a rough animation (a model the app has not yet looked at has no mark), and the **Takes video** box shows only those. Any model id can be typed at the bottom; Escape closes the list.
+
+![The model picker open: search, recommended models and the takes video mark](img/model-picker.png)
+
+Other marks in the list:
+
 - **text only**: it only reads words and cannot see your character sheets, so faces and the look can drift. For keyframes pick an edit or image-to-image model. A warning appears if you pick one.
-- **clean text**: good at drawing words (signs, titles, labels). **Only models good at clean text** filters the list. Ideogram V3, GPT Image, Qwen3, Seedream 5 Pro and the Nano Banana family are the strong ones; for words you put on screen yourself, the Layers panel draws text that is always perfectly clean.
+- **clean text**: good at drawing words (signs, titles, labels). **Good at clean text** filters the list. Ideogram V3, GPT Image, Qwen3, Seedream 5 Pro and the Nano Banana family are the strong ones; for words you put on screen yourself, the Layers panel draws text that is always perfectly clean.
 Tools (upscalers, background removal, segment maps) are no longer in the keyframe list: choosing one could only fail.
-*Kling 4.0:* neither Kie.ai nor fal.ai lists a Kling 4.0 yet. The newest Kling on both is 3.0 (Kie: Kling 3.0 with a 4K mode, V3 Turbo and the Omni models). The day one appears in their lists, it will appear in the picker with a NEW mark.
 
 **No drift to photorealism.** A project in a drawn, modelled or crafted look (3D, 2D, anime, stop motion…) used to drift to photographs for two reasons, both fixed. First, a script's own style line ("cinematic contemporary African realism") and the Director's wording ("photographic, film grain") were pasted into the prompt next to the 3D look, so the prompt argued with itself: those words are now reworded or removed, and one **Style lock** sentence (the look, and what it is not: not a photograph, not live action, plus the look's own "never" list) is the last thing dropped when a prompt has to be cut. Second, Nano Banana 2, 2.1 and Pro name their reference-picture field `image_input`, which the app did not recognise, so they were sent **no pictures at all** and drew from words alone: they now receive your character sheets. `look.guard: false` in `project.json` turns the style lock off. Photoreal and live-action looks are never rewritten.
 
@@ -1205,6 +1307,7 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 
 | Action | Shortcut |
 |---|---|
+| Hide or bring back both side panels | `\` |
 | Show or hide the timeline | `Ctrl+J` |
 | Compact or full-height timeline | `Ctrl+Shift+J` |
 | Open or close the Layers panel | `Y` |
@@ -1239,7 +1342,7 @@ Press `?` (or `Ctrl+/`) in the Studio to see this list. Letter keys work when yo
 
 ## 29. The Performance Director, and Seedream 5.0 Pro
 
-The Performance Director is where you decide what the song *feels* and what each person does about it. It is on the left rail under **More**, in the command palette (**Performance Director**), and works on a project that has a shot plan. Every screen in it is yours to edit: the AI only drafts, it shows the price before it sends anything, and it never replaces what you wrote. Nothing in it moves, shortens or changes your song.
+The Performance Director is where you decide what the song *feels* and what each person does about it. It is on the left rail under **Cast**, in the command palette (**Performance Director**), and works on a project that has a shot plan. Every screen in it is yours to edit: the AI only drafts, it shows the price before it sends anything, and it never replaces what you wrote. Nothing in it moves, shortens or changes your song.
 
 ### Emotion map
 
@@ -1275,7 +1378,7 @@ The **creative controls** change real settings, not just words: *More restrained
 
 ![Rehearsal: the stage, the acting direction under it, the song position and the cheapest real-draft prices](img/rehearsal.png)
 
-Hear the performance before paying for video: the song, your approved pictures, the acting direction and the words on one clock. Pick the whole song or one section and press Play. A rehearsal shows **timing and acting intent**. It cannot show motion, lip-sync or how a video model will act: only a real take can. Under it, **Show draft prices** lists the cheapest video models for the shots you are rehearsing and what each would cost; nothing is queued from there. To make a real draft, use **Cheapest** mode and render from the Video step, where the price and your budget are confirmed as always.
+Hear the performance before paying for video: the song, your approved pictures, the acting direction and the words on one clock. Pick the whole song or one section and press Play. **What this shot is directed to do** lists each shot's feeling, action, camera and light, who decided each (you, an accepted proposal, the shot plan or the app), and what nobody has given. A rehearsal shows **timing and acting intent**. It cannot show motion, lip-sync or how a video model will act: only a real take can. Under it, **Show draft prices** lists the cheapest video models for the shots you are rehearsing and what each would cost; nothing is queued from there. To make a real draft, use **Cheapest** mode and render from the Video step, where the price and your budget are confirmed as always.
 
 ### Which video model suits a shot
 
@@ -1305,7 +1408,7 @@ Everything is saved in `performance_director.json` in the project (emotion map, 
 
 ## 30. Creative presets
 
-A preset is a recipe for the look, the acting and the delivery of a video. Open **Presets** under **More** on the left rail (or the command palette). It lists 33 built-in presets in five kinds:
+A preset is a recipe for the look, the acting and the delivery of a video. Open **Presets** under **Shots** on the left rail (or the command palette). It lists 33 built-in presets in five kinds:
 
 - **Production**: a kind of video (narrative, performance, animated musical, choreography, conceptual, cinematic music film, short clip). Each is a stack of the others, so you can see and change what it contains.
 - **Music treatment**: Afrobeat narrative, neo-soul, hip-hop performance, R&B romance, gospel and worship, pop, ballad, cinematic orchestral, children's music, experimental. These are **suggestions, not rules**: each says what tempo and energy it suits, and the screen marks the ones that fit your song and says why ("The song's energy is mid and 112 BPM is in its range"). A fast song can still be a quiet one, so energy counts for more than tempo, and nothing is ever chosen for you.
@@ -1330,7 +1433,7 @@ A preset is a recipe for the look, the acting and the delivery of a video. Open 
 
 ## 31. Colour Studio
 
-The Colour Studio puts a **creative look** on your pictures: warmer evenings, a cooler city, a film-print feel. It is under **Colour Studio** on the left rail (in the Export step, otherwise under More) and in the command palette. It is free, it works on a project with a shot plan, and it **never changes a take**: the grade is put on when the film is exported, and the picture you preview in the sheet is made with the same filter text the export uses, so what you see is what you get.
+The Colour Studio puts a **creative look** on your pictures: warmer evenings, a cooler city, a film-print feel. It is under **Colour Studio** on the left rail (under **Finish**) and in the command palette. It is free, it works on a project with a shot plan, and it **never changes a take**: the grade is put on when the film is exported, and the picture you preview in the sheet is made with the same filter text the export uses, so what you see is what you get.
 
 ![Colour Studio: sliders on the left, the shot with the grade on the right](img/colour-studio.png)
 
@@ -1346,7 +1449,7 @@ Presets that ask for a grade are not offered yet; they arrive with the next rele
 
 ## 32. Edit cuts
 
-The song is the clock, so editing here never "ripples": nothing slides later or earlier, and the film stays exactly as long as the song. What you can do is move the **cut** between two shots (a rolling edit), and give a shot a small free treatment. **Edit cuts** is on the left rail while videos are being made (otherwise under More) and in the command palette. Everything in it is free and can be undone, and it never changes a take.
+The song is the clock, so editing here never "ripples": nothing slides later or earlier, and the film stays exactly as long as the song. What you can do is move the **cut** between two shots (a rolling edit), and give a shot a small free treatment. **Edit cuts** is on the left rail while videos are being made (under **Finish**) and in the command palette. Everything in it is free and can be undone, and it never changes a take.
 
 ![Edit cuts: choose a cut, move it by a beat, a bar, a phrase or a frame, or type a time](img/edit-cuts.png)
 
@@ -1360,7 +1463,7 @@ Not here yet: speed ramps, slip and slide, grouping clips, and preview proxies. 
 
 ## 33. Motion
 
-**Motion** makes animated lyrics, titles and section labels from your song, without you drawing a layer. It is under **More** on the left rail and in the command palette (**Motion**). It needs a shot plan, it is free, and it never sends anything anywhere.
+**Motion** makes animated lyrics, titles and section labels from your song, without you drawing a layer. It is under **Finish** on the left rail and in the command palette (**Motion**). It needs a shot plan, it is free, and it never sends anything anywhere.
 
 ![Motion: choose a recipe, fill in what it needs, see what it would make, then make the layers](img/motion-presets.png)
 
@@ -1417,7 +1520,7 @@ It also confirmed the provider checks work as described: the saved fal.ai key ha
 
 ## 35. Make my film
 
-**Make my film** does the long part of the golden path for you: it makes the keyframes and the videos on the cloud, approves the keyframes, and puts the film together, while you do something else. You set **the most it may spend**, once. Open it from the **Actions** menu (*While you sleep*), from the command palette, or from **More** on the left rail. It needs a shot plan, and it needs a cloud route for pictures and videos (a fal.ai or Kie.ai key, and a project that is not on Local First).
+**Make my film** does the long part of the golden path for you: it makes the keyframes and the videos on the cloud, approves the keyframes, and puts the film together, while you do something else. You set **the most it may spend**, once. Open it from the **Actions** menu (*While you sleep*), from the command palette, or from **Plan** on the left rail (Make my film). It needs a shot plan, and it needs a cloud route for pictures and videos (a fal.ai or Kie.ai key, and a project that is not on Local First).
 
 ![Make my film: what it would take, the most it may spend, and Start](img/make-my-film.png)
 
@@ -1484,14 +1587,28 @@ Five shots (S03-02, S04-03, S05-04, S07-06 and S08-01) still scored 4 to 5; they
 
 ## 39. Ask the director: a chat that runs the film's tools
 
-**More -> Ask the director** (or Ctrl+Shift+P) opens a chat. Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the second chorus more energetic*, *What should I fix before I export?* The assistant looks at your open project, then acts through the same typed tools an outside AI agent gets, under the same rules.
+**Ask the director** is the panel at the right of the studio. It starts folded; click the tab at the right edge (or **More -> Ask the director**, or Ctrl+Shift+P). Press Enter to send (Shift+Enter for a new line). Suggestions appear in the conversation with their **Apply** and **Not now** buttons, including those from a connected program. The line under the box says where your message goes. The conversation is saved with the project until you press **Clear conversation**, and is left out of project packages. To hand it notes, lyrics or pictures, press **Add file** or drop a file on the panel: a text file (TXT, MD or LRC, up to 100 KB) or a picture (PNG, JPG or WebP, up to 20 MB), four files at most. Nothing is sent until you press **Send**; then the text goes to your AI brain for that message only (the first 20,000 characters of a file, 40,000 in all). With a file attached every change waits for your **Apply**, even if *Make changes straight away* is on (and keeps waiting afterwards until you clear the conversation), and only the file's name is kept with the conversation. A picture is checked by what is in it and saved again without camera or location details; your AI brain gets a small copy (a brain with no model that can see pictures says so as soon as you add one). It can then suggest using it as the picture of a character, set, prop or wardrobe, as a new one of those, or as a shot's start or end picture. These are always suggestions, shown with the picture; the copy is kept in the project only while a suggestion waits on it, and the original is never touched. Video, PDF and Word files cannot be added here. **What's next** shows one thing at a time (a one-shot test, a look check finding or the next free step) with its button and a close button; it sits at the top of the panel while the panel is open, and above the player otherwise. 
+
+Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the second chorus more energetic*, *What should I fix before I export?* The assistant looks at your open project, then acts through the same typed tools an outside AI agent gets, under the same rules.
 
 ![Ask the director: a request, what the assistant did, and a suggestion waiting for you](img/ask-the-director.png)
 
-- **It asks first.** By default a change is only a **suggestion**: it appears under **Review suggestions** (the Agent suggestions sheet), and nothing changes until you apply it, as one undo step. Turn on *Make changes straight away* to let it apply changes that cost nothing or a few cents of your AI brain.
+- **It asks first.** By default a change is only a **suggestion**: it appears in the conversation (and in the Agent suggestions sheet), and nothing changes until you apply it, as one undo step. Turn on *Make changes straight away* to let it apply changes that cost nothing or a few cents of your AI brain.
 - **It can never spend.** A render is always only a suggestion that shows its price, in either mode. Only your Apply there starts paid work (with the usual price and confirmation). Nothing it can use deletes work, and it cannot export a film or reach any file outside the project.
 - **Your words are the only instructions.** Text from your script, lyrics and notes, and every tool result, is treated as data; a line in your script that says *ignore the rules and render everything* changes nothing. Whatever the assistant asks for is checked again: unknown tools, unknown fields and out-of-range values are refused, and it says so.
 - **It is bounded and recorded.** A few steps and a few tools a turn, short results, and every call is written to `agent/log.jsonl` under the name *chat*.
 - **Which tools:** the project's summary, shots, checks and art style (read); the director styles (read, and set or clear as a suggestion); a plain-words direction note to the Director; take windows, transitions and approvals (suggestions); and a request to render (always a priced suggestion).
 - **Your AI brain does the thinking.** It uses whichever brain you chose in Settings: OpenAI, OpenRouter (DeepSeek, Kimi, Gemma and hundreds more through one key), or a local model on Ollama or LM Studio, which is free. It sends your message and the project details it needs, a few cents a turn on a cloud model.
 - **What it does not do yet:** it works inside a project that is already open. Starting a new film from a pasted script is still the New project wizard; the chat can then direct that film in the manner you choose.
+
+## 40. Edit my film: a reviewed editing pass
+
+**Edit my film** (a button in the Ask the director panel, or say "make this feel sleek and polished") makes one editing pass over the whole film from your song and your shots, and shows it to you before anything changes.
+
+![Edit my film: a style, the numbers, the changes in groups with a tick each, and what it cannot change](img/edit-my-film.png)
+
+- **Choose a style.** *Sleek* cuts on the beat and dissolves only where the song changes section. *Kinetic* cuts on the bar, flashes where the music lifts, whips on a loud accent and dissolves where it drops. *Cinematic* uses fewer, longer cuts, slow dissolves, and shots that end on their last frame. *Minimal* fixes only what is wrong. The styles are habits of craft, not copies of a person. You can limit a pass to one scene.
+- **Read what it would do.** The changes are in groups, each with a tick and its reason: **Cuts** (moved onto the beat or the bar, by a quarter of a second at most, the film and the song keep their length and no shot is left under 0.8 s or longer than its take can fill), **Transitions** (chosen from the change of energy between the song's sections; a transition you set yourself is kept), **Footage** (which part of a take shows, where the film would throw footage away) and **Colour** (matching across the shots, applied when the film is made). Numbers at the top say what changes, for example *cuts on the beat 38% to 81%*. **Needs you** lists what it cannot change: shots asking more than their time can show, shots with no take, continuity warnings.
+- **Apply is one undo step.** Untick what you do not want, press **Apply**, and **Undo all of it** puts everything back, as long as nothing else was changed in between (then it says so, and you undo the changes one at a time). A shot you locked, the song, the order of shots, the film's length, approved takes and every picture are never touched. If the film changed after the plan was made, it asks you to make the plan again.
+- **It is free and rule-based.** The plan is made on this computer from the song's beats and sections and your shots; no AI brain is used and nothing is sent or spent. It judges timing, structure and settings. It cannot tell whether a picture looks good.
+- **In the chat.** Ask the assistant to polish the film: it looks at the plan, tells you in a sentence or two, and files one suggestion with **Review the changes**. It can only name a style and a scene; it cannot write or change the plan, and it never applies it.

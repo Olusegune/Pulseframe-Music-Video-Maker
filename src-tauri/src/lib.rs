@@ -1031,11 +1031,12 @@ static RERUN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 #[tauri::command]
 async fn render_catalog(app: AppHandle, provider: String, kind: Option<String>, refresh: Option<bool>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let env = provider_env_only(&provider);   // only that service's key, so it can say which models your account has
         let mut args: Vec<String> = vec!["--provider".into(), provider, "--kind".into(), kind.unwrap_or_else(|| "video".into())];
         if refresh.unwrap_or(false) {
             args.push("--refresh".into());   // ask the provider again instead of using today's saved list (to see a model added today)
         }
-        run_engine_result(&app, "catalog", &render_args("catalog", &args), &[])
+        run_engine_result(&app, "catalog", &render_args("catalog", &args), &env)
     }).await.map_err(err)?
 }
 
@@ -1101,7 +1102,7 @@ async fn queue_render(app: AppHandle, dir: String, shots: Vec<String>, provider:
 /// Cost estimate from live provider prices (free; fetches prices only).
 #[tauri::command]
 async fn render_estimate(app: AppHandle, dir: String, shots: Vec<String>, provider: String, model: Option<String>,
-                         kind: Option<String>) -> Result<Value, String> {
+                         kind: Option<String>, overrides: Option<Value>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
     tauri::async_runtime::spawn_blocking(move || {
         let provider_for_env = provider.clone();
@@ -1110,6 +1111,10 @@ async fn render_estimate(app: AppHandle, dir: String, shots: Vec<String>, provid
         if let Some(m) = model.filter(|m| !m.is_empty()) {
             args.push("--model".into());
             args.push(m);
+        }
+        if let Some(o) = overrides.filter(|o| o.is_object()) {
+            args.push("--overrides".into());
+            args.push(o.to_string());
         }
         run_engine_result(&app, "estimate", &render_args("estimate", &args), &provider_env_only(&provider_for_env))
     }).await.map_err(err)?
@@ -1130,9 +1135,9 @@ async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -
 /// Reference library, storyboard, versions and thumbnails (pulseframe_analysis.library). Nothing billable.
 #[tauri::command]
 async fn library(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 23] = ["storyboard", "thumbs", "library", "upsert", "delete", "replace", "restore", "assign", "reset", "approve", "approve_latest", "lock",
+    const ACTIONS: [&str; 26] = ["storyboard", "thumbs", "library", "upsert", "delete", "replace", "restore", "assign", "reset", "approve", "approve_latest", "lock",
                                  "shot_refs", "pending_keyframes", "approve_keyframes", "bible", "keyframe_options", "choose_keyframe", "reject_keyframe",
-                                 "affected", "adopt", "follow_latest", "set_role"];
+                                 "affected", "adopt", "follow_latest", "set_role", "merge", "crop", "set_proportions"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown library action.".into());
     }
@@ -1768,17 +1773,36 @@ async fn overnight(app: AppHandle, dir: String, action: String, spend_token: Opt
 /// PULSEFRAME Producer packages (pulseframe_analysis.producer_import): inspect a package (free, read-only) or apply it
 /// to a project. Shots are placed on the song by apply when it has been analysed, otherwise right after analysis.
 #[tauri::command]
-async fn producer(app: AppHandle, action: String, path: String, dir: Option<String>) -> Result<Value, String> {
+async fn producer(app: AppHandle, action: String, path: String, dir: Option<String>, only: Option<Vec<String>>, skip: Option<Vec<String>>) -> Result<Value, String> {
     let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.producer_import".into()];
     match action.as_str() {
         "inspect" => { args.extend(["inspect".into(), path]); }
         "apply" => {
             let d = project_dir(&dir.ok_or("Which project?")?)?.to_string_lossy().to_string();
             args.extend(["apply".into(), d, path]);
+            for (flag, ids) in [("--only", only), ("--skip", skip)] {
+                let Some(ids) = ids else { continue };
+                if ids.is_empty() || ids.len() > 1000 || !ids.iter().all(|i| i.len() <= 30 && i.starts_with("p1_") && i.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+                    return Err("That selection could not be read.".into());
+                }
+                args.extend([flag.into(), ids.join(",")]);
+            }
         }
         _ => return Err("Unknown action.".into()),
     }
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "producer", &args, &[])).await.map_err(err)?
+}
+
+/// A shot's rough animation (pulseframe_analysis.previs): status | inspect | attach | choose | map | rehearse | route | compare. Free and local; nothing is rendered, priced or sent.
+#[tauri::command]
+async fn previs(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 8] = ["status", "inspect", "attach", "choose", "map", "rehearse", "route", "compare"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown rough animation action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.previs".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "previs", &args, &[])).await.map_err(err)?
 }
 
 /// What the Director changed from the plan (pulseframe_analysis.director_audit): audit | split. Free and local; nothing is rendered.
@@ -2051,13 +2075,15 @@ async fn guardian(app: AppHandle, dir: String, action: String) -> Result<Value, 
 /// is only ever a proposal with a price, so nothing here queues paid work; the answer to a proposal goes through `agent` (apply | reject) and its spend token. Uses the AI brain.
 #[tauri::command]
 async fn director_chat(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 2] = ["send", "tools"];
+    const ACTIONS: [&str; 6] = ["send", "tools", "history", "clear", "who", "attach"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
+    // Only a message needs a key, and only an AI brain's: the chat never holds the render or voice providers' keys.
+    let env = if action == "send" { provider_env_some(&["openai", "google"]) } else { vec![] };
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.directorchat".into(), action, d, "--data".into(), data.to_string()];
-    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "director_chat", &args, &provider_env())).await.map_err(err)?
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "director_chat", &args, &env)).await.map_err(err)?
 }
 
 /// Agent suggestions (pulseframe_analysis.agentapi): what an AI agent has proposed for this project, and the filmmaker's answer. proposals | apply | reject. Nothing an agent
@@ -2162,11 +2188,11 @@ async fn moves(app: AppHandle, dir: Option<String>, action: String, data: Value)
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "moves", &args, &[])).await.map_err(err)?
 }
 
-/// Voices (pulseframe_analysis.singers): who sings, speaks or raps each lyric line. list | set | guess | review. Free and local; `set` changes only the lines' singers and mode (never the words or
+/// Voices (pulseframe_analysis.singers): who sings, speaks or raps each lyric line. list | set | guess | review | peaks (the loudness shape of each line, to draw and play). Free and local; `set` changes only the lines' singers and mode (never the words or
 /// the timing) and `guess` only writes a suggestion beside each line.
 #[tauri::command]
 async fn singers(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 4] = ["list", "set", "guess", "review"];
+    const ACTIONS: [&str; 5] = ["list", "set", "guess", "review", "peaks"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -2192,8 +2218,10 @@ async fn guide(app: AppHandle, dir: String, action: String) -> Result<Value, Str
         return Err("Unknown action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();
-    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.guide".into(), action, d];
-    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "guide", &args, &[])).await.map_err(err)?
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.guide".into(), action.clone(), d];
+    // pricing what is left needs to know which providers are connected, as Plan & budget does; the other actions get no keys
+    let env = if action == "finish" { provider_env_some(&["fal", "kie", "openai", "google"]) } else { vec![] };
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "guide", &args, &env)).await.map_err(err)?
 }
 
 /// The free sample project (pulseframe_analysis.sample): a 24-second song made on this computer, listened to for real, with a shot plan, two people and a colour card on every shot. Free: nothing is
@@ -2238,6 +2266,20 @@ async fn direction(app: AppHandle, dir: String, action: String, data: Value) -> 
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.direction".into(), action, d, "--data".into(), data.to_string()];
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "direction", &args, &[])).await.map_err(err)?
+}
+
+/// Watch my film (pulseframe_analysis.watchfilm): `plan` (what would be sent, to whom, the part and a price; sends nothing), `run` (one small preview clip with its sound goes to Google Gemini
+/// and comes back as notes; needs the `confirm` code `plan` gave for that exact part), `last` and `clear` (the saved notes). Only `run` holds a key, and only the Google one. Changes nothing in the film.
+#[tauri::command]
+async fn watch_film(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["plan", "run", "last", "clear"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let env = if action == "run" { provider_env_only("google") } else { vec![] };
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.watchfilm".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "watch_film", &args, &env)).await.map_err(err)?
 }
 
 /// Do the reference pictures agree with the look (pulseframe_analysis.lookcheck): status | strength. Free and local; `strength` writes only the look's firmness in project.json.
@@ -2293,7 +2335,7 @@ async fn instruments(app: AppHandle, dir: String, action: String, data: Value) -
 /// Model plans (pulseframe_analysis.advisor): advise | apply | shot. `advise` is free and local; `apply` writes only the project's two model pins and advisor.json. Nothing is rendered or spent.
 #[tauri::command]
 async fn advisor(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 3] = ["advise", "apply", "shot"];
+    const ACTIONS: [&str; 4] = ["advise", "apply", "shot", "recommend"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -2313,6 +2355,19 @@ async fn pacing(app: AppHandle, dir: String, action: String, data: Value) -> Res
     let d = project_dir(&dir)?.to_string_lossy().to_string();
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.pacing".into(), action, d, "--data".into(), data.to_string()];
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "pacing", &args, &[])).await.map_err(err)?
+}
+
+/// Edit my film (pulseframe_analysis.editpass): styles | plan | apply | undo. One reviewed editing pass made by rules from the song and the shots: cuts onto the beat, transitions, footage, colour. `plan` only
+/// shows and keeps the plan; `apply` makes the ticked changes as one undo step. Free and local: nothing is sent anywhere or charged, and no take or picture is changed.
+#[tauri::command]
+async fn edit_pass(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["styles", "plan", "apply", "undo"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.editpass".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "edit_pass", &args, &[])).await.map_err(err)?
 }
 
 /// Versions (pulseframe_analysis.versions): named snapshots of the film's choices. list | save | restore | diff | compare | remove. Only the settings are kept and put back; no take or
@@ -2414,7 +2469,7 @@ async fn fonts(app: AppHandle, dir: String, action: String, data: Value) -> Resu
 /// status. `queue` needs the price confirmed on screen first; the render runner then sends the jobs like any other image job.
 #[tauri::command]
 async fn refgen(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 10] = ["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve"];
+    const ACTIONS: [&str; 12] = ["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -2609,6 +2664,9 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
     }
     if let Some(l) = settings["lip_sync"].as_str() {
         patch.insert("lip_sync".into(), json!(match l { "off" => "off", "closeups" => "closeups", _ => "auto" }));
+    }
+    if let Some(k) = settings["keyframe_remake"].as_str() {
+        patch.insert("keyframe_remake".into(), json!(if k == "off" { "off" } else { "auto" }));
     }
     // how a sung or spoken shot is made on a model that cannot take a first frame and the song's audio together: from the keyframe (the words only, the default) or from the audio
     if let Some(m) = settings["lip_sync_mode"].as_str() {
@@ -3070,7 +3128,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, versions, directors_review, sound_lanes, cast_board
+            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

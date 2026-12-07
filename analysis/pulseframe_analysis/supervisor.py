@@ -18,6 +18,7 @@ import json
 import os
 import sys
 import time
+from .projectlock import writes
 
 SEV_ORDER = {"major": 0, "minor": 1, "info": 2}
 
@@ -73,7 +74,7 @@ def collect(d: str) -> list[dict]:
                 for i in rv.get("issues") or []:
                     sev = "major" if i.get("severity") == "major" else "minor"
                     add(sid, "take review", sev, f"{(i.get('kind') or 'issue').replace('_', ' ').capitalize()} in the take",
-                        i.get("detail", ""), i.get("fix", ""), "video", take["id"], ["accept", "ignore", "fix", "regenerate"])
+                        i.get("detail", "") + (f" (seen at {i['at_s']:g} s)" if isinstance(i.get("at_s"), (int, float)) else ""), i.get("fix", ""), "video", take["id"], ["accept", "ignore", "fix", "regenerate"])
                 blind = rv.get("status") == "good" and "visual" in rv and rv["visual"] is None     # reviews saved before "good" meant looked at
                 if rv.get("status") == "unchecked" or blind or not rv.get("reviewed"):
                     unchecked.append(sid)
@@ -223,6 +224,7 @@ def listing(d: str) -> dict:
                                       "decided": len(out) - len(open_), "ready": majors == 0}}
 
 
+@writes
 def decide(d: str, item_id: str, action: str, provider: str | None = None, model: str | None = None, note: str = "") -> dict:
     from .render import enqueue
     items = {i["id"]: i for i in collect(d)}

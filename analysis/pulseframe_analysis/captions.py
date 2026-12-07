@@ -27,6 +27,7 @@ import json
 import os
 import re
 import sys
+from .projectlock import writes
 
 MAX_LINES = 600
 MIN_SHOW = 0.8          # seconds a caption stays at least
@@ -214,6 +215,7 @@ def get(d: str) -> dict:
             "sections": cfg["sections"], "section_names": sorted({o["section"].upper() for o in ls if o["section"]})}
 
 
+@writes
 def set_style(d: str, x: dict) -> dict:
     cfg = load(d)
     if "enabled" in x:
@@ -235,6 +237,7 @@ def set_style(d: str, x: dict) -> dict:
     return get(d)
 
 
+@writes
 def set_section(d: str, section: str, x: dict) -> dict:
     """The look of every caption in one song section (CHORUS, VERSE...). Say nothing for a value to inherit the film's; reset clears it."""
     name = str(section or "").strip().upper()[:40]
@@ -260,6 +263,7 @@ def set_section(d: str, section: str, x: dict) -> dict:
     return get(d)
 
 
+@writes
 def edit(d: str, key: str, x: dict) -> dict:
     """Change one line: its words, its times, hide it, or put it back (reset)."""
     cfg = load(d)

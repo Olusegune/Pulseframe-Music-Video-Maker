@@ -151,3 +151,16 @@ def test_the_exporters_own_package_is_read(tmp_path):
 def test_item_ids_stay_different_for_long_asset_ids():
     a, b = (P1.external_id(PROJECT, "CHAR-" + "A" * 80 + x) for x in "12")
     assert a != b and len(f"pf_{a}") <= 40
+
+
+def test_only_what_was_ticked_is_brought_in(tmp_path):
+    d = _project(tmp_path)
+    a, b = png("red"), png("blue")
+    path = package(tmp_path, [entry("CHAR-001", a), entry("PROP-001", b, "Lamp", "prop")],
+                   {"Approved References/CHAR-001.png": a, "Approved References/PROP-001.png": b})
+    shown = PI.inspect(path)["items"]
+    assert [i["name"] for i in shown] == ["Ada", "Lamp"] and all(i["preview"].startswith("data:image/jpeg;base64,") for i in shown)
+    ada, lamp = (i["id"] for i in shown)
+    assert PI.apply(d, path, skip={ada})["added"] == ["Lamp"] and [i["name"] for i in items(d)] == ["Lamp"]
+    assert PI.apply(d, path, only={ada})["added"] == ["Ada"] and len(items(d)) == 2
+    assert PI.main(["apply", d, path, "--only", lamp]) == 0 and len(items(d)) == 2

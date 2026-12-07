@@ -309,7 +309,7 @@ function ProviderOverview({ keys }: { keys: KeyStatus }) {
   if (!s) return null;
   return (
     <div className="field">
-      <label>Models by provider</label>
+      <label>Models by service</label>
       <table className="prov-table"><tbody>
         {s.providers.map((p) => (
           <tr key={p.provider}>
@@ -319,7 +319,7 @@ function ProviderOverview({ keys }: { keys: KeyStatus }) {
           </tr>
         ))}
       </tbody></table>
-      <p className="dim">Other models appear in Director Mode. Models not yet tested with a real render are checked against the provider's published inputs only.</p>
+      <p className="dim">Other models appear in Director Mode. Models not yet tested with a real render are checked against the service's published inputs only.</p>
     </div>
   );
 }
@@ -338,7 +338,7 @@ function Diagnostics({ keys }: { keys: KeyStatus }) {
   return (
     <div className="field">
       <div className="wiz-row" style={{ justifyContent: "space-between" }}>
-        <label>Provider health</label>
+        <label>Service health</label>
         <button className="btn ghost small" onClick={run} disabled={busy}>{busy ? <><span className="spin sm" /> Checking…</> : "Check again"}</button>
       </div>
       {err && <div className="error-text">{err}</div>}

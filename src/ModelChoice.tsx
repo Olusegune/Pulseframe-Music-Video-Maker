@@ -25,7 +25,7 @@ export function modelTags(r: ModelRow, kind: "image" | "video"): string[] {
 export function seedreamRouteNote(r: { available: boolean; verified: boolean; why_not: string | null; listed_usd?: number }): string {
   const price = r.listed_usd == null ? "" : ` Listed price about $${r.listed_usd < 0.1 ? r.listed_usd.toFixed(3) : r.listed_usd.toFixed(2)} a picture.`;
   if (!r.available) return (r.why_not ?? "Not connected.") + price;
-  return (r.verified ? "proven here." : "From the provider's documentation, not yet proven with a real picture here.") + price;
+  return (r.verified ? "proven here." : "From the service's documentation, not yet proven with a real picture here.") + price;
 }
 
 /** Pure: Auto's pick in words, with the price and why, or the problem. */

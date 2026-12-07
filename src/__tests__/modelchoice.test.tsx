@@ -45,7 +45,7 @@ describe("Seedream 5.0 Pro routes", () => {
   it("never calls a route proven because its documentation was read", () => {
     expect(seedreamRouteNote({ available: true, verified: false, why_not: null })).toContain("not yet proven");
     expect(seedreamRouteNote({ available: true, verified: true, why_not: null })).toBe("proven here.");
-    expect(seedreamRouteNote({ available: true, verified: false, why_not: null, listed_usd: 0.035 })).toBe("From the provider's documentation, not yet proven with a real picture here. Listed price about $0.035 a picture.");
+    expect(seedreamRouteNote({ available: true, verified: false, why_not: null, listed_usd: 0.035 })).toBe("From the service's documentation, not yet proven with a real picture here. Listed price about $0.035 a picture.");
   });
   it("says what to do when a route is not connected", () => {
     expect(seedreamRouteNote({ available: false, verified: false, why_not: "Add your fal.ai key in Settings." })).toBe("Add your fal.ai key in Settings.");

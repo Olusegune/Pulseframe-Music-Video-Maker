@@ -19,6 +19,7 @@ import os
 import sys
 
 from . import styleguard as SG
+from .projectlock import writes
 
 
 def _read(path: str, default):
@@ -114,6 +115,7 @@ def advice(s: dict) -> str:
             f"redraw them: a picture is followed before the words.{why}")
 
 
+@writes
 def set_strength(d: str, value: str) -> dict:
     if value not in SG.STRENGTHS:
         raise SystemExit("Choose subtle, standard or strict.")

@@ -30,6 +30,8 @@ import uuid
 
 from . import voices as V
 from .safe import file_part
+from .projectlock import writes
+from .projectlock import locked
 
 FILE = "spoken.json"
 MAX_LINES = 200
@@ -132,7 +134,7 @@ def read(d: str) -> dict:
         lines.append({**ln, "state": st, "duration": length, "end": round(float(ln.get("start") or 0) + length, 3) if length else None})
     names = sorted({*_cast(d), *(ln["character"] for ln in x["lines"])})
     return {"lines": lines, "voices": x["voices"], "muted": x["muted"], "speakers": names, "duration": dur, "presets": [{"id": i, "label": l} for i, l in V.VOICES],
-            "emotions": list(V.EMOTIONS), "eleven_models": [{"id": i, "label": l} for i, l in V.ELEVEN_MODELS], "eleven_key": bool(os.environ.get("ELEVENLABS_KEY")),
+            "emotions": list(V.EMOTIONS), "eleven_models": [{"id": i, "label": l} for i, l in V.eleven_models()], "eleven_key": bool(os.environ.get("ELEVENLABS_KEY")),
             "to_make": sum(1 for ln in lines if ln["state"] in ("to voice", "stale")), "missing_voice": sorted({ln["character"] for ln in lines if ln["state"] == "no voice"})}
 
 
@@ -171,6 +173,7 @@ def _clean_lines(d: str, x: dict, raw: list) -> list[dict]:
     return out
 
 
+@writes
 def set_lines(d: str, data: dict) -> dict:
     """Replace the video's spoken lines (the editor sends the whole list) and, when given, which speakers are muted."""
     x = load(d)
@@ -181,6 +184,7 @@ def set_lines(d: str, data: dict) -> dict:
     return read(d)
 
 
+@writes
 def set_voice(d: str, character: str, v: dict) -> dict:
     character = (character or "").strip()[:NAME_MAX]
     if not character:
@@ -191,6 +195,7 @@ def set_voice(d: str, character: str, v: dict) -> dict:
     return read(d)
 
 
+@writes
 def set_recording(d: str, line_id: str, src: str) -> dict:
     """Use your own recording for one line: copied into the project (the original is never touched), up to three minutes, not silent."""
     x = load(d)
@@ -221,6 +226,7 @@ def set_recording(d: str, line_id: str, src: str) -> dict:
     return read(d)
 
 
+@writes
 def clear_recording(d: str, line_id: str) -> dict:
     x = load(d)
     ln = next((l for l in x["lines"] if l["id"] == line_id), None)
@@ -313,8 +319,10 @@ def generate(d: str, confirmed: bool = False) -> dict:
         V._speak(ln["text"], ln["voice"], ln.get("emotion"), V._cache(d, ln["key"]))
     emit(event="progress", stage="getting the lines ready", progress=0.95)
     lengths = _prepared(d, plan)
-    x["generated"] = {ln["id"]: {"key": ln.get("key"), "recording": ln.get("recording") if ln.get("recorded_file") else None, "duration": lengths[ln["id"]]} for ln in plan}
-    _save(d, x)
+    with locked(d):
+        x = load(d)                                           # as it is now: lines may have been edited while they were voiced
+        x["generated"] = {ln["id"]: {"key": ln.get("key"), "recording": ln.get("recording") if ln.get("recorded_file") else None, "duration": lengths[ln["id"]]} for ln in plan}
+        _save(d, x)
     recorded = sum(1 for ln in plan if ln.get("recorded_file"))
     return {**read(d), "voiced": len(todo), "recorded": recorded, "reused": len(plan) - len(todo) - recorded}
 

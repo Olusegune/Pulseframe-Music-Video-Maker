@@ -92,6 +92,13 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
     try { done(await api.library<Library>(dir, "delete", { id: it.id })); setRemoved({ ids: [it.id], name: it.name }); }
     catch (e) { setErr(errorText(e)); }
   };
+  /** `gone` is a second entry for `keep`: its pictures and where it is used move over, and it is removed (Undo brings it back). */
+  const merge = async (keep: RefItem, gone: RefItem) => {
+    setErr("");
+    if (!await ask(`Merge “${gone.name}” into “${keep.name}”?\n\n“${keep.name}” gets its pictures and the scenes and shots it is used in. “${gone.name}” is removed from the library. Undo brings it back; the pictures it passed on stay on “${keep.name}”.`, { ok: "Merge", danger: true })) return;
+    try { done(await api.library<Library>(dir, "merge", { keep: keep.id, id: gone.id })); setRemoved({ ids: [gone.id], name: gone.name }); }
+    catch (e) { setErr(errorText(e)); }
+  };
   /** Several at once, after one question. Each is removed the same way as one, so Undo brings them all back. */
   const removeMany = async (list: RefItem[], used: string[] = []) => {
     if (!list.length) return false;
@@ -110,7 +117,7 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
     try { for (const id of [...removed.ids].reverse()) done(await api.library<Library>(dir, "restore", { id })); setRemoved(null); }
     catch (e) { setErr(errorText(e)); setRemoved(null); }
   };
-  return { err, setErr, removed, dismiss: () => setRemoved(null), replacePicture, remove, removeMany, undo };
+  return { err, setErr, removed, dismiss: () => setRemoved(null), replacePicture, remove, removeMany, merge, undo };
 }
 
 /** "Removed X. Undo": stays until you do something else. */

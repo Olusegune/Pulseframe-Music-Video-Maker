@@ -19,6 +19,7 @@ import os
 import re
 import sys
 import time
+from .projectlock import writes
 
 USER_LIB = os.path.join(os.path.expanduser("~"), ".pulseframe", "directions.json")
 
@@ -341,6 +342,7 @@ def brief(x: dict) -> str:
     return "\n".join(parts)
 
 
+@writes
 def apply(d: str, did: str, parts: list[str] | None = None, overwrite: bool = False) -> dict:
     """Use a direction for a project. parts: brief, bible, look, acting (default all). Your own settings are kept
     unless overwrite is true."""

@@ -27,6 +27,7 @@ import statistics
 import sys
 
 from . import cleanimage, colormatch as CM
+from .projectlock import locked
 
 NOISE_FLAG = 4.5          # Immerkaer sigma (0..255 scale) at or above which a still is noisy; clean AI pictures sit around 1 to 2
 SMOOTH_FLAG = 0.6         # at or below which a still is smoother than a photograph can be
@@ -179,17 +180,20 @@ def fix(d: str, what: str) -> dict:
     if what not in ("neutralise", "denoise"):
         raise SystemExit("Nothing to fix that way.")
     path = os.path.join(d, CM.GRADE)
-    g = _read(path, {}) or {}
-    if what == "neutralise":
-        g["neutralise"] = True
-        if not g.get("stats"):
-            m = measure(d)
-            if len(m) < MIN_FILM:
-                raise SystemExit("Make at least two keyframes first.")
-            g["stats"] = {s: {c: x[c] for c in ("y", "u", "v")} for s, x in m.items()}
-    else:
-        g["denoise"] = "light"
-    CM._write(path, g)
+    if what == "neutralise" and not (_read(path, {}) or {}).get("stats"):
+        measure(d)                                        # the slow reading happens first; the lock below finds it in the cache
+    with locked(d):
+        g = _read(path, {}) or {}
+        if what == "neutralise":
+            g["neutralise"] = True
+            if not g.get("stats"):
+                m = measure(d)
+                if len(m) < MIN_FILM:
+                    raise SystemExit("Make at least two keyframes first.")
+                g["stats"] = {s: {c: x[c] for c in ("y", "u", "v")} for s, x in m.items()}
+        else:
+            g["denoise"] = "light"
+        CM._write(path, g)
     return check(d)
 
 

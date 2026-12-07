@@ -22,6 +22,7 @@ import os
 import string
 import sys
 import time
+from .projectlock import writes
 
 MIN_SHOT = 1.5          # seconds: below this a generated shot doesn't read
 CROWDED = 2.0           # seconds per action below which a merged shot is flagged
@@ -123,6 +124,7 @@ def _letters(base: str, taken: set[str], n: int) -> list[str]:
     return ids
 
 
+@writes
 def split(d: str, shot_id: str) -> dict:
     """Turn a merged directed shot back into one shot per planned beat, in order, sharing its time in proportion to the beats' own."""
     prod, directed = _plans(d)

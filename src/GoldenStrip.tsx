@@ -31,11 +31,9 @@ export function goldenSteps(g: GoldenInput): { steps: Step[]; next: Step | null 
   return { steps, next: steps[firstOpen] ?? null };
 }
 
-export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onTip, onPrepare, onTest, look, onLook }: { input: GoldenInput; spent: number | null; budget: number | null; onGo: (step: string) => void; onTour?: () => void;
-  tip?: { text: string; label: string } | null; onTip?: () => void; onPrepare?: () => void; onTest?: () => void; look?: { title: string; more: number } | null; onLook?: () => void; test?: { id: string; why: string[] } | null }) {
+export function GoldenStrip({ input, onGo, onTour }: { input: GoldenInput; onGo: (step: string) => void; onTour?: () => void }) {
   const { steps, next } = useMemo(() => goldenSteps(input), [input]);
   return (
-    <>
     <nav className="golden" aria-label="Where you are in the production">
       <ol>
         {steps.map((s, i) => (
@@ -51,26 +49,7 @@ export function GoldenStrip({ input, spent, budget, onGo, onTour, test, tip, onT
       <div className="g-side">
         {onTour && <button className="g-help" onClick={onTour} title="Show the welcome tour" aria-label="Show the welcome tour">?</button>}
         {next && <span className="g-next"><I.Rocket size={13} /> Next: <b>{next.label.toLowerCase()}</b></span>}
-        {spent !== null && <span className="g-spent num" title="Spent on this project so far">{`$${spent.toFixed(2)}`}{budget ? ` / $${budget.toFixed(0)}` : ""}</span>}
       </div>
     </nav>
-    {tip && (
-      <div className="g-test g-tip" role="note">
-        <I.Sparkle size={13} /> <span>Next, free: {tip.text}</span>
-        {onTip && <button className="btn small" onClick={onTip}>{tip.label}</button>}
-        {onPrepare && <button className="btn small ghost" onClick={onPrepare} title="Listens to the voices, designs the dance if there is none and runs every free check. Nothing is sent or charged.">Prepare everything (free)</button>}
-      </div>)}
-    {look && (
-      <div className="g-test g-look" role="note">
-        <I.Lens size={13} /> <span>Look check: <b>{look.title}</b>{look.more > 0 ? ` (and ${look.more} more)` : ""}. Free to fix, and cheaper now than after the videos.</span>
-        {onLook && <button className="btn small" onClick={onLook}>See it</button>}
-      </div>)}
-    {test && next?.id === "video" && next.done === 0 && (
-      <div className="g-test" role="note">
-        <I.Clapper size={13} /> <span>Before you render everything, <b>test one shot</b>: <b>{test.id}</b>{test.why.length ? ` has ${test.why.join(", ")}` : ""}. If it looks right, render the rest.</span>
-        <button className="btn small" onClick={() => onGo(`test:${test.id}`)}>Open {test.id}</button>
-        {onTest && <button className="btn small primary" onClick={onTest} title="Shows the price first">Test it…</button>}
-      </div>)}
-    </>
   );
 }

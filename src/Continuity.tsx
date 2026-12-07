@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Sheet } from "./Sheet";
+import { ListRow, ListSheet } from "./ListSheet";
 import { api, errorText } from "./api";
 import * as I from "./icons";
 import { PanelHead } from "./Dock";
@@ -42,15 +42,15 @@ export function ContinuitySheet({ dir, onClose, onSelectShot }: { dir: string; o
   const sceneIssues = sc ? sc.shots.flatMap((s) => byShot(s.id)) : [];
   const count = (n: number) => (c?.scenes?.find((s) => s.number === n)?.shots ?? []).reduce((a, s) => a + byShot(s.id).filter((i) => i.severity === "warning").length, 0);
 
+  const warnings = (issues ?? []).filter((i) => i.severity === "warning").length;
+  const infos = (issues ?? []).length - warnings;
+  const status = issues === null ? "Looking at every scene…" : issues.length === 0 ? "No continuity problems found."
+    : [warnings ? `${warnings} worth a look` : "", infos ? `${infos} for your information` : ""].filter(Boolean).join(" · ");
   return (
-    <Sheet onDismiss={onClose} label="Continuity" className="cont-sheet">
-        <div className="vs-head"><h2>Continuity</h2><div style={{ flex: 1 }} />
-          <button className="btn ghost" onClick={() => aiCheck(true)} disabled={!!busy}
-                  title="One look per scene by the AI brain (OpenAI costs a few cents per scene; a local model is free)">Check all scenes with AI</button>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        <p className="sub">Who stands where, which way they face and what they wear stays the same across a scene. PULSEFRAME writes it into every
-          keyframe and video prompt, keeps the camera on one side of the line (the 180° rule), matches eyelines, and shows the previous
-          shot's keyframe to the model when making the next one.</p>
+    <ListSheet label="Continuity" title="Continuity" className="cont-sheet" onClose={onClose} status={status}
+               actions={<button className="btn ghost" onClick={() => aiCheck(true)} disabled={!!busy}
+                                title="One look per scene by the AI brain (OpenAI costs a few cents per scene; a local model is free)">Check all scenes with AI</button>}
+               intro="Who stands where, which way they face and what they wear stays the same across a scene. PULSEFRAME writes it into every keyframe and video prompt, keeps the camera on one side of the line (the 180° rule), matches eyelines, and shows the previous shot's keyframe to the model when making the next one.">
         {busy && <div className="progress indet"><i /></div>}
         {err && <div className="error-text">{err}</div>}
         {!c ? <div className="dim">Loading…</div> : <div className="cont-body">
@@ -93,13 +93,13 @@ export function ContinuitySheet({ dir, onClose, onSelectShot }: { dir: string; o
                 <label className="cont-cont" title="This shot continues the previous one without a cut in time">
                   <input type="checkbox" checked={s.continuous} onChange={(e) => api.continuity(dir, "shot", { shot: s.id, continuous: e.target.checked }).then(load).then(rules).catch(() => load())} />
                   Continuous</label>
-                {byShot(s.id).map((i, k) => <div key={k} className={`cont-issue ${i.severity}`}>
-                  <b>{i.kind}</b>{i.source === "ai" && <span className="chip">AI</span>} {i.detail} <span className="dim">{i.fix}</span></div>)}
+                {byShot(s.id).length > 0 && <div className="cont-issues">{byShot(s.id).map((i, k) =>
+                  <ListRow key={k} compact tone={i.severity === "warning" ? "look" : "note"} title={<span className="cont-kind">{i.kind}{i.source === "ai" && <span className="chip">AI</span>}</span>} detail={<>{i.detail} {i.fix}</>} />)}</div>}
               </div>))}</div>
             {sceneIssues.length === 0 && issues && <p className="dim">No continuity problems found in this scene.</p>}
           </div>}
         </div>}
-      </Sheet>
+    </ListSheet>
   );
 }
 

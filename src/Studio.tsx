@@ -22,6 +22,7 @@ import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
 import { AgentSheet } from "./AgentSheet";
 import { CheckupSheet } from "./Checkup";
+import { WatchFilmSheet } from "./WatchFilm";
 import { DanceStudio } from "./DanceStudio";
 import type { GuideTip, StyleBibleRead } from "./api";
 import { VoicesSheet } from "./Voices";
@@ -49,12 +50,14 @@ import { PerformanceDirectorSheet } from "./PerformanceDirector";
 import { PresetLibrarySheet } from "./PresetLibrary";
 import { RouteChip, RoutingSheet, useRouting } from "./Routing";
 import { GoldenStrip, goldenSteps } from "./GoldenStrip";
+import { WhatsNext } from "./WhatsNext";
 import { primaryAction } from "./primaryAction";
-import { phaseOf, railLayout, type ToolId } from "./railTools";
+import { phaseOf, railGroups, type ToolId } from "./railTools";
 import { useDismiss } from "./useDismiss";
 import { pickTestShot } from "./testShot";
 import { Tour, tourSeen } from "./Tour";
 import { ShotRefs } from "./ShotRefs";
+import { Previs } from "./Previs";
 import { SupervisorSheet } from "./Supervisor";
 import { CleanupSheet } from "./Cleanup";
 import { InsertFrameSheet } from "./InsertFrame";
@@ -71,7 +74,7 @@ import { ColourStudioSheet } from "./ColourStudio";
 import { EditCutsSheet } from "./EditCuts";
 import { MotionSheet } from "./MotionPresets";
 import { DirectorStyleSheet } from "./DirectorStyle";
-import { DirectorChat } from "./DirectorChat";
+import { AssistantPanel } from "./AssistantPanel";
 import { MakeMyFilmSheet } from "./MakeMyFilm";
 import { beatGrid } from "./overlayMotion";
 import { UpgradePanel } from "./Upgrade";
@@ -146,6 +149,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [lightOpen, setLightOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [watchOpen, setWatchOpen] = useState(false);
   const [danceOpen, setDanceOpen] = useState(false);
   const [prepareFirst, setPrepareFirst] = useState(false);
   const [guideTip, setGuideTip] = useState<GuideTip | null>(null);
@@ -219,7 +223,23 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [cutsOpen, setCutsOpen] = useState(false);
   const [motionOpen, setMotionOpen] = useState(false);
   const [dstyleOpen, setDstyleOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
+  const assistOver = useNarrow(1849);            // too narrow for a column of its own: it starts folded and slides over the studio
+  const [assistWide, setAssistWide] = useState(() => { try { return localStorage.getItem("pf-assist") === "open"; } catch { return false; } });
+  const [assistPop, setAssistPop] = useState(false);
+  const [askNow, setAskNow] = useState(0);
+  const assistOpen = assistOver ? assistPop : assistWide;
+  const showAssist = (on: boolean) => {
+    if (assistOver) setAssistPop(on); else { setAssistWide(on); try { localStorage.setItem("pf-assist", on ? "open" : "closed"); } catch { /* remembered for this visit only */ } }
+  };
+  const askDirector = () => { if (focus) setFocusMode(false); showAssist(true); setAskNow((n) => n + 1); };
+  // one key clears both side panels for a wider picture and timeline, and puts back what was there
+  const panelsWere = useRef({ inspector: true, assist: false });
+  const toggleSidePanels = () => {
+    if (inspector || assistOpen) { panelsWere.current = { inspector, assist: assistOpen }; setInspector(false); showAssist(false); }
+    else { setInspector(panelsWere.current.inspector || !panelsWere.current.assist); showAssist(panelsWere.current.assist); }
+  };
+  const sidePanels = useRef(toggleSidePanels);
+  sidePanels.current = toggleSidePanels;
   const [filmOpen, setFilmOpen] = useState(false);
   const [layerSel, setLayerSel] = useState<string | null>(null);
   const [focusLayer, setFocusLayer] = useState<Overlay | null>(null);
@@ -395,6 +415,13 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     return () => { a.pause(); audio.current = null; };
   }, [project.song_path]);
 
+  // a window with its own copy of the song asks the Studio's to stop first
+  useEffect(() => {
+    const stop = () => { audio.current?.pause(); setPlaying(false); };
+    window.addEventListener("pf-pause", stop);
+    return () => window.removeEventListener("pf-pause", stop);
+  }, []);
+
   useEffect(() => {
     if (audio.current) audio.current.volume = muted ? 0 : volume;
     try { localStorage.setItem("pf-volume", String(volume)); } catch { /* optional */ }
@@ -465,6 +492,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "hide_layer": if (layerSel) api.overlays<Overlay[]>(project.dir, "list").then((all) => { const o = all.find((x) => x.id === layerSel); return o ? api.overlays(project.dir, "update", { id: o.id, enabled: !o.enabled }) : null; })
           .then(() => window.dispatchEvent(new Event("pf-overlays-changed"))).catch((err) => say(errorText(err))); break;
         case "keys": setKeysHelp((v) => !v); break;
+        case "wide": sidePanels.current(); break;
         case "timeline": setTimelineOpen((v) => !v); break;
         case "timeline_compact": if (timelineOpen) setTlCompact((v) => !v); break;
         case "palette": setPaletteOpen((v) => !v); break;
@@ -522,7 +550,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     }).catch(() => { if (live) setLookFound(null); }), 1500);
     return () => { live = false; clearTimeout(t); };
   }, [project.dir, plan, kfCount]);
-  const folded = useBarFold(barRef, [director, !!night?.active, Object.keys(pendingKf).length, shots.length, !!plan, project.directed, keys.fal, keys.kie, inspector, toRender.length]);
+  const folded = useBarFold(barRef, [director, !!night?.active, Object.keys(pendingKf).length, shots.length, !!plan, project.directed, keys.fal, keys.kie, inspector, toRender.length, assistOpen, assistOver]);
   const narrowBar = narrowWindow || folded;
   const goldenIn = {
     hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
@@ -530,8 +558,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     people: (() => { const ppl = (board?.library.items ?? []).filter((i) => i.kind === "character" && !i.sheet); return { total: ppl.length, withPicture: ppl.filter((i) => i.files.length > 0).length }; })(),
   };
   const nextStep = goldenSteps(goldenIn).next?.id ?? null;
-  // the left rail shows the tools of the step the film is at; the others are under More (the command palette reaches every one)
-  const rail = railLayout({ hasPlan: !!plan, phase: phaseOf(nextStep), promote: guideTip?.open === "voices" ? "voices" : guideTip?.open === "dance" ? "dance" : null });
+  // the left rail shows the tools of the step the film is at; the other tools are in the other groups (the command palette reaches every one)
+  const groups = railGroups({ hasPlan: !!plan, phase: phaseOf(nextStep), promote: guideTip?.open === "voices" ? "voices" : guideTip?.open === "dance" ? "dance" : null });
+  const [openGroup, toggleGroup] = useOpenGroup(groups);
   const railTool: Record<ToolId, { icon: React.ReactNode; label: string; onClick: () => void; active?: boolean }> = {
     directions: { icon: <I.Mountain />, label: "Directions", onClick: () => setDlOpen(true) },
     art: { icon: <I.ImageIcon />, label: "Art style", onClick: () => setStyleOpen(true) },
@@ -547,13 +576,14 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     models: { icon: <I.Rocket />, label: "Model plans", onClick: () => setAdvisorOpen(true) },
     integrity: { icon: <I.Alert />, label: "Integrity", onClick: () => setIntegrityOpen(true) },
     supervisor: { icon: <I.Wand />, label: "Supervisor", onClick: () => setSupOpen(true) },
+    watch: { icon: <I.Eye />, label: "Watch", onClick: () => setWatchOpen(true) },
     ai: { icon: <I.Sparkle />, label: "AI", onClick: () => setAgentOpen(true) },
     layers: { icon: <I.Layers />, label: "Layers", onClick: () => setLayersOpen((v) => !v), active: layersOpen },
     lighting: { icon: <I.Light />, label: "Lighting", onClick: () => setLightOpen(true) },
     film: { icon: <I.Rocket />, label: "Make my film", onClick: () => setFilmOpen(true) },
     motion: { icon: <I.Sparkle />, label: "Motion", onClick: () => setMotionOpen(true) },
     dstyle: { icon: <I.Sparkle />, label: "Director style", onClick: () => setDstyleOpen(true) },
-    chat: { icon: <I.Sparkle />, label: "Ask the director", onClick: () => setChatOpen(true) },
+    chat: { icon: <I.Sparkle />, label: "Ask the director", onClick: askDirector },
     cuts: { icon: <I.Scissors />, label: "Edit cuts", onClick: () => setCutsOpen(true) },
     grade: { icon: <I.Sliders />, label: "Colour Studio", onClick: () => setGradeOpen(true) },
     colour: { icon: <I.Lens />, label: "Colour match", onClick: () => setColourOpen(true) },
@@ -582,8 +612,24 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     catch (e) { setError(errorText(e)); }
   };
 
+  const goStep = (step: string) => {
+    const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
+    if (step.startsWith("test:")) open(step.slice(5), "video");
+    else if (step === "refs") setLibraryOpen(true);
+    else if (step === "export") setExporting(true);
+    else if (step === "keyframes") { setSelectAll(true); setSelecting(true); }
+    else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
+  };
+  const upNext = goldenSteps(goldenIn).next;
+  // one place for what to do next: at the top of the assistant while it is open, otherwise above the player
+  const whatsNext = plan && <WhatsNext projectKey={project.dir}
+    test={upNext?.id === "video" && upNext.done === 0 ? testPick : null} onOpenTest={(id) => goStep(`test:${id}`)} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined}
+    look={lookFound} onLook={() => { setSelectAll(true); setSelecting(true); }}
+    tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
+    onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }} />;
+
   return (
-    <div className={`studio ${focus ? "focus" : ""}`}>
+    <div className={`studio ${focus ? "focus" : ""} ${assistOpen && !assistOver ? "assisted" : ""}`}>
       {focus && <button className="btn ghost focus-exit" onClick={() => setFocusMode(false)}>Exit full screen (Esc)</button>}
       <nav className="rail" aria-label="Main">
         <div className="logo"><I.Mark size={26} /></div>
@@ -592,9 +638,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Assets />} label="Assets" onClick={() => setAssetsOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
         <div className="rail-mid">
-          {rail.shown.length > 0 && <div className="rail-cap" role="presentation" title="The tools for the step you are on">{rail.caption}</div>}
-          {rail.shown.map((id) => <RailBtn key={id} {...railTool[id]} />)}
-          {rail.more.length > 0 && <RailMore title="The tools for the other steps" count={rail.more.length}>{rail.more.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailMore>}
+          {groups.map((g) => <RailGroup key={g.id} id={g.id} label={g.label} hint={g.hint} current={g.current} count={g.tools.length} open={openGroup === g.id} onToggle={() => toggleGroup(g.id)}>{g.tools.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailGroup>)}
         </div>
         {plan && <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} />}
         {plan && <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />}
@@ -666,18 +710,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)} tip={guideTip} onPrepare={() => { setPrepareFirst(true); setCheckOpen(true); }}
-          onTip={() => { if (!guideTip) return; if (guideTip.open === "voices") setVoicesOpen(true); else if (guideTip.open === "dance") setDanceOpen(true); else setCheckOpen(true); }}
-          look={lookFound} onLook={() => { setSelectAll(true); setSelecting(true); }} test={testPick} onTest={keys.fal || keys.kie ? () => setTesting(true) : undefined} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null}
-          input={goldenIn}
-          onGo={(step) => {
-            const open = (id: string | undefined, tab: string) => { if (!id) return; setSel({ kind: "shot", id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: tab })), 30); };
-            if (step.startsWith("test:")) open(step.slice(5), "video");
-            else if (step === "refs") setLibraryOpen(true);
-            else if (step === "export") setExporting(true);
-            else if (step === "keyframes") { setSelectAll(true); setSelecting(true); }
-            else if (step === "video") open((shots.find((x) => (keyframes[planName] ?? {})[x.id] && takes.get(x.id)?.state !== "ready") ?? shots[0])?.id, "video");
-          }} />}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep} />}
+        {!assistOpen && whatsNext}
 
         {!plan && onProduce && <div className="pr-callout">
           <span className="pr-callout-ic"><I.Sparkle size={20} /></span>
@@ -722,7 +756,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         </div>
       </main>
 
-      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector" style={inspector ? { width: narrowBar ? Math.min(inspW, Math.max(300, Math.round(window.innerWidth * 0.31))) : inspW } : undefined}>
+      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector" style={inspector ? { width: narrowBar ? Math.min(inspW, Math.max(300, Math.round(window.innerWidth * 0.31) - 38)) : inspW } : undefined}>
         {inspector && <div className="insp-resize" onPointerDown={dragInspector} title="Drag to resize" role="separator" aria-orientation="vertical" />}
         {layersOpen && <LayersPanel docked dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
         <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
@@ -745,6 +779,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                        },
                        shot: <>
                          {board && <ShotRefs dir={project.dir} shot={boardShot.get(s.id)} library={board.library} thumbs={thumbs} want={want} onChanged={reloadBoard} />}
+                         <Previs dir={project.dir} shotId={s.id} />
                          <ShotCamera dir={project.dir} shotId={s.id} sceneShotIds={shots.filter((x) => x.scene === s.scene).map((x) => x.id)} onChanged={mediaChanged} />
                          <Fold id="shot-acting" title="Acting" hint="how it is played, beats, dance"><ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} /></Fold>
                          <Fold id="shot-continuity" title="Continuity" hint="where this shot starts from"><ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} /></Fold>
@@ -820,11 +855,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {integrityOpen && <IntegritySheet dir={project.dir} onClose={() => setIntegrityOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); setIntegrityOpen(false); }} />}
       {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
+      {watchOpen && <WatchFilmSheet dir={project.dir} onClose={() => setWatchOpen(false)} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {checkOpen && <CheckupSheet dir={project.dir} prepareFirst={prepareFirst} onClose={() => { setCheckOpen(false); setPrepareFirst(false); }}
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
                                     else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else if (where === "keyframes") { setSelectAll(true); setSelecting(true); } else { setSel(null); setInspector(true); } }} />}
-      {agentOpen && <AgentSheet dir={project.dir} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {agentOpen && <AgentSheet dir={project.dir} onChat={() => { setAgentOpen(false); askDirector(); }} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
                                    onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {queueOpen && <RenderQueueSheet dir={project.dir} jobs={jobs} shots={shots} onJob={(j) => mergeJobs([j])} onClose={() => setQueueOpen(false)} onReview={() => setReviewing(true)}
@@ -861,7 +897,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {testShot && !testing && !confirmAll && <TestShotWatch dir={project.dir} shot={testShot} job={latest.get(testShot)} remaining={toRender.filter((s) => s.id !== testShot).length}
         onApplyAll={() => setConfirmAll(true)} onChangeLook={() => setLookOpen(true)} onDismiss={() => setTestShot(null)} />}
       {filmOpen && <MakeMyFilmSheet dir={project.dir} onClose={() => setFilmOpen(false)} />}
-      {chatOpen && <DirectorChat dir={project.dir} onClose={() => setChatOpen(false)} onSuggestions={() => { setChatOpen(false); setAgentOpen(true); }} />}
+      <AssistantPanel key={`assist:${project.dir}`} next={whatsNext} dir={project.dir} open={assistOpen} overlay={assistOver} focusAsk={askNow} onOpen={askDirector} onFold={() => showAssist(false)} onChanged={() => { reloadBoard(); onReload(); }} />
       {dstyleOpen && <DirectorStyleSheet dir={project.dir} onClose={() => setDstyleOpen(false)} onChanged={onReload} />}
       {motionOpen && <MotionSheet dir={project.dir} onClose={() => setMotionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {cutsOpen && <EditCutsSheet dir={project.dir} initialShot={sel?.kind === "shot" ? sel.id : null} onClose={() => setCutsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
@@ -889,6 +925,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "colour", label: "Colour match", hint: "Even out brightness and colour between shots", run: () => setColourOpen(true) },
           plan && { id: "clean", label: "Clean up unused videos and pictures", run: () => setCleanOpen(true) },
           plan && { id: "frame", label: "Insert a frame", hint: "A card, picture, clip or generated shot", run: () => setFrameOpen(true) },
+          plan && { id: "watch", label: "Watch my film", hint: "An AI watches a small preview of one part of the film with its sound and writes notes (sends the preview to Google Gemini; shows the price first)", run: () => setWatchOpen(true) },
           plan && { id: "supervisor", label: "Supervisor", hint: "Checks of the whole film", run: () => setSupOpen(true) },
           plan && { id: "acting", label: "Acting", run: () => setPerfOpen(true) },
           plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },
@@ -902,7 +939,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "instruments", label: "Instruments: show what the music plays", hint: "Say which instruments the song has and when; shots where one plays get a recommendation to show it being played", run: () => setInstOpen(true) },
           { id: "art-style", label: "Art style: the look and its rules", hint: "The style of the whole video, its proportions, palette, lighting, materials and animation rules, and a different look for one scene", run: () => setStyleOpen(true) },
           plan && { id: "make-my-film", label: "Make my film: keyframes, videos and export on the cloud, up to a spending limit", hint: "Prices the whole film first, asks for the most it may spend, checks that limit against what was really charged before every batch, and stops there", run: () => setFilmOpen(true) },
-          plan && { id: "chat", label: "Ask the director: say what you want", hint: "Chat with an assistant that looks at your project and suggests or makes changes with the film's own tools (direct it like a filmmaker, give a note, check before export). A change is a suggestion you apply; a render is only ever a suggestion with its price", run: () => setChatOpen(true) },
+          plan && { id: "chat", label: "Ask the director: say what you want", hint: "Chat with an assistant that looks at your project and suggests or makes changes with the film's own tools (direct it like a filmmaker, give a note, check before export). A change is a suggestion you apply; a render is only ever a suggestion with its price", run: askDirector },
           plan && { id: "dstyle", label: "Director style: direct in the manner of a filmmaker", hint: "Choose a manner (Coogler, Nolan, Villeneuve and others) or describe your own; only its craft (pace, camera, light, acting) reaches the Director, never a name, and your look is not changed (free to choose)", run: () => setDstyleOpen(true) },
           plan && { id: "motion", label: "Motion: animated lyrics, titles and section labels", hint: "Recipes that make ordinary layers from your song (lyrics that follow its energy, a title card, a lower third, end credits, section labels); you see what they would make first, and can change every layer by hand (free)", run: () => setMotionOpen(true) },
           plan && { id: "edit-cuts", label: "Edit cuts: move a cut on the song, reverse or freeze a shot", hint: "Move the cut between two shots (the film and the song keep their length), snap it to a beat, bar or phrase, play a shot backwards or hold its picture still, with undo (free; no take is touched)", run: () => setCutsOpen(true) },
@@ -925,6 +962,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           { id: "mute", label: muted ? "Unmute the player" : "Mute the player", keys: "M", run: () => setMuted((m) => !m) },
           { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
           { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
+          { id: "wide", label: inspector || assistOpen ? "Hide both side panels" : "Bring the side panels back", keys: "\\", run: toggleSidePanels },
           { id: "timeline", label: timelineOpen ? "Hide the timeline" : "Show the timeline", keys: "Ctrl+J", run: () => setTimelineOpen((v) => !v) },
           ...(timelineOpen ? [{ id: "timeline-compact", label: tlCompact ? "Full-height timeline" : "Compact timeline", keys: "Ctrl+Shift+J", run: () => setTlCompact((v) => !v) }] : []),
           ...(hist?.undo_count ? [{ id: "undo-shot", label: `Undo: ${hist.undo[0].label}`, keys: "Ctrl+Shift+U", run: () => stepHist("undo") }] : []),
@@ -985,17 +1023,26 @@ const aspectNum = (r?: string) => {
 };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** "More" in the rail (ported by hand from FilmCrafter-2's rail): the tools for the other steps unfold in the rail itself, under a thin line, instead of floating over the shot.
- *  The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are; the choice is remembered. */
-const RAIL_MORE_KEY = "pf-rail-more";
-function RailMore({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(RAIL_MORE_KEY) === "1"; } catch { return false; } });
-  const toggle = () => setOpen((v) => { try { localStorage.setItem(RAIL_MORE_KEY, v ? "0" : "1"); } catch { /* remembering it is a convenience only */ } return !v; });
+/** One of the rail's four groups (Plan, Cast, Shots, Finish): its tools unfold in the rail itself instead of floating over the shot. The group the film's next step belongs to starts unfolded and carries a dot;
+ *  only one is open at a time, and the filmmaker's choice stays. The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are. */
+const RAIL_GROUPS_KEY = "pf-rail-groups";
+/** One group at a time, so the rail stays short: the one chosen, or until a choice is made the one the film is at. */
+function useOpenGroup(groups: { id: string; current: boolean }[]): [string | undefined, (id: string) => void] {
+  const [choice, setChoice] = useState<Record<string, boolean>>(() => { try { const v = JSON.parse(localStorage.getItem(RAIL_GROUPS_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } });
+  const open = (groups.find((g) => choice[g.id] === true) ?? groups.find((g) => g.current && choice[g.id] !== false))?.id;
+  const toggle = (id: string) => {
+    const next = { plan: false, cast: false, shots: false, finish: false, [id]: open !== id };
+    setChoice(next);
+    try { localStorage.setItem(RAIL_GROUPS_KEY, JSON.stringify(next)); } catch { /* remembering it is a convenience only */ }
+  };
+  return [open, toggle];
+}
+function RailGroup({ id, label, hint, current, count, open, onToggle, children }: { id: string; label: string; hint: string; current: boolean; count: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
-    <div className={`rail-group ${open ? "open" : ""}`}>
-      <button className="rail-fold" aria-expanded={open} aria-controls="rail-more-body" onClick={toggle} title={open ? "Fold the other tools away" : title}>
-        <span>{open ? "Fewer" : `More · ${count}`}</span><I.Chevron size={10} /></button>
-      {open && <div className="rail-more-body" id="rail-more-body" role="group" aria-label="More tools">{children}</div>}
+    <div className={`rail-group ${open ? "open" : ""}`} data-group={id}>
+      <button className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={onToggle} title={`${hint}${current ? " (where the film is now)" : ""}`}>
+        <span>{label}</span>{current && <i className="rail-now" aria-label="where the film is now" />}<I.Chevron size={10} />{!open && <em className="rail-count" aria-hidden="true">{count}</em>}</button>
+      {open && <div className="rail-group-body" id={`rail-group-${id}`} role="group" aria-label={`${label} tools`}>{children}</div>}
     </div>);
 }
 
@@ -1454,12 +1501,13 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
     aspect_ratio: project.project.aspect_ratio ?? "16:9", quality: project.project.quality ?? "standard",
     lip_sync: project.project.lip_sync ?? "auto",
     vocalist: (project.project as { vocalist?: string }).vocalist ?? "onscreen",
+    keyframe_remake: project.project.keyframe_remake ?? "auto",
   });
   const [err, setErr] = useState("");
   const change = async (k: keyof typeof s, v: string) => {
     const next = { ...s, [k]: v };
     setS(next); setErr("");
-    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else if (k === "vocalist") await api.setProjectSettings(project.dir, { vocalist: v as "onscreen" | "offscreen" }); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
+    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else if (k === "vocalist") await api.setProjectSettings(project.dir, { vocalist: v as "onscreen" | "offscreen" }); else if (k === "keyframe_remake") await api.setProjectSettings(project.dir, { keyframe_remake: v as "auto" | "off" }); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
   };
   return (
     <div className="insp-section">
@@ -1483,6 +1531,11 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
         <select className="text-input" value={s.vocalist} onChange={(e) => change("vocalist", e.target.value)} aria-label="Who sings the vocal">
           <option value="onscreen">The people on screen (the lead, in medium shots and closer)</option>
           <option value="offscreen">A narrator or voice-over: nobody on screen sings</option>
+        </select>
+        <span className="k">Failed keyframe</span>
+        <select className="text-input" value={s.keyframe_remake} onChange={(e) => change("keyframe_remake", e.target.value)} aria-label="When a keyframe fails its check">
+          <option value="auto">Make it again once (billed again)</option>
+          <option value="off">Keep it and tell me</option>
         </select>
       </div>
       <p className="dim" style={{ marginTop: 6 }}>Applies to new takes. Each model uses its closest supported option.</p>

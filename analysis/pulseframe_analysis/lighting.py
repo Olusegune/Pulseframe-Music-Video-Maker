@@ -19,6 +19,7 @@ import os
 import re
 import sys
 import time
+from .projectlock import writes
 
 # ----------------------------------------------------------------------------- moods
 
@@ -251,6 +252,7 @@ def _undo_path(d: str) -> str:
     return os.path.join(d, "lighting_undo.json")
 
 
+@writes
 def apply(d: str, shot_ids: list[str] | None = None, overwrite: bool = False) -> dict:
     """Write the plan as camera choices. A shot whose lighting you chose yourself is left alone unless `overwrite`. Remembers what it replaced, for undo."""
     from . import camera
@@ -290,6 +292,7 @@ def _read_json(path):
         return None
 
 
+@writes
 def undo(d: str) -> dict:
     from . import camera
     u = _read_json(_undo_path(d)) or {"stack": []}

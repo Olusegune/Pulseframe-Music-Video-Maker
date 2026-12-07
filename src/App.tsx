@@ -86,7 +86,7 @@ export default function App() {
     clearPending();
     try {
       const r = await api.presets<{ changed: string[] }>(dir, "apply", { stack });
-      say(r.changed.length ? "Your chosen presets are applied. Change or undo them under More, Presets." : "Your chosen presets matched what the project already has.");
+      say(r.changed.length ? "Your chosen presets are applied. Change or undo them under Shots, Presets." : "Your chosen presets matched what the project already has.");
     } catch (e) { setError(`Your chosen presets could not be applied: ${errorText(e)}`); }
   }, [say]);
 

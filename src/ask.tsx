@@ -16,7 +16,7 @@ export function Dialog({ message, ok, danger, done }: { message: string; ok: str
     const before = document.activeElement as HTMLElement | null;
     modalStack.push(id, root.current);    // a question asked from inside a sheet: Escape answers the question, not the sheet under it
     okRef.current?.focus();
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && modalStack.isTop(id)) { e.preventDefault(); done(false); } };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && modalStack.isTop(id)) { e.preventDefault(); done(false); } };
     window.addEventListener("keydown", k);
     return () => {
       window.removeEventListener("keydown", k);

@@ -34,7 +34,7 @@ export type ProjectSummary = { dir: string; title: string; state: string; modifi
 export type LoadedProject = {
   dir: string;
   project: { title: string; state: string; song: string; lyrics?: string; script?: string; aspect_ratio?: string; artist?: string; look?: Look | string;
-    quality?: ProjectSettings["quality"]; lip_sync?: ProjectSettings["lip_sync"]; onboarding?: Onboarding; source_song?: string };
+    quality?: ProjectSettings["quality"]; lip_sync?: ProjectSettings["lip_sync"]; keyframe_remake?: ProjectSettings["keyframe_remake"]; onboarding?: Onboarding; source_song?: string };
   song_path: string | null;
   song_map: SongMap | null;
   production: Plan | null;
@@ -60,15 +60,16 @@ export type Job = {
   extend_of?: string; extension_part?: string; end_frame?: string | null; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string; retry_note?: string; retried_as?: string | null; retry_of?: string; auto_retried?: boolean;
   still_check?: { ok: boolean | null; problems?: { kind: string; severity?: "minor" | "major"; detail: string }[]; fix?: string; error?: string; model?: string };
 };
-export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" | "silent" }; title: string };
+export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" | "silent" }; title: string; keyframe_remake: "auto" | "off" };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
-  unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number;
-  native_shots?: number; native_note?: string; native_blocked?: string[]; native_crowded?: string[];
+  unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number; unheard_shots?: string[];
+  native_shots?: number; native_note?: string; rough_note?: string; native_blocked?: string[]; native_crowded?: string[];
   paid_s?: number; used_s?: number; wasted_s?: number; wasted_pct?: number; wasted_usd?: number; waste_note?: string; longer_than_shot_count?: number };
-export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string };
+export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string; at_s?: number; constraint?: string; sure?: "high" | "medium" | "low" };
+export type Checked = "passed" | "findings" | "unable" | "not_run";
 export type Review = {
   reviewed: boolean; status?: "good" | "minor" | "needs_attention" | "unchecked"; summary?: string; issues?: ReviewIssue[];
-  fixes?: string[]; visual?: { model: string } | null; visual_error?: string; accepted?: boolean; error?: string;
+  fixes?: string[]; visual?: { model: string; frames_at?: number[] } | null; visual_error?: string; coverage?: { technical: Checked; visual: Checked; performance: Checked }; accepted?: boolean; error?: string;
 };
 export type ManifestInput = {
   name: string; type: string; items: string | null; enum: (string | number)[] | null; default: unknown; max_length?: number | null;
@@ -78,7 +79,7 @@ export type Manifest = {
   provider: string; model: string; title: string; category: string; inputs: ManifestInput[];
   roles: Record<string, string>; ref_syntax: string | null;
 };
-export type CatalogItem = { provider: string; model: string; title: string; category: string; sees?: boolean; text?: boolean; rec?: number | null; fresh?: boolean };
+export type CatalogItem = { provider: string; model: string; title: string; category: string; sees?: boolean; text?: boolean; rec?: number | null; fresh?: boolean; video?: boolean };
 /** What Simple Mode renders with unless the person asks for more: Kling, close to Seedance 2 at about a third of the price per shot. */
 export const AUTO_MODEL: Record<string, string> = {
   fal: "fal-ai/kling-video/v3/turbo/pro/image-to-video",
@@ -97,10 +98,15 @@ export const AUTO_IMAGE_MODEL: Record<string, string> = {
   kie: "google/nano-banana-edit",
   google: "gemini-3.1-flash-image",
 };
+/** A character sheet needs a larger picture and a model that will really change the body, not copy the old sheet. */
+export const AUTO_SHEET_MODEL: Record<string, string> = { ...AUTO_IMAGE_MODEL, kie: "nano-banana-pro", fal: "fal-ai/nano-banana-pro/edit" };
 
 export type Style = { id: string; name: string; group: string; description: string; prompt: string; avoid: string; fit?: string };
 export type LookStrength = "subtle" | "standard" | "strict";
 export type Look = { style: string; notes?: string; prompt?: string; avoid?: string; strength?: LookStrength; skin?: "on" | "off"; [more: string]: unknown };
+export type WatchPlan = { recipient: string; model: string; start: number; end: number; seconds: number; usd: number; code: string; total: number; max_seconds: number; sends: string; keeps: string; changes: string };
+export type WatchFinding = { id: string; start: number; end: number; level: "fix" | "look" | "note"; kind: string; kind_label: string; title: string; detail: string; shots: string[] };
+export type WatchResult = { summary: string; findings: WatchFinding[]; start?: number; end?: number; model?: string; recipient?: string; usd_estimate?: number; at: string | null };
 export type LookCheck = { look: { id: string; name: string; family: "real" | "unsure" | "stylised" }; strength: LookStrength;
   items: { id: string; name: string; kind: string; picture: string; state: "match" | "other" | "unrecorded" | "yours" | "free" }[];
   counts: Record<"match" | "other" | "unrecorded" | "yours", number>; flagged_shots: string[]; redraw: string[]; lead: string | null; advice: string };
@@ -119,6 +125,7 @@ export type DanceTradition = { id: string; name: string; region: string; bpm: [n
 export type DanceMove = { id: string; name: string; tradition: string; bpm: [number, number]; energy: number; counts: string; start_pose: string; motion: string; end_pose: string; note: string; tags: string[];
   confidence: "known" | "draft" | "yours"; restricted: boolean; mode: "solo" | "group" | "both"; custom?: boolean };
 export type VoiceLine = { index: number; section: string; text: string; start: number | null; end: number | null; singers: string[]; mode: string; guess?: { mode: string; steady: number; sure: boolean; voice?: number; hz?: number } | null };
+export type LinePeaks = { source: "voice" | "song"; audio: string; bars: Record<string, number[]> };
 export type VoiceGroups = { separable: boolean; semitones: number; groups: { id: number; hz: number; lines: number }[] };
 export type VoiceList = { lines: VoiceLine[]; cast: string[]; modes: string[]; tagged: number; has_vocals: boolean; changed?: number; guessed?: number; voices?: VoiceGroups };
 export type FoundModel = { provider: "kie" | "fal"; model: string; title: string; family: string; label: string; new: boolean; known: boolean; price_usd: number | null; cheap: boolean };
@@ -152,9 +159,13 @@ export type DanceRef = { file: string; note: string; added: number };
 export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
 export type DancePlanResult = { signature: { id: string; name: string }; shots: number; skipped?: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
 export type AgentConnect = { python: string; engine: string; project: string; ready: boolean; desktop_config: string; http_command: string };
-export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; fit?: FitChoice; take_id?: string; provider?: string; model?: string; kind?: "video" | "image" }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
+export type AgentProposal = { id: string; tool: string; args: { shots?: string[]; shot?: string; style?: string; scene?: number; fit?: FitChoice; take_id?: string; provider?: string; model?: string; kind?: "video" | "image" }; reason: string; status: "pending" | "applied" | "rejected" | "stale"; actor: string; created: number; says?: string; cost?: { usd: number | null; shots: number; provider: string; model?: string } };
 export type PacingShot = { shot: string; scene: number | null; start: number; seconds: number; beats: string[]; budget: number; fits: boolean; needs_s: number; take_seconds: number | null; issues: string[];
   advice?: { focus_beat: number; focus_text: string; or_lengthen_to_s: number; message: string } };
+export type EditStyle = { id: string; label: string; blurb: string };
+export type EditPassItem = { id: string; group: "cuts" | "transitions" | "footage" | "colour"; shots: string[]; what: string; why: string; before: string; after: string };
+export type EditPassPlan = { id: string; style: string; label: string; items: EditPassItem[]; needs: { kind: string; title: string; shots: string[]; open: string | null }[]; scenes: number[];
+  numbers: { cuts_on_beat: { before: number | null; after: number | null }; footage_left_out_s: { before: number; after: number }; transition_kinds: { before: number; after: number } } };
 export type PacingReport = { shots: PacingShot[]; summary: { shots: number; too_many_beats: number; clip_longer: number; short: number } };
 export type VersionInfo = { id: string; name: string; at: number; auto: boolean; files: number };
 export type VersionDiff = { a: string; b: string; count: number; same: boolean; changes: { shot: string | null; what: string; a: string; b: string }[] };
@@ -190,7 +201,8 @@ export type EngineEvent = { task: string; event: string; job?: unknown; stage?: 
 
 export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
 export type RefItem = { id: string; kind: RefKind; name: string; files: string[]; notes?: string; sheet?: boolean; roles?: Record<string, string>; current?: string; revisions?: Revision[]; views?: Record<string, string>; view_sheet?: string;
-  canonical?: boolean; locked_rules?: string[]; flexible_rules?: string[]; owner?: string; external_id?: string; prompt?: string };
+  canonical?: boolean; locked_rules?: string[]; flexible_rules?: string[]; owner?: string; external_id?: string; prompt?: string;
+  proportions?: { profile: unknown; words: string } };
 export type Revision = { id: string; state: string; at?: number; files: { path: string; from?: string }[]; source?: { how?: string; model?: string } };
 export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
 export type ModelInput = { role: "first_frame" | "reference" | "end_frame" | "audio"; label: string; path: string | null; sent: boolean };
@@ -266,6 +278,19 @@ export type Choreography = { mode: "none" | "upload" | "written" | "style" | "ai
 
 export type Brain = { provider: "openai" | "openrouter" | "gemini" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string; auto?: boolean };
 
+export type PrevisItem = { id: string; name: string; kind: string };
+export type PrevisAssign = { objectName: string; assetId: string; role: string; item: string | null };
+export type PrevisFacts = { source: "package" | "video"; camera: boolean; seconds: number; shotSeconds: number; width: number; height: number; fps: number; frames: number;
+  warnings: string[]; assignments: PrevisAssign[]; cues: { frame: number; text: string }[] };
+export type PrevisInspect = PrevisFacts & { stills: number; items: PrevisItem[] };
+export type PrevisVersion = PrevisFacts & { cameraWords?: string; v: number; added: number; name: string; video: string; missing: boolean; stills: { file: string; frame: number }[] };
+export type PrevisRehearsal = { shot: string; version: number; video: string; seconds: number; start: number; end: number; planned: number; song: string | null; notes: string[];
+  lyrics: { start: number; end: number; text: string }[]; cues: { t: number; text: string }[]; stills: { t: number; file: string }[] };
+export type PrevisRoute = "planning" | "frames" | "video" | "words";
+export type PrevisSent = { route: PrevisRoute; version: number; keyframe_as_reference?: boolean; words?: string };
+export type PrevisCompare = { shot: string; version: number; rough: string; seconds: number; takes: { id: string; model: string; video: string; sent: PrevisSent | null }[]; review: "not run" };
+export type PrevisStatus = { shot: string; current: number | null; versions: PrevisVersion[]; olderTakes: number; items: PrevisItem[]; route?: PrevisRoute };
+
 export type Balance = { provider: string; amount: number | null; unit: "usd" | "credits" | null; known: boolean; usd?: number };
 export type BudgetStatus = { balances: Record<string, Balance>;
   spent: { fal_usd: number; kie_credits: number; kie_usd: number; total_usd: number; renders: number; openai_images: number } | null;
@@ -329,8 +354,9 @@ export const api = {
     invoke<T>("captions", { dir, action, data }),
   overlays: <T = Overlay[]>(dir: string, action: "list" | "add" | "update" | "remove" | "preview" | "sync" | "reorder" | "duplicate" | "history" | "undo" | "redo", data: Record<string, unknown> = {}) =>
     invoke<T>("overlays", { dir, action, data }),
-  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet" | "improve", data: Record<string, unknown> = {}) =>
+  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet" | "improve" | "pack" | "pack_master", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
+  previs: <T = PrevisStatus>(dir: string, action: "status" | "inspect" | "attach" | "choose" | "map" | "rehearse" | "route" | "compare", data: Record<string, unknown>) => invoke<T>("previs", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset" | "export" | "edit_shot" | "approve", data: Record<string, unknown> = {}) =>
     invoke<T>("producer_plan", { dir, action, data }),
   lighting: <T = LightingPlan>(dir: string, action: "plan" | "apply" | "undo" | "moods", data: Record<string, unknown> = {}) => invoke<T>("lighting", { dir, action, data }),
@@ -341,7 +367,8 @@ export const api = {
     invoke<T>("spoken", { dir, action, data }),
   fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
   songgen: <T = SongMade>(action: "plan" | "make" | "presets", data: Record<string, unknown> = {}) => invoke<T>("songgen", { action, data }),
-  producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null) => invoke<T>("producer", { action, path, dir }),
+  producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null, pick: { only?: string[]; skip?: string[] } = {}) =>
+    invoke<T>("producer", { action, path, dir, ...pick }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split" | "changes", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
   upscale: <T = unknown>(dir: string, action: "tools" | "status" | "resume" | "revert" | "run", data: Record<string, unknown> = {}) => invoke<T>("upscale", { dir, action, data }),
   track: (dir: string) => invoke<TrackStats>("track", { dir, action: "stats" }),
@@ -478,8 +505,8 @@ export const api = {
     const spendToken = await invoke<string>("confirm_spend", { dir, shots, provider, kind });
     return invoke<Job[]>("queue_render", { dir, shots, provider, model, overrides, fixNotes, kind, sourceJob, spendToken });
   },
-  renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" = "video") =>
-    invoke<Estimate>("render_estimate", { dir, shots, provider, model, kind }),
+  renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" | "lipsync" = "video", overrides?: Record<string, unknown>) =>
+    invoke<Estimate>("render_estimate", { dir, shots, provider, model, kind, overrides }),
   resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
@@ -488,20 +515,29 @@ export const api = {
   /** `spendToken` (from `confirmSpend`) is needed to apply an agent's request to render; the shell checks it against the request's own shots and provider. */
   agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string, spendToken?: string | null) => invoke<T>("agent", { dir, action, id: id ?? null, spendToken: spendToken ?? null }),
   moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan" | "sheet" | "add_ref" | "remove_ref" | "clear_unfit", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),
-  singers: <T = VoiceList>(dir: string, action: "list" | "set" | "guess" | "review", data: Record<string, unknown> = {}) => invoke<T>("singers", { dir, action, data }),
+  singers: <T = VoiceList>(dir: string, action: "list" | "set" | "guess" | "review" | "peaks", data: Record<string, unknown> = {}) => invoke<T>("singers", { dir, action, data }),
   discover: (refresh = false) => invoke<Discovery>("discover", { refresh }),
   guide: <T = unknown>(dir: string, action: "tip" | "finish" | "prepare") => invoke<T>("guide", { dir, action }),
   makeSample: () => invoke<string>("make_sample"),
   integrity: <T = unknown>(dir: string, action: "table" | "coverage" | "start_end" | "split" | "survival", data: Record<string, unknown> = {}) => invoke<T>("integrity", { dir, action, data }),
-  directorChat: (dir: string, data: { message: string; history: ChatTurn[]; mode: "propose" | "apply" }) => invoke<ChatReply>("director_chat", { dir, action: "send", data }),
+  directorChat: (dir: string, data: { message: string; history: ChatTurn[]; mode: "propose" | "apply"; files?: string[] }) => invoke<ChatReply>("director_chat", { dir, action: "send", data }),
+  chatHistory: (dir: string) => invoke<{ messages: (ChatTurn & { steps?: ChatStep[]; files?: string[] })[] }>("director_chat", { dir, action: "history", data: {} }),
+  chatClear: (dir: string) => invoke<{ messages: [] }>("director_chat", { dir, action: "clear", data: {} }),
+  chatAttach: (dir: string, path: string) => invoke<{ name: string; cut: boolean; chars: number; thumb?: string }>("director_chat", { dir, action: "attach", data: { path } }),
+  chatWho: (dir: string) => invoke<ChatWho>("director_chat", { dir, action: "who", data: {} }),
   directorStyle: <T = DirectorStyleResult>(dir: string, action: "list" | "get" | "set" | "clear" | "expand", data: Record<string, unknown> = {}) => invoke<T>("director_style", { dir, action, data }),
+  watchPlan: (dir: string, start: number, end: number) => invoke<WatchPlan>("watch_film", { dir, action: "plan", data: { start, end } }),
+  watchRun: (dir: string, start: number, end: number, confirm: string) => invoke<WatchResult>("watch_film", { dir, action: "run", data: { start, end, confirm } }),
+  watchLast: (dir: string) => invoke<WatchResult>("watch_film", { dir, action: "last", data: {} }),
+  watchClear: (dir: string) => invoke<WatchResult>("watch_film", { dir, action: "clear", data: {} }),
   lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),
   stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "set_shot" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
-  advisor: (dir: string, action: "advise" | "apply" | "shot", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
+  advisor: (dir: string, action: "advise" | "apply" | "shot" | "recommend", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
   direction: <T = { project: { profile: string }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
   checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
+  editPass: <T = unknown>(dir: string, action: "styles" | "plan" | "apply" | "undo", data: Record<string, unknown> = {}) => invoke<T>("edit_pass", { dir, action, data }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
   versions: <T = unknown>(dir: string, action: "list" | "save" | "restore" | "diff" | "compare" | "remove", data: Record<string, unknown> = {}) => invoke<T>("versions", { dir, action, data }),
   directorsReview: <T = DirectorsReview>(dir: string, action: "review" | "propose", data: Record<string, unknown> = {}) => invoke<T>("directors_review", { dir, action, data }),
@@ -668,6 +704,7 @@ export type MotionClip = { id: string; name: string; seconds: number | null; wid
 
 export type DirectorStyle = { id: string; name: string; tagline: string; craft: string[]; shot_seconds: [number, number]; cutting: string; camera: string; light: string; performance: string; motifs: string[]; look: string | null };
 export type DirectorStyleResult = { style: DirectorStyle | null; treatment: string; styles?: { id: string; name: string; tagline: string; region?: string; look: string | null }[]; look_note?: string; model?: string };
+export type ChatWho = { provider: string; name: string; local: boolean; model: string };
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type ChatStep = { tool: string; args?: Record<string, unknown>; status: "done" | "proposed" | "refused"; detail?: string; proposal?: string; cost?: { usd?: number | null } | null };
-export type ChatReply = { reply: string; steps: ChatStep[]; proposals: string[]; mode: "propose" | "apply"; model?: string };
+export type ChatReply = { reply: string; steps: ChatStep[]; proposals: string[]; mode: "propose" | "apply"; model?: string; not_saved?: boolean };

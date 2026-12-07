@@ -146,3 +146,64 @@ def test_the_audio_guess_groups_the_lines_by_voice(tmp_path):
     assert res["voices"]["separable"] and [g["lines"] for g in res["voices"]["groups"]] == [4, 4]
     sm = json.load(open(d / "songmap.json"))
     assert [l["guess"]["voice"] for l in sm["lyrics"]] == [0, 1] * 4 and all("mode" not in l for l in sm["lyrics"])
+
+
+# ---------------------------------------------------------------- the shape of each line, to draw and play
+
+def _wav(path, seconds=4, sr=8000, loud=(2.0, 3.0)):
+    import wave
+    t = np.arange(int(seconds * sr)) / sr
+    y = 0.02 * np.sin(2 * np.pi * 220 * t)
+    m = (t >= loud[0]) & (t < loud[1])
+    y[m] = 0.9 * np.sin(2 * np.pi * 220 * t[m])
+    with wave.open(str(path), "wb") as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr)
+        f.writeframes((y * 32767).astype("<i2").tobytes())
+
+
+def _proj(tmp_path, song="song.wav"):
+    (tmp_path / "songmap.json").write_text(json.dumps({"lyrics": [{"text": "quiet", "start": 0.0, "end": 1.5}, {"text": "loud", "start": 2.0, "end": 3.0}, {"text": "no time"}]}), encoding="utf-8")
+    (tmp_path / "project.json").write_text(json.dumps({"song": song}), encoding="utf-8")
+    return str(tmp_path)
+
+
+def test_a_line_is_drawn_as_forty_bars_against_the_loud_end_of_the_track():
+    y = np.concatenate([np.full(8000, 0.1), np.full(8000, 0.8)]).astype("float32")
+    quiet, loud = S.bars_of(y, 8000, 0, 1, 0.8), S.bars_of(y, 8000, 1, 2, 0.8)
+    assert len(quiet) == len(loud) == S.BARS and max(quiet) <= 13 and min(loud) == 100
+    assert S.bars_of(y, 8000, None, 1, 0.8) == [0] * S.BARS and S.bars_of(y, 8000, "x", "y", 0.8) == [0] * S.BARS
+    assert S.bars_of(y, 8000, 0, 1, 0.0) == [0] * S.BARS and S.bars_of(y, 8000, 5, 6, 0.8) == [0] * S.BARS      # silent, or past the end
+    assert max(S.bars_of(y * 5, 8000, 0, 2, 0.8)) == 100                                                        # never above the top
+
+
+def test_the_peaks_come_from_the_song_when_there_is_no_separated_voice_and_change_nothing(tmp_path):
+    d = _proj(tmp_path); _wav(tmp_path / "song.wav")
+    before = sorted(os.listdir(d))
+    r = S.peaks(d)
+    assert r["source"] == "song" and r["audio"] == "song.wav" and set(r["bars"]) == {"0", "1", "2"}
+    assert max(r["bars"]["1"]) > max(r["bars"]["0"]) and r["bars"]["2"] == [0] * S.BARS
+    assert sorted(os.listdir(d)) == before
+
+
+def test_the_separated_voice_is_used_when_there_is_one(tmp_path):
+    d = _proj(tmp_path); _wav(tmp_path / "song.wav")
+    v = tmp_path / "stems" / "htdemucs" / "song"; v.mkdir(parents=True); _wav(v / "vocals.wav")
+    r = S.peaks(d)
+    assert r["source"] == "voice" and r["audio"] == "stems/htdemucs/song/vocals.wav"
+
+
+def test_a_song_path_that_climbs_out_of_the_project_is_never_read(tmp_path):
+    outside = tmp_path / "outside.wav"; _wav(outside)
+    proj = tmp_path / "p"; proj.mkdir()
+    d = _proj(proj, song="../outside.wav")
+    with pytest.raises(SystemExit, match="no song file"):
+        S.peaks(d)
+
+
+def test_no_lyrics_or_no_song_is_a_plain_message(tmp_path):
+    (tmp_path / "songmap.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(SystemExit, match="no lyrics"):
+        S.peaks(str(tmp_path))
+    d = _proj(tmp_path)
+    with pytest.raises(SystemExit, match="no song file"):
+        S.peaks(d)

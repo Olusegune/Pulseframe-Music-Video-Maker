@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Sheet } from "./Sheet";
-import { api, errorText, fmtTime, type Job, type KeyStatus, type Shot } from "./api";
+import { ListEmpty, ListSheet, ListTabs } from "./ListSheet";
+import { api, errorText, fmtTime, type Job, type KeyStatus, type Shot, type ReviewIssue } from "./api";
 import { ConfirmRender, PROVIDER_NAME } from "./Render";
 import * as I from "./icons";
 import { QueueBanner, useQueue } from "./RenderQueue";
-import { reviewHeadline, splitIssues, swapHeadline, upgradesFor, VERDICT_WORDS, inUseTake, verdictOf, reviewSummary } from "./reviewSwap";
+import { reviewHeadline, splitIssues, swapHeadline, upgradesFor, VERDICT_WORDS, inUseTake, verdictOf, reviewSummary, checkedLine, evidenceLine } from "./reviewSwap";
 
 /** A ready take whose review found something and the user hasn't accepted it. */
 export const needsAttention = (j?: Job) =>
@@ -138,25 +138,26 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
   const actOn = sel.length ? sel : shown.map((x) => x.shot.id);
 
   return (
-    <Sheet onDismiss={onClose} label="Review" className="review-sheet">
-        <div className="rv-head">
-          <div>
-            <h2>Review</h2>
-            <p className="sub">{reviewHeadline({ rendered: rendered.length, shots: shots.length, good, minor: minor.length, major: major.length, unchecked: unchecked.length, rendering: queue.active })}</p>
-            {visualOff && <p className="rv-hint">Add an OpenAI key, or a local model that sees images, in Settings to also check characters, wardrobe, look and hands.</p>}
-          </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
-        </div>
+    <ListSheet label="Review" title="Review" className="review-sheet" onClose={onClose}
+               status={reviewHeadline({ rendered: rendered.length, shots: shots.length, good, minor: minor.length, major: major.length, unchecked: unchecked.length, rendering: queue.active })}
+               intro={visualOff ? "Add an OpenAI key, or a local model that sees images, in Settings to also check characters, wardrobe, look and hands." : undefined}
+               foot={flagged.length > 0 && filter !== "new" ? <>
+                 <button className="btn ghost" disabled={!shown.length} onClick={() => accept(actOn)}>Keep {sel.length ? sel.length : "all"}</button>
+                 <button className="btn primary" disabled={!shown.length || !!tgtBlocked || !actOn.every(canFix)} onClick={() => setConfirm(actOn)}>
+                   Fix {sel.length ? `${sel.length} selected` : `all ${shown.length}`}</button></>
+                 : <button className="btn" onClick={onClose}>Close</button>}
+               footNote={flagged.length > 0 && filter !== "new" ? <label className="rv-target"><span className="dim">Fix with</span>
+                 <select className="text-input" value={target} onChange={(e) => setTarget(e.target.value)}>
+                   {FIX_TARGETS.map((t) => <option key={t.id} value={t.id} disabled={!!t.provider && !keys[t.provider as keyof KeyStatus]}>
+                     {t.label}{t.provider && !keys[t.provider as keyof KeyStatus] ? " (no key)" : ""}</option>)}
+                 </select></label> : undefined}>
 
         <QueueBanner q={queue} onOpen={() => onQueue?.()} />
         {flagged.length === 0 && upgrades.length === 0 ? (
-          <div className="review-empty"><I.Check size={20} /> {rendered.length ? (good === rendered.length ? "Every take looks usable." : "No problems were flagged, but not every take has been checked by eye.") : queue.active ? "Nothing has finished yet. Takes show up here as they do." : "Nothing rendered yet."}</div>
+          <ListEmpty>{rendered.length ? (good === rendered.length ? "Every take looks usable." : "No problems were flagged, but not every take has been checked by eye.") : queue.active ? "Nothing has finished yet. Takes show up here as they do." : "Nothing rendered yet."}</ListEmpty>
         ) : <>
-          <div className="rv-tabs" role="tablist">
-            {([...(upgrades.length ? [["new", "New versions", upgrades.length] as const] : []), ["major", "Needs attention", major.length], ["minor", "Minor", minor.length], ["all", "All flagged", flagged.length]] as const).map(([k, l, n]) => (
-              <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => { setFilter(k); setPicked(new Set()); }}>{l}<span className="rv-count">{n}</span></button>
-            ))}
-          </div>
+          <ListTabs value={filter} onChange={(k) => { setFilter(k as Filter); setPicked(new Set()); }} label="Which takes to show"
+                    tabs={[...(upgrades.length ? [{ id: "new", label: "New versions", count: upgrades.length }] : []), { id: "major", label: "Fix first", count: major.length }, { id: "minor", label: "Worth a look", count: minor.length }, { id: "all", label: "All flagged", count: flagged.length }]} />
           {filter === "new" ? <div className="review-list">
             {upgrades.length > 0 && <div className="rv-listhead">
               <div><b>{swapHeadline(upgrades).title}</b><span className="dim">{swapHeadline(upgrades).detail}</span></div>
@@ -178,6 +179,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                     <span className="dim rv-model">{PROVIDER_NAME[u.next.provider] ?? u.next.provider} · {u.next.model.split("/").slice(-2).join("/")}</span></div>
                   <div className="rv-sum">{reviewSummary(u.next.review) ?? (u.verdict === "checking" ? "The new version is being checked now." : "")}</div>
                   {(u.verdict === "minor" || u.verdict === "major") && <Issues issues={u.next.review?.issues} />}
+                  {checkedLine(u.next.review) && <div className="dim rv-checked">{checkedLine(u.next.review)}</div>}
                   <div className="rv-actions">
                     <button className="btn small primary" disabled={swapping} onClick={() => swap([u])}>Use new version</button>
                     <button className="btn small ghost" disabled={swapping} onClick={() => keepOld(u)}>Keep the old one</button>
@@ -199,11 +201,12 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
                     <div className="rv-meta">
                       <span className="rv-id num">{shot.id}</span>
                       <span className="dim num">{fmtTime(shot.start)}</span>
-                      <span className={`rv-sev ${isMajor ? "major" : "minor"}`}><i />{isMajor ? "Needs attention" : "Minor"}</span>
+                      <span className={`rv-sev ${isMajor ? "major" : "minor"}`}><i />{isMajor ? "Fix first" : "Worth a look"}</span>
                       <span className="dim rv-model">{PROVIDER_NAME[job.provider] ?? job.provider} · {job.model.split("/").slice(-2).join("/")}</span>
                     </div>
                     <div className="rv-sum">{reviewSummary(job.review)}</div>
                     <Issues issues={job.review!.issues} />
+                    {checkedLine(job.review) && <div className="dim rv-checked">{checkedLine(job.review)}</div>}
                     <div className="rv-actions">
                       {fixing(shot.id) ? <span className="chip gen"><span className="spin sm" /> Fixing: re-rendering</span> : upgradeOf.has(shot.id) ? <button className="btn small primary" disabled={swapping} onClick={() => { setFilter("new"); }}>New version ready: see it</button> : <button className="btn small primary" onClick={() => setConfirm([shot.id])}>Fix</button>}
                       <button className="btn small ghost" onClick={() => accept([shot.id])}>Keep</button>
@@ -217,36 +220,22 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
         </>}
         {error && <div className="error-text" role="alert">{error}</div>}
         {queued && <div className="note ok" role="status"><I.Check size={14} /> {queued}</div>}
-        <div className="rv-foot">
-          {flagged.length > 0 && filter !== "new" && <>
-            <label className="rv-target"><span className="dim">Fix with</span>
-              <select className="text-input" value={target} onChange={(e) => setTarget(e.target.value)}>
-                {FIX_TARGETS.map((t) => <option key={t.id} value={t.id} disabled={!!t.provider && !keys[t.provider as keyof KeyStatus]}>
-                  {t.label}{t.provider && !keys[t.provider as keyof KeyStatus] ? " (no key)" : ""}</option>)}
-              </select></label>
-            <div style={{ flex: 1 }} />
-            <button className="btn ghost" disabled={!shown.length} onClick={() => accept(actOn)}>Keep {sel.length ? sel.length : "all"}</button>
-            <button className="btn primary" disabled={!shown.length || !!tgtBlocked || !actOn.every(canFix)} onClick={() => setConfirm(actOn)}>
-              Fix {sel.length ? `${sel.length} selected` : `all ${shown.length}`}</button>
-          </>}
-          {(!flagged.length || filter === "new") && <><div style={{ flex: 1 }} /><button className="btn" onClick={onClose}>Close</button></>}
-        </div>
         <p className="dim rv-note">Fix re-renders with the reviewer's corrections added. The current take stays until you choose the new version.
-          {filter !== "major" && minor.length > 0 && " Minor flags are usually fine to keep."}</p>
+          {filter !== "major" && minor.length > 0 && " Pictures marked Worth a look are usually fine to keep."}</p>
 
         {confirm && <ConfirmRender count={confirm.length} seconds={0} provider={tgtProvider(confirm[0])}
                                    model={target === "same" ? `${base(confirm[0]).model.split("/").slice(-2).join("/")} (the model that drew the flagged video), with the reviewer's corrections` : `${tgt.label}, with the reviewer's corrections`}
                                    onCancel={() => setConfirm(null)} onConfirm={() => fix(confirm)}
                                    dir={dir} shots={confirm} modelId={tgtModel(confirm[0])} />}
-      </Sheet>
+    </ListSheet>
   );
 }
 
 /** What the check found: the most serious thing in one line, and the rest one click away. */
-function Issues({ issues }: { issues?: { kind: string; severity: string; detail: string }[] }) {
+function Issues({ issues }: { issues?: ReviewIssue[] }) {
   const { first, rest } = splitIssues(issues);
   if (!first) return null;
-  const row = (i: { kind: string; severity: string; detail: string }, k: number) => <li key={k} className={i.severity}><i aria-hidden="true" /><span><b>{KIND[i.kind] ?? i.kind}</b> {i.detail}</span></li>;
+  const row = (i: ReviewIssue, k: number) => <li key={k} className={i.severity}><i aria-hidden="true" /><span><b>{KIND[i.kind] ?? i.kind}</b> {i.detail}{evidenceLine(i) && <small className="dim rv-evidence">{evidenceLine(i)}</small>}</span></li>;
   return (
     <div className="rv-issues-wrap">
       <ul className="rv-issues">{row(first, 0)}</ul>

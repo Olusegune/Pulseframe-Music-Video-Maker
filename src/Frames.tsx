@@ -160,19 +160,31 @@ function useShotFrames(dir: string, shot: string, onChanged?: () => void, pick?:
   const [err, setErr] = useState("");
 
   useEffect(() => { let live = true; setIdeas(null); api.frames<FrameIdeas>(dir, "ideas", { shot }).then((r) => live && setIdeas(r)).catch(() => {}); return () => { live = false; }; }, [dir, shot]);
+  const latest = useRef(0);   // an answer for a shot that is no longer on screen is dropped
   const load = useCallback(async () => {
+    const mine = ++latest.current;
+    const old = () => mine !== latest.current;
     const g = await api.frames<Record<string, ShotFrames>>(dir, "get", { shots: [shot] });
+    if (old()) return;
+    if (!g?.[shot]) throw new Error(`The frames of shot ${shot} could not be read. Open the shot again.`);
     setF(g[shot]); setState(g[shot].end_state);
     const o = await api.frames<Record<string, { chosen: string | null; options: EndOption[]; active: number }>>(dir, "options", { shots: [shot] });
-    setOpts(o[shot]);
+    if (old()) return;
+    setOpts(o?.[shot] ?? null);
     const v: Route = pick ?? await api.routing<Route>(dir, "pick", { kind: "video" });
+    if (old()) return;
     setVideo(v);
     if (v.provider && v.model) {
       const s = await api.frames<Support>(dir, "support", { provider: v.provider, model: v.model, shots: [shot] });
-      setSup({ ...s.shots[shot], title: s.title });
+      if (!old()) setSup(s?.shots?.[shot] ? { ...s.shots[shot], title: s.title } : null);
     }
   }, [dir, shot, pick?.provider, pick?.model]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setF(null); load().catch((e) => setErr(errorText(e))); }, [load]);
+  useEffect(() => {
+    setF(null); setOpts(null); setSup(null); setErr("");
+    let live = true;
+    load().catch((e) => live && setErr(errorText(e)));
+    return () => { live = false; };
+  }, [load]);
   useEffect(() => {   // end stills rendering: keep the options current
     if (!opts?.active) return;
     const t = setInterval(() => load().catch(() => {}), 5000);
@@ -490,7 +502,7 @@ export function FramesStage({ dir, shot, hasKey, onChanged, onQueued, onOpenKeyf
       {children}
       <div className="fr-cta">
         <button className="btn primary" disabled={!canRender} onClick={() => setConfirm(true)}
-                title={step.step !== "ready" ? step.text : !hasKey ? "Add a provider key in Settings first" : undefined}>
+                title={step.step !== "ready" ? step.text : !hasKey ? "Add a service key in Settings first" : undefined}>
           Render start → end</button>
         {step.step !== "ready" && <span className="dim">{step.step === "start" ? "Set the start frame first." : "Set the end frame to render both ends."}</span>}
       </div>
