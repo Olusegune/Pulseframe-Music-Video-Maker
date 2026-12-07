@@ -578,7 +578,7 @@ def _pass(d: str, video: str, out: str, first_frame: int | None, frames: int | N
     if chains:
         with open(graph, "w", encoding="utf-8") as fh:       # the filter graph goes in a file: with dozens of layers it is far longer than a command line may be
             fh.write(";\n".join(chains))
-        cmd += ["-filter_complex_script", graph, "-map", f"[{prev}]"]
+        cmd += ["-/filter_complex", graph, "-map", f"[{prev}]"]
     else:                                                    # nothing is up during this slice: the film itself, encoded the same way so the slices join
         cmd += ["-map", "0:v"]
     cmd += ["-map", "0:a?", "-c:a", "copy"] if with_sound else ["-an"]

@@ -128,19 +128,28 @@ def _proportion_words(item: dict) -> str:
     return shape_words({"library": {"items": [item]}}, item.get("name", ""))
 
 
+def _without_copy_orders(text: str) -> str:
+    """Drop sentences such as "Match the character sheet exactly: same character designs...": they order the model to copy the old body, against the new proportions."""
+    keep = [s for s in re.split(r"(?<=[.!?])\s+", text) if not (re.match(r"\s*match\b", s, re.I) and re.search(r"\b(sheet|reference|design|proportion)", s, re.I))]
+    return " ".join(keep)
+
+
 def _design_context(project: dict, item: dict, asked: dict) -> str:
     """Saved design choices apply to asset generation too, unless explicitly opted out."""
     from .render import resolve_look
     parts = []
+    words = _proportion_words(item) if asked.get("use_proportions", True) else ""
+    if words:                                   # first: an editing model copies the reference's body unless the new one is the headline
+        parts.append(f"Redraw the character with a new body shape. Target body and face proportions: {words} These target proportions override the reference picture's anatomy; "
+                     "the change must be obvious at a glance; keep the character recognizable.")
     if asked.get("use_style", True) and project.get("look"):
         look = resolve_look(project)
+        if words:
+            look["prompt"] = _without_copy_orders(look.get("prompt") or "")
         if look.get("prompt"):
             parts.append(f"Target art style (overrides the rendering style of reference pictures): {look['prompt']}")
         if look.get("avoid"):
             parts.append(f"Never: {look['avoid']}.")
-    words = _proportion_words(item) if asked.get("use_proportions", True) else ""
-    if words:
-        parts.append(f"Target body and face proportions: {words} These target proportions override the reference picture's anatomy; keep the character recognizable.")
     return " ".join(parts)
 
 
@@ -253,7 +262,7 @@ def prompt_candidates(d: str, prompts: dict) -> list[dict]:
             raise SystemExit(f"Keep the description under {MAX_OWN} characters. Nothing was sent.")
         made = set((it.get("views") or {}).values())
         main = next((f for f in _images(d, it) if f not in made), None)
-        refs = [{"path": main, "label": f"the current picture of {it['name']}: preserve recognizable identity, hair and outfit; target style and proportions in the instructions take precedence over this picture"}] \
+        refs = [{"path": main, "label": f"the current picture of {it['name']}: preserve recognizable face, skin tone, hair and outfit only, and do not copy its body shape or layout; target style and proportions in the instructions take precedence over this picture"}] \
             if main and asked.get("use_picture", True) else []
         refs += _added_refs(d, asked.get("refs"))
         shape = asked.get("shape") or None
@@ -268,7 +277,7 @@ def prompt_candidates(d: str, prompts: dict) -> list[dict]:
         if layout == "sheet":
             context += " Character reference sheet: large full-body front, side and back views plus a close face view, same recognizable character and target proportions in every view. Uncropped head and feet; clear spacing; no tiny figures or scene background."
         out.append({"id": item_id, "name": it["name"], "kind": kind, "reason": "your description", "prompt": text + end + (" " + context if context else "") + PLAIN[kind] + NO_TEXT,
-                    "prompt_from": "your own words", "refs": refs, "owner": "", "owner_ready": True, "own": True, "shape": shape})
+                    "prompt_from": "your own words", "refs": refs, "owner": "", "owner_ready": True, "own": True, "shape": shape, "sheet": layout == "sheet"})
     return out
 
 
@@ -530,6 +539,8 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
                "output": None, "error": None, "cost": None}
         if c.get("own"):
             job["asset_own"] = True
+            if c.get("sheet"):
+                job["asset_sheet"] = True
             if size_shape:
                 job["asset_size_shape"] = size_shape
         store.jobs.append(job)
@@ -573,6 +584,9 @@ def build_payload(d: str, p, j: dict, man: dict) -> dict:
         payload[f["name"]] = urls if f["type"] == "array" else urls[0]
     if j.get("asset_aspect") and "aspect_ratio" in roles:
         payload[roles["aspect_ratio"]] = j["asset_aspect"]
+    # a sheet holds several views: at the smallest size each one is a thumbnail
+    if j.get("asset_sheet") and not j.get("asset_draft") and any(f["name"] == "resolution" and "2K" in (f.get("enum") or []) for f in man["inputs"]):
+        payload["resolution"] = "2K"
     if j.get("asset_size_shape"):
         payload["size"] = R.flex_size(j["asset_size_shape"], project.get("quality", "standard"))
     if j.get("asset_draft") and any(f["name"] == "quality" and "low" in (f.get("enum") or []) for f in man["inputs"]):

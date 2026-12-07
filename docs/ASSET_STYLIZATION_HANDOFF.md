@@ -68,3 +68,10 @@ Build this branch with its matching engine. Use a copied project and one real sh
 ## Broader QA follow-up — December 7, 2026
 
 See [the expanded QA report](QA_REPORT_2026-12-07.md) and [Claude continuation prompt](CLAUDE_QA_MERGE_PROMPT.md). Fresh local checks passed 986 frontend tests, all 62 browser tests and 106 focused Python tests (1 Windows-only skip). Exact-commit Windows CI and Rust tests also passed their functional stages, but the overall run failed Rust/Python dependency audits. The report identifies the dependency pins, missing-frame-data console error, FFmpeg compatibility gap and the blocked broad local provider-facing test run. Keep the PR draft until those are resolved; earlier narrow green checks are not a release clearance.
+
+## Follow-up on 1.91.1 (December 7, 2026)
+
+- QA-01 to QA-05 addressed: serde_json 1.0.157 (plus five flagged Rust packages), filelock 4.3.0 and av 18.1.1, a guarded frames screen, `-/filter_complex` (overlay tests run on FFmpeg 7.1 and 9.0.2), and an offline guard for the engine tests, which caught one test reading docs.kie.ai.
+- Stylization: a real generation on 1.91.0 (nano-banana-edit) carried the style and proportions but returned a near copy of the old sheet at 1248 x 832. 1.91.1 defaults character sheets to Nano Banana Pro at 2K, leads with the proportions and drops "match the sheet" orders from the look notes. **Not yet verified with a real model.**
+- Checks on Windows: engine 3032 passed, 5 skipped; screen 987 passed; browser 63 passed; Rust 23 passed and Clippy clean; cargo audit no vulnerabilities, 11 warnings (unmaintained transitive crates and glib, Linux only).
+- Not checked: the installed-app journey on a copied project, macOS, signed installers, CI on this commit. Keep the PR draft.

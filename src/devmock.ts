@@ -115,11 +115,15 @@ const mockShotLooks: Record<string, string> = {};
         { kind: "first_frame", text: "The keyframe is no longer the first frame (it goes as a reference picture)." }, { kind: "audio", text: "The song's vocal is now sent for the mouth to follow." },
         { kind: "prompt_removed", text: "Sege lifts his head toward the door." }, { kind: "prompt_added", text: "Sege throws the door open, breath held." }] };
         return null;
-      case "frames": if (a.action === "get") return { "S01-04": { start: "assets/kf.png", start_mode: "keyframe", end: null, end_mode: "own", end_state: "", next: "S01-05", prev: "S01-03", next_has_start: false } };
-        if (a.action === "options") return { "S01-04": { chosen: null, options: [], active: 0 } };
-        if (a.action === "support") return { title: "Seedance 2 Reference to Video", shots: { "S01-04": { model: "bytedance/seedance-2.0/image-to-video", swapped: true, supports_end: true, proven: false, end: null } } };
+      case "frames": {
+        const asked = ((a.data ?? {}) as { shots?: string[] }).shots ?? ["S01-04"];
+        const each = <T,>(v: T) => Object.fromEntries(asked.map((id) => [id, v]));
+        if (a.action === "get") return each({ start: "assets/kf.png", start_mode: "keyframe", end: null, end_mode: "own", end_state: "", next: "S01-05", prev: "S01-03", next_has_start: false });
+        if (a.action === "options") return each({ chosen: null, options: [], active: 0 });
+        if (a.action === "support") return { title: "Seedance 2 Reference to Video", shots: each({ model: "bytedance/seedance-2.0/image-to-video", swapped: true, supports_end: true, proven: false, end: null }) };
         if (a.action === "extend_info") return { shot: "S01-04", can_extend: true, advice: ["This shot changes who or what is on screen. Set an end frame (Frames, “where it lands”) with the changed look: a model that is shown where the shot must end completes the change, which extending alone will not."],
           shot_seconds: 12, take_seconds: 8, short_seconds: 4, model_longest: 8, take: "j4", source_take: "j4", provider: "fal", model: "bytedance/seedance-2.0/reference-to-video", suggest_seconds: 4, will_cover: 12, estimate_usd: 0.9, lip_synced: false }; return null;
+      }
       case "supervisor": case "media": return a.action === "list" ? [] : null;
       case "shot_sound": return soundCall(a);
       case "routing": if (a.action === "pick") return { provider: "fal", model: "bytedance/seedance-2.0/reference-to-video", label: "Seedance 2 Reference to Video" };

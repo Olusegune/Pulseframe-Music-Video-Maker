@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type KeyStatus, type RefGenStatus, type RefItem } from "./api";
+import { api, AUTO_IMAGE_MODEL, AUTO_SHEET_MODEL, errorText, type CatalogItem, type KeyStatus, type RefGenStatus, type RefItem } from "./api";
 import { ModelPicker } from "./ModelPicker";
 import { ask } from "./ask";
 import { MAX_REFS, PromptHelp, RefPictures, sentNotes, ShapeSelect, type Sent } from "./AssetMake";
@@ -31,7 +31,7 @@ export function AssetPrompt({ dir, item, initial, hasPicture, extensions, onSave
   const [layout, setLayout] = useState(item.kind === "character" ? "sheet" : "picture");
   const box = useRef<HTMLTextAreaElement>(null);
   const [provider, setProvider] = useState<string>("kie");
-  const [model, setModel] = useState(AUTO_IMAGE_MODEL.kie);
+  const [model, setModel] = useState((item.kind === "character" ? AUTO_SHEET_MODEL : AUTO_IMAGE_MODEL).kie);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [keys, setKeys] = useState<KeyStatus | null>(null);
   const [jobs, setJobs] = useState<RefGenStatus["jobs"]>([]);
@@ -92,11 +92,11 @@ export function AssetPrompt({ dir, item, initial, hasPicture, extensions, onSave
         placeholder="What it looks like: materials, colours, age, mood, art style…" />
       <PromptHelp dir={dir} kind={item.kind} name={item.name} text={text} onUse={(t) => { setText(t); onSave(t); }} onError={setErr} />
       <RefPictures dir={dir} refs={refs} extensions={extensions} onChange={setRefs} onError={setErr} />
-      {item.kind === "character" && <label className="field"><span>Output layout</span><select className="text-input" aria-label="Output layout" value={layout} onChange={(e) => setLayout(e.target.value)}>
+      {item.kind === "character" && <label className="field"><span>Output layout</span><select className="text-input" aria-label="Output layout" value={layout} onChange={(e) => { setLayout(e.target.value); setModel((e.target.value === "sheet" ? AUTO_SHEET_MODEL : AUTO_IMAGE_MODEL)[provider]); }}>
         <option value="sheet">Character sheet — front, side, back &amp; face</option><option value="picture">Single picture — follow my description</option></select></label>}
       <ShapeSelect value={shape} onChange={setShape} />
       <div className="as-prompt-row">
-        <select className="text-input" aria-label="Image service" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AUTO_IMAGE_MODEL[e.target.value]); }}>
+        <select className="text-input" aria-label="Image service" value={provider} onChange={(e) => { setProvider(e.target.value); setModel((layout === "sheet" ? AUTO_SHEET_MODEL : AUTO_IMAGE_MODEL)[e.target.value]); }}>
           {PROVIDERS.map(([p, label]) => <option key={p} value={p}>{label}{keys && !keys[p as keyof KeyStatus] ? " (no key)" : ""}</option>)}</select>
         <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
       </div>

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.91.1 (2026-12-07)
+
+- Character sheets now start on Nano Banana Pro and are asked for at 2K (it costs more per picture; the price is shown first and the model can be changed).
+- Saved proportions lead the request, and "match the character sheet" sentences in the look notes are left out while they apply.
+- Results in the Asset studio are shown larger.
+
+## 1.91.0 (2026-12-07)
+
+- Includes the two sections below (recovery and draft safety; asset stylization and candidate review).
+- Layer export reads its filter graph with `-/filter_complex`, so it also works with FFmpeg 8 and newer.
+- A frames answer without the shot now shows a message instead of failing; late answers for another shot are dropped.
+- Dependencies: serde_json 1.0.157, filelock 4.3.0, av 18.1.1 and five other Rust packages that were flagged or withdrawn.
+- The engine tests are offline: outside connections are refused and saved keys cannot be read.
+
 ## Unreleased — asset stylization and candidate review
 
 - Asset generation now carries the project's art style and the character's saved body/face proportions into requests made from descriptions, imported specs, restyles and reference views. The description form has explicit opt-outs and a character-sheet/single-picture layout choice.
