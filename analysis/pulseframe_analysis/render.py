@@ -606,14 +606,20 @@ def _catalog(provider: str, kind: str = "video") -> list[dict]:
         ids = list(dict.fromkeys([m for m, k in GOOGLE_MODELS if k == kind] + _direct_ids(provider, kind)))
         return [{"provider": "google", "model": m, "category": kind, "title": google_manifest(m)["title"]} for m in ids]
     if provider == "fal":
-        out, seen = [], set()
+        out, seen, headers = [], set(), _fal_headers()
         for cat in FAL_CATEGORIES.get(kind, FAL_CATEGORIES["video"]):
             cursor = None
             for _ in range(10):
                 params = {"category": cat, "limit": 100, "status": "active"}
                 if cursor:
                     params["cursor"] = cursor
-                r = http_get("https://api.fal.ai/v1/models", params=params, headers=_fal_headers()).json()
+                reply = http_get("https://api.fal.ai/v1/models", params=params, headers=headers)
+                if getattr(reply, "status_code", 200) in (401, 403) and "Authorization" in headers:
+                    headers = dict(UA)   # the list is public: a key fal will not take must not empty it
+                    reply = http_get("https://api.fal.ai/v1/models", params=params, headers=headers)
+                if getattr(reply, "status_code", 200) != 200:
+                    raise SystemExit(f"fal.ai did not send its model list (HTTP {reply.status_code}). Try Refresh list in a minute.")
+                r = reply.json()
                 for m in r.get("models", []):
                     if m["endpoint_id"] not in seen:
                         seen.add(m["endpoint_id"])

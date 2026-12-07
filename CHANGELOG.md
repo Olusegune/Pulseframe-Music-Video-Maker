@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.95.1 (2026-12-07)
+
+- The fal.ai model list no longer comes up empty when fal refuses the saved key for listing, and a list that cannot be loaded says why instead of staying on Loading models.
+- The two Happy Wan models on fal.ai are named apart (image to video, reference to video).
+
 ## 1.95.0 (2026-12-07)
 
 - **Happy Wan** (and Happy Wan Prime) on Kie.ai and fal.ai: listed and recommended. No real render with it has been made yet.

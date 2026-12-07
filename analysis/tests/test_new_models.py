@@ -72,3 +72,19 @@ def test_a_new_elevenlabs_voice_model_is_offered(cache, monkeypatch):
     monkeypatch.setattr(requests, "get", lambda *a, **k: Reply([{"model_id": "eleven_v4", "name": "v4", "can_do_text_to_speech": True}, {"model_id": "scribe", "can_do_text_to_speech": False}]))
     V.refresh_eleven_models()
     assert ("eleven_v4", "v4") in V.eleven_models() and len(V.eleven_models()) == len(V.ELEVEN_MODELS) + 1
+
+
+def test_a_key_fal_refuses_does_not_empty_the_public_list(cache, monkeypatch):
+    class Http(Reply):
+        def __init__(self, code, data):
+            super().__init__(data)
+            self.status_code = code
+
+    monkeypatch.setenv("FAL_KEY", "refused")
+    monkeypatch.setattr(R, "http_get", lambda url, headers=None, **k: Http(401, {}) if "Authorization" in headers
+                        else Http(200, {"models": [{"endpoint_id": f"alibaba/happy-wan/{n}-to-video", "metadata": {"display_name": "Happy Wan"}} for n in ("image", "reference")]}))
+    rows = R.catalog("fal", "video", refresh=True)
+    assert sorted(m["title"] for m in rows) == ["Happy Wan (image to video)", "Happy Wan (reference to video)"]
+    monkeypatch.setattr(R, "http_get", lambda url, **k: Http(500, {}))
+    with pytest.raises(SystemExit, match="HTTP 500"):
+        R.catalog("fal", "video", refresh=True)

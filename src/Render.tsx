@@ -90,6 +90,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const [nudge, setNudge] = useState(0);        // lip-sync: seconds the mouth is moved against the song when the film is exported
   useEffect(() => { let live = true; api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id }).then((r) => { if (live) setNudge(r.seconds); }).catch(() => {}); return () => { live = false; }; }, [dir, shot.id]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [catalogError, setCatalogError] = useState("");
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [auto, setAuto] = useState<Record<string, unknown>>({});
   const [pins, setPins] = useState<Record<string, unknown>>({});
@@ -142,7 +143,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   // Settle edits before asking the engine for a fresh preview.
   const [settled, setSettled] = useState(effPins);
   useEffect(() => { const t = setTimeout(() => setSettled(effPins), 500); return () => clearTimeout(t); }, [effPins]);
-  useEffect(() => { if (director) api.renderCatalog(provider).then(setCatalog).catch(() => setCatalog([])); }, [director, provider]);
+  useEffect(() => { setCatalogError(""); if (director) api.renderCatalog(provider).then(setCatalog).catch((e) => { setCatalog([]); setCatalogError(errorText(e)); }); }, [director, provider]);
 
   // What PULSEFRAME would send (Auto values) — free, uploads nothing.
   useEffect(() => {
@@ -227,9 +228,9 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
             </div>
             <label className="mini-label" htmlFor="model">Model</label>
             <ModelPicker id="model" catalog={catalog} value={chosen} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
-                         onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }}  onRefresh={async () => setCatalog(await api.renderCatalog(provider, "video", true))} />
+                         onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }}  onRefresh={async () => { setCatalog(await api.renderCatalog(provider, "video", true)); setCatalogError(""); }} />
             <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
-              : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
+              : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : catalogError || "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
           </>
         )}
         <ModelAdvice dir={dir} shot={shot.id} keys={keys} provider={provider} model={chosen}

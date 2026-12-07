@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { CatalogItem } from "./api";
+import { errorText, type CatalogItem } from "./api";
 
 /** Kie lists models as "Family · Title" (for example "GPT Image · GPT Image 2.5 Flare - Image To Image"); other providers give a plain title. */
 const split = (c: CatalogItem): [string, string] => {
@@ -28,6 +28,7 @@ export function ModelPicker({ catalog, value, onChange, onBlur, label, id, onRef
   const listId = useId();
   const [textOnly, setTextOnly] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
   const shown = textOnly ? catalog.filter((c) => c.text) : catalog;
   const groups = new Map<string, CatalogItem[]>();
   for (const c of shown) {
@@ -64,9 +65,10 @@ export function ModelPicker({ catalog, value, onChange, onBlur, label, id, onRef
             ))}
           </select>
         )}
-        {onRefresh && <button type="button" className="btn sm ghost" disabled={busy} onClick={async () => { setBusy(true); try { await onRefresh(); } finally { setBusy(false); } }}
+        {onRefresh && <button type="button" className="btn sm ghost" disabled={busy} onClick={async () => { setBusy(true); setFailed(""); try { await onRefresh(); } catch (e) { setFailed(errorText(e)); } finally { setBusy(false); } }}
                               title="Ask the service for its current list: shows models added today">{busy ? "Refreshing…" : "Refresh list"}</button>}
       </div>
+      {failed && <p className="error-text" role="alert">{failed}</p>}
       {picked && picked.sees === false && (
         <p className="mp-warn" role="note">This model only reads words: it cannot see your character sheets or style pictures, so faces and the look can drift. For keyframes, pick an edit or image-to-image model (marked above).</p>
       )}

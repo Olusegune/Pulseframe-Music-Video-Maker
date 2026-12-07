@@ -106,4 +106,8 @@ def decorate(items: list[dict], provider: str, kind: str, cache_dir: str) -> lis
         it["text"] = good_at_text(slug) if provider == "kie" else False
         it["rec"] = rank(slug, kind) if provider == "kie" else RECOMMENDED_FAL_VIDEO.index(slug) if (provider, kind) == ("fal", "video") and slug in RECOMMENDED_FAL_VIDEO else None
     mark_fresh(items, provider, kind, cache_dir)
+    titles = [it.get("title") for it in items if it["rec"] is not None]
+    for it in items:   # two recommended models of one name (fal's two Happy Wan) say which is which
+        if it["rec"] is not None and titles.count(it.get("title")) > 1:
+            it["title"] = f"{it['title']} ({it['model'].rsplit('/', 1)[-1].replace('-', ' ')})"
     return sorted(items, key=lambda it: (it["rec"] is None, it["rec"] if it["rec"] is not None else 0, not it["sees"], it.get("title", "")))
