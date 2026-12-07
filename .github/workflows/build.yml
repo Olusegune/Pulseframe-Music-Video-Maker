@@ -131,9 +131,11 @@ jobs:
           fail=0
           for kind in unit regression security acceptance integration e2e; do
             echo "::group::$kind"
-            python -m pytest -q -m "$kind" -p no:cacheprovider || fail=1
+            python -m pytest -q -m "$kind" -p no:cacheprovider | tee "run-$kind.log" || fail=1
             echo "::endgroup::"
           done
+          # the names of failing tests as annotations, readable on the run page without opening the log
+          cat run-*.log | grep -E '^(FAILED|ERROR) ' | head -30 | sed 's/%/%25/g' | while IFS= read -r l; do echo "::error::$l"; done || true
           exit $fail
       - name: "Export validator regression (real ffmpeg: a take longer than its shot must not lose its ending unseen)"
         working-directory: analysis
