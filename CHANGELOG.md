@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.99.0 (2026-12-07)
+
+- **One-row model picker**: the chosen model on one line; click for a search box, recommended models first, and a **takes video** mark with a filter.
+- **Ask the director starts folded.** Open it from the tab at the right edge; the app remembers if you leave it open.
+
 ## 1.98.1 (2026-12-07)
 
 - The reference pictures in the Project panel can be folded away; the app remembers it.

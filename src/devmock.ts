@@ -265,7 +265,10 @@ const mockShotLooks: Record<string, string> = {};
         { role: "reference", label: "reference for Sege", path: "assets/refs/character_sege.png", sent: false },
         { role: "reference", label: "reference for Amara", path: "assets/refs/character_amara.png", sent: false },
         { role: "audio", label: "The song's vocal under this shot, for Sege to follow", path: null, sent: true }] };
-      case "render_catalog": return [{ provider: "fal", model: preview.manifest.model, title: preview.manifest.title, category: "image-to-video" }];
+      case "render_catalog": return [{ provider: "fal", model: preview.manifest.model, title: preview.manifest.title, category: "image-to-video" },
+        { provider: "fal", model: "bytedance/seedance-2.0/reference-to-video", title: "Seedance 2.0 Reference To Video", category: "image-to-video", rec: 1, video: true },
+        { provider: "fal", model: "kling/v4/reference-to-video", title: "Kling 4 Reference To Video", category: "image-to-video", rec: 2, video: true, fresh: true },
+        { provider: "fal", model: "fal-ai/kling-video/v3/turbo/pro/image-to-video", title: "Kling 3.0 Turbo Pro", category: "image-to-video", rec: 3 }];
       case "queue_render": return [];
       case "confirm_spend": return "devmock-token";
       case "spend_plan": return { provider: "fal", kind: "video", shots: [], free: false };

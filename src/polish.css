@@ -571,6 +571,17 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 
 /* Model picker: recommended models in a tidy row of equal buttons, the list and its refresh on one line, the typed id out of the way until wanted */
 .model-picker { gap: var(--sp-3); }
+.mp-current, .mp-option { display: flex; align-items: center; gap: var(--sp-2); width: 100%; text-align: left; background: rgba(244, 247, 250, 0.04); color: inherit; font: inherit; cursor: pointer; border-radius: 8px; }
+.mp-current { padding: var(--sp-2) var(--sp-3); border: 1px solid rgba(244, 247, 250, 0.16); }
+.mp-current:hover, .mp-option:hover { background: rgba(244, 247, 250, 0.09); }
+.mp-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-panel { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid rgba(244, 247, 250, 0.16); border-radius: 8px; }
+.mp-filters { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; font-size: 12px; }
+.mp-options { max-height: 280px; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-2); }
+.mp-option { padding: 5px var(--sp-2); border: 1px solid transparent; flex: 0 0 auto; }
+.mp-option.on { border-color: var(--signal); background: rgba(100, 183, 255, 0.1); }
+.mp-typed { display: flex; gap: var(--sp-2); }
+.mp-typed input { flex: 1 1 auto; min-width: 0; }
 .model-rec { display: flex; flex-direction: column; gap: var(--sp-1); }
 .mp-label { font-size: 12px; color: var(--text-quiet); }
 .model-picker .model-chips { gap: var(--sp-2); }

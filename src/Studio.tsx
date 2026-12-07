@@ -224,7 +224,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [motionOpen, setMotionOpen] = useState(false);
   const [dstyleOpen, setDstyleOpen] = useState(false);
   const assistOver = useNarrow(1849);            // too narrow for a column of its own: it starts folded and slides over the studio
-  const [assistWide, setAssistWide] = useState(() => { try { return localStorage.getItem("pf-assist") !== "closed"; } catch { return true; } });
+  const [assistWide, setAssistWide] = useState(() => { try { return localStorage.getItem("pf-assist") === "open"; } catch { return false; } });
   const [assistPop, setAssistPop] = useState(false);
   const [askNow, setAskNow] = useState(0);
   const assistOpen = assistOver ? assistPop : assistWide;

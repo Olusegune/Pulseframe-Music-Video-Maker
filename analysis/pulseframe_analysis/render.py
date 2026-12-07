@@ -564,7 +564,27 @@ def _direct_ids(provider: str, kind: str) -> list[str]:
         return []
 
 
+def _mark_video(models: list[dict], provider: str) -> list[dict]:
+    """Say which video models can be sent a video, from the schemas already on this computer. A model whose schema has not been read yet is left unmarked."""
+    from . import previs
+    known = set(previs.VIDEO_SIBLINGS.get(provider, {}).values())
+    for m in models:
+        saved = _read(os.path.join(CACHE_DIR, f"{provider}__{re.sub(r'[^A-Za-z0-9._-]+', '_', m['model'])}.json"), None)
+        try:
+            takes = m["model"] in known or bool(saved) and "ref_videos" in _finish(provider, m["model"], "", "", saved["inputs"])["roles"]
+        except (KeyError, TypeError, ValueError, AttributeError):
+            takes = False
+        if takes:
+            m["video"] = True
+    return models
+
+
 def catalog(provider: str, kind: str = "video", refresh: bool = False) -> list[dict]:
+    out = _listed(provider, kind, refresh)
+    return _mark_video(out, provider) if kind == "video" else out
+
+
+def _listed(provider: str, kind: str, refresh: bool) -> list[dict]:
     if kind == "motion":
         return motion_catalog(provider, refresh)
     """Models a user can pick in Director Mode (kind: video | image | lipsync | upscale). Saved for six hours, then asked for again (`refresh` asks now). When the provider cannot be reached, the saved list is used.

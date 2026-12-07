@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import * as I from "./icons";
 import { errorText, type CatalogItem } from "./api";
 
 /** Kie lists models as "Family · Title" (for example "GPT Image · GPT Image 2.5 Flare - Image To Image"); other providers give a plain title. */
@@ -14,71 +15,73 @@ export const shortName = (c: CatalogItem): string => {
   return t || c.title;
 };
 
-/** What the list says after a model's name: new, cannot see your pictures, good at text. */
-export const marks = (c: CatalogItem): string => [c.fresh ? "NEW" : "", c.sees === false ? "text only" : "", c.text ? "clean text" : ""].filter(Boolean).join(" · ");
+/** What the list says after a model's name: new, takes a video, cannot see your pictures, good at text. */
+export const marks = (c: CatalogItem): string => [c.fresh ? "NEW" : "", c.video ? "takes video" : "", c.sees === false ? "text only" : "", c.text ? "clean text" : ""].filter(Boolean).join(" · ");
 
 /**
- * Choose a model. Recommended models come first as buttons; the list below is grouped by family, with each model marked NEW, "text only" (it cannot see your character sheets, so faces and
- * the look can drift: pick an edit / image-to-image model for keyframes) or "clean text" (good at drawing words). A box takes any model id, and "Refresh" asks the provider again
- * for models added today.
+ * Choose a model. One row says which is chosen; opening it gives a search box, the recommended models first and the rest grouped by family, each marked NEW, "takes video" (it can be sent
+ * a rough animation), "text only" (it cannot see your character sheets, so faces and the look can drift) or "clean text". Any model id can be typed, and "Refresh list" asks the provider again.
  */
 export function ModelPicker({ catalog, value, onChange, onBlur, label, id, onRefresh }: {
   catalog: CatalogItem[]; value: string; onChange: (model: string) => void; onBlur?: (value: string) => void; label: string; id?: string; onRefresh?: () => Promise<void> | void;
 }) {
-  const listId = useId();
-  const [textOnly, setTextOnly] = useState(false);
+  const panelId = useId();
+  const row = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [find, setFind] = useState("");
+  const [only, setOnly] = useState<"" | "video" | "text">("");
+  const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
-  const shown = textOnly ? catalog.filter((c) => c.text) : catalog;
-  const groups = new Map<string, CatalogItem[]>();
-  for (const c of shown) {
-    const [family] = split(c);
-    groups.set(family, [...(groups.get(family) ?? []), c]);
-  }
-  const ordered = Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
-  const known = catalog.some((c) => c.model === value);
-  const rec = catalog.filter((c) => c.rec != null).sort((a, b) => (a.rec ?? 0) - (b.rec ?? 0));
   const picked = catalog.find((c) => c.model === value);
-  const anyText = catalog.some((c) => c.text);
+
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = catalog.filter((c) => (!only || c[only]) && words.every((w) => `${c.title} ${c.model}`.toLowerCase().includes(w)));
+  const rec = shown.filter((c) => c.rec != null).sort((a, b) => (a.rec ?? 0) - (b.rec ?? 0));
+  const groups = new Map<string, CatalogItem[]>();
+  for (const c of shown.filter((c) => c.rec == null)) groups.set(split(c)[0], [...(groups.get(split(c)[0]) ?? []), c]);
+  const sections: [string, CatalogItem[]][] = [...(rec.length ? [["Recommended", rec] as [string, CatalogItem[]]] : []), ...Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b))];
+
+  const close = () => { setOpen(false); setFind(""); row.current?.focus(); };
+  const choose = (model: string) => { onChange(model); close(); };
+  const useTyped = () => { const m = typed.trim(); if (!m) return; onChange(m); onBlur?.(m); setTyped(""); close(); };
+  const tags = (c: CatalogItem) => <>{c.fresh && <span className="mp-new">NEW</span>}{c.video && <span className="mp-tag ok">takes video</span>}{c.sees === false && <span className="mp-tag">text only</span>}{c.text && <span className="mp-tag">clean text</span>}</>;
+
   return (
-    <div className="model-picker">
-      {rec.length > 0 && (
-        <div className="model-rec">
-          <span className="mp-label">Recommended</span>
-          <div className="model-chips" role="group" aria-label="Recommended models">
-            {rec.map((c) => (
-              <button key={c.model} type="button" className={`btn sm ${c.model === value ? "primary" : "ghost"}`} aria-pressed={c.model === value}
-                      title={`${c.title} (${c.model})${marks(c) ? " · " + marks(c) : ""}`} onClick={() => onChange(c.model)}>
-                {shortName(c)}{c.fresh && <span className="mp-new" aria-label="new"> NEW</span>}</button>
+    <div className="model-picker" onKeyDown={(e) => { if (open && e.key === "Escape") { e.stopPropagation(); close(); } }}>
+      <button ref={row} id={id} type="button" className="mp-current" aria-expanded={open} aria-controls={panelId} aria-label={`${label}: ${picked ? split(picked)[1] : value || "none chosen"}`}
+              title={value} onClick={() => (open ? close() : setOpen(true))}>
+        <span className="mp-name">{picked ? shortName(picked) : value || "Choose a model…"}</span>{picked && tags(picked)}<I.Chevron size={14} />
+      </button>
+      {picked && picked.sees === false && (
+        <p className="mp-warn" role="note">This model only reads words: it cannot see your character sheets or style pictures, so faces and the look can drift. For keyframes, pick an edit or image-to-image model.</p>
+      )}
+      {open && (
+        <div className="mp-panel" id={panelId}>
+          <input type="search" className="text-input" aria-label={`Find a model (${label})`} placeholder="Search models" value={find} onChange={(e) => setFind(e.target.value)} autoFocus />
+          <div className="mp-filters">
+            {catalog.some((c) => c.video) && <label className="mp-check"><input type="checkbox" checked={only === "video"} onChange={(e) => setOnly(e.target.checked ? "video" : "")} /> Takes video</label>}
+            {catalog.some((c) => c.text) && <label className="mp-check"><input type="checkbox" checked={only === "text"} onChange={(e) => setOnly(e.target.checked ? "text" : "")} /> Good at clean text</label>}
+            {onRefresh && <button type="button" className="btn sm ghost" disabled={busy} onClick={async () => { setBusy(true); setFailed(""); try { await onRefresh(); } catch (e) { setFailed(errorText(e)); } finally { setBusy(false); } }}
+                                  title="Ask the service for its current list: shows models added today">{busy ? "Refreshing…" : "Refresh list"}</button>}
+          </div>
+          {failed && <p className="error-text" role="alert">{failed}</p>}
+          <div className="mp-options" role="group" aria-label={`${label} choices`}>
+            {sections.map(([family, items]) => (
+              <div key={family} role="group" aria-label={family}>
+                <div className="mp-label">{family}</div>
+                {items.map((c) => <button key={c.model} type="button" className={`mp-option ${c.model === value ? "on" : ""}`} aria-pressed={c.model === value} title={c.model} onClick={() => choose(c.model)}>
+                  <span className="mp-name">{split(c)[1]}</span>{tags(c)}</button>)}
+              </div>
             ))}
+            {!shown.length && <p className="dim">No model matches.</p>}
+          </div>
+          <div className="mp-typed">
+            <input className="text-input" aria-label={`Model id (${label})`} placeholder="or type a model id" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); useTyped(); } }} />
+            <button type="button" className="btn sm" disabled={!typed.trim()} onClick={useTyped}>Use</button>
           </div>
         </div>
       )}
-      <div className="mp-row">
-        {catalog.length > 0 && (
-          <select aria-label={`${label} (list)`} value={known ? value : ""} onChange={(e) => e.target.value && onChange(e.target.value)}>
-            {!known && <option value="">{value ? `Custom: ${value}` : "Choose a model…"}</option>}
-            {ordered.map(([family, items]) => (
-              <optgroup key={family} label={`${family} (${items.length})`}>
-                {items.map((c) => <option key={c.model} value={c.model}>{split(c)[1]}{marks(c) ? `  ·  ${marks(c)}` : ""}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        )}
-        {onRefresh && <button type="button" className="btn sm ghost" disabled={busy} onClick={async () => { setBusy(true); setFailed(""); try { await onRefresh(); } catch (e) { setFailed(errorText(e)); } finally { setBusy(false); } }}
-                              title="Ask the service for its current list: shows models added today">{busy ? "Refreshing…" : "Refresh list"}</button>}
-      </div>
-      {failed && <p className="error-text" role="alert">{failed}</p>}
-      {picked && picked.sees === false && (
-        <p className="mp-warn" role="note">This model only reads words: it cannot see your character sheets or style pictures, so faces and the look can drift. For keyframes, pick an edit or image-to-image model (marked above).</p>
-      )}
-      <details className="mp-more">
-        <summary>{known || !value ? "Type a model id" : `Custom model id: ${value}`}</summary>
-        {anyText && <label className="mp-check"><input type="checkbox" checked={textOnly} onChange={(e) => setTextOnly(e.target.checked)} /> Only models good at clean text</label>}
-        <input id={id} className="text-input" list={listId} value={value} onChange={(e) => onChange(e.target.value)} onBlur={(e) => onBlur?.(e.target.value)}
-               aria-label={label} placeholder="or type a model id" />
-        <datalist id={listId}>{catalog.map((c) => <option key={c.model} value={c.model}>{c.title}</option>)}</datalist>
-      </details>
     </div>
   );
 }

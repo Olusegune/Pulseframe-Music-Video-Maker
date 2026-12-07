@@ -79,7 +79,7 @@ export type Manifest = {
   provider: string; model: string; title: string; category: string; inputs: ManifestInput[];
   roles: Record<string, string>; ref_syntax: string | null;
 };
-export type CatalogItem = { provider: string; model: string; title: string; category: string; sees?: boolean; text?: boolean; rec?: number | null; fresh?: boolean };
+export type CatalogItem = { provider: string; model: string; title: string; category: string; sees?: boolean; text?: boolean; rec?: number | null; fresh?: boolean; video?: boolean };
 /** What Simple Mode renders with unless the person asks for more: Kling, close to Seedance 2 at about a third of the price per shot. */
 export const AUTO_MODEL: Record<string, string> = {
   fal: "fal-ai/kling-video/v3/turbo/pro/image-to-video",

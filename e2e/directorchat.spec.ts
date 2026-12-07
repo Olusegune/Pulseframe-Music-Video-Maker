@@ -34,10 +34,13 @@ test.describe("Ask the director, docked", () => {
     await expect(panel.getByRole("log", { name: "Conversation" })).toContainText("Every shot has a keyframe");
   });
 
-  test("on a wide window it is open from the start, and the tool list still reaches it", async ({ page }) => {
+  test("on a wide window it starts folded, opens beside the studio, and the tool list still reaches it", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 950 });
     await openStudio(page);
-    const box = page.getByRole("complementary", { name: "Assistant" }).getByRole("textbox", { name: "Your message" });
+    const panel = page.getByRole("complementary", { name: "Assistant" });
+    const box = panel.getByRole("textbox", { name: "Your message" });
+    await expect(box).toHaveCount(0);
+    await panel.getByRole("button", { name: /Ask the director/ }).click();
     await expect(box).toBeVisible();
     expect(await page.locator(".topbar").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);      // the top bar still fits beside it
     await page.getByRole("button", { name: "Fold the assistant away" }).click();
