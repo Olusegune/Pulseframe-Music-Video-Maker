@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — asset stylization and candidate review
+
+- Asset generation now carries the project's art style and the character's saved body/face proportions into requests made from descriptions, imported specs, restyles and reference views. The description form has explicit opt-outs and a character-sheet/single-picture layout choice.
+- Reference guidance reaches the image model's prompt, with target style/proportions taking precedence over the old sheet's rendering/anatomy. Missing references and models that cannot accept them are refused rather than silently generating without identity input.
+- Proportions offers Save & generate a candidate, leading to the priced generation form without buying anything. Saving alone still redraws nothing.
+- Generated results open the original file in a full-size viewer with pixel dimensions, fit/actual-pixel modes and keyboard dismissal. Redraw/view results and Use all are limited to the selected assets; model-estimate failures show a useful reason.
+
 ## Unreleased — recovery and draft-safety audit fixes
 
 - Backup restore validates and stages the snapshot, removes later root state files (so an old production plan does not leave a newer directed plan active), and rolls back if replacement fails. Media stays untouched and the pre-restore backup remains available.

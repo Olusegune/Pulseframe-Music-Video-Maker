@@ -203,3 +203,49 @@ describe("merging a duplicate asset", () => {
     expect(screen.queryByRole("tab", { name: "Proportions" })).toBeNull();
   });
 });
+
+it("saves new proportions before opening generation, then sends both design switches", async () => {
+  let current: unknown = lib;
+  fake.on("library", (a) => {
+    if (a?.action === "set_proportions") {
+      const data = a.data as { profile: unknown; words: string };
+      current = { ...lib, items: lib.items.map((i) => i.id === "c1" ? { ...i, proportions: { profile: data.profile, words: data.words } } : i) };
+    }
+    return a?.action === "storyboard" ? { shots: [] } : a?.action === "thumbs" ? {} : current;
+  });
+  fake.on("refgen", (a) => a?.action === "estimate" ? { usd: 0.05, basis: "", title: "Test model" } : { candidates: [], jobs: [] });
+  fake.on("key_status", () => ({ kie: true }));
+  fake.on("render_catalog", () => []);
+  vi.mocked(ask).mockResolvedValue(true);
+  studio();
+  await userEvent.click(await screen.findByRole("tab", { name: "Proportions" }));
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Starting point" }), "elongated");
+  await userEvent.click(screen.getByRole("button", { name: "Save & generate a candidate…" }));
+  await screen.findByRole("checkbox", { name: "Apply saved body & face proportions" });
+  expect(calls("set_proportions")).toHaveLength(1);
+  expect(fake.called("refgen").filter((c) => c.args?.action === "queue")).toHaveLength(0);
+  const go = screen.getByRole("button", { name: "Generate…" });
+  await waitFor(() => expect(go).toBeEnabled());
+  await userEvent.click(go);
+  await waitFor(() => expect(fake.called("refgen").find((c) => c.args?.action === "queue")?.args?.data).toMatchObject({ confirmed: true, prompts: { c1: { use_style: true, use_proportions: true, use_picture: true } } }));
+});
+
+it("inspects the original result in a separate viewer without approving it", async () => {
+  fake.on("refgen", () => ({ candidates: [], jobs: [{ id: "j1", asset_id: "c1", state: "ready", output: "generations/full.png" }] }));
+  studio();
+  await userEvent.click(await screen.findByRole("button", { name: "Inspect Result for Ada at full size" }));
+  const viewer = screen.getByRole("dialog", { name: "Inspect Result for Ada" });
+  expect(within(viewer).getByRole("img", { name: "Full-size Result for Ada" })).toHaveAttribute("src", expect.stringContaining("generations/full.png"));
+  await userEvent.click(within(viewer).getByRole("button", { name: "Actual pixels" }));
+  expect(within(viewer).getByRole("button", { name: "Fit picture" })).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(within(viewer).getByRole("button", { name: "Back to results" }));
+  expect(screen.queryByRole("dialog", { name: "Inspect Result for Ada" })).toBeNull();
+  expect(fake.called("refgen").filter((c) => ["use", "queue"].includes(String(c.args?.action)))).toHaveLength(0);
+});
+
+it("shows an incompatible-model estimate error instead of waiting forever", async () => {
+  fake.on("refgen", (a) => { if (a?.action === "estimate") throw new Error("Choose an image-editing model"); return { candidates: [], jobs: [] }; });
+  studio();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Choose an image-editing model");
+  expect(screen.getByRole("button", { name: "Generate…" })).toBeDisabled();
+});

@@ -10,7 +10,7 @@ import { artFor, artUrl, type ArtFocus } from "./proportions/art";
 import { RECIPE_ART, sculptUrl } from "./proportions/sculptArt";
 
 /** A character's target shape. The words below the diagram are exactly what pictures and shots of them are asked for. Saving is free and changes no picture already made. */
-export function ProportionsTab({ item, onSave, registerLeaveGuard }: { item: RefItem; onSave: (profile: P.ProportionProfile | null, words: string) => Promise<boolean>; registerLeaveGuard?: (guard: (() => Promise<boolean>) | null) => void }) {
+export function ProportionsTab({ item, onSave, registerLeaveGuard, onGenerate }: { item: RefItem; onSave: (profile: P.ProportionProfile | null, words: string) => Promise<boolean>; registerLeaveGuard?: (guard: (() => Promise<boolean>) | null) => void; onGenerate?: () => void }) {
   const saved = item.proportions;
   const [p, setP] = useState(() => P.readProfile(saved?.profile, item.id));
   const [dirty, setDirty] = useState(false);
@@ -27,13 +27,15 @@ export function ProportionsTab({ item, onSave, registerLeaveGuard }: { item: Ref
   const toggleType = (r: S.Recipe) => change(typeOn(r) ? r.traits.reduce((acc, [id]) => S.removeTrait(acc, id), p) : S.applyRecipe(p, r.id));          // a draft until Save: taking it off again puts the traits back as they were
   const drawing = P.schematic(p);
   const save = async (profile: P.ProportionProfile | null, description: string) => {
-    if (savingNow.current) return;
+    if (savingNow.current) return false;
     savingNow.current = true; setSaving(true);
     try {
       if (await onSave(profile, description)) {
         if (profile === null) setP(P.createProfile(item.id));
         setDirty(false);
+        return true;
       }
+      return false;
     } finally { savingNow.current = false; setSaving(false); }
   };
   return <fieldset className="shp" disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
@@ -78,7 +80,10 @@ export function ProportionsTab({ item, onSave, registerLeaveGuard }: { item: Ref
     <div className="as-actions">
       {saved && <button className="btn ghost" onClick={() => save(null, "")}>Remove proportions</button>}
       <button className="btn primary" disabled={!dirty || saving} onClick={() => save(p, words)}>{saving ? "Saving…" : "Save proportions"}</button>
+      {onGenerate && <button className="btn" disabled={saving} onClick={async () => { if (!dirty || await save(p, words)) onGenerate(); }}>
+        {dirty ? "Save & generate a candidate…" : "Generate with these proportions…"}</button>}
     </div>
     {saved && !dirty && <p className="dim" role="status">Saved. Pictures and takes already made stay as they are.</p>}
+    {onGenerate && <p className="dim">Saving sets the target; it does not redraw your sheet. Generate a candidate next, confirm its price, then inspect and choose the result.</p>}
   </fieldset>;
 }

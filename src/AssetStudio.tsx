@@ -258,7 +258,8 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
             </div>}
 
             {tab === "Proportions" && shaped && <div role="tabpanel" aria-label="Proportions" className="as-card">
-              <ProportionsTab key={it.id} item={it} registerLeaveGuard={registerShapeGuard} onSave={(profile, words) => call("set_proportions", { id: it.id, profile, words })} /></div>}
+              <ProportionsTab key={it.id} item={it} registerLeaveGuard={registerShapeGuard} onSave={(profile, words) => call("set_proportions", { id: it.id, profile, words })}
+                onGenerate={() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }} /></div>}
 
             {tab === "Versions" && <div role="tabpanel" aria-label="Versions" className="as-card">
               {history.length ? versions(history) : <p className="dim">No versions yet.</p>}</div>}

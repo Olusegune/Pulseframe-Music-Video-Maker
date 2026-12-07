@@ -131,6 +131,7 @@ mockIPC((cmd, a) => {
   const x = (a ?? {}) as { action?: string; data?: Record<string, unknown> };
   const seen = ((window as unknown as { __ipc?: Record<string, number> }).__ipc ??= {});      // how often each engine call was made, for the loop check (scripts/check-no-loop.mjs)
   seen[cmd] = (seen[cmd] ?? 0) + 1;
+  if (scene === "asset-generation" && cmd === "render_catalog") return [{ provider: "kie", model: "google/nano-banana-edit", title: "Example image editor", category: "image-to-image", sees: true, rec: 1 }];
   switch (cmd) {
     case "render_preview": {   // a NEW object every time, as the real engine's answer is; counted, so a loop of readings shows up (window.__previewCalls)
       (window as unknown as { __previewCalls: number }).__previewCalls = ((window as unknown as { __previewCalls?: number }).__previewCalls ?? 0) + 1;
@@ -267,7 +268,9 @@ mockIPC((cmd, a) => {
           ["picture", "Right picture shown", "pass", "65 shots compared with their takes: each shows the part the plan says (6 nearly still or very short shots could not be told apart)."], ["black", "Unplanned black", "pass", "No black stretch beyond the planned dips and gaps."],
           ["frozen", "Frozen picture", "pass", "No frozen picture."], ["media", "Media present", "pass", "All 76 planned shots have a take that can be read."], ["sync", "Sound starts with the song", "pass", "The first sound is at 0.30 s in the song and 0.30 s in the film, within one frame."]] as [string, string, string, string][])
           .map(([id, title, status, summary]) => ({ id, title, status, summary, details: id === "lost" ? [{ shot: "S01-01" }, { shot: "S01-02" }] : [] })) } };
-    case "library": if (scene === "proportions" && x.action === "library") {
+    case "refgen": if (scene === "asset-generation") return x.action === "estimate" ? { usd: 0.05, basis: "Documentation example only", title: "Example image editor", refs_asked: 1, refs_sent: 1 }
+      : { candidates: [], jobs: [{ id: "demo-result", asset_id: "c1", asset_name: "Sege", state: "ready", output: "s1.png", created: now }] }; return null;
+    case "library": if ((scene === "proportions" || scene === "asset-generation") && x.action === "library") {
         const profile = createProfile("c1", "elongated");
         return { items: [{ id: "c1", kind: "character", name: "Sege", files: ["s1.png"], notes: "Mid-thirties, linen shirt, bracelet", proportions: { profile, words: describe(profile) } }], assign: { project: ["c1"], scenes: {}, shots: {} } };
       } else if (x.action === "library") return { items: [
@@ -487,6 +490,7 @@ const keys = { openai: true, fal: true, kie: true, google: false, elevenlabs: fa
 const take = (id: string, _shot: string, n: number, over: Record<string, unknown> = {}) => ({ id, n, state: "ready", provider: "kie", model: "bytedance/seedance-2", output: `v${n}.mp4`, kind: "video", created: n, cost: n === 1 ? 50 : 38, cost_unit: "credits", approved: n === 1, ...over });
 const card = (children: ReactNode, width = 480) => <div className="sheet glass" style={{ width }}>{children}</div>;
 const scenes: Record<string, () => ReactNode> = {
+  "asset-generation": () => <AssetStudio dir={DIR} scenes={[]} onClose={noop} onChanged={noop} />,
   proportions: () => <AssetStudio dir={DIR} scenes={[]} onClose={noop} onChanged={noop} />,
   layers: () => <div style={{ width: 380, padding: 16 }} className="glass"><LayersPanel dir={DIR} selected="l1" onSelect={noop} onClose={noop} time={3} docked /></div>,
   layerlanes: () => <div style={{ width: 900, height: 120, position: "relative", background: "#10131a", overflow: "hidden" }}><LayerLanes dir={DIR} pps={40} duration={30} selected="l1" onSelect={noop} snap={[]} top={0} time={3} onSeek={noop} /></div>,
@@ -550,7 +554,8 @@ function CompareLazy() {
   return <TakeCompare left={versions[0]} right={versions[1]} src={(v: { output: string | null }) => (v.output ? `${DIR}/${v.output}` : null)} busy={false} locked={false} onUse={noop} onSwap={noop} />;
 }
 
-document.body.classList.add("docshot");
+// This journey tests nested viewer overlays too, so keep the real fixed-dialog layout.
+if (scene !== "asset-generation") document.body.classList.add("docshot");
 const root = createRoot(document.getElementById("root")!);
 root.render(scenes[scene] ? scenes[scene]() : <p>Unknown scene: {scene}</p>);
 
