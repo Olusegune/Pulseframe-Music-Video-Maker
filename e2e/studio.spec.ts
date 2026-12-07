@@ -88,7 +88,9 @@ test.describe("the Studio's top bar", () => {
 
 test.describe("the left rail", () => {
   test("opening a group folds the others, and the wide-view key hides both side panels and brings them back", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("pf-rail-groups", JSON.stringify({ cast: true, shots: true })));   // saved by an older version
     await openStudio(page);
+    await expect(page.locator(".rail .rail-group.open")).toHaveCount(1);
     const rail = page.locator(".rail");
     await rail.locator('.rail-fold:has-text("Finish")').click();
     await expect(rail.locator("#rail-group-finish")).toBeVisible();

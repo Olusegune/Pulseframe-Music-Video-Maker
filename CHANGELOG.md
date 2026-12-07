@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.100.1 (2026-12-07)
+
+- Only one rail group can be open, even with choices saved by an earlier version.
+
 ## 1.100.0 (2026-12-07)
 
 - A calmer top: finished steps shrink to a tick, and the amount spent shows once.

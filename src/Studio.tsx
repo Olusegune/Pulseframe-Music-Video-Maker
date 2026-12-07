@@ -560,6 +560,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const nextStep = goldenSteps(goldenIn).next?.id ?? null;
   // the left rail shows the tools of the step the film is at; the other tools are in the other groups (the command palette reaches every one)
   const groups = railGroups({ hasPlan: !!plan, phase: phaseOf(nextStep), promote: guideTip?.open === "voices" ? "voices" : guideTip?.open === "dance" ? "dance" : null });
+  const [openGroup, toggleGroup] = useOpenGroup(groups);
   const railTool: Record<ToolId, { icon: React.ReactNode; label: string; onClick: () => void; active?: boolean }> = {
     directions: { icon: <I.Mountain />, label: "Directions", onClick: () => setDlOpen(true) },
     art: { icon: <I.ImageIcon />, label: "Art style", onClick: () => setStyleOpen(true) },
@@ -637,7 +638,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Assets />} label="Assets" onClick={() => setAssetsOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
         <div className="rail-mid">
-          {groups.map((g) => <RailGroup key={g.id} id={g.id} label={g.label} hint={g.hint} current={g.current} count={g.tools.length}>{g.tools.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailGroup>)}
+          {groups.map((g) => <RailGroup key={g.id} id={g.id} label={g.label} hint={g.hint} current={g.current} count={g.tools.length} open={openGroup === g.id} onToggle={() => toggleGroup(g.id)}>{g.tools.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailGroup>)}
         </div>
         {plan && <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} />}
         {plan && <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />}
@@ -1023,28 +1024,23 @@ const aspectNum = (r?: string) => {
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** One of the rail's four groups (Plan, Cast, Shots, Finish): its tools unfold in the rail itself instead of floating over the shot. The group the film's next step belongs to starts unfolded and carries a dot;
- *  a group the filmmaker folds or unfolds stays that way. The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are. */
+ *  only one is open at a time, and the filmmaker's choice stays. The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are. */
 const RAIL_GROUPS_KEY = "pf-rail-groups";
-function RailGroup({ id, label, hint, current, count, children }: { id: string; label: string; hint: string; current: boolean; count: number; children: React.ReactNode }) {
-  const saved = (): Record<string, boolean> => { try { const v = JSON.parse(localStorage.getItem(RAIL_GROUPS_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
-  const [choice, setChoice] = useState<boolean | undefined>(() => saved()[id]);
-  const open = choice ?? current;
-  useEffect(() => {
-    const other = (e: Event) => { if ((e as CustomEvent<string>).detail !== id) setChoice(false); };
-    window.addEventListener("pf-rail-open", other);
-    return () => window.removeEventListener("pf-rail-open", other);
-  }, [id]);
-  const toggle = () => {
-    const next = !open;
+/** One group at a time, so the rail stays short: the one chosen, or until a choice is made the one the film is at. */
+function useOpenGroup(groups: { id: string; current: boolean }[]): [string | undefined, (id: string) => void] {
+  const [choice, setChoice] = useState<Record<string, boolean>>(() => { try { const v = JSON.parse(localStorage.getItem(RAIL_GROUPS_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } });
+  const open = (groups.find((g) => choice[g.id] === true) ?? groups.find((g) => g.current && choice[g.id] !== false))?.id;
+  const toggle = (id: string) => {
+    const next = { plan: false, cast: false, shots: false, finish: false, [id]: open !== id };
     setChoice(next);
-    // one group at a time, so the rail stays short: opening this one folds the others
-    const all = next ? { plan: false, cast: false, shots: false, finish: false } : saved();
-    try { localStorage.setItem(RAIL_GROUPS_KEY, JSON.stringify({ ...all, [id]: next })); } catch { /* remembering it is a convenience only */ }
-    if (next) window.dispatchEvent(new CustomEvent("pf-rail-open", { detail: id }));
+    try { localStorage.setItem(RAIL_GROUPS_KEY, JSON.stringify(next)); } catch { /* remembering it is a convenience only */ }
   };
+  return [open, toggle];
+}
+function RailGroup({ id, label, hint, current, count, open, onToggle, children }: { id: string; label: string; hint: string; current: boolean; count: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <div className={`rail-group ${open ? "open" : ""}`} data-group={id}>
-      <button className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={toggle} title={`${hint}${current ? " (where the film is now)" : ""}`}>
+      <button className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={onToggle} title={`${hint}${current ? " (where the film is now)" : ""}`}>
         <span>{label}</span>{current && <i className="rail-now" aria-label="where the film is now" />}<I.Chevron size={10} />{!open && <em className="rail-count" aria-hidden="true">{count}</em>}</button>
       {open && <div className="rail-group-body" id={`rail-group-${id}`} role="group" aria-label={`${label} tools`}>{children}</div>}
     </div>);
