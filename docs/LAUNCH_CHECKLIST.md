@@ -10,12 +10,15 @@ What is done, what only the owner can do, and what is knowingly left out. Honest
 - Dress rehearsal on a copy of the SpaceLearnedToStretch film: 302 s, sound, 102 layers, 51 of 51 shots.
 - Builds for every release since 1.83.0 are in `Desktop\Pulseframe_v<version>` with checksums.
 
+## Installed-app test (2026-12-06, done by the owner at the PC)
+
+Setup 1.90.0 installed over 1.35.0 and the owner reported all four checks fine: version shows 1.90.0, a new empty project starts the engine, Voices / Shape traits / sliders / Watch my film open with nothing broken, and the project survives a restart. Files on disk confirmed separately: exe 1.90.0 unsigned, engine identical to source. Oddity: after the wizard run Windows' installed-programs list still said 1.35.0; a silent reinstall fixed it, cause not found. Not covered: a clean Windows user, the Windows SmartScreen wording, uninstall, the MSI.
+
 ## Needs the owner
 
 | Item | Why only the owner | Notes |
 |---|---|---|
 | Code-signing certificate | Identity and payment | `docs/CODE_SIGNING.md`. Until then the installers show "Unknown publisher" and SmartScreen warns. |
-| Installed-app test on a clean user | The installed app shares the owner's data and could resume paid work | Install `PULSEFRAME_1.90.0_x64-setup.exe`, open a new project, walk the golden path, uninstall. |
 | First real Watch my film run | Needs the owner's Google key and spends a few cents | Tests so far use a stand-in for Google. |
 | The $5 paid test render | Spends money | Shown price first, owner at the PC. |
 | Merge PR 33 | Outward-facing | Open since 1.83.0; all releases since are on it. |
