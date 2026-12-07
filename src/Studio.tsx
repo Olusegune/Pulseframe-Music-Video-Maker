@@ -57,6 +57,7 @@ import { useDismiss } from "./useDismiss";
 import { pickTestShot } from "./testShot";
 import { Tour, tourSeen } from "./Tour";
 import { ShotRefs } from "./ShotRefs";
+import { Previs } from "./Previs";
 import { SupervisorSheet } from "./Supervisor";
 import { CleanupSheet } from "./Cleanup";
 import { InsertFrameSheet } from "./InsertFrame";
@@ -761,6 +762,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                        },
                        shot: <>
                          {board && <ShotRefs dir={project.dir} shot={boardShot.get(s.id)} library={board.library} thumbs={thumbs} want={want} onChanged={reloadBoard} />}
+                         <Previs dir={project.dir} shotId={s.id} />
                          <ShotCamera dir={project.dir} shotId={s.id} sceneShotIds={shots.filter((x) => x.scene === s.scene).map((x) => x.id)} onChanged={mediaChanged} />
                          <Fold id="shot-acting" title="Acting" hint="how it is played, beats, dance"><ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} /></Fold>
                          <Fold id="shot-continuity" title="Continuity" hint="where this shot starts from"><ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} /></Fold>

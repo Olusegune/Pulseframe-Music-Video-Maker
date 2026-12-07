@@ -1,0 +1,296 @@
+"""A shot's rough animation (step 2 of docs/BLENDER_SHOT_BRIDGE_PLAN.md): look at a .shotbridge package or a plain video, attach it to a shot, keep earlier versions.
+
+Free and local: nothing here queues, prices or sends anything, and the rough animation is not given to any model. Files are copied to previs/<shot>/v<n>/ and
+listed in previs.json; the library and the takes are not changed.
+
+  python -m pulseframe_analysis.previs status|inspect|attach|choose|map <project> --data {...}
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import warnings
+import zipfile
+
+from . import safe, shotbridge
+from .projectlock import locked, writes
+from .shotbridge import Refused
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+PLAIN = (".mp4", ".mov", ".webm")
+DEMUXER = {".mp4": "mov", ".mov": "mov", ".webm": "matroska"}      # named, so a playlist wearing a video's name is never followed
+MAX_VERSIONS = 50
+DECODE_TIMEOUT = 900
+
+
+def _read(path: str, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _store(d: str) -> dict:
+    path = os.path.join(d, "previs.json")
+    s = _read(path, None)
+    if s is None and os.path.exists(path):
+        raise SystemExit("This project's list of rough animations (previs.json) is damaged, so nothing was changed. Restore it from a backup.")
+    return s if isinstance(s, dict) and isinstance(s.get("shots"), dict) else {"shots": {}}
+
+
+def _save(d: str, s: dict) -> None:
+    path = os.path.join(d, "previs.json")
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(s, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+def _shot(d: str, shot_id) -> dict:
+    from .library import _plan
+    safe.check_id(shot_id, "shot")
+    try:
+        for sc in _plan(d)[1]["scenes"]:
+            for s in sc["shots"]:
+                if s["id"] == shot_id:
+                    return s
+    except (OSError, KeyError, ValueError, TypeError):
+        pass
+    raise SystemExit("That shot is not in this project's shot list.")
+
+
+def _items(d: str) -> list[dict]:
+    lib = _read(os.path.join(d, "project.json"), {}).get("library") or {}
+    return [{"id": i["id"], "name": str(i.get("name", "")), "kind": i["kind"]} for i in lib.get("items") or [] if isinstance(i, dict) and i.get("kind") in shotbridge.ROLES]
+
+
+def probe(path: str) -> dict:
+    """Decode the whole picture track. -> {"width", "height", "fps", "frames", "audio"}. Refused when it does not decode."""
+    from .export import ffmpeg
+    demuxer = DEMUXER[os.path.splitext(path)[1].lower()]
+    try:
+        run = subprocess.run([ffmpeg(), "-hide_banner", "-nostdin", "-xerror", "-protocol_whitelist", "file", "-f", demuxer, "-i", path,
+                              "-map", "0:v:0", "-fps_mode", "passthrough", "-frames:v", str(shotbridge.MAX_FRAMES + 1), "-f", "null", "-"],
+                             capture_output=True, text=True, errors="replace", timeout=DECODE_TIMEOUT, creationflags=NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        raise Refused("This video was not opened: checking it took too long.")
+    log = run.stderr
+    size = re.search(r"Stream #0:.*?Video:.*?\b(\d{2,5})x(\d{2,5})\b", log)
+    fps = re.search(r"([\d.]+) (?:fps|tbr)", log)
+    counted = re.findall(r"frame=\s*(\d+)", log)
+    if run.returncode or not size or not fps or not counted or int(counted[-1]) < 1:
+        raise Refused("This video was not opened: it is damaged or has no picture that can be read.")
+    frames = int(counted[-1])
+    if frames > shotbridge.MAX_FRAMES:
+        raise Refused(f"This video was not opened: it is longer than {shotbridge.MAX_FRAMES} frames. Export just the shot.")
+    return {"width": int(size.group(1)), "height": int(size.group(2)), "fps": float(fps.group(1)), "frames": frames,
+            "audio": bool(re.search(r"Stream #0:.*?Audio:", log))}
+
+
+def _still(path: str) -> None:
+    from PIL import Image
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(path, formats=("PNG", "JPEG")) as im:
+                im.verify()
+    except Exception:
+        raise Refused("This shot package was not opened: one of its stills is not a readable picture.")
+
+
+@contextlib.contextmanager
+def _staged(source: str, workdir: str):
+    """Copy the chosen file aside, check that copy completely, and hand over its parts. What is checked is what gets attached."""
+    if not isinstance(source, str) or not os.path.isfile(source):
+        raise SystemExit("Choose a .shotbridge package or a video file.")
+    ext = os.path.splitext(source)[1].lower()
+    if ext != ".shotbridge" and ext not in PLAIN:
+        raise SystemExit(f"Choose a .shotbridge package or a video ({', '.join(PLAIN)}).")
+    limit = shotbridge.MAX_ARCHIVE if ext == ".shotbridge" else shotbridge.MAX_VIDEO
+    if os.path.getsize(source) > limit:
+        raise Refused("This file was not opened: it is too large.")
+    os.makedirs(workdir, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="previs-", dir=workdir) as tmp:
+        copy = os.path.join(tmp, "source" + ext)
+        shutil.copyfile(source, copy)
+        if ext != ".shotbridge":
+            info = probe(copy)
+            yield {"manifest": None, "video": copy, "ext": ext, "stills": [], "probe": info, "warnings": ["A plain video: it has no camera data."]}
+            return
+        res = shotbridge.check(copy)
+        m = res["manifest"]
+        out = []
+        with zipfile.ZipFile(copy) as z:
+            for n, entry in enumerate([m["video"], *m.get("stills", [])]):
+                name = "video.mp4" if n == 0 else f"still{n}{os.path.splitext(entry['file'])[1].lower()}"      # our names, never the package's
+                path = os.path.join(tmp, name)
+                with z.open(entry["file"]) as src, open(path, "wb") as dst:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+                out.append(path)
+        info = probe(out[0])
+        count = m["frames"]["end"] - m["frames"]["start"] + 1
+        rate = m["frameRate"]["num"] / m["frameRate"]["den"]
+        if (info["width"], info["height"]) != (m["resolution"]["width"], m["resolution"]["height"]):
+            raise Refused(f"This shot package was not opened: the video is {info['width']}x{info['height']}, not the size the package says.")
+        if info["frames"] != count:
+            raise Refused(f"This shot package was not opened: the video has {info['frames']} frames, the package says {count}.")
+        if abs(info["fps"] - rate) > 0.02:
+            raise Refused("This shot package was not opened: the video's frame rate is not the one the package says.")
+        for path in out[1:]:
+            _still(path)
+        yield {"manifest": m, "video": out[0], "ext": ".mp4", "stills": out[1:], "probe": info, "warnings": res["warnings"]}
+
+
+def _summary(part: dict, shot: dict, items: list[dict]) -> dict:
+    m, info = part["manifest"], part["probe"]
+    seconds = round(info["frames"] / (m["frameRate"]["num"] / m["frameRate"]["den"] if m else info["fps"]), 3)
+    length = round(float(shot.get("end", 0)) - float(shot.get("start", 0)), 3)
+    notes = list(part["warnings"])
+    if m and m["shot"]["id"] != shot["id"]:
+        notes.append(f"The package was made for shot {m['shot']['id']}, and you are attaching it to {shot['id']}.")
+    if length > 0 and abs(seconds - length) > 0.1:
+        notes.append(f"It runs {seconds:.2f} s; the shot is {length:.2f} s. Nothing is stretched.")
+    if m and abs(m["song"]["startSeconds"] - float(shot.get("start", 0))) > 0.1:
+        notes.append(f"It was planned to start {m['song']['startSeconds']:.2f} s into the song; this shot starts at {float(shot.get('start', 0)):.2f} s.")
+    if info["audio"]:
+        notes.append("The video has sound of its own. The song stays the clock; that sound will not be used.")
+    by_id = {i["id"]: i for i in items}
+    rows = []
+    for a in (m or {}).get("assignments", []):
+        match = by_id.get(a["assetId"])
+        if not match:
+            named = [i for i in items if i["kind"] == a["role"] and i["name"] and i["name"].lower() in a["objectName"].lower()]
+            match = named[0] if len(named) == 1 else None
+        rows.append({"objectName": a["objectName"], "assetId": a["assetId"], "role": a["role"], "item": match["id"] if match else None})
+    return {"shot": shot["id"], "source": "package" if m else "video", "camera": bool(m and m.get("camera")), "seconds": seconds, "shotSeconds": length,
+            "width": info["width"], "height": info["height"], "fps": round(info["fps"], 3), "frames": info["frames"], "stills": len(part["stills"]),
+            "cues": (m or {}).get("cues", []), "assignments": rows, "warnings": notes}
+
+
+def inspect(d: str, shot_id: str, source: str) -> dict:
+    """What attaching would bring in. Changes nothing in the project."""
+    shot, items = _shot(d, shot_id), _items(d)
+    with tempfile.TemporaryDirectory(prefix="pf-previs-") as work:
+        with _staged(source, work) as part:
+            return {**_summary(part, shot, items), "items": items}
+
+
+def _chosen_items(rows: list[dict], mapping, items: list[dict]) -> list[dict]:
+    known = {i["id"] for i in items}
+    mapping = mapping if isinstance(mapping, dict) else {}
+    out = []
+    for r in rows:
+        pick = mapping.get(r["objectName"], r["item"])
+        if pick is not None and pick not in known:
+            raise SystemExit("One of the chosen assets is not in this project's library.")
+        out.append({**r, "item": pick})
+    return out
+
+
+def attach(d: str, shot_id: str, source: str, mapping: dict | None = None) -> dict:
+    shot, items = _shot(d, shot_id), _items(d)
+    with _staged(source, os.path.join(d, "cache")) as part:
+        summary = _summary(part, shot, items)
+        rows = _chosen_items(summary["assignments"], mapping, items)
+        with locked(d):
+            s = _store(d)
+            entry = s["shots"].setdefault(shot_id, {"current": None, "versions": []})
+            if len(entry["versions"]) >= MAX_VERSIONS:
+                raise SystemExit(f"This shot already has {MAX_VERSIONS} rough animations.")
+            base = safe.file_part(shot_id, 40)
+            n = max([v["v"] for v in entry["versions"]], default=0) + 1
+            while os.path.exists(os.path.join(d, "previs", base, f"v{n}")):      # never write over a folder, listed or not
+                n += 1
+            rel = f"previs/{base}/v{n}"
+            folder = os.path.join(d, *rel.split("/"))
+            os.makedirs(folder)
+            video = f"{rel}/video{part['ext']}"
+            os.replace(part["video"], os.path.join(d, *video.split("/")))
+            stills = []
+            m = part["manifest"]
+            for path, meta in zip(part["stills"], (m or {}).get("stills", [])):
+                name = os.path.basename(path)
+                os.replace(path, os.path.join(folder, name))
+                stills.append({"file": f"{rel}/{name}", "frame": meta["frame"]})
+            if m:
+                with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as f:
+                    json.dump(m, f, indent=1, ensure_ascii=False)
+            entry["versions"].append({**{k: v for k, v in summary.items() if k not in ("shot", "assignments", "stills")}, "v": n, "added": int(time.time()),
+                                      "name": os.path.basename(source)[:120], "video": video, "stills": stills, "assignments": rows,
+                                      "songStart": m["song"]["startSeconds"] if m else float(shot.get("start", 0))})
+            entry["current"], entry["since"] = n, int(time.time())
+            _save(d, s)
+    return status(d, shot_id)
+
+
+@writes
+def choose(d: str, shot_id: str, version: int | None) -> dict:
+    """Use an earlier version, or none. No file is removed."""
+    _shot(d, shot_id)
+    s = _store(d)
+    entry = s["shots"].get(shot_id)
+    if not entry or (version is not None and version not in [v["v"] for v in entry["versions"]]):
+        raise SystemExit("There is no such rough animation for this shot.")
+    if entry["current"] != version:
+        entry["current"], entry["since"] = version, int(time.time())
+        _save(d, s)
+    return status(d, shot_id)
+
+
+@writes
+def remap(d: str, shot_id: str, version: int, mapping: dict) -> dict:
+    s = _store(d)
+    row = next((v for v in (s["shots"].get(shot_id) or {}).get("versions", []) if v["v"] == version), None)
+    if not row:
+        raise SystemExit("There is no such rough animation for this shot.")
+    row["assignments"] = _chosen_items(row["assignments"], mapping, _items(d))
+    _save(d, s)
+    return status(d, shot_id)
+
+
+def status(d: str, shot_id: str) -> dict:
+    safe.check_id(shot_id, "shot")
+    entry = _store(d)["shots"].get(shot_id) or {"current": None, "versions": []}
+    older = 0
+    if entry["current"] is not None:
+        jobs = _read(os.path.join(d, "jobs.json"), {}).get("jobs") or []
+        older = sum(1 for j in jobs if j.get("shot_id") == shot_id and j.get("state") == "ready" and j.get("kind", "video") != "image"
+                    and (j.get("created") or 0) < entry.get("since", 0))
+    versions = []
+    for v in entry["versions"]:                       # a project from elsewhere may name any path: only files inside it are handed to the screen
+        video = safe.inside(d, v.get("video"))
+        versions.append({**v, "video": v["video"] if video else "", "missing": not video or not os.path.isfile(video),
+                         "stills": [s for s in v.get("stills") or [] if safe.inside(d, s.get("file"))]})
+    return {"shot": shot_id, "current": entry["current"], "versions": versions, "olderTakes": older, "items": _items(d)}
+
+
+def main(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="pulseframe-previs")
+    p.add_argument("action", choices=["status", "inspect", "attach", "choose", "map"])
+    p.add_argument("project")
+    p.add_argument("--data", default="{}")
+    a = p.parse_args(argv)
+    x = json.loads(a.data)
+    d, shot = a.project, x.get("shot")
+    run = {"status": lambda: status(d, shot), "inspect": lambda: inspect(d, shot, x.get("path")),
+           "attach": lambda: attach(d, shot, x.get("path"), x.get("mapping")), "choose": lambda: choose(d, shot, x.get("version")),
+           "map": lambda: remap(d, shot, x.get("version"), x.get("mapping"))}[a.action]
+    try:
+        print(json.dumps({"event": "result", "data": run()}), flush=True)
+    except SystemExit as e:
+        print(json.dumps({"event": "error", "message": str(e)}), flush=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

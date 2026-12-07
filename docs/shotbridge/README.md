@@ -1,6 +1,6 @@
 # .shotbridge format, version 1
 
-Step 1 of [the plan](../BLENDER_SHOT_BRIDGE_PLAN.md). Built: the format, a checker (`analysis/pulseframe_analysis/shotbridge.py`) and an example. Not built: import into a project, rehearsal, the Blender add-on, generation routes. Nothing in the app uses it yet.
+Steps 1 and 2 of [the plan](../BLENDER_SHOT_BRIDGE_PLAN.md). Built: the format, a checker (`analysis/pulseframe_analysis/shotbridge.py`), an example, and attaching to a shot (`analysis/pulseframe_analysis/previs.py`; in the app: select a shot, then **Rough animation**). Not built: rehearsal against the song, the Blender add-on, generation routes. No model is sent the rough animation.
 
 A `.shotbridge` file is a ZIP holding `manifest.json` and exactly the files it lists. See [the example manifest](example.manifest.json) and [the schema](../pulseframe_shotbridge.schema.json).
 
@@ -18,7 +18,9 @@ A `.shotbridge` file is a ZIP holding `manifest.json` and exactly the files it l
 
 Limits: archive 600 MB, unpacked 800 MB, video 500 MB, 64 stills of 40 MB. Refused: other files (a `.blend` too), links, unsafe or repeated names, passwords, a wrong size or checksum, a file that is not what its name says.
 
-Not yet checked: that the video decodes and agrees with the stated size, rate and length. Step 2 does that before using it.
+## Attaching
+
+The file is copied aside, checked and shown before anything is attached. The video must decode completely, and a package's video must have the size, frame rate and frame count its manifest states. A plain `.mp4`, `.mov` or `.webm` is accepted and says it has no camera data. Each attach is a new version in `previs/<shot>/v<n>/`, listed in `previs.json`; choosing an earlier version or none removes no file. Takes made before the version in use was chosen are counted. The library, takes and queue are not changed.
 
 ```
 python -m pulseframe_analysis.shotbridge check my_shot.shotbridge

@@ -73,7 +73,7 @@ REGRESSION = {"test_video_models", "test_render", "test_replace_retry", "test_tm
 # promises the product makes to the user
 ACCEPTANCE = {"test_golden", "test_acceptance", "test_create_from_song_flow", "test_e2e_journey", "test_transitions"}
 # hostile input, paths and secrets
-SECURITY = {"test_security", "test_shotbridge", "test_fonts", "test_updates", "test_security_sound", "test_security_timeline", "test_packer_nested", "test_upscale", "test_openrouter"}
+SECURITY = {"test_security", "test_previs", "test_shotbridge", "test_fonts", "test_updates", "test_security_sound", "test_security_timeline", "test_packer_nested", "test_upscale", "test_openrouter"}
 
 
 def pytest_collection_modifyitems(items):

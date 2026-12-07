@@ -131,6 +131,9 @@ textarea.text-input { min-height: 150px; resize: vertical; line-height: 1.55; }
 .file-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 .error-text { color: var(--error); font-size: 13px; margin-top: 10px; }
+.warn-text { color: var(--warning); font-size: 13px; margin-top: 6px; }
+.previs { display: flex; flex-direction: column; gap: 8px; }
+.pv-assign { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
 
 /* ---------- analysis reveal ---------- */
 .reveal { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; padding: 40px; }

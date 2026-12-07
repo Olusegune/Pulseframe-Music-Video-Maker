@@ -104,6 +104,10 @@ const mockShotLooks: Record<string, string> = {};
         else if (a.action !== "library" && a.action !== "assign" && a.action !== "reset") return null;
         return lib();
       }
+      case "previs": {
+        const shot = String(a.data?.shot ?? "");
+        return a.action === "inspect" ? null : { shot, current: null, versions: [], olderTakes: 0, items: [] };
+      }
       case "overlays": {
         const x = (a.data ?? {}) as Record<string, unknown> & { id?: string };
         if (a.action === "update") overlays = overlays.map((o) => (o.id === x.id ? { ...o, ...x } : o));

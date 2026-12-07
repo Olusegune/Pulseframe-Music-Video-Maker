@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.93.0 (2026-12-07)
+
+- A shot can have a rough animation: a `.shotbridge` package or a plain video (select a shot, **Rough animation**). It is checked and shown before attaching, objects can be linked to library assets, earlier versions are kept, and takes made before the version in use are counted. Free; it is not sent to any model. The Blender add-on is not built yet.
+
 ## 1.92.0 (2026-12-07)
 
 - **Character reference pack** (Asset studio, any character, Reference pack tab): turnaround (5), expressions (8), poses (6), vocal performance (8) and details (6), together or one at a time.

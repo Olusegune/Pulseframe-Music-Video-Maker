@@ -1,7 +1,7 @@
 {
-  "version": "1.92.0",
+  "version": "1.93.0",
   "date": "7 Dec 2026",
   "notes": [
-    "Character reference pack: approve one picture of a character, then make turnaround, expression, pose, vocal and detail panels from it, and approve each one."
+    "Rough animation: attach a .shotbridge package or a plain video to a shot, check it first, and keep earlier versions. Free; it is not sent to any model."
   ]
 }

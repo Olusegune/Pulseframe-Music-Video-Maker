@@ -278,6 +278,14 @@ export type Choreography = { mode: "none" | "upload" | "written" | "style" | "ai
 
 export type Brain = { provider: "openai" | "openrouter" | "gemini" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string; auto?: boolean };
 
+export type PrevisItem = { id: string; name: string; kind: string };
+export type PrevisAssign = { objectName: string; assetId: string; role: string; item: string | null };
+export type PrevisFacts = { source: "package" | "video"; camera: boolean; seconds: number; shotSeconds: number; width: number; height: number; fps: number; frames: number;
+  warnings: string[]; assignments: PrevisAssign[]; cues: { frame: number; text: string }[] };
+export type PrevisInspect = PrevisFacts & { stills: number; items: PrevisItem[] };
+export type PrevisVersion = PrevisFacts & { v: number; added: number; name: string; video: string; missing: boolean; stills: { file: string; frame: number }[] };
+export type PrevisStatus = { shot: string; current: number | null; versions: PrevisVersion[]; olderTakes: number; items: PrevisItem[] };
+
 export type Balance = { provider: string; amount: number | null; unit: "usd" | "credits" | null; known: boolean; usd?: number };
 export type BudgetStatus = { balances: Record<string, Balance>;
   spent: { fal_usd: number; kie_credits: number; kie_usd: number; total_usd: number; renders: number; openai_images: number } | null;
@@ -343,6 +351,7 @@ export const api = {
     invoke<T>("overlays", { dir, action, data }),
   refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet" | "improve" | "pack" | "pack_master", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
+  previs: <T = PrevisStatus>(dir: string, action: "status" | "inspect" | "attach" | "choose" | "map", data: Record<string, unknown>) => invoke<T>("previs", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset" | "export" | "edit_shot" | "approve", data: Record<string, unknown> = {}) =>
     invoke<T>("producer_plan", { dir, action, data }),
   lighting: <T = LightingPlan>(dir: string, action: "plan" | "apply" | "undo" | "moods", data: Record<string, unknown> = {}) => invoke<T>("lighting", { dir, action, data }),
