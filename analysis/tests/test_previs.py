@@ -133,3 +133,8 @@ def test_an_unknown_shot_is_refused_and_outside_paths_are_not_handed_out(project
         json.dump({"shots": {"S01-01": {"current": 1, "versions": [{"v": 1, "video": "../../secret.mp4", "stills": [{"file": "C:/x.png", "frame": 1}]}]}}}, f)
     v = PV.status(project, "S01-01")["versions"][0]
     assert v["missing"] and v["video"] == "" and v["stills"] == []
+
+
+def test_an_asset_typed_by_name_is_matched_to_it(project, tmp_path):
+    path = package(tmp_path, change=lambda m: m["assignments"][0].update(objectName="Cube", assetId="se-ge"))
+    assert PV.inspect(project, "S01-01", path)["assignments"][0]["item"] == "r1"

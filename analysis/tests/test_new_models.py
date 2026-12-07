@@ -88,3 +88,11 @@ def test_a_key_fal_refuses_does_not_empty_the_public_list(cache, monkeypatch):
     monkeypatch.setattr(R, "http_get", lambda url, **k: Http(500, {}))
     with pytest.raises(SystemExit, match="HTTP 500"):
         R.catalog("fal", "video", refresh=True)
+
+
+def test_happy_wan_on_kie_shows_its_list_price_by_resolution_and_length(cache):
+    price = lambda **p: R.estimate_payload("kie", "happywan/video", {"roles": {}}, p)
+    assert price(duration="5", resolution="720P")["usd"] == 0.5
+    assert price(duration=12)["usd"] == 2.4          # no resolution chosen: Kie makes 1080P
+    assert price(duration=5, reference_video_urls=["x"])["usd"] is None
+    assert price(duration=-1)["usd"] is None

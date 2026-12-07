@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.96.0 (2026-12-07)
+
+- **Blender add-on** (`blender/pulseframe_shotbridge.py`): pick the camera and range, tag objects, and export a `.shotbridge` package with a preview, the camera on every frame and your markers as cues. A range with a camera cut is refused. Tested on Blender 5.2 only.
+- Happy Wan on Kie.ai now shows its list price before you render. Choose resolution and length first: left alone, it is 1080p at the shot's length.
+
 ## 1.95.1 (2026-12-07)
 
 - The fal.ai model list no longer comes up empty when fal refuses the saved key for listing, and a list that cannot be loaded says why instead of staying on Loading models.

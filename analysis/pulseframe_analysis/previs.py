@@ -69,6 +69,10 @@ def _shot(d: str, shot_id) -> dict:
     raise SystemExit("That shot is not in this project's shot list.")
 
 
+def _plain(name: str) -> str:
+    return "".join(c for c in name.lower() if c.isalnum())
+
+
 def _items(d: str) -> list[dict]:
     lib = _read(os.path.join(d, "project.json"), {}).get("library") or {}
     return [{"id": i["id"], "name": str(i.get("name", "")), "kind": i["kind"]} for i in lib.get("items") or [] if isinstance(i, dict) and i.get("kind") in shotbridge.ROLES]
@@ -168,6 +172,9 @@ def _summary(part: dict, shot: dict, items: list[dict]) -> dict:
     rows = []
     for a in (m or {}).get("assignments", []):
         match = by_id.get(a["assetId"])
+        if not match:      # the add-on lets a person type the asset's name: "Young-Sege" is Young Sege
+            called = [i for i in items if i["kind"] == a["role"] and _plain(i["name"]) and _plain(i["name"]) == _plain(a["assetId"])]
+            match = called[0] if len(called) == 1 else None
         if not match:
             named = [i for i in items if i["kind"] == a["role"] and i["name"] and i["name"].lower() in a["objectName"].lower()]
             match = named[0] if len(named) == 1 else None

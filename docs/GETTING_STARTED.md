@@ -329,7 +329,7 @@ This places clips into shots. It is not a free-form timeline: to change where a 
 
 ### Rough animation: plan a shot with your own video
 
-Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotbridge` package or a plain `.mp4`, `.mov` or `.webm`. You are shown what is in it, and anything that does not match the shot, before you press **Attach**. Each attach is a new version; earlier ones are kept. It is free, and the rough animation is not sent to any model. The Blender add-on that writes `.shotbridge` packages is not available yet, so use a plain video for now.
+Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotbridge` package or a plain `.mp4`, `.mov` or `.webm`. You are shown what is in it, and anything that does not match the shot, before you press **Attach**. Each attach is a new version; earlier ones are kept. It is free, and the rough animation is not sent to any model. To plan the shot in Blender, use the add-on below.
 
 ![A shot's Rough animation section with a version attached](img/rough-animation.png)
 
@@ -340,6 +340,19 @@ Select a shot, open its **Shot** tab, then **Rough animation**. Choose a `.shotb
 ### New models
 
 The picture, video and lip-sync model lists come from Kie.ai and fal.ai themselves and are asked for again after six hours; **Refresh list** beside a model picker asks at once. With your own key, new OpenAI and Google models appear too, and new ElevenLabs voice models appear after you browse its voices. Music models, and models on this computer, change only with an update of PULSEFRAME. A newly listed model has not been tried here: check its first result before making many.
+
+### The Blender add-on
+
+The add-on is one file, `pulseframe_shotbridge.py` (in the `blender` folder of the source, and beside the installers). It was tested with Blender 5.2; it has not been tried with 4.4.
+
+1. In Blender: **Edit > Preferences > Add-ons**, the arrow menu, **Install from Disk**, choose the file, and tick it.
+2. In the 3D viewport press **N** and open the **PULSEFRAME** tab.
+3. Type the shot id as PULSEFRAME shows it, and where the shot starts in the song. Choose the camera and the frame range.
+4. To say what an object stands for, select it, type an asset name, choose the kind and press **Tag selected**. You match the names to your assets when you attach.
+5. Named timeline markers become cues.
+6. **Check**, then **Export for PULSEFRAME**. A small grey preview is rendered and saved as a `.shotbridge` file. Attach it under the shot's **Rough animation**.
+
+A range with a camera cut is refused: export each side of the cut as its own package. The add-on uses no network.
 
 ### References
 

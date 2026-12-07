@@ -2997,7 +2997,23 @@ def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dic
     return e
 
 
+# Kie's listed dollars per second (kie.ai/pricing, read 2026-12-07; not a live lookup). A reference video's seconds are billed too.
+KIE_PER_SECOND = {"happywan/video": {"480P": 0.05, "720P": 0.10, "1080P": 0.20},
+                  "happywan/video-prime": {"480P": 0.068, "720P": 0.14, "1080P": 0.28}}
+
+
+def _kie_listed(model: str, payload: dict) -> dict:
+    resolution = str(payload.get("resolution") or "1080P").upper()          # Kie's own default is the dearest
+    rate = KIE_PER_SECOND[model].get(resolution)
+    secs = _seconds_of(payload.get("duration"))
+    if not rate or secs <= 0 or payload.get("reference_video_urls"):
+        return {"usd": None, "basis": "Kie bills this by the second, including any video sent with it; the exact amount is shown after the render."}
+    return {"usd": round(rate * secs, 3), "basis": f"${rate}/s x {secs:g}s at {resolution} (Kie's list price)"}
+
+
 def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dict:
+    if provider == "kie" and model in KIE_PER_SECOND:
+        return _kie_listed(model, payload)
     if provider == "comfyui":
         return {"usd": 0.0, "basis": "Runs on your ComfyUI: no provider charge."}
     if provider == "openai":
@@ -3233,7 +3249,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
                               "sound on than the listed price: treat this estimate as a minimum."
                               + (f" {len(crowded_native)} of them ({', '.join(crowded_native[:4])}{'…' if len(crowded_native) > 4 else ''}) hold more speech than "
                                  "fits, so the model may rush or cut it off: shorten the lines or split the shot." if crowded_native else "")} if native_shots else {})}
-    if provider == "kie":   # Kie publishes no per-model price: estimate from what this model actually cost before
+    if provider == "kie" and man["model"] not in KIE_PER_SECOND:   # no list price: estimate from what this model actually cost before
         jobs = Store(d).jobs
         each = [kie_credits_for(jobs, m, secs) or kie_credits_for(jobs, man["model"], secs) for m, secs in lengths]
         if each and all(each):
