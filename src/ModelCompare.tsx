@@ -147,7 +147,7 @@ function SideBySide({ dir, shot, jobs, approved, onUse }: { dir: string; shot: s
   const [err, setErr] = useState("");
   const videos = () => Array.from(grid.current?.querySelectorAll("video") ?? []);
   const play = () => videos().forEach((v) => { v.currentTime = 0; v.play()?.catch(() => {}); });
-  const ended = () => { if (videos().every((v) => v.ended)) play(); };
+  const ended = () => { if (videos().every((v) => v.ended || v.error)) play(); };
   const use = async (j: Job) => {
     setBusy(true); setErr("");
     try { await api.library(dir, "approve", { shot, job: j.id }); onUse(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }

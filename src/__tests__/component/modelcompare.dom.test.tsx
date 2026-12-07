@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type Job } from "../../api";
@@ -49,6 +49,19 @@ describe("comparing models", () => {
     mount([job("old", "a/one", 1), job("new", "a/one", 3), job("other", "b/two", 2, { state: "submitted", output: null })]);
     expect(screen.getAllByRole("figure")).toHaveLength(2);
     expect(screen.getByText("Rendering…")).toBeTruthy();
+  });
+
+  it("starts the clips again when each has ended or cannot be read", async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    mount([job("good", "a/one", 2), job("broken", "b/two", 1)]);
+    await userEvent.click(screen.getByRole("button", { name: "Side by side" }));
+    const [a, b] = Array.from(document.querySelectorAll("video"));
+    Object.defineProperty(a, "ended", { value: true });
+    fireEvent.ended(a);
+    expect(play).not.toHaveBeenCalled();            // the other is still playing
+    Object.defineProperty(b, "error", { value: { code: 4 } });
+    fireEvent.ended(a);
+    expect(play).toHaveBeenCalledTimes(2);
   });
 
   it("keeps one take per model and never counts an unpublished price as free", () => {

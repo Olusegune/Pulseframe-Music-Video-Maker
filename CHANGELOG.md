@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.101.1 (2026-12-07)
+
+- Side by side: a missing or damaged take no longer stops the other clips from starting again.
+
 ## 1.101.0 (2026-12-07)
 
 - Compare models: render one shot on two to four models, with each price and the total shown first, then watch the takes side by side.
