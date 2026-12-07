@@ -27,6 +27,7 @@ import sys
 
 from .safe import inside
 from .shothistory import tracked
+from .jsoncache import read_only
 
 FPS = 24
 MODES = ("head", "tail", "window", "speed")
@@ -114,8 +115,8 @@ def lip_synced(d: str | None, shot: dict | None) -> bool:
         try:
             from .render import singing
             plan_name = "directed" if os.path.exists(os.path.join(d, "directed.json")) else "production"
-            plan_ = _read(os.path.join(d, f"{plan_name}.json"), {}) or {}
-            project = _read(os.path.join(d, "project.json"), {}) or {}
+            plan_ = read_only(os.path.join(d, f"{plan_name}.json"), {}) or {}
+            project = read_only(os.path.join(d, "project.json"), {}) or {}
             _lip_cache[key] = bool(project.get("lip_sync", "auto") != "off" and singing(d, shot, plan_))
         except Exception:                                  # noqa: BLE001  a check that cannot run must not stop a render or an export
             _lip_cache[key] = False

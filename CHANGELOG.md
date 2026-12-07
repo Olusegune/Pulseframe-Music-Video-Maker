@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.103.1 (2026-12-07)
+
+- Long films are quicker: on a 600-shot test film the shot list loads in 2.2 s instead of 5.3 s, and the acting overview in 3.8 s instead of 7.5 s.
+- The guide's pictures show the current layout.
+
 ## 1.103.0 (2026-12-07)
 
 - The inspector stands the full height of the window, so far more of a shot is visible; the top bar no longer overlaps it.
