@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
+import { useUnsavedChanges } from "./useUnsavedChanges";
 import { api, errorText, type LinePeaks, type VoiceGroups, type VoiceLine, type VoiceList } from "./api";
 import { LineWave, useLinePlayer } from "./LineWave";
 import * as I from "./icons";
@@ -90,6 +91,8 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
     setNote(`${Object.keys(next).length} lines given a singer from their voice. Press Save to keep them.`);
   };
   const dirty = Object.keys(edits).length > 0;
+  const canLeave = useUnsavedChanges(dirty, !!busy, "voice assignments");
+  const close = async () => { if (await canLeave()) onClose(); };
 
   const all = data?.lines ?? [];
   const cast = data?.cast ?? [];
@@ -107,16 +110,17 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
   const modeOptions = <><option value="">sung (default)</option>{modes.map((m) => <option key={m} value={m}>{MODE_LABEL[m] ?? m}</option>)}</>;
 
   return (
-    <Sheet onDismiss={onClose} label="Voices" className="wb vo-sheet">
+    <Sheet onDismiss={() => { void close(); }} label="Voices" className="wb vo-sheet">
       <div className="wb-head">
         <div><h2>Voices</h2><p className="sub" role="status">{data ? voiceSummary(all) : "Loading…"}</p></div>
         <div style={{ flex: 1 }} />
-        {all.some((l) => l.guess) && <button className="btn" onClick={accept}>Fill in the confident suggestions</button>}
+        {all.some((l) => l.guess) && <button className="btn" disabled={!!busy} onClick={accept}>Fill in the confident suggestions</button>}
         <button className="btn" disabled={!!busy || !data?.has_vocals} onClick={listen} title={data?.has_vocals ? "Listen to the singing voice and suggest sung or spoken for each line" : "Needs the song to be listened to with its lyrics first"}><I.Sparkle size={14} /> {busy === "guess" ? "Listening…" : "Suggest from the audio"}</button>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+        <button className="icon-btn" disabled={!!busy} onClick={() => { void close(); }} aria-label="Close"><I.Close /></button>
       </div>
       <p className="dim wb-help">Who sings, speaks or raps each line. It decides whose mouth moves, what the Director shows, and that spoken parts are acted and not danced. You can also write it in the lyrics:
         <code> [Chorus: Amara + Sege]</code>, <code>(Sege, spoken) Yes, we know</code>.</p>
+      <fieldset disabled={!!busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, minHeight: 0, flex: 1, display: "flex", flexDirection: "column" }}>
       <div className="wb-bar">
         <input type="search" className="text-input" aria-label="Search lyrics" placeholder="Search lyrics…" value={find} onChange={(e) => setFind(e.target.value)} />
         <select className="text-input" aria-label="Section" value={section} onChange={(e) => setSection(e.target.value)}><option value="">All sections</option>{sections.map((s) => <option key={s} value={s}>{s}</option>)}</select>
@@ -194,11 +198,12 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
           <p className="dim"><I.Info size={14} /> This guides who is seen performing. It does not separate or replace the song's audio.</p>
         </aside>}
       </div>
+      </fieldset>
       <div className="wb-foot">
         <span className="dim">{rows.length} {rows.length === 1 ? "line" : "lines"} in view. The words and their timing are never changed here.</span>
         <div style={{ flex: 1 }} />
         <button className="btn primary" disabled={!dirty || !!busy} onClick={save}>{busy === "save" ? "Saving…" : dirty ? "Save" : "Saved"}</button>
-        <button className="btn" onClick={onClose}>Close</button>
+        <button className="btn" disabled={!!busy} onClick={() => { void close(); }}>Close</button>
       </div>
     </Sheet>
   );

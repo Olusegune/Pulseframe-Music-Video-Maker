@@ -21,8 +21,11 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import time
 import zipfile
+
+from .projectlock import writes
 
 FORMAT = 1
 SKIP_DIRS = {"cache", "thumbnails", "__pycache__", "backups"}
@@ -131,9 +134,13 @@ def pack(d: str, dest: str) -> dict:
         raise SystemExit("That isn't a PULSEFRAME project.")
     if not dest.lower().endswith(".pulse"):
         dest += ".pulse"
+    # A package saved beside the working files is not itself part of the film.
+    excluded = {os.path.normcase(os.path.realpath(p)) for p in (dest, dest + ".part")}
     left_out: list[str] = []
     files, sizes = [], {}
     for f in _files(d, left_out):
+        if os.path.normcase(os.path.realpath(f)) in excluded:
+            continue
         try:
             sizes[f] = os.path.getsize(f)
         except OSError:
@@ -243,6 +250,7 @@ def backups(d: str) -> list[dict]:
     return sorted(out, key=seq, reverse=True)   # newest first, exact even within one millisecond
 
 
+@writes
 def backup(d: str, reason: str = "auto") -> dict:
     """Snapshot the project's state files. Skipped when nothing changed since the last snapshot."""
     if not os.path.exists(os.path.join(d, "project.json")):
@@ -270,20 +278,60 @@ def backup(d: str, reason: str = "auto") -> dict:
     return {"made": True, "latest": name, "count": min(len(prev) + 1, KEEP_BACKUPS)}
 
 
+@writes
 def restore(d: str, name: str) -> dict:
     """Go back to a snapshot. The current state is snapshotted first, so this can be undone."""
     path = os.path.join(d, "backups", os.path.basename(name))
     if not os.path.isfile(path):
         raise SystemExit("That backup no longer exists.")
-    with zipfile.ZipFile(path) as z:
-        meta = json.loads(z.read("backup.json"))
-        files = [f for f in meta["files"] if f == os.path.basename(f) and f.endswith((".json", ".md"))]
+    # Read and validate every entry before changing live state. Restore is a complete
+    # snapshot of the managed root state, not an overlay on a possibly newer plan.
+    stage = tempfile.mkdtemp(prefix="restore-", dir=os.path.join(d, "cache"))
+    keep_stage = False
+    try:
+        incoming, rollback = os.path.join(stage, "incoming"), os.path.join(stage, "rollback")
+        os.makedirs(incoming)
+        os.makedirs(rollback)
+        with zipfile.ZipFile(path) as z:
+            meta = json.loads(z.read("backup.json"))
+            files = meta.get("files")
+            valid = isinstance(files, list) and bool(files) and all(
+                isinstance(f, str) and f == os.path.basename(f) and f not in (".", "..")
+                and "/" not in f and "\\" not in f and ":" not in f and "\0" not in f
+                and f.endswith((".json", ".md")) for f in files
+            )
+            if not valid or len(set(files)) != len(files) or "project.json" not in files:
+                raise SystemExit("That backup has an invalid state-file list. Nothing was changed.")
+            for f in files:
+                data = z.read(f)
+                if f.endswith(".json"):
+                    json.loads(data.decode("utf-8-sig"))
+                with open(os.path.join(incoming, f), "wb") as out:
+                    out.write(data)
+        current = _state_files(d)
+        for f in current:
+            shutil.copy2(os.path.join(d, f), os.path.join(rollback, f))
         before = backup(d, "before restore")
-        for f in files:
-            tmp = os.path.join(d, f + f".{os.getpid()}.tmp")
-            with open(tmp, "wb") as out:
-                out.write(z.read(f))
-            os.replace(tmp, os.path.join(d, f))
+        try:
+            for f in files:
+                os.replace(os.path.join(incoming, f), os.path.join(d, f))
+            for f in set(current) - set(files):
+                os.remove(os.path.join(d, f))
+        except OSError:
+            # A failed write/deletion must not leave half of each version active.
+            try:
+                for f in current:
+                    os.replace(os.path.join(rollback, f), os.path.join(d, f))
+                for f in set(files) - set(current):
+                    if os.path.exists(os.path.join(d, f)):
+                        os.remove(os.path.join(d, f))
+            except OSError:
+                keep_stage = True
+                raise SystemExit(f"Restore could not finish or roll back. Recovery copies are kept in {stage}; the before-restore backup is {before['latest']}.") from None
+            raise SystemExit("Restore could not finish. The previous state was put back; try again.") from None
+    finally:
+        if not keep_stage:
+            shutil.rmtree(stage)
     return {"restored": name, "files": len(files), "undo": before["latest"]}
 
 

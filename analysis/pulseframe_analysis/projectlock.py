@@ -23,6 +23,7 @@ import time
 WAIT_S = 20.0
 _held: dict[str, list] = {}          # lock file path -> [depth, file]
 _guard = threading.RLock()
+_threads: dict[str, threading.RLock] = {}  # same-thread nesting only; another thread waits
 
 
 def _path(d: str) -> str:
@@ -68,36 +69,48 @@ def writes(fn):
 @contextlib.contextmanager
 def locked(d: str, wait: float = WAIT_S):
     """Hold the project's write lock for the block."""
-    path = os.path.abspath(_path(d))
+    try:
+        path = os.path.normcase(os.path.realpath(_path(d)))
+    except ValueError:  # an invalid path is left to the write to report, as before
+        path = os.path.abspath(_path(d))
+    deadline = time.monotonic() + max(0.0, wait)
     with _guard:
+        thread_lock = _threads.setdefault(path, threading.RLock())
+    message = "Another PULSEFRAME action is still changing this project. Wait a moment and try again."
+    if not thread_lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
+        raise SystemExit(message)
+    try:
         held = _held.get(path)
         if held:
             held[0] += 1
         else:
             try:
                 if not os.path.isdir(d):
-                    raise OSError("no project folder")    # never make one just to lock it
+                    raise OSError("no project folder")
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 f = open(path, "a+b")
-            except (OSError, ValueError):         # a read-only or missing folder: there is nothing to protect, and the write itself will say what is wrong
+            except (OSError, ValueError):
                 f = None
             if f is not None:
-                if os.path.getsize(path) == 0:       # a byte to hold the lock on
-                    f.write(b"0")
-                    f.flush()
-                deadline = time.monotonic() + wait
-                while not _try(f):
-                    if time.monotonic() > deadline:
-                        f.close()
-                        raise SystemExit("Another PULSEFRAME action is still changing this project. Wait a moment and try again.")
-                    time.sleep(0.02)
+                try:
+                    if os.path.getsize(path) == 0:
+                        f.write(b"0")
+                        f.flush()
+                    while not _try(f):
+                        if time.monotonic() >= deadline:
+                            raise SystemExit(message)
+                        time.sleep(0.02)
+                except BaseException:
+                    f.close()
+                    raise
             _held[path] = held = [1, f]
-    try:
-        yield
-    finally:
-        with _guard:
+        try:
+            yield
+        finally:
             held[0] -= 1
             if held[0] == 0:
                 _held.pop(path, None)
                 if held[1] is not None:
                     _release(held[1])
+    finally:
+        thread_lock.release()

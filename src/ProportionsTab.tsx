@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useUnsavedChanges } from "./useUnsavedChanges";
 import type { RefItem } from "./api";
 import { Fold } from "./Fold";
 import { ShapeTraits } from "./ShapeTraits";
@@ -9,10 +10,14 @@ import { artFor, artUrl, type ArtFocus } from "./proportions/art";
 import { RECIPE_ART, sculptUrl } from "./proportions/sculptArt";
 
 /** A character's target shape. The words below the diagram are exactly what pictures and shots of them are asked for. Saving is free and changes no picture already made. */
-export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profile: P.ProportionProfile | null, words: string) => Promise<boolean> }) {
+export function ProportionsTab({ item, onSave, registerLeaveGuard }: { item: RefItem; onSave: (profile: P.ProportionProfile | null, words: string) => Promise<boolean>; registerLeaveGuard?: (guard: (() => Promise<boolean>) | null) => void }) {
   const saved = item.proportions;
   const [p, setP] = useState(() => P.readProfile(saved?.profile, item.id));
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingNow = useRef(false);
+  const canLeave = useUnsavedChanges(dirty, saving, "proportions");
+  useEffect(() => { registerLeaveGuard?.(canLeave); return () => registerLeaveGuard?.(null); }, [registerLeaveGuard, canLeave]);
   const [view, setView] = useState<"art" | "diagram">("art");          // the supplied illustration leads; the diagram drawn from the numbers is one tab away
   const [focus, setFocus] = useState<ArtFocus>(null);                  // the control last touched: the illustration follows it
   const savedProfile = useMemo(() => P.readProfile(saved?.profile, item.id), [saved, item.id]);
@@ -21,7 +26,17 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
   const typeOn = (r: S.Recipe) => r.traits.every(([id, level]) => S.hasTrait(p, id)?.level === level);
   const toggleType = (r: S.Recipe) => change(typeOn(r) ? r.traits.reduce((acc, [id]) => S.removeTrait(acc, id), p) : S.applyRecipe(p, r.id));          // a draft until Save: taking it off again puts the traits back as they were
   const drawing = P.schematic(p);
-  return <div className="shp">
+  const save = async (profile: P.ProportionProfile | null, description: string) => {
+    if (savingNow.current) return;
+    savingNow.current = true; setSaving(true);
+    try {
+      if (await onSave(profile, description)) {
+        if (profile === null) setP(P.createProfile(item.id));
+        setDirty(false);
+      }
+    } finally { savingNow.current = false; setSaving(false); }
+  };
+  return <fieldset className="shp" disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     <p className="dim">The shape this character should keep, apart from the art style. A model is asked for it; nothing can force it, and no picture is measured.</p>
     <div className="shp-cols">
       <div className="shp-controls">
@@ -61,9 +76,9 @@ export function ProportionsTab({ item, onSave }: { item: RefItem; onSave: (profi
     <span className="dim">A shot set to send only your own words does not get them.</span>
     <p className="shp-words">{words || "None: this is an ordinary human shape, so nothing is added."}</p>
     <div className="as-actions">
-      {saved && <button className="btn ghost" onClick={async () => { if (await onSave(null, "")) { setP(P.createProfile(item.id)); setDirty(false); } }}>Remove proportions</button>}
-      <button className="btn primary" disabled={!dirty} onClick={async () => { if (await onSave(p, words)) setDirty(false); }}>Save proportions</button>
+      {saved && <button className="btn ghost" onClick={() => save(null, "")}>Remove proportions</button>}
+      <button className="btn primary" disabled={!dirty || saving} onClick={() => save(p, words)}>{saving ? "Saving…" : "Save proportions"}</button>
     </div>
     {saved && !dirty && <p className="dim" role="status">Saved. Pictures and takes already made stay as they are.</p>}
-  </div>;
+  </fieldset>;
 }

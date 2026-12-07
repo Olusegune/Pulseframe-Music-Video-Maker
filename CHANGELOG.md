@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — recovery and draft-safety audit fixes
+
+- Backup restore validates and stages the snapshot, removes later root state files (so an old production plan does not leave a newer directed plan active), and rolls back if replacement fails. Media stays untouched and the pre-restore backup remains available.
+- Re-saving a `.pulse` inside its project no longer includes the previous destination or partial archive.
+- Project locks serialize threads as well as processes while preserving same-thread nested calls.
+- Leaving unsaved proportions or voice assignments asks before discarding. Editing and dismissal are blocked while their saves are in flight.
+- The chat missing-reason regression uses a deterministic price fixture rather than the live Kie catalogue; a separate test preserves refusal for unavailable models. No paid-action guard was relaxed.
+
 ## 1.90.0 (2026-12-06)
 
 - The Proportions sliders are redone as one tidy list: a Starting point card (starting point, stylization, rounded to angular), then Body and Face, each row the same four parts in the same four places (picture, name, slider, value) so nothing is out of line whether or not it has a picture. Numbers are in plain words (7.5 heads tall, 1 eye width, 50%, Neutral, Angular 40), a small mark on each track shows the Natural value, a control that has moved shows a button to put it back, and the less used controls fold away inside Body and Face. In a narrow panel each slider takes its own line below its name.
