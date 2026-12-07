@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { openStudio } from "./helpers";
+import { openStudio, showTools } from "./helpers";
 
 test.describe("Director style", () => {
   async function open(page: import("@playwright/test").Page) {
-    await openStudio(page);
+    await openStudio(page); await showTools(page);
     const rail = page.locator(".rail");
     await rail.locator('.rail-fold:has-text("Plan")').click();
     await rail.locator("#rail-group-plan").getByRole("button", { name: "Director style" }).click();

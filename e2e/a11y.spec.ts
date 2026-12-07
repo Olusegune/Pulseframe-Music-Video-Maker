@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { openApp, openStudio, sampleProjects, selectShot, showHomeWith } from "./helpers";
+import { openApp, openStudio, sampleProjects, selectShot, showHomeWith, showTools } from "./helpers";
 
 /**
  * Automated accessibility checks with axe-core against WCAG 2.1 A and AA. A scan finds what a machine can find (names, roles, contrast, landmarks, focus order traps);
@@ -27,7 +27,7 @@ test.describe("accessibility (axe, WCAG 2.1 A and AA)", () => {
   test("the Studio with a shot selected", async ({ page }) => { await openStudio(page); await selectShot(page); await scan(page, "Studio, shot selected"); });
   test("the Actions menu", async ({ page }) => { await openStudio(page); await page.getByRole("button", { name: /^Actions/ }).click(); await scan(page, "Actions menu", ".tb-actions"); });
   test("the Asset studio", async ({ page }) => { await openStudio(page); await page.locator(".rail").getByRole("button", { name: /^Assets/ }).click(); await page.locator(".as-body").waitFor(); await scan(page, "Asset studio", ".asset-studio"); });
-  test("the rail's groups", async ({ page }) => { await openStudio(page); await page.locator(".rail").locator('.rail-fold:has-text("Finish")').click(); await scan(page, "Rail groups", ".rail-mid"); });
+  test("the rail's groups", async ({ page }) => { await openStudio(page); await showTools(page); await page.locator(".rail").locator('.rail-fold:has-text("Finish")').click(); await scan(page, "Rail groups", ".rail-mid"); });
   test("the Asset studio Proportions tab", async ({ page }) => { await openStudio(page); await page.locator(".rail").getByRole("button", { name: /^Assets/ }).click(); await page.getByRole("tab", { name: "Proportions" }).click(); await page.getByRole("combobox", { name: "Starting point" }).selectOption("elongated"); await page.locator(".shp").scrollIntoViewIfNeeded(); await page.screenshot({ path: "test-results/proportions.png" }); await scan(page, "Proportions tab", ".asset-studio"); });
   test("Settings", async ({ page }) => {
     await openStudio(page);

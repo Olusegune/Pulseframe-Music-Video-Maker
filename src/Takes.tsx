@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, type Job } from "./api";
 import * as I from "./icons";
 import { ShotSound } from "./ShotSound";
+import { Fold } from "./Fold";
 import { openUpscale } from "./UpscaleSheet";
 
 const isVideo = (p: string) => /\.(mp4|mov|webm|m4v)$/i.test(p);
@@ -67,7 +68,7 @@ export function Takes({ dir, shotId, takes, approved, onUse, onLipSync }: { dir:
         {shown.state === "ready" && shown.output && <button className="btn" onClick={() => openUpscale({ kind: "take", shot: shotId, job: shown.id })} title="Make this take sharper and larger (Topaz video)"><I.Sparkle size={14} /> Upscale…</button>}
         {onLipSync && shown.kind === "lipsync" && !lipSource && <span className="dim">This take is already lip-synced; its original take is gone.</span>}
       </div>
-      <ShotSound dir={dir} shotId={shotId} />
+      <Fold id="take-sound" title="Sound" hint="the song and the take's own sound"><ShotSound dir={dir} shotId={shotId} /></Fold>
       {err && <p className="error-text">{err}</p>}
     </section>
   );

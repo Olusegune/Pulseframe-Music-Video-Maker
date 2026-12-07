@@ -44,3 +44,9 @@ export async function selectShot(page: Page, id = "01-04") {
   await page.locator(".shot-card", { hasText: id }).first().click();
   await expect(page.locator(".insp-tabs")).toBeVisible();
 }
+
+/** Simple mode keeps the rail's four groups behind "More tools": bring them out. */
+export async function showTools(page: Page) {
+  const more = page.locator(".rail").getByRole("button", { name: "More tools" });
+  if (await more.isVisible().catch(() => false)) await more.click();
+}

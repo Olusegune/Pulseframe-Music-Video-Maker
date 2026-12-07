@@ -128,7 +128,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [timelineOpen, setTimelineOpenState] = useState(() => readFlag("pf-timeline", true));     // the timeline can be put away to give the video the room; remembered
   const setTimelineOpen = (v: boolean | ((x: boolean) => boolean)) => setTimelineOpenState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-timeline", n); return n; });
   const needsRef = useRef<ReadonlySet<string>>(new Set());                                  // the shots that need a look, for the key handler
-  const [tlCompact, setTlCompactState] = useState(() => !!readLayout(project.dir).compact);     // compact timeline, remembered for this project
+  const [tlCompact, setTlCompactState] = useState(() => readLayout(project.dir).compact ?? window.innerHeight < 800);     // compact timeline, remembered for this project; on a short screen it starts compact so the picture stays big
   const setTlCompact = (v: boolean | ((x: boolean) => boolean)) => setTlCompactState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeLayout(project.dir, { compact: n }); return n; });
   const [job, setJob] = useState<{ title: string; detail: string } | null>(null);
   const [error, setError] = useState("");
@@ -561,6 +561,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   // the left rail shows the tools of the step the film is at; the other tools are in the other groups (the command palette reaches every one)
   const groups = railGroups({ hasPlan: !!plan, phase: phaseOf(nextStep), promote: guideTip?.open === "voices" ? "voices" : guideTip?.open === "dance" ? "dance" : null });
   const [openGroup, toggleGroup] = useOpenGroup(groups);
+  const [moreTools, setMoreTools] = useState(() => readFlag("pf-rail-more", false));   // Simple mode keeps them away until asked
   const railTool: Record<ToolId, { icon: React.ReactNode; label: string; onClick: () => void; active?: boolean }> = {
     directions: { icon: <I.Mountain />, label: "Directions", onClick: () => setDlOpen(true) },
     art: { icon: <I.ImageIcon />, label: "Art style", onClick: () => setStyleOpen(true) },
@@ -638,7 +639,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Assets />} label="Assets" onClick={() => setAssetsOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
         <div className="rail-mid">
-          {groups.map((g) => <RailGroup key={g.id} id={g.id} label={g.label} hint={g.hint} current={g.current} count={g.tools.length} open={openGroup === g.id} onToggle={() => toggleGroup(g.id)}>{g.tools.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailGroup>)}
+          {(director || moreTools) && groups.map((g) => <RailGroup key={g.id} id={g.id} label={g.label} hint={g.hint} current={g.current} count={g.tools.length} open={openGroup === g.id} onToggle={() => toggleGroup(g.id)}>{g.tools.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailGroup>)}
+          {!director && <button className="rail-fold rail-more-toggle" aria-expanded={moreTools} aria-label={moreTools ? "Less tools" : "More tools"} onClick={() => { setMoreTools(!moreTools); writeFlag("pf-rail-more", !moreTools); }}
+                               title={moreTools ? "Put the specialist tools away" : "Planning, cast, shot and finishing tools. Director Mode shows them always."}><span>{moreTools ? "Less" : "More"}</span><I.Chevron size={10} /></button>}
         </div>
         {plan && <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} />}
         {plan && <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />}
@@ -1211,7 +1214,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
         {lookLabel && onLook && <button className="chip style-chip" onClick={onLook} title="The video's look. Click to choose another; shots already made are not re-rendered">Look: {lookLabel}</button>}
         <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
       <div className="insp-tabs" role="tablist" aria-label="Shot sections">
-        {TABS.map((t) => {
+        {TABS.filter((t) => director || t.id !== "frames" || tab === "frames").map((t) => {
           const b = t.id === "shot" ? "" : tabs.badges[t.id as "keyframe" | "frames" | "video" | "media"];
           return (
             <button key={t.id} role="tab" data-tab={t.id} aria-selected={tab === t.id} className={`insp-tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>

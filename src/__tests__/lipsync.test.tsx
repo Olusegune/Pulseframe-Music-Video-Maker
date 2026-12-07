@@ -93,7 +93,7 @@ describe("does someone on screen sing this", () => {
     expect(html).toContain(">Voice-over<");
     expect(html).toMatch(/aria-checked="true"[^>]*>Voice-over/);
     expect(html).toMatch(/aria-checked="false"[^>]*>Sync the mouth/);
-    expect(choice("auto", null)).toContain("Does Someone on screen sing or speak in this shot?");
+    expect(choice("auto", null)).toContain("Does someone on screen sing or speak in this shot?");
   });
 
   it("shows up under the lip-sync note of a shot that is being synced, so a wrong guess can be corrected", () => {

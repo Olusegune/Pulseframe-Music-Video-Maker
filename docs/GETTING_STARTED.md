@@ -210,8 +210,8 @@ Then press **Direct My Video** (top right). The Director Engine gives every shot
 
 - **Viewer** (centre): the current shot at your project's frame, with the lyric as a subtitle. Rendered takes play in sync with the song.
 - **Top bar** (above the viewer): one orange button, always in the same place, that says the next thing to do. It reads *Direct My Video* until the shots are planned, then *Generate all keyframes*, *Render N shots* (or *Connect a renderer* if no key is set), and finally *Export video*. Everything else is in the **Actions** menu: Ask the Director, Autopilot, Select & review, Approve keyframes, Render, Direct again, adding your own media, and the overnight render. `Esc` or a click elsewhere closes the menu.
-- **Left rail:** Home, Project, Assets and Studio at the top; Check, Review, Export and Settings at the bottom (they appear once there is a shot plan). In between are four groups of tools (opening one folds the others, so the rail stays short): **Plan** (Directions, Art style, Director style, Scenes, Model plans, Make my film, Ask the director, AI), **Cast** (Acting, Performance, Voices, Spoken lines, Dance, Instruments), **Shots** (Continuity, Lighting, Presets, Integrity, Supervisor) and **Finish** (Edit cuts, Motion, Layers, Colour Studio, Colour match, Clean up). The group the film is at is unfolded and has a small gold dot; press a group's name to unfold or fold it, and it stays the way you leave it. Each tool is always in the same group.
-- **Inspector** (right): with nothing selected it is the **Project**: its title and a one-line summary, the materials checklist, the look, and two folded sections (*Frame & quality* and *Story and cast*; a third, *Director notes*, in Director Mode). With a shot selected it has four tabs: **Shot** (what happens, the camera, the acting, continuity; the Director's notes and the script source are folded at the bottom), **Keyframe**, **Compose** and **Video** (which ends with *Your own picture or clip*). A folded section remembers whether you left it open.
+- **Left rail:** Home, Project, Assets and Studio at the top; Check, Review, Export and Settings at the bottom (they appear once there is a shot plan). In between are four groups of tools. **Simple mode** keeps them behind **More** (they are also in `Ctrl+Shift+P`); **Director Mode** shows them always. Opening one folds the others, so the rail stays short: **Plan** (Directions, Art style, Director style, Scenes, Model plans, Make my film, Ask the director, AI), **Cast** (Acting, Performance, Voices, Spoken lines, Dance, Instruments), **Shots** (Continuity, Lighting, Presets, Integrity, Supervisor) and **Finish** (Edit cuts, Motion, Layers, Colour Studio, Colour match, Clean up). The group the film is at is unfolded and has a small gold dot; press a group's name to unfold or fold it, and it stays the way you leave it. Each tool is always in the same group.
+- **Inspector** (right): with nothing selected it is the **Project**: its title and a one-line summary, the materials checklist, the look, and two folded sections (*Frame & quality* and *Story and cast*; a third, *Director notes*, in Director Mode). With a shot selected it has the tabs Shot, Keyframe and Video, and in Director Mode also Compose: **Shot** (what happens, the camera, the acting, continuity; the Director's notes and the script source are folded at the bottom), **Keyframe**, **Compose** (Director Mode) and **Video** (your finished takes first; in Simple mode the checks, prompt, start and end frames and extend are folded under *More for this shot*, and each take's sound under *Sound*). The inspector stands the full height of the window; the timeline sits beside it, and starts compact on a short screen. A folded section remembers whether you left it open.
 - **Timeline** (bottom): song sections in gold, waveform, lyrics and the storyboard. Each shot card shows a real picture: the version in use, else the approved keyframe, else a storyboard image, else a labelled placeholder. A coloured dot shows its status: Planned, Queued, Generating, Ready, Needs review, Failed or Locked. Hover a card to preview it; **double-click** to open the shot viewer. Zoom with **− / Fit / +** or `Ctrl` + mouse wheel; drag the timeline's top edge to make it taller. Click anywhere to jump there. `Space` plays and pauses.
 ![The Studio: the shots on the song's timeline, the player, and the inspector for the selected shot](img/studio.png)
 
@@ -219,7 +219,7 @@ The **Actions** menu in the top bar, with Ask the Director first and the rest gr
 
 ![The Studio's Actions menu](img/actions.png)
 
-The left rail is four groups, **Plan**, **Cast**, **Shots** and **Finish**. The one the film is at is unfolded and marked with a gold dot; press any group's name to unfold or fold it, right in the rail, instead of covering the shot:
+In Director Mode, or after pressing **More**, the left rail has four groups, **Plan**, **Cast**, **Shots** and **Finish**. The one the film is at is unfolded and marked with a gold dot; press any group's name to unfold or fold it, right in the rail, instead of covering the shot:
 
 ![The left rail: Plan, Cast, Shots and Finish, with the group the film is at unfolded](img/rail-more.png)
 
@@ -227,7 +227,7 @@ With nothing selected, the inspector is the **Project**: a summary, the material
 
 ![The Project panel: a summary, the materials checklist, the look, and folded sections](img/project.png)
 
-Select a shot and the inspector has four tabs:
+Select a shot and the inspector shows its tabs (here in Director Mode):
 
 ![A shot's four tabs: Shot, Keyframe, Compose and Video](img/inspector-shot.png)
 

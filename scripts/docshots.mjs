@@ -28,7 +28,7 @@ const openStudio = `${wait(2500)} { const el = [...document.querySelectorAll("*"
   [...document.querySelectorAll("button")].find((b) => b.textContent === "Skip")?.click(); ${wait(500)}`;
 const pickShot = (n) => `{ const c = [...document.querySelectorAll(".shot-card")].find((e) => e.textContent.includes(${JSON.stringify(n)})); if (!c) throw new Error("shot not found"); c.click(); } ${wait(1200)}`;
 const rail = (label) => `{ const find = () => [...document.querySelectorAll(".rail button")].find((x) => x.textContent.trim().startsWith(${JSON.stringify(label)}));
-  let b = find(); if (!b) { document.querySelector(".rail-fold")?.click(); await new Promise((r) => setTimeout(r, 300)); b = find(); }
+  let b = find(); if (!b) { document.querySelector(".rail-more-toggle[aria-expanded=false]")?.click(); await new Promise((r) => setTimeout(r, 300)); document.querySelector(".rail-fold")?.click(); await new Promise((r) => setTimeout(r, 300)); b = find(); }
   if (!b) throw new Error("rail button not found: ${label}"); b.click(); } ${wait(1200)}`;
 const home = (text) => `${wait(2500)} { const b = [...document.querySelectorAll("button, a")].find((x) => x.textContent.trim().includes(${JSON.stringify(text)})); if (!b) throw new Error("not found: ${text}"); b.click(); } ${wait(2500)}`;
 const tab = (t) => `${click("[role=tab]", t)}`;
@@ -64,9 +64,9 @@ export const SHOTS = {
   home: { steps: `${openStudio} ${stubProjects("[]")} ${rail("Home")} ${wait(1500)}`, alt: "The Home screen on a first visit: drop a song, or choose Create from song or New project" },
   "home-returning": { steps: `${openStudio} ${stubProjects(SAMPLE_LIST)} ${rail("Home")} ${wait(1500)}`, alt: "The Home screen with projects: carry on with the last one, start something new, or open an earlier one" },
   actions: { steps: `${openStudio} ${actionsMenu}`, clip: ".topbar, .menu.tb-actions", alt: "The Studio's Actions menu" },
-  "rail-more": { steps: `${openStudio} document.querySelectorAll(".rail-fold")[3].click(); ${wait(600)}`, alt: "The left rail: Plan, Cast, Shots and Finish, with the group the film is at unfolded" },
+  "rail-more": { steps: `${openStudio} document.querySelector(".rail-more-toggle").click(); ${wait(500)} [...document.querySelectorAll(".rail-fold")].find((e) => e.textContent.includes("Finish")).click(); ${wait(600)}`, alt: "The left rail: Plan, Cast, Shots and Finish, with the group the film is at unfolded" },
   project: { steps: `${openStudio} { document.querySelector('[aria-label="Hide the timeline"]').click(); } ${wait(900)}`, clip: ".inspector", alt: "The Project panel: a summary, the materials checklist, the look, and folded sections" },
-  "inspector-shot": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Shot")}`, clip: ".inspector", alt: "A shot's four tabs: Shot, Keyframe, Compose and Video" },
+  "inspector-shot": { steps: `${openStudio} ${click("button", "Director Mode")} ${pickShot("01-04")} ${tab("Shot")}`, clip: ".inspector", alt: "A shot's four tabs: Shot, Keyframe, Compose and Video" },
   "reference-pictures": { steps: `${openStudio} ${scrollTo(".ref-grid")} for (const s of document.querySelectorAll(".ref-tile > .dim")) s.replaceWith(Object.assign(document.createElement("img"), { alt: "" })); ${standIn}`, clip: ".inspector", alt: "The reference pictures in the Project panel, which can be folded away" },
   "model-picker": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${click("button", "Director Mode")} ${wait(800)} ${click('.inspector .mp-current[aria-label^="Model:"]')} document.querySelector('.inspector .mp-current[aria-label^="Model:"]').scrollIntoView({ block: "start" }); ${wait(600)}`, clip: ".inspector", alt: "The model picker open: search, recommended models and the takes video mark" },
   "compare-models": { steps: `${openStudio} ${pickShot("01-04")} ${tab("Video")} ${click("button", "Compare models…")} ${click('.mc-sheet .mp-current')} ${click('.mc-sheet [title="bytedance/seedance-2.0/reference-to-video"]')} ${wait(1200)}`, clip: ".mc-sheet", alt: "Compare models: each model's price and the total, before anything is sent" },

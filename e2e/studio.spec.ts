@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openStudio, selectShot } from "./helpers";
+import { openStudio, selectShot, showTools } from "./helpers";
 
 test.describe("the Studio's top bar", () => {
   test("has exactly one orange button, and it is the next step", async ({ page }) => {
@@ -89,7 +89,7 @@ test.describe("the Studio's top bar", () => {
 test.describe("the left rail", () => {
   test("opening a group folds the others, and the wide-view key hides both side panels and brings them back", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("pf-rail-groups", JSON.stringify({ cast: true, shots: true })));   // saved by an older version
-    await openStudio(page);
+    await openStudio(page); await showTools(page);
     await expect(page.locator(".rail .rail-group.open")).toHaveCount(1);
     const rail = page.locator(".rail");
     await rail.locator('.rail-fold:has-text("Finish")').click();
@@ -106,7 +106,7 @@ test.describe("the left rail", () => {
   });
 
   test("is four groups, Plan, Cast, Shots and Finish, with the group the film is at unfolded and marked", async ({ page }) => {
-    await openStudio(page);
+    await openStudio(page); await showTools(page);
     const rail = page.locator(".rail");
     for (const g of ["Plan", "Cast", "Shots", "Finish"]) await expect(rail.locator(`.rail-fold:has-text("${g}")`)).toBeVisible();
     await expect(rail.locator(".rail-now")).not.toHaveCount(0);                            // where the film is now
@@ -119,7 +119,7 @@ test.describe("the left rail", () => {
   });
 
   test("a group unfolds inside the rail, nothing floats over the shot, Export stays put, it stays as left, and a tool in it works", async ({ page }) => {
-    await openStudio(page);
+    await openStudio(page); await showTools(page);
     const rail = page.locator(".rail");
     const exportBtn = rail.getByRole("button", { name: /^Export/ });
     const where = await exportBtn.boundingBox();
@@ -162,11 +162,11 @@ test.describe("the inspector", () => {
     await expect(page.locator(".insp-fold", { hasText: "Story and cast" })).toHaveAttribute("open", "");
   });
 
-  test("a shot has four tabs, and its own media is a part of the Video tab", async ({ page }) => {
+  test("a shot has three tabs in Simple mode, and its own media is a part of the Video tab", async ({ page }) => {
     await openStudio(page);
     await selectShot(page);
     const tabs = page.locator(".insp-tabs").getByRole("tab");
-    await expect(tabs).toHaveText(["Shot", "Keyframe", "Compose", "Video"]);
+    await expect(tabs).toHaveText(["Shot", "Keyframe", "Video"]);   // Compose is a Director Mode tab
     await page.locator(".insp-tabs").getByRole("tab", { name: "Video" }).click();
     const own = page.locator(".insp-fold", { hasText: "Your own picture or clip" });
     await own.locator("summary").click();

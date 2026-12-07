@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { openStudio } from "./helpers";
+import { openStudio, showTools } from "./helpers";
 
 test.describe("Ask the director, docked", () => {
   async function open(page: import("@playwright/test").Page) {
@@ -36,7 +36,7 @@ test.describe("Ask the director, docked", () => {
 
   test("on a wide window it starts folded, opens beside the studio, and the tool list still reaches it", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 950 });
-    await openStudio(page);
+    await openStudio(page); await showTools(page);
     const panel = page.getByRole("complementary", { name: "Assistant" });
     const box = panel.getByRole("textbox", { name: "Your message" });
     await expect(box).toHaveCount(0);

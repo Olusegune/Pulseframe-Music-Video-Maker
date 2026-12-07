@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.103.0 (2026-12-07)
+
+- The inspector stands the full height of the window, so far more of a shot is visible; the top bar no longer overlaps it.
+- Simple mode is simpler: the specialist tools wait behind **More**, Compose is a Director Mode tab, and the Video tab folds its extras away.
+- Finished takes are at the top of the Video tab.
+- The timeline starts compact on a short screen.
+
 ## 1.102.0 (2026-12-07)
 
 - Rough animation: **Describe its camera move** writes the move into the prompt, for models that take no video.

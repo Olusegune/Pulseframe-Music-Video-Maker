@@ -4,6 +4,7 @@ import { Sheet } from "./Sheet";
 import { LookCheck } from "./LookCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Takes } from "./Takes";
+import { Fold } from "./Fold";
 import { ModelCompare } from "./ModelCompare";
 import { FramesDuo } from "./Frames";
 import { draftModel, draftNote, draftPinsKey } from "./fastDraft";
@@ -185,6 +186,22 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const modelTitle = manifest?.title ?? model;
   const shape = sentShape(manifest, { ...auto, ...pins });
   const renderedOnce = history.some((j) => j.state === "ready");
+  const checks = (<>
+      <details className="vid-checks">
+        <summary><b>Before you render</b>
+          <span className="dim"> · {since?.has_take ? (since.same ? "nothing changed since the last take" : `${since.changes.filter((c) => c.kind !== "prompt_more").length} changes since the last take`) : "first take"}{inputs.length ? ` · ${inputs.filter((i) => i.sent).length} of ${inputs.length} pictures and sounds used` : ""}</span></summary>
+        <TrackRecord stats={track} model={model} title={manifest?.title} />
+        <ChangesSince changes={since} busy={sinceBusy} />
+        <GivenToModel dir={dir} inputs={inputs} />
+        <PromptBudget blocks={blocks} />
+      </details>
+      <FinalPrompt dir={dir} shot={shot.id} kind="video" provider={provider} model={model} director={director} />
+  </>);
+  const extras = (<>
+      <FramesDuo dir={dir} shot={shot.id} />
+
+      <ExtendCard dir={dir} shot={shot} jobs={jobs} onQueued={onQueued} />
+  </>);
   return (
     <div className="vid-panel">
       <PanelHead icon={<I.Clapper size={18} />} title="Video" tag={active ? "Rendering" : renderedOnce ? "Has a take" : undefined} tone="ok"
@@ -193,6 +210,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         ? <div className="note ok"><I.Check size={14} /> Starts from your approved keyframe.</div>
         : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
+      <Takes dir={dir} shotId={shot.id} takes={history.filter((j) => j.state === "ready" && j.output)} approved={approvedTake} onUse={() => onTakeChosen?.()}
+             onLipSync={keys[provider as keyof KeyStatus] && (keys.fal || keys.kie) ? setLipFor : undefined} />
       {!(singing || vocalHeard >= 0.5) && <SingChoice performer={null} value={singSetting} onChange={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
       {lipNotes.length > 0 && <div className="note warn" role="note"><I.Info size={14} /><div><b>Why the mouth may not sync</b><ul className="ls-why">{lipNotes.map((n) => <li key={n}>{n}</li>)}</ul></div></div>}
       {(singing || vocalHeard >= 0.5) && <LipSyncNote performer={singing?.performer ?? null} lyrics={singing?.lyrics ?? []} sing={singSetting} vocalHeard={vocalHeard}
@@ -243,15 +262,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
       </div>
 
-      <details className="vid-checks">
-        <summary><b>Before you render</b>
-          <span className="dim"> · {since?.has_take ? (since.same ? "nothing changed since the last take" : `${since.changes.filter((c) => c.kind !== "prompt_more").length} changes since the last take`) : "first take"}{inputs.length ? ` · ${inputs.filter((i) => i.sent).length} of ${inputs.length} pictures and sounds used` : ""}</span></summary>
-        <TrackRecord stats={track} model={model} title={manifest?.title} />
-        <ChangesSince changes={since} busy={sinceBusy} />
-        <GivenToModel dir={dir} inputs={inputs} />
-        <PromptBudget blocks={blocks} />
-      </details>
-      <FinalPrompt dir={dir} shot={shot.id} kind="video" provider={provider} model={model} director={director} />
+      {director ? checks : <Fold id="vid-more" title="More for this shot" hint="checks, prompt, start and end frames, extend">{checks}{extras}</Fold>}
 
       {director && (
         <details className="adv">
@@ -293,12 +304,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
       {comparing && <ModelCompare dir={dir} shot={shot.id} jobs={history} keys={keys} start={{ provider, model: chosen }} approved={approvedTake}
                                   onQueued={onQueued} onUse={() => onTakeChosen?.()} onClose={() => setComparing(false)} />}
 
-      <FramesDuo dir={dir} shot={shot.id} />
-
-      <ExtendCard dir={dir} shot={shot} jobs={jobs} onQueued={onQueued} />
-
-      <Takes dir={dir} shotId={shot.id} takes={history.filter((j) => j.state === "ready" && j.output)} approved={approvedTake} onUse={() => onTakeChosen?.()}
-             onLipSync={keys[provider as keyof KeyStatus] && (keys.fal || keys.kie) ? setLipFor : undefined} />
+      {director && extras}
 
       {history.length > 0 && (
         <details className="attempts" open={history.some((j) => j.state !== "ready")}>

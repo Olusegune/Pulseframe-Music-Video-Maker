@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { openStudio } from "./helpers";
+import { openStudio, showTools } from "./helpers";
 
 test.describe("Colour Studio", () => {
   test("the LUT section is in view the moment the sheet opens, without scrolling the panel", async ({ page }) => {
-    await openStudio(page);
+    await openStudio(page); await showTools(page);
     const rail = page.locator(".rail");
     await rail.locator('.rail-fold:has-text("Finish")').click();
     await rail.locator("#rail-group-finish").getByRole("button", { name: "Colour Studio" }).click();
