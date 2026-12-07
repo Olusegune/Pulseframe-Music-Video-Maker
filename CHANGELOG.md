@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.99.1 (2026-12-07)
+
+- **Try the free sample project** stopped with "list index out of range". It now opens.
+- A song with lyrics of which not one line could be heard no longer stops the analysis; the sections found from the music are kept.
+
 ## 1.99.0 (2026-12-07)
 
 - **One-row model picker**: the chosen model on one line; click for a search box, recommended models first, and a **takes video** mark with a filter.

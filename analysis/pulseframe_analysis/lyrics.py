@@ -235,6 +235,8 @@ def sections_from_lyrics(sections: list[LyricSection], duration: float, downbeat
 
     timed = [(s, min(ln.start for ln in s.lines if ln.start is not None))
              for s in sections if any(ln.start is not None for ln in s.lines)]
+    if not timed:
+        return []          # not one line was heard (an instrumental, say): the caller keeps the sections found from the music
     out: list[dict] = []
     starts = [bar_start(t) for _, t in timed]
     if starts and starts[0] > 2.0:

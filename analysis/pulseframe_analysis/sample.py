@@ -108,6 +108,7 @@ def finish(d: str) -> dict:
     p = json.load(open(pj, encoding="utf-8"))
     p["lyrics"] = "lyrics.txt"
     p["sample"] = True
+    p["state"] = "analyzed"          # it has just been listened to; opening it must not start again
     json.dump(p, open(pj, "w", encoding="utf-8"), indent=2)
     media.plan_from_song(d, bars=1)
     path = os.path.join(d, "production.json")
