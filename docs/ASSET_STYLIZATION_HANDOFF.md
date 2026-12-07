@@ -63,3 +63,8 @@ Not checked: paid providers, actual visual compliance on the user's sheet, insta
 ## Claude's next safe check
 
 Build this branch with its matching engine. Use a copied project and one real sheet. Verify a strong shape change and a clearly different look in the outgoing prompt first, then let Victor explicitly approve the price for one provider test. Check reference identity, legibility of all sheet views and the viewer's actual dimensions. Never auto-use a new result or batch-regenerate approved shots. Keep the PR draft until installed-app checks are done.
+
+
+## Broader QA follow-up — December 7, 2026
+
+See [the expanded QA report](QA_REPORT_2026-12-07.md) and [Claude continuation prompt](CLAUDE_QA_MERGE_PROMPT.md). Fresh local checks passed 986 frontend tests, all 62 browser tests and 106 focused Python tests (1 Windows-only skip). Exact-commit Windows CI and Rust tests also passed their functional stages, but the overall run failed Rust/Python dependency audits. The report identifies the dependency pins, missing-frame-data console error, FFmpeg compatibility gap and the blocked broad local provider-facing test run. Keep the PR draft until those are resolved; earlier narrow green checks are not a release clearance.
