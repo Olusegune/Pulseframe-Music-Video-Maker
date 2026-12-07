@@ -1,0 +1,131 @@
+{
+  "format": "pulseframe-shotbridge",
+  "schemaVersion": 1,
+  "packageId": "example-0001",
+  "shot": {
+    "id": "S01-04",
+    "name": "Sege opens the door"
+  },
+  "createdBy": {
+    "tool": "written by hand",
+    "blenderVersion": "5.2.0"
+  },
+  "video": {
+    "file": "preview.mp4",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "size": 1
+  },
+  "resolution": {
+    "width": 1280,
+    "height": 720,
+    "pixelAspect": {
+      "num": 1,
+      "den": 1
+    }
+  },
+  "frameRate": {
+    "num": 24,
+    "den": 1
+  },
+  "frames": {
+    "start": 1,
+    "end": 3
+  },
+  "song": {
+    "startSeconds": 12.5,
+    "title": "Exit Plan"
+  },
+  "camera": {
+    "name": "Camera",
+    "sensorWidthMm": 36,
+    "frames": [
+      {
+        "frame": 1,
+        "matrix": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          -5.9,
+          0,
+          0,
+          1,
+          1.6,
+          0,
+          0,
+          0,
+          1
+        ],
+        "focalLengthMm": 35
+      },
+      {
+        "frame": 2,
+        "matrix": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          -5.8,
+          0,
+          0,
+          1,
+          1.6,
+          0,
+          0,
+          0,
+          1
+        ],
+        "focalLengthMm": 35
+      },
+      {
+        "frame": 3,
+        "matrix": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          -5.7,
+          0,
+          0,
+          1,
+          1.6,
+          0,
+          0,
+          0,
+          1
+        ],
+        "focalLengthMm": 35
+      }
+    ]
+  },
+  "assignments": [
+    {
+      "objectName": "SegeProxy",
+      "assetId": "c_sege",
+      "role": "character"
+    }
+  ],
+  "cues": [
+    {
+      "frame": 2,
+      "text": "Hand reaches the handle"
+    }
+  ],
+  "stills": [
+    {
+      "file": "stills/first.png",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 1,
+      "frame": 1
+    }
+  ]
+}
