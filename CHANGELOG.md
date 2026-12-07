@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.97.1 (2026-12-07)
+
+- Kie.ai could fail a Happy Wan render with "File fetch failed" when reference pictures had spaces in their names. Files now go up under names without spaces.
+- Two files with the same name (every rough animation is `video.mp4`) no longer replace each other at Kie.
+- A render that sends a rough animation now keeps its estimated price in the job history.
+
 ## 1.97.0 (2026-12-07)
 
 - **Send the rough animation to the model**: per shot, choose planning only (default), its chosen frames or the video. The Video tab shows what goes; a model that cannot take it is refused before anything is queued.

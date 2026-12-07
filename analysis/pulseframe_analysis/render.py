@@ -1298,6 +1298,14 @@ class Fal:
         return {"state": "done", "url": url} if url else {"state": "failed", "error": "No video in the result."}
 
 
+def _upload_name(path: str, raw: bytes) -> str:
+    """The name a file gets at Kie, which becomes its link. No spaces (some models cannot fetch such a link), and the content's fingerprint,
+    because a second file under the same name (every rough animation is video.mp4) replaces the first."""
+    stem, ext = os.path.splitext(os.path.basename(path))
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._") or "file"
+    return f"{stem[:60]}_{hashlib.sha256(raw).hexdigest()[:12]}{ext.lower()}"
+
+
 def _fal_app(model: str) -> str:
     # Queue status/result live under the app id: owner/app (first two path segments).
     return "/".join(model.split("/")[:2])
@@ -1316,9 +1324,10 @@ class Kie:
     def upload(self, path: str) -> str:
         mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
         with open(path, "rb") as f:
-            data = f"data:{mime};base64," + base64.b64encode(f.read()).decode()
+            raw = f.read()
+        data = f"data:{mime};base64," + base64.b64encode(raw).decode()
         r = requests.post("https://kieai.redpandaai.co/api/file-base64-upload", headers=self.h, timeout=120,
-                          json={"base64Data": data, "uploadPath": "pulseframe", "fileName": os.path.basename(path)})
+                          json={"base64Data": data, "uploadPath": "pulseframe", "fileName": _upload_name(path, raw)})
         _raise(r)
         j = r.json()
         d = j.get("data", j)
@@ -1896,6 +1905,8 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
             digest = hashlib.sha256(fh.read()).hexdigest()[:16]
         key = f"{provider.name}:{digest}"
         hit = cache.get(key)
+        if hit and provider.name == "kie" and " " in hit["url"]:
+            hit = None   # uploaded under the old name, with spaces
         if hit and time.time() - hit["at"] > 3600 and not _still_there(hit["url"]):
             hit = None   # the provider already removed it: upload again rather than send a dead link
         if not hit or time.time() - hit["at"] > ttl:
@@ -2358,9 +2369,6 @@ def _submit_asset(d: str, store: Store, p, j: dict) -> None:
         raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
     try:
         est = estimate_payload(j["provider"], j["model"], man, payload)
-        if j.get("previs") and j["provider"] == "kie":
-            from . import previs
-            est = with_input_video(est, j["model"], payload, previs.sent_seconds(d, j["shot_id"], j["previs"]))
     except Exception:
         est = {"usd": None}
     store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"))   # intent first, then the billable call
@@ -2496,6 +2504,9 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     # Persist intent BEFORE the billable call; the id is persisted the moment it returns.
     try:
         est = estimate_payload(j["provider"], j["model"], man, payload)
+        if j.get("previs") and j["provider"] == "kie":
+            from . import previs
+            est = with_input_video(est, j["model"], payload, previs.sent_seconds(d, j["shot_id"], j["previs"]))
     except Exception:
         est = {"usd": None}
     kf_used = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" and not j.get("refs_only") else None
