@@ -87,6 +87,22 @@ test.describe("the Studio's top bar", () => {
 });
 
 test.describe("the left rail", () => {
+  test("opening a group folds the others, and the wide-view key hides both side panels and brings them back", async ({ page }) => {
+    await openStudio(page);
+    const rail = page.locator(".rail");
+    await rail.locator('.rail-fold:has-text("Finish")').click();
+    await expect(rail.locator("#rail-group-finish")).toBeVisible();
+    await rail.locator('.rail-fold:has-text("Plan")').click();
+    await expect(rail.locator("#rail-group-finish")).toHaveCount(0);
+    await expect(rail.locator(".rail-group.open")).toHaveCount(1);
+    const inspector = page.locator("aside.inspector");
+    await page.locator("body").press("Backslash");
+    await expect(inspector).toHaveClass(/collapsed/);
+    await page.locator("body").press("Backslash");
+    await expect(inspector).not.toHaveClass(/collapsed/);
+    await expect(page.locator(".golden .g-spent")).toHaveCount(0);
+  });
+
   test("is four groups, Plan, Cast, Shots and Finish, with the group the film is at unfolded and marked", async ({ page }) => {
     await openStudio(page);
     const rail = page.locator(".rail");

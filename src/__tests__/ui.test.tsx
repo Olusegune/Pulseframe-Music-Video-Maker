@@ -11,16 +11,13 @@ import { TOUR, Tour, tourSeen } from "../Tour";
 const input = { hasSong: true, shots: [{ id: "a" }, { id: "b" }], keyframes: { a: "x" }, videoReady: new Set<string>(), pending: 1, people: { total: 2, withPicture: 2 }, exported: false };
 
 describe("Golden Path strip markup", () => {
-  const html = renderToStaticMarkup(<GoldenStrip input={input} spent={1.5} budget={20} onGo={() => {}} onTour={() => {}} />);
-  it("shows every step, the current one, the paid marks and the spend", () => {
+  const html = renderToStaticMarkup(<GoldenStrip input={input} onGo={() => {}} onTour={() => {}} />);
+  it("shows every step, the current one and the paid marks, and leaves the spend to the top bar", () => {
     for (const label of ["Song", "Plan", "References", "Keyframes", "Video", "Export"]) expect(html).toContain(`<b>${label}</b>`);
     expect(html).toContain('class="current"');
     expect((html.match(/class="g-paid"/g) ?? []).length).toBe(2);
-    expect(html).toContain("$1.50 / $20");
+    expect(html).not.toContain("g-spent");
     expect(html).toContain("Show the welcome tour");
-  });
-  it("shows no spend when the project has none to report", () => {
-    expect(renderToStaticMarkup(<GoldenStrip input={input} spent={null} budget={null} onGo={() => {}} />)).not.toContain("g-spent");
   });
 });
 

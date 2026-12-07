@@ -232,6 +232,14 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     if (assistOver) setAssistPop(on); else { setAssistWide(on); try { localStorage.setItem("pf-assist", on ? "open" : "closed"); } catch { /* remembered for this visit only */ } }
   };
   const askDirector = () => { if (focus) setFocusMode(false); showAssist(true); setAskNow((n) => n + 1); };
+  // one key clears both side panels for a wider picture and timeline, and puts back what was there
+  const panelsWere = useRef({ inspector: true, assist: false });
+  const toggleSidePanels = () => {
+    if (inspector || assistOpen) { panelsWere.current = { inspector, assist: assistOpen }; setInspector(false); showAssist(false); }
+    else { setInspector(panelsWere.current.inspector || !panelsWere.current.assist); showAssist(panelsWere.current.assist); }
+  };
+  const sidePanels = useRef(toggleSidePanels);
+  sidePanels.current = toggleSidePanels;
   const [filmOpen, setFilmOpen] = useState(false);
   const [layerSel, setLayerSel] = useState<string | null>(null);
   const [focusLayer, setFocusLayer] = useState<Overlay | null>(null);
@@ -484,6 +492,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "hide_layer": if (layerSel) api.overlays<Overlay[]>(project.dir, "list").then((all) => { const o = all.find((x) => x.id === layerSel); return o ? api.overlays(project.dir, "update", { id: o.id, enabled: !o.enabled }) : null; })
           .then(() => window.dispatchEvent(new Event("pf-overlays-changed"))).catch((err) => say(errorText(err))); break;
         case "keys": setKeysHelp((v) => !v); break;
+        case "wide": sidePanels.current(); break;
         case "timeline": setTimelineOpen((v) => !v); break;
         case "timeline_compact": if (timelineOpen) setTlCompact((v) => !v); break;
         case "palette": setPaletteOpen((v) => !v); break;
@@ -700,7 +709,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)} spent={route?.spent_usd ?? null} budget={route?.budget_usd ?? null} input={goldenIn} onGo={goStep} />}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep} />}
         {!assistOpen && whatsNext}
 
         {!plan && onProduce && <div className="pr-callout">
@@ -952,6 +961,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           { id: "mute", label: muted ? "Unmute the player" : "Mute the player", keys: "M", run: () => setMuted((m) => !m) },
           { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
           { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
+          { id: "wide", label: inspector || assistOpen ? "Hide both side panels" : "Bring the side panels back", keys: "\\", run: toggleSidePanels },
           { id: "timeline", label: timelineOpen ? "Hide the timeline" : "Show the timeline", keys: "Ctrl+J", run: () => setTimelineOpen((v) => !v) },
           ...(timelineOpen ? [{ id: "timeline-compact", label: tlCompact ? "Full-height timeline" : "Compact timeline", keys: "Ctrl+Shift+J", run: () => setTlCompact((v) => !v) }] : []),
           ...(hist?.undo_count ? [{ id: "undo-shot", label: `Undo: ${hist.undo[0].label}`, keys: "Ctrl+Shift+U", run: () => stepHist("undo") }] : []),
@@ -1019,7 +1029,19 @@ function RailGroup({ id, label, hint, current, count, children }: { id: string; 
   const saved = (): Record<string, boolean> => { try { const v = JSON.parse(localStorage.getItem(RAIL_GROUPS_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
   const [choice, setChoice] = useState<boolean | undefined>(() => saved()[id]);
   const open = choice ?? current;
-  const toggle = () => { const next = !open; setChoice(next); try { localStorage.setItem(RAIL_GROUPS_KEY, JSON.stringify({ ...saved(), [id]: next })); } catch { /* remembering it is a convenience only */ } };
+  useEffect(() => {
+    const other = (e: Event) => { if ((e as CustomEvent<string>).detail !== id) setChoice(false); };
+    window.addEventListener("pf-rail-open", other);
+    return () => window.removeEventListener("pf-rail-open", other);
+  }, [id]);
+  const toggle = () => {
+    const next = !open;
+    setChoice(next);
+    // one group at a time, so the rail stays short: opening this one folds the others
+    const all = next ? { plan: false, cast: false, shots: false, finish: false } : saved();
+    try { localStorage.setItem(RAIL_GROUPS_KEY, JSON.stringify({ ...all, [id]: next })); } catch { /* remembering it is a convenience only */ }
+    if (next) window.dispatchEvent(new CustomEvent("pf-rail-open", { detail: id }));
+  };
   return (
     <div className={`rail-group ${open ? "open" : ""}`} data-group={id}>
       <button className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={toggle} title={`${hint}${current ? " (where the film is now)" : ""}`}>

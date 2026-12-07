@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.100.0 (2026-12-07)
+
+- A calmer top: finished steps shrink to a tick, and the amount spent shows once.
+- The left rail opens one group of tools at a time.
+- Press `\` to hide both side panels, and again to bring them back.
+
 ## 1.99.1 (2026-12-07)
 
 - **Try the free sample project** stopped with "list index out of range". It now opens.
