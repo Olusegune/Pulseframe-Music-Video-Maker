@@ -19,6 +19,7 @@ import json
 import math
 import mimetypes
 import os
+import platform
 import re
 import sys
 import time
@@ -1519,6 +1520,7 @@ class Google:
 
 
 from .comfy import ComfyUI  # noqa: E402  (comfy imports render lazily)
+from .projectlock import replace_keeping_damaged
 
 
 class OpenAIImages:
@@ -1745,11 +1747,11 @@ def _write(path: str, data) -> None:
         json.dump(data, f, indent=1, ensure_ascii=False)
     for i in range(40):
         try:
-            os.replace(tmp, path)
+            replace_keeping_damaged(tmp, path)
             return
         except PermissionError:
             time.sleep(0.05 * (i + 1) if i < 10 else 0.5)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 class _FileLock:
@@ -1784,6 +1786,15 @@ class _FileLock:
             pass
 
 
+def _home(d: str) -> str:
+    """This project folder on this computer. A waiting render remembers it, so a copy of the folder cannot send (and pay for) it a second time."""
+    where = f"{platform.node()}|{os.path.normcase(os.path.realpath(d))}"
+    return hashlib.sha256(where.encode("utf-8", "surrogatepass")).hexdigest()[:20]
+
+
+MOVED = "Not sent: this project folder was copied or moved after the render was queued. Press Retry if you still want it."
+
+
 class Store:
     """jobs.json shared by several processes. Every save merges this process's jobs (by id) into the file's
     current contents under a lock, so concurrent writers never undo each other's updates."""
@@ -1810,6 +1821,8 @@ class Store:
             else:
                 for j in ([only] if only is not None else self.data["jobs"]):
                     if j["id"] not in idx:
+                        if j.get("state") == "queued":
+                            j.setdefault("home", _home(self.dir))
                         disk["jobs"].append(j)
                     elif j.get("updated", 0) >= disk["jobs"][idx[j["id"]]].get("updated", 0):
                         disk["jobs"][idx[j["id"]]] = j
@@ -1848,6 +1861,13 @@ class Store:
                 job.clear()
                 job.update(dj)
                 return False
+            if dj.get("home") not in (None, _home(self.dir)):
+                dj.update(state="dismissed", error=MOVED, updated=int(time.time()))
+                _write(self.path, disk)
+                job.clear()
+                job.update(dj)
+                emit(event="job", job=job)
+                return False
             c = dj.get("claimed") or {}
             if c.get("pid") not in (None, os.getpid()) and time.time() - c.get("t", 0) < CLAIM_S:
                 job["claimed"] = c
@@ -1877,6 +1897,8 @@ class Store:
 
     def update(self, job: dict, **kw) -> None:
         kw = {**kw, "updated": int(time.time())}
+        if kw.get("state") == "queued":                 # asked for again here, by a person or this renderer
+            kw["home"] = _home(self.dir)
         job.update(kw)
         self._merge_save(job, kw)
         emit(event="job", job=job)

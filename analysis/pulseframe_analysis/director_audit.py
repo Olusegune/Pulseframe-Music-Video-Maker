@@ -23,6 +23,7 @@ import string
 import sys
 import time
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 MIN_SHOT = 1.5          # seconds: below this a generated shot doesn't read
 CROWDED = 2.0           # seconds per action below which a merged shot is flagged
@@ -40,7 +41,7 @@ def _write(path, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _plans(d: str) -> tuple[dict, dict]:

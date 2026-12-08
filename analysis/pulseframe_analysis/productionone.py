@@ -19,6 +19,7 @@ import warnings
 
 from . import safe
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 FORMAT = "production-one-package"
 SCHEMA_VERSIONS = (2,)
@@ -204,7 +205,7 @@ def apply(d: str, path: str, root: str, m: dict, copy, only: set | None = None, 
     kept = os.path.join(folder, f"productionone_{safe.sha1(m['projectId'].encode('utf-8')).hexdigest()[:12]}.json")
     with open(f"{kept}.{os.getpid()}.tmp", "w", encoding="utf-8") as f:
         json.dump(m, f, indent=2, ensure_ascii=False)
-    os.replace(f"{kept}.{os.getpid()}.tmp", kept)
+    replace_keeping_damaged(f"{kept}.{os.getpid()}.tmp", kept)
     report = {"at": int(time.time()), "package": os.path.basename(path), "source": "production-one", "added": added, "updated": updated, "unchanged": unchanged,
               "skipped": skipped, "imported": {"assets": len(use)}}
     project_file = os.path.join(d, "project.json")
@@ -216,5 +217,5 @@ def apply(d: str, path: str, root: str, m: dict, copy, only: set | None = None, 
     project["productionone_import"] = report
     with open(f"{project_file}.{os.getpid()}.tmp", "w", encoding="utf-8") as f:
         json.dump(project, f, indent=2, ensure_ascii=False)
-    os.replace(f"{project_file}.{os.getpid()}.tmp", project_file)
+    replace_keeping_damaged(f"{project_file}.{os.getpid()}.tmp", project_file)
     return report

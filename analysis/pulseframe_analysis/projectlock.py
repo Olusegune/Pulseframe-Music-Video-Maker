@@ -31,20 +31,39 @@ _threads: dict[str, threading.RLock] = {}  # same-thread nesting only; another t
 STATE_FILES = ("project.json", "shots.json", "keyframes.json", "jobs.json", "directed.json", "production.json", "overlays.json")
 
 
+def keep_damaged(path: str) -> None:
+    """Stop before writing over a project file that cannot be read: it may still hold work that can be recovered."""
+    name = os.path.basename(path)
+    if name not in STATE_FILES:
+        return
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except (OSError, ValueError):
+        return                                         # not there (or not readable just now): the writer reports that itself
+    if not raw:
+        return
+    try:
+        json.loads(raw.decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        raise SystemExit(f"This project's file {name} is damaged, so nothing was changed. Restore the project from a backup (or from a copy of it) and try again.")
+
+
+def replace_keeping_damaged(tmp: str, path: str) -> None:
+    """`os.replace` for saved JSON. Every writer goes through here, whether or not it holds the project lock (a test checks that)."""
+    try:
+        keep_damaged(path)
+    except SystemExit:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
+    os.replace(tmp, path)
+
+
 def refuse_damaged(d: str) -> None:
     """Writers read a file, change it and write it back, and a file they cannot read looks empty to them. So nothing is changed while one is damaged."""
     for name in STATE_FILES:
-        try:
-            with open(os.path.join(d, name), "rb") as f:
-                raw = f.read()
-        except (OSError, ValueError):
-            continue                                   # not there (or not readable just now): the writer reports that itself
-        if not raw:
-            continue
-        try:
-            json.loads(raw.decode("utf-8-sig"))
-        except (ValueError, RecursionError):
-            raise SystemExit(f"This project's file {name} is damaged, so nothing was changed. Restore the project from a backup (or from a copy of it) and try again.")
+        keep_damaged(os.path.join(d, name))
 
 
 def _path(d: str) -> str:

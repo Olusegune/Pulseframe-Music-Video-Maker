@@ -21,6 +21,7 @@ import re
 import sys
 import time
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 # (id, label, wording sent to the model, regex that recognises it in the Director's text)
 SIZE = [
@@ -153,7 +154,7 @@ def _save(d: str, data: dict) -> None:
     tmp = _path(d) + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
-    os.replace(tmp, _path(d))
+    replace_keeping_damaged(tmp, _path(d))
 
 
 def _valid(group: str, tid) -> str | None:

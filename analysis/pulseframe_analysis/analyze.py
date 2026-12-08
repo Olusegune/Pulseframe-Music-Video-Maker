@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass, field
 
 import librosa
 import numpy as np
+from .projectlock import replace_keeping_damaged
 
 SR = 22050
 HOP = 512
@@ -281,7 +282,7 @@ def main(argv: list[str]) -> int:
     tmp = a.out + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(asdict(sm), f, indent=1)
-    os.replace(tmp, a.out)
+    replace_keeping_damaged(tmp, a.out)
     return 0
 
 

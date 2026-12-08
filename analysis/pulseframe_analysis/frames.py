@@ -26,6 +26,7 @@ import time
 
 from .shothistory import tracked
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 PROJECT = "project:"
 
@@ -74,7 +75,7 @@ def _write(path, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _plan(d: str) -> tuple[str, dict]:

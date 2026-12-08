@@ -17,6 +17,7 @@ import json
 import os
 import socket
 import sys
+from .projectlock import replace_keeping_damaged
 
 MODES = {
     "cheapest": {"label": "Cheapest", "blurb": "The lowest real price per shot among proven models on Kie and fal (often Hailuo video, Nano Banana stills)."},
@@ -338,7 +339,7 @@ def set_(d: str, data: dict) -> dict:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(p, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
     return status(d)
 
 

@@ -16,6 +16,7 @@ import os
 import sys
 
 from .jsoncache import read_only
+from .projectlock import replace_keeping_damaged
 
 MODES = ("sung", "spoken", "rap", "adlib", "both")
 SPOKEN_SHARE = 0.6                       # a shot whose heard words are mostly spoken is not a dance shot
@@ -49,7 +50,7 @@ def _write_map(d: str, sm: dict) -> None:
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(sm, f, indent=1)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def set_lines(d: str, edits: list[dict]) -> dict:

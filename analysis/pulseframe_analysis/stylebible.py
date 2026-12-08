@@ -24,6 +24,7 @@ import json
 import os
 import sys
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 FIELDS = ("proportions", "palette", "lighting", "materials", "animation", "notes")
 LABEL = {"proportions": "Proportions", "palette": "Palette", "lighting": "Lighting", "materials": "Materials", "animation": "Animation", "notes": "Also"}
@@ -44,7 +45,7 @@ def _write(d: str, project: dict) -> None:
     tmp = p + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(project, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, p)
+    replace_keeping_damaged(tmp, p)
 
 
 def bible_line(project: dict) -> str:

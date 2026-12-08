@@ -28,6 +28,7 @@ import sys
 from .safe import inside
 from .shothistory import tracked
 from .jsoncache import read_only
+from .projectlock import replace_keeping_damaged
 
 FPS = 24
 MODES = ("head", "tail", "window", "speed")
@@ -252,7 +253,7 @@ def prefetch_seconds(project: str, paths: list[str], workers: int = 8) -> None:
             tmp = os.path.join(project, "cache", f"durations.json.{os.getpid()}.tmp")
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(known, f)
-            os.replace(tmp, os.path.join(project, "cache", "durations.json"))
+            replace_keeping_damaged(tmp, os.path.join(project, "cache", "durations.json"))
         except OSError:
             pass                                    # only a memory: the answers above are right either way
 

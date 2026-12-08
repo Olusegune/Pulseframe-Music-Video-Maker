@@ -20,6 +20,7 @@ import re
 import sys
 import time
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 USER_LIB = os.path.join(os.path.expanduser("~"), ".pulseframe", "directions.json")
 
@@ -267,7 +268,7 @@ def _write(path, data):
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _user() -> list[dict]:

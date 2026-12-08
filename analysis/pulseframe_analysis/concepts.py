@@ -16,6 +16,7 @@ from dataclasses import asdict
 
 from .director import openai_error, DEFAULT_MODEL, _client, resolve_model
 from .script_import import Character, Scene, _make_shot, consolidate, time_shots
+from .projectlock import replace_keeping_damaged
 
 
 
@@ -44,11 +45,11 @@ def _write(path: str, data) -> None:
         json.dump(data, f, indent=1, ensure_ascii=False)
     for i in range(40):  # Windows: the target may be open in another process for a moment
         try:
-            os.replace(tmp, path)
+            replace_keeping_damaged(tmp, path)
             return
         except PermissionError:
             time.sleep(0.05 * (i + 1) if i < 10 else 0.5)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _style_ids() -> list[str]:

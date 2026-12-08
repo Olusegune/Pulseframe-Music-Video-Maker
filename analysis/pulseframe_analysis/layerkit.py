@@ -24,6 +24,7 @@ import uuid
 
 from . import overlays as O
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 STYLES_PATH = os.path.join(os.path.expanduser("~"), ".pulseframe", "layer_styles.json")
 TEMPLATES_PATH = os.path.join(os.path.expanduser("~"), ".pulseframe", "layer_templates.json")
@@ -59,7 +60,7 @@ def _write(path: str, data) -> None:
         json.dump(data, f, indent=1, ensure_ascii=False)
     for i in range(40):
         try:
-            os.replace(tmp, path)
+            replace_keeping_damaged(tmp, path)
             return
         except PermissionError:
             if i == 39:

@@ -20,6 +20,7 @@ import os
 import re
 import sys
 import time
+from .projectlock import replace_keeping_damaged
 
 MODEL = "gemini-2.5-flash"
 ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -215,7 +216,7 @@ def run(d: str, x: dict) -> dict:
     tmp = _path(d) + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, _path(d))
+    replace_keeping_damaged(tmp, _path(d))
     return out
 
 

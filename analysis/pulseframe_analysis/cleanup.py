@@ -20,6 +20,7 @@ import time
 import uuid
 from .render import read_jobs
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 GEN = "generations"
 TRASH = "trash"
@@ -54,7 +55,7 @@ def _write(path: str, data) -> None:
         json.dump(data, f, indent=2, ensure_ascii=False)
     for i in range(40):                     # Windows: the target may be open in another process for a moment
         try:
-            os.replace(tmp, path)
+            replace_keeping_damaged(tmp, path)
             return
         except PermissionError:
             if i == 39:

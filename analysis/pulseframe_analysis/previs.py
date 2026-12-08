@@ -24,6 +24,7 @@ import zipfile
 from . import safe, shotbridge
 from .projectlock import locked, writes
 from .shotbridge import Refused
+from .projectlock import replace_keeping_damaged
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PLAIN = (".mp4", ".mov", ".webm")
@@ -53,7 +54,7 @@ def _save(d: str, s: dict) -> None:
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(s, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _shot(d: str, shot_id) -> dict:
@@ -222,12 +223,12 @@ def attach(d: str, shot_id: str, source: str, mapping: dict | None = None) -> di
             folder = os.path.join(d, *rel.split("/"))
             os.makedirs(folder)
             video = f"{rel}/video{part['ext']}"
-            os.replace(part["video"], os.path.join(d, *video.split("/")))
+            replace_keeping_damaged(part["video"], os.path.join(d, *video.split("/")))
             stills = []
             m = part["manifest"]
             for path, meta in zip(part["stills"], (m or {}).get("stills", [])):
                 name = os.path.basename(path)
-                os.replace(path, os.path.join(folder, name))
+                replace_keeping_damaged(path, os.path.join(folder, name))
                 stills.append({"file": f"{rel}/{name}", "frame": meta["frame"]})
             if m:
                 with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as f:

@@ -19,6 +19,7 @@ import os
 import sys
 import time
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 SEV_ORDER = {"major": 0, "minor": 1, "info": 2}
 
@@ -35,7 +36,7 @@ def _write(path, data):
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _id(*parts) -> str:

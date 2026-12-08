@@ -26,6 +26,7 @@ import sys
 import time
 from .projectlock import writes
 from .projectlock import locked
+from .projectlock import replace_keeping_damaged
 
 PLAN_DIR = "producer"
 PKG_DIR = "package"
@@ -58,7 +59,7 @@ def _write(path, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def emit(**kw) -> None:
@@ -605,7 +606,7 @@ def export_package(d: str, dest: str) -> dict:
             for arc, src in extra.items():
                 z.write(src, arc)
             z.writestr("pulseframe_manifest.json", json.dumps(m, indent=2, ensure_ascii=False))
-        os.replace(tmp, dest)
+        replace_keeping_damaged(tmp, dest)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)

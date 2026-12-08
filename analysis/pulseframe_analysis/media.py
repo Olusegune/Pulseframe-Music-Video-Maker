@@ -22,6 +22,7 @@ IMAGE_EXT = {"png", "jpg", "jpeg", "webp"}
 VIDEO_EXT = {"mp4", "mov", "webm", "m4v", "mkv"}
 MOTIONS = ["none", "zoom_in", "zoom_out", "pan_left", "pan_right", "pan_up", "pan_down"]
 from .transitions import TRANSITIONS, clean_seconds   # how a shot enters: cut, dissolve, dips, wipes, slides, whips, zoom through (see transitions.py)
+from .projectlock import replace_keeping_damaged
 OWN = "own"
 
 
@@ -37,7 +38,7 @@ def _write(path, data):
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def media_kind(path: str) -> str:

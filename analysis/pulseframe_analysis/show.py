@@ -24,6 +24,7 @@ import sys
 import time
 import uuid
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 SCHEMA = 1
 TRANSITIONS = ("cut", "black", "flow")
@@ -50,7 +51,7 @@ def _write(path, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _slug(title: str) -> str:

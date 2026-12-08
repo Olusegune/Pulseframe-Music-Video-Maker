@@ -19,6 +19,7 @@ import time
 from .jsoncache import read_only
 
 import numpy as np
+from .projectlock import replace_keeping_damaged
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 AUDIO_EXT = {".mp3", ".wav", ".m4a", ".flac", ".aac", ".ogg"}
@@ -150,7 +151,7 @@ def choreo_set(d: str, data: dict) -> dict:
         out["plan"] = choreo_get(d)["plan"]   # a designed plan survives edits to the setup (redesign to refresh it)
     tmp = os.path.join(d, f"choreography.json.{os.getpid()}.tmp")
     json.dump(out, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    os.replace(tmp, os.path.join(d, "choreography.json"))
+    replace_keeping_damaged(tmp, os.path.join(d, "choreography.json"))
     return out
 
 

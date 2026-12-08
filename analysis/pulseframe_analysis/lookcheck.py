@@ -20,6 +20,7 @@ import sys
 
 from . import styleguard as SG
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 
 def _read(path: str, default):
@@ -35,7 +36,7 @@ def _write(d: str, project: dict) -> None:
     tmp = p + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(project, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, p)
+    replace_keeping_damaged(tmp, p)
 
 
 def _made_in(jobs: list[dict], rel: str) -> str | None:

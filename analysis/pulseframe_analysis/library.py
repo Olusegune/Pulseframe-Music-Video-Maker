@@ -25,6 +25,7 @@ import time
 import uuid
 
 from .shothistory import tracked
+from .projectlock import replace_keeping_damaged
 
 KINDS = ["character", "set", "prop", "wardrobe", "lighting", "style", "video", "audio"]
 # order references are sent in when a model takes fewer than we have
@@ -56,11 +57,11 @@ def _write(path: str, data) -> None:
         json.dump(data, f, indent=2, ensure_ascii=False)
     for i in range(40):  # Windows: the target may be open in another process for a moment
         try:
-            os.replace(tmp, path)
+            replace_keeping_damaged(tmp, path)
             return
         except PermissionError:
             time.sleep(0.05 * (i + 1) if i < 10 else 0.5)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def media_kind(path: str) -> str:

@@ -37,6 +37,7 @@ import time
 import uuid
 
 from .projectlock import locked
+from .projectlock import replace_keeping_damaged
 
 PROTOCOL = "2025-06-18"
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")     # the versions this server speaks; a client is answered with its own if it is one of these, else the newest
@@ -572,7 +573,7 @@ def _write(path: str, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _ppath(d: str) -> str:
@@ -589,7 +590,7 @@ def _log(d: str, who: str, name: str, args: dict, outcome: str) -> None:
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if os.path.exists(path) and os.path.getsize(path) > LOG_MAX:
-            os.replace(path, path + ".1")
+            replace_keeping_damaged(path, path + ".1")
         with open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps({"t": int(time.time()), "actor": who, "tool": name, "args": json.dumps(args)[:600], "outcome": outcome[:300]}, ensure_ascii=False) + "\n")
     except OSError:

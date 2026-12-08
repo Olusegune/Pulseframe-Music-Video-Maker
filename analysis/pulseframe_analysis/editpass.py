@@ -28,6 +28,7 @@ import time
 import uuid
 
 from .projectlock import locked
+from .projectlock import replace_keeping_damaged
 
 MIN_SHOT_S = 0.8               # a pass never leaves a shot shorter than this
 ALREADY_ON_MARK_S = 0.04       # a cut this close to a mark of the song is already on it
@@ -72,7 +73,7 @@ def _write(path: str, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _num(v, default=None):

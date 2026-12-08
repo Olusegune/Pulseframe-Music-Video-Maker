@@ -25,6 +25,7 @@ from .choreo import numbered_sections, section_at, _plan, _read
 from .onboarding import choreo_get, HOOK_SECTION
 from .singers import SPOKEN_SHARE, spoken_share
 from . import emotion
+from .projectlock import replace_keeping_damaged
 
 FORMATIONS = ["in a line facing the camera", "in a V with the lead at the point", "in a circle facing in", "in two staggered rows", "in a diagonal line",
               "spread out in a loose cluster", "in a wide arc"]
@@ -177,7 +178,7 @@ def plan(d: str, traditions: list[str] | None = None, seed: int = 1, pose_to_pos
     tmp = os.path.join(d, f"choreography.json.{os.getpid()}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(c, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, os.path.join(d, "choreography.json"))
+    replace_keeping_damaged(tmp, os.path.join(d, "choreography.json"))
 
     ptp = _set_end_poses(d, picks) if pose_to_pose else 0
     return {"plan": plan_, "signature": {"id": sig["id"], "name": sig["name"]}, "shots": len(out_shots), "skipped": len(skipped), "end_poses": ptp,
@@ -215,7 +216,7 @@ def clear_unfit(d: str) -> dict:
     tmp = os.path.join(d, f"choreography.json.{os.getpid()}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(c, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, os.path.join(d, "choreography.json"))
+    replace_keeping_damaged(tmp, os.path.join(d, "choreography.json"))
     return {"cleared": len(bad), "shots": sorted(bad)}
 
 

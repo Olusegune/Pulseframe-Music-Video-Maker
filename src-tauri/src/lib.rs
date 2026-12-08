@@ -247,7 +247,24 @@ fn read_json(path: &Path) -> Option<Value> {
     fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok())
 }
 
+const STATE_FILES: [&str; 7] = ["project.json", "shots.json", "keyframes.json", "jobs.json", "directed.json", "production.json", "overlays.json"];
+
+/// A project file that cannot be read may still hold work that can be recovered, so it is never written over.
+fn keep_damaged(path: &Path) -> Result<(), String> {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if !STATE_FILES.contains(&name) {
+        return Ok(());
+    }
+    let Ok(raw) = fs::read(path) else { return Ok(()) };
+    let body = raw.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&raw);
+    if !raw.is_empty() && serde_json::from_slice::<Value>(body).is_err() {
+        return Err(format!("This project's file {name} is damaged, so nothing was changed. Restore the project from a backup (or from a copy of it) and try again."));
+    }
+    Ok(())
+}
+
 fn write_json(path: &Path, v: &Value) -> Result<(), String> {
+    keep_damaged(path)?;
     // Write-then-rename so a crash never leaves a half-written project file.
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, serde_json::to_string_pretty(v).map_err(err)?).map_err(err)?;
@@ -3576,5 +3593,23 @@ mod cover_tests {
         fs::write(dir.join("keyframes.json"), r#"{"directed": {"S2": "project:generations/b.png", "S1": "project:../secret.png", "S0": "project:generations/missing.png"}}"#).unwrap();
         assert_eq!(cover(&dir), Some("generations/b.png".to_string()));
         fs::remove_dir_all(&base).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod damaged_files {
+    use super::*;
+
+    #[test]
+    fn a_damaged_project_file_is_not_written_over() {
+        let d = std::env::temp_dir().join(format!("pf-damaged-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let p = d.join("project.json");
+        fs::write(&p, "{\"name\": \"half").unwrap();
+        assert!(write_json(&p, &serde_json::json!({})).unwrap_err().contains("damaged"));
+        assert_eq!(fs::read_to_string(&p).unwrap(), "{\"name\": \"half");
+        fs::write(&p, "{}").unwrap();
+        assert!(write_json(&p, &serde_json::json!({"name": "ok"})).is_ok());
+        fs::remove_dir_all(&d).unwrap();
     }
 }

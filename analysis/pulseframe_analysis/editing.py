@@ -22,6 +22,7 @@ import time
 
 from .projectlock import locked
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 SCHEMA = 1
 FPS = 24
@@ -56,7 +57,7 @@ def _write(path: str, data) -> None:
         json.dump(data, f, indent=1, ensure_ascii=False)
     for i in range(40):
         try:
-            os.replace(tmp, path)
+            replace_keeping_damaged(tmp, path)
             return
         except PermissionError:
             if i == 39:
