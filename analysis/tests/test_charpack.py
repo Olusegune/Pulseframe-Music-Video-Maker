@@ -129,3 +129,137 @@ def test_every_panel_has_an_id_the_engine_reads_back():
             assert charpack.split(pid("c1", sheet, key)) == (sheet, key, "c1")
     assert charpack.split("pack_nonsense.x__c1") == ("", "", "") and charpack.split("view_front__c1") == ("", "", "")
     assert sum(len(p) for _, p in charpack.SHEETS.values()) <= refgen.MAX_BATCH
+
+
+def approved_front(d):
+    item = character(d, "Ada", (80, 120), "red")
+    charpack.set_master(d, item, "c1.png", list(charpack.SHOWS), True)
+    job = make(d, [pid(item, "turnaround", "front")])[pid(item, "turnaround", "front")]
+    refgen.use(d, job["id"])
+    return item, job
+
+
+def test_explicit_panel_routing_preserves_originals_and_queued_revision(wired):
+    item, job = approved_front(wired)
+    shot = {"id": "S01-01", "performers": ["Ada"]}
+    project, lib = library.load(wired)
+    assert len(library.reference_files(wired, project, shot)) == 1
+    charpack.route_panel(wired, item, "turnaround.front", True)
+    project, lib = library.load(wired)
+    files = library.reference_files(wired, project, shot)
+    assert len(files) == 2 and files[1]["role"] == "identity"
+    assert any(f["path"].endswith(job["output"]) for f in files)
+    used = library.record_refs(wired, lib, shot, 1)
+    assert len(used) == 2 and all(r["sha256"] for r in used)
+    charpack.route_panel(wired, item, "turnaround.front", False)
+    project, lib = library.load(wired)
+    assert next(i for i in lib["items"] if i["id"] == item)["files"] == ["c1.png"]
+    assert len(library.reference_files(wired, project, shot)) == 1
+    # A previously queued job must still receive the approved panel, via its stored revision.
+    assert len(library.reference_files(wired, project, shot, job_refs=used)) == 2
+    assert os.path.isfile(os.path.join(wired, job["output"]))
+
+
+def test_unapproved_or_outdated_panel_cannot_be_routed(wired):
+    item, _ = approved_front(wired)
+    with pytest.raises(SystemExit, match="Approve"):
+        charpack.route_panel(wired, item, "poses.walk", True)
+    charpack.set_master(wired, item, "c1.png", list(charpack.SHOWS), True)
+    with pytest.raises(SystemExit, match="earlier design"):
+        charpack.route_panel(wired, item, "turnaround.front", True)
+
+
+def test_applied_style_change_marks_panel_outdated_without_replacing_it(wired):
+    item = character(wired, "Ada", (80, 120), "red")
+    charpack.set_master(wired, item, "c1.png", list(charpack.SHOWS), True, use_style=True)
+    job = make(wired, [pid(item, "turnaround", "front")])[pid(item, "turnaround", "front")]
+    refgen.use(wired, job["id"])
+    p, lib = library.load(wired)
+    p["look"] = {"style": "anime"}
+    library.save_library(wired, p, lib)
+    row = panel(wired, item, "turnaround", "front")
+    assert row["outdated"] and row["file"] == job["output"]
+    with pytest.raises(SystemExit, match="earlier design"):
+        charpack.route_panel(wired, item, "turnaround.front", True)
+
+
+def test_cancel_is_character_scoped_and_preserves_submitted_and_approved(wired):
+    item, approved = approved_front(wired)
+    other = character(wired, "Ben", (80, 120), "blue", "c2")
+    charpack.set_master(wired, other, "c2.png", list(charpack.SHOWS), True)
+    ids = [pid(item, "poses", "walk"), pid(item, "poses", "seated"), pid(other, "poses", "walk")]
+    refgen.queue(wired, ids, "kie", "fake/model", confirmed=True, views=ids)
+    store = R.Store(wired)
+    sent = next(j for j in store.jobs if j.get("asset_id") == ids[1])
+    store.update(sent, state="submitted", provider_job_id="already-sent")
+    charpack.cancel_pending(wired, item)
+    states = {j["asset_id"]: j["state"] for j in R.Store(wired).jobs}
+    assert states[ids[0]] == "dismissed" and states[ids[1]] == "submitted" and states[ids[2]] == "queued"
+    assert panel(wired, item, "turnaround", "front")["file"] == approved["output"]
+
+
+def test_cancellation_does_not_clobber_a_renderer_claim_or_newer_submission(wired):
+    import time
+    item = character(wired, "Ada", (80, 120), "red")
+    charpack.set_master(wired, item, "c1.png", list(charpack.SHOWS), True)
+    ids = [pid(item, "poses", "walk")]
+    refgen.queue(wired, ids, "kie", "fake/model", confirmed=True, views=ids)
+    stale = R.Store(wired)
+    live = R.Store(wired)
+    live.update(live.jobs[0], claimed={"pid": 12345, "t": time.time()})
+    assert not stale.cancel_pending(stale.jobs[0])
+    live.update(live.jobs[0], state="submitted", provider_job_id="p1")
+    assert not stale.cancel_pending(stale.jobs[0])
+    assert R.Store(wired).jobs[0]["state"] == "submitted"
+
+
+def test_routed_panel_reaches_the_shot_payload_and_model_limit_preview(wired):
+    item, job = approved_front(wired)
+    shot = {"id": "S01-01", "performers": ["Ada"], "visual_prompt": "Ada greets us.", "description": "Ada greets us.", "start": 0, "end": 3}
+    with open(os.path.join(wired, "production.json"), "w") as f:
+        json.dump({"scenes": [{"number": 1, "shots": [shot]}]}, f)
+    charpack.route_panel(wired, item, "turnaround.front", True)
+    preview = R.preview(wired, "S01-01", "kie", "fake/model", {}, kind="image")
+    assert any(r["path"] == job["output"] for r in preview["references"])
+    assert len(preview["payload"]["image_urls"]) == 2
+    R.enqueue(wired, ["S01-01"], "kie", "fake/model", {}, kind="image")
+    R.run(wired, poll_every=0)
+    assert any(job["output"].split("/")[-1] in url for url in FakeKie.sent[-1]["image_urls"])
+
+
+def test_pack_quote_cannot_queue_a_changed_master(wired):
+    item = character(wired, "Ada", (80, 120), "red")
+    charpack.set_master(wired, item, "c1.png", list(charpack.SHOWS), True)
+    ids = [pid(item, "turnaround", "front")]
+    quote = refgen.estimate(wired, ids, "kie", "fake/model", views=ids)
+    charpack.set_master(wired, item, "c1.png", list(charpack.SHOWS), True, change="Blue jacket")
+    with pytest.raises(SystemExit, match="confirm again"):
+        refgen.queue(wired, ids, "kie", "fake/model", confirmed=True, views=ids, quote_signature=quote["signature"])
+    assert R.Store(wired).jobs == []
+
+
+def test_a_changed_master_file_cannot_silently_change_a_queued_panel(wired):
+    item = character(wired, "Ada", (80, 120), "red")
+    charpack.set_master(wired, item, "c1.png", list(charpack.SHOWS), True)
+    ids = [pid(item, "poses", "walk")]
+    quote = refgen.estimate(wired, ids, "kie", "fake/model", views=ids)
+    refgen.queue(wired, ids, "kie", "fake/model", confirmed=True, views=ids, quote_signature=quote["signature"])
+    Image.new("RGB", (80, 120), "green").save(os.path.join(wired, "c1.png"))
+    R.run(wired, poll_every=0)
+    job = R.Store(wired).jobs[0]
+    assert job["state"] == "failed" and "master picture changed" in job["error"]
+    assert FakeKie.sent == []
+
+
+def test_take_records_design_dependency_and_warns_without_changing_approval(wired):
+    item, _ = approved_front(wired)
+    shot = {"id": "S01-01", "performers": ["Ada"]}
+    p, lib = library.load(wired)
+    used = library.record_refs(wired, lib, shot, 1)
+    assert used[0]["design_context"]
+    saved_take = {"refs_used": used}
+    assert library._earlier(lib, {}, saved_take, library._pack_contexts(p, lib)) == []
+    charpack.set_master(wired, item, "c1.png", list(charpack.SHOWS), True, change="Blue jacket")
+    p, lib = library.load(wired)
+    assert library._earlier(lib, {}, saved_take, library._pack_contexts(p, lib)) == ["Ada"]
+    assert saved_take == {"refs_used": used}
