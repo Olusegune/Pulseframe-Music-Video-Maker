@@ -27,8 +27,8 @@ _guard = threading.RLock()
 _threads: dict[str, threading.RLock] = {}  # same-thread nesting only; another thread waits
 
 
-# the files that hold a filmmaker's work and what was paid for
-STATE_FILES = ("project.json", "shots.json", "keyframes.json", "jobs.json", "directed.json", "production.json", "songmap.json", "overlays.json")
+# the files that hold a filmmaker's work and what was paid for (the song map is not here: nothing writes it back without first reading its lyrics)
+STATE_FILES = ("project.json", "shots.json", "keyframes.json", "jobs.json", "directed.json", "production.json", "overlays.json")
 
 
 def refuse_damaged(d: str) -> None:

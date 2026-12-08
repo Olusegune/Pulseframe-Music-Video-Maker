@@ -12,9 +12,14 @@ os.environ.setdefault("PULSEFRAME_NO_AUTODETECT", "1")      # tests never pick u
 
 # No test may reach the internet or read a saved key (a unit run once tried to call fal.ai). Loopback stays open for the fake local servers.
 # This covers the test process; child processes get a dead proxy, which stops ordinary HTTP clients.
-for _name in list(os.environ):
-    if _name.upper().endswith(("_KEY", "_API_KEY")) and _name.upper().startswith(("FAL", "KIE", "OPENAI", "OPENROUTER", "GOOGLE", "GEMINI", "PULSEFRAME")):
-        del os.environ[_name]
+def strip_keys(env):
+    """Take every key out of the environment, whoever it belongs to: a list of providers missed ElevenLabs once."""
+    for name in list(env):
+        if name.upper().endswith("_KEY"):
+            del env[name]
+
+
+strip_keys(os.environ)
 for _name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
     os.environ[_name] = "http://127.0.0.1:9"
 os.environ["NO_PROXY"] = os.environ["no_proxy"] = "localhost,127.0.0.1,::1"
