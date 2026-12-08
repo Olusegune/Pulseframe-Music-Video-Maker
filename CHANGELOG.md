@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.107.0 (2026-12-08)
+
+- Home: carry on with your last project beside **Start something new**, with the other actions below, in one window.
+- Home: project cards show the first approved keyframe, or a waveform until there is one.
+- Home: projects with the same name show their folders.
+
 ## 1.106.0 (2026-12-08)
 
 - Reference pack: add a single expression, vocal or pose panel to shot references; compare a panel with its master; stop waiting panels; contact sheets are labelled.

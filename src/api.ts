@@ -30,7 +30,7 @@ export type Scene = {
 export type Character = { name: string; archetype: string; appearance: string; motivation: string; acting_notes: string };
 export type Plan = { meta: Record<string, string>; characters: Character[]; scenes: Scene[]; model?: string };
 
-export type ProjectSummary = { dir: string; title: string; state: string; modified: number; song: string; onboarding?: { stage: string } };
+export type ProjectSummary = { dir: string; title: string; state: string; modified: number; song: string; art?: string | null; onboarding?: { stage: string } };
 export type LoadedProject = {
   dir: string;
   project: { title: string; state: string; song: string; lyrics?: string; script?: string; aspect_ratio?: string; artist?: string; look?: Look | string;

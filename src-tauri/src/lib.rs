@@ -796,6 +796,24 @@ fn hidden_count(app: AppHandle) -> usize {
     hidden(&app).len()
 }
 
+/// The picture a project is shown with on Home: its first approved keyframe. Only a picture that really is inside the project is handed out.
+fn cover(dir: &Path) -> Option<String> {
+    let kf = read_json(&dir.join("keyframes.json"))?;
+    let root = fs::canonicalize(dir).ok()?;
+    for plan in ["directed", "production"].iter().filter_map(|p| kf.get(p)) {
+        let mut shots: Vec<(&String, &Value)> = plan.as_object().into_iter().flatten().collect();
+        shots.sort_by(|a, b| a.0.cmp(b.0));
+        for (_, v) in shots {
+            let Some(rel) = v.as_str().and_then(|s| s.strip_prefix("project:")) else { continue };
+            let picture = Path::new(rel).extension().and_then(|e| e.to_str()).map(|e| matches!(e.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "webp"));
+            if picture == Some(true) && fs::canonicalize(dir.join(rel)).map(|f| f.starts_with(&root)).unwrap_or(false) {
+                return Some(rel.to_string());
+            }
+        }
+    }
+    None
+}
+
 #[tauri::command]
 fn list_projects(app: AppHandle) -> Result<Vec<Value>, String> {
     let mut out = vec![];
@@ -824,6 +842,7 @@ fn list_projects(app: AppHandle) -> Result<Vec<Value>, String> {
                 .map(|d| d.as_secs()).unwrap_or(0);
             p["dir"] = json!(dir.to_string_lossy());
             p["modified"] = json!(modified);
+            p["art"] = json!(cover(&dir));                       // never what the project file itself says
             out.push(p);
         }
     }
@@ -3513,5 +3532,23 @@ CertUtil: -hashfile command completed successfully.", want)).as_deref(), Some(wa
     fn engine_python_exists() {
         let Some((_, py)) = dev_engine() else { return }; // CI / installed layouts have no dev venv
         assert!(py.exists(), "engine venv missing at {:?}", py);
+    }
+}
+
+#[cfg(test)]
+mod cover_tests {
+    use super::*;
+
+    #[test]
+    fn a_cover_is_the_first_approved_keyframe_and_never_a_file_outside_the_project() {
+        let base = std::env::temp_dir().join(format!("pf-cover-{}", std::process::id()));
+        let dir = base.join("project");
+        fs::create_dir_all(dir.join("generations")).unwrap();
+        fs::write(base.join("secret.png"), b"x").unwrap();
+        fs::write(dir.join("generations/b.png"), b"x").unwrap();
+        assert_eq!(cover(&dir), None);
+        fs::write(dir.join("keyframes.json"), r#"{"directed": {"S2": "project:generations/b.png", "S1": "project:../secret.png", "S0": "project:generations/missing.png"}}"#).unwrap();
+        assert_eq!(cover(&dir), Some("generations/b.png".to_string()));
+        fs::remove_dir_all(&base).unwrap();
     }
 }
