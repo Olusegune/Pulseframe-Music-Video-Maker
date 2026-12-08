@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.109.1 (2026-12-08)
+
+- Retry, Try again and Send again now show the price and ask before sending, because each is a new paid render.
+- Restoring a backup keeps the record of paid renders and never sends a waiting one again.
+- Opening a .pulse project never sends renders that were waiting inside it. A package that cannot be opened leaves nothing behind.
+- A damaged or locked project file is no longer written over. The app says which file and asks you to restore.
+- A second renderer no longer marks a send that is still running as uncertain.
+
 ## 1.109.0 (2026-12-08)
 
 - Left rail: every group has the gold dot that shows it opens a menu; the step the film is at is underlined.

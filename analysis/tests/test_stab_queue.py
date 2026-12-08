@@ -91,3 +91,20 @@ def test_clean_up_will_not_run_against_a_damaged_record(project, fake):
         with pytest.raises(SystemExit, match="damaged"):
             action()
     assert os.path.exists(take)
+
+
+def test_a_full_drive_just_after_the_provider_accepts_never_leads_to_a_second_send(project, fake, monkeypatch):
+    R.enqueue(project, ["S01-01"], "fal", "test/model", {})
+    real = R._write
+
+    def full(path, data):
+        if path == _jobs_file(project) and fake.submits:
+            raise OSError(28, "No space left on device")
+        real(path, data)
+    monkeypatch.setattr(R, "_write", full)
+    with pytest.raises((OSError, SystemExit)):
+        R.run(project, poll_every=0)
+    monkeypatch.setattr(R, "_write", real)
+    R.run(project, poll_every=0)                                   # the drive has room again and the app is reopened
+    j = R.Store(project).jobs[0]
+    assert fake.submits == 1 and j["state"] == "uncertain" and "billed" in j["error"]

@@ -315,6 +315,8 @@ The recommended loop for each shot:
 
 ![Compare models: each model's price and the total, before anything is sent](img/compare-models.png)
 
+**What is never resent.** **Retry** and **Send again** are new paid renders, so they show the price and ask first (**Check again (no charge)** only asks the service for a result it already has). Restoring a backup keeps your list of renders as it is now. A project opened from a `.pulse` file does not send anything that was waiting in it. If a project file is damaged, nothing is changed until you restore it from a backup.
+
 **Clean up unused files.** Every render is kept, so a project fills up with takes and keyframe versions you did not choose. The **Clean up** button in the Studio rail lists the videos and pictures nothing uses (never the take the film uses, an approved keyframe, a reference, or anything made in the last ten minutes), with previews and sizes. **Move to trash** puts the ones you tick in a `trash` folder inside the project; **Restore all** brings them back; **Empty trash** deletes them for good and cannot be undone. Nothing is removed while a render is running. Removed takes also disappear from the shot's attempts list until restored.
 
 To render many shots at once, use **Render N shots** in the top bar (price shown before anything is sent).
