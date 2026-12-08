@@ -62,6 +62,8 @@ export function JobChip({ job }: { job?: Job }) {
 
 /** Pick the provider to use by default: whichever has a key, fal first. */
 export const defaultProvider = (keys: KeyStatus) => (keys.fal ? "fal" : keys.kie ? "kie" : keys.google ? "google" : "fal");
+/** Google makes pictures only here: its video models are shut down. */
+export const defaultVideoProvider = (keys: KeyStatus) => (keys.fal || !keys.kie ? "fal" : "kie");
 
 // ---------------------------------------------------------------- inspector panel
 
@@ -70,8 +72,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   onQueued: (jobs: Job[]) => void; onSettings: () => void; lookId: string; keyframeKey?: string | null; frame?: string; quality?: string; onBack?: () => void;
   approvedTake?: string | null; onTakeChosen?: () => void;
 }) {
-  const [provider, setProvider] = useState(defaultProvider(keys));
-  const [chosen, setModel] = useState(AUTO_MODEL[defaultProvider(keys)]);
+  const [provider, setProvider] = useState<string>(defaultVideoProvider(keys));
+  const [chosen, setModel] = useState(AUTO_MODEL[defaultVideoProvider(keys)]);
   const { route } = useRouting(dir);
   const routed = useRef(false);
   useEffect(() => {   // start from what the project's mode picks (once; the user can still change it)
@@ -245,7 +247,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         ) : (
           <>
             <div className="seg" role="group" aria-label="Provider">
-              {(["fal", "kie", "google", "comfyui"] as const).map((p) => (
+              {(["fal", "kie", "comfyui"] as const).map((p) => (
                 <button key={p} className={provider === p ? "on" : ""} onClick={() => { setAdvised(null); setProvider(p); setModel(AUTO_MODEL[p] ?? ""); setPins({}); }}>
                   <i className={`key-dot ${p === "comfyui" || keys[p] ? "on" : ""}`} title={p === "comfyui" ? "Runs on your computer" : keys[p] ? "Key added" : "No key yet"} />
                   {PROVIDER_NAME[p]}

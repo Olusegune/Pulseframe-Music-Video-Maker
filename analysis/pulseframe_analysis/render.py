@@ -38,7 +38,6 @@ CLAIM_S = 600       # a renderer that took a waiting job holds it this long; aft
 AUTO = {
     "fal": "fal-ai/kling-video/v3/turbo/pro/image-to-video",
     "kie": "kling-2.6/image-to-video",
-    "google": "veo-3.1-fast-generate-preview",
 }
 # What Simple Mode offers when the person asks for the best: Seedance 2, about three times the price per shot of the default above.
 PREMIUM = {
@@ -455,8 +454,10 @@ def openai_manifest(model: str) -> dict:
     return _finish("openai", model, title, "image", fields)
 
 
+# The Gemini API's Veo 2, 3.0 and 3.1 models are shut down (ai.google.dev deprecations, read 2026-12-08). A later Veo your key lists is still offered.
+GOOGLE_RETIRED = re.compile(r"veo-(2|3\.[01])(?!\d)")
+VEO_GONE = "Google has shut down this Veo model, so nothing was sent and nothing was charged. Choose fal.ai, Kie.ai or ComfyUI for video."
 GOOGLE_MODELS = [
-    ("veo-3.1-generate-preview", "video"), ("veo-3.1-fast-generate-preview", "video"), ("veo-3.1-lite-generate-preview", "video"),
     ("gemini-nano-banana-3", "image"), ("gemini-3.1-flash-image", "image"), ("gemini-3-pro-image", "image"), ("gemini-3.1-flash-lite-image", "image"),
 ]
 
@@ -575,7 +576,7 @@ def _direct_ids(provider: str, kind: str) -> list[str]:
             return sorted((r["id"] for r in rows if OPENAI_IMAGE_ID.fullmatch(r["id"])), reverse=True)
         rows = http_get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1000}, headers={"x-goog-api-key": key}).json()["models"]
         ids = (r["name"].removeprefix("models/") for r in rows)
-        return sorted((i for i in ids if GOOGLE_ID.get(kind) and GOOGLE_ID[kind].fullmatch(i)), reverse=True)
+        return sorted((i for i in ids if GOOGLE_ID.get(kind) and GOOGLE_ID[kind].fullmatch(i) and not GOOGLE_RETIRED.match(i)), reverse=True)
     except (Exception, SystemExit):
         return []
 
@@ -1478,6 +1479,8 @@ class Google:
             return {"mimeType": mime, "data": base64.b64encode(f.read()).decode()}
 
     def submit(self, model: str, payload: dict) -> dict:
+        if GOOGLE_RETIRED.match(model):
+            raise SystemExit(VEO_GONE)
         if model.startswith("veo-"):
             inst: dict = {"prompt": payload.get("prompt", "")}
             if payload.get("image_url"):

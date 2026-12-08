@@ -13,7 +13,7 @@ const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
   { id: "openai", name: "OpenAI", purpose: "Director Engine: treatment, shot planning and direction" },
   { id: "openrouter", name: "OpenRouter", purpose: "One key for hundreds of cheaper AI models for planning, directing and reviews (pick it under AI brain)" },
   { id: "fal", name: "fal.ai", purpose: "Video, images and upscaling" },
-  { id: "google", name: "Google Gemini", purpose: "Veo video and Nano Banana images, direct from Google; also an AI brain choice (paid per use)" },
+  { id: "google", name: "Google Gemini", purpose: "Nano Banana images, direct from Google (no video); also an AI brain choice (paid per use)" },
   { id: "elevenlabs", name: "ElevenLabs", purpose: "Voices for spoken scenes, and songs from Eleven Music" },
 ];
 

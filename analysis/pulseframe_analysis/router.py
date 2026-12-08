@@ -13,7 +13,7 @@ import re
 FAMILIES: dict[str, dict] = {
     "seedance": {"label": "Seedance 2", "kind": "video", "fal": "bytedance/seedance-2.0/reference-to-video", "kie": "bytedance/seedance-2"},
     "kling": {"label": "Kling", "kind": "video", "fal": "fal-ai/kling-video/v3/turbo/pro/image-to-video", "kie": "kling-2.6/image-to-video"},
-    "veo": {"label": "Veo 3.1", "kind": "video", "fal": "fal-ai/veo3.1/fast/image-to-video", "google": "veo-3.1-fast-generate-preview"},
+    "veo": {"label": "Veo 3.1", "kind": "video", "fal": "fal-ai/veo3.1/fast/image-to-video"},
     "hailuo": {"label": "MiniMax Hailuo 2.3", "kind": "video", "fal": "fal-ai/minimax/hailuo-2.3/standard/image-to-video",
                "kie": "hailuo/2-3-image-to-video-standard"},
     "wan": {"label": "Wan 3.0", "kind": "video", "fal": "alibaba/wan-3.0/image-to-video", "kie": "wan/3-0-video"},

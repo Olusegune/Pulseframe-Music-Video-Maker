@@ -32,7 +32,7 @@ PREFS = {
     ("balanced", "video"): [("kling", ["kie", "fal"]), ("wan", ["kie", "fal"]), ("hailuo", ["kie", "fal"])],
     ("balanced", "image"): [("nano-banana", ["kie", "fal", "google"])],
     # Kie.ai is the first choice everywhere it has the model: the lowest prices and the widest list (fal and Google follow, for people who prefer them)
-    ("premium", "video"): [("seedance", ["kie", "fal"]), ("veo", ["kie", "google", "fal"]), ("kling", ["kie", "fal"])],
+    ("premium", "video"): [("seedance", ["kie", "fal"]), ("veo", ["kie", "fal"]), ("kling", ["kie", "fal"])],
     ("premium", "image"): [("gpt-image", ["kie", "openai", "fal"]), ("nano-banana", ["kie", "fal", "google"])],
 }
 SHOT_SECONDS = 5

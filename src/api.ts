@@ -84,7 +84,6 @@ export type CatalogItem = { provider: string; model: string; title: string; cate
 export const AUTO_MODEL: Record<string, string> = {
   fal: "fal-ai/kling-video/v3/turbo/pro/image-to-video",
   kie: "kling-2.6/image-to-video",
-  google: "veo-3.1-fast-generate-preview",
 };
 /** What Simple Mode offers on request: Seedance 2, the most capable and about three times the price per shot. */
 export const PREMIUM_MODEL: Record<string, string> = {

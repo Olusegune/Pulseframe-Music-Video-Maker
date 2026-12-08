@@ -9,7 +9,7 @@ import { Palette, type Command } from "./Palette";
 import { PlayerOverlays } from "./PlayerOverlays";
 import { api, errorText, fmtTime, type BoardShot, type FitChoice, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
-import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, RenderPanel } from "./Render";
+import { ACTIVE_STATES, ConfirmRender, defaultVideoProvider, JobChip, latestJobs, RenderPanel } from "./Render";
 import { AUTO_MODEL, type Job, type KeyStatus, type Overlay, type ShotHistory } from "./api";
 import { ExportSheet } from "./Export";
 import { ShotCamera } from "./Camera";
@@ -610,7 +610,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const renderAll = async () => {
     setConfirmAll(false);
     // the project's mode decides Auto (Local First: ComfyUI; Balanced: cheapest; Premium: best)
-    const provider = route?.video.provider ?? defaultProvider(keys);
+    const provider = route?.video.provider ?? defaultVideoProvider(keys);
     const model = route?.video.provider ? route.video.model! : AUTO_MODEL[provider];
     if (route?.mode === "local" && !route.video.provider) { setError(route.video.reason ?? "Local First: nothing to render with."); return; }
     try { mergeJobs(await api.queueRender(project.dir, toRender.map((s) => s.id), provider, model, {})); }
@@ -894,13 +894,13 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {selecting && board && <SelectReview dir={project.dir} shots={board.shots} sections={map?.sections ?? []}
                                            initial={selectAll ? board.shots.filter((x) => !x.locked).map((x) => x.id) : sel?.kind === "shot" ? [sel.id] : []} start={selectAll ? "review" : "select"} look={lookName(styles, look)} onClose={() => { setSelecting(false); setSelectAll(false); reloadBoard(); refreshPendingKf(); }}
                                            onQueued={(js) => { mergeJobs(js); reloadBoard(); }} onTested={setTestShot} />}
-      {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultProvider(keys)}
-                                    model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
+      {confirmAll && <ConfirmRender count={toRender.length} seconds={0} provider={route?.video.provider ?? defaultVideoProvider(keys)}
+                                    model={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultVideoProvider(keys)]} onCancel={() => setConfirmAll(false)} onConfirm={renderAll}
                                     onTestFirst={board ? () => { setConfirmAll(false); setTesting(true); } : undefined}
-                                    dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} />}
-      {testing && board && <TestShotSheet dir={project.dir} shots={board.shots} candidates={toRender.map((s) => s.id)} suggested={testPick} provider={route?.video.provider ?? defaultProvider(keys)}
-        label={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultProvider(keys)]}
-        modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultProvider(keys)]} onCancel={() => setTesting(false)}
+                                    dir={project.dir} shots={toRender.map((s) => s.id)} modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultVideoProvider(keys)]} />}
+      {testing && board && <TestShotSheet dir={project.dir} shots={board.shots} candidates={toRender.map((s) => s.id)} suggested={testPick} provider={route?.video.provider ?? defaultVideoProvider(keys)}
+        label={route?.video.provider ? route.video.label! : AUTO_MODEL[defaultVideoProvider(keys)]}
+        modelId={route?.video.provider ? route.video.model! : AUTO_MODEL[defaultVideoProvider(keys)]} onCancel={() => setTesting(false)}
         onQueued={(js, id) => { mergeJobs(js); setTesting(false); setTestShot(id); }} />}
       {testShot && !testing && !confirmAll && <TestShotWatch dir={project.dir} shot={testShot} job={latest.get(testShot)} remaining={toRender.filter((s) => s.id !== testShot).length}
         onApplyAll={() => setConfirmAll(true)} onChangeLook={() => setLookOpen(true)} onDismiss={() => setTestShot(null)} />}
