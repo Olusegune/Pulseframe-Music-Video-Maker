@@ -282,3 +282,20 @@ test("a new frame shape reaches the preview and the panel at once", async ({ pag
   await expect.poll(ar).toBeCloseTo(21 / 9, 2);
   await expect(fold).toContainText("21:9 · ");
 });
+
+test("the picture service picked for a shot is still there after looking at another shot", async ({ page }) => {
+  await openStudio(page);
+  await page.getByRole("button", { name: "Director Mode" }).click();
+  await selectShot(page, "01-04");
+  await page.locator(".insp-tabs").getByRole("tab", { name: "Keyframe" }).click();
+  const services = page.getByRole("group", { name: "Image service" });
+  const google = services.getByRole("button", { name: "Google" });
+  await google.click();
+  await expect(google).toHaveClass(/on/);
+  await selectShot(page, "01-03");
+  await page.locator(".insp-tabs").getByRole("tab", { name: "Keyframe" }).click();
+  await expect(google).not.toHaveClass(/on/);
+  await selectShot(page, "01-04");
+  await page.locator(".insp-tabs").getByRole("tab", { name: "Keyframe" }).click();
+  await expect(google).toHaveClass(/on/);
+});

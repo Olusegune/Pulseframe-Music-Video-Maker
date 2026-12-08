@@ -19,18 +19,30 @@ import { Nb3Tools } from "./Nb3Tools";
  */
 const FIXES = ["No floating or disembodied hands", "Hands hold the prop naturally", "Correct number of fingers", "Keep the exact outfit", "No extra people", "No text or logos"];
 
+/** The picture service and model a person picked for one shot, kept on this computer so leaving the shot does not forget it. */
+const pickKey = (dir: string, shot: string) => `pf-keyframe-model:${dir}:${shot}`;
+const picked_ = (dir: string, shot: string): { provider: string; model: string } | null => {
+  try { const v = JSON.parse(localStorage.getItem(pickKey(dir, shot)) ?? "null"); return v?.provider && v?.model && v.provider in AUTO_IMAGE_MODEL ? v : null; } catch { return null; }
+};
+
 export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved, onJobs, onApproved, onSettings, aspect = "21 / 9", frame = "16:9", quality = "standard", onNext }: {
   dir: string; shot: Shot; plan: string; jobs: Job[]; keys: KeyStatus; director: boolean; aspect?: string; frame?: string; quality?: string;
   approved: string | null; onJobs: (j: Job[]) => void; onApproved: (ref: string | null) => void; onSettings: () => void; onNext?: () => void;
 }) {
-  const [provider, setProvider] = useState(defaultProvider(keys));
-  const [model, setModel] = useState(AUTO_IMAGE_MODEL[defaultProvider(keys)]);
+  const [provider, setProvider] = useState(() => picked_(dir, shot.id)?.provider ?? defaultProvider(keys));
+  const [model, setModel] = useState(() => picked_(dir, shot.id)?.model ?? AUTO_IMAGE_MODEL[defaultProvider(keys)]);
   const { route } = useRouting(dir);
-  const routed = useRef(false);
+  // This shot's own pick wins; without one, the film's route, and without that the usual model.
+  const film = route?.image?.provider && route.image.provider !== "comfyui" ? route.image : null;
+  const usual = defaultProvider(keys);
   useEffect(() => {
-    const p = route?.image;
-    if (!routed.current && p?.provider && p.provider !== "comfyui") { routed.current = true; setProvider(p.provider); setModel(p.model!); }
-  }, [route]);
+    const p = picked_(dir, shot.id) ?? (film ? { provider: film.provider!, model: film.model! } : { provider: usual, model: AUTO_IMAGE_MODEL[usual] });
+    setProvider(p.provider); setModel(p.model);
+  }, [dir, shot.id, film?.provider, film?.model, usual]);
+  const choose = (p: string, m: string) => {
+    setProvider(p); setModel(m); setPins({});
+    try { if (m) localStorage.setItem(pickKey(dir, shot.id), JSON.stringify({ provider: p, model: m })); } catch { /* a convenience only */ }
+  };
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [catalogError, setCatalogError] = useState("");
   const [confirm, setConfirm] = useState(false);
@@ -134,11 +146,11 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
           <>
             <div className="seg" role="group" aria-label="Image service">
               {(["fal", "kie", "google", "openai"] as const).map((p) => (
-                <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_IMAGE_MODEL[p]); setPins({}); }}>
+                <button key={p} className={provider === p ? "on" : ""} onClick={() => choose(p, AUTO_IMAGE_MODEL[p])}>
                   <i className={`key-dot ${keys[p] ? "on" : ""}`} title={keys[p] ? "Key added" : "No key yet"} />{PROVIDER_NAME[p]}</button>
               ))}
             </div>
-            <ModelPicker catalog={catalog} value={model} onChange={(m) => { setModel(m); setPins({}); }} label="Image model" onRefresh={async () => { setCatalog(await api.renderCatalog(provider, "image", true)); setCatalogError(""); }} />
+            <ModelPicker catalog={catalog} value={model} onChange={(m) => choose(provider, m)} label="Image model" onRefresh={async () => { setCatalog(await api.renderCatalog(provider, "image", true)); setCatalogError(""); }} />
             <div className="hint-row">{catalog.length ? `${catalog.length} image models` : catalogError || "Loading models…"}</div>
           </>
         ) : (
