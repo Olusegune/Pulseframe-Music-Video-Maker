@@ -3143,7 +3143,15 @@ def review_pending(d: str, yield_to_renders: bool = False) -> bool:
 RES_HEIGHT = {"480p": 480, "720p": 720, "1080p": 1080, "4k": 2160, "2160p": 2160}
 
 
+# fal's listed dollars per second where its price lookup is wrong or empty (model pages, read 2026-12-08; list price, discounts not counted).
+_HAPPY_WAN = {"480p": 0.05, "720p": 0.10, "1080p": 0.20}
+FAL_PER_SECOND = {"alibaba/happy-wan/image-to-video": _HAPPY_WAN, "alibaba/happy-wan/reference-to-video": _HAPPY_WAN,
+                  "fal-ai/sync-lipsync/v3": {"1080p": 8 / 60}}
+
+
 def _fal_price(model: str) -> dict | None:
+    if model in FAL_PER_SECOND:
+        return {"unit": "second", "unit_price": FAL_PER_SECOND[model]["1080p"]}   # the dearest: never under-quote
     key = os.environ.get("FAL_KEY")
     if not key:
         return None
@@ -3238,6 +3246,13 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
         return seedream_pro.estimate(provider, model, payload)
     if provider != "fal":
         return {"usd": None, "basis": "Kie bills in credits; the exact amount is shown after each render."}
+    if model in FAL_PER_SECOND:
+        if payload.get("reference_video_urls"):
+            return {"usd": None, "basis": "fal bills this by the second, including any video sent with it; check your fal usage after the render."}
+        res = str(payload.get("resolution") or "1080p").lower()
+        rate = FAL_PER_SECOND[model].get(res) or FAL_PER_SECOND[model]["1080p"]
+        secs = _seconds_of(payload.get("duration", 5)) or 5.0
+        return {"usd": round(rate * secs, 3), "basis": f"${round(rate, 3)}/s x {secs:g}s (fal's list price)"}
     price = _fal_price(model)
     if not price:
         return {"usd": None, "basis": "Price not published for this model."}
@@ -3365,7 +3380,7 @@ def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | No
         price = _fal_price(model) or {}
         if str(price.get("unit", "")).startswith("second") and price.get("unit_price"):
             usd = round(float(price["unit_price"]) * sum(lengths), 2)
-            out.update(usd=usd, usd_known=usd, unknown=0, basis=f"${float(price['unit_price'])}/second × {sum(lengths):.1f} s")
+            out.update(usd=usd, usd_known=usd, unknown=0, basis=f"${round(float(price['unit_price']), 3)}/second × {sum(lengths):.1f} s")
     elif provider == "kie":
         jobs = Store(d).jobs
         each = [kie_credits_for(jobs, model, secs) for secs in lengths]
