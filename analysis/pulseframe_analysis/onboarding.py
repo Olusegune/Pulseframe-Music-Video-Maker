@@ -16,6 +16,8 @@ import subprocess
 import sys
 import time
 
+from .jsoncache import read_only
+
 import numpy as np
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
@@ -180,9 +182,8 @@ def is_dance_shot(shot: dict) -> bool:
 def dance_override(d: str, shot_id: str | None) -> str:
     """'on' (always give this shot the dance direction), 'off' (never), or 'auto' (the default). Chosen per shot in the Acting panel; kept in project.json as dance_shots."""
     try:
-        with open(os.path.join(d, "project.json"), encoding="utf-8") as f:
-            v = (json.load(f).get("dance_shots") or {}).get(shot_id or "")
-    except (OSError, ValueError, AttributeError):
+        v = ((read_only(os.path.join(d, "project.json"), {}) or {}).get("dance_shots") or {}).get(shot_id or "")
+    except (TypeError, AttributeError):
         return "auto"
     return v if v in ("on", "off") else "auto"
 

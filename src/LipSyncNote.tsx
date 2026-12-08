@@ -40,7 +40,7 @@ export function NudgeControl({ value, onChange, onMeasure, measured }: { value: 
 
 /** Does someone on screen sing this? The app guesses; this is where the person says. A narrator or a voice-over (a man remembering his childhood) is not sung by the child shown. */
 export function SingChoice({ performer, value, onChange }: { performer: string | null; value: SingSetting; onChange: (v: SingSetting) => void }) {
-  const who = performer ?? "Someone on screen";
+  const who = performer ?? "someone on screen";
   const opt = (v: SingSetting, label: string, title: string) => <button key={v} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} title={title} onClick={() => onChange(v)}>{label}</button>;
   return (
     <div className="ls-sing" role="radiogroup" aria-label={`Does ${who} sing this on screen?`}>

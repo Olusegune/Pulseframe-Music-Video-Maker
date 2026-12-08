@@ -18,6 +18,7 @@ import re
 
 from .projectlock import writes
 from .acting import _num, _read, _txt
+from .jsoncache import read_only
 
 MODES = ("sing_camera", "sing_world", "acting", "instrumental", "dance", "movement", "dialogue", "still")
 MODE_LABEL = {"sing_camera": "Sings to the camera", "sing_world": "Sings inside the story", "acting": "Acting", "instrumental": "Instrumental storytelling", "dance": "Choreographed dance",
@@ -221,7 +222,7 @@ def set_mode(d: str, shot_id: str, mode: str | None) -> dict:
 def _vocal_share(d: str, shot: dict) -> tuple[float, float]:
     """(seconds of lyrics heard under the shot, the share of them that are spoken)."""
     from .singers import spoken_share
-    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    sm = read_only(os.path.join(d, "songmap.json"), {}) or {}
     heard = 0.0
     for l in sm.get("lyrics") or []:
         if isinstance(l, dict) and l.get("start") is not None:

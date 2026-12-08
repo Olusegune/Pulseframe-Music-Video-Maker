@@ -200,7 +200,6 @@ _quiet: dict[str, dict] = {}
 
 def quiet_story_scene(d: str, scene) -> bool:
     """True when there is positive evidence the scene is a quiet story one (the filmmaker chose it, or the screenplay is built from quiet moments or asks for restraint), not merely a default."""
-    mode_of_scene(d, scene)
     return mode_of_scene(d, scene) in ("restrained", "naturalistic") and bool(_quiet.get(d, {}).get(scene))
 
 

@@ -26,6 +26,8 @@ import uuid
 
 import requests
 
+from .jsoncache import read_only
+
 UA = {"User-Agent": "PULSEFRAME/0.1"}
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".pulseframe", "manifests")
 ACTIVE = ("queued", "submitting", "submitted")
@@ -1982,7 +1984,7 @@ def _mouth_visible(shot: dict, lines: list[dict]) -> bool:
 
 def _vocal_heard(d: str, shot: dict) -> float:
     """Seconds of sung or spoken words under the shot, whoever sings them."""
-    lines = ((_read(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics") or [])
+    lines = ((read_only(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics") or [])
     return sum(max(0.0, min(float(l.get("end") or l["start"]), shot["end"]) - max(float(l["start"]), shot["start"])) for l in lines if l.get("start") is not None)
 
 
@@ -1990,7 +1992,7 @@ def sing_setting(d: str, shot_id: str | None) -> str:
     """What the person said about this shot: "on" (someone on screen sings this vocal), "off" (nobody on screen does: it is a narrator, a voice-over, a memory) or "auto" (the default).
     Chosen per shot on the Video tab; kept in project.json as sing_shots."""
     try:
-        v = ((_read(os.path.join(d, "project.json"), {}) or {}).get("sing_shots") or {}).get(shot_id or "")
+        v = ((read_only(os.path.join(d, "project.json"), {}) or {}).get("sing_shots") or {}).get(shot_id or "")
     except AttributeError:
         return "auto"
     return v if v in ("on", "off", "silent") else "auto"
@@ -2002,7 +2004,7 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
     Lyrics nobody is named for are assumed to be sung by the lead, when the lead is on screen in a medium or closer shot (or the shot's own words say someone sings, calls or speaks). A
     shot that shows someone else (the lead as a child, a crowd) is not assumed to sing: that is usually a narrator over a memory, and a mouth synced to a voice that is not theirs looks wrong.
     The person has the last word: a shot marked "on" always sings, "off" never does, and a project whose vocalist is off screen (`vocalist: "offscreen"`) sings nowhere unless a shot is marked "on"."""
-    song_map = _read(os.path.join(d, "songmap.json"), {}) or {}
+    song_map = read_only(os.path.join(d, "songmap.json"), {}) or {}
     from . import spoken as _spoken      # lines spoken on screen (not sung) are lyrics with a named speaker, so the speaker's mouth is synced to them
     lines = [l for l in list(song_map.get("lyrics", [])) + _spoken.lyric_lines(d) if l.get("start") is not None
              and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]]
@@ -2028,7 +2030,7 @@ def singing(d: str, shot: dict, plan: dict) -> dict | None:
         return None   # someone off-screen is talking
     lead = (plan.get("characters") or [{}])[0].get("name")
     if chosen != "on":
-        if ((_read(os.path.join(d, "project.json"), {}) or {}).get("vocalist") == "offscreen"):
+        if ((read_only(os.path.join(d, "project.json"), {}) or {}).get("vocalist") == "offscreen"):
             return None
         text = " ".join(str(shot.get(k, "")) for k in ("visual_prompt", "performance", "movement", "description")) + " ".join(shot.get("beats", []))
         from .direction import quiet_story_scene
@@ -2050,16 +2052,16 @@ NATIVE_DELIVERY = {"happy": "cheerfully", "sad": "sadly", "angry": "angrily", "f
 
 def native_mode(d: str) -> bool:
     """A spoken scene whose lines the video model speaks itself (set in the scene's dialogue editor)."""
-    return bool((_read(os.path.join(d, "dialogue.json"), {}) or {}).get("native"))
+    return bool((read_only(os.path.join(d, "dialogue.json"), {}) or {}).get("native"))
 
 
 def native_lines(d: str, shot: dict) -> list[dict]:
     """The spoken lines under this shot in a native-dialogue scene: [{"who", "text"}], in order. Empty for a shot with nobody speaking."""
     if not native_mode(d) or sing_setting(d, shot.get("id")) == "silent":
         return []
-    lyrics = (_read(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics", [])
+    lyrics = (read_only(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics", [])
     emotion = {(x.get("character"), " ".join(str(x.get("text", "")).split())): x.get("emotion")
-               for x in (_read(os.path.join(d, "dialogue.json"), {}) or {}).get("lines", [])}
+               for x in (read_only(os.path.join(d, "dialogue.json"), {}) or {}).get("lines", [])}
     out = []
     for l in lyrics:
         if l.get("performer") and l.get("start") is not None and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"]:

@@ -15,6 +15,8 @@ import json
 import os
 import sys
 
+from .jsoncache import read_only
+
 MODES = ("sung", "spoken", "rap", "adlib", "both")
 SPOKEN_SHARE = 0.6                       # a shot whose heard words are mostly spoken is not a dance shot
 
@@ -232,7 +234,7 @@ def review(d: str) -> list[dict]:
 
 def spoken_share(d: str, shot: dict) -> float:
     """The share of the words heard under a shot that are spoken (or rapped is not counted: rap is danced). 0 when there are none."""
-    sm = _read(os.path.join(d, "songmap.json"), {}) or {}
+    sm = read_only(os.path.join(d, "songmap.json"), {}) or {}
     heard = spoken = 0.0
     for l in sm.get("lyrics") or []:
         if l.get("start") is None:
