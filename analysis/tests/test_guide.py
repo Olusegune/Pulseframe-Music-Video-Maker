@@ -67,6 +67,15 @@ def test_the_cost_to_finish_is_worked_out_for_every_mode(proj, monkeypatch):
     assert r["modes"]["local"]["usd"] == pytest.approx(2 * 0.02) or r["modes"]["local"]["free"]
 
 
+def test_a_long_shot_costs_more_than_a_five_second_one(proj, monkeypatch):
+    # video prices are per 5 seconds; a 12.4 s shot is billed as 13 s, not as one 5 s shot
+    d = json.load(open(os.path.join(proj, "directed.json")))
+    d["scenes"][0]["shots"][1].update(start=10, end=22.4)
+    json.dump(d, open(os.path.join(proj, "directed.json"), "w"))
+    monkeypatch.setattr(routing, "pick", lambda project, kind="video": {"provider": "kie", "free": False, "label": "X", "price_usd": 1.0 if kind == "video" else 0.1})
+    assert guide.finish(proj)["modes"]["premium"]["usd"] == pytest.approx(1.0 + 13 / 5 + 2 * 0.1)
+
+
 def test_shots_that_are_done_are_not_counted_and_a_missing_price_is_marked_approximate(proj, monkeypatch):
     json.dump({"jobs": [{"shot_id": "S01-01", "state": "ready", "kind": "video", "output": "g/a.mp4"}]}, open(os.path.join(proj, "jobs.json"), "w"))
     monkeypatch.setattr(routing, "pick", lambda project, kind="video": {"provider": "fal", "free": False, "label": "X", "price_usd": None})

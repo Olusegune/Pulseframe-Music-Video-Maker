@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -95,7 +96,8 @@ def finish(d: str) -> dict:
         approx = (vp is None and not v.get("free") and bool(need_video)) or (ip is None and bool(need_kf))
         vp = 0.0 if v.get("free") else (vp if vp is not None else routing.FALLBACK_USD["video"])
         ip = ip if ip is not None else routing.FALLBACK_USD["image"]
-        out[mode] = {"usd": round(len(need_video) * vp + len(need_kf) * ip, 2), "free": False, "approx": approx, "label": v.get("label", ""), "reason": ""}
+        units = sum(max(1.0, math.ceil(round(s.get("end", 0) - s.get("start", 0), 2)) / routing.SHOT_SECONDS) for s in need_video)   # the video price is per 5 s
+        out[mode] = {"usd": round(units * vp + len(need_kf) * ip, 2), "free": False, "approx": approx, "label": v.get("label", ""), "reason": ""}
     return {"shots": len(need_video), "keyframes": len(need_kf), "modes": out}
 
 
