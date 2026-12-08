@@ -27,6 +27,7 @@ offered, and generated files stay in the project's generations folder until the 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -475,6 +476,19 @@ def estimate(d: str, ids: list[str], provider: str, model: str, redo: list[str] 
             out["shape"] = _shape(man, c["shape"])[0]
     if credits:
         out["kie_credits_est"] = round(credits)
+    # This is a stale-confirmation check, not a spending credential. The normal
+    # confirmation/budget gates still apply, including to legacy clients.
+    from .revisions import _hash
+    hashes = {}
+    for candidate in chosen:
+        for ref in candidate["refs"]:
+            path = os.path.join(d, ref["path"])
+            if not _inside(d, path) or not os.path.isfile(path):
+                raise SystemExit("A reference picture is missing. Nothing was sent.")
+            if ref["path"] not in hashes:
+                hashes[ref["path"]] = _hash(path)
+    signature = {"reference_hashes": hashes, "request": chosen, "provider": provider, "model": out["model"], "usd": out["usd"], "uses": out["uses"], "credits": out.get("kie_credits_est")}
+    out["signature"] = hashlib.sha256(json.dumps(signature, sort_keys=True).encode()).hexdigest()
     return out
 
 
@@ -495,9 +509,10 @@ def _guard(d: str, provider: str, usd: float | None) -> None:
                              f"${usd:.2f}. Nothing was sent.")
 
 
+@writes
 def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = False, redo: list[str] | tuple = (), notes: dict | None = None,
           draft: bool = False, cap_usd: float | None = None, restyle: list[str] | tuple = (), views: list[str] | tuple = (),
-          prompts: dict | None = None) -> dict:
+          prompts: dict | None = None, quote_signature: str | None = None) -> dict:
     """Create one image job per picture. Needs confirmed=True (the screen shows the price first). `cap_usd` refuses a batch whose known price is
     above it; `draft` asks for the model's cheaper quality where it has one."""
     from . import render as R
@@ -518,6 +533,8 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
     est = estimate(d, [c["id"] for c in chosen], provider, model, redo, notes, restyle, views, prompts)
+    if quote_signature is not None and quote_signature != est["signature"]:
+        raise SystemExit("The design, inputs or price changed. Review a new estimate and confirm again. Nothing was queued.")
     if cap_usd is not None and est.get("usd") is not None and est["usd"] > cap_usd + 1e-9:
         raise SystemExit(f"This would cost about ${est['usd']:.2f}, which is over your limit of ${cap_usd:.2f}. Nothing was sent.")
     _guard(d, provider, est.get("usd"))
@@ -540,6 +557,9 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
                "output": None, "error": None, "cost": None}
         if c.get("design"):                                                # a reference pack panel: which master it was drawn from
             job["asset_design"], job["asset_keep_look"] = c["design"], c["keep_look"]
+            job["asset_design_context"] = c.get("design_context")
+            from .revisions import _hash
+            job["asset_ref_hashes"] = {r["path"]: _hash(os.path.join(d, r["path"])) for r in c["refs"]}
         if c.get("own"):
             job["asset_own"] = True
             if c.get("sheet"):
@@ -569,6 +589,11 @@ def build_payload(d: str, p, j: dict, man: dict) -> dict:
     for r in j.get("asset_refs") or []:
         path = os.path.join(d, r["path"])
         if os.path.exists(path) and _inside(d, path):
+            expected = (j.get("asset_ref_hashes") or {}).get(r["path"])
+            if expected:
+                from .revisions import _hash
+                if _hash(path) != expected:
+                    raise SystemExit("The approved master picture changed after this panel was queued. Review a new estimate and queue it again. Nothing was sent.")
             refs.append({"label": r["label"], "path": path, "media": "image"})
         else:
             raise SystemExit("The reference picture is missing from this project. Add it again. Nothing was sent.")
@@ -849,7 +874,7 @@ def improve(d: str, kind: str, name: str, text: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-refgen")
-    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master"])
+    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master", "pack_route", "pack_cancel"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -861,7 +886,7 @@ def main(argv: list[str]) -> int:
             res = estimate(a.project, x["ids"], x["provider"], x["model"], x.get("redo") or [], x.get("notes") or {}, x.get("restyle") or [], x.get("views") or [], x.get("prompts") or None)
         elif a.action == "queue":
             res = queue(a.project, x["ids"], x["provider"], x["model"], bool(x.get("confirmed")), x.get("redo") or [], x.get("notes") or {},
-                        bool(x.get("draft")), x.get("cap_usd"), x.get("restyle") or [], x.get("views") or [], x.get("prompts") or None)
+                        bool(x.get("draft")), x.get("cap_usd"), x.get("restyle") or [], x.get("views") or [], x.get("prompts") or None, x.get("quote_signature"))
         elif a.action == "use":
             res = use(a.project, x["job"])
         elif a.action == "discard":
@@ -878,6 +903,12 @@ def main(argv: list[str]) -> int:
         elif a.action == "pack":
             from . import charpack
             res = charpack.state(a.project, str(x["id"]))
+        elif a.action == "pack_route":
+            from . import charpack
+            res = charpack.route_panel(a.project, str(x["id"]), str(x["panel"]), x.get("enabled") is True)
+        elif a.action == "pack_cancel":
+            from . import charpack
+            res = charpack.cancel_pending(a.project, str(x["id"]))
         elif a.action == "pack_master":
             from . import charpack
             res = charpack.set_master(a.project, str(x["id"]), str(x["file"]), x.get("shows") or [], bool(x.get("only_them")), str(x.get("inferred") or ""),
