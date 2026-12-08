@@ -39,6 +39,8 @@ def plan(d: str, command: str, action: str, x: dict) -> dict:
         from .retrycheap import _job
         j = _job(d, str(x.get("job", "")))
         return _batch([(str(x.get("provider", "")), _kind(j.get("kind", "video")), j["shot_id"])])
+    if command == "nb3_tools":
+        return _batch([("google", "image", str(x["shot"]))] if action == "run" else [])
     if command == "hand_fix":
         if action != "queue":
             return _batch([])

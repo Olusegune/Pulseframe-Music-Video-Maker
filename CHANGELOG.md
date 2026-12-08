@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.111.0 (2026-12-08)
+
+- Nano Banana 3 tools on a keyframe (Google): change only the area you box, split the picture into layers, or make a layered SVG from words. Each asks with the price first; your keyframe is replaced only when you press Use.
+- Nano Banana 3 is also an upscaler for keyframes: up to 4K, or 8K from a picture that is already 2K.
+
 ## 1.110.0 (2026-12-08)
 
 - Nano Banana 3. With Google: sizes up to 8K, wide and tall shapes, a transparent background, thinking level, and the price shown for each size. With fal: pick it from the list (press Refresh list). Kie has not published it yet.

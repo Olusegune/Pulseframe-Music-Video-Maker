@@ -1495,6 +1495,10 @@ class Google:
             _raise(r)
             return {"id": r.json()["name"]}
         # Image models answer immediately; keep the bytes until the runner downloads them.
+        if payload.get("task") == "upscale":            # no words and no shape: Google refuses both
+            body = {"model": model, "input": [{"type": "image", "mime_type": d["mimeType"], "data": d["data"]} for d in map(self._inline, payload["image_urls"])],
+                    "generation_config": {"image_config": {"task": "upscale"}}, "response_format": {"type": "image", "mime_type": "image/png", "image_size": payload["image_size"]}}
+            return self._inline_result(self.interact(body)[-1][1])
         inputs = [{"type": "text", "text": payload.get("prompt", "")}]
         for u in payload.get("image_urls") or []:
             d = self._inline(u)
@@ -1513,11 +1517,29 @@ class Google:
             (c.get("data") for st in it.get("steps", []) for c in st.get("content", []) if c.get("type") == "image" and c.get("data")), None)
         if not data:
             raise ProviderError("Google returned no image (it may have been blocked by safety filters).", 422)
+        return self._inline_result(base64.b64decode(data))
+
+    def interact(self, body: dict) -> list[tuple[str, bytes]]:
+        """One request to the Interactions API; every picture that comes back, as (mime type, bytes), in order."""
+        r = requests.post(f"{self.base}/interactions", json=body, headers={**self.h, "Api-Revision": "2026-05-20"}, timeout=600)
+        _raise(r)
+        j = r.json()
+        it = j.get("interaction", j)
+        out = [(str(c.get("mime_type") or "image/png"), base64.b64decode(c["data"])) for st in it.get("steps", []) if st.get("type", "model_output") == "model_output"
+               for c in st.get("content", []) if c.get("type") == "image" and c.get("data")]
+        if not out and (it.get("output_image") or {}).get("data"):
+            out = [("image/png", base64.b64decode(it["output_image"]["data"]))]
+        if not out:
+            raise ProviderError("Google returned no image (it may have been blocked by safety filters).", 422)
+        return out
+
+    @staticmethod
+    def _inline_result(data: bytes) -> dict:
         tmp = os.path.join(os.path.expanduser("~"), ".pulseframe", "incoming")
         os.makedirs(tmp, exist_ok=True)
         path = os.path.join(tmp, f"{uuid.uuid4().hex}.png")
         with open(path, "wb") as f:
-            f.write(base64.b64decode(data))
+            f.write(data)
         return {"id": "inline-" + os.path.basename(path), "file": path}
 
     def poll(self, model: str, rid: str, meta: dict | None = None) -> dict:

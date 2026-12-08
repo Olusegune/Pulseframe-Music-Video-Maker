@@ -10,6 +10,7 @@ import { FormatRow } from "./FormatRow";
 import { saveFrame, sentShape } from "./frame";
 import * as I from "./icons";
 import { HandFix } from "./HandFix";
+import { Nb3Tools } from "./Nb3Tools";
 
 /**
  * Keyframe first: a still of the shot (cheap, fast) that the user approves before paying for video.
@@ -34,6 +35,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const [catalogError, setCatalogError] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [fixHand, setFixHand] = useState(false);              // Fix a hand: redraw only the marked part of the approved keyframe
+  const [nb3, setNb3] = useState(false);
   const [error, setError] = useState("");
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [auto, setAuto] = useState<Record<string, unknown>>({});
@@ -146,6 +148,8 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
       </div>
 
+      {approved && <button type="button" className="btn ghost small" onClick={() => setNb3(true)}><I.Wand size={14} /> Nano Banana 3 tools…</button>}
+      {nb3 && approved && <Nb3Tools dir={dir} shot={shot.id} image={approved.replace(/^project:/, "")} onClose={() => setNb3(false)} onChanged={() => { window.dispatchEvent(new Event("pf-media-changed")); window.dispatchEvent(new Event("pf-shot-changed")); }} />}
       <div className="set-card kf-fix" ref={fixRef}>
         <div className="set-title"><I.Wand size={14} /> See something wrong?</div>
         <p className="dim kf-fix-hint">Say what to fix and the next keyframe is told to correct it. Writing is free; you see the price before anything is made.</p>

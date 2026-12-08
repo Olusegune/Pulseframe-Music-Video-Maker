@@ -152,6 +152,7 @@ describe("who may queue paid work", () => {
   const FOLLOW_UPS: [string, RegExp, string[]][] = [
     ["cheaper retry", /api\.retryCheaper(<[^>]*>)?\(\s*dir,\s*"retry"/, ["CheaperRetry.tsx"]],
     ["hand fix", /api\.handFix(<[^>]*>)?\(\s*dir,\s*"queue"/, ["HandFix.tsx"]],
+    ["Nano Banana 3 tools", /api\.nb3(<[^>]*>)?\(\s*dir,\s*"run"/, ["Nb3Tools.tsx"]],
     ["keyframe remake / remodel", /api\.keyframeSet(<[^>]*>)?\(\s*dir,\s*"(remake_run|remodel_run)"/, ["KeyframeTools.tsx"]],
     ["Supervisor fix / regenerate", /api\.supervisor(<[\s\S]*?>)?\(\s*dir,\s*"decide(_many)?"/, ["Supervisor.tsx"]],
     ["motion take", /api\.compose(<[^>]*>)?\(\s*dir,\s*"queue_motion"/, ["Compose.tsx"]],
@@ -164,7 +165,7 @@ describe("who may queue paid work", () => {
   });
 
   it("each of those screens asks (or shows the price in its sheet) before it runs", () => {
-    for (const f of ["CheaperRetry.tsx", "HandFix.tsx", "KeyframeTools.tsx", "Compose.tsx", "ShowExtras.tsx", "Studio.tsx", "Autopilot.tsx", "retry.ts"]) {
+    for (const f of ["CheaperRetry.tsx", "HandFix.tsx", "Nb3Tools.tsx", "KeyframeTools.tsx", "Compose.tsx", "ShowExtras.tsx", "Studio.tsx", "Autopilot.tsx", "retry.ts"]) {
       expect(text(f), f).toMatch(/await ask\(/);
     }
     expect(text("Supervisor.tsx")).toMatch(/pricing/);   // its confirm sheet is opened by price()/priceBatch(), which look the price up first

@@ -34,8 +34,9 @@ TOOLS = [
     ("fal-recraft-image", "fal", "fal-ai/recraft/upscale/crisp", "image", "Recraft · crisp (fal)", "Recraft on fal.ai."),
     ("fal-topaz-video", "fal", "fal-ai/topaz/upscale/video", "video", "Topaz · video (fal)", "Topaz on fal.ai."),
     ("fal-seedvr-video", "fal", "fal-ai/seedvr/upscale/video", "video", "SeedVR · video (fal)", "Restoration for a finished take."),
+    ("google-nb3-image", "google", "gemini-nano-banana-3", "image", "Nano Banana 3 · picture (Google)", "Up to 4K, or 8K from a picture that is already 2K. About $0.05 to $0.34."),
 ]
-KEY_ENV = {"kie": "KIE_KEY", "fal": "FAL_KEY"}
+KEY_ENV = {"kie": "KIE_KEY", "fal": "FAL_KEY", "google": "GEMINI_API_KEY"}
 FACTORS = (2, 4)
 POLL_S = 4.0
 GIVE_UP_S = 25 * 60
@@ -96,6 +97,17 @@ def build_payload(man: dict, media: str, url: str, factor: int) -> dict:
             elif f.get("enum"):
                 payload[f["name"]] = f["enum"][0]
     return {k: v for k, v in payload.items() if v is not None and k in fields}
+
+
+def google_payload(url: str, path: str, factor: int) -> dict:
+    """Google names a size, not a factor, and will only go to 8K from a picture that is already 2K."""
+    from PIL import Image
+    with Image.open(path) as im:
+        w, h = im.size
+    want = max(w, h) * factor
+    can_8k = max(w, h) >= 4096 or -(-w // 32) * -(-h // 32) > 2048
+    size = "2K" if want <= 2048 else "4K" if want <= 4096 or not can_8k else "8K"
+    return {"task": "upscale", "image_urls": [url], "image_size": size}
 
 
 def _pick_factor(f: dict, factor: int):
@@ -162,8 +174,8 @@ def start(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | N
     man = R.manifest(t["provider"], t["model"])
     p = provider or R.PROVIDERS[t["provider"]]()
     url = R._upload_cached(d, p, src_path)
-    payload = build_payload(man, t["media"], url, factor)
-    problems = R.validate_request(man, payload)
+    payload = google_payload(url, src_path, factor) if t["provider"] == "google" else build_payload(man, t["media"], url, factor)
+    problems = [] if t["provider"] == "google" else R.validate_request(man, payload)
     if problems:
         raise SystemExit(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
     run = {"id": uuid.uuid4().hex[:10], "tool": t["id"], "provider": t["provider"], "model": man["model"], "kind": kind, "shot": shot, "plan": plan_name, "source": src_id,

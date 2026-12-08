@@ -481,6 +481,19 @@ them the prompt goes to the positive text node and the start frame to the first 
 
 Settings also lists which model families each provider offers and how many were tested with a real render.
 
+### Nano Banana 3 tools
+
+With your Google key, open a shot's **Keyframe** tab and press **Nano Banana 3 tools**.
+
+![Nano Banana 3 tools: a box drawn on a keyframe](img/nb3-tools.png)
+
+- **Change one area:** drag a box and say what should be there. Only the box changes. Press **Use this keyframe** if you like it; you can go back.
+- **Split into layers:** you get 3 to 6 separate PNG layers, saved in the project's `media/nb3` folder.
+- **Layered SVG:** a new picture from your words, with editable text and named layers, for a design program.
+- **Upscale** (the usual upscale window) also offers Nano Banana 3.
+
+Every run is paid and shows a price first. These have not yet been tried with real Google renders.
+
 ## 7. Review
 
 Every finished take is checked automatically:
