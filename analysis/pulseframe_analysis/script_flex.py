@@ -44,7 +44,7 @@ CAMERA: slow push in   PERFORMANCE: calm, assured   EXPRESSION: eyes closed   LY
 SHOT 2: Close on the pianist's hands."""
 
 REASON_NONE = ("I looked for scene headings (INT., EXT. or INT./EXT. lines, or SCENE 1 headings), numbered shots (SHOT 1: or SHOT 01 —), camera notes (CAMERA — WIDE SHOT) and action "
-               "paragraphs, and found no scene text at all (only {n} characters).")
+               "paragraphs, and found no scene text at all (the script has {n} characters).")
 REASON_NO_SHOTS = "I found {scenes} scene headings but no text under them to make shots from."
 REASON_NO_SCENES = ("I found {shots} numbered shots but no scene heading before them. Add a heading such as INT. CLUB - NIGHT, or SCENE 1, above the first shot, or keep the shots: the whole "
                     "script is read as one scene.")
@@ -92,9 +92,46 @@ def split_labels(line: str) -> list[str]:
     return [part for part in re.split(rf"(?<=\s)(?=(?:\*\*)?(?:{keys})(?:\*\*)?\s*:)", line) if part.strip()]
 
 
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+
+
+def from_table(raw: str) -> str | None:
+    """A shot list written as a Markdown table (a Shot column and a Picture, Action or Description column), rewritten as numbered shots. Only for a script with no scene headings,
+    sluglines or numbered shots of its own; the rows are the shots, and a cue in quotes is the sung line. None when there is no such table."""
+    lines = raw.replace("\r\n", "\n").split("\n")
+    if any(SCENE_H.match(c) or SLUG.match(c) or shot_line(c) for c in (clean(l) for l in lines)):
+        return None
+    out: list[str] = []
+    cols = None
+    for l in lines:
+        if not l.strip().startswith("|"):
+            cols = None
+            continue
+        cells = _cells(l)
+        if cols is None:
+            names = [clean(c).lower() for c in cells]
+            num = next((i for i, n in enumerate(names) if n in ("shot", "#", "shot #", "no", "no.")), None)
+            text = next((i for i, n in enumerate(names) if i != num and re.search(r"picture|action|description|visual|what happens", n)), None)
+            cue = next((i for i, n in enumerate(names) if re.search(r"lyric|cue", n)), None)
+            cols = (num, text, cue) if num is not None and text is not None else ()
+            continue
+        if cols and len(cells) > max(cols[0], cols[1]):
+            number, body = clean(cells[cols[0]]), clean(cells[cols[1]])
+            if re.fullmatch(r"\d+[A-Za-z]?", number) and body:
+                out.append(f"SHOT {number}: {body}")
+                if cols[2] is not None and len(cells) > cols[2] and re.search(r"[\"“]", cells[cols[2]]):
+                    out.append(f"LYRIC: {clean(cells[cols[2]])}")
+    if not out:
+        return None
+    title = next((l for l in lines if l.startswith("# ")), "")
+    return "\n".join([title, "SCENE 1", *out])
+
+
 def parse_flexible(raw: str):
     """-> (meta, characters, scenes) like script_import.parse_script; scenes may be empty. `scenes[i].numbered` is how many of its shots had a number in the script."""
     from .script_import import Character, Scene, _make_shot
+    raw = from_table(raw) or raw
     lines = [part for line in raw.replace("\r\n", "\n").split("\n") for part in split_labels(line)]
     meta: dict[str, str] = {}
     chars: list[Character] = []
