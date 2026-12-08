@@ -329,6 +329,10 @@ def midjourney_manifest(model: str) -> dict:
     ])
 
 
+NANO_BANANA_3 = "gemini-nano-banana-3"
+NANO_BANANA_3_USD = {"1K": 0.0336, "2K": 0.0504, "4K": 0.113, "8K": 0.3402}     # Google's listed price per picture, read 2026-12-08
+
+
 def google_manifest(model: str) -> dict:
     """Gemini API models (per ai.google.dev docs, Sept 2026). Media is sent inline, so refs are local files."""
     if model.startswith("veo-"):
@@ -348,6 +352,15 @@ def google_manifest(model: str) -> dict:
         title = {"veo-3.1-generate-preview": "Veo 3.1", "veo-3.1-fast-generate-preview": "Veo 3.1 Fast",
                  "veo-3.1-lite-generate-preview": "Veo 3.1 Lite"}.get(model, model)
         return _finish("google", model, title, "video", fields)
+    if model == NANO_BANANA_3:          # aistudio.google.com/docs/models/gemini-nano-banana-3, read 2026-12-08
+        return _finish("google", model, "Nano Banana 3", "image", [
+            _g("prompt", "string", "What the image shows.", required=True),
+            _g("image_urls", "array", "Reference images (characters, style, the previous shot).", items="string", max_items=14),
+            _g("aspect_ratio", "string", "Frame shape.", enum=["1:1", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"], default="16:9"),
+            _g("image_size", "string", "Output size.", enum=list(NANO_BANANA_3_USD), default="1K"),
+            _g("background", "string", "Transparent gives a cut-out with a see-through background.", enum=["auto", "opaque", "transparent"]),
+            _g("thinking_level", "string", "How long the model plans the picture before drawing it.", enum=["minimal", "medium", "high"]),
+        ])
     fields = [
         _g("prompt", "string", "What the image shows.", required=True),
         _g("image_urls", "array", "Reference images (characters, style, the previous shot).", items="string", max_items=14),
@@ -444,7 +457,7 @@ def openai_manifest(model: str) -> dict:
 
 GOOGLE_MODELS = [
     ("veo-3.1-generate-preview", "video"), ("veo-3.1-fast-generate-preview", "video"), ("veo-3.1-lite-generate-preview", "video"),
-    ("gemini-3.1-flash-image", "image"), ("gemini-3-pro-image", "image"), ("gemini-3.1-flash-lite-image", "image"),
+    ("gemini-nano-banana-3", "image"), ("gemini-3.1-flash-image", "image"), ("gemini-3-pro-image", "image"), ("gemini-3.1-flash-lite-image", "image"),
 ]
 
 def default_model(provider: str, kind: str = "video") -> str:
@@ -548,7 +561,7 @@ def motion_catalog(provider: str, refresh: bool = False) -> list[dict]:
 
 CATALOG_TTL = 6 * 3600
 OPENAI_IMAGE_ID = re.compile(r"gpt-image-\d+(?:\.\d+)?(?:-[a-z]+)?")                       # not dated snapshots
-GOOGLE_ID = {"video": re.compile(r"veo-[\d.]+[a-z-]*"), "image": re.compile(r"gemini-[\d.]+-[a-z-]*image(?:-preview)?")}
+GOOGLE_ID = {"video": re.compile(r"veo-[\d.]+[a-z-]*"), "image": re.compile(r"gemini-[\d.]+-[a-z-]*image(?:-preview)?|gemini-nano-banana-[\d.]+(?:-[a-z]+)*")}
 
 
 def _direct_ids(provider: str, kind: str) -> list[str]:
@@ -1488,7 +1501,10 @@ class Google:
             inputs.append({"type": "image", "mime_type": d["mimeType"], "data": d["data"]})
         body = {"model": model, "input": inputs, "response_format": {"type": "image", "mime_type": "image/png",
                 **({"aspect_ratio": payload["aspect_ratio"]} if payload.get("aspect_ratio") else {}),
-                **({"image_size": payload["image_size"]} if payload.get("image_size") else {})}}
+                **({"image_size": payload["image_size"]} if payload.get("image_size") else {}),
+                **({"background": payload["background"]} if payload.get("background") else {})}}
+        if payload.get("thinking_level"):
+            body["generation_config"] = {"thinking_level": payload["thinking_level"]}
         r = requests.post(f"{self.base}/interactions", json=body, headers=self.h, timeout=300)
         _raise(r)
         j = r.json()
@@ -3189,6 +3205,10 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
         return {"usd": 0.0, "basis": "Runs on your ComfyUI: no provider charge."}
     if provider == "openai":
         return {"usd": None, "basis": "OpenAI bills per image by size and quality; see your OpenAI usage page."}
+    if provider == "google" and model == NANO_BANANA_3:
+        size = str(payload.get("image_size") or "1K")
+        if size in NANO_BANANA_3_USD:
+            return {"usd": NANO_BANANA_3_USD[size], "basis": f"Google's list price for one {size} picture; reference pictures and thinking add a little"}
     if provider == "google":
         return {"usd": None, "basis": "Google bills per second of video / per image; see your Google AI Studio usage."}
     from . import seedream_pro

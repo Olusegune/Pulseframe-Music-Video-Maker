@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.110.0 (2026-12-08)
+
+- Nano Banana 3. With Google: sizes up to 8K, wide and tall shapes, a transparent background, thinking level, and the price shown for each size. With fal: pick it from the list (press Refresh list). Kie has not published it yet.
+- Not included yet: mask editing, splitting a picture into layers, layered SVG and Google's upscaling.
+- Narrow inspector: long model names wrap, and labels and the look button are no longer squeezed or cut off.
+- A copied or moved project folder no longer sends the renders that were waiting in it.
+- No action saves over a damaged project file.
+
 ## 1.109.1 (2026-12-08)
 
 - Retry, Try again and Send again now show the price and ask before sending, because each is a new paid render.
