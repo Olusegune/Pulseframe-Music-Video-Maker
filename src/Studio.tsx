@@ -2,7 +2,7 @@ import { SHORTCUTS, GROUPS, find as findShortcut, isTypingKey } from "./shortcut
 import { Sheet } from "./Sheet";
 import { KeyframeTools } from "./KeyframeTools";
 import { planFit } from "./takeWindowMath";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { toggleShotSound } from "./ShotSound";
 import { Palette, type Command } from "./Palette";
 import { PlayerOverlays } from "./PlayerOverlays";
@@ -560,7 +560,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const nextStep = goldenSteps(goldenIn).next?.id ?? null;
   // the left rail shows the tools of the step the film is at; the other tools are in the other groups (the command palette reaches every one)
   const groups = railGroups({ hasPlan: !!plan, phase: phaseOf(nextStep), promote: guideTip?.open === "voices" ? "voices" : guideTip?.open === "dance" ? "dance" : null });
-  const [openGroup, toggleGroup] = useOpenGroup(groups);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);   // which group's flyout is out; none until asked
   const [moreTools, setMoreTools] = useState(() => readFlag("pf-rail-more", false));   // Simple mode keeps them away until asked
   const railTool: Record<ToolId, { icon: React.ReactNode; label: string; onClick: () => void; active?: boolean }> = {
     directions: { icon: <I.Mountain />, label: "Directions", onClick: () => setDlOpen(true) },
@@ -639,7 +639,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <RailBtn icon={<I.Assets />} label="Assets" onClick={() => setAssetsOpen(true)} />
         <RailBtn icon={<I.Studio />} label="Studio" active />
         <div className="rail-mid">
-          {(director || moreTools) && groups.map((g) => <RailGroup key={g.id} id={g.id} label={g.label} hint={g.hint} current={g.current} count={g.tools.length} open={openGroup === g.id} onToggle={() => toggleGroup(g.id)}>{g.tools.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailGroup>)}
+          {(director || moreTools) && groups.map((g) => <RailGroup key={g.id} id={g.id} label={g.label} hint={g.hint} current={g.current} open={openGroup === g.id} onOpen={(o) => setOpenGroup((now) => (o ? g.id : now === g.id ? null : now))}>{g.tools.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailGroup>)}
           {!director && <button className="rail-fold rail-more-toggle" aria-expanded={moreTools} aria-label={moreTools ? "Less tools" : "More tools"} onClick={() => { setMoreTools(!moreTools); writeFlag("pf-rail-more", !moreTools); }}
                                title={moreTools ? "Put the specialist tools away" : "Planning, cast, shot and finishing tools. Director Mode shows them always."}><span>{moreTools ? "Less" : "More"}</span><I.Chevron size={10} /></button>}
         </div>
@@ -1026,26 +1026,28 @@ const aspectNum = (r?: string) => {
 };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** One of the rail's four groups (Plan, Cast, Shots, Finish): its tools unfold in the rail itself instead of floating over the shot. The group the film's next step belongs to starts unfolded and carries a dot;
- *  only one is open at a time, and the filmmaker's choice stays. The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are. */
-const RAIL_GROUPS_KEY = "pf-rail-groups";
-/** One group at a time, so the rail stays short: the one chosen, or until a choice is made the one the film is at. */
-function useOpenGroup(groups: { id: string; current: boolean }[]): [string | undefined, (id: string) => void] {
-  const [choice, setChoice] = useState<Record<string, boolean>>(() => { try { const v = JSON.parse(localStorage.getItem(RAIL_GROUPS_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } });
-  const open = (groups.find((g) => choice[g.id] === true) ?? groups.find((g) => g.current && choice[g.id] !== false))?.id;
-  const toggle = (id: string) => {
-    const next = { plan: false, cast: false, shots: false, finish: false, [id]: open !== id };
-    setChoice(next);
-    try { localStorage.setItem(RAIL_GROUPS_KEY, JSON.stringify(next)); } catch { /* remembering it is a convenience only */ }
-  };
-  return [open, toggle];
-}
-function RailGroup({ id, label, hint, current, count, open, onToggle, children }: { id: string; label: string; hint: string; current: boolean; count: number; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+/** One of the rail's four groups (Plan, Cast, Shots, Finish). The rail stays narrow: pressing a group puts its tools in a flyout beside it, which goes away on Escape,
+ *  on a click elsewhere, or when a tool is chosen. The group the film's next step belongs to carries a dot. The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are. */
+const GROUP_ICONS: Record<string, React.ReactNode> = { plan: <I.Doc />, cast: <I.User />, shots: <I.Film />, finish: <I.Sliders /> };
+function RailGroup({ id, label, hint, current, open, onOpen, children }: { id: string; label: string; hint: string; current: boolean; open: boolean; onOpen: (open: boolean) => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const flyout = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => { if (ref.current?.contains(document.activeElement)) button.current?.focus(); onOpen(false); }, [onOpen]);
+  useDismiss(ref, open, close);
+  useLayoutEffect(() => {          // beside its button, kept inside the window
+    const el = flyout.current, at = button.current?.getBoundingClientRect();
+    if (!open || !el || !at) return;
+    el.style.left = `${at.right + 14}px`;
+    el.style.top = `${Math.max(8, Math.min(at.top, window.innerHeight - el.offsetHeight - 8))}px`;
+  }, [open, children]);
   return (
-    <div className={`rail-group ${open ? "open" : ""}`} data-group={id}>
-      <button className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={onToggle} title={`${hint}${current ? " (where the film is now)" : ""}`}>
-        <span>{label}</span>{current && <i className="rail-now" aria-label="where the film is now" />}<I.Chevron size={10} />{!open && <em className="rail-count" aria-hidden="true">{count}</em>}</button>
-      {open && <div className="rail-group-body" id={`rail-group-${id}`} role="group" aria-label={`${label} tools`}>{children}</div>}
+    <div ref={ref} className={`rail-group ${open ? "open" : ""}`} data-group={id}>
+      <button ref={button} className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={() => onOpen(!open)} title={`${hint}${current ? " (where the film is now)" : ""}`}>
+        {GROUP_ICONS[id]}<span>{label}</span>{current && <i className="rail-now" aria-label="where the film is now" />}</button>
+      {open && <div ref={flyout} className="rail-flyout" id={`rail-group-${id}`} role="group" aria-label={`${label} tools`}
+                    onClick={(e) => { if ((e.target as HTMLElement).closest("button")) close(); }}>
+        <p aria-hidden="true">{label}</p>{children}</div>}
     </div>);
 }
 

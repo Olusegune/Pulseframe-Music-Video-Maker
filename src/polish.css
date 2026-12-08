@@ -751,8 +751,6 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 .rail-group .rail-fold { width: 52px; flex-direction: row; justify-content: center; gap: 4px; padding: 4px 0; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--smoke); border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
 .rail-group .rail-fold svg { transition: transform 140ms; transform: rotate(0deg); }
 .rail-group.open .rail-fold svg { transform: rotate(180deg); }
-.rail-fold-body { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.rail-fold-body[hidden] { display: none; }
 .topbar > div:first-child { min-width: 112px; }
 /* Home: the recent projects sit under the actions, in the same centred column, not in the far corner */
 .recent { width: min(920px, 100%); margin-left: auto; margin-right: auto; }
@@ -818,8 +816,6 @@ body:has(.overlay) .tour { visibility: hidden; }
 .rail { overflow: hidden; }
 .rail .rail-mid { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .rail .rail-mid::-webkit-scrollbar { display: none; }
-.rail .rail-group-body { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; padding-top: 4px; border-top: 1px solid var(--line); }
-.rail .rail-group-body button { width: 62px; font-size: 10px; line-height: 1.15; text-align: center; white-space: nowrap; }
 /* ---------- Home: one clear way in, and a way back to what you were doing ---------- */
 .home-new-title { margin-top: 26px; font: 600 12px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mist); }
 .home.returning .home-hero { flex: none; padding: 8px 0 8px; gap: 18px; }
@@ -1146,7 +1142,6 @@ body:has(.overlay) .tour { visibility: hidden; }
 }
 .rail .rail-fold { position: relative; }
 .rail .rail-now { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); flex: none; }
-.rail .rail-count { font-style: normal; font-size: 9px; opacity: 0.7; }
 /* Proportions art (public/art/prop): decoration beside the controls; never project media, never sent to a model */
 .shp-name { display: inline-flex; align-items: center; gap: 8px; }
 .shp-icon { width: 28px; height: 28px; flex: none; object-fit: contain; }
@@ -1354,3 +1349,17 @@ body:has(.overlay) .tour { visibility: hidden; }
 }
 @media (max-height: 960px) { .home:not(.returning) .home-hero { padding: 4px 0; gap: 14px; } .home:not(.returning) > .home-secondary { margin: 6px 0; } .home:not(.returning) .home-local { padding-top: 4px; } }
 .dropcard .home-new-title { margin: 0 0 4px; text-align: center; }
+
+/* The tool panel: narrow, with each group's tools in a flyout beside it */
+.rail .rail-group { gap: 0; }
+.rail .rail-group .rail-fold { width: 64px; flex-direction: column; gap: 3px; padding: 6px 0 4px; font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--smoke); border: none; border-radius: var(--r-control); margin: 0; }
+.rail .rail-group .rail-fold:hover, .rail .rail-group.open .rail-fold { color: var(--frost); background: var(--graphite); }
+.rail .rail-group.open .rail-fold { box-shadow: inset 2px 0 0 var(--gold); }
+.rail .rail-group .rail-fold svg { transform: none; }
+.rail .rail-now { position: absolute; top: 5px; right: 12px; }
+.rail-flyout { position: fixed; z-index: 55; width: 220px; max-height: calc(100vh - 16px); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 8px; background: var(--carbon); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.85); }
+.rail-flyout p { margin: 2px 8px 6px; font: 600 11px var(--font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.rail .rail-flyout button { width: 100%; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 8px 10px; font-size: 13px; text-align: left; color: var(--mist); }
+.rail .rail-flyout button:hover { color: var(--frost); }
+.rail .rail-flyout button svg { width: 18px; height: 18px; flex: none; }
+.rail .rail-flyout button .rail-badge { position: static; margin-left: auto; }

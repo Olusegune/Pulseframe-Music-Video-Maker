@@ -90,13 +90,15 @@ test.describe("the left rail", () => {
   test("opening a group folds the others, and the wide-view key hides both side panels and brings them back", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("pf-rail-groups", JSON.stringify({ cast: true, shots: true })));   // saved by an older version
     await openStudio(page); await showTools(page);
-    await expect(page.locator(".rail .rail-group.open")).toHaveCount(1);
+    await expect(page.locator(".rail .rail-group.open")).toHaveCount(0);
     const rail = page.locator(".rail");
     await rail.locator('.rail-fold:has-text("Finish")').click();
     await expect(rail.locator("#rail-group-finish")).toBeVisible();
     await rail.locator('.rail-fold:has-text("Plan")').click();
     await expect(rail.locator("#rail-group-finish")).toHaveCount(0);
     await expect(rail.locator(".rail-group.open")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(rail.locator(".rail-group.open")).toHaveCount(0);
     const inspector = page.locator("aside.inspector");
     await page.locator("body").press("Backslash");
     await expect(inspector).toHaveClass(/collapsed/);
@@ -105,35 +107,47 @@ test.describe("the left rail", () => {
     await expect(page.locator(".golden .g-spent")).toHaveCount(0);
   });
 
-  test("is four groups, Plan, Cast, Shots and Finish, with the group the film is at unfolded and marked", async ({ page }) => {
+  test("is four groups, Plan, Cast, Shots and Finish, with the group the film is at marked and its tools a press away", async ({ page }) => {
     await openStudio(page); await showTools(page);
     const rail = page.locator(".rail");
     for (const g of ["Plan", "Cast", "Shots", "Finish"]) await expect(rail.locator(`.rail-fold:has-text("${g}")`)).toBeVisible();
     await expect(rail.locator(".rail-now")).not.toHaveCount(0);                            // where the film is now
-    for (const t of ["Continuity", "Lighting", "Supervisor"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();           // the Shots group, where the film is
-    await expect(rail.getByRole("button", { name: "Colour Studio" })).toHaveCount(0);        // a group that is not the film's next step starts folded
+    await expect(rail.locator(".rail-flyout")).toHaveCount(0);                              // nothing is out until asked
+    await expect(rail.locator('.rail-group[data-group="shots"] .rail-now')).toBeVisible();
+    await rail.locator('.rail-fold:has-text("Shots")').click();
+    for (const t of ["Continuity", "Lighting", "Supervisor"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();           // the Shots group
+    await expect(rail.getByRole("button", { name: "Colour Studio" })).toHaveCount(0);        // another group's tools are not out
     await expect(rail.getByRole("button", { name: "Acting" })).toHaveCount(0);
     for (const t of ["Home", "Project", "Assets", "Studio", "Check", "Review", "Export", "Settings"]) await expect(rail.getByRole("button", { name: new RegExp(`^${t}`) })).toBeVisible();
     // nothing on it is greyed out
     await expect(rail.locator("button:disabled")).toHaveCount(0);
   });
 
-  test("a group unfolds inside the rail, nothing floats over the shot, Export stays put, it stays as left, and a tool in it works", async ({ page }) => {
+  test("a group's tools open beside the rail, Export stays put, Escape and a click elsewhere close them, and a tool works", async ({ page }) => {
     await openStudio(page); await showTools(page);
     const rail = page.locator(".rail");
     const exportBtn = rail.getByRole("button", { name: /^Export/ });
     const where = await exportBtn.boundingBox();
-    await rail.locator('.rail-fold:has-text("Finish")').click();
+    const finish = rail.locator('.rail-fold:has-text("Finish")');
     const list = rail.locator("#rail-group-finish");
+    await finish.press("Enter");
     await expect(list).toBeVisible();
     expect(await exportBtn.boundingBox()).toEqual(where);
-    await expect(list.getByRole("button", { name: "Colour Studio" })).toBeVisible();
-    await rail.locator('.rail-fold:has-text("Finish")').click();
+    const box = (await list.boundingBox())!, view = page.viewportSize()!;
+    expect(box.x).toBeGreaterThanOrEqual((await rail.boundingBox())!.width);                  // beside the rail, not over it
+    expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+    await page.keyboard.press("Tab");                                                          // the keyboard goes straight into it
+    await expect(list.getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
     await expect(list).toHaveCount(0);
-    await rail.locator('.rail-fold:has-text("Finish")').click();
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("pf-rail-groups") || "{}").finish)).toBe(true);          // the choice is remembered
+    await expect(finish).toBeFocused();
+    await finish.click();
+    await page.locator(".topbar .title").click();
+    await expect(list).toHaveCount(0);
+    await finish.click();
     await list.getByRole("button", { name: "Colour Studio" }).click();
     await expect(page.getByRole("dialog", { name: "Colour Studio" })).toBeVisible();
+    await expect(list).toHaveCount(0);
   });
 });
 
