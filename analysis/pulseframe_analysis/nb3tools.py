@@ -155,6 +155,9 @@ def run(d: str, shot: str, tool: str, prompt: str = "", box=None, provider=None)
             original = im.copy()
     p = provider or R.Google()
     body = request(tool, original, prompt, box)
+    from . import secretguard
+    if secretguard.has_secret(prompt):
+        raise SystemExit(secretguard.MESSAGE)
     rec = {"id": uuid.uuid4().hex[:10], "shot": shot, "tool": tool, "state": "sending", "created": now, "source": source, "files": [], "error": None}
     _put(d, rec)
     try:

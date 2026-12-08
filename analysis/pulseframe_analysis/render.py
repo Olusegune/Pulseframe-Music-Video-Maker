@@ -2540,10 +2540,17 @@ def _submit_asset(d: str, store: Store, p, j: dict) -> None:
         est = estimate_payload(j["provider"], j["model"], man, payload)
     except Exception:
         est = {"usd": None}
+    _no_secrets(payload)
     store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"))   # intent first, then the billable call
     emit(event="progress", stage=f"sending {j.get('asset_name') or 'picture'} to {j['provider']}")
     sub = p.submit(j["model"], payload)
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
+
+
+def _no_secrets(payload: dict) -> None:
+    from . import secretguard
+    if secretguard.has_secret(payload):
+        raise RequestProblem(secretguard.MESSAGE)
 
 
 def _submit_motion(d: str, store: Store, project: dict, p, j: dict) -> None:
@@ -2561,6 +2568,7 @@ def _submit_motion(d: str, store: Store, project: dict, p, j: dict) -> None:
         est = estimate_payload(j["provider"], j["model"], man, payload)
     except Exception:
         est = {"usd": None}
+    _no_secrets(payload)
     store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=None)
     emit(event="progress", stage=f"sending {j['shot_id']} to {j['provider']}")
     sub = p.submit(j["model"], payload)
@@ -2682,6 +2690,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     except Exception:
         est = {"usd": None}
     kf_used = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" and not j.get("refs_only") else None
+    _no_secrets(payload)
     store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=kf_used)
     emit(event="progress", stage=f"sending {j['shot_id']} to {j['provider']}")
     sub = p.submit(j["model"], payload)
