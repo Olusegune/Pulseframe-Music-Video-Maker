@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.108.0 (2026-12-08)
+
+- Studio: the left rail is narrow and steady. Plan, Cast, Shots and Finish open their tools in a labelled menu beside it; Escape, a click elsewhere or choosing a tool closes it.
+
 ## 1.107.0 (2026-12-08)
 
 - Home: carry on with your last project beside **Start something new**, with the other actions below, in one window.
