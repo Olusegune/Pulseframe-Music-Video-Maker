@@ -26,8 +26,8 @@ export function progressWords(panels: PackPanel[]): string {
 }
 
 /** One character's reference pack: approve a master picture, choose sheets and panels, see the price, then approve each panel by itself. */
-export function PackTab({ dir, item, unused, onCut, onShow, onChanged }: {
-  dir: string; item: RefItem; unused?: boolean; onCut: () => void; onShow: (file: string) => void; onChanged?: () => void;
+export function PackTab({ dir, item, unused, behind, onReview, onCut, onShow, onChanged }: {
+  dir: string; item: RefItem; unused?: boolean; behind?: number; onReview?: () => void; onCut: () => void; onShow: (file: string) => void; onChanged?: () => void;
 }) {
   const [picks, setPicks] = useState<Partial<Record<Slot, string>>>({});
   const [pack, setPack] = useState<Pack | null>(null);
@@ -177,10 +177,12 @@ export function PackTab({ dir, item, unused, onCut, onShow, onChanged }: {
               {file && <AssetPicture dir={dir} file={file} name={`${label} for shots`} />}
             </div>;
           })}</div>
+          {(picks.identity ?? pack.use.picks.identity) === pack.master?.file && pack.use.options.length > 1 && <p className="dim">If the master is a sheet with several views, choose a single head picture for identity.</p>}
           <div className="as-actions">
             <button className="btn primary" disabled={busy || (pack.use.active && !Object.keys(picks).length)} onClick={() => useNow("pack_use")}>{!pack.use.active ? "Use in shots" : Object.keys(picks).length ? "Use these instead" : "In use"}</button>
             {pack.use.active && <button className="btn ghost" disabled={busy} onClick={() => useNow("pack_unuse")}>Put the earlier pictures back</button>}
           </div>
+          {!!behind && <p className="mp-warn" role="note">{behind === 1 ? "1 approved shot still uses" : `${behind} approved shots still use`} an earlier picture of {pack.name}. <button className="link" onClick={onReview}>Choose which to move</button></p>}
           {unused && <p className="mp-warn" role="note">No shot uses {pack.name} yet. A character joins the shots whose performer has the same name; otherwise add it to scenes under Open the library.</p>}
         </section>}
         <div className="as-prompt-row">

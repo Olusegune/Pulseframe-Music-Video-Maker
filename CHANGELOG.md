@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.105.1 (2026-12-08)
+
+- Reference pack: **Use in shots** says when approved shots still use an earlier picture, and lets you choose which to move.
+- Reference pack: expression, vocal and detail panels no longer ask for a new body shape, which could give a full-length figure.
+- Reference pack: with changed proportions, a head panel is suggested for identity.
+- Shots using an earlier picture: **Select all**.
+
 ## 1.105.0 (2026-12-08)
 
 - Reference pack: **Use in shots** gives your shots an identity, a face and a full-length picture from the panels you approved, and can put the earlier pictures back.

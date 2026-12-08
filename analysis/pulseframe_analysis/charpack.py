@@ -74,7 +74,12 @@ def _master(d: str, it: dict) -> dict | None:
 # What shots are given: three clean single pictures, never a collage (keyframes leave collages out, and models copy their panels into frames).
 SLOTS = (("identity", "Identity"), ("face", "Face"), ("figure", "Full length"))
 HEADS = ("detail.face", "expressions.neutral", "vocal.rest", "expressions.determination", "expressions.joy")
-FIGURES = ("turnaround.front", "turnaround.three_quarter_front", "poses.relaxed", "poses.confident", "detail.outfit")
+FIGURES = ("turnaround.front", "turnaround.three_quarter", "poses.relaxed", "poses.confident", "detail.outfit")
+
+
+def _reshaped(it: dict) -> bool:
+    from . import refgen
+    return bool(refgen._proportion_words(it))
 
 
 def _choices(d: str, it: dict) -> tuple[list[dict], dict]:
@@ -91,6 +96,8 @@ def _choices(d: str, it: dict) -> tuple[list[dict], dict]:
     # a master that was redrawn (project style, or a change) does not look like the panels: lead with a panel instead
     master = m["file"] if m else ""
     identity = (first(HEADS[1:], ()) or first(HEADS, ()) if m and (m.get("use_style") or m.get("change")) else "") or master
+    if identity == master and m and m.get("use_proportions") and _reshaped(it):          # the panels have the new shape, the master the old one
+        identity = first(HEADS, ()) or master
     face = first(HEADS, (identity,))
     return options, {"identity": identity, "face": face, "figure": first(FIGURES, (identity, face))}
 
@@ -197,7 +204,7 @@ def candidates(d: str, ids) -> list[dict]:
         name = it["name"]
         parts = [f"{says} The person is {name}."]
         change = m.get("change")
-        design = refgen._design_context(project, it, {"use_style": m.get("use_style"), "use_proportions": m.get("use_proportions")})
+        design = refgen._design_context(project, it, {"use_style": m.get("use_style"), "use_proportions": m.get("use_proportions"), "close": sheet not in ("turnaround", "poses")})
         if design:
             parts.append(design)
         if change:

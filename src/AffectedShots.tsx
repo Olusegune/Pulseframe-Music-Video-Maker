@@ -36,6 +36,9 @@ export function AffectedShots({ dir, itemId, onClose, onChanged }: { dir: string
       {data && <>
         <div className="lib-scope">Now: {pic(data.current, `Current picture of ${data.name}`)}</div>
         {data.shots.length === 0 && <p className="dim">Every shot is on the current picture.</p>}
+        {data.shots.filter((s) => !s.locked).length > 1 && <button className="link" disabled={busy}
+          onClick={() => { const open = data.shots.filter((s) => !s.locked).map((s) => s.id); setChosen(new Set(chosen.size === open.length ? [] : open)); }}>
+          {chosen.size === data.shots.filter((s) => !s.locked).length ? "Select none" : "Select all"}</button>}
         {data.shots.map((s) => (
           <label key={s.id} className="lib-scope">
             <input type="checkbox" checked={chosen.has(s.id)} disabled={s.locked || busy} onChange={() => flip(s.id)} />

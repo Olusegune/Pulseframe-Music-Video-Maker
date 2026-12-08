@@ -178,3 +178,20 @@ def test_use_in_shots_refuses_other_files_and_nothing_approved(wired):
     with pytest.raises(SystemExit, match="from the approved ones"):
         charpack.use_in_shots(d, item, {"identity": "../outside.png"})
     assert _item(d)["files"] == ["c1.png"]
+
+
+def test_close_views_do_not_ask_for_a_new_body(wired):
+    item = character(wired, "Mira", (80, 120), "red")
+    library.set_proportions(wired, item, {}, "Very long legs.")
+    charpack.set_master(wired, item, "c1.png", list(charpack.SHOWS), True, use_proportions=True)
+    close, figure = [c["prompt"] for c in charpack.candidates(wired, [pid(item, "expressions", "neutral"), pid(item, "turnaround", "front")])]
+    assert "new body shape" in figure and "new body shape" not in close
+    assert "do not show the whole body" in close and "Very long legs" in close
+
+
+def test_changed_proportions_lead_with_a_head_panel(wired):
+    item = character(wired, "Mira", (80, 120), "red")
+    library.set_proportions(wired, item, {}, "Very long legs.")
+    f = _approved(wired, item, ["detail.face", "turnaround.three_quarter"], use_proportions=True)
+    picks = charpack.state(wired, item)["use"]["picks"]
+    assert picks["identity"] == f["detail.face"] and picks["figure"] == f["turnaround.three_quarter"]

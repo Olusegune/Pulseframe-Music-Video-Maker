@@ -21,4 +21,11 @@ describe("use in shots", () => {
     expect(refgen).toHaveBeenCalledWith("d", "pack_use", { id: "c1", picks: { identity: "a.png", face: "f.png", figure: "w.png" } });
     await waitFor(() => expect(changed).toHaveBeenCalled());
   });
+  it("says when approved shots still use an earlier picture, and opens the choice", async () => {
+    const review = vi.fn();
+    render(<PackTab dir="d" item={{ id: "c1", kind: "character", name: "Mira", files: ["a.png"] } as never} behind={35} onReview={review} onCut={() => {}} onShow={() => {}} />);
+    expect(await screen.findByText(/35 approved shots still use an earlier picture of Mira/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Choose which to move" }));
+    expect(review).toHaveBeenCalled();
+  });
 });
