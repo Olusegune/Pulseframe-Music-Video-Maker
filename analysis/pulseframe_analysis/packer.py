@@ -26,7 +26,7 @@ import time
 import zipfile
 import zlib
 
-from .projectlock import writes
+from .projectlock import locked, writes
 
 FORMAT = 1
 SKIP_DIRS = {"cache", "thumbnails", "__pycache__", "backups"}
@@ -331,8 +331,12 @@ def backup(d: str, reason: str = "auto") -> dict:
     return {"made": True, "latest": name, "count": min(len(prev) + 1, KEEP_BACKUPS)}
 
 
-@writes
 def restore(d: str, name: str) -> dict:
+    with locked(d, check=False):                 # restoring is how a damaged project is put right
+        return _restore(d, name)
+
+
+def _restore(d: str, name: str) -> dict:
     """Go back to a snapshot. The current state is snapshotted first, so this can be undone."""
     path = os.path.join(d, "backups", os.path.basename(name))
     if not os.path.isfile(path):

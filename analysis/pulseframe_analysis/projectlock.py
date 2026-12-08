@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import json
 import os
 import sys
 import threading
@@ -24,6 +25,26 @@ WAIT_S = 20.0
 _held: dict[str, list] = {}          # lock file path -> [depth, file]
 _guard = threading.RLock()
 _threads: dict[str, threading.RLock] = {}  # same-thread nesting only; another thread waits
+
+
+# the files that hold a filmmaker's work and what was paid for
+STATE_FILES = ("project.json", "shots.json", "keyframes.json", "jobs.json", "directed.json", "production.json", "songmap.json", "overlays.json")
+
+
+def refuse_damaged(d: str) -> None:
+    """Writers read a file, change it and write it back, and a file they cannot read looks empty to them. So nothing is changed while one is damaged."""
+    for name in STATE_FILES:
+        try:
+            with open(os.path.join(d, name), "rb") as f:
+                raw = f.read()
+        except (OSError, ValueError):
+            continue                                   # not there (or not readable just now): the writer reports that itself
+        if not raw:
+            continue
+        try:
+            json.loads(raw.decode("utf-8-sig"))
+        except (ValueError, RecursionError):
+            raise SystemExit(f"This project's file {name} is damaged, so nothing was changed. Restore the project from a backup (or from a copy of it) and try again.")
 
 
 def _path(d: str) -> str:
@@ -67,8 +88,8 @@ def writes(fn):
 
 
 @contextlib.contextmanager
-def locked(d: str, wait: float = WAIT_S):
-    """Hold the project's write lock for the block."""
+def locked(d: str, wait: float = WAIT_S, check: bool = True):
+    """Hold the project's write lock for the block. `check=False` is for putting a damaged project right."""
     try:
         path = os.path.normcase(os.path.realpath(_path(d)))
     except ValueError:  # an invalid path is left to the write to report, as before
@@ -102,6 +123,13 @@ def locked(d: str, wait: float = WAIT_S):
                         time.sleep(0.02)
                 except BaseException:
                     f.close()
+                    raise
+            if check:
+                try:
+                    refuse_damaged(d)
+                except BaseException:
+                    if f is not None:
+                        _release(f)
                     raise
             _held[path] = held = [1, f]
         try:
