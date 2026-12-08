@@ -1363,3 +1363,8 @@ body:has(.overlay) .tour { visibility: hidden; }
 .rail .rail-flyout button:hover { color: var(--frost); }
 .rail .rail-flyout button svg { width: 18px; height: 18px; flex: none; }
 .rail .rail-flyout button .rail-badge { position: static; margin-left: auto; }
+.changed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.changed-list li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.changed-list img, .changed-blank { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--graphite); }
+.rail .rail-menu { position: absolute; top: 5px; right: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+.rail .rail-now { position: static; width: 18px; height: 2px; border-radius: 2px; }

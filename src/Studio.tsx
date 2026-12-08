@@ -1,4 +1,5 @@
 import { SHORTCUTS, GROUPS, find as findShortcut, isTypingKey } from "./shortcuts";
+import { ChangedPictures } from "./ChangedPictures";
 import { Sheet } from "./Sheet";
 import { KeyframeTools } from "./KeyframeTools";
 import { planFit } from "./takeWindowMath";
@@ -209,6 +210,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   useEffect(() => { const on = () => setKfTools(true); window.addEventListener("pf-open-keyframe-tools", on); return () => window.removeEventListener("pf-open-keyframe-tools", on); }, []);
   const [supOpen, setSupOpen] = useState(false);
   const [cleanOpen, setCleanOpen] = useState(false);
+  const [picturesOpen, setPicturesOpen] = useState(false);
   const [frameOpen, setFrameOpen] = useState(false);
   const [frameAt, setFrameAt] = useState<number | null>(null);        // the moment a frame is inserted at, when it was opened from the timeline
   const [upscaling, setUpscaling] = useState<UpscaleRequest | null>(null);
@@ -588,6 +590,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     cuts: { icon: <I.Scissors />, label: "Edit cuts", onClick: () => setCutsOpen(true) },
     grade: { icon: <I.Sliders />, label: "Colour Studio", onClick: () => setGradeOpen(true) },
     colour: { icon: <I.Lens />, label: "Colour match", onClick: () => setColourOpen(true) },
+    pictures: { icon: <I.ImageIcon />, label: "Changed pictures", onClick: () => setPicturesOpen(true) },
     cleanup: { icon: <I.Trash />, label: "Clean up", onClick: () => setCleanOpen(true) },
   };
   // the top bar has one orange button: the next step on the way from song to film. Everything else is in the Actions menu.
@@ -859,6 +862,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
       {watchOpen && <WatchFilmSheet dir={project.dir} onClose={() => setWatchOpen(false)} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
+      {picturesOpen && <ChangedPictures dir={project.dir} onClose={() => setPicturesOpen(false)} onChanged={reloadBoard} />}
       {checkOpen && <CheckupSheet dir={project.dir} prepareFirst={prepareFirst} onClose={() => { setCheckOpen(false); setPrepareFirst(false); }}
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
@@ -932,6 +936,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "supervisor", label: "Supervisor", hint: "Checks of the whole film", run: () => setSupOpen(true) },
           plan && { id: "acting", label: "Acting", run: () => setPerfOpen(true) },
           plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },
+          plan && { id: "pictures", label: "Changed pictures", hint: "Shots still holding an earlier picture of a character, set or prop (free)", run: () => setPicturesOpen(true) },
           plan && { id: "review", label: "Review", run: () => setReviewing(true) },
           plan && { id: "cast", label: "Cast board", hint: "Who wears what, scene by scene, and where it drifts or changes", run: () => setCastOpen(true) },
           plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
@@ -1027,7 +1032,7 @@ const aspectNum = (r?: string) => {
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** One of the rail's four groups (Plan, Cast, Shots, Finish). The rail stays narrow: pressing a group puts its tools in a flyout beside it, which goes away on Escape,
- *  on a click elsewhere, or when a tool is chosen. The group the film's next step belongs to carries a dot. The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are. */
+ *  on a click elsewhere, or when a tool is chosen. Every group has a dot to show it holds a menu; the one the film's next step belongs to is also underlined. The middle of the rail scrolls, so Check, Review, Export and Settings stay where they are. */
 const GROUP_ICONS: Record<string, React.ReactNode> = { plan: <I.Doc />, cast: <I.User />, shots: <I.Film />, finish: <I.Sliders /> };
 function RailGroup({ id, label, hint, current, open, onOpen, children }: { id: string; label: string; hint: string; current: boolean; open: boolean; onOpen: (open: boolean) => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1044,7 +1049,7 @@ function RailGroup({ id, label, hint, current, open, onOpen, children }: { id: s
   return (
     <div ref={ref} className={`rail-group ${open ? "open" : ""}`} data-group={id}>
       <button ref={button} className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={() => onOpen(!open)} title={`${hint}${current ? " (where the film is now)" : ""}`}>
-        {GROUP_ICONS[id]}<span>{label}</span>{current && <i className="rail-now" aria-label="where the film is now" />}</button>
+        {GROUP_ICONS[id]}<i className="rail-menu" aria-hidden="true" /><span>{label}</span>{current && <i className="rail-now" aria-label="where the film is now" />}</button>
       {open && <div ref={flyout} className="rail-flyout" id={`rail-group-${id}`} role="group" aria-label={`${label} tools`}
                     onClick={(e) => { if ((e.target as HTMLElement).closest("button")) close(); }}>
         <p aria-hidden="true">{label}</p>{children}</div>}
