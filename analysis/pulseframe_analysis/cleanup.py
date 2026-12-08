@@ -18,6 +18,7 @@ import shutil
 import sys
 import time
 import uuid
+from .render import read_jobs
 from .projectlock import writes
 
 GEN = "generations"
@@ -88,8 +89,7 @@ def _plans(d: str) -> list[dict]:
 
 
 def _jobs(d: str) -> list[dict]:
-    j = _read(os.path.join(d, "jobs.json"), {"jobs": []})
-    return [x for x in (j.get("jobs") if isinstance(j, dict) else []) or [] if isinstance(x, dict)]
+    return read_jobs(os.path.join(d, "jobs.json"))["jobs"]      # a damaged record must not make every take look unused
 
 
 def _setting_text(d: str) -> str:
@@ -193,8 +193,8 @@ def scan(d: str) -> dict:
 @writes
 def discard(d: str, paths: list) -> dict:
     """Move these files to a trash batch. Each one is checked again here: it must still be unused, inside generations, and an ordinary file."""
-    jobs_all = _read(os.path.join(d, "jobs.json"), {"jobs": []})
-    jobs = [x for x in (jobs_all.get("jobs") if isinstance(jobs_all, dict) else []) or [] if isinstance(x, dict)]
+    jobs_all = read_jobs(os.path.join(d, "jobs.json"))
+    jobs = jobs_all["jobs"]
     if _active(jobs):
         raise SystemExit("A render is still running. Wait for it to finish, then clean up.")
     if not isinstance(paths, list) or not paths:
@@ -243,8 +243,8 @@ def discard(d: str, paths: list) -> dict:
 def restore(d: str) -> dict:
     """Put every file in the trash back where it came from (a file whose place is taken again is left in the trash)."""
     root = os.path.join(d, TRASH)
-    jobs_all = _read(os.path.join(d, "jobs.json"), {"jobs": []})
-    jobs = [x for x in (jobs_all.get("jobs") if isinstance(jobs_all, dict) else []) or [] if isinstance(x, dict)]
+    jobs_all = read_jobs(os.path.join(d, "jobs.json"))
+    jobs = jobs_all["jobs"]
     back = left = 0
     for b in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         folder = os.path.join(root, b)

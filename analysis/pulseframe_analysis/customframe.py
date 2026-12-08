@@ -131,7 +131,8 @@ def remove(d: str, shot_id: str) -> dict:
             del box[shot_id]
             T._write(p, data)
     jp = os.path.join(d, "jobs.json")
-    jobs = T._read(jp, {"jobs": []}) or {"jobs": []}
+    from .render import read_jobs
+    jobs = read_jobs(jp)
     changed = False
     for j in jobs.get("jobs", []):
         if isinstance(j, dict) and j.get("shot_id") == shot_id and j.get("state") != "dismissed":

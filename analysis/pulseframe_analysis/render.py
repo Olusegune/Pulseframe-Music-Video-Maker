@@ -1684,6 +1684,59 @@ def _read(path: str, default):
         return default
 
 
+def read_jobs(path: str) -> dict:
+    """The job record, for code that may write it back. It holds the ids of paid renders, so a file that is there but cannot be read or understood is never treated as empty."""
+    for i in range(20):
+        try:
+            with open(path, "rb") as f:
+                raw = f.read()
+            break
+        except FileNotFoundError:
+            return {"schema_version": 1, "jobs": []}
+        except OSError as e:                       # Windows holds a file for a moment while it is being replaced
+            if i == 19:
+                raise SystemExit(f"The render record (jobs.json) could not be opened, so nothing was changed: {e.strerror or e}. Close whatever is using it and try again.")
+            time.sleep(0.05)
+    if not raw:
+        return {"schema_version": 1, "jobs": []}
+    try:
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("jobs"), list) or not all(isinstance(j, dict) and "id" in j for j in data["jobs"]):
+            raise ValueError("not a job record")
+    except ValueError:
+        raise SystemExit("This project's render record (jobs.json) is damaged, so nothing was changed or sent. Restore it from a backup or a copy of the project.")
+    return data
+
+
+def _alive(pid) -> bool:
+    """Whether a process is still running. (os.kill(pid, 0) is not safe to ask this on Windows.)"""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if sys.platform == "win32":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)      # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259      # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def _being_sent(j: dict) -> bool:
+    """Another renderer that is still running took this job within the last hour, so its send is in progress rather than lost."""
+    c = j.get("claimed") or {}
+    return c.get("pid") != os.getpid() and time.time() - c.get("t", 0) < 3600 and _alive(c.get("pid"))
+
+
 def _write(path: str, data) -> None:
     """Atomic JSON write. Windows refuses to replace a file another process has open for a moment
     (the app reading jobs while the renderer saves), so retry briefly instead of failing."""
@@ -1738,7 +1791,7 @@ class Store:
     def __init__(self, project_dir: str):
         self.dir = project_dir
         self.path = os.path.join(project_dir, "jobs.json")
-        self.data = _read(self.path, {"schema_version": 1, "jobs": []})
+        self.data = read_jobs(self.path)
 
     @property
     def jobs(self) -> list[dict]:
@@ -1746,7 +1799,7 @@ class Store:
 
     def _merge_save(self, only: dict | None = None, fields: dict | None = None) -> None:
         with _FileLock(self.path):
-            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            disk = read_jobs(self.path)
             idx = {j["id"]: i for i, j in enumerate(disk["jobs"])}
             if only is not None and only["id"] in idx:
                 # apply just the changed fields to the file's copy, then adopt it (other processes' fields survive)
@@ -1771,7 +1824,7 @@ class Store:
     def refresh(self) -> None:
         """Look at the file again: jobs another process added are picked up (a running renderer used to see them only after its own next write), and a job that is still waiting here but was
         cancelled, sent or finished by someone else takes the file's state, so a cancelled render is never sent."""
-        disk = _read(self.path, {"schema_version": 1, "jobs": []})
+        disk = read_jobs(self.path)
         mine = {j["id"]: j for j in self.data["jobs"]}
         for dj in disk.get("jobs", []):
             mj = mine.get(dj["id"])
@@ -1787,7 +1840,7 @@ class Store:
         """Take a waiting job before preparing it (uploading pictures takes a while), so that two renderers, such as a stuck one that wakes up and its replacement, never both send it.
         False when it is no longer waiting or another live renderer took it in the last ten minutes."""
         with _FileLock(self.path):
-            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            disk = read_jobs(self.path)
             dj = next((x for x in disk["jobs"] if x["id"] == job["id"]), None)
             if dj is None:
                 return True                                    # not in the file (a test, or a job made in this process): nothing to contend with
@@ -1807,7 +1860,7 @@ class Store:
         """Atomically cancel an unclaimed queued job; never overwrite a concurrent submission."""
         changed = False
         with _FileLock(self.path):
-            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            disk = read_jobs(self.path)
             current = next((j for j in disk["jobs"] if j["id"] == job["id"]), None)
             if current is not None:
                 claim = current.get("claimed") or {}
@@ -2315,7 +2368,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
 
     run_started = int(time.time())
     for j in store.jobs:  # crash recovery: a submit that never recorded its id may or may not exist remotely
-        if j["state"] == "submitting":
+        if j["state"] == "submitting" and not _being_sent(j):
             store.update(j, state="uncertain",
                          error="The app closed while this shot was being sent. It may already be rendering "
                                "(and billed). Check your provider dashboard before retrying.")
@@ -2324,7 +2377,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
             with open(lock, "w") as f:
                 f.write(str(os.getpid()))
             store.refresh()
-            active = [j for j in store.jobs if j["state"] in ACTIVE
+            active = [j for j in store.jobs if j["state"] in ("queued", "submitted")     # a job being sent belongs to the renderer sending it
                       and not (j["state"] == "queued" and j["provider"] in paused)]
             if not active:
                 if any(j["state"] == "queued" for j in store.jobs):
