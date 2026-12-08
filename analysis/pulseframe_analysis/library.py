@@ -399,6 +399,7 @@ LABELS = {"character": "reference for {name} (face, expressions, full-body turna
 # What a picture is for: the wording it is sent with. Most models read a reference through wording alone, so this asks; it cannot force.
 ROLES = {"identity": "identity reference for {name}: the same person or thing, with the same face and features",
          "face": "face reference for {name}: use the face only, not the clothes, pose or background",
+         "figure": "full-length reference for {name}: use the build, proportions and clothes, not the pose, background or camera angle",
          "body": "body reference for {name}: use the build and proportions only, not the face, clothes or background",
          "wardrobe": "clothing reference for {name}: use the clothes only, not the face, body or background",
          "location": "set / location reference: {name}",

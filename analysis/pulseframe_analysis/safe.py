@@ -35,6 +35,8 @@ def inside(project: str, rel: object) -> str | None:
     import os
     if not isinstance(rel, str) or not rel or "\0" in rel:
         return None
+    if os.name != "nt" and len(rel) > 1 and rel[1] == ":" and rel[0].isalpha():
+        return None                         # "C:/..." from a Windows computer: off Windows it would pass for a folder called "C:" inside the project
     base = os.path.realpath(project)
     full = os.path.realpath(os.path.join(project, rel))
     try:

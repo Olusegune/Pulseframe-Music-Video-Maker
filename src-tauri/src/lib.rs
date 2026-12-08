@@ -2469,7 +2469,7 @@ async fn fonts(app: AppHandle, dir: String, action: String, data: Value) -> Resu
 /// status. `queue` needs the price confirmed on screen first; the render runner then sends the jobs like any other image job.
 #[tauri::command]
 async fn refgen(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 12] = ["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master"];
+    const ACTIONS: [&str; 14] = ["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master", "pack_use", "pack_unuse"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -2501,7 +2501,34 @@ async fn songgen(app: AppHandle, action: String, data: Value) -> Result<Value, S
 #[tauri::command]
 async fn check_update(app: AppHandle) -> Result<Value, String> {
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.updates".into(), "check".into(), "--current".into(), env!("CARGO_PKG_VERSION").into()];
-    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "updates", &args, &[])).await.map_err(err)?
+    let own = can_self_update(app.config().plugins.0.get("updater"));
+    let mut found = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "updates", &args, &[])).await.map_err(err)??;
+    if let Some(map) = found.as_object_mut() {
+        map.insert("self_install".into(), json!(own));
+    }
+    Ok(found)
+}
+
+/// A build can install updates itself only when it carries the public half of the update-signing key (scripts/make-update-key.ps1 puts it there).
+fn can_self_update(updater: Option<&Value>) -> bool {
+    updater.and_then(|u| u.get("pubkey")).and_then(Value::as_str).is_some_and(|k| !k.trim().is_empty())
+}
+
+/// Download the newest published release and install it, then reopen. Only ever called from the button that says so. The download is refused unless it was signed
+/// with the key whose public half is built into this copy, so a changed or forged file is never run.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    if !can_self_update(app.config().plugins.0.get("updater")) {
+        return Err("This copy cannot install updates itself. Use the download page.".into());
+    }
+    if !RUNNERS.lock().unwrap().is_empty() {
+        return Err("Renders are still running. Let them finish, then update.".into());
+    }
+    let found = app.updater().map_err(err)?.check().await.map_err(|e| format!("Couldn't read the update: {e}"))?;
+    let Some(update) = found else { return Err("There is nothing newer to install yet. Try the download page.".into()) };
+    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| format!("The update was not installed: {e}"))?;
+    app.restart()
 }
 
 /// Provider diagnostics: free signed-in checks plus real job history. Never sends a render; never returns keys.
@@ -3104,6 +3131,7 @@ pub fn run() {
             let _ = app.emit("menu", if id == "settings_mac" { "settings".to_string() } else { id });
         })
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             init_engine(app.handle());
             // Safety net: never leave the user staring at the splash if the UI fails to report ready.
@@ -3128,7 +3156,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, versions, directors_review, sound_lanes, cast_board, previs
+            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -3146,6 +3174,13 @@ fn load_project_data(d: &Path) -> Option<Value> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_build_with_an_update_key_offers_to_install() {
+        assert!(!super::can_self_update(None));
+        assert!(!super::can_self_update(Some(&serde_json::json!({"pubkey": "  "}))));
+        assert!(super::can_self_update(Some(&serde_json::json!({"pubkey": "abc"}))));
+    }
+
     #[test]
     fn a_call_can_ask_for_just_the_keys_it_needs() {
         assert!(provider_env_some(&[]).is_empty());

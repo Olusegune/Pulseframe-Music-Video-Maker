@@ -41,7 +41,11 @@ For developers: the architecture in the twelve [arc42](https://arc42.org) sectio
 
 ## Security and privacy
 
-API keys are stored only in the operating system's credential store (Windows Credential Manager, macOS Keychain), never in projects or logs. Projects stay on your computer; media is sent only to the renderer you choose, when you confirm a render.
+API keys are stored only in the operating system's credential store (Windows Credential Manager, macOS Keychain), never in projects or logs. Projects stay on your computer; material is sent only to the services you set up, when you use them. The full list is in [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Problems and suggestions
+
+Open an [issue](https://github.com/Olusegune/Pulseframe-Music-Video-Maker/issues). It is public, so leave out keys and private material.
 
 ## Development
 

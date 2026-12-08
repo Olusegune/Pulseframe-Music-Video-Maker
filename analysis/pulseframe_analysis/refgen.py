@@ -139,7 +139,9 @@ def _design_context(project: dict, item: dict, asked: dict) -> str:
     from .render import resolve_look
     parts = []
     words = _proportion_words(item) if asked.get("use_proportions", True) else ""
-    if words:                                   # first: an editing model copies the reference's body unless the new one is the headline
+    if words and asked.get("close"):            # a head or detail view: asking for a new body gets a full-length figure instead
+        parts.append(f"This is a close view: do not show the whole body. From these proportions apply only what concerns the part in view: {words}")
+    elif words:                                 # first: an editing model copies the reference's body unless the new one is the headline
         parts.append(f"Redraw the character with a new body shape. Target body and face proportions: {words} These target proportions override the reference picture's anatomy; "
                      "the change must be obvious at a glance; keep the character recognizable.")
     if asked.get("use_style", True) and project.get("look"):
@@ -849,7 +851,7 @@ def improve(d: str, kind: str, name: str, text: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-refgen")
-    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master"])
+    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master", "pack_use", "pack_unuse"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -875,6 +877,12 @@ def main(argv: list[str]) -> int:
         elif a.action == "sheet":
             from . import charpack
             res = charpack.contact_sheet(a.project, str(x["id"]), str(x["pack"])) if x.get("pack") else sheet(a.project, str(x["id"]))
+        elif a.action == "pack_use":
+            from . import charpack
+            res = charpack.use_in_shots(a.project, str(x["id"]), x.get("picks") if isinstance(x.get("picks"), dict) else None)
+        elif a.action == "pack_unuse":
+            from . import charpack
+            res = charpack.stop_using(a.project, str(x["id"]))
         elif a.action == "pack":
             from . import charpack
             res = charpack.state(a.project, str(x["id"]))
