@@ -24,6 +24,7 @@ import sys
 import tempfile
 import time
 import zipfile
+import zlib
 
 from .projectlock import writes
 
@@ -165,6 +166,41 @@ def pack(d: str, dest: str) -> dict:
     return {"path": dest, "files": len(files), "bytes": os.path.getsize(dest), "title": title, "left_out": left_out, "outside": outside(d)}
 
 
+def _park(jobs: list) -> bool:
+    """Renders that were waiting when a record was saved are not sent from a restored or opened copy: the renderer starts by itself, so they would be paid for without being asked."""
+    changed = False
+    for j in jobs:
+        if j.get("state") == "queued":
+            j.update(state="dismissed", error="This was waiting when the copy was made, so it was not sent. Render the shot again if you want it.")
+            changed = True
+        elif j.get("state") == "submitting":
+            j.update(state="uncertain", error="This was being sent when the copy was made. It may already be billed: check your provider before sending it again.")
+            changed = True
+    return changed
+
+
+def _stop_spending(folder: str) -> None:
+    """Make a restored or opened copy inert: nothing waiting to be sent, and no overnight run still going."""
+    from .render import read_jobs
+    record = os.path.join(folder, "jobs.json")
+    try:
+        data = read_jobs(record)
+        if _park(data["jobs"]):
+            with open(record, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=1, ensure_ascii=False)
+    except SystemExit:
+        pass                                            # a damaged record is left as it is; nothing can be sent from it
+    settings = os.path.join(folder, "project.json")
+    if os.path.isfile(settings):
+        with open(settings, encoding="utf-8-sig") as f:
+            project = json.load(f)
+        night = project.get("overnight") if isinstance(project, dict) else None
+        if isinstance(night, dict) and night.get("active"):
+            night["active"] = False
+            with open(settings, "w", encoding="utf-8") as f:
+                json.dump(project, f, indent=2, ensure_ascii=False)
+
+
 def _unique(root: str, name: str) -> str:
     base = re.sub(r'[<>:"/\\|?*]+', " ", name).strip() or "Project"
     cand, n = os.path.join(root, base), 2
@@ -181,15 +217,18 @@ def unpack(path: str, root: str) -> dict:
     with z:
         try:
             meta = json.loads(z.read("pulse.json"))
+            newer = meta.get("format", 0) > FORMAT
+            title = str(meta.get("title") or "")
         except KeyError:
             raise SystemExit("That file isn't a PULSEFRAME .pulse project.")
-        if meta.get("format", 0) > FORMAT:
+        except (ValueError, TypeError, AttributeError, zipfile.BadZipFile, zlib.error):
+            raise SystemExit("That .pulse file is damaged and was not opened.")
+        if newer:
             raise SystemExit("This .pulse file was made by a newer PULSEFRAME. Update the app to open it.")
         names = [n for n in z.namelist() if n.startswith("project/") and not n.endswith("/")]
         if "project/project.json" not in names:
             raise SystemExit("That .pulse file has no project inside.")
-        dest = _unique(root, meta.get("title") or os.path.splitext(os.path.basename(path))[0])
-        real = os.path.realpath(dest)
+        dest = _unique(root, title or os.path.splitext(os.path.basename(path))[0])
         total = sum(z.getinfo(n).file_size for n in names) or 1
         try:                                                  # a hostile or damaged file must not be able to fill the drive: say so before writing anything
             free = shutil.disk_usage(root if os.path.isdir(root) else os.path.dirname(root) or ".").free
@@ -197,26 +236,40 @@ def unpack(path: str, root: str) -> dict:
             free = None
         if free is not None and total > free:
             raise SystemExit(f"There isn't enough free space on this drive to open that project: it needs about {total / 1e9:.1f} GB and {free / 1e9:.1f} GB is free.")
-        done = 0
-        for n in names:
-            target = os.path.realpath(os.path.join(dest, n[len("project/"):]))
-            if not target.startswith(real + os.sep):   # never write outside the new project folder
-                raise SystemExit("That .pulse file contains an unsafe path and was not opened.")
-            if os.path.relpath(target, real).replace(os.sep, "/").lower().startswith(("agent/chat.json", "agent/pictures/", "agent/passes/")):
-                continue                          # a conversation from someone else could put words in your mouth
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with z.open(n) as src, open(target, "wb") as out:
-                while chunk := src.read(1 << 20):
-                    out.write(chunk)
-            done += z.getinfo(n).file_size
-            emit(event="progress", stage="unpacking", progress=round(done / total, 3))
-    name = os.path.basename(dest)
-    if name != meta.get("title"):   # opened next to an existing copy: give this one its own name
-        pj = os.path.join(dest, "project.json")
-        p = json.load(open(pj, encoding="utf-8"))
-        p["title"] = name
-        with open(pj, "w", encoding="utf-8") as f:
-            json.dump(p, f, indent=2, ensure_ascii=False)
+        os.makedirs(root, exist_ok=True)
+        stage = tempfile.mkdtemp(prefix=".opening-", dir=root)      # the project appears only once every file is in it
+        real = os.path.realpath(stage)
+        try:
+            done = 0
+            for n in names:
+                target = os.path.realpath(os.path.join(stage, n[len("project/"):]))
+                if not target.startswith(real + os.sep):   # never write outside the new project folder
+                    raise SystemExit("That .pulse file contains an unsafe path and was not opened.")
+                if os.path.relpath(target, real).replace(os.sep, "/").lower().startswith(("agent/chat.json", "agent/pictures/", "agent/passes/")):
+                    continue                          # a conversation from someone else could put words in your mouth
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with z.open(n) as src, open(target, "wb") as out:
+                    while chunk := src.read(1 << 20):
+                        out.write(chunk)
+                done += z.getinfo(n).file_size
+                emit(event="progress", stage="unpacking", progress=round(done / total, 3))
+            _stop_spending(stage)
+            name = os.path.basename(dest)
+            if name != meta.get("title"):   # opened next to an existing copy: give this one its own name
+                pj = os.path.join(stage, "project.json")
+                with open(pj, encoding="utf-8-sig") as f:
+                    p = json.load(f)
+                p["title"] = name
+                with open(pj, "w", encoding="utf-8") as f:
+                    json.dump(p, f, indent=2, ensure_ascii=False)
+            os.rename(stage, dest)
+        except (zipfile.BadZipFile, zlib.error, ValueError, TypeError, EOFError):
+            raise SystemExit("That .pulse file is damaged and was not opened.")
+        except OSError as e:
+            raise SystemExit(f"The project could not be opened, so nothing was kept: {e.strerror or e}.")
+        finally:
+            if os.path.isdir(stage):
+                shutil.rmtree(stage, ignore_errors=True)
     return {"dir": dest, "title": name}
 
 
@@ -308,7 +361,16 @@ def restore(d: str, name: str) -> dict:
                     json.loads(data.decode("utf-8-sig"))
                 with open(os.path.join(incoming, f), "wb") as out:
                     out.write(data)
-        current = _state_files(d)
+        from .render import read_jobs
+        try:
+            read_jobs(os.path.join(d, "jobs.json"))
+            record_ok = os.path.isfile(os.path.join(d, "jobs.json"))
+        except SystemExit:
+            record_ok = False
+        if record_ok:
+            files = [f for f in files if f != "jobs.json"]          # kept: going back must never forget, or resend, a paid render
+        _stop_spending(incoming)
+        current = [f for f in _state_files(d) if not (record_ok and f == "jobs.json")]
         for f in current:
             shutil.copy2(os.path.join(d, f), os.path.join(rollback, f))
         before = backup(d, "before restore")
