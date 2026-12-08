@@ -292,7 +292,7 @@ export type PrevisStatus = { shot: string; current: number | null; versions: Pre
 
 export type Balance = { provider: string; amount: number | null; unit: "usd" | "credits" | null; known: boolean; usd?: number };
 export type BudgetStatus = { balances: Record<string, Balance>;
-  spent: { fal_usd: number; kie_credits: number; kie_usd: number; total_usd: number; renders: number; openai_images: number } | null;
+  spent: { fal_usd: number; kie_credits: number; kie_usd: number; total_usd: number; renders: number; openai_images: number; google_usd?: number } | null;
   fits: Record<string, { fits: boolean | null; short?: number; reason?: string }> };
 
 /** The engine commands that change a shot's settings and can be undone (shothistory.py): after one of them succeeds the Studio is told, so it can offer Undo. */

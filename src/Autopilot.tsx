@@ -264,7 +264,7 @@ ${est > 0 ? `They were estimated at about $${est.toFixed(2)} on ${PROVIDER_NAME[
   return (
     <Sheet onDismiss={() => !busy && onClose()} label="Autopilot" className="autopilot">
         <div className="vs-head"><h2>Make my video</h2><span className="chip gold">Autopilot</span><div style={{ flex: 1 }} />
-          {spent && <span className="dim num" title={`fal ≈ $${spent.fal_usd} · Kie ${spent.kie_credits} credits ≈ $${spent.kie_usd}`}>Spent ≈ ${spent.total_usd.toFixed(2)}</span>}
+          {spent && <span className="dim num" title={`fal ≈ $${spent.fal_usd} · Kie ${spent.kie_credits} credits ≈ $${spent.kie_usd}${spent.google_usd ? ` · Google ≈ $${spent.google_usd}` : ""}`}>Spent ≈ ${spent.total_usd.toFixed(2)}</span>}
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         <p className="sub">PULSEFRAME works through every step and stops only for your decisions: the direction, and each price.
           You can close this; renders continue, and Autopilot picks up where it stopped.</p>

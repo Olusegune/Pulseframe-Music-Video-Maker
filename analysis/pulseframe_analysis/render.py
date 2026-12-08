@@ -331,6 +331,12 @@ def midjourney_manifest(model: str) -> dict:
 NANO_BANANA_3 = "gemini-nano-banana-3"
 NANO_BANANA_3_USD = {"1K": 0.0336, "2K": 0.0504, "4K": 0.113, "8K": 0.3402}     # Google's listed price per picture, read 2026-12-08
 
+GOOGLE_PICTURE_USD = {          # Google's listed price per picture by size, read 2026-12-08
+    "gemini-3.1-flash-image": {"1K": 0.067, "2K": 0.101, "4K": 0.151},
+    "gemini-3-pro-image": {"1K": 0.134, "2K": 0.134, "4K": 0.24},
+    "gemini-3.1-flash-lite-image": {"1K": 0.0336},
+}
+
 
 def google_manifest(model: str) -> dict:
     """Gemini API models (per ai.google.dev docs, Sept 2026). Media is sent inline, so refs are local files."""
@@ -3242,6 +3248,10 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
         size = str(payload.get("image_size") or "1K")
         if size in NANO_BANANA_3_USD:
             return {"usd": NANO_BANANA_3_USD[size], "basis": f"Google's list price for one {size} picture; reference pictures and thinking add a little"}
+    if provider == "google" and model in GOOGLE_PICTURE_USD and payload.get("task") != "upscale":
+        size = str(payload.get("image_size") or "1K")
+        if size in GOOGLE_PICTURE_USD[model]:
+            return {"usd": GOOGLE_PICTURE_USD[model][size], "basis": f"Google's list price for one {size} picture; reference pictures add a little"}
     if provider == "google":
         return {"usd": None, "basis": "Google bills per second of video / per image; see your Google AI Studio usage."}
     from . import seedream_pro
@@ -3424,6 +3434,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     paid_s = used_s = 0.0
     over: list[dict] = []
     lengths: list[tuple[str, float]] = []   # the model and clip length each shot is really sent with: Kie's price follows both
+    qualities: set[str] = set()
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
         sman, srefs = man, refs
@@ -3443,6 +3454,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
         if kind == "video" and provider == "kie":
             from . import previs
             e = with_input_video(e, sman["model"], payload, previs.sent_seconds(d, sid, previs.chosen_route(d, sid)))
+        qualities.add(str(payload.get(sman["roles"].get("resolution", "resolution")) or "").lower())
         lengths.append((sman["model"], _seconds_of(payload.get(sman["roles"]["duration"])) if "duration" in sman["roles"] else 0.0))
         if kind == "video" and native_problem(d, shot, sman):
             blocked_native.append(sid)
@@ -3502,6 +3514,13 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
             out["basis"] = (f"≈{lo} credits per shot" if lo == hi else f"≈{lo} to {hi} credits per shot, by clip length") \
                 + f" (what {man['model'].split('/')[-1]} cost before)" \
                 + (f": ≈{round(total_credits):,} in all" if len(each) > 1 else "")
+            high = sorted(q for q in qualities & {"1080p", "2k", "4k"}
+                          if not any(j.get("provider") == "kie" and j.get("model") == man["model"] and j.get("cost")
+                                     and str((j.get("payload") or {}).get("resolution") or "").lower() == q for j in jobs))
+            if kind == "video" and high:
+                note = (f"No {' or '.join(high)} render of this model has been charged in this project, so the price may come from a lower quality. "
+                        "Treat it as a minimum and check Kie's price list.")
+                out["rough_note"] = " ".join(x for x in (out.get("rough_note"), note) if x)
     return _with_kie_balance(out)
 
 

@@ -54,3 +54,23 @@ def test_the_lists_price_is_for_the_same_shot_length_for_every_model(monkeypatch
     assert routing.shot_price("fal", "free/model") == 0.0                                             # a zero price is free
     monkeypatch.setattr(R, "_fal_price", lambda m: None)
     assert routing.shot_price("fal", "unknown/model") is None                                         # no price at all is not the same as free
+
+
+def _at(monkeypatch, quality):
+    real = R.compile_request
+    monkeypatch.setattr(R, "compile_request", lambda *a, **k: {**real(*a, **k), "resolution": quality})
+
+
+def test_a_high_quality_never_charged_before_is_called_a_minimum(priced, monkeypatch):
+    monkeypatch.setattr(R, "kie_cost_memory", lambda: {"test/talker": 99.0})
+    _at(monkeypatch, "1080p")
+    assert "minimum" in R.estimate(priced, ["S01-01"], "kie", "test/talker")["rough_note"]
+    json.dump({"jobs": [{"id": "a", "provider": "kie", "model": "test/talker", "cost": 300, "payload": {"resolution": "1080p"}}]},
+              open(os.path.join(priced, "jobs.json"), "w"))
+    assert "rough_note" not in R.estimate(priced, ["S01-01"], "kie", "test/talker")
+
+
+def test_a_lower_quality_has_no_such_warning(priced, monkeypatch):
+    monkeypatch.setattr(R, "kie_cost_memory", lambda: {"test/talker": 99.0})
+    _at(monkeypatch, "720p")
+    assert "rough_note" not in R.estimate(priced, ["S01-01"], "kie", "test/talker")

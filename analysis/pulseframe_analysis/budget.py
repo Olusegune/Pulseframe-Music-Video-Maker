@@ -38,7 +38,7 @@ def spent(d: str) -> dict:
         jobs = json.load(open(os.path.join(d, "jobs.json"), encoding="utf-8"))["jobs"]
     except (OSError, ValueError):
         jobs = []
-    out = {"fal_usd": 0.0, "kie_credits": 0.0, "openai_images": 0, "google_jobs": 0, "renders": 0}
+    out = {"fal_usd": 0.0, "kie_credits": 0.0, "openai_images": 0, "google_jobs": 0, "google_usd": 0.0, "renders": 0}
     for j in jobs:
         if j["state"] not in ("ready", "submitted"):   # refused/failed-before-sending jobs cost nothing
             continue
@@ -51,9 +51,11 @@ def spent(d: str) -> dict:
             out["openai_images"] += 1
         elif j["provider"] == "google":
             out["google_jobs"] += 1
+            out["google_usd"] += float(j.get("estimate_usd") or 0)
     out["fal_usd"] = round(out["fal_usd"], 2)
     out["kie_usd"] = round(out["kie_credits"] * KIE_USD_PER_CREDIT, 2)
-    out["total_usd"] = round(out["fal_usd"] + out["kie_usd"], 2)
+    out["google_usd"] = round(out["google_usd"], 2)
+    out["total_usd"] = round(out["fal_usd"] + out["kie_usd"] + out["google_usd"], 2)
     return out
 
 
