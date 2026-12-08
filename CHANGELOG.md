@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.104.0 (2026-12-07)
+
+- Updates can be installed from inside the app (once the owner's update key is set up). A daily check is on unless switched off.
+- A privacy page says what leaves your computer, and where to report a problem.
+
 ## 1.103.1 (2026-12-07)
 
 - Long films are quicker: on a 600-shot test film the shot list loads in 2.2 s instead of 5.3 s, and the acting overview in 3.8 s instead of 7.5 s.

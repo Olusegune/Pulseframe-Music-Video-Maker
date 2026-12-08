@@ -1270,6 +1270,10 @@ New pictures never replace your keyframes by themselves. They wait beside the ol
 
 **Start and end pictures, whole.** In Compose the start, end and motion pictures are shown whole at one size, not cropped to a strip. Takes you choose between are larger, and the Shot and Video tabs have more room between panels.
 
+## Privacy and problems
+
+PULSEFRAME has no account, no server of its own and no usage tracking. Material goes only to the services you set up, when you use them; the full list is in `docs/PRIVACY.md`. To report a problem, open an issue at github.com/Olusegune/Pulseframe-Music-Video-Maker/issues. It is public, so leave out keys and private material.
+
 ## Updates
 
 **Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. **Install** downloads the new version, closes the app, installs it and opens it again; nothing is installed until you press it, and a file that was not signed by PULSEFRAME's update key is refused. It will not start while renders are running. A copy without that key, and the portable zip, use the download page instead. **Check once a day** is on unless you switch it off (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
