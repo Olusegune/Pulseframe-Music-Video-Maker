@@ -23,6 +23,20 @@ const MiniWave = ({ title, tall }: { title: string; tall?: boolean }) => (
     <i key={i} style={{ height: `${25 + 70 * Math.abs(Math.sin(i * 1.7 + title.length))}%` }} />)}</div>
 );
 
+/** The project's own picture, shrunk on this computer; its waveform until then, and for a project with none. */
+const Cover = ({ project, tall }: { project: ProjectSummary; tall?: boolean }) => {
+  const [src, setSrc] = useState("");
+  const { dir, art } = project;
+  useEffect(() => {
+    let live = true;
+    setSrc("");
+    if (art) api.thumbs(dir, [art]).then((t) => { const f = t?.[art]; if (live && f) setSrc(api.mediaUrl(`${dir}/${f}`)); }).catch(() => {});
+    return () => { live = false; };
+  }, [dir, art]);
+  return <div className={`cover ${tall ? "tall" : ""}`} aria-hidden>
+    {src ? <img src={src} alt="" onError={() => setSrc("")} /> : <MiniWave title={project.title} tall={tall} />}</div>;
+};
+
 export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject, onSettings, onHelp, onSample }: {
   onSong: (path: string) => void; onNew: () => void; onProduce: () => void; onOpen: (dir: string) => void; onShow: (dir: string) => void;
   onChooseProject: () => void; onSettings: () => void; onHelp: () => void; onSample?: () => void;
@@ -71,6 +85,8 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
   const last = byNewest[0] ?? null;
   const lastStatus = last ? projectStatus(last) : null;
   const others = byNewest.slice(1);
+  // two projects with one name (a copy, say) are told apart by their folders
+  const folder = (p: ProjectSummary) => (byNewest.filter((x) => x.title === p.title).length > 1 ? p.dir.split(/[\\/]/).filter(Boolean).pop() ?? "" : "");
 
   return (
     <div className={`home ${last ? "returning" : ""}`}>
@@ -83,22 +99,25 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
         </div>
       </div>
 
+      <div className="home-main">
       {last && lastStatus && (
         <section className="home-continue" aria-label="Continue where you left off">
+          <Cover project={last} tall />
           <div className="hc-main">
             <div className="hc-eyebrow">Continue where you left off</div>
             <h2 title={last.title}>{last.title}</h2>
             <div className="hc-meta"><span className={`status-pill ${lastStatus.tone}`}>{lastStatus.label}</span><span>{relativeDay(last.modified)}</span></div>
+            {folder(last) && <div className="hc-folder">Folder: {folder(last)}</div>}
             <div className="hc-next">{lastStatus.next}</div>
           </div>
-          <MiniWave title={last.title} tall />
           <button className="btn hero hc-go" onClick={() => onOpen(last.dir)}>Continue</button>
         </section>
       )}
 
       <div className="home-hero">
-        {last ? <div className="home-new-title">Start something new</div> : <h1>DIRECT MUSIC<br />INTO MOTION</h1>}
+        {last ? null : <h1>DIRECT MUSIC<br />INTO MOTION</h1>}
         <div className={`dropcard ${over ? "over" : ""}`}>
+          {last && <p className="home-new-title">Start something new</p>}
           <button className="drop-hit" onClick={choose}>
             <LivingWave active={over} />
             <span className="big">Drop a song here</span>
@@ -126,6 +145,8 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
           {onSample && <button className="sample-btn" onClick={onSample} title="A 24-second sample song with a shot plan, two people and a colour card on every shot. Free: nothing is generated or sent.">
             <I.Film size={15} /> Try the free sample project <span className="dim">· nothing is sent or billed</span></button>}
         </div>
+      </div>
+      </div>
         <div className="home-secondary">
           <button className="btn ghost chip-btn" data-c="blue" onClick={onChooseProject}><I.Folder size={15} /> Open Project</button>
           <button className="btn ghost chip-btn" data-c="violet" onClick={() => setImporting(true)} title="A package from PULSEFRAME Producer (ZIP, folder or manifest)"><I.Cube size={15} /> Import production package</button>
@@ -147,7 +168,6 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
                                 catch (x) { setHint(errorText(x)); setMaking(false); } }} />}
         {presetsOpen && <PresetLibrarySheet dir={null} initialStack={waiting} onClose={() => setPresetsOpen(false)} onUse={(s) => { writePending(s); setWaiting(s); setPresetsOpen(false); }} />}
         {importing && <ProducerImport onClose={() => setImporting(false)} onOpen={(d) => { setImporting(false); onOpen(d); }} />}
-      </div>
 
       {(others.length > 0 || hiddenN > 0) && (
         <div className="recent">
@@ -163,15 +183,17 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
                   <button className="recent-x" title="Remove from Recent (the project stays on disk)" aria-label={`Remove ${p.title} from Recent`}
                           onClick={() => recent("remove", p.dir)}>×</button>
                   <button className="project-card" onClick={() => onOpen(p.dir)} title={`${p.title}\n${s.next}`}>
+                    <Cover project={p} />
                     <div className="t">{p.title}</div>
                     <div className="m"><span className={`status-pill ${s.tone}`}>{s.label}</span><span>{relativeDay(p.modified)}</span></div>
-                    <MiniWave title={p.title} />
+                    {folder(p) && <div className="m">Folder: {folder(p)}</div>}
                   </button>
                 </div>);
             })}
           </div>
         </div>
       )}
+      <p className="home-local">Projects saved locally</p>
     </div>
   );
 }

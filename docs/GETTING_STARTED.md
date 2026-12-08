@@ -42,7 +42,7 @@ On a first visit Home asks one question: **Create from song** (the AI plans the 
 
 ![The Home screen once you have projects: carry on with the last one, start something new, or open an earlier one](img/home-returning.png)
 
-Once you have projects, Home opens with **Continue where you left off**: your latest project, where it stands and the next step. Under *Start something new* come the same two choices, and under *Earlier projects* the rest, each with a coloured status dot and when you last worked on it (*Today*, *Yesterday*, *3 days ago*). A project whose song was never fully listened to says *Song not mapped yet*: open it to carry on. Hover a card to see its full title; the **×** on a card removes it from the list (the project stays on disk).
+Once you have projects, Home opens with **Continue where you left off**: your latest project, where it stands and the next step, with its first approved keyframe as its picture (a waveform until there is one). Beside it, *Start something new* has the same ways in. Below are the other actions (open, import, make a song, new show) and, under *Earlier projects*, the rest, each with a coloured status dot and when you last worked on it (*Today*, *Yesterday*, *3 days ago*). A project whose song was never fully listened to says *Song not mapped yet*: open it to carry on. Hover a card to see its full title; the **×** on a card removes it from the list (the project stays on disk). Projects with the same name also show their folders.
 
 ### Dance Studio
 

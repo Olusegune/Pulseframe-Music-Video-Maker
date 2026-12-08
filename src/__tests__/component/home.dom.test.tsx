@@ -104,3 +104,22 @@ describe("Home with projects", () => {
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
   });
 });
+
+describe("Home pictures", () => {
+  it("shows a project's own picture, shrunk, and the waveform when it has none", async () => {
+    fake.on("list_projects", () => [{ ...project("With art", 0), art: "generations/a.png" }, project("Plain", DAY)]);
+    fake.on("library", () => ({ "generations/a.png": "thumbnails/a.jpg" }));
+    const { container } = render(<Home {...props()} />);
+    await waitFor(() => expect(container.querySelector(".home-continue img")).toBeInTheDocument());
+    expect(fake.called("library")[0].args).toEqual({ dir: "C:\\p\\With art", action: "thumbs", data: { srcs: ["generations/a.png"] } });
+    expect(container.querySelector(".project-card img")).not.toBeInTheDocument();
+    expect(container.querySelector(".project-card .mini-wave")).toBeInTheDocument();
+  });
+
+  it("tells two projects with the same name apart by their folders", async () => {
+    fake.on("list_projects", () => [project("Exit Plan", 0, "directed", "C:\\p\\Exit Plan"), project("Exit Plan", DAY, "directed", "C:\\q\\Exit Plan (2)")]);
+    render(<Home {...props()} />);
+    expect(await screen.findByText("Folder: Exit Plan (2)")).toBeInTheDocument();
+    expect(screen.getByText("Folder: Exit Plan")).toBeInTheDocument();
+  });
+});
