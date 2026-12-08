@@ -849,7 +849,7 @@ def improve(d: str, kind: str, name: str, text: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-refgen")
-    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master"])
+    ap.add_argument("action", choices=["candidates", "estimate", "queue", "use", "discard", "status", "cards", "own", "sheet", "improve", "pack", "pack_master", "pack_use", "pack_unuse"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -875,6 +875,12 @@ def main(argv: list[str]) -> int:
         elif a.action == "sheet":
             from . import charpack
             res = charpack.contact_sheet(a.project, str(x["id"]), str(x["pack"])) if x.get("pack") else sheet(a.project, str(x["id"]))
+        elif a.action == "pack_use":
+            from . import charpack
+            res = charpack.use_in_shots(a.project, str(x["id"]), x.get("picks") if isinstance(x.get("picks"), dict) else None)
+        elif a.action == "pack_unuse":
+            from . import charpack
+            res = charpack.stop_using(a.project, str(x["id"]))
         elif a.action == "pack":
             from . import charpack
             res = charpack.state(a.project, str(x["id"]))

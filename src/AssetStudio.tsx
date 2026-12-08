@@ -264,7 +264,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
                 onGenerate={() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }} /></div>}
 
             {tab === "Reference pack" && it.kind === "character" && <div role="tabpanel" aria-label="Reference pack" className="as-card">
-              <PackTab key={`${it.id}-${it.files.join("|")}`} dir={dir} item={it} onCut={() => setCutting(true)} onShow={(f) => setShown(Math.max(0, pictures.indexOf(f)))} /></div>}
+              <PackTab key={it.id + "-" + it.files.join("|")} dir={dir} item={it} unused={!used.length} onChanged={changed} onCut={() => setCutting(true)} onShow={(f) => setShown(Math.max(0, pictures.indexOf(f)))} /></div>}
 
             {tab === "Versions" && <div role="tabpanel" aria-label="Versions" className="as-card">
               {history.length ? versions(history) : <p className="dim">No versions yet.</p>}</div>}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.105.0 (2026-12-08)
+
+- Reference pack: **Use in shots** gives your shots an identity, a face and a full-length picture from the panels you approved, and can put the earlier pictures back.
+- Mac: a Windows drive path in a project is refused.
+
 ## 1.104.0 (2026-12-07)
 
 - Updates can be installed from inside the app (once the owner's update key is set up). A daily check is on unless switched off.

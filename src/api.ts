@@ -354,7 +354,7 @@ export const api = {
     invoke<T>("captions", { dir, action, data }),
   overlays: <T = Overlay[]>(dir: string, action: "list" | "add" | "update" | "remove" | "preview" | "sync" | "reorder" | "duplicate" | "history" | "undo" | "redo", data: Record<string, unknown> = {}) =>
     invoke<T>("overlays", { dir, action, data }),
-  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet" | "improve" | "pack" | "pack_master", data: Record<string, unknown> = {}) =>
+  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet" | "improve" | "pack" | "pack_master" | "pack_use" | "pack_unuse", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
   previs: <T = PrevisStatus>(dir: string, action: "status" | "inspect" | "attach" | "choose" | "map" | "rehearse" | "route" | "compare", data: Record<string, unknown>) => invoke<T>("previs", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset" | "export" | "edit_shot" | "approve", data: Record<string, unknown> = {}) =>

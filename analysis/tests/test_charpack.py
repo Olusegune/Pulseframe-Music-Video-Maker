@@ -129,3 +129,52 @@ def test_every_panel_has_an_id_the_engine_reads_back():
             assert charpack.split(pid("c1", sheet, key)) == (sheet, key, "c1")
     assert charpack.split("pack_nonsense.x__c1") == ("", "", "") and charpack.split("view_front__c1") == ("", "", "")
     assert sum(len(p) for _, p in charpack.SHEETS.values()) <= refgen.MAX_BATCH
+
+def _approved(d, item, keys, **master):
+    charpack.set_master(d, item, f"{item}.png", shows=list(charpack.SHOWS), only_them=True, **master)
+    ids = [pid(item, *k.split(".")) for k in keys]
+    for job in make(d, ids).values():
+        refgen.use(d, job["id"])
+    return {k: panel(d, item, *k.split("."))["file"] for k in keys}
+
+
+def _item(d, item="c1"):
+    return next(i for i in library.load(d)[1]["items"] if i["id"] == item)
+
+
+def test_use_in_shots_gives_three_single_pictures_their_jobs_and_can_be_put_back(wired):
+    d = wired
+    item = character(d, "Mira", (80, 120), "red")
+    f = _approved(d, item, ["detail.face", "turnaround.front", "poses.walk"])
+    use = charpack.state(d, item)["use"]
+    assert use["ready"] and not use["active"] and use["picks"] == {"identity": "c1.png", "face": f["detail.face"], "figure": f["turnaround.front"]}
+    charpack.use_in_shots(d, item)
+    it = _item(d)
+    assert it["files"] == ["c1.png", f["detail.face"], f["turnaround.front"]] and [it["roles"][x] for x in it["files"]] == ["identity", "face", "figure"]
+    sent = library.reference_files(d, library.load(d)[0], {"id": "S1", "performers": ["Mira"]})
+    assert [r["role"] for r in sent] == ["identity", "face", "figure"] and not any(r["sheet"] for r in sent)      # keyframes drop sheets
+    charpack.use_in_shots(d, item, {"identity": f["detail.face"], "figure": f["poses.walk"]})
+    assert _item(d)["files"] == [f["detail.face"], f["poses.walk"]]
+    assert charpack.state(d, item)["master"]                                     # the pack can still make panels from the set-aside master
+    charpack.stop_using(d, item)
+    assert _item(d)["files"] == ["c1.png"] and not charpack.state(d, item)["use"]["active"] and os.path.isfile(os.path.join(d, f["detail.face"]))
+    with pytest.raises(SystemExit, match="no earlier pictures"):
+        charpack.stop_using(d, item)
+
+
+def test_a_redrawn_master_is_not_mixed_with_the_new_look(wired):
+    d = wired
+    item = character(d, "Mira", (80, 120), "red")
+    f = _approved(d, item, ["expressions.neutral", "detail.face", "turnaround.front"], use_style=True)
+    assert charpack.state(d, item)["use"]["picks"] == {"identity": f["expressions.neutral"], "face": f["detail.face"], "figure": f["turnaround.front"]}
+
+
+def test_use_in_shots_refuses_other_files_and_nothing_approved(wired):
+    d = wired
+    item = character(d, "Mira", (80, 120), "red")
+    with pytest.raises(SystemExit, match="Approve at least one"):
+        charpack.use_in_shots(d, item)
+    _approved(d, item, ["turnaround.front"])
+    with pytest.raises(SystemExit, match="from the approved ones"):
+        charpack.use_in_shots(d, item, {"identity": "../outside.png"})
+    assert _item(d)["files"] == ["c1.png"]

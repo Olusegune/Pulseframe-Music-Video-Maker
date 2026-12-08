@@ -252,6 +252,9 @@ A line at the top of **Sheets and panels** counts what is being made and what is
 
 4. **Approve** or **Discard** each panel as it comes back; **Retry…** remakes one panel.
 5. **Put approved panels on a sheet** sets a sheet's panels side by side, free.
+6. **Use in shots** gives your shots three of the approved pictures: one for identity, one for the face and one full length. Change any of them first if you like. It is free, and **Put the earlier pictures back** returns the character to what it had. Panels and sheets are not used by shots until you do this. A character joins the shots whose performer has the same name; otherwise add it to scenes under **Open the library**.
+
+![Use in shots: the identity, face and full-length pictures shots will be given](img/use-in-shots.png)
 
 Each panel is a separate paid picture, so the whole pack is 33 pictures. The vocal shapes are for reference and are not timed lip-sync.
 
