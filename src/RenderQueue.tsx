@@ -1,3 +1,4 @@
+import { retryRender } from "./retry";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type Job, type Shot } from "./api";
@@ -86,7 +87,7 @@ export function BatchBar({ q, now }: { q: QueueSummary; now: number }) {
 
 function Row({ row, name, dir, now, onShow, onChanged, onError }: { row: QueueRow; now: number; name: string; dir: string; onShow: (shot: string) => void; onChanged: (j: Job) => void; onError: (m: string) => void }) {
   const j = row.job;
-  const act = async (action: "cancel" | "retry" | "dismiss") => { try { onChanged(await api.resolveJob(dir, j.id, action)); } catch (e) { onError(errorText(e)); } };
+  const act = async (action: "cancel" | "retry" | "dismiss") => { try { const done = action === "retry" ? await retryRender(dir, j) : await api.resolveJob(dir, j.id, action); if (done) onChanged(done); } catch (e) { onError(errorText(e)); } };
   const model = j.kind === "asset" ? (j.asset_name ?? "reference picture") : j.model.split("/").slice(-2).join("/");
   return (
     <li className={`q-row ${row.phase}`}>

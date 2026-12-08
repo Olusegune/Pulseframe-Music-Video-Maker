@@ -1,3 +1,4 @@
+import { retryRender } from "./retry";
 import { FinalPrompt } from "./FinalPrompt";
 import { reviewSummary } from "./reviewSwap";
 import { Sheet } from "./Sheet";
@@ -180,7 +181,10 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
     finally { setBusy(""); }
   };
   const resolve = async (job: Job, action: "retry" | "dismiss" | "recheck") => {
-    try { onQueued([await api.resolveJob(dir, job.id, action)]); } catch (e) { setError(errorText(e)); }
+    try {
+      const done = action === "retry" ? await retryRender(dir, job) : await api.resolveJob(dir, job.id, action);
+      if (done) onQueued([done]);
+    } catch (e) { setError(errorText(e)); }
   };
 
   const modelTitle = manifest?.title ?? model;

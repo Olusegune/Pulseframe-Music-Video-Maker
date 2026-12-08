@@ -1,3 +1,4 @@
+import { retryRender } from "./retry";
 import { planFit } from "./takeWindowMath";
 import { AffectedShots } from "./AffectedShots";
 import { Fold } from "./Fold";
@@ -175,7 +176,7 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
               {v && !comparing && v.state === "ready" && !v.approved && <button className="btn primary" disabled={busy || shot.locked}
                 onClick={() => act(() => api.library(dir, "approve", { shot: shot.id, job: v.id }))}>Use this version</button>}
               {v && (v.state === "failed" || v.state === "uncertain") &&
-                <button className="btn" disabled={busy} onClick={() => act(() => api.resolveJob(dir, v.id, "retry"))}>Retry</button>}
+                <button className="btn" disabled={busy} onClick={() => act(() => retryRender(dir, { ...v, shot_id: shot.id }))}>Retry</button>}
               <button className="btn" disabled={busy || shot.locked} onClick={onRegenerate}
                       title="Opens the render panel. The version in use stays until you choose a new one.">Regenerate…</button>
               <button className="btn ghost" disabled={busy} onClick={() => act(() => api.library(dir, "lock", { shot: shot.id, on: !shot.locked }))}>

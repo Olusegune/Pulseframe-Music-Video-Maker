@@ -157,13 +157,14 @@ describe("who may queue paid work", () => {
     ["motion take", /api\.compose(<[^>]*>)?\(\s*dir,\s*"queue_motion"/, ["Compose.tsx"]],
     ["overnight, confirmed", /api\.overnight(<[^>]*>)?\([^)]*,\s*"start",\s*true\)/, ["ShowExtras.tsx", "Studio.tsx"]],
     ["reroute", /api\.reroute\(/, ["Autopilot.tsx"]],
+    ["resend a failed or uncertain render", /api\.retryRender\(/, ["retry.ts"]],
   ];
   it.each(FOLLOW_UPS)("only the audited screens run %s", (_name, re, allowed) => {
     expect(files.filter((f) => re.test(text(f)))).toEqual(allowed);
   });
 
   it("each of those screens asks (or shows the price in its sheet) before it runs", () => {
-    for (const f of ["CheaperRetry.tsx", "HandFix.tsx", "KeyframeTools.tsx", "Compose.tsx", "ShowExtras.tsx", "Studio.tsx", "Autopilot.tsx"]) {
+    for (const f of ["CheaperRetry.tsx", "HandFix.tsx", "KeyframeTools.tsx", "Compose.tsx", "ShowExtras.tsx", "Studio.tsx", "Autopilot.tsx", "retry.ts"]) {
       expect(text(f), f).toMatch(/await ask\(/);
     }
     expect(text("Supervisor.tsx")).toMatch(/pricing/);   // its confirm sheet is opened by price()/priceBatch(), which look the price up first

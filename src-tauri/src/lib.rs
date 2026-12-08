@@ -83,6 +83,16 @@ fn redeem_spend(token: Option<&str>, dir: &str, provider: &str, kind: &str, shot
     }
 }
 
+/// The batch a retry would send, read from the project's own job record rather than from what the screen says.
+fn retry_batch(record: &str, job: &str) -> Result<(String, String, String), String> {
+    let bad = || "That render job could not be found in the project's record, so nothing was sent.".to_string();
+    let v: Value = serde_json::from_str(record).map_err(|_| bad())?;
+    let j = v["jobs"].as_array().and_then(|a| a.iter().find(|j| j["id"].as_str() == Some(job))).ok_or_else(bad)?;
+    Ok((j["provider"].as_str().ok_or_else(bad)?.to_string(),
+        j["kind"].as_str().filter(|k| !k.is_empty()).unwrap_or("video").to_string(),
+        j["shot_id"].as_str().ok_or_else(bad)?.to_string()))
+}
+
 /// Called by a confirmation sheet's Confirm button, just before it queues the batch it showed the price of. Returns a one-use token
 /// (empty for free ComfyUI work) that `queue_render` (and applying an agent's render request) requires.
 #[tauri::command]
@@ -1140,8 +1150,13 @@ async fn render_estimate(app: AppHandle, dir: String, shots: Vec<String>, provid
 }
 
 #[tauri::command]
-async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -> Result<Value, String> {
+async fn resolve_job(app: AppHandle, dir: String, job: String, action: String, spend_token: Option<String>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
+    if action == "retry" {   // a resend is a new paid request: it needs the same one-use confirmation as any render
+        let record = fs::read_to_string(Path::new(&dir).join("jobs.json")).map_err(|_| "The render record could not be read, so nothing was sent.".to_string())?;
+        let (provider, kind, shot) = retry_batch(&record, &job)?;
+        redeem_spend(spend_token.as_deref(), &dir, &provider, &kind, std::slice::from_ref(&shot))?;
+    }
     let app2 = app.clone();
     let d2 = dir.clone();
     let res = tauri::async_runtime::spawn_blocking(move || {
@@ -3348,9 +3363,20 @@ mod tests {
             assert!(gate < engine, "{name} runs the engine before the gate");
         }
         assert!(body("queue_render").contains("redeem_spend("));
+        let retry = body("resolve_job");
+        assert!(retry.find("redeem_spend(").expect("a retry is gated") < retry.find("run_engine_result").unwrap(), "resolve_job runs the engine before the gate");
         assert!(body("agent").contains("redeem_spend("));
     }
 
+
+    #[test]
+    fn a_retry_is_confirmed_for_what_the_record_says_it_will_send() {
+        let record = r#"{"jobs":[{"id":"a","provider":"fal","shot_id":"S1"},{"id":"b","provider":"kie","kind":"image","shot_id":"S2"}]}"#;
+        assert_eq!(super::retry_batch(record, "a").unwrap(), ("fal".into(), "video".into(), "S1".into()));
+        assert_eq!(super::retry_batch(record, "b").unwrap(), ("kie".into(), "image".into(), "S2".into()));
+        assert!(super::retry_batch(record, "zzz").is_err());
+        assert!(super::retry_batch("{ torn", "a").is_err());
+    }
 
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("pulseframe-test-{}-{}", name, std::process::id()));
