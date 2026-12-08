@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import sys
+from .projectlock import replace_keeping_damaged
 
 EXT = (".ttf", ".otf")
 MAX_FONT_BYTES = 20_000_000
@@ -102,7 +103,7 @@ def installed() -> list[dict]:
             tmp = INDEX_PATH + f".{os.getpid()}.tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(fresh, f)
-            os.replace(tmp, INDEX_PATH)
+            replace_keeping_damaged(tmp, INDEX_PATH)
         except OSError:
             pass
     out = []

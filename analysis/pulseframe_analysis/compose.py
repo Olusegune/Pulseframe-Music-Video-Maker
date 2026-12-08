@@ -22,6 +22,7 @@ import time
 
 from .shothistory import tracked
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 NOWIN = 0x08000000 if sys.platform == "win32" else 0
 MOTION_EXT = (".mp4", ".mov")
@@ -49,7 +50,7 @@ def _save(d: str, data: dict) -> None:
     tmp = _path(d) + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1)
-    os.replace(tmp, _path(d))
+    replace_keeping_damaged(tmp, _path(d))
 
 
 def _shot(d: str, shot_id: str) -> tuple[str, dict, dict]:
@@ -188,7 +189,7 @@ def _lib_save(items: list[dict]) -> None:
     tmp = os.path.join(lib_dir(), f"index.{os.getpid()}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(items, f, indent=1)
-    os.replace(tmp, os.path.join(lib_dir(), "index.json"))
+    replace_keeping_damaged(tmp, os.path.join(lib_dir(), "index.json"))
 
 
 def _clean_name(text: str, fallback: str = "Motion") -> str:
@@ -338,7 +339,7 @@ def lib_export(dest: str, ids=None) -> dict:
             z.writestr("manifest.json", json.dumps(manifest, indent=1))
             for i in items:
                 z.write(os.path.join(lib_dir(), i["file"]), i["file"])
-        os.replace(tmp, dest)
+        replace_keeping_damaged(tmp, dest)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
@@ -440,7 +441,7 @@ def _trash_save(items: list[dict]) -> None:
     tmp = os.path.join(_trash_dir(), f"index.{os.getpid()}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(items, f, indent=1)
-    os.replace(tmp, os.path.join(_trash_dir(), "index.json"))
+    replace_keeping_damaged(tmp, os.path.join(_trash_dir(), "index.json"))
 
 
 def _inside(base: str, name) -> str | None:

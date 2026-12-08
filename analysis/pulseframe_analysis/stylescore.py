@@ -24,6 +24,7 @@ import re
 import sys
 from .projectlock import writes
 from .projectlock import locked
+from .projectlock import replace_keeping_damaged
 
 THRESHOLD = 7.0          # below this a keyframe is said to drift
 MAX_ANCHORS = 3
@@ -53,7 +54,7 @@ def _write(path: str, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _path(d: str) -> str:

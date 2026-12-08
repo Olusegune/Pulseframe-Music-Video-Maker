@@ -29,6 +29,7 @@ MOVES = [r"tracking", r"push", r"pullback|pull back", r"dolly", r"handheld", r"s
          r"static", r"match cut", r"long-lens"]
 
 from .mentions import named
+from .projectlock import replace_keeping_damaged
 
 
 @dataclass
@@ -350,7 +351,7 @@ def adopt(d: str, script_path: str) -> dict:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     old = [n for n in ("production", "directed") if os.path.exists(os.path.join(d, f"{n}.json"))]
     for n in old:
-        os.replace(os.path.join(d, f"{n}.json"), os.path.join(d, f"{n}.before-{stamp}.json"))
+        replace_keeping_damaged(os.path.join(d, f"{n}.json"), os.path.join(d, f"{n}.before-{stamp}.json"))
     if old:
         from .render import Store
         store = Store(d)
@@ -365,13 +366,13 @@ def adopt(d: str, script_path: str) -> dict:
                     kf[f"{n}.before-{stamp}"] = kf.pop(n)
             tmp = kp + f".{os.getpid()}.tmp"
             json.dump(kf, open(tmp, "w", encoding="utf-8"), indent=2)
-            os.replace(tmp, kp)
+            replace_keeping_damaged(tmp, kp)
         sp = os.path.join(d, "shots.json")
         if os.path.exists(sp):
-            os.replace(sp, os.path.join(d, f"shots.before-{stamp}.json"))
+            replace_keeping_damaged(sp, os.path.join(d, f"shots.before-{stamp}.json"))
     tmp = os.path.join(d, f"production.json.{os.getpid()}.tmp")
     json.dump(out, open(tmp, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-    os.replace(tmp, os.path.join(d, "production.json"))
+    replace_keeping_damaged(tmp, os.path.join(d, "production.json"))
     return {"scenes": len(out["scenes"]), "shots": shots, "archived": [f"{n}.before-{stamp}" for n in old]}
 
 
@@ -391,7 +392,7 @@ def main(argv: list[str]) -> int:
     tmp = argv[2] + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, argv[2])
+    replace_keeping_damaged(tmp, argv[2])
     print(json.dumps({"event": "result", "data": {"scenes": len(out["scenes"]), "shots": shots,
                                                    "title": out["meta"].get("TITLE", "")}}), flush=True)
     return 0

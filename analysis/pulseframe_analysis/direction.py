@@ -23,6 +23,7 @@ import time
 
 from .emotion import DANCE_ASK, HOOK, LOUD_PROFILES, MIN_ENERGY_RESTRAINED, QUIET_PROFILES, RESTRAIN, STORY, _hits, shot_text
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 MODES = ("naturalistic", "restrained", "expressive", "symbolic", "full")
 MODE_LABEL = {"naturalistic": "Naturalistic acting", "restrained": "Restrained, held back", "expressive": "Expressive movement", "symbolic": "Symbolic dance", "full": "Full choreography"}
@@ -67,7 +68,7 @@ def _save(d: str, data: dict) -> None:
     tmp = f"{path(d)}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path(d))
+    replace_keeping_damaged(tmp, path(d))
 
 
 def _scale(hits: int) -> int:

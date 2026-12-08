@@ -23,6 +23,7 @@ import time
 import uuid
 
 from .projectlock import locked
+from .projectlock import replace_keeping_damaged
 
 FILE = "undo.json"
 MAX_ENTRIES = 100
@@ -46,7 +47,7 @@ def _write(path: str, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 # ---------------------------------------------------------------- looking at the settings

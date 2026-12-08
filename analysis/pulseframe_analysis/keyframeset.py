@@ -22,6 +22,7 @@ import time
 from .shothistory import tracked
 from .projectlock import writes
 from .projectlock import locked
+from .projectlock import replace_keeping_damaged
 
 CHECK_USD = 0.02            # about what one vision check costs; shown as a guide only
 CHECKS_FILE = "keyframe_checks.json"
@@ -40,7 +41,7 @@ def _write(path, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 # ---------------------------------------------------------------- what the keyframes are now

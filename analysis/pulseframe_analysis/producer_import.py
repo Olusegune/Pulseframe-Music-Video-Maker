@@ -32,6 +32,7 @@ import zipfile
 
 from . import productionone
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 KIND = {"characters": "character", "wardrobe": "wardrobe", "props": "prop", "environments": "set", "references": "style"}
 DANCE = re.compile(r"danc|choreo|groove|footwork", re.I)
@@ -51,7 +52,7 @@ def _write(path, data):
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 # ---------------------------------------------------------------- reading a package

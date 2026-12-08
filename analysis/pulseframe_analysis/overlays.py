@@ -29,6 +29,7 @@ import sys
 import time
 import uuid
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".svg")
@@ -61,7 +62,7 @@ def _write(path, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _inside(base: str, path: str) -> bool:
@@ -326,7 +327,7 @@ def render_png(d: str, o: dict, W: int, H: int) -> tuple[str, tuple[int, int]]:
         os.makedirs(os.path.dirname(out), exist_ok=True)
         im = render_image(d, o, W, H)
         im.save(out + ".part.png")
-        os.replace(out + ".part.png", out)
+        replace_keeping_damaged(out + ".part.png", out)
         return out, im.size
     from PIL import Image
     with Image.open(out) as im:

@@ -21,6 +21,7 @@ import re
 import sys
 import tempfile
 import time
+from .projectlock import replace_keeping_damaged
 
 LANDED_MAX = 12.0        # the last frame is this close to the end picture (out of 255) or closer ...
 LANDED_RATIO = 0.5       # ... and at most half as far from it as from the start picture
@@ -50,7 +51,7 @@ def _save(records: list[dict]) -> None:
     tmp = store_path() + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(records, f, indent=1)
-    os.replace(tmp, store_path())
+    replace_keeping_damaged(tmp, store_path())
 
 
 def is_proven(provider: str, model: str) -> bool:

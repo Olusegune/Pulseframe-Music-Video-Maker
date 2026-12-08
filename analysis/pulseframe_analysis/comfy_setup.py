@@ -25,6 +25,7 @@ import subprocess
 import sys
 
 import requests
+from .projectlock import replace_keeping_damaged
 
 PORTS = [8188, 8000, 8189, 8288, 8001]
 HOSTS = ["127.0.0.1", "localhost"]
@@ -427,7 +428,7 @@ def download(templates: list[str], url: str | None = None) -> dict:
                     got += len(chunk)
                     print(json.dumps({"event": "progress", "stage": f"downloading {f['name']}",
                                       "progress": round((done_before + got) / total, 3)}), flush=True)
-        os.replace(part, dest)
+        replace_keeping_damaged(part, dest)
         done_before += f["gb"] * 1e9
     return setup(url)
 

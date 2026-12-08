@@ -22,6 +22,7 @@ import uuid
 
 from . import overlays as O
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 GROUP = "card:intro"
 MAX_TITLE, MAX_SUB, MAX_PROMPT = 80, 120, 600
@@ -48,7 +49,7 @@ def _write(path, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _plan(d: str) -> tuple[str, dict]:
@@ -241,7 +242,7 @@ def preview(d: str, spec: dict, W: int = 960, H: int = 540) -> dict:
     os.makedirs(os.path.join(d, "cache", "overlays"), exist_ok=True)
     out = os.path.join(d, rel)
     base.convert("RGB").save(out + ".part.png")
-    os.replace(out + ".part.png", out)
+    replace_keeping_damaged(out + ".part.png", out)
     return {"path": rel}
 
 

@@ -95,6 +95,7 @@ You direct one scene at a time from a writer's script. The writer is the creativ
   reset a character's feeling from shot to shot.
 - {CAMERA}"""
 from .camera import director_vocabulary_text  # noqa: E402  (the same named choices the shot's camera picker offers)
+from .projectlock import keep_damaged
 SYSTEM = SYSTEM.replace("{CAMERA}", director_vocabulary_text())
 
 
@@ -320,6 +321,7 @@ def main(argv: list[str]) -> int:
         out["scenes"].append({**{k: scene[k] for k in ("number", "heading", "start", "end", "notes")},
                               "director_note": directed["director_note"], "issues": issues,
                               "shots": directed["shots"]})
+    keep_damaged(a.out)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
     return 0

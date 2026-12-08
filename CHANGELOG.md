@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.111.1 (2026-12-08)
+
+- The price badge on a button stays on one line in a narrow panel.
+
+## 1.111.0 (2026-12-08)
+
+- Nano Banana 3 tools on a keyframe (Google): change only the area you box, split the picture into layers, or make a layered SVG from words. Each asks with the price first; your keyframe is replaced only when you press Use.
+- Nano Banana 3 is also an upscaler for keyframes: up to 4K, or 8K from a picture that is already 2K.
+
+## 1.110.0 (2026-12-08)
+
+- Nano Banana 3. With Google: sizes up to 8K, wide and tall shapes, a transparent background, thinking level, and the price shown for each size. With fal: pick it from the list (press Refresh list). Kie has not published it yet.
+- Not included yet: mask editing, splitting a picture into layers, layered SVG and Google's upscaling.
+- Narrow inspector: long model names wrap, and labels and the look button are no longer squeezed or cut off.
+- A copied or moved project folder no longer sends the renders that were waiting in it.
+- No action saves over a damaged project file.
+
+## 1.109.1 (2026-12-08)
+
+- Retry, Try again and Send again now show the price and ask before sending, because each is a new paid render.
+- Restoring a backup keeps the record of paid renders and never sends a waiting one again.
+- Opening a .pulse project never sends renders that were waiting inside it. A package that cannot be opened leaves nothing behind.
+- A damaged or locked project file is no longer written over. The app says which file and asks you to restore.
+- A second renderer no longer marks a send that is still running as uncertain.
+
 ## 1.109.0 (2026-12-08)
 
 - Left rail: every group has the gold dot that shows it opens a menu; the step the film is at is underlined.

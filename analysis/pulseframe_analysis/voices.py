@@ -30,6 +30,7 @@ import time
 import uuid
 from .projectlock import writes
 from .projectlock import locked
+from .projectlock import replace_keeping_damaged
 
 MODEL = "fal-ai/minimax/speech-02-hd"
 VOICES = [  # MiniMax preset voices (fal schema, 2026-10-01)
@@ -109,7 +110,7 @@ def _write(path, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _show_of(scene: str) -> str:

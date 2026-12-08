@@ -16,6 +16,7 @@ import json
 import os
 import sys
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 PROFILES = {
     "natural": {
@@ -104,7 +105,7 @@ def _write(path, data):
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def settings(project: dict) -> dict:

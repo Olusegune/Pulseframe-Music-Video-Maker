@@ -34,6 +34,7 @@ import time
 
 from .acting import _num, _read, _txt, _write, emit
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 SCHEMA = 1
 TYPES = ("production", "treatment", "performance", "visual", "delivery")
@@ -492,7 +493,7 @@ def export_preset(d: str, pid: str, path: str) -> dict:
     tmp = f"{dest}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump({"format": FORMAT, "schema": SCHEMA, "preset": own}, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, dest)
+    replace_keeping_damaged(tmp, dest)
     return {"path": dest, "preset": pid}
 
 

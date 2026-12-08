@@ -19,6 +19,7 @@ import json
 import math
 import mimetypes
 import os
+import platform
 import re
 import sys
 import time
@@ -328,6 +329,10 @@ def midjourney_manifest(model: str) -> dict:
     ])
 
 
+NANO_BANANA_3 = "gemini-nano-banana-3"
+NANO_BANANA_3_USD = {"1K": 0.0336, "2K": 0.0504, "4K": 0.113, "8K": 0.3402}     # Google's listed price per picture, read 2026-12-08
+
+
 def google_manifest(model: str) -> dict:
     """Gemini API models (per ai.google.dev docs, Sept 2026). Media is sent inline, so refs are local files."""
     if model.startswith("veo-"):
@@ -347,6 +352,15 @@ def google_manifest(model: str) -> dict:
         title = {"veo-3.1-generate-preview": "Veo 3.1", "veo-3.1-fast-generate-preview": "Veo 3.1 Fast",
                  "veo-3.1-lite-generate-preview": "Veo 3.1 Lite"}.get(model, model)
         return _finish("google", model, title, "video", fields)
+    if model == NANO_BANANA_3:          # aistudio.google.com/docs/models/gemini-nano-banana-3, read 2026-12-08
+        return _finish("google", model, "Nano Banana 3", "image", [
+            _g("prompt", "string", "What the image shows.", required=True),
+            _g("image_urls", "array", "Reference images (characters, style, the previous shot).", items="string", max_items=14),
+            _g("aspect_ratio", "string", "Frame shape.", enum=["1:1", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"], default="16:9"),
+            _g("image_size", "string", "Output size.", enum=list(NANO_BANANA_3_USD), default="1K"),
+            _g("background", "string", "Transparent gives a cut-out with a see-through background.", enum=["auto", "opaque", "transparent"]),
+            _g("thinking_level", "string", "How long the model plans the picture before drawing it.", enum=["minimal", "medium", "high"]),
+        ])
     fields = [
         _g("prompt", "string", "What the image shows.", required=True),
         _g("image_urls", "array", "Reference images (characters, style, the previous shot).", items="string", max_items=14),
@@ -443,7 +457,7 @@ def openai_manifest(model: str) -> dict:
 
 GOOGLE_MODELS = [
     ("veo-3.1-generate-preview", "video"), ("veo-3.1-fast-generate-preview", "video"), ("veo-3.1-lite-generate-preview", "video"),
-    ("gemini-3.1-flash-image", "image"), ("gemini-3-pro-image", "image"), ("gemini-3.1-flash-lite-image", "image"),
+    ("gemini-nano-banana-3", "image"), ("gemini-3.1-flash-image", "image"), ("gemini-3-pro-image", "image"), ("gemini-3.1-flash-lite-image", "image"),
 ]
 
 def default_model(provider: str, kind: str = "video") -> str:
@@ -547,7 +561,7 @@ def motion_catalog(provider: str, refresh: bool = False) -> list[dict]:
 
 CATALOG_TTL = 6 * 3600
 OPENAI_IMAGE_ID = re.compile(r"gpt-image-\d+(?:\.\d+)?(?:-[a-z]+)?")                       # not dated snapshots
-GOOGLE_ID = {"video": re.compile(r"veo-[\d.]+[a-z-]*"), "image": re.compile(r"gemini-[\d.]+-[a-z-]*image(?:-preview)?")}
+GOOGLE_ID = {"video": re.compile(r"veo-[\d.]+[a-z-]*"), "image": re.compile(r"gemini-[\d.]+-[a-z-]*image(?:-preview)?|gemini-nano-banana-[\d.]+(?:-[a-z]+)*")}
 
 
 def _direct_ids(provider: str, kind: str) -> list[str]:
@@ -1481,13 +1495,20 @@ class Google:
             _raise(r)
             return {"id": r.json()["name"]}
         # Image models answer immediately; keep the bytes until the runner downloads them.
+        if payload.get("task") == "upscale":            # no words and no shape: Google refuses both
+            body = {"model": model, "input": [{"type": "image", "mime_type": d["mimeType"], "data": d["data"]} for d in map(self._inline, payload["image_urls"])],
+                    "generation_config": {"image_config": {"task": "upscale"}}, "response_format": {"type": "image", "mime_type": "image/png", "image_size": payload["image_size"]}}
+            return self._inline_result(self.interact(body)[-1][1])
         inputs = [{"type": "text", "text": payload.get("prompt", "")}]
         for u in payload.get("image_urls") or []:
             d = self._inline(u)
             inputs.append({"type": "image", "mime_type": d["mimeType"], "data": d["data"]})
         body = {"model": model, "input": inputs, "response_format": {"type": "image", "mime_type": "image/png",
                 **({"aspect_ratio": payload["aspect_ratio"]} if payload.get("aspect_ratio") else {}),
-                **({"image_size": payload["image_size"]} if payload.get("image_size") else {})}}
+                **({"image_size": payload["image_size"]} if payload.get("image_size") else {}),
+                **({"background": payload["background"]} if payload.get("background") else {})}}
+        if payload.get("thinking_level"):
+            body["generation_config"] = {"thinking_level": payload["thinking_level"]}
         r = requests.post(f"{self.base}/interactions", json=body, headers=self.h, timeout=300)
         _raise(r)
         j = r.json()
@@ -1496,11 +1517,29 @@ class Google:
             (c.get("data") for st in it.get("steps", []) for c in st.get("content", []) if c.get("type") == "image" and c.get("data")), None)
         if not data:
             raise ProviderError("Google returned no image (it may have been blocked by safety filters).", 422)
+        return self._inline_result(base64.b64decode(data))
+
+    def interact(self, body: dict) -> list[tuple[str, bytes]]:
+        """One request to the Interactions API; every picture that comes back, as (mime type, bytes), in order."""
+        r = requests.post(f"{self.base}/interactions", json=body, headers={**self.h, "Api-Revision": "2026-05-20"}, timeout=600)
+        _raise(r)
+        j = r.json()
+        it = j.get("interaction", j)
+        out = [(str(c.get("mime_type") or "image/png"), base64.b64decode(c["data"])) for st in it.get("steps", []) if st.get("type", "model_output") == "model_output"
+               for c in st.get("content", []) if c.get("type") == "image" and c.get("data")]
+        if not out and (it.get("output_image") or {}).get("data"):
+            out = [("image/png", base64.b64decode(it["output_image"]["data"]))]
+        if not out:
+            raise ProviderError("Google returned no image (it may have been blocked by safety filters).", 422)
+        return out
+
+    @staticmethod
+    def _inline_result(data: bytes) -> dict:
         tmp = os.path.join(os.path.expanduser("~"), ".pulseframe", "incoming")
         os.makedirs(tmp, exist_ok=True)
         path = os.path.join(tmp, f"{uuid.uuid4().hex}.png")
         with open(path, "wb") as f:
-            f.write(base64.b64decode(data))
+            f.write(data)
         return {"id": "inline-" + os.path.basename(path), "file": path}
 
     def poll(self, model: str, rid: str, meta: dict | None = None) -> dict:
@@ -1519,6 +1558,7 @@ class Google:
 
 
 from .comfy import ComfyUI  # noqa: E402  (comfy imports render lazily)
+from .projectlock import replace_keeping_damaged
 
 
 class OpenAIImages:
@@ -1684,6 +1724,59 @@ def _read(path: str, default):
         return default
 
 
+def read_jobs(path: str) -> dict:
+    """The job record, for code that may write it back. It holds the ids of paid renders, so a file that is there but cannot be read or understood is never treated as empty."""
+    for i in range(20):
+        try:
+            with open(path, "rb") as f:
+                raw = f.read()
+            break
+        except FileNotFoundError:
+            return {"schema_version": 1, "jobs": []}
+        except OSError as e:                       # Windows holds a file for a moment while it is being replaced
+            if i == 19:
+                raise SystemExit(f"The render record (jobs.json) could not be opened, so nothing was changed: {e.strerror or e}. Close whatever is using it and try again.")
+            time.sleep(0.05)
+    if not raw:
+        return {"schema_version": 1, "jobs": []}
+    try:
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("jobs"), list) or not all(isinstance(j, dict) and "id" in j for j in data["jobs"]):
+            raise ValueError("not a job record")
+    except ValueError:
+        raise SystemExit("This project's render record (jobs.json) is damaged, so nothing was changed or sent. Restore it from a backup or a copy of the project.")
+    return data
+
+
+def _alive(pid) -> bool:
+    """Whether a process is still running. (os.kill(pid, 0) is not safe to ask this on Windows.)"""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if sys.platform == "win32":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)      # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259      # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def _being_sent(j: dict) -> bool:
+    """Another renderer that is still running took this job within the last hour, so its send is in progress rather than lost."""
+    c = j.get("claimed") or {}
+    return c.get("pid") != os.getpid() and time.time() - c.get("t", 0) < 3600 and _alive(c.get("pid"))
+
+
 def _write(path: str, data) -> None:
     """Atomic JSON write. Windows refuses to replace a file another process has open for a moment
     (the app reading jobs while the renderer saves), so retry briefly instead of failing."""
@@ -1692,11 +1785,11 @@ def _write(path: str, data) -> None:
         json.dump(data, f, indent=1, ensure_ascii=False)
     for i in range(40):
         try:
-            os.replace(tmp, path)
+            replace_keeping_damaged(tmp, path)
             return
         except PermissionError:
             time.sleep(0.05 * (i + 1) if i < 10 else 0.5)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 class _FileLock:
@@ -1731,6 +1824,15 @@ class _FileLock:
             pass
 
 
+def _home(d: str) -> str:
+    """This project folder on this computer. A waiting render remembers it, so a copy of the folder cannot send (and pay for) it a second time."""
+    where = f"{platform.node()}|{os.path.normcase(os.path.realpath(d))}"
+    return hashlib.sha256(where.encode("utf-8", "surrogatepass")).hexdigest()[:20]
+
+
+MOVED = "Not sent: this project folder was copied or moved after the render was queued. Press Retry if you still want it."
+
+
 class Store:
     """jobs.json shared by several processes. Every save merges this process's jobs (by id) into the file's
     current contents under a lock, so concurrent writers never undo each other's updates."""
@@ -1738,7 +1840,7 @@ class Store:
     def __init__(self, project_dir: str):
         self.dir = project_dir
         self.path = os.path.join(project_dir, "jobs.json")
-        self.data = _read(self.path, {"schema_version": 1, "jobs": []})
+        self.data = read_jobs(self.path)
 
     @property
     def jobs(self) -> list[dict]:
@@ -1746,7 +1848,7 @@ class Store:
 
     def _merge_save(self, only: dict | None = None, fields: dict | None = None) -> None:
         with _FileLock(self.path):
-            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            disk = read_jobs(self.path)
             idx = {j["id"]: i for i, j in enumerate(disk["jobs"])}
             if only is not None and only["id"] in idx:
                 # apply just the changed fields to the file's copy, then adopt it (other processes' fields survive)
@@ -1757,6 +1859,8 @@ class Store:
             else:
                 for j in ([only] if only is not None else self.data["jobs"]):
                     if j["id"] not in idx:
+                        if j.get("state") == "queued":
+                            j.setdefault("home", _home(self.dir))
                         disk["jobs"].append(j)
                     elif j.get("updated", 0) >= disk["jobs"][idx[j["id"]]].get("updated", 0):
                         disk["jobs"][idx[j["id"]]] = j
@@ -1771,7 +1875,7 @@ class Store:
     def refresh(self) -> None:
         """Look at the file again: jobs another process added are picked up (a running renderer used to see them only after its own next write), and a job that is still waiting here but was
         cancelled, sent or finished by someone else takes the file's state, so a cancelled render is never sent."""
-        disk = _read(self.path, {"schema_version": 1, "jobs": []})
+        disk = read_jobs(self.path)
         mine = {j["id"]: j for j in self.data["jobs"]}
         for dj in disk.get("jobs", []):
             mj = mine.get(dj["id"])
@@ -1787,13 +1891,20 @@ class Store:
         """Take a waiting job before preparing it (uploading pictures takes a while), so that two renderers, such as a stuck one that wakes up and its replacement, never both send it.
         False when it is no longer waiting or another live renderer took it in the last ten minutes."""
         with _FileLock(self.path):
-            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            disk = read_jobs(self.path)
             dj = next((x for x in disk["jobs"] if x["id"] == job["id"]), None)
             if dj is None:
                 return True                                    # not in the file (a test, or a job made in this process): nothing to contend with
             if dj.get("state") != "queued":
                 job.clear()
                 job.update(dj)
+                return False
+            if dj.get("home") not in (None, _home(self.dir)):
+                dj.update(state="dismissed", error=MOVED, updated=int(time.time()))
+                _write(self.path, disk)
+                job.clear()
+                job.update(dj)
+                emit(event="job", job=job)
                 return False
             c = dj.get("claimed") or {}
             if c.get("pid") not in (None, os.getpid()) and time.time() - c.get("t", 0) < CLAIM_S:
@@ -1807,7 +1918,7 @@ class Store:
         """Atomically cancel an unclaimed queued job; never overwrite a concurrent submission."""
         changed = False
         with _FileLock(self.path):
-            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            disk = read_jobs(self.path)
             current = next((j for j in disk["jobs"] if j["id"] == job["id"]), None)
             if current is not None:
                 claim = current.get("claimed") or {}
@@ -1824,6 +1935,8 @@ class Store:
 
     def update(self, job: dict, **kw) -> None:
         kw = {**kw, "updated": int(time.time())}
+        if kw.get("state") == "queued":                 # asked for again here, by a person or this renderer
+            kw["home"] = _home(self.dir)
         job.update(kw)
         self._merge_save(job, kw)
         emit(event="job", job=job)
@@ -2315,7 +2428,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
 
     run_started = int(time.time())
     for j in store.jobs:  # crash recovery: a submit that never recorded its id may or may not exist remotely
-        if j["state"] == "submitting":
+        if j["state"] == "submitting" and not _being_sent(j):
             store.update(j, state="uncertain",
                          error="The app closed while this shot was being sent. It may already be rendering "
                                "(and billed). Check your provider dashboard before retrying.")
@@ -2324,7 +2437,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
             with open(lock, "w") as f:
                 f.write(str(os.getpid()))
             store.refresh()
-            active = [j for j in store.jobs if j["state"] in ACTIVE
+            active = [j for j in store.jobs if j["state"] in ("queued", "submitted")     # a job being sent belongs to the renderer sending it
                       and not (j["state"] == "queued" and j["provider"] in paused)]
             if not active:
                 if any(j["state"] == "queued" for j in store.jobs):
@@ -3114,6 +3227,10 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
         return {"usd": 0.0, "basis": "Runs on your ComfyUI: no provider charge."}
     if provider == "openai":
         return {"usd": None, "basis": "OpenAI bills per image by size and quality; see your OpenAI usage page."}
+    if provider == "google" and model == NANO_BANANA_3:
+        size = str(payload.get("image_size") or "1K")
+        if size in NANO_BANANA_3_USD:
+            return {"usd": NANO_BANANA_3_USD[size], "basis": f"Google's list price for one {size} picture; reference pictures and thinking add a little"}
     if provider == "google":
         return {"usd": None, "basis": "Google bills per second of video / per image; see your Google AI Studio usage."}
     from . import seedream_pro

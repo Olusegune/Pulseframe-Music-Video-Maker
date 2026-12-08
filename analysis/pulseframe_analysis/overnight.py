@@ -21,6 +21,7 @@ import os
 import secrets
 import sys
 import time
+from .projectlock import replace_keeping_damaged
 
 
 def _read(path, default=None):
@@ -46,7 +47,7 @@ def _set(d: str, **kw) -> dict:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(p, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
     return o
 
 
@@ -335,7 +336,7 @@ def _stamp_estimates(d: str, made: list, total: float) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def _advance_cloud(d: str, o: dict, todo: list[str], tried: set) -> bool:

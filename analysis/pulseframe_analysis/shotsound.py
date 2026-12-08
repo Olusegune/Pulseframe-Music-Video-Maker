@@ -24,6 +24,7 @@ import sys
 import time
 from .projectlock import writes
 from .projectlock import locked
+from .projectlock import replace_keeping_damaged
 
 SOUND = "sound.json"
 RATE = 44100
@@ -56,7 +57,7 @@ def _write(path: str, data) -> None:
         json.dump(data, f, indent=1)
     for i in range(40):
         try:
-            os.replace(tmp, path)
+            replace_keeping_damaged(tmp, path)
             return
         except PermissionError:
             if i == 39:

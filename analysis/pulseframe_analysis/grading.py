@@ -31,6 +31,7 @@ import subprocess
 import sys
 import time
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 SCHEMA = 1
 SPACES = ("rec709", "srgb", "log", "hdr_pq", "hdr_hlg", "dci_p3", "other")
@@ -71,7 +72,7 @@ def _write(path: str, data) -> None:
         json.dump(data, f, indent=1, ensure_ascii=False)
     for i in range(40):
         try:
-            os.replace(tmp, path)
+            replace_keeping_damaged(tmp, path)
             return
         except PermissionError:
             if i == 39:

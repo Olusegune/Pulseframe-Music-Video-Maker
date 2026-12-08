@@ -315,6 +315,10 @@ The recommended loop for each shot:
 
 ![Compare models: each model's price and the total, before anything is sent](img/compare-models.png)
 
+**What is never resent.** **Retry** and **Send again** are new paid renders, so they show the price and ask first (**Check again (no charge)** only asks the service for a result it already has). Restoring a backup keeps your list of renders as it is now. A project opened from a `.pulse` file does not send anything that was waiting in it. If a project file is damaged, nothing is changed until you restore it from a backup. If you copy or move a project folder, renders that were waiting in it are not sent: press **Retry** for the ones you still want.
+
+**Nano Banana 3.** Choose **Google** or **fal** as the image service and pick **Nano Banana 3** (press **Refresh list** if it is not there). With Google you can also choose up to 8K and a transparent background. It has not been tried with a real render yet.
+
 **Clean up unused files.** Every render is kept, so a project fills up with takes and keyframe versions you did not choose. The **Clean up** button in the Studio rail lists the videos and pictures nothing uses (never the take the film uses, an approved keyframe, a reference, or anything made in the last ten minutes), with previews and sizes. **Move to trash** puts the ones you tick in a `trash` folder inside the project; **Restore all** brings them back; **Empty trash** deletes them for good and cannot be undone. Nothing is removed while a render is running. Removed takes also disappear from the shot's attempts list until restored.
 
 To render many shots at once, use **Render N shots** in the top bar (price shown before anything is sent).
@@ -476,6 +480,19 @@ them the prompt goes to the positive text node and the start frame to the first 
 “render this shot locally”. No provider is charged.
 
 Settings also lists which model families each provider offers and how many were tested with a real render.
+
+### Nano Banana 3 tools
+
+With your Google key, open a shot's **Keyframe** tab and press **Nano Banana 3 tools**.
+
+![Nano Banana 3 tools: a box drawn on a keyframe](img/nb3-tools.png)
+
+- **Change one area:** drag a box and say what should be there. Only the box changes. Press **Use this keyframe** if you like it; you can go back.
+- **Split into layers:** you get 3 to 6 separate PNG layers, saved in the project's `media/nb3` folder.
+- **Layered SVG:** a new picture from your words, with editable text and named layers, for a design program.
+- **Upscale** (the usual upscale window) also offers Nano Banana 3.
+
+Every run is paid and shows a price first. These have not yet been tried with real Google renders.
 
 ## 7. Review
 

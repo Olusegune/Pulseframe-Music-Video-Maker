@@ -83,6 +83,16 @@ fn redeem_spend(token: Option<&str>, dir: &str, provider: &str, kind: &str, shot
     }
 }
 
+/// The batch a retry would send, read from the project's own job record rather than from what the screen says.
+fn retry_batch(record: &str, job: &str) -> Result<(String, String, String), String> {
+    let bad = || "That render job could not be found in the project's record, so nothing was sent.".to_string();
+    let v: Value = serde_json::from_str(record).map_err(|_| bad())?;
+    let j = v["jobs"].as_array().and_then(|a| a.iter().find(|j| j["id"].as_str() == Some(job))).ok_or_else(bad)?;
+    Ok((j["provider"].as_str().ok_or_else(bad)?.to_string(),
+        j["kind"].as_str().filter(|k| !k.is_empty()).unwrap_or("video").to_string(),
+        j["shot_id"].as_str().ok_or_else(bad)?.to_string()))
+}
+
 /// Called by a confirmation sheet's Confirm button, just before it queues the batch it showed the price of. Returns a one-use token
 /// (empty for free ComfyUI work) that `queue_render` (and applying an agent's render request) requires.
 #[tauri::command]
@@ -119,6 +129,7 @@ fn spend_needed(command: &str, action: &str, data: &Value) -> bool {
     match command {
         "retry_cheaper" => action == "retry",
         "hand_fix" => action == "queue",
+        "nb3_tools" => action == "run",
         "keyframe_set" => matches!(action, "remake_run" | "remodel_run" | "style_remake_run"),
         "supervisor" => matches!(action, "decide" | "decide_many") && matches!(data["action"].as_str(), Some("fix") | Some("regenerate")),
         "compose" => action == "queue_motion",
@@ -237,7 +248,24 @@ fn read_json(path: &Path) -> Option<Value> {
     fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok())
 }
 
+const STATE_FILES: [&str; 7] = ["project.json", "shots.json", "keyframes.json", "jobs.json", "directed.json", "production.json", "overlays.json"];
+
+/// A project file that cannot be read may still hold work that can be recovered, so it is never written over.
+fn keep_damaged(path: &Path) -> Result<(), String> {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if !STATE_FILES.contains(&name) {
+        return Ok(());
+    }
+    let Ok(raw) = fs::read(path) else { return Ok(()) };
+    let body = raw.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&raw);
+    if !raw.is_empty() && serde_json::from_slice::<Value>(body).is_err() {
+        return Err(format!("This project's file {name} is damaged, so nothing was changed. Restore the project from a backup (or from a copy of it) and try again."));
+    }
+    Ok(())
+}
+
 fn write_json(path: &Path, v: &Value) -> Result<(), String> {
+    keep_damaged(path)?;
     // Write-then-rename so a crash never leaves a half-written project file.
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, serde_json::to_string_pretty(v).map_err(err)?).map_err(err)?;
@@ -1140,8 +1168,13 @@ async fn render_estimate(app: AppHandle, dir: String, shots: Vec<String>, provid
 }
 
 #[tauri::command]
-async fn resolve_job(app: AppHandle, dir: String, job: String, action: String) -> Result<Value, String> {
+async fn resolve_job(app: AppHandle, dir: String, job: String, action: String, spend_token: Option<String>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
+    if action == "retry" {   // a resend is a new paid request: it needs the same one-use confirmation as any render
+        let record = fs::read_to_string(Path::new(&dir).join("jobs.json")).map_err(|_| "The render record could not be read, so nothing was sent.".to_string())?;
+        let (provider, kind, shot) = retry_batch(&record, &job)?;
+        redeem_spend(spend_token.as_deref(), &dir, &provider, &kind, std::slice::from_ref(&shot))?;
+    }
     let app2 = app.clone();
     let d2 = dir.clone();
     let res = tauri::async_runtime::spawn_blocking(move || {
@@ -1618,6 +1651,18 @@ async fn hand_fix(app: AppHandle, dir: String, action: String, data: Value, spen
         ensure_renderer(app, d);
     }
     Ok(res)
+}
+
+/// Nano Banana 3's picture tools (pulseframe_analysis.nb3tools): status | run | use | undo. "run" is paid and needs a spend token; the rest only read or swap files in the project.
+#[tauri::command]
+async fn nb3_tools(app: AppHandle, dir: String, action: String, data: Value, spend_token: Option<String>) -> Result<Value, String> {
+    if !["status", "run", "use", "undo"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    gate_spend_async(&app, "nb3_tools", &d, &action, &data, spend_token).await?;
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.nb3tools".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "nb3", &args, &provider_env())).await.map_err(err)?
 }
 
 /// Work on the whole set of keyframes (pulseframe_analysis.keyframeset): check_plan | check_run | remake_plan | remake_run | remodel_plan | remodel_run | swap_status | swap_apply. The plans are free.
@@ -3175,7 +3220,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, versions, directors_review, sound_lanes, cast_board, previs
+            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -3292,11 +3337,11 @@ mod tests {
     #[test]
     fn only_the_actions_that_can_queue_a_render_need_a_spend_token() {
         let none = json!({});
-        for (c, a) in [("retry_cheaper", "retry"), ("hand_fix", "queue"), ("keyframe_set", "remake_run"), ("keyframe_set", "remodel_run"), ("keyframe_set", "style_remake_run"), ("compose", "queue_motion"),
+        for (c, a) in [("retry_cheaper", "retry"), ("hand_fix", "queue"), ("nb3_tools", "run"), ("keyframe_set", "remake_run"), ("keyframe_set", "remodel_run"), ("keyframe_set", "style_remake_run"), ("compose", "queue_motion"),
                        ("overnight", "start"), ("budget", "reroute")] {
             assert!(spend_needed(c, a, &none), "{c} {a}");
         }
-        for (c, a) in [("retry_cheaper", "options"), ("hand_fix", "plan"), ("hand_fix", "locate"), ("keyframe_set", "check_run"), ("keyframe_set", "swap_apply"), ("compose", "state"),
+        for (c, a) in [("retry_cheaper", "options"), ("hand_fix", "plan"), ("hand_fix", "locate"), ("nb3_tools", "use"), ("keyframe_set", "check_run"), ("keyframe_set", "swap_apply"), ("compose", "state"),
                        ("compose", "prompt_set"), ("overnight", "stop"), ("overnight", "status"), ("budget", "status"), ("supervisor", "list"), ("media", "fill"), ("", "")] {
             assert!(!spend_needed(c, a, &none), "{c} {a}");
         }
@@ -3339,7 +3384,7 @@ mod tests {
             let end = rest.find("\n#[tauri::command]").or_else(|| rest.find("\r\n#[tauri::command]")).unwrap_or(rest.len());
             rest[..end].to_string()
         };
-        for (name, command) in [("retry_cheaper", "retry_cheaper"), ("hand_fix", "hand_fix"), ("keyframe_set", "keyframe_set"), ("supervisor", "supervisor"), ("compose", "compose"),
+        for (name, command) in [("retry_cheaper", "retry_cheaper"), ("hand_fix", "hand_fix"), ("nb3_tools", "nb3_tools"), ("keyframe_set", "keyframe_set"), ("supervisor", "supervisor"), ("compose", "compose"),
                                 ("overnight", "overnight"), ("budget", "budget")] {
             let b = body(name);
             assert!(b.contains("spend_token: Option<String>"), "{name} takes a token");
@@ -3348,9 +3393,20 @@ mod tests {
             assert!(gate < engine, "{name} runs the engine before the gate");
         }
         assert!(body("queue_render").contains("redeem_spend("));
+        let retry = body("resolve_job");
+        assert!(retry.find("redeem_spend(").expect("a retry is gated") < retry.find("run_engine_result").unwrap(), "resolve_job runs the engine before the gate");
         assert!(body("agent").contains("redeem_spend("));
     }
 
+
+    #[test]
+    fn a_retry_is_confirmed_for_what_the_record_says_it_will_send() {
+        let record = r#"{"jobs":[{"id":"a","provider":"fal","shot_id":"S1"},{"id":"b","provider":"kie","kind":"image","shot_id":"S2"}]}"#;
+        assert_eq!(super::retry_batch(record, "a").unwrap(), ("fal".into(), "video".into(), "S1".into()));
+        assert_eq!(super::retry_batch(record, "b").unwrap(), ("kie".into(), "image".into(), "S2".into()));
+        assert!(super::retry_batch(record, "zzz").is_err());
+        assert!(super::retry_batch("{ torn", "a").is_err());
+    }
 
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("pulseframe-test-{}-{}", name, std::process::id()));
@@ -3550,5 +3606,23 @@ mod cover_tests {
         fs::write(dir.join("keyframes.json"), r#"{"directed": {"S2": "project:generations/b.png", "S1": "project:../secret.png", "S0": "project:generations/missing.png"}}"#).unwrap();
         assert_eq!(cover(&dir), Some("generations/b.png".to_string()));
         fs::remove_dir_all(&base).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod damaged_files {
+    use super::*;
+
+    #[test]
+    fn a_damaged_project_file_is_not_written_over() {
+        let d = std::env::temp_dir().join(format!("pf-damaged-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let p = d.join("project.json");
+        fs::write(&p, "{\"name\": \"half").unwrap();
+        assert!(write_json(&p, &serde_json::json!({})).unwrap_err().contains("damaged"));
+        assert_eq!(fs::read_to_string(&p).unwrap(), "{\"name\": \"half");
+        fs::write(&p, "{}").unwrap();
+        assert!(write_json(&p, &serde_json::json!({"name": "ok"})).is_ok());
+        fs::remove_dir_all(&d).unwrap();
     }
 }

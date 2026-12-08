@@ -7,6 +7,8 @@ import * as I from "./icons";
 export type UpscaleRequest = { kind: "keyframe" | "take"; shot: string; job?: string };
 export const openUpscale = (req: UpscaleRequest) => window.dispatchEvent(new CustomEvent("pf-open-upscale", { detail: req }));
 
+const SERVICE: Record<string, string> = { kie: "Kie.ai", fal: "fal.ai", google: "Google Gemini" };
+
 /** What each choice means, in words: the tool, how much bigger, what it costs. Pure display. */
 export function UpscaleChoices({ tools, tool, factor, busy, onTool, onFactor }: {
   tools: UpscaleTool[]; tool: string; factor: number; busy: boolean; onTool: (id: string) => void; onFactor: (n: number) => void;
@@ -17,8 +19,8 @@ export function UpscaleChoices({ tools, tool, factor, busy, onTool, onFactor }: 
       <div role="radiogroup" aria-label="Upscaler" className="up-tools">
         {tools.map((x) => (
           <button key={x.id} role="radio" aria-checked={x.id === tool} disabled={busy || !x.ready} className={`up-tool ${x.id === tool ? "on" : ""}`} onClick={() => onTool(x.id)}
-                  title={x.ready ? x.blurb : `Add your ${x.provider === "kie" ? "Kie.ai" : "fal.ai"} key in Settings to use this`}>
-            <b>{x.label}</b><span>{x.ready ? x.blurb : `needs a ${x.provider === "kie" ? "Kie.ai" : "fal.ai"} key`}</span></button>))}
+                  title={x.ready ? x.blurb : `Add your ${SERVICE[x.provider]} key in Settings to use this`}>
+            <b>{x.label}</b><span>{x.ready ? x.blurb : `needs a ${SERVICE[x.provider]} key`}</span></button>))}
       </div>
       <div role="radiogroup" aria-label="How much bigger" className="up-factors">
         {(t?.factors ?? [2, 4]).map((n) => <button key={n} role="radio" aria-checked={n === factor} disabled={busy} className={`btn small ${n === factor ? "primary" : "ghost"}`} onClick={() => onFactor(n)}>{n}× bigger</button>)}
@@ -49,7 +51,7 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
   const go = async () => {
     if (!chosen) return;
     const what = req.kind === "keyframe" ? `${req.shot}'s approved keyframe` : `this take of ${req.shot}`;
-    if (!await ask(`Upscale ${what} ${factor}× with ${chosen.label}? ${chosen.provider === "kie" ? "Kie.ai bills it in credits" : "fal.ai bills it"}; the price is shown on your provider's dashboard, not here. The original is kept and you can undo it.`, { ok: "Upscale" })) return;
+    if (!await ask(`Upscale ${what} ${factor}× with ${chosen.label}? ${chosen.provider === "google" ? "Google bills it: about $0.05 at 2K, $0.11 at 4K, $0.34 at 8K." : `${chosen.provider === "kie" ? "Kie.ai bills it in credits" : "fal.ai bills it"}; the price is shown on your provider's dashboard, not here.`} The original is kept and you can undo it.`, { ok: "Upscale" })) return;
     setBusy("Sending…"); setErr(""); setDone(null);
     try {
       const r = await api.upscale<UpscaleRun>(dir, "run", { tool, kind: req.kind, shot: req.shot, job: req.job, factor });

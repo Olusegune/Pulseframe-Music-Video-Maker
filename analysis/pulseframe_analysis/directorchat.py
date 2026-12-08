@@ -30,6 +30,7 @@ from urllib.parse import urlsplit
 
 from . import agentapi, agentpictures
 from .projectlock import locked
+from .projectlock import replace_keeping_damaged
 
 MAX_STEPS = 4
 MAX_CALLS = 5
@@ -387,7 +388,7 @@ def _save(d: str, rows: list[dict]) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"messages": rows[-MAX_KEPT:]}, f, indent=1, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def remember(d: str, message: str, answer: dict) -> None:

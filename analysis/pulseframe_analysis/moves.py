@@ -19,6 +19,7 @@ import time
 
 from .moves_data import MOVES, TRADITIONS
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 CUSTOM = "moves_custom.json"
 REFS = "moves_refs.json"
@@ -140,7 +141,7 @@ def _write_refs(d: str, data: dict) -> None:
     tmp = os.path.join(d, f"{REFS}.{os.getpid()}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, os.path.join(d, REFS))
+    replace_keeping_damaged(tmp, os.path.join(d, REFS))
 
 
 def validate(data: dict) -> dict:
@@ -171,7 +172,7 @@ def _write(d: str, moves: list[dict]) -> None:
     tmp = os.path.join(d, f"{CUSTOM}.{os.getpid()}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(moves, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, os.path.join(d, CUSTOM))
+    replace_keeping_damaged(tmp, os.path.join(d, CUSTOM))
 
 
 @writes

@@ -28,6 +28,7 @@ import os
 import re
 import sys
 from .projectlock import writes
+from .projectlock import replace_keeping_damaged
 
 MAX_LINES = 600
 MIN_SHOW = 0.8          # seconds a caption stays at least
@@ -64,7 +65,7 @@ def _write(path, data) -> None:
     tmp = path + f".{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    replace_keeping_damaged(tmp, path)
 
 
 def load(d: str) -> dict:
@@ -143,7 +144,7 @@ def _frame_png(d: str, o: dict, style: dict, W: int, H: int) -> str:
         frame = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         frame.alpha_composite(ov, O._position({"x": 0.5, "y": style["y"]}, ov.size, W, H))
         frame.save(out + ".part.png")
-        os.replace(out + ".part.png", out)
+        replace_keeping_damaged(out + ".part.png", out)
     return out
 
 

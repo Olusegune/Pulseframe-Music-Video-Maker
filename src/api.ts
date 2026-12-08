@@ -206,7 +206,7 @@ export type RefItem = { id: string; kind: RefKind; name: string; files: string[]
 export type Revision = { id: string; state: string; at?: number; files: { path: string; from?: string }[]; source?: { how?: string; model?: string } };
 export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
 export type ModelInput = { role: "first_frame" | "reference" | "end_frame" | "audio"; label: string; path: string | null; sent: boolean };
-export type UpscaleTool = { id: string; provider: "kie" | "fal"; model: string; media: "image" | "video"; label: string; blurb: string; ready: boolean; factors: number[] };
+export type UpscaleTool = { id: string; provider: "kie" | "fal" | "google"; model: string; media: "image" | "video"; label: string; blurb: string; ready: boolean; factors: number[] };
 export type UpscaleRun = { id: string; tool: string; provider: string; model: string; kind: "keyframe" | "take"; shot: string; source: string; factor: number; state: "queued" | "submitted" | "ready" | "failed" | "undone";
   output: string | null; error: string | null; cost: number | null; job?: string };
 export type ModelTrack = { provider: string; model: string; takes: number; failed: number; failures: Record<string, number>; cost: number; reviews: Record<string, number>; sound: Record<string, number>; sung: number };
@@ -307,7 +307,7 @@ export function isTracked(command: string, action: string): boolean { return TRA
  *  (`spend_plan`), `confirm_spend` binds a token to exactly that batch, and the command runs with it. Call them only from the handler of a confirmation that showed the
  *  price (`ask`, a Sheet's Confirm, or the price beside the button); spendgate.test.ts lists the files that do. The shell has the same table (`spend_needed`) and refuses without a token. */
 export const PAID_ACTIONS: Record<string, string[]> = {
-  retry_cheaper: ["retry"], hand_fix: ["queue"], keyframe_set: ["remake_run", "remodel_run", "style_remake_run"], supervisor: ["decide", "decide_many"], compose: ["queue_motion"], overnight: ["start"], budget: ["reroute"],
+  retry_cheaper: ["retry"], hand_fix: ["queue"], nb3_tools: ["run"], keyframe_set: ["remake_run", "remodel_run", "style_remake_run"], supervisor: ["decide", "decide_many"], compose: ["queue_motion"], overnight: ["start"], budget: ["reroute"],
 };
 export function isPaid(command: string, action: string, data: Record<string, unknown> = {}): boolean {
   if (!PAID_ACTIONS[command]?.includes(action)) return false;
@@ -337,6 +337,7 @@ export const api = {
   routing: <T = unknown>(dir: string, action: "status" | "set" | "pick" | "models", data: Record<string, unknown> = {}) => invoke<T>("routing", { dir, action, data }),
   localModels: <T = unknown>(action: "status" | "pull" | "delete" | "use" | "start" | "lms_get" | "unload" | "test", data: Record<string, unknown> = {}) => invoke<T>("local_models", { action, data }),
   reviewBacklog: (dir: string, run: boolean) => invoke<{ unchecked: number }>("review_backlog", { dir, run }),
+  nb3: <T = unknown>(dir: string, action: "status" | "run" | "use" | "undo", data: Record<string, unknown>) => engine<T>("nb3_tools", dir, action, data),
   handFix: <T = unknown>(dir: string, action: "plan" | "queue" | "locate", data: Record<string, unknown>) => engine<T>("hand_fix", dir, action, data),
   keyframeSet: <T = unknown>(dir: string, action: "check_plan" | "check_run" | "remake_plan" | "remake_run" | "remodel_plan" | "remodel_run" | "swap_status" | "swap_apply" | "style_remake_run" | "style_status" | "style_check_run" | "style_anchors", data: Record<string, unknown> = {}) => engine<T>("keyframe_set", dir, action, data),
   retryCheaper: <T = unknown>(dir: string, action: "options" | "retry", data: Record<string, unknown>) => engine<T>("retry_cheaper", dir, action, data),
@@ -508,7 +509,12 @@ export const api = {
   },
   renderEstimate: (dir: string, shots: string[], provider: string, model: string | null, kind: "video" | "image" | "lipsync" = "video", overrides?: Record<string, unknown>) =>
     invoke<Estimate>("render_estimate", { dir, shots, provider, model, kind, overrides }),
-  resolveJob: (dir: string, job: string, action: "retry" | "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
+  resolveJob: (dir: string, job: string, action: "dismiss" | "accept" | "recheck" | "cancel") => invoke<Job>("resolve_job", { dir, job, action }),
+  /** A paid resend: only `retryRender` (retry.ts) calls this, after the price has been shown and agreed to. */
+  retryRender: async (dir: string, job: string, shot: string, provider: string, kind: string) => {
+    const spendToken = await invoke<string>("confirm_spend", { dir, shots: [shot], provider, kind });
+    return invoke<Job>("resolve_job", { dir, job, action: "retry", spendToken });
+  },
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
   exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean; folder?: string | null; name?: string } = {}) =>

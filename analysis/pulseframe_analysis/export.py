@@ -20,6 +20,7 @@ import subprocess
 import sys
 import time
 import textwrap
+from .projectlock import replace_keeping_damaged
 
 FPS = 24
 ENCODING = 2        # raise when how the parts are encoded changes, so parts made earlier are made again (2: all parts carry the same colour labels)
@@ -455,7 +456,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
             os.remove(img)
         if not pc["enter_from"]:
             _check_frames(tmp, frames)
-            os.replace(tmp, out)
+            replace_keeping_damaged(tmp, out)
 
     if pieces:
         from concurrent.futures import ThreadPoolExecutor
@@ -477,7 +478,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
                 tmp = pc["out"] + ".tmp.mp4"
                 _enter(pc["enter_from"], tmp, pc["frames"], enc, pc["tin"], pc["tin_s"], w, h)
                 _check_frames(tmp, pc["frames"])
-                os.replace(tmp, pc["out"])
+                replace_keeping_damaged(tmp, pc["out"])
 
     emit(event="progress", stage="adding the song", progress=0.93)
     listfile = os.path.join(work, "concat.txt")
@@ -504,7 +505,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     _run(["-f", "concat", "-safe", "0", "-i", listfile] + (["-ss", f"{base / FPS:.4f}"] if win else []) + ["-i", song,
           "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
           "-t", f"{length:.3f}", "-movflags", "+faststart", out_path + ".part.mp4"])
-    os.replace(out_path + ".part.mp4", out_path)
+    replace_keeping_damaged(out_path + ".part.mp4", out_path)
     from . import overlays   # on-screen text, drawn over the finished picture (one more pass, only when there is any)
     from . import captions
     if any(o.get("enabled", True) for o in overlays.load(d)) or captions.load(d)["enabled"]:
@@ -514,7 +515,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         cut = out_path + ".cut.mp4"
         _run(["-ss", f"{win[0] - base / FPS:.4f}", "-i", out_path, "-t", f"{win[1] - win[0]:.3f}", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p",
               "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", cut])
-        os.replace(cut, out_path)
+        replace_keeping_damaged(cut, out_path)
         emit(event="progress", stage="done", progress=1.0)
         return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS, "duration": win[1] - win[0], "window": list(win), "shots": 0, "rendered": 0, "draft": True,
                 "loudness": measure_loudness(out_path),

@@ -17,6 +17,7 @@ import sys
 import time
 
 from .onboarding import choreo_get
+from .projectlock import replace_keeping_damaged
 
 SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["concept", "dancers", "sections", "shots"],
@@ -156,7 +157,7 @@ def save_plan(d: str, out: dict, model: str, b: dict) -> dict:
         c["mode"] = "ai"
     tmp = os.path.join(d, f"choreography.json.{os.getpid()}.tmp")
     json.dump(c, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    os.replace(tmp, os.path.join(d, "choreography.json"))
+    replace_keeping_damaged(tmp, os.path.join(d, "choreography.json"))
     return plan
 
 
@@ -165,7 +166,7 @@ def clear(d: str) -> dict:
     c.pop("plan", None)
     tmp = os.path.join(d, f"choreography.json.{os.getpid()}.tmp")
     json.dump(c, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    os.replace(tmp, os.path.join(d, "choreography.json"))
+    replace_keeping_damaged(tmp, os.path.join(d, "choreography.json"))
     return c
 
 

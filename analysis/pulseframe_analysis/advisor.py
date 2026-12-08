@@ -23,6 +23,7 @@ import os
 import re
 import sys
 import time
+from .projectlock import replace_keeping_damaged
 
 TIER = {"economy": 0, "standard": 1, "premium": 2}
 FAMILY_TIER = {"vidu-turbo": "economy", "wan-turbo": "economy", "hailuo-fast": "economy", "pixverse": "economy", "ltx": "economy", "flux-klein": "economy", "seedream-flash": "economy", "qwen-edit": "economy",
@@ -330,7 +331,7 @@ def apply(d: str, plan_id: str, providers: list[str] | None = None) -> dict:
         routing.set_(d, {"pin": {"kind": "video", "provider": top["provider"], "model": top["model"]}})
     tmp = os.path.join(d, f"advisor.json.{os.getpid()}.tmp")
     json.dump({"plan": plan_id, "at": a["generated_at"], "shots": {r["shot"]: {"model": r["model"], "why": r["why"], "unmet": r["unmet"]} for r in p["shots"]}}, open(tmp, "w", encoding="utf-8"), indent=1)
-    os.replace(tmp, os.path.join(d, "advisor.json"))
+    replace_keeping_damaged(tmp, os.path.join(d, "advisor.json"))
     return {"applied": plan_id, "image": p["image_model"], "video": max(counts.values(), key=lambda x: x["n"]) if counts else None}
 
 

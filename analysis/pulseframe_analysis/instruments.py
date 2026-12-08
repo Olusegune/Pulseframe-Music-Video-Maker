@@ -22,6 +22,7 @@ import os
 import hashlib
 import re
 import sys
+from .projectlock import replace_keeping_damaged
 
 # name: (player, what a close shot shows, what a medium or wide shot shows, words that name it)
 CATALOG: dict[str, tuple[str, str, str, str]] = {
@@ -147,7 +148,7 @@ def _write_inserts(d: str, x: dict) -> None:
     tmp = f"{p}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(x, f, indent=2)
-    os.replace(tmp, p)
+    replace_keeping_damaged(tmp, p)
 
 
 def _cast(plan: dict) -> list[dict]:
@@ -282,7 +283,7 @@ def set_declared(d: str, items: list) -> dict:
         p["instruments"] = clean
         tmp = os.path.join(d, f"project.json.{os.getpid()}.tmp")
         json.dump(p, open(tmp, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
-        os.replace(tmp, os.path.join(d, "project.json"))
+        replace_keeping_damaged(tmp, os.path.join(d, "project.json"))
     return suggest(d)
 
 
