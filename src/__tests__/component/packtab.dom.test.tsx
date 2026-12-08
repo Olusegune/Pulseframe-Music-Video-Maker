@@ -53,3 +53,26 @@ describe("character reference pack", () => {
     expect(screen.getByText("Hide the turnaround panels")).toBeTruthy();
   });
 });
+
+it("routes only an approved panel when explicitly requested", async () => {
+  const panel = base.sheets[0].panels[0];
+  show({ ...base, master: { n: 1, file: "a.png", use_style: false, use_proportions: false, change: "" }, sheets: [{ ...base.sheets[0], panels: [
+    { ...panel, status: "approved", file: "approved.png" }] }] });
+  const button = await screen.findByRole("button", { name: "Use for shots" });
+  expect(sent("pack_route")).toHaveLength(0);
+  await userEvent.click(button);
+  expect(sent("pack_route")[0].args?.data).toMatchObject({ id: "c1", panel: "turnaround.front", enabled: true });
+  await userEvent.click(screen.getByRole("button", { name: "Compare with master" }));
+  expect(screen.getByRole("group", { name: "Compare Front with master" })).toBeTruthy();
+});
+
+it("explains cancellation and leaves outdated panels unavailable for new shot references", async () => {
+  const panel = base.sheets[0].panels[0];
+  show({ ...base, master: { n: 2, file: "a.png", use_style: false, use_proportions: false, change: "" }, sheets: [{ ...base.sheets[0], panels: [
+    { ...panel, status: "approved", file: "old.png", outdated: true },
+    { ...panel, id: "pack_turnaround.side__c1", key: "side", label: "Side", status: "generating" }] }] });
+  expect(await screen.findByText(/already submitted may still finish/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Use for shots" })).toHaveProperty("disabled", true);
+  await userEvent.click(screen.getByRole("button", { name: "Stop pending panels" }));
+  expect(sent("pack_cancel")[0].args?.data).toEqual({ id: "c1" });
+});
