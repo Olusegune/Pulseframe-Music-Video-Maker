@@ -105,13 +105,14 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const scenes = plan?.scenes ?? [];
   const shots = useMemo(() => scenes.flatMap((s) => s.shots), [scenes]);
   // The project's shape and quality, kept live so every panel (and the preview boxes) follow a change the moment it is made.
-  const [frame, setFrame] = useState({ aspect_ratio: project.project.aspect_ratio ?? "16:9", quality: project.project.quality ?? "standard" });
-  useEffect(() => { setFrame({ aspect_ratio: project.project.aspect_ratio ?? "16:9", quality: project.project.quality ?? "standard" }); }, [project.dir]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [changed, setChanged] = useState<{ of: LoadedProject["project"]; values: Partial<LoadedProject["project"]> }>({ of: project.project, values: {} });
   useEffect(() => {
-    const h = (e: Event) => setFrame((f) => ({ ...f, ...(e as CustomEvent).detail }));
+    const h = (e: Event) => setChanged((c) => ({ of: project.project, values: { ...(c.of === project.project ? c.values : {}), ...(e as CustomEvent).detail } }));
     window.addEventListener(PROJECT_EVENT, h);
     return () => window.removeEventListener(PROJECT_EVENT, h);
-  }, []);
+  }, [project.project]);
+  const live = useMemo(() => ({ ...project, project: { ...project.project, ...(changed.of === project.project ? changed.values : {}) } }), [project, changed]);
+  const frame = { aspect_ratio: live.project.aspect_ratio ?? "16:9", quality: live.project.quality ?? "standard" };
 
   const audio = useRef<HTMLAudioElement | null>(null);
   const [time, setTime] = useState(0);
@@ -727,7 +728,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         {!plan && <CreativeDirections project={project} onPlanned={onReload} onSettings={onSettings} />}
         <div className="viewer-wrap" style={plan ? undefined : { display: "none" }}>
           <div className="stage">
-          <div className="viewer" style={{ ["--ar" as string]: aspectNum(project.project.aspect_ratio) }}>
+          <div className="viewer" style={{ ["--ar" as string]: aspectNum(live.project.aspect_ratio) }}>
             {shown && boardShot.get(shown.id)?.preview && boardShot.get(shown.id)!.preview_kind === "image" ?
               <StillPreview src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.preview}`)} motion={boardShot.get(shown.id)!.preview_motion} drift={boardShot.get(shown.id)!.preview_drift} playing={playing}
                             duration={shown.end - shown.start} offset={time - shown.start} /> :
@@ -766,7 +767,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         {inspector && <div className="insp-resize" onPointerDown={dragInspector} title="Drag to resize" role="separator" aria-orientation="vertical" />}
         {layersOpen && <LayersPanel docked dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
         <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
-        <Inspector key={histTick} sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
+        <Inspector key={histTick} sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={live}
                    onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot): ShotTabs => {
@@ -887,7 +888,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {lookOpen && <LookPicker value={look} director={director} dir={project.dir} onCancel={() => setLookOpen(false)} onSave={saveLook}
         onRedraw={(ids, draft) => { setLookOpen(false); setRedraw({ ids, draft }); }} />}
       {redraw && <RefGenSheet dir={project.dir} restyle={redraw.ids} draft={redraw.draft} onClose={() => setRedraw(null)} onChanged={() => { reloadBoard(); }} />}
-      {exporting && <ExportSheet dir={project.dir} projectAspect={project.project.aspect_ratio} title={project.project.title} duration={project.song_map?.duration} shots={shots.length}
+      {exporting && <ExportSheet dir={project.dir} projectAspect={live.project.aspect_ratio} title={project.project.title} duration={project.song_map?.duration} shots={shots.length}
                                  rendered={shots.filter((s) => latest.get(s.id)?.state === "ready").length}
                                  onClose={() => setExporting(false)} />}
       {selecting && board && <SelectReview dir={project.dir} shots={board.shots} sections={map?.sections ?? []}
@@ -1517,7 +1518,7 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
   const change = async (k: keyof typeof s, v: string) => {
     const next = { ...s, [k]: v };
     setS(next); setErr("");
-    try { if (k === "aspect_ratio" || k === "quality") await saveFrame(project.dir, k, v); else if (k === "vocalist") await api.setProjectSettings(project.dir, { vocalist: v as "onscreen" | "offscreen" }); else if (k === "keyframe_remake") await api.setProjectSettings(project.dir, { keyframe_remake: v as "auto" | "off" }); else await api.setProjectSettings(project.dir, { lip_sync: v as "auto" | "closeups" | "off" }); } catch (e) { setErr(errorText(e)); }
+    try { await saveFrame(project.dir, k, v); } catch (e) { setErr(errorText(e)); }
   };
   return (
     <div className="insp-section">

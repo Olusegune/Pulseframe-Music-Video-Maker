@@ -272,3 +272,13 @@ test.describe("Watch my film", () => {
     await expect(dlg).toHaveCount(0);
   });
 });
+
+test("a new frame shape reaches the preview and the panel at once", async ({ page }) => {
+  await openStudio(page);
+  const fold = page.locator(".inspector-body .insp-fold", { hasText: "Frame & quality" });
+  await fold.locator("summary").click();
+  await fold.locator("select").first().selectOption("21:9");
+  const ar = () => page.locator(".viewer").evaluate((e) => Number((e as HTMLElement).style.getPropertyValue("--ar")));
+  await expect.poll(ar).toBeCloseTo(21 / 9, 2);
+  await expect(fold).toContainText("21:9 · ");
+});
