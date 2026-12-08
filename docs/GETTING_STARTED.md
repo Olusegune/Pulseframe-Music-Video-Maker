@@ -1272,7 +1272,7 @@ New pictures never replace your keyframes by themselves. They wait beside the ol
 
 ## Updates
 
-**Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
+**Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. **Install** downloads the new version, closes the app, installs it and opens it again; nothing is installed until you press it, and a file that was not signed by PULSEFRAME's update key is refused. It will not start while renders are running. A copy without that key, and the portable zip, use the download page instead. **Check once a day** is on unless you switch it off (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
 
 ## Keyboard shortcuts
 
