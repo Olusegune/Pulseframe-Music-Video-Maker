@@ -123,6 +123,8 @@ jobs:
           fi
       - name: Install pinned engine packages (same list the app installs)
         run: pip install -r analysis/requirements-engine.txt
+      - name: Fetch the voice-splitting model (the tests themselves run offline)
+        run: python -c "from demucs.pretrained import get_model; get_model('htdemucs')"
       - name: Tests by type (unit, regression, security, acceptance, integration, end to end)
         working-directory: analysis
         shell: bash
