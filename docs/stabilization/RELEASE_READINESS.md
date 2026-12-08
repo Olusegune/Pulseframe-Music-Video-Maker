@@ -14,7 +14,7 @@ The reason is that nobody has tried the installed app. No release, tag or merge 
 | Windows desktop QA | **not done** |
 | Limitations documented | QA_REPORT.md, BUG_REGISTER.md |
 
-## Desktop check list (installer in `Desktop\Pulseframe_v1.111.0`)
+## Desktop check list (installer in `Desktop\Pulseframe_v1.111.1`)
 
 1. Install, open, and confirm your settings and keys are still there.
 2. Open an older project, change a shot, close the app, reopen, and confirm the change stayed.

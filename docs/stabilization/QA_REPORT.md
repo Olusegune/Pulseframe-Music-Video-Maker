@@ -1,6 +1,6 @@
 # QA report
 
-2026-12-08, version 1.111.0 on `stabilization/1.109`. Windows 11. No paid provider calls, no saved keys, disposable projects only.
+2026-12-08, version 1.111.1 on `stabilization/1.109`. Windows 11. No paid provider calls, no saved keys, disposable projects only.
 
 ## Checks
 

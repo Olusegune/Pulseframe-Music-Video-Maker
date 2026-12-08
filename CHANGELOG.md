@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.111.1 (2026-12-08)
+
+- The price badge on a button stays on one line in a narrow panel.
+
 ## 1.111.0 (2026-12-08)
 
 - Nano Banana 3 tools on a keyframe (Google): change only the area you box, split the picture into layers, or make a layered SVG from words. Each asks with the price first; your keyframe is replaced only when you press Use.

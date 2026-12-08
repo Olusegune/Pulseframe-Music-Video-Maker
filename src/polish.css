@@ -1378,3 +1378,4 @@ body:has(.overlay) .tour { visibility: hidden; }
 .inspector-head { gap: 8px; }
 .inspector-head .t { white-space: nowrap; }
 .inspector-head .style-chip { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 20px; }
+.cta-price { white-space: nowrap; flex: 0 0 auto; }
