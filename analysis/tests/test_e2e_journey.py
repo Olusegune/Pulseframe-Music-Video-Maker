@@ -142,10 +142,11 @@ def test_a_song_becomes_a_finished_film(journey, tmp_path):
 
     # 7. what is on screen at known moments
     t_red = (shots[1]["start"] + shots[1]["end"]) / 2
-    px = frame(video, t_red, str(tmp_path / "red.png")).getpixel((300, 170))
+    clear = (60, 500)                                                    # beside the title and above the box: how wide the title is depends on the computer's font
+    px = frame(video, t_red, str(tmp_path / "red.png")).getpixel(clear)
     assert px[0] > 150 and px[1] < 80, px                               # the user's own red clip in its shot
     mid_card = (card["start"] + card["end"]) / 2
-    cp = frame(video, mid_card, str(tmp_path / "card.png")).getpixel((300, 170))
+    cp = frame(video, mid_card, str(tmp_path / "card.png")).getpixel(clear)
     assert cp[0] > 200 and cp[1] > 200 and cp[2] < 90, cp               # the yellow card
     w = frame(video, 9.0, str(tmp_path / "late.png"))
     bright = w.convert("L").point(lambda v: 255 if v > 200 else 0)

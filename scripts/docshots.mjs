@@ -53,6 +53,8 @@ const standIn = `{ const c = document.createElement("canvas"); c.width = 640; c.
   g.beginPath(); g.arc(320, 170, 70, 0, 7); g.fill(); g.fillRect(240, 250, 160, 200); g.fillRect(250, 450, 55, 160); g.fillRect(335, 450, 55, 160);
   for (const i of document.querySelectorAll("img")) if (!i.naturalWidth) i.src = c.toDataURL(); } ${wait(500)}`;
 const approvedPack = `{ const ti = window.__TAURI_INTERNALS__; const orig = ti.invoke.bind(ti); ti.invoke = async (c, a, o) => { const r = await orig(c, a, o); return c === "refgen" && a.action === "pack" && r ? { ...r, sheets: r.sheets.map((s, n) => ({ ...s, panels: s.panels.map((p, k) => n < 2 ? { ...p, status: n === 0 && k < 3 ? "approved" : "generating" } : p) })), master: { n: 1, file: r.pictures[0], use_style: false, use_proportions: false, change: "" } } : r; }; }`;
+const usePack = `{ const ti = window.__TAURI_INTERNALS__; const orig = ti.invoke.bind(ti); ti.invoke = async (c, a, o) => { const r = await orig(c, a, o); if (c !== "refgen" || a.action !== "pack" || !r) return r; const f = r.pictures[0];
+  return { ...r, master: { n: 1, file: f, use_style: false, use_proportions: false, change: "" }, use: { ready: true, active: false, picks: { identity: f, face: f, figure: f }, options: [{ file: f, label: "Approved master" }] } }; }; }`;
 const openRough = `${pickShot("01-04")} ${tab("Shot")} { document.querySelector(".previs").closest("details").querySelector("summary").click(); } ${wait(800)} ${scrollTo(".previs")}`;
 // the preview has no video file: a drawn stand-in for a blocked-out shot, so the screenshot shows where the picture goes
 const videoPoster = (sel) => `{ const c = document.createElement("canvas"); c.width = 1280; c.height = 720; const g = c.getContext("2d"); g.fillStyle = "#3a3f47"; g.fillRect(0, 0, 1280, 720); g.fillStyle = "#4a505a"; g.fillRect(0, 470, 1280, 250);
@@ -62,6 +64,7 @@ const videoPoster = (sel) => `{ const c = document.createElement("canvas"); c.wi
 
 export const SHOTS = {
   "reference-pack": { steps: `${openStudio} ${rail("Assets")} ${tab("Reference pack")} ${wait(1200)} ${standIn} ${scrollTo(".pack h4")} document.querySelector(".pack").scrollIntoView({ block: "start" }); ${wait(500)}`, alt: "The Reference pack tab: choosing and approving the master picture" },
+  "use-in-shots": { steps: `${openStudio} ${usePack} ${rail("Assets")} ${tab("Reference pack")} ${wait(1200)} ${standIn} ${scrollTo(".pack-use")}`, clip: ".pack-use", alt: "Use in shots: the identity, face and full-length pictures shots will be given" },
   "reference-pack-sheets": { steps: `${openStudio} ${approvedPack} ${rail("Assets")} ${tab("Reference pack")} ${wait(1200)}  document.querySelector(".pack").scrollIntoView({ block: "start" }); ${wait(500)}`, alt: "The five sheets with their panels" },
   "rough-animation": { steps: `${openStudio} ${openRough} ${videoPoster(".previs video")} document.querySelector(".previs").scrollIntoView({ block: "start" }); ${wait(500)}`, clip: ".inspector", alt: "A shot's Rough animation section with a version attached" },
   "rough-route": { steps: `${openStudio} ${openRough} ${scrollTo(".pv-route")}`, clip: ".inspector", alt: "Choosing what a render is sent of the rough animation" },

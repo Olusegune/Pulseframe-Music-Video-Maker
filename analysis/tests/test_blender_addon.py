@@ -11,7 +11,7 @@ import pytest
 from pulseframe_analysis import shotbridge
 
 ADDON = os.path.join(os.path.dirname(__file__), "..", "..", "blender")
-FOUND = sorted(glob.glob(r"C:\Program Files\Blender Foundation\Blender *\blender.exe") + glob.glob("/Applications/Blender*.app/Contents/MacOS/Blender"))
+FOUND = sorted(set(glob.glob(r"C:\Program Files\Blender Foundation\Blender *\blender.exe") + glob.glob("/Applications/Blender*.app/Contents/MacOS/Blender") + ([shutil.which("blender")] if shutil.which("blender") else [])))
 
 pytestmark = pytest.mark.skipif(not FOUND, reason="Blender is not installed")
 
@@ -86,3 +86,13 @@ def test_a_package_from_blender_passes_the_checker_and_a_cut_is_refused(blender,
         info = subprocess.run([ffprobe, "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
                                "stream=width,height,nb_read_frames", "-of", "csv=p=0", str(video)], capture_output=True, text=True, timeout=60)
         assert info.stdout.strip() == "1280,720,6"
+
+    # Prove the real package can be ingested by the same app path, not only parsed.
+    from pulseframe_analysis import previs
+    project = tmp_path / "film"
+    project.mkdir()
+    (project / "project.json").write_text(json.dumps({"library": {"items": [{"id": "c_sege", "kind": "character", "name": "Sege"}]}}))
+    (project / "production.json").write_text(json.dumps({"scenes": [{"number": 1, "shots": [{"id": "S01-04", "start": 12.5, "end": 12.75025}]}]}))
+    attached = previs.attach(str(project), "S01-04", package)
+    assert attached["current"] == 1 and attached["route"] == "planning"
+    assert attached["versions"][0]["assignments"][0]["item"] == "c_sege"

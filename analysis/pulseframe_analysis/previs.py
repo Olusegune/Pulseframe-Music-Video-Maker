@@ -1,6 +1,6 @@
 """A shot's rough animation (step 2 of docs/BLENDER_SHOT_BRIDGE_PLAN.md): look at a .shotbridge package or a plain video, attach it to a shot, keep earlier versions.
 
-Free and local: nothing here queues, prices or sends anything, and the rough animation is not given to any model. Files are copied to previs/<shot>/v<n>/ and
+Import and rehearsal are free and local. Explicit routing helpers prepare frames, video or camera words for the normal priced render path; planning-only remains the default. Files are copied to previs/<shot>/v<n>/ and
 listed in previs.json; the library and the takes are not changed.
 
   python -m pulseframe_analysis.previs status|inspect|attach|choose|map|rehearse <project> --data {...}
@@ -393,7 +393,7 @@ def status(d: str, shot_id: str) -> dict:
     for v in entry["versions"]:                       # a project from elsewhere may name any path: only files inside it are handed to the screen
         video = safe.inside(d, v.get("video"))
         versions.append({**v, "video": v["video"] if video else "", "missing": not video or not os.path.isfile(video),
-                         "stills": [s for s in v.get("stills") or [] if safe.inside(d, s.get("file"))],
+                         "stills": [s for s in v.get("stills") or [] if isinstance(s, dict) and (path := safe.inside(d, s.get("file"))) and os.path.isfile(path)],
                          "cameraWords": camera_words(d, v.get("video")) if v["v"] == entry["current"] else ""})
     return {"shot": shot_id, "current": entry["current"], "versions": versions, "olderTakes": older, "items": _items(d),
             "route": entry.get("route") if entry.get("route") in ROUTES else "planning"}

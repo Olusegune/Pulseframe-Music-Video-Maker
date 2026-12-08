@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.106.0 (2026-12-08)
+
+- Reference pack: add a single expression, vocal or pose panel to shot references; compare a panel with its master; stop waiting panels; contact sheets are labelled.
+- A changed master, look or proportions marks panels and takes as from an earlier design, and a changed picture or price needs a new confirmation before anything is queued.
+- Compare models shows what each model will be sent, and checks again before queuing.
+- Watch my film: editing the part to send cancels the old quote.
+
+## 1.105.1 (2026-12-08)
+
+- Reference pack: **Use in shots** says when approved shots still use an earlier picture, and lets you choose which to move.
+- Reference pack: expression, vocal and detail panels no longer ask for a new body shape, which could give a full-length figure.
+- Reference pack: with changed proportions, a head panel is suggested for identity.
+- Shots using an earlier picture: **Select all**.
+
+## 1.105.0 (2026-12-08)
+
+- Reference pack: **Use in shots** gives your shots an identity, a face and a full-length picture from the panels you approved, and can put the earlier pictures back.
+- Mac: a Windows drive path in a project is refused.
+
+## 1.104.0 (2026-12-07)
+
+- Updates can be installed from inside the app (once the owner's update key is set up). A daily check is on unless switched off.
+- A privacy page says what leaves your computer, and where to report a problem.
+
 ## 1.103.1 (2026-12-07)
 
 - Long films are quicker: on a 600-shot test film the shot list loads in 2.2 s instead of 5.3 s, and the acting overview in 3.8 s instead of 7.5 s.

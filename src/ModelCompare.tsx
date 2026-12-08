@@ -13,7 +13,15 @@ const isVideo = (p: string) => /\.(mp4|mov|webm|m4v)$/i.test(p);
 const keyOf = (m: { provider: string; model: string }) => `${m.provider}|${m.model}`;
 
 type Pick = { provider: string; model: string };
-type Quote = { title: string; est: Estimate | null; problem: string };
+type Preview = Awaited<ReturnType<typeof api.renderPreview>>;
+type Quote = { title: string; est: Estimate | null; problem: string; preview?: Preview; signature?: string };
+
+function signature(preview: Preview, est: Estimate): string {
+  const ordered = (x: unknown): unknown => Array.isArray(x) ? x.map(ordered) : x && typeof x === "object"
+    ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, ordered(v)])) : x;
+  return JSON.stringify(ordered({ payload: preview.payload, references: preview.references, dropped: preview.dropped_references,
+    problems: preview.problems, usd: est.usd, credits: est.kie_credits_est, creditUsd: est.kie_usd_est }));
+}
 
 /** The newest video take (or attempt) of one shot for each model it has been tried on, newest first, four at most. */
 export function perModel(jobs: Job[]): Job[] {
@@ -52,6 +60,12 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
   const [sending, setSending] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const asked = useRef(new Set<string>());
+  const [refresh, setRefresh] = useState(0);
+  const quote = async (p: Pick): Promise<Quote> => {
+    const [pre, est] = await Promise.all([api.renderPreview(dir, shot, p.provider, p.model, {}), api.renderEstimate(dir, [shot], p.provider, p.model, "video")]);
+    return { title: pre.manifest.title, est, preview: pre, signature: signature(pre, est),
+      problem: pre.problems?.length ? pre.problems.join(", ") : est.native_blocked?.length ? "Makes no sound, and this shot is spoken by the model" : "" };
+  };
 
   useEffect(() => { let live = true; setCatalog([]); api.renderCatalog(provider).then((c) => live && setCatalog(c)).catch((e) => live && setErrors([errorText(e)])); return () => { live = false; }; }, [provider]);
 
@@ -61,12 +75,10 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
       const k = keyOf(p);
       if (asked.current.has(k)) continue;
       asked.current.add(k);
-      Promise.all([api.renderPreview(dir, shot, p.provider, p.model, {}), api.renderEstimate(dir, [shot], p.provider, p.model, "video")])
-        .then(([pre, est]) => setQuotes((q) => ({ ...q, [k]: { title: pre.manifest.title, est,
-          problem: pre.problems?.length ? pre.problems.map((x) => x.split(":")[0]).join(", ") : est.native_blocked?.length ? "Makes no sound, and this shot is spoken by the model" : "" } })))
+      quote(p).then((q) => setQuotes((all) => ({ ...all, [k]: q })))
         .catch((e) => setQuotes((q) => ({ ...q, [k]: { title: p.model, est: null, problem: errorText(e) } })));
     }
-  }, [dir, shot, picks]);
+  }, [dir, shot, picks, refresh]);
 
   const add = (model: string) => {
     if (model && picks.length < COMPARE_MAX && !picks.some((p) => keyOf(p) === keyOf({ provider, model }))) setPicks([...picks, { provider, model }]);
@@ -77,6 +89,16 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
 
   const send = async () => {
     setSending(true); setErrors([]);
+    // Recheck the whole comparison before queuing its first render. A changed quote
+    // is shown for a fresh click, never silently accepted as the earlier price.
+    try {
+      const fresh = await Promise.all(ready.map(quote));
+      if (fresh.some((q, n) => q.problem || q.signature !== quotes[keyOf(ready[n])].signature)) {
+        setQuotes((old) => ({ ...old, ...Object.fromEntries(ready.map((p, n) => [keyOf(p), fresh[n]])) }));
+        setErrors(["The inputs or prices changed. Review the updated comparison, then confirm again."]);
+        setSending(false); return;
+      }
+    } catch (e) { setErrors([errorText(e)]); setSending(false); return; }
     const failed: string[] = [];
     let queued = 0;
     for (const p of ready) {            // one at a time, so the budget check counts what is already queued
@@ -100,14 +122,20 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
           <button className={view === "watch" ? "on" : ""} onClick={() => setView("watch")}>Side by side</button>
         </div>)}
       {view === "pick" ? <>
-        <p className="sub">The same shot and direction, rendered once on each model. Each one is a real, paid render.</p>
+        <p className="sub">The same shot and direction, rendered once on each model. Each one is a real, paid render. Supported inputs can differ: inspect each model below.</p>
+        <button className="btn ghost" disabled={sending} onClick={() => { asked.current.clear(); setQuotes({}); setRefresh((n) => n + 1); }}>Refresh inputs and prices</button>
         <ul className="mc-list" aria-label="Models to compare">
           {picks.map((p) => {
             const q = quotes[keyOf(p)];
             return (
               <li key={keyOf(p)}>
                 <div><b>{q?.title ?? p.model}</b> <span className="dim">{NAMES[p.provider]}</span>
-                  {q?.problem && <div className="error-text">{q.problem}. Left out.</div>}</div>
+                  {q?.problem && <div className="error-text">{q.problem}. Left out.</div>}
+                  {q?.preview && <details><summary>Inputs for this model</summary>
+                    {(q.preview.references ?? []).length ? <div>{q.preview.references!.map((r, n) => <p key={n} className="dim">{r.label} · {r.media}{r.path ? ` · ${r.path}` : ""}</p>)}</div> : <p>No library references listed.</p>}
+                    {!!q.preview.dropped_references?.length && <p className="mp-warn">Not sent: {q.preview.dropped_references.join("; ")}</p>}
+                    <p className="dim">Different supported references or timing options can change the result. This compares outputs, not identical model capabilities.</p>
+                  </details>}</div>
                 <span className="num">{q ? (q.problem ? "—" : shotPrice(q.est, "price not published")) : "Checking price…"}</span>
                 <button className="icon-btn" disabled={sending} onClick={() => setPicks(picks.filter((x) => x !== p))} aria-label={`Remove ${q?.title ?? p.model}`}><I.Close size={14} /></button>
               </li>);

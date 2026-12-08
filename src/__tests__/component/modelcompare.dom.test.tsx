@@ -69,3 +69,24 @@ describe("comparing models", () => {
     expect(total([{ usd: 1 } as never, { usd: null, kie_usd_est: 0.5 } as never, { usd: null } as never])).toEqual({ usd: 1.5, rough: true, unpriced: 1 });
   });
 });
+
+it("requires fresh confirmation when a comparison price changes", async () => {
+  const queue = vi.spyOn(api, "queueRender").mockResolvedValue([job("n", "a/one", 1)]);
+  mount();
+  await userEvent.click(screen.getByRole("button", { name: "Add a model: none chosen" }));
+  await userEvent.click(screen.getByRole("button", { name: /Two/ }));
+  const button = await screen.findByRole("button", { name: "Render 2 takes" });
+  await waitFor(() => expect(button).toHaveProperty("disabled", false));
+  vi.mocked(api.renderEstimate).mockResolvedValue({ usd: 10 } as never);
+  await userEvent.click(button);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/inputs or prices changed/);
+  expect(queue).not.toHaveBeenCalled();
+});
+
+it("discloses supported and omitted references for each model", async () => {
+  vi.mocked(api.renderPreview).mockResolvedValue({ manifest: { title: "A" }, payload: {}, references: [{ label: "Ada identity", media: "image", path: "ada.png" }], dropped_references: ["Walk pose"] } as never);
+  mount();
+  await userEvent.click(await screen.findByText("Inputs for this model"));
+  expect(screen.getByText(/Ada identity · image · ada.png/)).toBeTruthy();
+  expect(screen.getByText(/Not sent: Walk pose/)).toBeTruthy();
+});
