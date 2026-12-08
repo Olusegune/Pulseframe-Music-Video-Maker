@@ -1,12 +1,13 @@
 """Character reference pack: turnaround, expressions, poses, vocal performance and detail panels of one character.
 
 Every panel is its own picture, drawn from a master picture the person approved. Nothing here sends or spends: panels are priced and queued by
-refgen like any other picture. An approved panel is kept in the item's "pack" record only; the character's own pictures, and so what shots are
-sent, are not changed. Earlier masters and replaced panels stay in the history.
+refgen like any other picture. An approved panel is kept in the item's "pack" record. Only an explicit Use for shots action adds it to the character's reference pictures; existing pictures are never replaced. Earlier masters and replaced panels stay in the history.
 """
 from __future__ import annotations
 
 import os
+import hashlib
+import json
 import time
 
 from .projectlock import writes
@@ -66,7 +67,15 @@ def _character(lib: dict, item_id: str) -> dict:
 def _master(d: str, it: dict) -> dict | None:
     """The approved master, if its picture is still one of the character's pictures."""
     m = (it.get("pack") or {}).get("master")
-    return m if m and m.get("file") in (it.get("files") or []) and os.path.isfile(os.path.join(d, m["file"])) else None
+    from .safe import inside
+    path = inside(d, m.get("file")) if isinstance(m, dict) else None
+    if not (m and m.get("file") in (it.get("files") or []) and path and os.path.isfile(path)):
+        return None
+    if m.get("sha256"):
+        from .revisions import _hash
+        if _hash(path) != m["sha256"]:
+            return None
+    return m
 
 
 def _shared_with(lib: dict, it: dict, file: str) -> list[str]:
@@ -78,9 +87,10 @@ def set_master(d: str, item_id: str, file: str, shows=(), only_them: bool = Fals
                use_proportions: bool = False, change: str = "") -> dict:
     """The person approves one picture as the design every panel is drawn from."""
     from . import library
+    from .safe import inside
     p, lib = library.load(d)
     it = _character(lib, item_id)
-    if file not in (it.get("files") or []) or library.media_kind(str(file)) != "image" or not os.path.isfile(os.path.join(d, file)):
+    if file not in (it.get("files") or []) or library.media_kind(str(file)) != "image" or not (path := inside(d, file)) or not os.path.isfile(path):
         raise SystemExit("Choose one of this character's pictures.")
     others = _shared_with(lib, it, file)
     if others or it.get("sheet") or not only_them:
@@ -95,10 +105,69 @@ def set_master(d: str, item_id: str, file: str, shows=(), only_them: bool = Fals
     old = pack.get("master")
     if old:
         pack["history"] = (pack.get("history") or []) + [{"master": old}]
-    pack["master"] = {"n": (old or {}).get("n", 0) + 1, "file": file, "shows": shows, "inferred": inferred if missing else "", "use_style": bool(use_style),
+    from .revisions import _hash
+    pack["master"] = {"sha256": _hash(os.path.join(d, file)), "n": (old or {}).get("n", 0) + 1, "file": file, "shows": shows, "inferred": inferred if missing else "", "use_style": bool(use_style),
                       "use_proportions": bool(use_proportions), "change": " ".join(str(change or "").split())[:300], "at": int(time.time())}
     it["pack"] = pack
     library.save_library(d, p, lib)
+    return state(d, item_id)
+
+
+def design_context(project: dict, item: dict, master: dict) -> str:
+    """Fingerprint only the choices used to draw panels; unrelated settings do not stale them."""
+    from . import refgen
+    data = {"master": master.get("n"), "words": refgen._design_context(project, item, {
+        "use_style": master.get("use_style"), "use_proportions": master.get("use_proportions")})}
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+@writes
+def route_panel(d: str, item_id: str, panel: str, enabled: bool) -> dict:
+    """Explicitly add/remove an approved panel through the existing versioned reference library."""
+    from . import library
+    from .safe import inside
+    p, lib = library.load(d)
+    it = _character(lib, item_id)
+    pack = it.get("pack") or {}
+    approved = (pack.get("panels") or {}).get(panel)
+    master = _master(d, it)
+    if not split(f"{PREFIX}{panel}__{item_id}")[0] or not approved:
+        raise SystemExit("Approve that panel first.")
+    file = approved.get("file")
+    full = inside(d, file) if isinstance(file, str) else None
+    if not full or not os.path.isfile(full) or library.media_kind(file) != "image":
+        raise SystemExit("That panel picture is missing from the project.")
+    published = dict(pack.get("shot_panels") or {})
+    if enabled:
+        if not master or approved.get("design") != master["n"] or (approved.get("context") and approved["context"] != design_context(p, it, master)):
+            raise SystemExit("This panel is from an earlier design. Make and approve a current panel before using it for new shots.")
+        # A panel already present as an ordinary reference belongs to the user; never claim ownership of it.
+        if file not in (it.get("files") or []):
+            it["files"] = [*(it.get("files") or []), file]
+            published[file] = panel
+            sheet = panel.partition(".")[0]
+            role = {"turnaround": "identity", "expressions": "expression", "poses": "pose", "vocal": "expression", "detail": "identity"}[sheet]
+            if sheet == "detail":
+                role = {"face": "face", "hair": "identity", "hands": "body", "outfit": "wardrobe", "footwear": "wardrobe", "accessories": "wardrobe"}[panel.partition(".")[2]]
+            it["roles"] = {**(it.get("roles") or {}), file: role}
+    elif file in published:
+        it["files"] = [f for f in it.get("files") or [] if f != file]
+        it["roles"] = {k: v for k, v in (it.get("roles") or {}).items() if k != file}
+        published.pop(file)
+    it["pack"] = {**pack, "shot_panels": published}
+    library.save_library(d, p, lib, {item_id: {"how": "reference_pack", "panel": panel, "enabled": enabled}})
+    return state(d, item_id)
+
+
+@writes
+def cancel_pending(d: str, item_id: str) -> dict:
+    """Stop only this character's unsent pack jobs, under the renderer's project lock."""
+    from . import library, render
+    _character(library.load(d)[1], item_id)
+    store = render.Store(d)
+    for job in list(store.jobs):
+        if job.get("kind") == "asset" and split(job.get("asset_id", ""))[2] == item_id and job.get("state") == "queued":
+            store.cancel_pending(job)
     return state(d, item_id)
 
 
@@ -112,9 +181,10 @@ def candidates(d: str, ids) -> list[dict]:
     project, lib = library.load(d)
     items = {i["id"]: i for i in lib.get("items") or [] if i.get("kind") == "character"}
     out = []
+    masters = {iid: _master(d, it) for iid, it in items.items() if iid in {w[3] for w in wanted}}
     for pid, sheet, key, item_id in wanted:
         it = items.get(item_id)
-        m = _master(d, it) if it else None
+        m = masters.get(item_id)
         if not m:
             continue
         _, label, says, needs = next(p for p in SHEETS[sheet][1] if p[0] == key)
@@ -136,7 +206,7 @@ def candidates(d: str, ids) -> list[dict]:
         label_ref = f"the approved design of {name}: the same person; do not copy its layout or add its other views"
         out.append({"id": pid, "name": f"{name}, {SHEETS[sheet][0].lower()}: {label}", "kind": "character", "reason": "reference pack", "prompt": refgen._clip(" ".join(parts)),
                     "prompt_from": "the approved master", "refs": [{"path": m["file"], "label": label_ref}], "owner": "", "owner_ready": True,
-                    "aspect_kind": "portrait" if sheet in SQUARE else "view", "keep_look": not m.get("use_style"), "design": m["n"]})
+                    "aspect_kind": "portrait" if sheet in SQUARE else "view", "keep_look": not m.get("use_style"), "design": m["n"], "design_context": design_context(project, it, m)})
     return out
 
 
@@ -144,7 +214,7 @@ def state(d: str, item_id: str) -> dict:
     """Everything the screen shows: the master, what each panel has, and its newest job."""
     from . import library
     from .render import ACTIVE, Store
-    _, lib = library.load(d)
+    project, lib = library.load(d)
     it = _character(lib, item_id)
     m = _master(d, it)
     pack = it.get("pack") or {}
@@ -165,9 +235,10 @@ def state(d: str, item_id: str) -> dict:
                 status = "failed"
             elif j and j["state"] == "ready" and not j.get("used") and not j.get("replaced"):
                 status = "review"
-            rows.append({"id": pid, "key": key, "label": label, "status": status, "file": (a or {}).get("file"), "outdated": bool(a and m and a.get("design") != m["n"]),
+            rows.append({"id": pid, "key": key, "label": label, "status": status, "file": (a or {}).get("file"), "outdated": bool(a and m and (a.get("design") != m["n"] or (a.get("context") and a["context"] != design_context(project, it, m)))),
+                         "in_shots": bool(a and a.get("file") in (it.get("files") or [])),
                          "inferred": [UNSEEN[s] for s in needs if m and s not in m.get("shows", [])],
-                         "job": {"id": j["id"], "output": j.get("output"), "error": j.get("error")} if j else None})
+                         "job": {"id": j["id"], "output": j.get("output"), "error": j.get("error"), "state": j["state"]} if j else None})
         sheets.append({"id": sheet, "title": title, "panels": rows, "contact_sheet": (pack.get("sheets") or {}).get(sheet)})
     return {"name": it["name"], "master": m, "stale": bool(pack.get("master") and not m), "pictures": pictures,
             "shared": {f: n for f in pictures if (n := _shared_with(lib, it, f))}, "combined": bool(it.get("sheet")),
@@ -185,7 +256,7 @@ def adopt(d: str, job: dict) -> None:
     old = panels.get(f"{sheet}.{key}")
     if old:
         pack["history"] = (pack.get("history") or []) + [{"panel": f"{sheet}.{key}", **old}]
-    panels[f"{sheet}.{key}"] = {"file": job["output"], "job": job["id"], "design": job.get("asset_design"), "model": job.get("model"),
+    panels[f"{sheet}.{key}"] = {"file": job["output"], "job": job["id"], "design": job.get("asset_design"), "context": job.get("asset_design_context"), "model": job.get("model"),
                                 "provider": job.get("provider"), "at": int(time.time())}
     pack["panels"] = panels
     it["pack"] = pack
@@ -195,7 +266,7 @@ def adopt(d: str, job: dict) -> None:
 @writes
 def contact_sheet(d: str, item_id: str, sheet: str) -> dict:
     """Put the approved panels of one sheet in a grid, on this computer. An earlier sheet is never written over."""
-    from PIL import Image, ImageOps
+    from PIL import Image, ImageOps, ImageDraw, ImageFont
     from . import library
     from .safe import file_part, inside
     if sheet not in SHEETS:
@@ -203,17 +274,21 @@ def contact_sheet(d: str, item_id: str, sheet: str) -> dict:
     p, lib = library.load(d)
     it = _character(lib, item_id)
     approved = (it.get("pack") or {}).get("panels") or {}
-    paths = [inside(d, approved[k]["file"]) for key, *_ in SHEETS[sheet][1] if (k := f"{sheet}.{key}") in approved]
-    paths = [x for x in paths if x and os.path.isfile(x)]
+    entries = [(label, inside(d, approved[k]["file"])) for key, label, *_ in SHEETS[sheet][1] if (k := f"{sheet}.{key}") in approved]
+    entries = [(label, path) for label, path in entries if path and os.path.isfile(path)]
+    paths = [path for _, path in entries]
     if not paths:
         raise SystemExit("Approve at least one panel first.")
     cols = len(paths) if sheet == "turnaround" else min(len(paths), 4 if sheet in SQUARE else 3)
     cell_w, cell_h, gap = (768, 768, 24) if sheet in SQUARE else (768, 1152, 24)
     out = Image.new("RGB", (gap + cols * (cell_w + gap), gap + ((len(paths) + cols - 1) // cols) * (cell_h + gap)), "white")
-    for n, path in enumerate(paths):
+    draw = ImageDraw.Draw(out)
+    font = ImageFont.load_default(size=24)
+    for n, (label, path) in enumerate(entries):
         with Image.open(path) as im:
-            fitted = ImageOps.contain(ImageOps.exif_transpose(im).convert("RGB"), (cell_w, cell_h))
+            fitted = ImageOps.contain(ImageOps.exif_transpose(im).convert("RGB"), (cell_w, cell_h - 44))
         out.paste(fitted, (gap + (n % cols) * (cell_w + gap) + (cell_w - fitted.width) // 2, gap + (n // cols) * (cell_h + gap) + (cell_h - fitted.height) // 2))
+        draw.text((gap + (n % cols) * (cell_w + gap) + cell_w // 2, gap + (n // cols) * (cell_h + gap) + cell_h - 32), label, fill="black", font=font, anchor="mt")
     n = 1
     while os.path.exists(os.path.join(d, rel := f"assets/sheets/{file_part(item_id)}_{sheet}_{n}.png")):
         n += 1
