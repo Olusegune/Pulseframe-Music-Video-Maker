@@ -4,7 +4,7 @@ The one place the film itself leaves this computer, so it is held to a short lis
 
   * it only runs when the filmmaker presses the button, and only with the `confirm` code the confirmation sheet was given for exactly this part, model and price (`plan` makes
     the code; a different part or model makes a different code);
-  * the clip is the small preview (640x360, at most MAX_SECONDS), sent inline in the one request (nothing is uploaded to a store on Google's side) and deleted afterwards;
+  * the clip is the small preview (640x360, at most MAX_SECONDS), sent inline in the one request; the local preview is deleted afterwards. Provider handling follows its own terms;
   * the key is the person's own Google key, from the environment the shell gave this one process (never read from a file, never printed; sent in a header, not in the address);
   * what comes back is untrusted: it is asked for in a fixed shape, every field is checked, cut to length and cleaned, times are clamped to the part that was sent, and the shot
     a finding belongs to is worked out here from the times, never taken from the answer. A finding is only words. Nothing in the project changes.
@@ -101,7 +101,7 @@ def plan(d: str, x: dict) -> dict:
     return {"recipient": RECIPIENT, "model": MODEL, "start": start, "end": end, "seconds": round(secs, 1), "usd": usd, "code": _code(start, end, usd),
             "total": round(_duration(d), 1), "max_seconds": MAX_SECONDS,
             "sends": "A small preview of this part of the film (640 by 360) with its sound. No file names, no project files and no keys.",
-            "keeps": "Nothing is stored for you on Google's side by this app. The clip is deleted from this computer when it is done.",
+            "keeps": "The temporary clip is deleted from this computer when the request finishes. Google processes the clip under its service terms; this app cannot guarantee provider-side deletion or retention.",
             "changes": "Nothing in your film. It only writes notes."}
 
 
