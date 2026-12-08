@@ -313,7 +313,8 @@ def set_(d: str, data: dict) -> dict:
             from .router import FAMILIES
             if not any(f.get(x.get("provider")) == x.get("model") and f.get("kind") == x["kind"] for f in FAMILIES.values()):
                 from .discover import in_catalog           # a model the provider itself lists (found by "New and cheap models") may be used too
-                if not (x.get("provider") in ("kie", "fal") and in_catalog(x["provider"], str(x.get("model")), x["kind"])):
+                from .render import GOOGLE_MODELS          # every Google model the app offers on a shot
+                if not (x.get("provider") == "google" and (x.get("model"), x["kind"]) in GOOGLE_MODELS) and not (x.get("provider") in ("kie", "fal") and in_catalog(x["provider"], str(x.get("model")), x["kind"])):
                     raise SystemExit("That model isn't in PULSEFRAME's list or the provider's own list for this kind.")
             pins[x["kind"]] = {"provider": x["provider"], "model": x["model"]}
         r["pins"] = pins

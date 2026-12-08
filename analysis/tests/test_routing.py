@@ -172,3 +172,12 @@ def test_models_list_sorted_by_price(monkeypatch):
     monkeypatch.setattr(routing, "shot_price", lambda p, m: prices.get(m, 0.9))
     rows = routing.models("video")
     assert rows[0]["model"] == "fal-ai/vidu/q3/image-to-video/turbo" and all(r["provider"] == "fal" for r in rows)
+
+
+def test_every_google_model_the_app_offers_can_be_chosen_for_the_whole_film(tmp_path):
+    from pulseframe_analysis import render, routing
+    (tmp_path / "project.json").write_text("{}", encoding="utf-8")
+    for model, kind in render.GOOGLE_MODELS:
+        routing.set_(str(tmp_path), {"pin": {"kind": kind, "provider": "google", "model": model}})
+    with pytest.raises(SystemExit):
+        routing.set_(str(tmp_path), {"pin": {"kind": "image", "provider": "google", "model": "gemini-made-up"}})
