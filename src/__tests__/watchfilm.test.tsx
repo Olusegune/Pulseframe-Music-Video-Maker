@@ -57,3 +57,14 @@ describe("Watch my film", () => {
     expect(src).not.toMatch(/innerHTML|dangerouslySetInnerHTML/);
   });
 });
+
+it("clears the old consent plan immediately when the selected part changes", async () => {
+  const run = vi.spyOn(api, "watchRun").mockResolvedValue(RES);
+  render(<WatchFilmSheet dir="d" onClose={vi.fn()} onShot={vi.fn()} />);
+  await screen.findByRole("button", { name: /Send and watch \(/ });
+  vi.mocked(api.watchPlan).mockImplementation(() => new Promise(() => {}));
+  await userEvent.clear(screen.getByLabelText("To (seconds)"));
+  await userEvent.type(screen.getByLabelText("To (seconds)"), "90");
+  expect(screen.getByRole("button", { name: "Send and watch" })).toBeDisabled();
+  expect(run).not.toHaveBeenCalled();
+});

@@ -28,10 +28,12 @@ export function WatchFilmSheet({ dir, onClose, onShot }: { dir: string; onClose:
 
   useEffect(() => { api.watchLast(dir).then((r) => { if (r.findings.length || r.summary) setRes(r); }).catch(() => undefined); }, [dir]);
   useEffect(() => {
+    let alive = true;
+    setPlan(null);
     const a = Number(from), b = Number(to);
     if (!Number.isFinite(a) || !Number.isFinite(b)) return;
-    const t = setTimeout(() => { api.watchPlan(dir, a, b).then((p) => { setPlan(p); setErr(""); }).catch((e) => setErr(errorText(e))); }, 250);
-    return () => clearTimeout(t);
+    const t = setTimeout(() => { api.watchPlan(dir, a, b).then((p) => { if (alive) { setPlan(p); setErr(""); } }).catch((e) => { if (alive) setErr(errorText(e)); }); }, 250);
+    return () => { alive = false; clearTimeout(t); };
   }, [dir, from, to]);
 
   const send = useCallback(() => {
@@ -51,8 +53,8 @@ export function WatchFilmSheet({ dir, onClose, onShot }: { dir: string; onClose:
                  <button className="btn primary" disabled={busy || !plan} onClick={send}>{busy ? "Watching…" : plan ? `Send and watch (${priceWords(plan.usd)})` : "Send and watch"}</button></>}>
       <section className="wf-ask" aria-label="What will be sent">
         <div className="wf-part">
-          <label>From (seconds)<input type="number" min={0} step={1} value={from} onChange={(e) => setFrom(e.target.value)} disabled={busy} /></label>
-          <label>To (seconds)<input type="number" min={0} step={1} value={to} onChange={(e) => setTo(e.target.value)} disabled={busy} /></label>
+          <label>From (seconds)<input type="number" min={0} step={1} value={from} onChange={(e) => { setPlan(null); setFrom(e.target.value); }} disabled={busy} /></label>
+          <label>To (seconds)<input type="number" min={0} step={1} value={to} onChange={(e) => { setPlan(null); setTo(e.target.value); }} disabled={busy} /></label>
           {plan && <span className="dim">{clock(plan.start)} to {clock(plan.end)} · {Math.round(plan.seconds)} s of {Math.round(plan.total)} s (up to {plan.max_seconds} s at once)</span>}
         </div>
         {plan && <ul className="wf-facts">

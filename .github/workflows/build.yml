@@ -123,8 +123,16 @@ jobs:
           fi
       - name: Install pinned engine packages (same list the app installs)
         run: pip install -r analysis/requirements-engine.txt
-      - name: Fetch the voice-splitting model (the tests themselves run offline)
-        run: python -c "from demucs.pretrained import get_model; get_model('htdemucs')"
+      # Provision public model weights before pytest installs its offline guard.
+      # No provider keys are needed. A provisioning failure fails this job;
+      # the integration tests are never silently skipped or allowed internet access.
+      - name: Cache audio-separation test weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/torch/hub/checkpoints
+          key: demucs-htdemucs-torch2.6-${{ runner.os }}-v1
+      - name: Prepare real audio-separation test model
+        run: python scripts/prepare_test_models.py
       - name: Tests by type (unit, regression, security, acceptance, integration, end to end)
         working-directory: analysis
         shell: bash

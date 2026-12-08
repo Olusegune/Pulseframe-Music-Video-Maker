@@ -209,6 +209,12 @@ def _given(item: dict, rev: dict) -> list[dict]:
     return [{"item": item["id"], "rev": rev["id"], "role": _role_of(item, f.get("from")), "sha256": f["sha256"]} for f in rev["files"]]
 
 
+def _pack_contexts(project: dict, lib: dict) -> dict[str, str]:
+    from .charpack import design_context
+    return {it["id"]: design_context(project, it, it["pack"]["master"]) for it in lib.get("items", [])
+            if isinstance(it.get("pack"), dict) and isinstance(it["pack"].get("master"), dict)}
+
+
 def record_refs(d: str, lib: dict, shot: dict, scene_number) -> list[dict]:
     """What a job queued now is given. Pinned references that were since removed from the library are still included."""
     pins = _pins(shot_state(d).get(shot["id"], {}))
@@ -218,6 +224,10 @@ def record_refs(d: str, lib: dict, shot: dict, scene_number) -> list[dict]:
         rev = revisions.find(it, pins[it["id"]])
         if rev and not any(r["item"] == it["id"] for r in out):
             out += _given(it, rev)
+    contexts = _pack_contexts(_read(os.path.join(d, "project.json"), {}), lib)
+    for ref in out:
+        if ref["item"] in contexts:
+            ref["design_context"] = contexts[ref["item"]]
     return out
 
 
@@ -331,12 +341,17 @@ def follow_latest(d: str, shots: list[str]) -> dict:
     return {"changed": done}
 
 
-def _earlier(lib: dict, st: dict, job: dict | None) -> list[str]:
+def _earlier(lib: dict, st: dict, job: dict | None, contexts: dict | None = None) -> list[str]:
     """Names whose picture, in this shot's pins or in the footage in use, is not the current one."""
     now = {i["id"]: (i.get("current"), i.get("name")) for i in lib.get("items", [])}
     used = {r.get("item"): r.get("rev") for r in (job or {}).get("refs_used") or [] if isinstance(r, dict)}
     pins = _pins(st)
-    return sorted({now[i][1] for i, rev in [*pins.items(), *used.items()] if i in now and now[i][0] and rev != now[i][0]})
+    changed = {now[i][1] for i, rev in [*pins.items(), *used.items()] if i in now and now[i][0] and rev != now[i][0]}
+    for ref in (job or {}).get("refs_used") or []:
+        if isinstance(ref, dict) and ref.get("design_context") and ref.get("item") in now and contexts is not None:
+            if ref["design_context"] != contexts.get(ref["item"]):
+                changed.add(now[ref["item"]][1])
+    return sorted(changed)
 
 
 def _apply(ids: list[str], change: dict | None) -> list[str]:
@@ -1086,6 +1101,7 @@ def storyboard(d: str) -> dict:
     state = shot_state(d)
     kfs = (_read(os.path.join(d, "keyframes.json"), {}) or {}).get(plan_name, {})
     p, lib = load(d)
+    contexts = _pack_contexts(p, lib)
     story = (p.get("references") or {}).get("storyboard") or {}
     from .keyframeset import check_state, checks
     saved = checks(d)
@@ -1125,7 +1141,7 @@ def storyboard(d: str) -> dict:
                 "preview_kind": (chosen.get("media_kind") or "video") if chosen else None,
                 "preview_motion": chosen.get("motion") if chosen else None,
                 "preview_drift": _drift(p, {**sh, "scene": sh.get("scene", sc.get("number"))}) if chosen and chosen.get("media_kind") == "image" else None,
-                "earlier": _earlier(lib, st, chosen or kf_job),
+                "earlier": _earlier(lib, st, chosen or kf_job, contexts),
                 "references": [{"id": i["id"], "kind": i["kind"], "name": i["name"], "from": i["from"]}
                                for i in shot_items(lib, sh, sc.get("number"), _scene_text(sc))],
             })

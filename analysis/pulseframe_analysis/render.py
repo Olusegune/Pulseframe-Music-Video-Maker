@@ -1803,6 +1803,25 @@ class Store:
             _write(self.path, disk)
         return True
 
+    def cancel_pending(self, job: dict) -> bool:
+        """Atomically cancel an unclaimed queued job; never overwrite a concurrent submission."""
+        changed = False
+        with _FileLock(self.path):
+            disk = _read(self.path, {"schema_version": 1, "jobs": []})
+            current = next((j for j in disk["jobs"] if j["id"] == job["id"]), None)
+            if current is not None:
+                claim = current.get("claimed") or {}
+                preparing = claim.get("pid") is not None and time.time() - claim.get("t", 0) < CLAIM_S
+                if current.get("state") == "queued" and not preparing:
+                    current.update(state="dismissed", error="Cancelled before it was sent.", updated=int(time.time()))
+                    _write(self.path, disk)
+                    changed = True
+                job.clear()
+                job.update(current)
+        if changed:
+            emit(event="job", job=job)
+        return changed
+
     def update(self, job: dict, **kw) -> None:
         kw = {**kw, "updated": int(time.time())}
         job.update(kw)

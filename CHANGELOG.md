@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.106.0 (2026-12-08)
+
+- Reference pack: add a single expression, vocal or pose panel to shot references; compare a panel with its master; stop waiting panels; contact sheets are labelled.
+- A changed master, look or proportions marks panels and takes as from an earlier design, and a changed picture or price needs a new confirmation before anything is queued.
+- Compare models shows what each model will be sent, and checks again before queuing.
+- Watch my film: editing the part to send cancels the old quote.
+
 ## 1.105.1 (2026-12-08)
 
 - Reference pack: **Use in shots** says when approved shots still use an earlier picture, and lets you choose which to move.

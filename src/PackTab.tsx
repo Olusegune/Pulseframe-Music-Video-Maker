@@ -5,14 +5,14 @@ import { AssetPicture } from "./AssetPicture";
 import { ModelPicker } from "./ModelPicker";
 
 export type PackPanel = { id: string; key: string; label: string; status: "not_started" | "generating" | "review" | "approved" | "failed"; file: string | null;
-  outdated: boolean; inferred: string[]; job: { id: string; output: string | null; error: string | null } | null };
+  outdated: boolean; in_shots?: boolean; inferred: string[]; job: { id: string; output: string | null; error: string | null; state?: string } | null };
 export type Pack = { name: string; master: { n: number; file: string; use_style: boolean; use_proportions: boolean; change: string } | null; stale: boolean;
   pictures: string[]; shared: Record<string, string[]>; combined: boolean; shows: { id: string; label: string; unseen: string }[];
   sheets: { id: string; title: string; panels: PackPanel[]; contact_sheet: string | null }[];
   use?: { options: { file: string; label: string }[]; picks: Partial<Record<Slot, string>>; active: boolean; ready: boolean } };
 type Slot = "identity" | "face" | "figure";
 const SLOTS: [Slot, string][] = [["identity", "Identity"], ["face", "Face"], ["figure", "Full length"]];
-type Est = { count: number; title: string; usd: number | null; kie_credits_est?: number; basis?: string };
+type Est = { signature?: string; count: number; title: string; usd: number | null; kie_credits_est?: number; basis?: string };
 
 const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["openai", "OpenAI"], ["google", "Google"]] as const;
 const SAYS = { not_started: "Not made", generating: "Being made…", review: "Ready for review", approved: "Approved", failed: "Failed" };
@@ -47,6 +47,7 @@ export function PackTab({ dir, item, unused, behind, onReview, onCut, onShow, on
   const [est, setEst] = useState<Est | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [compare, setCompare] = useState<string | null>(null);
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const progress = useRef<HTMLDivElement>(null);
 
@@ -86,10 +87,11 @@ export function PackTab({ dir, item, unused, behind, onReview, onCut, onShow, on
     const ok = await ask(`Make ${ids.length} panel${ids.length === 1 ? "" : "s"} of ${pack.name} with ${e.title}?\n\nCost: ${price(e)}.${e.basis ? `\n${e.basis}.` : ""}\n\nNothing is sent until you press Make. `
       + "Each panel is kept only if you approve it.", { ok: "Make them" });
     if (!ok) return;
-    await api.refgen(dir, "queue", { ...request(ids), confirmed: true });
+    await api.refgen(dir, "queue", { ...request(ids), confirmed: true, quote_signature: e.signature });
     setPicked([]); await load();
     progress.current?.scrollIntoView?.({ block: "start" });
   });
+  const route = (p: PackPanel) => run(async () => setPack(await api.refgen<Pack>(dir, "pack_route", { id: item.id, panel: p.id.slice(5).split("__")[0], enabled: !p.in_shots })));
   const act = (action: "use" | "discard", job: string) => run(async () => { await api.refgen(dir, action, { job }); await load(); });
 
   const useNow = (action: "pack_use" | "pack_unuse") => run(async () => {
@@ -134,6 +136,9 @@ export function PackTab({ dir, item, unused, behind, onReview, onCut, onShow, on
 
       {pack.master && !editing && <>
         <h4>2. Sheets and panels</h4>
+        <p className="dim">Approved panels stay separate until you use them: identity, face and full length under Use in shots, single expressions and poses with Add to shot references. A shot’s input preview shows what fits the chosen model. Existing takes are not changed.</p>
+        {working && <div className="as-actions"><button className="btn ghost" disabled={busy} onClick={() => run(async () => setPack(await api.refgen<Pack>(dir, "pack_cancel", { id: item.id })))}>Stop pending panels</button>
+          <span className="dim">Stops waiting panels only. Panels being prepared or already submitted may still finish and cost money.</span></div>}
         <div ref={progress}>{asked.length > 0 && <div className="pack-progress" role="status">
           <b>{progressWords(every)}</b>
           {making > 0 && <><progress max={asked.length} value={asked.length - making} aria-label="Panels finished" />
@@ -153,8 +158,14 @@ export function PackTab({ dir, item, unused, behind, onReview, onCut, onShow, on
                 <span className="dim">{SAYS[p.status]}{p.outdated ? " · from an earlier design" : ""}{p.inferred.length ? " · partly inferred" : ""}</span>
                 {p.status === "review" && p.job?.output ? <AssetPicture dir={dir} file={p.job.output} name={`New ${p.label}`} />
                   : p.file && <AssetPicture dir={dir} file={p.file} name={`Approved ${p.label}`} />}
+                {compare === p.id && pack.master && <div role="group" aria-label={`Compare ${p.label} with master`}>
+                  <b>Approved master</b><AssetPicture dir={dir} file={pack.master.file} name="Master for comparison" />
+                  <b>Panel</b><AssetPicture dir={dir} file={p.status === "review" && p.job?.output ? p.job.output : p.file!} name="Panel for comparison" />
+                </div>}
                 {p.status === "failed" && p.job?.error && <span className="error-text">{p.job.error}</span>}
                 <div className="as-actions">
+                  {(p.file || (p.status === "review" && p.job?.output)) && <button className="btn sm ghost" onClick={() => setCompare(compare === p.id ? null : p.id)}>{compare === p.id ? "Hide comparison" : "Compare with master"}</button>}
+                  {p.file && ["expressions", "vocal", "poses"].includes(s.id) && <button className="btn sm ghost" disabled={busy || (!p.in_shots && p.outdated)} onClick={() => route(p)}>{p.in_shots ? "Remove from shot references" : "Add to shot references"}</button>}
                   {p.status === "review" && p.job && <><button className="btn sm primary" disabled={busy} onClick={() => act("use", p.job!.id)}>Approve</button>
                     <button className="btn sm ghost" disabled={busy} onClick={() => act("discard", p.job!.id)}>Discard</button></>}
                   {p.status !== "not_started" && p.status !== "generating" && <button className="btn sm ghost" disabled={busy} onClick={() => generate([p.id])}>Retry…</button>}
