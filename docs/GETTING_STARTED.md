@@ -252,6 +252,10 @@ A line at the top of **Sheets and panels** counts what is being made and what is
 
 4. **Approve** or **Discard** each panel as it comes back; **Retry…** remakes one panel.
 5. **Put approved panels on a sheet** sets a sheet's panels side by side, free.
+6. **Use in shots** gives your shots three of the approved pictures: one for identity, one for the face and one full length. Change any of them first if you like. It is free, and **Put the earlier pictures back** returns the character to what it had. Shots you already approved keep their earlier picture; the card says how many, and **Choose which to move** changes the ones you pick. Panels and sheets are not used by shots until you do this. A character joins the shots whose performer has the same name; otherwise add it to scenes under **Open the library**.
+7. A single expression, vocal or pose panel can be added beside those pictures with **Add to shot references**. **Compare with master** puts a panel next to the design it came from, and **Stop pending panels** cancels the ones still waiting.
+
+![Use in shots: the identity, face and full-length pictures shots will be given](img/use-in-shots.png)
 
 Each panel is a separate paid picture, so the whole pack is 33 pictures. The vocal shapes are for reference and are not timed lip-sync.
 
@@ -1270,9 +1274,13 @@ New pictures never replace your keyframes by themselves. They wait beside the ol
 
 **Start and end pictures, whole.** In Compose the start, end and motion pictures are shown whole at one size, not cropped to a strip. Takes you choose between are larger, and the Shot and Video tabs have more room between panels.
 
+## Privacy and problems
+
+PULSEFRAME has no account, no server of its own and no usage tracking. Material goes only to the services you set up, when you use them; the full list is in `docs/PRIVACY.md`. To report a problem, open an issue at github.com/Olusegune/Pulseframe-Music-Video-Maker/issues. It is public, so leave out keys and private material.
+
 ## Updates
 
-**Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. It never installs anything by itself. **Check once a day** is off by default (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
+**Settings → Updates → Check for updates** tells you whether a newer version exists and links to its download page. **Install** downloads the new version, closes the app, installs it and opens it again; nothing is installed until you press it, and a file that was not signed by PULSEFRAME's update key is refused. It will not start while renders are running. A copy without that key, and the portable zip, use the download page instead. **Check once a day** is on unless you switch it off (a check tells GitHub that this computer asked, and nothing else). When it is on and a newer version exists, a small amber **Update …** button appears on Home.
 
 ## Keyboard shortcuts
 

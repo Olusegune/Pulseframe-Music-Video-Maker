@@ -354,7 +354,7 @@ export const api = {
     invoke<T>("captions", { dir, action, data }),
   overlays: <T = Overlay[]>(dir: string, action: "list" | "add" | "update" | "remove" | "preview" | "sync" | "reorder" | "duplicate" | "history" | "undo" | "redo", data: Record<string, unknown> = {}) =>
     invoke<T>("overlays", { dir, action, data }),
-  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet" | "improve" | "pack" | "pack_master" | "pack_route" | "pack_cancel", data: Record<string, unknown> = {}) =>
+  refgen: <T = RefGenStatus>(dir: string, action: "candidates" | "estimate" | "queue" | "use" | "discard" | "status" | "cards" | "own" | "sheet" | "improve" | "pack" | "pack_master" | "pack_route" | "pack_cancel" | "pack_use" | "pack_unuse", data: Record<string, unknown> = {}) =>
     invoke<T>("refgen", { dir, action, data }),
   previs: <T = PrevisStatus>(dir: string, action: "status" | "inspect" | "attach" | "choose" | "map" | "rehearse" | "route" | "compare", data: Record<string, unknown>) => invoke<T>("previs", { dir, action, data }),
   producerPlan: <T = ProducerPlanView>(dir: string, action: "get" | "assets" | "revise" | "edit" | "remove" | "shots" | "build" | "reset" | "export" | "edit_shot" | "approve", data: Record<string, unknown> = {}) =>
@@ -424,6 +424,7 @@ export const api = {
   /** Colour Studio: creative grades per film, scene or shot, and .cube LUTs. Free and local; the takes are never changed, and the export applies the same filter text the preview frame uses. */
   grading: <T = GradingState>(dir: string, action: GradingAction, data: Record<string, unknown> = {}) => invoke<T>("grading", { dir, action, data }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
   docText: (path: string) => invoke<{ name: string; text: string; truncated: boolean }>("onboarding", { action: "doc_text", target: path }),
   choreographyStyles: () => invoke<{ styles: string[] }>("onboarding", { action: "styles" }),
   replaceSong: (dir: string, path: string) => invoke<{ song: string }>("replace_song", { dir, path }),
@@ -612,7 +613,7 @@ export type ProducerPlanView = { stage: "start" | "assets" | "shots" | "built"; 
   counts: { people: number; props: number; places: number; dancers: number; shots: number }; has_renders: boolean; supplied: string[];
   approved: string[]; moves: Record<string, PlanMoveView[]>;
   script: { name: string; characters: number; scenes: number; logline: string } | null };
-export type UpdateInfo = { status: "update" | "up_to_date" | "offline" | "unavailable"; current: string; latest: string | null; url: string; notes: string; published: string | null; prerelease: boolean };
+export type UpdateInfo = { status: "update" | "up_to_date" | "offline" | "unavailable"; current: string; latest: string | null; url: string; notes: string; published: string | null; prerelease: boolean; self_install?: boolean };
 export type MotionOption = { key: string; label: string; type: "choice" | "bool" | "colour" | "number" | "text"; choices?: string[]; default?: string | number | boolean | null; min?: number; max?: number; required?: boolean; multiline?: boolean };
 export type MotionPreset = { id: string; name: string; kind: "lyrics" | "title" | "structure"; description: string; options: MotionOption[] };
 export type MotionCatalog = { presets: MotionPreset[]; applied: Record<string, number>; song: { lines: number; sections: number; duration: number; tempo: boolean }; layers: number; max_layers: number };

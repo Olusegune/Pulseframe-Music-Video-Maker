@@ -8,7 +8,10 @@ export type PackPanel = { id: string; key: string; label: string; status: "not_s
   outdated: boolean; in_shots?: boolean; inferred: string[]; job: { id: string; output: string | null; error: string | null; state?: string } | null };
 export type Pack = { name: string; master: { n: number; file: string; use_style: boolean; use_proportions: boolean; change: string } | null; stale: boolean;
   pictures: string[]; shared: Record<string, string[]>; combined: boolean; shows: { id: string; label: string; unseen: string }[];
-  sheets: { id: string; title: string; panels: PackPanel[]; contact_sheet: string | null }[] };
+  sheets: { id: string; title: string; panels: PackPanel[]; contact_sheet: string | null }[];
+  use?: { options: { file: string; label: string }[]; picks: Partial<Record<Slot, string>>; active: boolean; ready: boolean } };
+type Slot = "identity" | "face" | "figure";
+const SLOTS: [Slot, string][] = [["identity", "Identity"], ["face", "Face"], ["figure", "Full length"]];
 type Est = { signature?: string; count: number; title: string; usd: number | null; kie_credits_est?: number; basis?: string };
 
 const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["openai", "OpenAI"], ["google", "Google"]] as const;
@@ -23,7 +26,10 @@ export function progressWords(panels: PackPanel[]): string {
 }
 
 /** One character's reference pack: approve a master picture, choose sheets and panels, see the price, then approve each panel by itself. */
-export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefItem; onCut: () => void; onShow: (file: string) => void }) {
+export function PackTab({ dir, item, unused, behind, onReview, onCut, onShow, onChanged }: {
+  dir: string; item: RefItem; unused?: boolean; behind?: number; onReview?: () => void; onCut: () => void; onShow: (file: string) => void; onChanged?: () => void;
+}) {
+  const [picks, setPicks] = useState<Partial<Record<Slot, string>>>({});
   const [pack, setPack] = useState<Pack | null>(null);
   const [editing, setEditing] = useState(false);
   const [file, setFile] = useState("");
@@ -88,6 +94,10 @@ export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefIt
   const route = (p: PackPanel) => run(async () => setPack(await api.refgen<Pack>(dir, "pack_route", { id: item.id, panel: p.id.slice(5).split("__")[0], enabled: !p.in_shots })));
   const act = (action: "use" | "discard", job: string) => run(async () => { await api.refgen(dir, action, { job }); await load(); });
 
+  const useNow = (action: "pack_use" | "pack_unuse") => run(async () => {
+    setPack(await api.refgen<Pack>(dir, action, { id: item.id, ...(action === "pack_use" && { picks: { ...pack.use!.picks, ...picks } }) }));
+    setPicks({}); onChanged?.(); window.dispatchEvent(new Event("pf-library-changed"));
+  });
   const every = pack.sheets.flatMap((s) => s.panels);
   const asked = every.filter((p) => p.status !== "not_started");
   const making = every.filter((p) => p.status === "generating").length;
@@ -126,7 +136,7 @@ export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefIt
 
       {pack.master && !editing && <>
         <h4>2. Sheets and panels</h4>
-        <p className="dim">Approved panels stay separate until you choose Use for shots. They then join this character’s versioned references; the shot’s input preview shows what fits the chosen model. This does not change existing takes.</p>
+        <p className="dim">Approved panels stay separate until you use them: identity, face and full length under Use in shots, single expressions and poses with Add to shot references. A shot’s input preview shows what fits the chosen model. Existing takes are not changed.</p>
         {working && <div className="as-actions"><button className="btn ghost" disabled={busy} onClick={() => run(async () => setPack(await api.refgen<Pack>(dir, "pack_cancel", { id: item.id })))}>Stop pending panels</button>
           <span className="dim">Stops waiting panels only. Panels being prepared or already submitted may still finish and cost money.</span></div>}
         <div ref={progress}>{asked.length > 0 && <div className="pack-progress" role="status">
@@ -155,7 +165,7 @@ export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefIt
                 {p.status === "failed" && p.job?.error && <span className="error-text">{p.job.error}</span>}
                 <div className="as-actions">
                   {(p.file || (p.status === "review" && p.job?.output)) && <button className="btn sm ghost" onClick={() => setCompare(compare === p.id ? null : p.id)}>{compare === p.id ? "Hide comparison" : "Compare with master"}</button>}
-                  {p.file && <button className="btn sm ghost" disabled={busy || (!p.in_shots && p.outdated)} onClick={() => route(p)}>{p.in_shots ? "Remove from shot references" : "Use for shots"}</button>}
+                  {p.file && ["expressions", "vocal", "poses"].includes(s.id) && <button className="btn sm ghost" disabled={busy || (!p.in_shots && p.outdated)} onClick={() => route(p)}>{p.in_shots ? "Remove from shot references" : "Add to shot references"}</button>}
                   {p.status === "review" && p.job && <><button className="btn sm primary" disabled={busy} onClick={() => act("use", p.job!.id)}>Approve</button>
                     <button className="btn sm ghost" disabled={busy} onClick={() => act("discard", p.job!.id)}>Discard</button></>}
                   {p.status !== "not_started" && p.status !== "generating" && <button className="btn sm ghost" disabled={busy} onClick={() => generate([p.id])}>Retry…</button>}
@@ -166,6 +176,26 @@ export function PackTab({ dir, item, onCut, onShow }: { dir: string; item: RefIt
             </details>
           </div>;
         })}
+        {pack.use?.ready && <section className="as-card pack-use" aria-label="Use in shots">
+          <h4>3. Use in shots</h4>
+          <p className="dim">Shots get these single pictures, each for its own job. Free. Your earlier pictures stay in the project and can be put back.</p>
+          <div className="pack-use-row">{SLOTS.map(([slot, label]) => {
+            const file = picks[slot] ?? pack.use!.picks[slot] ?? "";
+            return <div key={slot}>
+              <label className="field"><span>{label}</span><select className="text-input" aria-label={`${label} picture`} value={file} disabled={busy} onChange={(e) => setPicks({ ...picks, [slot]: e.target.value })}>
+                {slot !== "identity" && <option value="">None</option>}
+                {pack.use!.options.map((o) => <option key={o.file} value={o.file}>{o.label}</option>)}</select></label>
+              {file && <AssetPicture dir={dir} file={file} name={`${label} for shots`} />}
+            </div>;
+          })}</div>
+          {(picks.identity ?? pack.use.picks.identity) === pack.master?.file && pack.use.options.length > 1 && <p className="dim">If the master is a sheet with several views, choose a single head picture for identity.</p>}
+          <div className="as-actions">
+            <button className="btn primary" disabled={busy || (pack.use.active && !Object.keys(picks).length)} onClick={() => useNow("pack_use")}>{!pack.use.active ? "Use in shots" : Object.keys(picks).length ? "Use these instead" : "In use"}</button>
+            {pack.use.active && <button className="btn ghost" disabled={busy} onClick={() => useNow("pack_unuse")}>Put the earlier pictures back</button>}
+          </div>
+          {!!behind && <p className="mp-warn" role="note">{behind === 1 ? "1 approved shot still uses" : `${behind} approved shots still use`} an earlier picture of {pack.name}. <button className="link" onClick={onReview}>Choose which to move</button></p>}
+          {unused && <p className="mp-warn" role="note">No shot uses {pack.name} yet. A character joins the shots whose performer has the same name; otherwise add it to scenes under Open the library.</p>}
+        </section>}
         <div className="as-prompt-row">
           <select className="text-input" aria-label="Pack image service" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AUTO_SHEET_MODEL[e.target.value]); }}>
             {PROVIDERS.map(([p, label]) => <option key={p} value={p}>{label}</option>)}</select>

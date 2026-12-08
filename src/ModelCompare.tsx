@@ -132,7 +132,7 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
                 <div><b>{q?.title ?? p.model}</b> <span className="dim">{NAMES[p.provider]}</span>
                   {q?.problem && <div className="error-text">{q.problem}. Left out.</div>}
                   {q?.preview && <details><summary>Inputs for this model</summary>
-                    {(q.preview.references ?? []).length ? <ul>{q.preview.references!.map((r, n) => <li key={n}>{r.label} · {r.media}{r.path ? ` · ${r.path}` : ""}</li>)}</ul> : <p>No library references listed.</p>}
+                    {(q.preview.references ?? []).length ? <div>{q.preview.references!.map((r, n) => <p key={n} className="dim">{r.label} · {r.media}{r.path ? ` · ${r.path}` : ""}</p>)}</div> : <p>No library references listed.</p>}
                     {!!q.preview.dropped_references?.length && <p className="mp-warn">Not sent: {q.preview.dropped_references.join("; ")}</p>}
                     <p className="dim">Different supported references or timing options can change the result. This compares outputs, not identical model capabilities.</p>
                   </details>}</div>

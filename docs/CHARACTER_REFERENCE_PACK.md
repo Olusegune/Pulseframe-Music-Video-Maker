@@ -8,7 +8,7 @@ Asset studio, choose a character, **Reference pack**: pick the master picture, c
 
 ## What is kept
 
-`item.pack` holds the master (with a design number), the approved panels, contact sheets and the history of replaced ones. Approving a panel does not change the character’s files. **Use for shots** explicitly adds an approved, current panel to the existing versioned references with a semantic role. Remove from shot references reverses that addition; earlier queued jobs keep their recorded revisions.
+`item.pack` holds the master (with a design number), the approved panels, contact sheets and the history of replaced ones. Approving a panel does not change the character’s files. There are two ways to use current panels, both through the versioned reference library: **Use in shots** replaces the character's pictures with an identity, a face and a full-length picture (and can put the earlier ones back); **Add to shot references** adds a single expression, vocal or pose panel beside them, and Remove from shot references takes it out. Earlier queued jobs keep their recorded revisions, and approved shots stay pinned until moved.
 
 ## Limits
 
@@ -16,8 +16,7 @@ Asset studio, choose a character, **Reference pack**: pick the master picture, c
 - Shot routing is explicit, not automatic semantic matching. Model input limits still apply; inspect the shot input preview for omitted references. If an earlier approved panel was already published, it stays a reference until explicitly removed in the asset Overview/Details. Replacing a pack panel does not silently replace it in existing shots.
 - Vocal panels are approximate mouth shapes, not timed lip-sync.
 - **Stop pending panels** cancels only waiting, unclaimed jobs for this character. Jobs being prepared or submitted can still finish and incur charges.
-- Image quality remains tested with a stand-in provider only: an imported portrait, an imported character sheet, a character made in the app, and a ProducerOne-style package with a cast lineup. No real model has drawn a panel.
-- The in-app guide and its screenshots do not cover this tab yet.
+- Automated tests use a stand-in provider. One hand check with real stills (Nano Banana, 2026-12-07) showed no visible likeness difference for a character whose original sheet already worked.
 
 ## Hardening branch (December 8, 2026)
 

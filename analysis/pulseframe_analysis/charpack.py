@@ -46,6 +46,7 @@ SHEETS = {
         ("accessories", "Accessories", "One close view of the head and neck showing the jewellery and accessories the character wears.", ("face",))]),
 }
 SQUARE = ("expressions", "vocal")
+EXTRAS = {"expressions": "expression", "vocal": "expression", "poses": "pose"}       # sheet -> the job its picture does in a shot
 
 
 def split(panel_id: str) -> tuple[str, str, str]:
@@ -65,17 +66,111 @@ def _character(lib: dict, item_id: str) -> dict:
 
 
 def _master(d: str, it: dict) -> dict | None:
-    """The approved master, if its picture is still one of the character's pictures."""
-    m = (it.get("pack") or {}).get("master")
+    """The approved master, unchanged, if its picture is still one of the character's pictures (or was one until "Use in shots" set it aside)."""
+    pack = it.get("pack") or {}
+    m = pack.get("master")
+    known = [*(it.get("files") or []), *((pack.get("before") or {}).get("files") or [])]
     from .safe import inside
     path = inside(d, m.get("file")) if isinstance(m, dict) else None
-    if not (m and m.get("file") in (it.get("files") or []) and path and os.path.isfile(path)):
+    if not (m and m.get("file") in known and path and os.path.isfile(path)):
         return None
     if m.get("sha256"):
         from .revisions import _hash
         if _hash(path) != m["sha256"]:
             return None
     return m
+
+
+# What shots are given: three clean single pictures, never a collage (keyframes leave collages out, and models copy their panels into frames).
+SLOTS = (("identity", "Identity"), ("face", "Face"), ("figure", "Full length"))
+HEADS = ("detail.face", "expressions.neutral", "vocal.rest", "expressions.determination", "expressions.joy")
+FIGURES = ("turnaround.front", "turnaround.three_quarter", "poses.relaxed", "poses.confident", "detail.outfit")
+
+
+def _reshaped(it: dict) -> bool:
+    from . import refgen
+    return bool(refgen._proportion_words(it))
+
+
+def _current(project: dict, it: dict, panel: dict, master: dict | None) -> bool:
+    """Drawn from the approved design as it is now."""
+    return bool(master and panel.get("design") == master["n"] and (not panel.get("context") or panel["context"] == design_context(project, it, master)))
+
+
+def _choices(d: str, project: dict, it: dict) -> tuple[list[dict], dict]:
+    """The pictures that can be given to shots, and the suggestion for each slot."""
+    pack = it.get("pack") or {}
+    approved = pack.get("panels") or {}
+    from .safe import inside
+    there = lambda f: isinstance(f, str) and bool(path := inside(d, f)) and os.path.isfile(path)
+    m = _master(d, it)
+    approved = {k: v for k, v in approved.items() if _current(project, it, v, m)}
+    names = {f"{s}.{key}": f"{title}: {label}" for s, (title, panels) in SHEETS.items() for key, label, *_ in panels}
+    options = [{"file": v["file"], "label": names[k]} for k, v in approved.items() if k in names and there(v.get("file"))]
+    if m:
+        options.insert(0, {"file": m["file"], "label": "Approved master"})
+    first = lambda keys, not_: next((approved[k]["file"] for k in keys if k in approved and there(approved[k].get("file")) and approved[k]["file"] not in not_), "")
+    # a master that was redrawn (project style, or a change) does not look like the panels: lead with a panel instead
+    master = m["file"] if m else ""
+    identity = (first(HEADS[1:], ()) or first(HEADS, ()) if m and (m.get("use_style") or m.get("change")) else "") or master
+    if identity == master and m and m.get("use_proportions") and _reshaped(it):          # the panels have the new shape, the master the old one
+        identity = first(HEADS, ()) or master
+    face = first(HEADS, (identity,))
+    return options, {"identity": identity, "face": face, "figure": first(FIGURES, (identity, face))}
+
+
+@writes
+def use_in_shots(d: str, item_id: str, picks: dict | None = None) -> dict:
+    """The chosen pictures become the character's pictures, each told its job. What was there is remembered (and every file stays), so it can be put back. Free."""
+    from . import library
+    p, lib = library.load(d)
+    it = _character(lib, item_id)
+    if not (it.get("pack") or {}).get("panels"):
+        raise SystemExit("Approve at least one panel first.")
+    options, suggested = _choices(d, p, it)
+    allowed = {o["file"] for o in options}
+    chosen: dict[str, str] = {}
+    for slot, label in SLOTS:
+        f = str((picks if picks is not None else suggested).get(slot) or "")
+        if f and f not in allowed:
+            raise SystemExit(f"Choose the {label.lower()} picture from the approved ones.")
+        if f and f not in chosen:
+            chosen[f] = slot
+    if "identity" not in chosen.values():
+        raise SystemExit("Choose the identity picture.")
+    pack = dict(it["pack"])
+    pack.setdefault("before", {"files": list(it.get("files") or []), "roles": dict(it.get("roles") or {})})        # the first time only: that is what "put back" means
+    slot_was = library._legacy_slot(p, it)
+    others = [f for f in it.get("files") or [] if library.media_kind(f) != "image"]        # written specs, video and audio stay
+    published = {f: k for f, k in (pack.get("shot_panels") or {}).items() if f in (it.get("files") or []) and f not in chosen}
+    roles = {f: r for f, r in (it.get("roles") or {}).items() if f in published}
+    it["files"] = [*chosen, *published, *others]                           # expressions and poses added one by one stay
+    it["roles"] = {**dict(chosen), **roles}
+    pack["shot_panels"] = published
+    it["pack"] = pack
+    library._legacy_set(p, slot_was, it)
+    library.save_library(d, p, lib)
+    return state(d, item_id)
+
+
+@writes
+def stop_using(d: str, item_id: str) -> dict:
+    """Put back the pictures the character had before "Use in shots"."""
+    from . import library
+    p, lib = library.load(d)
+    it = _character(lib, item_id)
+    pack = dict(it.get("pack") or {})
+    before = pack.pop("before", None)
+    if not before:
+        raise SystemExit("There are no earlier pictures to put back.")
+    slot_was = library._legacy_slot(p, it)
+    it["files"] = [f for f in before.get("files") or [] if os.path.isfile(os.path.join(d, f))]
+    it["roles"] = before.get("roles") or {}
+    pack["shot_panels"] = {f: k for f, k in (pack.get("shot_panels") or {}).items() if f in it["files"]}
+    it["pack"] = pack
+    library._legacy_set(p, slot_was, it)
+    library.save_library(d, p, lib)
+    return state(d, item_id)
 
 
 def _shared_with(lib: dict, it: dict, file: str) -> list[str]:
@@ -123,7 +218,7 @@ def design_context(project: dict, item: dict, master: dict) -> str:
 
 @writes
 def route_panel(d: str, item_id: str, panel: str, enabled: bool) -> dict:
-    """Explicitly add/remove an approved panel through the existing versioned reference library."""
+    """Add or remove one expression, vocal or pose panel beside the character's pictures. Identity, face and full length go through use_in_shots."""
     from . import library
     from .safe import inside
     p, lib = library.load(d)
@@ -131,6 +226,8 @@ def route_panel(d: str, item_id: str, panel: str, enabled: bool) -> dict:
     pack = it.get("pack") or {}
     approved = (pack.get("panels") or {}).get(panel)
     master = _master(d, it)
+    if panel.partition(".")[0] not in EXTRAS:
+        raise SystemExit("Choose that picture under Use in shots.")
     if not split(f"{PREFIX}{panel}__{item_id}")[0] or not approved:
         raise SystemExit("Approve that panel first.")
     file = approved.get("file")
@@ -139,16 +236,13 @@ def route_panel(d: str, item_id: str, panel: str, enabled: bool) -> dict:
         raise SystemExit("That panel picture is missing from the project.")
     published = dict(pack.get("shot_panels") or {})
     if enabled:
-        if not master or approved.get("design") != master["n"] or (approved.get("context") and approved["context"] != design_context(p, it, master)):
+        if not _current(p, it, approved, master):
             raise SystemExit("This panel is from an earlier design. Make and approve a current panel before using it for new shots.")
         # A panel already present as an ordinary reference belongs to the user; never claim ownership of it.
         if file not in (it.get("files") or []):
             it["files"] = [*(it.get("files") or []), file]
             published[file] = panel
-            sheet = panel.partition(".")[0]
-            role = {"turnaround": "identity", "expressions": "expression", "poses": "pose", "vocal": "expression", "detail": "identity"}[sheet]
-            if sheet == "detail":
-                role = {"face": "face", "hair": "identity", "hands": "body", "outfit": "wardrobe", "footwear": "wardrobe", "accessories": "wardrobe"}[panel.partition(".")[2]]
+            role = EXTRAS[panel.partition(".")[0]]
             it["roles"] = {**(it.get("roles") or {}), file: role}
     elif file in published:
         it["files"] = [f for f in it.get("files") or [] if f != file]
@@ -191,7 +285,7 @@ def candidates(d: str, ids) -> list[dict]:
         name = it["name"]
         parts = [f"{says} The person is {name}."]
         change = m.get("change")
-        design = refgen._design_context(project, it, {"use_style": m.get("use_style"), "use_proportions": m.get("use_proportions")})
+        design = refgen._design_context(project, it, {"use_style": m.get("use_style"), "use_proportions": m.get("use_proportions"), "close": sheet not in ("turnaround", "poses")})
         if design:
             parts.append(design)
         if change:
@@ -240,7 +334,11 @@ def state(d: str, item_id: str) -> dict:
                          "inferred": [UNSEEN[s] for s in needs if m and s not in m.get("shows", [])],
                          "job": {"id": j["id"], "output": j.get("output"), "error": j.get("error"), "state": j["state"]} if j else None})
         sheets.append({"id": sheet, "title": title, "panels": rows, "contact_sheet": (pack.get("sheets") or {}).get(sheet)})
-    return {"name": it["name"], "master": m, "stale": bool(pack.get("master") and not m), "pictures": pictures,
+    options, suggested = _choices(d, project, it)
+    roles = it.get("roles") if isinstance(it.get("roles"), dict) else {}
+    now = {slot: f for f in it.get("files") or [] for slot, _ in SLOTS if roles.get(f) == slot}
+    use = {"options": options, "picks": now if pack.get("before") else suggested, "active": bool(pack.get("before")), "ready": bool(pack.get("panels"))}
+    return {"use": use, "name": it["name"], "master": m, "stale": bool(pack.get("master") and not m), "pictures": pictures,
             "shared": {f: n for f in pictures if (n := _shared_with(lib, it, f))}, "combined": bool(it.get("sheet")),
             "shows": [{"id": s, "label": SHOWS_SAYS[s], "unseen": UNSEEN[s]} for s in SHOWS], "sheets": sheets}
 
