@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.109.0 (2026-12-08)
+
+- Left rail: every group has the gold dot that shows it opens a menu; the step the film is at is underlined.
+- Changed pictures (under Shots, or the command palette): one list of every reference with a newer picture and the shots still holding the earlier one, with a way to choose which to move. Free.
+
 ## 1.108.0 (2026-12-08)
 
 - Studio: the left rail is narrow and steady. Plan, Cast, Shots and Finish open their tools in a labelled menu beside it; Escape, a click elsewhere or choosing a tool closes it.

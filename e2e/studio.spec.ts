@@ -113,9 +113,10 @@ test.describe("the left rail", () => {
     for (const g of ["Plan", "Cast", "Shots", "Finish"]) await expect(rail.locator(`.rail-fold:has-text("${g}")`)).toBeVisible();
     await expect(rail.locator(".rail-now")).not.toHaveCount(0);                            // where the film is now
     await expect(rail.locator(".rail-flyout")).toHaveCount(0);                              // nothing is out until asked
+    await expect(rail.locator(".rail-menu")).toHaveCount(4);                                  // every group says it holds a menu
     await expect(rail.locator('.rail-group[data-group="shots"] .rail-now')).toBeVisible();
     await rail.locator('.rail-fold:has-text("Shots")').click();
-    for (const t of ["Continuity", "Lighting", "Supervisor"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();           // the Shots group
+    for (const t of ["Continuity", "Lighting", "Supervisor", "Changed pictures"]) await expect(rail.getByRole("button", { name: t })).toBeVisible();           // the Shots group
     await expect(rail.getByRole("button", { name: "Colour Studio" })).toHaveCount(0);        // another group's tools are not out
     await expect(rail.getByRole("button", { name: "Acting" })).toHaveCount(0);
     for (const t of ["Home", "Project", "Assets", "Studio", "Check", "Review", "Export", "Settings"]) await expect(rail.getByRole("button", { name: new RegExp(`^${t}`) })).toBeVisible();
