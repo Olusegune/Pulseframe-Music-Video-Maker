@@ -57,6 +57,8 @@ import { ColourMatchSheet } from "../ColourMatch";
 import { SupervisorSheet } from "../Supervisor";
 import { PerformanceSheet } from "../Performance";
 import { LibrarySheet } from "../Board";
+import { BrollSheet } from "../BrollSheet";
+import { ProductionSheet } from "../ProductionSheet";
 import type { Job, LoadedProject, Shot } from "../api";
 import directions from "./directions.json";
 import styles from "../../analysis/pulseframe_analysis/styles.json";
@@ -138,6 +140,17 @@ mockIPC((cmd, a) => {
       return { manifest: { provider: "kie", model: "bytedance/seedance-2-mini", title: "Seedance 2 Mini", category: "video", ref_syntax: null, roles: { resolution: "resolution" }, inputs: [{ name: "resolution", type: "string", enum: ["480p", "720p", "1080p"] }] },
         payload: { resolution: "720p" }, references: [], inputs: [], dropped_references: [], prompt_blocks: [] };
     }
+    case "timeline": return { tracks: [{ id: "T1", name: "Main", role: "main", order: 0, visible: true, locked: false }, { id: "T2", name: "Rain and glass", role: "broll", order: 1, visible: true, locked: false, audio: { mute: true } },
+        { id: "T3", name: "Overlay", role: "broll", order: 2, visible: true, locked: false, solo: false, audio: { mute: false } }], can_undo: true, revision: 7,
+      sources: [{ id: "B01-01", name: "Rain on a window", seconds: 4, used: true }, { id: "B02-01", name: "A moth at a streetlight", seconds: 3, used: true }, { id: "B03-01", name: "Empty platform at dawn", seconds: 5, used: false }],
+      clips: [{ id: "C0001", track: "T2", source: "B01-01", at_s: 22, seconds: 4, name_of_source: "Rain on a window", take: "ready", source_missing: false, opacity: 1, scale: 1, fade_in: 6, fade_out: 6 },
+        { id: "C0002", track: "T3", source: "B02-01", at_s: 25.5, seconds: 3, name_of_source: "A moth at a streetlight", take: "none", source_missing: false, opacity: 0.7, scale: 0.6, fade_in: 0, fade_out: 12 }] };
+    case "production_run": return { run: "a1b2c3d4", status: "active", counts: { awaiting_approval: 2, queued: 1, done: 1, escalated: 1 }, agreement_binding: true,
+      money: { charged_usd: 6.4, committed_usd: 9.1, held_usd: 2.5, room_usd: 8.4 }, stale: [], needs_a_person: ["B04-01: retry limit reached"],
+      waiting_batch: { n: 2, usd: 2.5, shots: ["B02-01", "B03-01"], provider: "fal", kind: "video", first: false },
+      steps: [{ id: "P001", shot: "B01-01", kind: "video", provider: "fal", est_usd: 1, state: "done", attempts: 1 }, { id: "P002", shot: "B02-01", kind: "video", provider: "fal", est_usd: 1, state: "awaiting_approval", attempts: 0 },
+        { id: "P003", shot: "B03-01", kind: "video", provider: "fal", est_usd: 1, state: "awaiting_approval", attempts: 0 }, { id: "P004", shot: "B04-01", kind: "video", provider: "fal", est_usd: 1, state: "escalated", attempts: 2 },
+        { id: "P005", shot: "B05-01", kind: "video", provider: "fal", est_usd: 1, state: "queued", attempts: 1 }], log: [] };
     case "render_catalog": return [["Kling 3.0", "kling-3.0/video", 1], ["Kling V3 Turbo Image to Video", "kling/v3-turbo-image-to-video", 2], ["Kling 3.0 Omni Image To Video", "kling-3.0/omni", 3], ["seedance-2", "bytedance/seedance-2", 4],
       ["Bytedance Seedance 2.5", "bytedance/seedance-2-5", 5], ["MiniMax H3 Image-to-Video", "minimax-h3/image-to-video", 6], ["Wan 3.0 - Video", "alibaba/wan-3.0/image-to-video", 7], ["Bytedance Seedance 2.0 Mini", "bytedance/seedance-2-mini", null], ["HappyHorse-1-1 image-to-video", "happyhorse/image-to-video", 8]]
       .map(([title, model, rec]) => ({ provider: "kie", model, title, category: "video", rec }));
@@ -533,6 +546,8 @@ const scenes: Record<string, () => ReactNode> = {
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   directorstyle: () => <DirectorStyleSheet dir={DIR} onClose={noop} />,
   editpass: () => <EditPassSheet dir={DIR} onClose={noop} />,
+  broll: () => <BrollSheet dir={DIR} duration={180} onClose={noop} />,
+  production: () => <ProductionSheet dir={DIR} onClose={noop} />,
   directorchat: () => <div style={{ height: "100vh", display: "flex", justifyContent: "flex-end" }}><AssistantPanel dir={DIR} open onOpen={noop} onFold={noop} /></div>,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,
   planbudget: () => <RoutingSheet dir={DIR} onClose={noop} />,

@@ -718,7 +718,7 @@ def main(argv: list[str]) -> int:
     except SystemExit as e:
         print(json.dumps({"event": "error", "message": str(e)}), flush=True)
         return 1
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         print(json.dumps({"event": "error", "message": "Bad request."}), flush=True)
         return 1
 

@@ -95,3 +95,5 @@ Rules that hold across the engine: a name that comes from outside (a shot id typ
 - **UI to shell:** the commands listed in `src/api.ts`. Adding a command means adding it in `lib.rs`, registering it in the handler list at the bottom of that file, and giving it a typed function in `api.ts`.
 - **Shell to engine:** `python -m pulseframe_analysis.<module> <args>`; the modules print JSON lines (`emit(event=...)`). See 3.2.
 - **Engine to project folder:** section 8.1.
+
+**Production tracks (1.112).** `timeline` (B-roll source shots in `broll.json`, clips and tracks in `timeline.json`, `resolve()` as the one description of the picture, and the export composite), `coverage` (brief and coverage plan), `ledger` (production agreement and atomic budget reservations), `controller` (the supervised run), `agent_timeline` and `agent_ledger` (their agent tools). Design: `docs/production-tracks/DESIGN.md`.

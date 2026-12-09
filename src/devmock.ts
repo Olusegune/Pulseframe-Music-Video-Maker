@@ -354,6 +354,10 @@ const mockShotLooks: Record<string, string> = {};
               ["detail", "Details", ["Face close-up", "Hair from behind", "Hands", "Outfit and fabric", "Footwear", "Accessories"]]] as [string, string, string[]][])
               .map(([sheet, title, names]) => ({ id: sheet, title, contact_sheet: null, panels: panels(sheet, names) })) }; }
         return null;
+      case "timeline": return { tracks: [{ id: "T1", name: "Main", role: "main", order: 0 }, { id: "T2", name: "B-roll", role: "broll", order: 1, visible: true, audio: { mute: true } }], can_undo: false, revision: 1,
+        sources: [{ id: "B01-01", name: "Rain on a window", seconds: 4, used: true }],
+        clips: [{ id: "C0001", track: "T2", source: "B01-01", at_s: 12, seconds: 4, name_of_source: "Rain on a window", take: "none", source_missing: false, opacity: 1, scale: 1, fade_in: 0, fade_out: 0 }] };
+      case "production_run": return { run: null, money: { charged_usd: 0, committed_usd: 0, held_usd: 0, room_usd: 0 }, agreement_binding: false };
       default: return null;
     }
   });

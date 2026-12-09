@@ -1,0 +1,14 @@
+/* B-roll sheet: forms in a grid, each shot / clip / track a row that wraps cleanly */
+.br section { margin: 18px 0 0; }
+.br h3 { margin: 0 0 8px; }
+.br-form { display: grid; grid-template-columns: 1fr 120px; gap: 10px 12px; align-items: end; }
+.br-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.br-field.wide { grid-column: 1 / -1; }
+.br-form .btn { justify-self: start; grid-column: 1 / -1; }
+.br-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.07); }
+.br-row > span:first-child, .br-row > b:first-child { flex: 1 1 100%; }
+.br-row label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.br-look { flex-direction: column; align-items: flex-start !important; font-size: 12px; opacity: .85; }
+.br-look input { width: 64px; }
+.br input[type="number"] { min-width: 0; }
+.br-form h3 { grid-column: 1 / -1; }

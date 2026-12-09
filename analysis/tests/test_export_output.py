@@ -96,3 +96,12 @@ def test_a_real_export_goes_where_it_was_told_under_the_name_it_was_given_and_ne
     assert second["path"] == str(out / "My cut (2).mp4") and os.path.getsize(first["path"]) > 5000
     plain = export.build(str(d), "youtube", size=(320, 180))
     assert os.path.dirname(plain["path"]) == str(d / "exports") and os.path.basename(plain["path"]).startswith("Try - Custom - ")
+
+
+def test_two_exports_with_the_default_name_never_replace_each_other(tmp_path):
+    out = tmp_path / "Videos"
+    out.mkdir()
+    first = op(tmp_path, folder=str(out))
+    open(first, "wb").write(b"first")
+    second = op(tmp_path, folder=str(out))
+    assert second != first and second.endswith(" (2).mp4") and open(first, "rb").read() == b"first"

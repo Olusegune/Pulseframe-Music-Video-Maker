@@ -74,6 +74,8 @@ const SCENES = {
   directorstyle: ["director-style.png", "scene=directorstyle"],
   directorchat: ["ask-the-director.png", "scene=directorchat&click=Direct%20it%20like%20Ryan%20Coogler", { width: 520, height: 760 }],
   editpass: ["edit-my-film.png", "scene=editpass", { width: 1100, height: 1180 }],
+  broll: ["broll-tracks.png", "scene=broll", { width: 1100, height: 1760 }],
+  production: ["production-run.png", "scene=production", { width: 1000, height: 1000 }],
   makefilm: ["make-my-film.png", "scene=makefilm"],
   makefilmrun: ["make-my-film-running.png", "scene=makefilmrun"],
   makefilmstopped: ["make-my-film-stopped.png", "scene=makefilmstopped"],

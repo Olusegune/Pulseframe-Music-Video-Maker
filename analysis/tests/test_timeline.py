@@ -223,3 +223,18 @@ def test_a_damaged_timeline_is_refused_and_left_alone(proj):
     json.dump(t, open(os.path.join(proj, "timeline.json"), "w"))
     with pytest.raises(SystemExit, match="frame rate"):
         timeline.load(proj)
+
+
+def test_the_export_guardian_reports_b_roll_clips_with_no_take_or_no_shot(proj):
+    from pulseframe_analysis import guardian
+    sid = _with_source(proj, with_take=False)
+    timeline.place(proj, sid, 3.0, 2.0)
+    f = {x["code"]: x for x in guardian.check(proj)["findings"]}
+    assert f["broll_no_take"]["level"] == "warn"
+    b = json.load(open(os.path.join(proj, "broll.json")))
+    b["scenes"][0]["shots"] = []                                   # the shot vanished from under the clip
+    json.dump(b, open(os.path.join(proj, "broll.json"), "w"))
+    f = {x["code"]: x for x in guardian.check(proj)["findings"]}
+    assert f["broll_source_missing"]["level"] == "error"
+    open(os.path.join(proj, "timeline.json"), "w").write("{bad")
+    assert any(x["code"] == "timeline_unreadable" for x in guardian.check(proj)["findings"])

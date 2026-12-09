@@ -1645,7 +1645,9 @@ Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the se
 
 ## 41. B-roll: cutaway shots over your film
 
-Open **Actions > B-roll**. A B-roll *shot* is directed and made like any other shot (its pictures, takes, approvals and prices work as they always do; making one shows the price first). A *clip* only says where on the song that shot plays, over the main film.
+![The B-roll sheet: new shot, tracks with picture, solo, sound and lock, the shots, and each clip with opacity, size and fades](img/broll-tracks.png)
+
+Open **B-roll** (press Ctrl+Shift+P and type B-roll). A B-roll *shot* is directed and made like any other shot (its pictures, takes, approvals and prices work as they always do; making one shows the price first). A *clip* only says where on the song that shot plays, over the main film.
 
 - **Add a shot:** a name, what it shows, how long. Nothing is rendered or charged by adding it.
 - **Place it:** type a start time and press Place on song. Clips on this track cannot overlap and cannot leave the song.
@@ -1657,3 +1659,15 @@ Open **Actions > B-roll**. A B-roll *shot* is directed and made like any other s
 **More tracks and looks.** Add tracks (up to 8). A higher track covers a lower one, and the main film is always the bottom. Each track has **Picture shown**, **Solo** (only the solo B-roll tracks show), **Its own sound** (off by default) and **Locked**; hiding a picture never silences a track or touches the song. Each clip has opacity, size, and fade in / fade out (the two fades cannot be longer than the clip). The film and its Preview are made from the same description, so what Preview shows is what the export makes.
 
 Limits in this version: 24 frames per second only, no drag on the timeline yet (the sheet takes typed times), no transitions other than fades. See `docs/production-tracks/DESIGN.md` for the plan for more tracks, agent tools and supervised production.
+
+## 42. The production agreement and the Production run
+
+![The Production run sheet: money left, the batch waiting for you, who is needed, and every step](img/production-run.png)
+
+A **production agreement** is what you allow a supervised production to do: a spending cap, the most one batch may cost, how many retries a shot gets, which services and kinds of work are allowed, and a margin put on every price estimate (prices are estimates, and Kie shows none in advance). Anyone, including an AI agent, can *draft* terms; only you make them binding by signing, and any change afterwards makes it a draft again. This version has no screen for it yet: sign it with `python -m pulseframe_analysis.ledger sign <project folder>` (draft terms with `set`).
+
+Open **Production run** (Ctrl+Shift+P, type Production run). A run is planned from the coverage plan: the B-roll shots that still have no take. It proposes **one batch at a time** and reserves its money, so two things can never take the last dollar. **Nothing is queued or charged by this sheet.** To go ahead, queue the batch from the Studio's price sheet and confirm the price there; the run notices the jobs by itself. You can **decline** a batch (the money is released), **pause** (no new batch; work already sent carries on and is still charged) or **stop**.
+
+It stops and asks you when: a shot has been tried as many times as the agreement allows, the outcome of a send is not known after a crash (the money stays held; nothing is repeated), the coverage plan or agreement changed after the run was planned, or a price is unknown.
+
+Where things live: `agreement.json`, `ledger.json`, `production_run.json`, `coverage.json`, `timeline.json`, `broll.json` in the project folder. Deleting a file removes that feature's data for the project and changes nothing else. See `docs/production-tracks/` for the design, each step's tests and limits, and the known gaps.

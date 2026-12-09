@@ -261,11 +261,11 @@ def output_path(d: str, title: str, preset_label: str, stamp: str, status: str, 
         raise SystemExit("That file name has nothing usable in it. Use letters, numbers, spaces, - _ ( ).")
     stem = clean or f"{title} - {preset_label.split(' ')[0]} - {stamp}{status}"
     path = os.path.join(out_dir, stem + ".mp4")
-    if clean:                                  # a name the person chose is theirs: keep it, and never replace what is there
-        n = 2
-        while os.path.exists(path):
-            path = os.path.join(out_dir, f"{stem} ({n}).mp4")
-            n += 1
+    # never replace a film that is already there: two exports in the same minute (the default name changes once a minute) kept only the last one
+    n = 2
+    while os.path.exists(path):
+        path = os.path.join(out_dir, f"{stem} ({n}).mp4")
+        n += 1
     return path
 
 

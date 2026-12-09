@@ -78,7 +78,7 @@ python -m pulseframe_analysis.agentapi reject <project> <id>
 
 ## B-roll, the timeline and the coverage plan
 
-Nineteen tools let an agent plan and edit B-roll with the same engine the app's **Actions > B-roll** sheet uses (so the same rules, locks and refusals):
+Nineteen tools let an agent plan and edit B-roll with the same engine the app's **B-roll** (press Ctrl+Shift+P and type B-roll) sheet uses (so the same rules, locks and refusals):
 
 - **Read:** `timeline_capabilities` (what this version can and cannot do: 24 fps only, fades only, up to 7 B-roll tracks), `list_tracks`, `list_clips`, `get_broll_source`, `model_inputs` (the prompt that would be used; the model, references and price are shown in the app), `estimate_work` (counts, no price), `get_coverage_plan`, `validate_coverage_plan`.
 - **Write (a proposal in the default mode, applied by you; immediate only in apply mode):** `create_broll_source`, `set_broll_direction` (**source-wide**: every clip using the shot changes, and the answer lists them), `place_clip`, `move_clip`, `trim_clip`, `split_clip`, `unplace_clip` (the shot, its takes and approvals stay), `set_clip_look`, `set_track_options`, `set_production_brief`, `edit_coverage_interval`.
