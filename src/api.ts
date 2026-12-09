@@ -549,6 +549,7 @@ export const api = {
   timeline: <T = unknown>(dir: string, action: "state" | "add_source" | "place" | "move" | "trim" | "split" | "remove" | "duplicate" | "copy" | "lock" | "undo" | "add_track" | "set_track" | "reorder" | "remove_track" | "set_clip" | "composition", data: Record<string, unknown> = {}) => invoke<T>("timeline", { dir, action, data }),
   productionLedger: <T = unknown>(dir: string, action: "status" | "get" | "set" | "sign" | "release" | "resolve" | "reconcile", data: Record<string, unknown> = {}) => invoke<T>("production_ledger", { dir, action, data }),
   productionRun: <T = unknown>(dir: string, action: "status" | "plan" | "propose" | "decline" | "record_queued" | "observe" | "pause" | "resume" | "stop", data: Record<string, unknown> = {}) => invoke<T>("production_run", { dir, action, data }),
+  autonomy: <T = unknown>(dir: string, action: "status" | "authorize" | "halt" | "step", data: Record<string, unknown> = {}) => invoke<T>("autonomy", { dir, action, data }),
   versions: <T = unknown>(dir: string, action: "list" | "save" | "restore" | "diff" | "compare" | "remove", data: Record<string, unknown> = {}) => invoke<T>("versions", { dir, action, data }),
   directorsReview: <T = DirectorsReview>(dir: string, action: "review" | "propose", data: Record<string, unknown> = {}) => invoke<T>("directors_review", { dir, action, data }),
   castBoard: (dir: string) => invoke<CastBoard>("cast_board", { dir }),

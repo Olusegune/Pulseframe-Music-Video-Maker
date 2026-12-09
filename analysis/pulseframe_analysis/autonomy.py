@@ -80,25 +80,34 @@ def _end(a: dict, why: str, now: float) -> None:
 
 # ---------------------------------------------------------------- authorizing
 
+def _why_not(d: str) -> str | None:
+    """Why autonomy cannot be allowed right now, in words; None when it can. Reads only."""
+    ag = ledger.binding(d)
+    if not ag:
+        return "There is no signed production agreement, so autonomous work cannot be allowed."
+    if "each_scene" in ag["checkpoints"]:
+        return "The agreement asks for the filmmaker's look at each scene, which autonomous work would skip. Change the agreement first."
+    r = controller.load(d)
+    if not r or r["status"] != "active":
+        return "Autonomous work needs a production run that is active."
+    if controller._stale(d, r):
+        return "The run is out of date with the plan or the agreement. Plan again first."
+    other = sorted({s["kind"] for s in r["steps"]} - set(AUTONOMOUS_KINDS))
+    if other:
+        return f"Autonomous work is for pictures only. This run has {', '.join(other)} work, so every batch needs a person. Plan a pictures-only run."
+    if not any(b["state"] == "queued" and not b.get("autonomous") for b in r["batches"]):
+        return "The first batch must be approved by a person on the price sheet before anything can run by itself."
+    return None
+
+
 def authorize(d: str, who: str, daily_cap_usd, max_batches, hours=DEFAULT_HOURS, now: float | None = None) -> dict:
     """The filmmaker allows bounded autonomous batches for a few hours. Refused unless everything it rests on is in place."""
     now = time.time() if now is None else now
     with locked(d):
-        ag = ledger.binding(d)
-        if not ag:
-            raise SystemExit("There is no signed production agreement, so autonomous work cannot be allowed.")
-        if "each_scene" in ag["checkpoints"]:
-            raise SystemExit("The agreement asks for the filmmaker's look at each scene, which autonomous work would skip. Change the agreement first.")
-        r = controller.load(d)
-        if not r or r["status"] != "active":
-            raise SystemExit("Autonomous work needs a production run that is active.")
-        if controller._stale(d, r):
-            raise SystemExit("The run is out of date with the plan or the agreement. Plan again first.")
-        other = sorted({s["kind"] for s in r["steps"]} - set(AUTONOMOUS_KINDS))
-        if other:
-            raise SystemExit(f"Autonomous work is for pictures only. This run has {', '.join(other)} work, so every batch needs a person. Plan a pictures-only run.")
-        if not any(b["state"] == "queued" and not b.get("autonomous") for b in r["batches"]):
-            raise SystemExit("The first batch must be approved by a person on the price sheet before anything can run by itself.")
+        why = _why_not(d)
+        if why:
+            raise SystemExit(why)
+        ag, r = ledger.binding(d), controller.load(d)
         cap = _num(daily_cap_usd, 0.5, float(ag["cap_usd"]), "The daily limit")
         n = int(_num(max_batches, 1, 50, "The number of batches"))
         h = _num(hours, 0.25, MAX_HOURS, "The time allowed (hours)")
@@ -277,7 +286,8 @@ def status(d: str, now: float | None = None) -> dict:
     now = time.time() if now is None else now
     a = load(d)
     return {"enabled": bool(a["enabled"]), "who": a["who"], "expires": a["expires"], "daily_cap_usd": a["daily_cap_usd"], "max_batches": a["max_batches"], "batches_made": len(a["spent"]),
-            "spent_today_usd": _spent_today(a, now), "ended": a["ended"], "now_allowed": check(d, now)}
+            "spent_today_usd": _spent_today(a, now), "ended": a["ended"], "now_allowed": check(d, now), "can_authorize": {"ok": (w := _why_not(d)) is None, "why": w or ""},
+            "kinds": list(AUTONOMOUS_KINDS), "max_hours": MAX_HOURS, "default_hours": DEFAULT_HOURS}
 
 
 def run(d: str, action: str, x: dict) -> dict:

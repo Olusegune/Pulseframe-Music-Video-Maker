@@ -357,6 +357,7 @@ const mockShotLooks: Record<string, string> = {};
       case "timeline": return { tracks: [{ id: "T1", name: "Main", role: "main", order: 0 }, { id: "T2", name: "B-roll", role: "broll", order: 1, visible: true, audio: { mute: true } }], can_undo: false, revision: 1,
         sources: [{ id: "B01-01", name: "Rain on a window", seconds: 4, used: true }],
         clips: [{ id: "C0001", track: "T2", source: "B01-01", at_s: 12, seconds: 4, name_of_source: "Rain on a window", take: "none", source_missing: false, opacity: 1, scale: 1, fade_in: 0, fade_out: 0 }] };
+      case "autonomy": return { enabled: false, who: null, expires: null, daily_cap_usd: 0, max_batches: 0, batches_made: 0, spent_today_usd: 0, ended: null, now_allowed: { ok: false, why: "Autonomous work is off." }, can_authorize: { ok: false, why: "The first batch must be approved by a person on the price sheet before anything can run by itself." }, kinds: ["image"], max_hours: 12, default_hours: 4 };
       case "production_run": return { run: null, money: { charged_usd: 0, committed_usd: 0, held_usd: 0, room_usd: 0 }, agreement_binding: false };
       default: return null;
     }

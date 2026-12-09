@@ -2473,6 +2473,45 @@ async fn production_run(app: AppHandle, dir: String, action: String, data: Value
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "controller", &args, &[])).await.map_err(err)?
 }
 
+/// Bounded autonomous batches (pulseframe_analysis.autonomy): status | authorize | halt | step. OFF until the filmmaker authorizes it with the typed phrase; pictures only; the engine refuses anything
+/// that is not inside the signed agreement and the authorization's own limits. `step` may queue the next batch WITHOUT a price sheet: that is exactly what the authorization allows, and it is the
+/// only path that does. It only makes queued jobs; the app's renderer sends them as for any batch.
+const AUTONOMY_PHRASE: &str = "RUN BY ITSELF";
+
+fn missing_service_keys(dir: &str) -> Vec<String> {
+    let providers: Vec<String> = fs::read_to_string(Path::new(dir).join("agreement.json")).ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v["providers"].as_array().map(|a| a.iter().filter_map(|p| p.as_str().map(String::from)).collect()))
+        .unwrap_or_default();
+    providers.into_iter().filter(|p| p != "comfyui" && keyring::Entry::new(KEY_SERVICE, p).and_then(|e| e.get_password()).is_err()).collect()
+}
+
+#[tauri::command]
+async fn autonomy(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["status", "authorize", "halt", "step"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    if action == "authorize" && data["confirm"].as_str() != Some(AUTONOMY_PHRASE) {
+        return Err(format!("Type {AUTONOMY_PHRASE} to allow this."));
+    }
+    if action == "authorize" || action == "step" {
+        let missing = missing_service_keys(&d);
+        if !missing.is_empty() {
+            return Err(format!("Add your key for {} in Settings first.", missing.join(", ")));
+        }
+    }
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.autonomy".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let env = if action == "step" { provider_env() } else { vec![] };
+    let app2 = app.clone();
+    let out = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "autonomy", &args, &env)).await.map_err(err)??;
+    if action == "step" && out["did"].as_str() == Some("queued") {
+        ensure_renderer(app, d);
+    }
+    Ok(out)
+}
+
 /// Versions (pulseframe_analysis.versions): named snapshots of the film's choices. list | save | restore | diff | compare | remove. Only the settings are kept and put back; no take or
 /// picture is ever copied, changed or removed. `compare` makes a preview film of the same stretch of two versions.
 #[tauri::command]
@@ -3259,7 +3298,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, versions, directors_review, sound_lanes, cast_board, previs
+            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
