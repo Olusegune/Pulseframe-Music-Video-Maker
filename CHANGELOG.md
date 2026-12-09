@@ -3,9 +3,11 @@
 ## 1.112.0 (2026-12-09) preview build
 
 - **B-roll tracks.** the command palette (Ctrl+Shift+P) > B-roll: direct a cutaway shot, make it like any shot (price shown first), then place, move, trim, split, fade and layer it over your film on up to seven B-roll tracks. Hiding a picture never silences it, and the song is never cut. Old projects are untouched until you add B-roll.
+- **Pictures and videos from the B-roll sheet.** Make the pictures for cutaways (price first), see them in a gallery with **Check again (no charge)**, then tick the ones worth animating and **Make videos**: each picture becomes the shot's keyframe, the price sheet shows, and nothing is sent until you confirm. The sheet also states the provider's listed rate when the app has no price for a model. Price sheets now open above the panel, so they are never hidden by scrolling.
 - **Agent tools** for B-roll, the timeline and a coverage plan (a brief, how lyrics are read, and what covers each stretch of the song), as proposals you apply.
 - **Production agreement and budget ledger.** A signed agreement (cap, batch limit, retries, allowed services, margin) and money reserved before work is queued, safe against two callers taking the last dollar.
 - **Production run.** the command palette (Ctrl+Shift+P) > Production run: a restart-safe record of what is left to make and one reviewed batch at a time. It queues and charges nothing by itself.
+- **Fixes found while testing (more):** B-roll shots are now found by the job runner and the picture check (they failed with "Shot not found" or, after billing, with an uncaught exit); a provider error that arrives as a list no longer leaves a job stuck.
 - **Fixes found while testing:** two exports in the same minute with the default name no longer replace each other (a number is added); the Export Guardian now reports B-roll clips with no take or no shot; a damaged timeline is refused instead of read as empty.
 - Preview build for testing; not merged into main and not released.
 

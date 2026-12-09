@@ -1660,6 +1660,8 @@ Open **B-roll** (press Ctrl+Shift+P and type B-roll). A B-roll *shot* is directe
 
 Limits in this version: 24 frames per second only, no transitions other than fades. See `docs/production-tracks/DESIGN.md` for the plan for more tracks, agent tools and supervised production.
 
+**Pictures and videos.** In the sheet's *Pictures* gallery, **Make the pictures** prices and sends the cutaways that have none yet; **Check again (no charge)** looks for one that finished but did not arrive. Tick **Make a video** on the pictures worth animating, then **Make N videos…**: each becomes its shot's keyframe, the price sheet opens, and nothing is sent until you confirm. If the app has no price for the video model it says so and shows the provider's listed rate as a ceiling, not a quote; check your provider's dashboard for the real charge.
+
 ## 42. The production agreement and the Production run
 
 ![The Production run sheet: money left, the batch waiting for you, who is needed, and every step](img/production-run.png)
