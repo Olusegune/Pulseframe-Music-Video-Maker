@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type Job } from "./api";
+import { createPortal } from "react-dom";
 import { ConfirmRender } from "./Render";
 import "./broll.css";
 
@@ -228,10 +229,10 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         <span className="dim">{vpin ? `${vpin.model}. The app has no price for this model; fal lists $${FAL_LISTED_PER_S.toFixed(2)} a second, so at most about $${(paidSeconds * FAL_LISTED_PER_S).toFixed(2)}. Each picture is made the shot's keyframe first.` : "Choose a video model for this project first."}</span>
         <button className="btn primary" disabled={!vpin} onClick={() => setVconfirm(true)}>Make {picked.length} video{picked.length === 1 ? "" : "s"}…</button>
       </div>}
-      {vconfirm && vpin && <ConfirmRender count={picked.length} seconds={0} provider={vpin.provider} model={vpin.model} kind="video" dir={dir} shots={picked} modelId={vpin.model}
-        onCancel={() => setVconfirm(false)} onConfirm={() => void makeVideos()} />}
-      {confirm && imagePin && <ConfirmRender count={needPicture.length} seconds={0} provider={imagePin.provider} model={imagePin.model} kind="image" dir={dir} shots={needPicture} modelId={imagePin.model}
-        onCancel={() => setConfirm(false)} onConfirm={() => void makePictures()} />}
+      {vconfirm && vpin && createPortal(<ConfirmRender count={picked.length} seconds={0} provider={vpin.provider} model={vpin.model} kind="video" dir={dir} shots={picked} modelId={vpin.model}
+        onCancel={() => setVconfirm(false)} onConfirm={() => void makeVideos()} />, document.body)}
+      {confirm && imagePin && createPortal(<ConfirmRender count={needPicture.length} seconds={0} provider={imagePin.provider} model={imagePin.model} kind="image" dir={dir} shots={needPicture} modelId={imagePin.model}
+        onCancel={() => setConfirm(false)} onConfirm={() => void makePictures()} />, document.body)}
       {!st?.clips.length && !unplaced.length && <p className="br-empty">Nothing is laid over the film yet. Describe a cutaway above to start.</p>}
       {!!unplaced.length && <section aria-label="Not placed yet" className="br-unplaced">
         <h3>Not placed yet</h3>
