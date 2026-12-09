@@ -66,6 +66,14 @@ def _price(kind: str) -> float:
 
 # ---------------------------------------------------------------- planning
 
+def _provider(d: str, a: dict, kind: str) -> str:
+    """The service for new work: the project's own pin for this kind if the agreement allows it, else Kie if allowed, else the first allowed. Never "whatever sorts first" (that was fal)."""
+    pin = (((_read(os.path.join(d, "project.json"), {}) or {}).get("routing") or {}).get("pins") or {}).get(kind) or {}
+    if pin.get("provider") in a["providers"]:
+        return pin["provider"]
+    return "kie" if "kie" in a["providers"] else a["providers"][0]
+
+
 def plan(d: str, pricer=None) -> dict:
     """A new run from the coverage plan: every B-roll shot a B-roll interval needs that has no take yet. Needs a signed agreement. Does not reserve or queue anything."""
     from . import coverage, timeline
@@ -80,7 +88,7 @@ def plan(d: str, pricer=None) -> dict:
         st = timeline.state(d)
         price = pricer or (lambda kind: _price(kind))
         kind = "video" if "video" in a["kinds"] else a["kinds"][0]
-        prov = a["providers"][0]
+        prov = _provider(d, a, kind)
         steps, seen = [], set()
         for iv in sorted((i for i in cov["intervals"] if i["purpose"] == "broll"), key=lambda x: x["start"]):
             for c in st["clips"]:

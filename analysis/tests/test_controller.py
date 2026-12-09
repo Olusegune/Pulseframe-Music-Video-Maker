@@ -222,3 +222,17 @@ def test_a_job_on_another_service_or_from_before_the_batch_is_not_taken_for_it(p
     _job(proj, ids[0], "other", shot_id=ids[0], state="queued", provider="kie", estimate_usd=1.0)
     _job(proj, ids[0], "old", shot_id=ids[0], state="queued", created=1.0, estimate_usd=1.0)
     assert controller.observe(proj)["waiting_batch"]["n"] == b["n"]
+
+
+def test_new_work_goes_to_the_pinned_service_else_kie_never_just_the_first(proj):
+    _setup(proj)
+    ledger.set_terms(proj, "filmmaker", providers=["fal", "kie"])           # fal sorts first
+    ledger.sign(proj)
+    controller.plan(proj)
+    assert {s["provider"] for s in controller.status(proj)["steps"]} == {"kie"}
+    controller.stop(proj)
+    p = json.load(open(os.path.join(proj, "project.json")))
+    p["routing"] = {"pins": {"video": {"provider": "fal", "model": "x"}}}
+    json.dump(p, open(os.path.join(proj, "project.json"), "w"))
+    controller.plan(proj)
+    assert {s["provider"] for s in controller.status(proj)["steps"]} == {"fal"}      # an explicit pin is respected
