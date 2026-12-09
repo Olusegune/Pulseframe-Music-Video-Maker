@@ -226,7 +226,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
       </section>}
       {!!picked.length && <div className="br-pics" role="group" aria-label="Make videos">
         <b>{picked.length} video{picked.length === 1 ? "" : "s"} chosen ({paidSeconds} s billed).</b>
-        <span className="dim">{vpin ? `${vpin.model}. The app has no price for this model; fal lists $${FAL_LISTED_PER_S.toFixed(2)} a second, so at most about $${(paidSeconds * FAL_LISTED_PER_S).toFixed(2)}. Each picture is made the shot's keyframe first.` : "Choose a video model for this project first."}</span>
+        <span className="dim">{vpin ? `${vpin.model} on ${vpin.provider}. ${vpin.provider === "fal" ? `The app has no price for this model; fal lists $${FAL_LISTED_PER_S.toFixed(2)} a second, so at most about $${(paidSeconds * FAL_LISTED_PER_S).toFixed(2)}.` : "The price sheet shows the price (or credits) before anything is sent."} Each picture is made the shot's keyframe first.` : "Choose a video model for this project first."}</span>
         <button className="btn primary" disabled={!vpin} onClick={() => setVconfirm(true)}>Make {picked.length} video{picked.length === 1 ? "" : "s"}…</button>
       </div>}
       {vconfirm && vpin && createPortal(<ConfirmRender count={picked.length} seconds={0} provider={vpin.provider} model={vpin.model} kind="video" dir={dir} shots={picked} modelId={vpin.model}
