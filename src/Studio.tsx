@@ -66,6 +66,7 @@ import { LayersPanel } from "./Layers";
 import { LayerStrip } from "./LayerStrip";
 import { LayerLanes, LANE_H } from "./LayerLanes";
 import { BrollSheet } from "./BrollSheet";
+import { ProductionSheet } from "./ProductionSheet";
 import { UpscaleSheet, type UpscaleRequest } from "./UpscaleSheet";
 import { TransitionHandles } from "./TransitionHandles";
 import { snapPoints } from "./laneMath";
@@ -172,6 +173,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [dreviewOpen, setDreviewOpen] = useState(false);
   const [brollOpen, setBrollOpen] = useState(false);
+  const [prodOpen, setProdOpen] = useState(false);
   const [lanesOpen, setLanesOpen] = useState(false);
   const [castOpen, setCastOpen] = useState(false);
   useEffect(() => { const h = () => setLightOpen(true); window.addEventListener("pf-open-lighting", h); return () => window.removeEventListener("pf-open-lighting", h); }, []);
@@ -850,6 +852,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); window.dispatchEvent(new Event("pf-media-changed")); }} />}
       {castOpen && <CastBoardSheet dir={project.dir} onClose={() => setCastOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {lanesOpen && <SoundLanesSheet dir={project.dir} time={time} onSeek={(t) => seek(t)} onClose={() => setLanesOpen(false)} />}
+      {prodOpen && <ProductionSheet dir={project.dir} onClose={() => setProdOpen(false)} />}
       {brollOpen && <BrollSheet dir={project.dir} duration={map?.duration ?? 0} onClose={() => setBrollOpen(false)} onSeek={seek} />}
       {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
@@ -943,6 +946,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "review", label: "Review", run: () => setReviewing(true) },
           plan && { id: "cast", label: "Cast board", hint: "Who wears what, scene by scene, and where it drifts or changes", run: () => setCastOpen(true) },
           plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
+          plan && { id: "production", label: "Production run", hint: "The supervised production: what is left to make, the money reserved, and the one batch waiting for your answer (nothing is queued or charged here)", run: () => setProdOpen(true) },
           plan && { id: "broll", label: "B-roll", hint: "Cutaway shots laid over the film: direct a shot, make it like any other, then place, move, trim and split it on the song (free: nothing is rendered here)", run: () => setBrollOpen(true) },
           plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
           plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },

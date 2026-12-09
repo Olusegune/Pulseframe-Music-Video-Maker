@@ -22,6 +22,11 @@ def register(tool, ToolError) -> None:
         s = go(ledger.status, d)
         return {k: s[k] for k in ("charged_usd", "committed_usd", "held_usd", "room_usd", "binding")} | {"uncertain": len(s["uncertain"]), "open_reservations": len(s["open"])}
 
+    @tool("get_production_status", "The supervised production run: its status, the steps (planned, awaiting approval, queued, done, escalated, uncertain), the batch waiting for the filmmaker, what needs a person, whether the plan is stale, and the money. Changes nothing.")
+    def _run(d, a):
+        from . import controller
+        return go(controller.status, d)
+
     @tool("propose_agreement_terms", "Propose terms for the production agreement. Never binding: it only drafts them, and the filmmaker must read and sign (the agent cannot sign).",
           {"cap_usd": {"type": "number", "minimum": 1, "maximum": 500}, "batch_max_usd": {"type": "number", "minimum": 0.5, "maximum": 500}, "retry_limit": {"type": "integer", "minimum": 0, "maximum": 5},
            "providers": {"type": "array", "items": {"type": "string", "enum": list(ledger.PROVIDERS)}, "maxItems": 4}, "kinds": {"type": "array", "items": {"type": "string", "enum": list(ledger.KINDS)}, "maxItems": 3},
