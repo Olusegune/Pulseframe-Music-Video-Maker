@@ -357,6 +357,14 @@ def google_manifest(model: str) -> dict:
         title = {"veo-3.1-generate-preview": "Veo 3.1", "veo-3.1-fast-generate-preview": "Veo 3.1 Fast",
                  "veo-3.1-lite-generate-preview": "Veo 3.1 Lite"}.get(model, model)
         return _finish("google", model, title, "video", fields)
+    if model == OMNI:
+        return _finish("google", model, "Gemini Omni Flash", "video", [
+            _g("prompt", "string", "What happens in the video. The film uses the song, so the model's own sound is not used.", required=True),
+            _g("image_url", "string", "First frame image (image-to-video)."),
+            _g("aspect_ratio", "string", "Frame shape. Wider films are trimmed from 16:9.", enum=["16:9", "9:16"], default="16:9"),
+            _g("resolution", "string", "Output resolution; 1080p is upscaled by Google.", enum=list(OMNI_PER_SECOND), default="720p"),
+            _g("duration", "string", "Length in seconds.", enum=[str(n) for n in range(3, 16)], default="8"),
+        ])
     if model == NANO_BANANA_3:          # aistudio.google.com/docs/models/gemini-nano-banana-3, read 2026-12-08
         return _finish("google", model, "Nano Banana 3", "image", [
             _g("prompt", "string", "What the image shows.", required=True),
@@ -463,7 +471,10 @@ def openai_manifest(model: str) -> dict:
 # The Gemini API's Veo 2, 3.0 and 3.1 models are shut down (ai.google.dev deprecations, read 2026-12-08). A later Veo your key lists is still offered.
 GOOGLE_RETIRED = re.compile(r"veo-(2|3\.[01])(?!\d)")
 VEO_GONE = "Google has shut down this Veo model, so nothing was sent and nothing was charged. Choose fal.ai, Kie.ai or ComfyUI for video."
+OMNI = "gemini-omni-1.2-flash"                  # Google's replacement for Veo (aistudio.google.com/docs/omni, read 2026-12-08)
+OMNI_PER_SECOND = {"720p": 0.07, "1080p": 0.104}   # Google's listed price; 1080p is upscaled
 GOOGLE_MODELS = [
+    (OMNI, "video"),
     ("gemini-nano-banana-3", "image"), ("gemini-3.1-flash-image", "image"), ("gemini-3-pro-image", "image"), ("gemini-3.1-flash-lite-image", "image"),
 ]
 
@@ -1487,6 +1498,8 @@ class Google:
     def submit(self, model: str, payload: dict) -> dict:
         if GOOGLE_RETIRED.match(model):
             raise SystemExit(VEO_GONE)
+        if model == OMNI:
+            return self._omni(payload)
         if model.startswith("veo-"):
             inst: dict = {"prompt": payload.get("prompt", "")}
             if payload.get("image_url"):
@@ -1528,6 +1541,33 @@ class Google:
             raise ProviderError("Google returned no image (it may have been blocked by safety filters).", 422)
         return self._inline_result(base64.b64decode(data))
 
+    def _omni(self, payload: dict) -> dict:
+        """One video from the Interactions API. The finished file is asked for by link, which is only given in this first answer."""
+        parts = []
+        if payload.get("image_url"):
+            d = self._inline(payload["image_url"])
+            parts.append({"type": "image", "mime_type": d["mimeType"], "data": d["data"]})
+        parts.append({"type": "text", "text": payload.get("prompt", "")})
+        shape = {"type": "video", "delivery": "uri", "aspect_ratio": payload.get("aspect_ratio") or "16:9", "resolution": payload.get("resolution") or "720p",
+                 "duration": f"{int(_seconds_of(payload.get('duration')) or 8)}s"}
+        body = {"model": OMNI, "input": parts, "response_format": shape}
+        if len(parts) > 1:
+            body["generation_config"] = {"video_config": {"task": "image_to_video"}}
+        r = requests.post(f"{self.base}/interactions", json=body, headers={**self.h, "Api-Revision": "2026-05-20"}, timeout=900)
+        _raise(r)
+        j = r.json()
+        it = j.get("interaction", j)
+        for step in it.get("steps", []):
+            for c in step.get("content", []) if step.get("type", "model_output") == "model_output" else []:
+                if c.get("type") != "video":
+                    continue
+                found = re.search(r"files/([A-Za-z0-9_-]+)", str(c.get("uri") or ""))
+                if found:
+                    return {"id": "omni-" + found[1]}
+                if c.get("data"):
+                    return self._inline_result(base64.b64decode(c["data"]), ".mp4")
+        raise ProviderError("Google returned no video (it may have been blocked by safety filters).", 422)
+
     def interact(self, body: dict) -> list[tuple[str, bytes]]:
         """One request to the Interactions API; every picture that comes back, as (mime type, bytes), in order."""
         r = requests.post(f"{self.base}/interactions", json=body, headers={**self.h, "Api-Revision": "2026-05-20"}, timeout=600)
@@ -1543,10 +1583,10 @@ class Google:
         return out
 
     @staticmethod
-    def _inline_result(data: bytes) -> dict:
+    def _inline_result(data: bytes, ext: str = ".png") -> dict:
         tmp = os.path.join(os.path.expanduser("~"), ".pulseframe", "incoming")
         os.makedirs(tmp, exist_ok=True)
-        path = os.path.join(tmp, f"{uuid.uuid4().hex}.png")
+        path = os.path.join(tmp, f"{uuid.uuid4().hex}{ext}")
         with open(path, "wb") as f:
             f.write(data)
         return {"id": "inline-" + os.path.basename(path), "file": path}
@@ -1554,6 +1594,15 @@ class Google:
     def poll(self, model: str, rid: str, meta: dict | None = None) -> dict:
         if rid.startswith("inline-"):
             return {"state": "done", "url": "file:" + (meta or {}).get("file", "")}
+        if rid.startswith("omni-"):
+            r = http_get(f"{self.base}/files/{rid[5:]}", headers=self.h)
+            _raise(r)
+            state = r.json().get("state")
+            if state == "FAILED":
+                return {"state": "failed", "error": "Google could not make this video."}
+            if state != "ACTIVE":
+                return {"state": "running", "detail": "generating"}
+            return {"state": "done", "url": f"{self.base}/files/{rid[5:]}:download?alt=media", "auth": True}
         r = http_get(f"{self.base}/{rid}", headers=self.h)
         _raise(r)
         op = r.json()
@@ -3253,6 +3302,11 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
         return {"usd": 0.0, "basis": "Runs on your ComfyUI: no provider charge."}
     if provider == "openai":
         return {"usd": None, "basis": "OpenAI bills per image by size and quality; see your OpenAI usage page."}
+    if provider == "google" and model == OMNI:
+        res = str(payload.get("resolution") or "720p").lower()
+        secs = _seconds_of(payload.get("duration")) or 8.0
+        rate = OMNI_PER_SECOND.get(res, OMNI_PER_SECOND["1080p"])
+        return {"usd": round(rate * secs, 3), "basis": f"${rate}/s x {secs:g}s at {res} (Google's list price)"}
     if provider == "google" and model == NANO_BANANA_3:
         size = str(payload.get("image_size") or "1K")
         if size in NANO_BANANA_3_USD:

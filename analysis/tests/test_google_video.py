@@ -7,7 +7,7 @@ DEAD = ["veo-3.1-generate-preview", "veo-3.1-fast-generate-preview", "veo-3.1-li
 
 
 def test_shut_down_models_are_not_offered_or_chosen():
-    assert not [m for m, k in render.GOOGLE_MODELS if k == "video"]
+    assert not [m for m, k in render.GOOGLE_MODELS if k == "video" and m in DEAD]
     assert "google" not in render.AUTO and "google" not in router.FAMILIES["veo"]
     assert not [1 for (_, kind), prefs in routing.PREFS.items() if kind == "video" for _, ps in prefs if "google" in ps]
     with pytest.raises(SystemExit):

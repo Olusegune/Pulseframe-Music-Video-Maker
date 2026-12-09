@@ -62,7 +62,7 @@ export function JobChip({ job }: { job?: Job }) {
 
 /** Pick the provider to use by default: whichever has a key, fal first. */
 export const defaultProvider = (keys: KeyStatus) => (keys.fal ? "fal" : keys.kie ? "kie" : keys.google ? "google" : "fal");
-/** Google makes pictures only here: its video models are shut down. */
+/** Google video (Omni, 16:9 only) is chosen by hand, never by default. */
 export const defaultVideoProvider = (keys: KeyStatus) => (keys.fal || !keys.kie ? "fal" : "kie");
 
 // ---------------------------------------------------------------- inspector panel
@@ -247,7 +247,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         ) : (
           <>
             <div className="seg" role="group" aria-label="Provider">
-              {(["fal", "kie", "comfyui"] as const).map((p) => (
+              {(["fal", "kie", "google", "comfyui"] as const).map((p) => (
                 <button key={p} className={provider === p ? "on" : ""} onClick={() => { setAdvised(null); setProvider(p); setModel(AUTO_MODEL[p] ?? ""); setPins({}); }}>
                   <i className={`key-dot ${p === "comfyui" || keys[p] ? "on" : ""}`} title={p === "comfyui" ? "Runs on your computer" : keys[p] ? "Key added" : "No key yet"} />
                   {PROVIDER_NAME[p]}

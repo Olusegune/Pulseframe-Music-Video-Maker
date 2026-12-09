@@ -7,7 +7,7 @@ import * as I from "./icons";
 
 export const COMPARE_MAX = 4;
 const NAMES: Record<string, string> = { fal: "fal.ai", kie: "Kie.ai", google: "Google", comfyui: "ComfyUI" };
-const PROVIDERS = ["fal", "kie", "comfyui"] as const;
+const PROVIDERS = ["fal", "kie", "google", "comfyui"] as const;
 const ACTIVE = ["queued", "submitting", "submitted"];
 const isVideo = (p: string) => /\.(mp4|mov|webm|m4v)$/i.test(p);
 const keyOf = (m: { provider: string; model: string }) => `${m.provider}|${m.model}`;
