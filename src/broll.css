@@ -48,3 +48,4 @@
 .br-pic img, .br-ph { display: block; width: 100%; aspect-ratio: 21 / 9; object-fit: cover; background: #0d0f14; }
 .br-ph { display: grid; place-items: center; font-size: 12px; opacity: .6; }
 .br-pic figcaption { padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.br-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }

@@ -34,8 +34,11 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const [live, setLive] = useState<{ at: number; len: number } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [pin, setPin] = useState<{ provider: string; model: string } | null>(null);
+  const [vpin, setVpin] = useState<{ provider: string; model: string } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [vconfirm, setVconfirm] = useState(false);
   const imagePin = pinProp ?? pin;
-  useEffect(() => { try { void api.routing<{ image?: { provider?: string | null; model?: string }; pins?: { image?: { provider?: string; model?: string } } }>(dir, "status").then((r) => { const x = r.pins?.image?.provider && r.pins.image.model ? r.pins.image : r.image; if (x?.provider && x.model) setPin({ provider: x.provider, model: x.model }); }).catch(() => {}); } catch { /* no routing here */ } }, [dir]);
+  useEffect(() => { try { void api.routing<{ image?: { provider?: string | null; model?: string }; pins?: { image?: { provider?: string; model?: string }; video?: { provider?: string; model?: string } } }>(dir, "status").then((r) => { const x = r.pins?.image?.provider && r.pins.image.model ? r.pins.image : r.image; if (x?.provider && x.model) setPin({ provider: x.provider, model: x.model }); const v = r.pins?.video; if (v?.provider && v.model) setVpin({ provider: v.provider, model: v.model }); }).catch(() => {}); } catch { /* no routing here */ } }, [dir]);
   const [look, setLook] = useState<Record<string, number>>({});
   const lane = useRef<HTMLDivElement>(null);
   const dur = Math.max(1, duration || 1);
@@ -65,6 +68,18 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
     setConfirm(false); setErr(""); setNote("");
     try { const jobs = await api.queueRender(dir, needPicture, imagePin.provider, imagePin.model, {}, [], "image"); onQueued?.(jobs); setNote(`Sent ${needPicture.length} picture${needPicture.length === 1 ? "" : "s"} to ${imagePin.provider}. They appear in the Studio's queue; when ready, approve them and make the video from the shot's own panel.`); }
     catch (e) { setErr(errorText(e)); }
+  };
+  const secOf = (id: string) => (st?.sources ?? []).find((x) => x.id === id)?.seconds ?? 4;
+  const paidSeconds = picked.reduce((n, id) => n + Math.max(5, Math.ceil(secOf(id))), 0);           // the models bill in whole seconds, 5 at least
+  const FAL_LISTED_PER_S = 0.2;                                                                    // fal's published rate for Happy Wan (read 2026-12-09); the app has no price for it, so this is a ceiling, never a quote
+  const makeVideos = async () => {
+    if (!vpin) return;
+    setVconfirm(false); setErr(""); setNote("");
+    try {
+      for (const id of picked) { const j = picOf(id); if (j?.state === "ready") await api.library(dir, "choose_keyframe", { shot: id, job: j.id }); }
+      const out = await api.queueRender(dir, picked, vpin.provider, vpin.model, {}, [], "video");
+      onQueued?.(out); setNote(`Sent ${picked.length} video${picked.length === 1 ? "" : "s"} to ${vpin.provider}. They take a few minutes; the Studio's queue shows progress.`); setPicked([]);
+    } catch (e) { setErr(errorText(e)); }
   };
   const unplaced = (st?.sources ?? []).filter((s) => !s.used);
 
@@ -204,10 +219,17 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         <div className="br-pics-grid">{pics.map(({ id, job, name }) => (
           <figure key={id} className="br-pic">
             {job!.output && (job!.state === "ready" || job!.state === "failed") ? <img src={api.mediaUrl(`${dir}/${job!.output}`)} alt={`Picture for ${name}`} loading="lazy" /> : <div className="br-ph" aria-hidden="true">{job!.state}</div>}
-            <figcaption><b>{name}</b> <span className="dim">{job!.state === "ready" ? "ready" : job!.state === "failed" && job!.output ? "made, not yet confirmed" : job!.state}</span>
+            <figcaption>{job!.state === "ready" && <label className="br-pick"><input type="checkbox" checked={picked.includes(id)} onChange={(e) => setPicked((cur) => e.target.checked ? [...cur, id] : cur.filter((x) => x !== id))} aria-label={`Make a video of ${name}`} /> Make a video</label>}<b>{name}</b> <span className="dim">{job!.state === "ready" ? "ready" : job!.state === "failed" && job!.output ? "made, not yet confirmed" : job!.state}</span>
               {job!.state === "failed" && job!.output && job!.provider_job_id && <button className="btn small" onClick={() => void recheck(job!)}>Check again (no charge)</button>}</figcaption>
           </figure>))}</div>
       </section>}
+      {!!picked.length && <div className="br-pics" role="group" aria-label="Make videos">
+        <b>{picked.length} video{picked.length === 1 ? "" : "s"} chosen ({paidSeconds} s billed).</b>
+        <span className="dim">{vpin ? `${vpin.model}. The app has no price for this model; fal lists $${FAL_LISTED_PER_S.toFixed(2)} a second, so at most about $${(paidSeconds * FAL_LISTED_PER_S).toFixed(2)}. Each picture is made the shot's keyframe first.` : "Choose a video model for this project first."}</span>
+        <button className="btn primary" disabled={!vpin} onClick={() => setVconfirm(true)}>Make {picked.length} video{picked.length === 1 ? "" : "s"}…</button>
+      </div>}
+      {vconfirm && vpin && <ConfirmRender count={picked.length} seconds={0} provider={vpin.provider} model={vpin.model} kind="video" dir={dir} shots={picked} modelId={vpin.model}
+        onCancel={() => setVconfirm(false)} onConfirm={() => void makeVideos()} />}
       {confirm && imagePin && <ConfirmRender count={needPicture.length} seconds={0} provider={imagePin.provider} model={imagePin.model} kind="image" dir={dir} shots={needPicture} modelId={imagePin.model}
         onCancel={() => setConfirm(false)} onConfirm={() => void makePictures()} />}
       {!st?.clips.length && !unplaced.length && <p className="br-empty">Nothing is laid over the film yet. Describe a cutaway above to start.</p>}

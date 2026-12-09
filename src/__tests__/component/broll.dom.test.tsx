@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const timeline = vi.fn();
 const queueRender = vi.fn();
 const resolveJob = vi.fn();
+const library = vi.fn();
 vi.mock("../../Render", () => ({ ConfirmRender: ({ onConfirm }: { onConfirm: () => void }) => <button onClick={onConfirm}>Yes, send</button> }));
-vi.mock("../../api", () => ({ api: { timeline: (...a: unknown[]) => timeline(...a), queueRender: (...a: unknown[]) => queueRender(...a), resolveJob: (...a: unknown[]) => resolveJob(...a), mediaUrl: (p: string) => p, routing: () => Promise.resolve({ image: { provider: "google", model: "gemini-nano-banana-3" } }) }, errorText: (e: unknown) => String(e) }));
+vi.mock("../../api", () => ({ api: { timeline: (...a: unknown[]) => timeline(...a), queueRender: (...a: unknown[]) => queueRender(...a), resolveJob: (...a: unknown[]) => resolveJob(...a), library: (...a: unknown[]) => library(...a), mediaUrl: (p: string) => p, routing: () => Promise.resolve({ image: { provider: "google", model: "gemini-nano-banana-3" }, pins: { video: { provider: "fal", model: "alibaba/happy-wan/reference-to-video" } } }) }, errorText: (e: unknown) => String(e) }));
 import { BrollSheet } from "../../BrollSheet";
 
 const STATE = { tracks: [{ id: "T1", name: "Main", role: "main", order: 0 }, { id: "T2", name: "B-roll", role: "broll", order: 1, visible: true, audio: { mute: true } }], can_undo: true, sources: [{ id: "B01-01", name: "Rain on glass", seconds: 4, used: true }],
@@ -94,5 +95,19 @@ describe("B-roll sheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check again (no charge)" }));
     await waitFor(() => expect(resolveJob).toHaveBeenCalledWith("d", "j1", "recheck"));
     expect(queueRender).not.toHaveBeenCalled();
+  });
+  it("a chosen picture becomes the keyframe first, and the video is sent only after the price sheet is confirmed", async () => {
+    library.mockResolvedValue({});
+    const job = { id: "j1", shot_id: "B01-01", kind: "image", state: "ready", output: "generations/B01-01.png", created: 5 };
+    render(<BrollSheet dir="d" duration={60} time={10} onClose={() => {}} jobs={[job as never]} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Make a video of Rain on glass" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Make 1 video/ }));
+    expect(queueRender).not.toHaveBeenCalled();
+    expect(library).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText("Yes, send"));
+    await waitFor(() => expect(queueRender).toHaveBeenCalled());
+    expect(library).toHaveBeenCalledWith("d", "choose_keyframe", { shot: "B01-01", job: "j1" });
+    expect(queueRender.mock.calls[0].slice(0, 3)).toEqual(["d", ["B01-01"], "fal"]);
+    expect(queueRender.mock.calls[0][6]).toBe("video");
   });
 });
