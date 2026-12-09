@@ -147,7 +147,7 @@ def propose(d: str) -> dict:
         for s in chosen:
             s.update(state="awaiting_approval", reservation=rid)
         b = {"n": n, "state": "awaiting", "steps": [s["id"] for s in chosen], "reservation": rid, "usd": res["reservation"]["usd"],
-             "first": n == 1 and "before_first_spend" in a["checkpoints"], "provider": chosen[0]["provider"], "kind": chosen[0]["kind"], "shots": [s["shot"] for s in chosen]}
+             "created": int(time.time()), "first": n == 1 and "before_first_spend" in a["checkpoints"], "provider": chosen[0]["provider"], "kind": chosen[0]["kind"], "shots": [s["shot"] for s in chosen]}
         r["batches"].append(b)
         _log(r, f"proposed batch {n}: {len(chosen)} step(s), about ${b['usd']:.2f} held")
         _save(d, r)
@@ -209,6 +209,7 @@ def observe_locked(d: str, r: dict) -> None:
         jobs = {j["id"]: j for j in (_read(os.path.join(d, "jobs.json"), {"jobs": []}) or {}).get("jobs", []) if isinstance(j, dict)}
     except AttributeError:
         raise SystemExit("jobs.json is damaged, so the run cannot be brought up to date.") from None
+    _adopt_queued(d, r, jobs)                          # a batch the filmmaker queued from the price sheet is recognised by its jobs: no screen has to tell the run
     ready_now = {c["source"] for c in timeline.state(d)["clips"] if c["take"] == "ready"}
     for s in r["steps"]:
         if s["state"] in ("done", "escalated"):
@@ -232,6 +233,31 @@ def observe_locked(d: str, r: dict) -> None:
     if r["status"] == "active" and all(s["state"] == "done" for s in r["steps"]):
         r["status"] = "done"
         _log(r, "all steps done")
+
+
+def _adopt_queued(d: str, r: dict, jobs: dict) -> None:
+    """A waiting batch whose every shot now has a job (same service and kind, made after the batch was proposed, not failed) was queued by the filmmaker through the confirmed path. Record it: the
+    reservation's money passes to those jobs. A batch only partly queued stays waiting (its hold keeps counting, which is the cautious side)."""
+    used = {j for s in r["steps"] for j in s["jobs"]}
+    for b in r["batches"]:
+        if b["state"] != "awaiting":
+            continue
+        found = {}
+        for shot in b["shots"]:
+            hit = [j for j in jobs.values() if j.get("shot_id") == shot and j.get("provider") == b["provider"] and j.get("kind", "video") == b["kind"] and j["id"] not in used
+                   and j.get("state") in ("queued", "submitting", "submitted", "ready") and float(j.get("created") or 0) >= float(b.get("created", 0)) - 1]
+            if hit:
+                found[shot] = max(hit, key=lambda j: float(j.get("created") or 0))["id"]
+        b["queued_so_far"] = len(found)
+        if len(found) != len(b["shots"]):
+            continue
+        ledger.commit(d, b["reservation"], list(found.values()))
+        b["state"] = "queued"
+        for s in r["steps"]:
+            if s["id"] in b["steps"]:
+                s.update(state="queued", jobs=s["jobs"] + [found[s["shot"]]], attempts=s["attempts"] + 1)
+        used.update(found.values())
+        _log(r, f"batch {b['n']} was queued from the price sheet")
 
 
 def observe(d: str) -> dict:

@@ -195,3 +195,30 @@ def test_the_controller_never_calls_the_renderer_or_a_provider():
     code = "\n".join(l for l in src.splitlines() if not l.strip().startswith("#"))
     for word in ("import render", "from . import render", "requests", "subprocess", "enqueue", "queueRender"):
         assert word not in code, word
+
+
+def test_a_batch_queued_from_the_price_sheet_is_recognised_without_any_screen_telling_the_run(proj):
+    ids = _setup(proj, batch=3.0)
+    base = ledger.status(proj)["committed_usd"]
+    controller.plan(proj)
+    b = controller.propose(proj)["batch"]
+    for s in b["shots"][:2]:
+        _job(proj, s, f"q-{s}", shot_id=s, state="queued", estimate_usd=1.0)
+    st = controller.observe(proj)
+    assert st["waiting_batch"]["n"] == b["n"] and st["steps"][0]["state"] == "awaiting_approval"        # only two of three: still waiting, hold kept
+    assert ledger.status(proj)["held_usd"] == pytest.approx(3.0)
+    _job(proj, b["shots"][2], f"q-{b['shots'][2]}", shot_id=b["shots"][2], state="queued", estimate_usd=1.0)
+    st = controller.observe(proj)
+    assert st["waiting_batch"] is None and {s["state"] for s in st["steps"]} == {"queued"}
+    s = ledger.status(proj)
+    assert s["held_usd"] == 0 and s["committed_usd"] == pytest.approx(base + 3.0)
+    assert controller.observe(proj)["counts"] == {"queued": 3}                                      # idempotent
+
+
+def test_a_job_on_another_service_or_from_before_the_batch_is_not_taken_for_it(proj):
+    ids = _setup(proj, n=1)
+    controller.plan(proj)
+    b = controller.propose(proj)["batch"]
+    _job(proj, ids[0], "other", shot_id=ids[0], state="queued", provider="kie", estimate_usd=1.0)
+    _job(proj, ids[0], "old", shot_id=ids[0], state="queued", created=1.0, estimate_usd=1.0)
+    assert controller.observe(proj)["waiting_batch"]["n"] == b["n"]

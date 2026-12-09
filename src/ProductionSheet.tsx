@@ -44,7 +44,7 @@ export function ProductionSheet({ dir, onClose }: { dir: string; onClose: () => 
         {!!run.needs_a_person?.length && <div role="alert" className="error-text"><b>Needs you:</b> {run.needs_a_person.join("; ")}</div>}
         {run.waiting_batch && <div role="group" aria-label="Waiting batch" className="el-quote">
           <p><b>Batch {run.waiting_batch.n} is waiting for you:</b> {run.waiting_batch.shots.join(", ")} on {run.waiting_batch.provider} ({run.waiting_batch.kind}), {usd(run.waiting_batch.usd)} held{run.waiting_batch.first ? ". This is the first batch the agreement asks you to check." : "."}</p>
-          <p className="dim">To go ahead, queue these shots from the Studio's price sheet and confirm the price there. This sheet does not queue anything.</p>
+          <p className="dim">To go ahead, queue these shots from the Studio's price sheet and confirm the price there. This sheet does not queue anything; once every shot has its job the run notices by itself.</p>
           <button className="btn ghost small" onClick={() => act("decline", { batch: run.waiting_batch!.n }, "Declined. The money is released.")}>Decline and release the money</button>
         </div>}
         <ul className="dim">{(run.steps ?? []).map((s) => <li key={s.id}>{s.shot}: {WORDS[s.state] ?? s.state} <span>({s.kind} on {s.provider}, about {usd(s.est_usd)}{s.attempts ? `, tried ${s.attempts}` : ""})</span></li>)}</ul>
