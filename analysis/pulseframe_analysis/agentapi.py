@@ -607,6 +607,8 @@ def _involved(args: dict) -> list[str]:
 def _revision(d: str, ids: list[str]) -> str:
     """A fingerprint of the settings of these shots: a proposal is only applied if it is still the same when the filmmaker says yes."""
     parts = {}
+    for name in ("timeline.json", "coverage.json"):          # the timeline and the coverage plan: a proposal about them is stale once either has been edited
+        parts[name] = (_read(os.path.join(d, name), {}) or {}).get("revision") if os.path.exists(os.path.join(d, name)) else None
     for name in ("shots.json", "compose.json"):             # the settings an agent's tools change
         st = _read(os.path.join(d, name), {}) or {}
         parts[name] = {i: st.get(i, {}) for i in sorted(set(ids))} if isinstance(st, dict) else {}
@@ -634,6 +636,10 @@ def _as(who: str):
 
 
 # ---------------------------------------------------------------- calling a tool
+
+from . import agent_timeline as _agent_timeline   # noqa: E402  (B-roll, timeline and coverage tools; registered here so there is one TOOLS table even when this file runs as __main__)
+_agent_timeline.register(tool, ToolError)
+
 
 def call(d: str, name: str, args: dict | None, mode: str = "propose", who: str = "agent") -> dict:
     """Run one tool as `who`. Returns the tool's result; raises ToolError for a refused request."""

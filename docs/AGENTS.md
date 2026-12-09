@@ -75,3 +75,15 @@ python -m pulseframe_analysis.agentapi reject <project> <id>
 ## Take windows without an agent
 
 `python -m pulseframe_analysis.fit list|set|clear <project> --data JSON` and `python -m pulseframe_analysis.guardian check <project>` give the same information as the Export sheet.
+
+## B-roll, the timeline and the coverage plan
+
+Nineteen tools let an agent plan and edit B-roll with the same engine the app's **Actions > B-roll** sheet uses (so the same rules, locks and refusals):
+
+- **Read:** `timeline_capabilities` (what this version can and cannot do: 24 fps only, fades only, up to 7 B-roll tracks), `list_tracks`, `list_clips`, `get_broll_source`, `model_inputs` (the prompt that would be used; the model, references and price are shown in the app), `estimate_work` (counts, no price), `get_coverage_plan`, `validate_coverage_plan`.
+- **Write (a proposal in the default mode, applied by you; immediate only in apply mode):** `create_broll_source`, `set_broll_direction` (**source-wide**: every clip using the shot changes, and the answer lists them), `place_clip`, `move_clip`, `trim_clip`, `split_clip`, `unplace_clip` (the shot, its takes and approvals stay), `set_clip_look`, `set_track_options`, `set_production_brief`, `edit_coverage_interval`.
+- **Never:** render, spend, send or delete. Making a take for a B-roll shot is done in the app with the price shown first. Text an agent writes into a brief, a plan or a description is stored as data and is never run.
+- **Stale proposals:** a proposal about the timeline or plan is not applied if either was edited after it was made. An interval edit carries the plan revision the agent read, and is refused if the plan has moved.
+- **Coverage plan:** a brief, how lyrics are read (literal, symbolic or mixed), and intervals (performance, B-roll, graphics, composite) with camera, action, assets and dependencies. `validate_coverage_plan` shows where the plan and the timeline disagree. It is a plan, not a program.
+
+Which clients were tried: only the test harness (direct tool calls) in this version. No external MCP client or built-in-brain adapter was checked with these tools, and a client that cannot call tools reliably or cannot see pictures cannot use all of them.
