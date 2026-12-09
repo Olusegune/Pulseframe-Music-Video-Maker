@@ -84,6 +84,7 @@ def test_the_cli_prints_the_plan(tmp_path, capsys):
 # Every module that queues renders, and who answers for it. A new file that calls enqueue must be added here on purpose, with a spendplan entry or a reason.
 ENQUEUE_CALLERS = {
     "agentapi.py": "agent apply: the shell redeems a token against the request's own shots (lib.rs agent)",
+    "autonomy.py": "run by itself (4c): no price sheet by design; the filmmaker's typed authorization, pictures only, limits and expiry are the consent (lib.rs autonomy checks the phrase and keys)",
     "budget.py": "reroute: spendplan budget",
     "compose.py": "queue_motion: spendplan compose",
     "handfix.py": "queue: spendplan hand_fix",
