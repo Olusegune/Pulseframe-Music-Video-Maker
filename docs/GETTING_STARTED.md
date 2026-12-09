@@ -1675,3 +1675,6 @@ It stops and asks you when: a shot has been tried as many times as the agreement
 Where things live: `agreement.json`, `ledger.json`, `production_run.json`, `coverage.json`, `timeline.json`, `broll.json` in the project folder. Deleting a file removes that feature's data for the project and changes nothing else. See `docs/production-tracks/` for the design, each step's tests and limits, and the known gaps.
 
 **Run by itself (pictures only).** Once you have approved the first batch on the price sheet, the Production run sheet can let a few more batches of *pictures* go on their own. Set the most to spend a day, the number of batches and the hours (at most 12), type `RUN BY ITSELF`, and press **Allow it**. It stays inside your signed agreement and these limits, never retries, and turns itself off at the first failure, unknown price, change to the plan or agreement, or when the time ends; the sheet says why. It only moves while the sheet is open. **Halt now** stops it and pauses the run; work already with a provider carries on and is still charged. Videos and lip-sync always wait for you.
+
+![Run by itself, off, and running](img/production-run.png)
+![Running by itself, with Halt now](img/production-run-by-itself.png)

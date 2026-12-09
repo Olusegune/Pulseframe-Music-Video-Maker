@@ -36,7 +36,7 @@ test.describe("B-roll and the production run", () => {
     const dlg = await openFromPalette(page, /Production run/, "Production run");
     await expect(dlg).toContainText("No run yet");
     await expect(dlg.getByRole("button", { name: "Plan the run" })).toBeDisabled();
-    await expect(dlg).toContainText("Nothing here queues or charges anything");
+    await expect(dlg).toContainText("By default nothing here queues or charges anything");
   });
 
   test("Production run has no serious accessibility violations", async ({ page }) => {

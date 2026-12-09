@@ -145,6 +145,11 @@ mockIPC((cmd, a) => {
       sources: [{ id: "B01-01", name: "Rain on a window", seconds: 4, used: true }, { id: "B02-01", name: "A moth at a streetlight", seconds: 3, used: true }, { id: "B03-01", name: "Empty platform at dawn", seconds: 5, used: false }],
       clips: [{ id: "C0001", track: "T2", source: "B01-01", at_s: 22, seconds: 4, name_of_source: "Rain on a window", take: "ready", source_missing: false, opacity: 1, scale: 1, fade_in: 6, fade_out: 6 },
         { id: "C0002", track: "T3", source: "B02-01", at_s: 25.5, seconds: 3, name_of_source: "A moth at a streetlight", take: "none", source_missing: false, opacity: 0.7, scale: 0.6, fade_in: 0, fade_out: 12 }] };
+    case "autonomy": {
+      const on = location.search.includes("scene=productionauto");
+      return { enabled: on, who: "filmmaker", expires: Math.floor(Date.now() / 1000) + 5400, daily_cap_usd: 5, max_batches: 3, batches_made: on ? 1 : 0, spent_today_usd: on ? 1.5 : 0, ended: null,
+        now_allowed: { ok: on, why: "" }, can_authorize: { ok: true, why: "" }, kinds: ["image"], max_hours: 12, default_hours: 4 };
+    }
     case "production_run": return { run: "a1b2c3d4", status: "active", counts: { awaiting_approval: 2, queued: 1, done: 1, escalated: 1 }, agreement_binding: true,
       money: { charged_usd: 6.4, committed_usd: 9.1, held_usd: 2.5, room_usd: 8.4 }, stale: [], needs_a_person: ["B04-01: retry limit reached"],
       waiting_batch: { n: 2, usd: 2.5, shots: ["B02-01", "B03-01"], provider: "fal", kind: "video", first: false },
@@ -548,6 +553,7 @@ const scenes: Record<string, () => ReactNode> = {
   editpass: () => <EditPassSheet dir={DIR} onClose={noop} />,
   broll: () => <BrollSheet dir={DIR} duration={180} time={31} selected="C0001" zoom0={8} onClose={noop} />,
   production: () => <ProductionSheet dir={DIR} onClose={noop} />,
+  productionauto: () => <ProductionSheet dir={DIR} onClose={noop} />,
   directorchat: () => <div style={{ height: "100vh", display: "flex", justifyContent: "flex-end" }}><AssistantPanel dir={DIR} open onOpen={noop} onFold={noop} /></div>,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,
   planbudget: () => <RoutingSheet dir={DIR} onClose={noop} />,

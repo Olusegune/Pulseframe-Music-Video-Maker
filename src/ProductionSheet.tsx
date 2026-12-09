@@ -72,7 +72,7 @@ export function ProductionSheet({ dir, onClose }: { dir: string; onClose: () => 
   return (
     <Sheet onDismiss={onClose} label="Production run" className="editpass production">
       <h2>Production run</h2>
-      <p className="sub">What is left to make, and the money for it. Nothing here queues or charges anything: a proposed batch only reserves money, and it is queued from the price sheet where you confirm.</p>
+      <p className="sub">What is left to make, and the money for it. By default nothing here queues or charges anything: a proposed batch only reserves money, and it is queued from the price sheet where you confirm. The one exception is <b>Run by itself</b> below, which is off until you turn it on.</p>
       {err && <div className="error-text" role="alert">{err}</div>}
       {note && <p className="dim" role="status">{note}</p>}
       {m && <p role="group" aria-label="Money"><b>Room {usd(m.room_usd)}</b> <span className="dim">· spent or queued {usd(m.committed_usd)} · held for the next batch {usd(m.held_usd)}{run?.agreement_binding ? "" : " · no signed agreement yet"}</span></p>}
@@ -99,7 +99,7 @@ export function ProductionSheet({ dir, onClose }: { dir: string; onClose: () => 
       </>}
       {run?.run && auto && <section aria-label="Run by itself" className="el-quote" style={{ marginTop: 12 }}>
         {auto.enabled ? <>
-          <p role="status"><b>Running by itself</b> <span className="dim">· {auto.kinds.join(" and ")} only · until {new Date((auto.expires ?? 0) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {auto.batches_made} of {auto.max_batches} batches · {usd(auto.spent_today_usd)} of {usd(auto.daily_cap_usd)} today</span></p>
+          <p role="status"><b>Running by itself</b> <span className="dim">· {auto.kinds.map((k) => (k === "image" ? "pictures" : k)).join(" and ")} only · until {new Date((auto.expires ?? 0) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {auto.batches_made} of {auto.max_batches} batches · {usd(auto.spent_today_usd)} of {usd(auto.daily_cap_usd)} today</span></p>
           {lastStep && <p className="dim">{lastStep}</p>}
           <p className="dim">It only takes a step while this sheet is open. Any failure, unknown price, edit to the plan or agreement, or the end of the time turns it off.</p>
           <button className="btn small" onClick={() => void halt()}>Halt now</button>
