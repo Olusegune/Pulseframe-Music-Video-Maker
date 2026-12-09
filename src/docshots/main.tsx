@@ -37,6 +37,7 @@ import { ReviewSheet } from "../Review";
 import { KeyframeTools } from "../KeyframeTools";
 import { DirectorStyleSheet } from "../DirectorStyle";
 import { EditPassSheet } from "../EditPassSheet";
+import { ElevateSheet } from "../ElevateSheet";
 import { AssistantPanel } from "../AssistantPanel";
 import { HandFix } from "../HandFix";
 import { RoutingSheet } from "../Routing";
@@ -220,6 +221,12 @@ mockIPC((cmd, a) => {
         { id: "approve", kind: "export", level: "note", title: "55 shots use the newest take because none was approved", detail: "That is fine if the newest is the one you want. Approve the takes you chose so a later render never replaces them.", shots: [], more: 0, open: "review", label: "Open Review" },
         { id: "climax", kind: "climax_pace", level: "note", title: "The high point (Final Chorus) is cut no faster than the rest", detail: "A climax usually cuts faster than what leads to it.", shots: ["S09-01", "S09-02", "S09-03"], more: 0, open: "review_cut" },
         { id: "identity", kind: "continuity", level: "note", title: "A character may look different in 3 shots", detail: "The wardrobe notes of the shots in a scene do not agree.", shots: ["S02-05", "S02-06", "S06-06"], more: 0, open: "review_cut" }] };
+    case "elevate": return { id: "abc1234567", advised: true, summary: "Strong colour and scale. The circles are the thread to pull.", motif: "circles", items: [
+        { id: "001", group: "flashes", shots: ["S04-02"], what: "4 one-beat flashes into the Chorus at 77 s", why: "They share one shape (circles), framed the same way." },
+        { id: "002", group: "hold", shots: ["S08-01", "S08-02"], what: "Hold S08-01 for 9.8 s instead of 3.2 s", why: "The biggest image in the film." },
+        { id: "003", group: "ending", shots: ["S12-03"], what: "End on the picture of S01-01 for the last 4.2 s", why: "Coming back to the first picture makes the film feel complete." },
+        { id: "004", group: "motion", shots: ["S02-02"], what: "S02-02: camera move pan left", why: "The shot before moves the same way." },
+        { id: "005", group: "rewrite", shots: ["S06-01"], what: "S06-01: new words for its picture: From far below, three silent faceless giants around a stone table", why: "The figures read like game villains." }] };
     case "edit_pass": return x.action === "styles" ? { styles: [{ id: "sleek", label: "Sleek", blurb: "Cuts on the beat. Dissolves only where the song changes section. Nothing showy." },
         { id: "kinetic", label: "Kinetic", blurb: "Cuts on the bar. A flash where the music lifts, a whip on a loud accent, a dissolve where it drops." },
         { id: "cinematic", label: "Cinematic", blurb: "Fewer, longer cuts on the bar. Slow dissolves where the music changes or is quiet. Shots end on their last frame." },
@@ -533,6 +540,7 @@ const scenes: Record<string, () => ReactNode> = {
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   directorstyle: () => <DirectorStyleSheet dir={DIR} onClose={noop} />,
   editpass: () => <EditPassSheet dir={DIR} onClose={noop} />,
+  elevate: () => <ElevateSheet dir={DIR} onClose={noop} />,
   directorchat: () => <div style={{ height: "100vh", display: "flex", justifyContent: "flex-end" }}><AssistantPanel dir={DIR} open onOpen={noop} onFold={noop} /></div>,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,
   planbudget: () => <RoutingSheet dir={DIR} onClose={noop} />,

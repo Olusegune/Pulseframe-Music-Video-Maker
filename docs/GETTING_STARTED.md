@@ -1641,3 +1641,13 @@ Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the se
 - **Apply is one undo step.** Untick what you do not want, press **Apply**, and **Undo all of it** puts everything back, as long as nothing else was changed in between (then it says so, and you undo the changes one at a time). A shot you locked, the song, the order of shots, the film's length, approved takes and every picture are never touched. If the film changed after the plan was made, it asks you to make the plan again.
 - **It is free and rule-based.** The plan is made on this computer from the song's beats and sections and your shots; no AI brain is used and nothing is sent or spent. It judges timing, structure and settings. It cannot tell whether a picture looks good.
 - **In the chat.** Ask the assistant to polish the film: it looks at the plan, tells you in a sentence or two, and files one suggestion with **Review the changes**. It can only name a style and a scene; it cannot write or change the plan, and it never applies it.
+
+## 41. Elevate my film: a director's touches
+
+**Elevate my film** (in the Ask the director panel) proposes what a music-video director might add to a finished cut. Tick what you want; one **Undo all of it** puts the film back. Nothing is rendered.
+
+![Elevate my film: flashes, a long hold, the ending, camera moves and weak pictures, each with a tick](img/elevate-my-film.png)
+
+- **Free, on this computer:** one-beat flashes of your own pictures into the choruses, a longer hold on one still where the song peaks, a return to the opening picture at the end, and different camera moves for moving stills that drift the same way in a row. It works from the song and your shots; it cannot see what is in your pictures. Locked shots are never touched.
+- **Ask the AI director (optional, paid unless your AI brain is local):** you see who receives what and the estimated price first. It looks at small copies of your pictures for a shape that ties the film together, the picture to hold, the picture to end on and weak shots, with new words for their picture. A new description changes nothing you can see until you make that picture again, at the usual price.
+- **What to expect:** these are suggestions to accept or refuse, not a guarantee of a better film. Watch the result with sound.
