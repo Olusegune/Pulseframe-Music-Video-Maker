@@ -9,6 +9,7 @@ makes it stop earlier, never later:
   * the price must be known (a number from the price check); an unknown price stops it, it never guesses;
   * one trouble (a failed or uncertain step, a step at its retry limit, a partly queued batch) turns it off for a person to look at; it never retries anything itself;
   * agreements that ask for a checkpoint at each scene refuse autonomy;
+  * PICTURES ONLY: video prices are not yet trusted, so autonomy refuses a run with any video or lip-sync step and stops at a batch of any kind but "image";
   * `halt` is the kill switch and also pauses the run: no new batch is proposed, work already with a provider carries on.
 
 It does not submit anything to a provider. It calls an injected `queue` function (by default the existing `render.enqueue`, with its own Local First and budget guards) that only makes QUEUED jobs;
@@ -27,6 +28,7 @@ import time
 from . import controller, ledger
 from .projectlock import locked, replace_keeping_damaged
 
+AUTONOMOUS_KINDS = ("image",)          # only the cheap, well-priced work may run unattended; widen this only once a kind's price is verified
 MAX_HOURS = 12.0
 DEFAULT_HOURS = 4.0
 DAY_S = 86400
@@ -92,6 +94,9 @@ def authorize(d: str, who: str, daily_cap_usd, max_batches, hours=DEFAULT_HOURS,
             raise SystemExit("Autonomous work needs a production run that is active.")
         if controller._stale(d, r):
             raise SystemExit("The run is out of date with the plan or the agreement. Plan again first.")
+        other = sorted({s["kind"] for s in r["steps"]} - set(AUTONOMOUS_KINDS))
+        if other:
+            raise SystemExit(f"Autonomous work is for pictures only. This run has {', '.join(other)} work, so every batch needs a person. Plan a pictures-only run.")
         if not any(b["state"] == "queued" and not b.get("autonomous") for b in r["batches"]):
             raise SystemExit("The first batch must be approved by a person on the price sheet before anything can run by itself.")
         cap = _num(daily_cap_usd, 0.5, float(ag["cap_usd"]), "The daily limit")
@@ -210,11 +215,24 @@ def step(d: str, queue=None, pricer=None, now: float | None = None) -> dict:
             _save(d, a)
             return {"did": "nothing", "why": "The number of batches allowed was reached."}
     waiting = next((b for b in r["batches"] if b["state"] == "awaiting"), None)
+    if waiting is not None and waiting["kind"] not in AUTONOMOUS_KINDS:
+        with locked(d):
+            a = load(d)
+            _end(a, f"{waiting['kind']} work is not allowed to run unattended", now)
+            _save(d, a)
+        return {"did": "nothing", "why": f"{waiting['kind']} work is not allowed to run unattended. Autonomous work is off; a person decides."}
     if waiting is None:
         try:
             waiting = controller.propose(d)["batch"]
         except SystemExit as e:
             return {"did": "nothing", "why": str(e)}
+        if waiting["kind"] not in AUTONOMOUS_KINDS:                  # belt and braces: authorize already refuses such a run
+            controller.decline(d, waiting["n"], "autonomy: pictures only")
+            with locked(d):
+                a = load(d)
+                _end(a, "only pictures may run unattended", now)
+                _save(d, a)
+            return {"did": "nothing", "why": "Only pictures may run unattended. Autonomous work is off; the money held was released."}
         with locked(d):
             a = load(d)
             a["pending_batch"] = waiting["n"]               # recorded before queueing: a crash now leaves a batch autonomy owns, which the next step finishes without a second proposal

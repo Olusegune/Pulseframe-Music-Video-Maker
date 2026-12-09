@@ -10,23 +10,24 @@ from tests.test_timeline import _job, proj  # noqa: F401
 pytestmark = pytest.mark.integration
 
 
-def _setup(proj, n=6, cap=30.0, batch=2.0, checkpoints=None):
+def _setup(proj, n=6, cap=30.0, batch=2.0, checkpoints=None, kinds=("image",)):
+    kinds = list(kinds)
     for i in range(n):
         sid = timeline.add_source(proj, f"S{i}", f"shot {i}", 1.0)["source"]
         timeline.place(proj, sid, 0.25 + i * 1.25, 1.0)
     coverage.add(proj, start=0, end=8, purpose="broll")
-    t = dict(cap_usd=cap, batch_max_usd=batch, retry_limit=1, margin=1.0, providers=["fal"], kinds=["video"])
+    t = dict(cap_usd=cap, batch_max_usd=batch, retry_limit=1, margin=1.0, providers=["fal"], kinds=kinds)
     if checkpoints is not None:
         t["checkpoints"] = checkpoints
     ledger.set_terms(proj, "filmmaker", **t)
     ledger.sign(proj)
-    controller.plan(proj)
+    controller.plan(proj, pricer=lambda kind: 1.0)          # each shot is held at $1, so a batch of $2 is two shots
 
 
 def _person_first_batch(proj):
     """What the price sheet does for the first batch: the person queues it."""
     b = controller.propose(proj)["batch"]
-    jobs = {s: _job(proj, s, f"p{i}", state="queued")["id"] for i, s in enumerate(b["shots"])}
+    jobs = {s: _job(proj, s, f"p{i}", state="queued", kind="image", estimate_usd=1.0)["id"] for i, s in enumerate(b["shots"])}
     controller.record_queued(proj, b["n"], jobs)
 
 
@@ -37,7 +38,7 @@ class Q:
 
     def __call__(self, batch):
         self.calls += 1
-        return {s: _job(self.proj, s, f"a{self.calls}{i}", state="queued")["id"] for i, s in enumerate(batch["shots"])}
+        return {s: _job(self.proj, s, f"a{self.calls}{i}", state="queued", kind="image", estimate_usd=1.0)["id"] for i, s in enumerate(batch["shots"])}
 
 
 def price(usd):
@@ -207,12 +208,17 @@ def test_a_crash_between_proposing_and_queueing_does_not_double_propose(proj):
 
 
 def test_it_never_goes_past_the_agreements_cap(proj):
-    _setup(proj, cap=9.0, batch=2.0)
+    _setup(proj, cap=30.0, batch=2.0)
+    base = ledger._money(proj)[1]                              # what the project already holds in jobs
+    ledger.set_terms(proj, "filmmaker", cap_usd=base + 5.5)    # room for the person's batch ($2) and one more ($2), not a third
+    ledger.sign(proj)
+    controller.stop(proj)
+    controller.plan(proj, pricer=lambda kind: 1.0)
     _person_first_batch(proj)
-    autonomy.authorize(proj, "filmmaker", 9.0, 9, 2, now=1000.0)
+    autonomy.authorize(proj, "filmmaker", base + 5.5, 9, 2, now=1000.0)
     q = Q(proj)
     assert autonomy.step(proj, q, price(2.0), now=1100.0)["did"] == "queued"
-    out = autonomy.step(proj, q, price(2.0), now=1200.0)           # the project already holds $4: 4 + 2 + 2 + 2 > 9, so the ledger refuses the third batch
+    out = autonomy.step(proj, q, price(2.0), now=1200.0)       # the third batch would pass the cap: the ledger refuses it
     assert out["did"] == "nothing" and q.calls == 1
 
 
@@ -241,3 +247,29 @@ def test_nothing_else_in_the_engine_or_the_app_turns_it_on():
         if "from . import autonomy" in text or "from .autonomy" in text or "pulseframe_analysis.autonomy" in text or "autonomy.step(" in text or "autonomy.authorize(" in text:
             users.append(f)
     assert users == [], users                     # 4c ships the guarded engine only: no screen, agent tool or schedule can start it yet
+
+
+def test_pictures_only_a_run_with_video_work_cannot_be_authorized(proj):
+    _setup(proj, kinds=("video",))
+    _person_first_batch(proj)
+    with pytest.raises(SystemExit, match="pictures only"):
+        autonomy.authorize(proj, "filmmaker", 10, 3, 2, now=1.0)
+
+
+def test_pictures_only_a_mixed_agreement_plans_pictures_and_works(proj):
+    _setup(proj, kinds=("image", "video"))             # the planner picks video when the agreement allows it, so this run is refused
+    _person_first_batch(proj)
+    with pytest.raises(SystemExit, match="pictures only"):
+        autonomy.authorize(proj, "filmmaker", 10, 3, 2, now=1.0)
+
+
+def test_pictures_only_a_video_batch_is_never_sent_unattended(proj):
+    _on(proj)
+    r = controller.load(proj)
+    for s in r["steps"]:
+        s["kind"] = "video"                            # the run is changed on disk after authorizing
+    controller._save(proj, r)
+    q = Q(proj)
+    out = autonomy.step(proj, q, price(2.0), now=1100.0)
+    assert out["did"] == "nothing" and q.calls == 0         # refused by the pictures-only rule or, before it, by the agreement (which allows only pictures here)
+    assert ledger.status(proj)["held_usd"] == 0
