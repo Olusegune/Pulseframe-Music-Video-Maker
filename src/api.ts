@@ -547,6 +547,7 @@ export const api = {
   editPass: <T = unknown>(dir: string, action: "styles" | "plan" | "apply" | "undo", data: Record<string, unknown> = {}) => invoke<T>("edit_pass", { dir, action, data }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
   timeline: <T = unknown>(dir: string, action: "state" | "add_source" | "place" | "move" | "trim" | "split" | "remove" | "duplicate" | "copy" | "lock" | "undo" | "add_track" | "set_track" | "reorder" | "remove_track" | "set_clip" | "composition", data: Record<string, unknown> = {}) => invoke<T>("timeline", { dir, action, data }),
+  productionLedger: <T = unknown>(dir: string, action: "status" | "get" | "set" | "sign" | "release" | "resolve" | "reconcile", data: Record<string, unknown> = {}) => invoke<T>("production_ledger", { dir, action, data }),
   versions: <T = unknown>(dir: string, action: "list" | "save" | "restore" | "diff" | "compare" | "remove", data: Record<string, unknown> = {}) => invoke<T>("versions", { dir, action, data }),
   directorsReview: <T = DirectorsReview>(dir: string, action: "review" | "propose", data: Record<string, unknown> = {}) => invoke<T>("directors_review", { dir, action, data }),
   castBoard: (dir: string) => invoke<CastBoard>("cast_board", { dir }),

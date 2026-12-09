@@ -59,7 +59,7 @@ HTTP_EXCLUDED = ("export_film",)   # over HTTP: a film takes minutes and a lot o
 TOOLS: dict[str, dict] = {}
 # Tools that use a picture the filmmaker gave the assistant in the app. Only the chat offers them (not an outside program), and they only ever suggest.
 PICTURE_TOOLS = ("picture_for_asset", "new_asset_from_picture", "picture_for_shot")
-ALWAYS_PROPOSE = PICTURE_TOOLS + ("edit_my_film",)          # these never act at once, in any mode: the filmmaker reviews and applies
+ALWAYS_PROPOSE = PICTURE_TOOLS + ("edit_my_film", "propose_agreement_terms")          # these never act at once, in any mode: the filmmaker reviews and applies
 
 
 class ToolError(Exception):
@@ -639,6 +639,8 @@ def _as(who: str):
 
 from . import agent_timeline as _agent_timeline   # noqa: E402  (B-roll, timeline and coverage tools; registered here so there is one TOOLS table even when this file runs as __main__)
 _agent_timeline.register(tool, ToolError)
+from . import agent_ledger as _agent_ledger   # noqa: E402  (the production agreement and the budget room)
+_agent_ledger.register(tool, ToolError)
 
 
 def call(d: str, name: str, args: dict | None, mode: str = "propose", who: str = "agent") -> dict:
