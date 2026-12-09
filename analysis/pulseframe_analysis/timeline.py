@@ -229,10 +229,8 @@ def remove_source(d: str, sid: str) -> dict:
 # ---------------------------------------------------------------- clips
 
 def place(d: str, sid: str, at_s: float, seconds: float | None = None, track: str = BROLL) -> dict:
-    """Put a B-roll shot on the song from `at_s` for `seconds` (default: its own length)."""
+    """Put a B-roll shot on the song from `at_s` for `seconds` (default: its own length), on a B-roll track."""
     check_id(sid)
-    if track != BROLL:
-        raise SystemExit("Only the B-roll track takes clips in this version.")
     with locked(d):
         sh = source(d, sid)
         if not sh:
@@ -241,15 +239,17 @@ def place(d: str, sid: str, at_s: float, seconds: float | None = None, track: st
         before = copy.deepcopy(t)
         if len(t["clips"]) >= MAX_CLIPS:
             raise SystemExit("That is as many clips as one timeline holds.")
-        if _track(t, BROLL).get("locked"):
+        if _track(t, track).get("role") != "broll":
+            raise SystemExit("Clips go on a B-roll track: the main track is the film's own shots.")
+        if _track(t, track).get("locked"):
             raise SystemExit("That track is locked. Unlock it to add clips.")
         a = _frames(at_s)
         n = _frames(seconds if seconds is not None else sh["duration_seconds"])
         _check_span(d, a, a + n)
-        _free(t, BROLL, a, a + n)
+        _free(t, track, a, a + n)
         cid = f"C{int(t.get('next_clip', 1)):04d}"
         t["next_clip"] = int(t.get("next_clip", 1)) + 1
-        t["clips"].append({"id": cid, "track": BROLL, "source": sid, "take": None, "at": a, "src_in": 0, "src_out": n, "rate": {"num": 1, "den": 1}, "opacity": 1.0, "name": "", "locked": False})
+        t["clips"].append({"id": cid, "track": track, "source": sid, "take": None, "at": a, "src_in": 0, "src_out": n, "rate": {"num": 1, "den": 1}, "opacity": 1.0, "scale": 1.0, "x": 0.0, "y": 0.0, "fade_in": 0, "fade_out": 0, "name": "", "locked": False})
         _commit(d, t, before, f"placed {sid}")
     return {"clip": cid, "at_s": a / FPS, "seconds": n / FPS}
 
@@ -303,8 +303,9 @@ def split(d: str, cid: str, at_s: float) -> dict:
         k = f - int(c["at"])
         nid = f"C{int(t.get('next_clip', 1)):04d}"
         t["next_clip"] = int(t.get("next_clip", 1)) + 1
-        right = {**copy.deepcopy(c), "id": nid, "at": f, "src_in": int(c["src_in"]) + k}
+        right = {**copy.deepcopy(c), "id": nid, "at": f, "src_in": int(c["src_in"]) + k, "fade_in": 0}
         c["src_out"] = int(c["src_in"]) + k
+        c["fade_out"] = 0
         t["clips"].append(right)
         _commit(d, t, before, f"split {cid}")
     return {"left": cid, "right": nid, "at_s": f / FPS}
@@ -322,13 +323,13 @@ def remove(d: str, cid: str) -> dict:
     return {"removed": cid, "source_kept": c["source"]}
 
 
-def duplicate_placement(d: str, cid: str, at_s: float) -> dict:
+def duplicate_placement(d: str, cid: str, at_s: float, track: str | None = None) -> dict:
     """Another clip of the SAME source shot: one generation serves both."""
     c0 = _clip(load(d), cid)
-    return place(d, c0["source"], at_s, _length(c0) / FPS) | {"same_source": c0["source"]}
+    return place(d, c0["source"], at_s, _length(c0) / FPS, track or c0["track"]) | {"same_source": c0["source"]}
 
 
-def independent_copy(d: str, cid: str, at_s: float) -> dict:
+def independent_copy(d: str, cid: str, at_s: float, track: str | None = None) -> dict:
     """A NEW source shot with this one's direction (not its takes or approvals) and a clip of it: editing either afterwards never changes the other."""
     c0 = _clip(load(d), cid)
     s0 = source(d, c0["source"])
@@ -341,7 +342,7 @@ def independent_copy(d: str, cid: str, at_s: float) -> dict:
         for k in ("framing", "camera_movement", "camera_energy", "lighting", "environment", "wardrobe", "emotion", "lens", "movement", "continuity"):
             new[k] = s0.get(k, new.get(k, ""))
         _write(_p(d, "broll.json"), b)
-    return place(d, made["source"], at_s, _length(c0) / FPS) | {"new_source": made["source"], "copied_from": c0["source"]}
+    return place(d, made["source"], at_s, _length(c0) / FPS, track or c0["track"]) | {"new_source": made["source"], "copied_from": c0["source"]}
 
 
 def set_locked(d: str, what: str, ident: str, value: bool) -> dict:
@@ -362,6 +363,122 @@ def undo(d: str) -> dict:
         back = {**last["state"], "undo": t["undo"][:-1], "revision": int(t.get("revision", 0)) + 1}
         _write(_p(d, "timeline.json"), back)
     return {"undone": last["what"]}
+
+
+# ---------------------------------------------------------------- tracks and how a clip looks
+
+MAX_TRACKS = 8
+LIMITS = {"opacity": (0.0, 1.0), "scale": (0.1, 2.0), "x": (-1.0, 1.0), "y": (-1.0, 1.0)}
+
+
+def _tname(v) -> str:
+    return " ".join(str(v or "").split())[:40]
+
+
+def add_track(d: str, name: str = "") -> dict:
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        if len(t["tracks"]) >= MAX_TRACKS:
+            raise SystemExit(f"That is as many tracks as one timeline holds ({MAX_TRACKS}).")
+        n = max(int(x["id"][1:]) for x in t["tracks"]) + 1
+        tid = f"T{n}"
+        t["tracks"].append({"id": tid, "name": _tname(name) or f"B-roll {n - 1}", "role": "broll", "order": max(x["order"] for x in t["tracks"]) + 1, "visible": True, "locked": False, "solo": False,
+                            "audio": {"mute": True, "gain_db": 0.0}})
+        _commit(d, t, before, f"added track {tid}")
+    return {"track": tid}
+
+
+def set_track(d: str, tid: str, **kw) -> dict:
+    """name, visible (the picture is shown), mute (its own sound is silent), gain_db, solo (only this B-roll track's picture is shown among B-roll tracks), locked."""
+    bad = [k for k in kw if k not in ("name", "visible", "mute", "gain_db", "solo", "locked")]
+    if bad:
+        raise SystemExit(f"These cannot be set on a track: {', '.join(bad)}.")
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        tr = _track(t, tid)
+        for k, v in kw.items():
+            if k == "name":
+                tr["name"] = _tname(v) or tr["name"]
+            elif k in ("mute", "gain_db"):
+                if tr["role"] == "main":
+                    raise SystemExit("The main track's sound is the song and the shots' own sound, which have their own switches. It is not set here.")
+                tr.setdefault("audio", {})["mute" if k == "mute" else "gain_db"] = bool(v) if k == "mute" else max(-30.0, min(12.0, float(v)))
+            elif k in ("visible", "solo", "locked"):
+                if tr["role"] == "main" and k != "locked":
+                    raise SystemExit("The main track always shows: it is the film.")
+                tr[k] = bool(v)
+        _commit(d, t, before, f"changed track {tid}")
+    return {"track": tid}
+
+
+def reorder_tracks(d: str, ids: list) -> dict:
+    """The B-roll tracks from bottom to top (the main track always stays at the bottom). Higher covers lower."""
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        broll = [x["id"] for x in sorted(t["tracks"], key=lambda x: x["order"]) if x["role"] == "broll"]
+        if sorted(map(str, ids)) != sorted(broll):
+            raise SystemExit("Give every B-roll track once, bottom to top.")
+        for i, tid in enumerate(ids, 1):
+            _track(t, str(tid))["order"] = i
+        _commit(d, t, before, "reordered tracks")
+    return {"order": list(ids)}
+
+
+def remove_track(d: str, tid: str) -> dict:
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        tr = _track(t, tid)
+        if tr["role"] == "main":
+            raise SystemExit("The main track cannot be removed.")
+        if any(c["track"] == tid for c in t["clips"]):
+            raise SystemExit("That track still has clips. Move or remove them first.")
+        t["tracks"] = [x for x in t["tracks"] if x["id"] != tid]
+        _commit(d, t, before, f"removed track {tid}")
+    return {"removed": tid}
+
+
+def set_clip(d: str, cid: str, **kw) -> dict:
+    """How one clip looks: opacity 0..1, scale 0.1..2 (1 = fills the frame), x and y (fraction of the frame, 0 = centred), fade_in / fade_out in seconds, track (move to another B-roll track).
+    A fade needs room: the two fades together cannot be longer than the clip."""
+    bad = [k for k in kw if k not in ("opacity", "scale", "x", "y", "fade_in", "fade_out", "track", "name")]
+    if bad:
+        raise SystemExit(f"These cannot be set on a clip: {', '.join(bad)}.")
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        c = _clip(t, cid)
+        _refuse_if_locked(t, c)
+        for k, v in kw.items():
+            if k in LIMITS:
+                lo, hi = LIMITS[k]
+                try:
+                    v = float(v)
+                except (TypeError, ValueError):
+                    raise SystemExit(f"{k} needs a number.") from None
+                if not lo <= v <= hi:
+                    raise SystemExit(f"{k} is between {lo:g} and {hi:g}.")
+                c[k] = v
+            elif k in ("fade_in", "fade_out"):
+                f = _frames(v)
+                if f < 0:
+                    raise SystemExit("A fade cannot be negative.")
+                c[k] = f
+            elif k == "name":
+                c["name"] = " ".join(str(v).split())[:60]
+            else:
+                dest = _track(t, str(v))
+                if dest["role"] != "broll" or dest.get("locked"):
+                    raise SystemExit("Clips move only to an unlocked B-roll track.")
+                _free(t, dest["id"], int(c["at"]), _end(c), ignore=cid)
+                c["track"] = dest["id"]
+        if int(c.get("fade_in", 0)) + int(c.get("fade_out", 0)) > _length(c):
+            raise SystemExit("The fades together are longer than the clip. Shorten them or lengthen the clip.")
+        _commit(d, t, before, f"changed {cid}")
+    return {"clip": cid}
 
 
 # ---------------------------------------------------------------- what is on the film
@@ -390,25 +507,59 @@ def state(d: str) -> dict:
             "revision": t.get("revision", 0), "can_undo": bool(t.get("undo")), "timebase": t.get("timebase", TIMEBASE)}
 
 
+def _opaque_full(c: dict) -> bool:
+    return float(c.get("opacity", 1)) >= 0.999 and float(c.get("scale", 1)) >= 0.999 and not float(c.get("x", 0)) and not float(c.get("y", 0)) and not c.get("fade_in") and not c.get("fade_out")
+
+
 def resolve(d: str) -> list[dict]:
-    """The B-roll layer as the film will show it, in song frames: [{clip, at, len, file, kind, src_in, opacity}]. `kind` is video, image or slate (no take that can be read: a slate is
-    shown and the clip stays). The same description is what export reads."""
+    """The B-roll layers as the film shows them, bottom to top, in song frames: [{clip, track, order, at, len, file, kind, src_in, opacity, scale, x, y, fade_in, fade_out, covered}].
+    `kind` is video, image or slate (no take that can be read: a slate is shown and the clip stays). `covered`: a clip a higher, fully opaque, full-frame clip hides for all its time is not
+    decoded. Hidden tracks are left out, and when any B-roll track is solo only the solo ones show. Export reads this and nothing else, so the film and its preview agree."""
     from .safe import inside
     t = load(d)
+    broll = sorted((x for x in t["tracks"] if x["role"] == "broll" and x.get("visible", True)), key=lambda x: x["order"])
+    if any(x.get("solo") for x in broll):
+        broll = [x for x in broll if x.get("solo")]
+    order = {x["id"]: x["order"] for x in broll}
     out = []
-    for c in sorted((c for c in t["clips"] if c["track"] == BROLL and _track(t, BROLL).get("visible", True)), key=lambda x: x["at"]):
+    for c in sorted((c for c in t["clips"] if c["track"] in order), key=lambda x: (order[x["track"]], x["at"])):
         take = _take_for(d, c["source"])
         path = inside(d, take["output"]) if take and take.get("output") else None
         ok = bool(path and os.path.exists(path))
         kind = ("image" if take.get("media_kind") == "image" else "video") if ok else "slate"
-        out.append({"clip": c["id"], "source": c["source"], "at": int(c["at"]), "len": _length(c), "file": path if ok else None, "kind": kind, "src_in": int(c["src_in"]),
-                    "opacity": float(c.get("opacity", 1.0)), "motion": take.get("motion") if ok and kind == "image" else None})
+        out.append({"clip": c["id"], "track": c["track"], "order": order[c["track"]], "source": c["source"], "at": int(c["at"]), "len": _length(c), "file": path if ok else None, "kind": kind,
+                    "src_in": int(c["src_in"]), "opacity": float(c.get("opacity", 1.0)), "scale": float(c.get("scale", 1.0)), "x": float(c.get("x", 0.0)), "y": float(c.get("y", 0.0)),
+                    "fade_in": int(c.get("fade_in", 0)), "fade_out": int(c.get("fade_out", 0)), "motion": take.get("motion") if ok and kind == "image" else None, "covered": False,
+                    "_opaque": _opaque_full(c)})
+    for lo in out:                                     # covered: one higher opaque full-frame clip spans the whole of it
+        lo["covered"] = any(hi["order"] > lo["order"] and hi["_opaque"] and hi["at"] <= lo["at"] and hi["at"] + hi["len"] >= lo["at"] + lo["len"] for hi in out)
+    for r in out:
+        r.pop("_opaque")
     return out
 
 
-# ---------------------------------------------------------------- export: the B-roll layer over the finished main picture
+def sounding(d: str) -> list[dict]:
+    """B-roll clips whose own sound is on (their track is not muted), whether or not the picture is shown: hiding a picture never silences it."""
+    t = load(d)
+    on = {x["id"]: float(x.get("audio", {}).get("gain_db", 0.0)) for x in t["tracks"] if x["role"] == "broll" and not x.get("audio", {}).get("mute", True)}
+    from .safe import inside
+    out = []
+    for c in sorted((c for c in t["clips"] if c["track"] in on), key=lambda x: x["at"]):
+        take = _take_for(d, c["source"])
+        path = inside(d, take["output"]) if take and take.get("output") and take.get("media_kind") != "image" else None
+        if path and os.path.exists(path):
+            out.append({"clip": c["id"], "at": int(c["at"]), "len": _length(c), "file": path, "src_in": int(c["src_in"]), "gain_db": on[c["track"]]})
+    return out
 
-BATCH = 6               # clips composited in one pass; each pass re-encodes the picture once (PR 2 replaces this with one pass)
+
+def composition(d: str) -> dict:
+    """The whole description of the B-roll in the film (what the screen reads too): timebase, the picture layers and the sounds."""
+    return {"timebase": TIMEBASE, "layers": [{k: v for k, v in r.items() if k != "file"} | {"has_file": r["file"] is not None} for r in resolve(d)], "sounds": [{k: v for k, v in x.items() if k != "file"} for x in sounding(d)]}
+
+
+# ---------------------------------------------------------------- export: the B-roll layers over the finished main picture
+
+ONE_PASS = 24           # clips composited in one pass over the film; more than that are laid in further passes, in the same bottom-to-top order
 
 
 def _piece(d: str, seg: dict, w: int, h: int, out: str) -> None:
@@ -429,48 +580,85 @@ def _piece(d: str, seg: dict, w: int, h: int, out: str) -> None:
     export._check_frames(out, n)
 
 
+def _look(seg: dict, j: int, w: int, h: int, origin: int) -> list[str]:
+    """The filter chain that gives one piece its fades, size, opacity and place, and shifts it to its time on the film."""
+    a, z = (seg["at"] - origin) / FPS, (seg["at"] - origin + seg["len"]) / FPS
+    steps, alpha = [], False
+    if seg["scale"] < 0.999:
+        steps.append(f"scale=trunc({w}*{seg['scale']:.5f}/2)*2:trunc({h}*{seg['scale']:.5f}/2)*2")
+    if seg["fade_in"] or seg["fade_out"] or seg["opacity"] < 0.999:
+        steps.append("format=yuva420p")
+        alpha = True
+    if seg["fade_in"]:
+        steps.append(f"fade=t=in:st=0:d={seg['fade_in'] / FPS:.4f}:alpha=1")
+    if seg["fade_out"]:
+        steps.append(f"fade=t=out:st={(seg['len'] - seg['fade_out']) / FPS:.4f}:d={seg['fade_out'] / FPS:.4f}:alpha=1")
+    if seg["opacity"] < 0.999:
+        steps.append(f"colorchannelmixer=aa={seg['opacity']:.3f}")
+    steps.append(f"setpts=PTS-STARTPTS+{a:.6f}/TB")
+    ox, oy = f"(W-w)/2+{seg['x']:.5f}*W", f"(H-h)/2+{seg['y']:.5f}*H"
+    return [f"[{j}:v]{','.join(steps)}[b{j}]",
+            f"[{{last}}][b{j}]overlay=x={ox}:y={oy}:format=auto:eof_action=pass:enable='gte(t,{a - 0.0001:.6f})*lt(t,{z - 0.0001:.6f})'[o{j}]"], alpha
+
+
 def composite(d: str, video: str, w: int, h: int, origin_frame: int = 0, length_frames: int | None = None) -> int:
-    """Lay the B-roll clips over `video` (the finished main picture, whose first frame is song frame `origin_frame`). Returns how many clips were laid. A project without B-roll is not touched."""
+    """Lay the B-roll layers over `video` (the finished main picture, whose first frame is song frame `origin_frame`), then mix in any B-roll sound that is switched on.
+    Returns how many clips were laid. A project without B-roll is not touched."""
     from . import export
-    segs = []
-    for s in resolve(d):
+    hi = origin_frame + length_frames if length_frames is not None else None
+
+    def window(s: dict) -> dict | None:
         a, b = s["at"], s["at"] + s["len"]
-        hi = origin_frame + length_frames if length_frames is not None else None
         if b <= origin_frame or (hi is not None and a >= hi):
-            continue
+            return None
         cut = max(0, origin_frame - a)                 # a preview that starts inside a clip shows the rest of it
-        s = {**s, "at": max(a, origin_frame), "len": s["len"] - cut, "src_in": s["src_in"] + cut}
+        s = {**s, "at": max(a, origin_frame), "len": s["len"] - cut, "src_in": s["src_in"] + cut, "fade_in": max(0, s.get("fade_in", 0) - cut)}
         if hi is not None and s["at"] + s["len"] > hi:
             s["len"] = hi - s["at"]
-        if s["len"] > 0:
-            segs.append(s)
-    if not segs:
+            s["fade_out"] = min(s.get("fade_out", 0), s["len"])
+        return s if s["len"] > 0 else None
+
+    segs = [x for x in (window(s) for s in resolve(d) if not s["covered"]) if x]
+    snds = [x for x in (window({**s, "kind": "video"}) for s in sounding(d)) if x]
+    if not segs and not snds:
         return 0
     work = os.path.join(d, "cache", "broll")
     os.makedirs(work, exist_ok=True)
     cur = video
-    for i in range(0, len(segs), BATCH):
-        batch, inputs, chain, last = segs[i:i + BATCH], [], [], "0:v"
-        for j, s in enumerate(batch, 1):
+    for i in range(0, len(segs), ONE_PASS):
+        batch, inputs, chain, last = segs[i:i + ONE_PASS], [], [], "0:v"
+        for j, sg in enumerate(batch, 1):
             piece = os.path.join(work, f"piece_{os.getpid()}_{i + j}.mp4")
-            _piece(d, s, w, h, piece)
-            s["_piece"] = piece
+            _piece(d, sg, w, h, piece)
+            sg["_piece"] = piece
             inputs += ["-i", piece]
-            a = (s["at"] - origin_frame) / FPS
-            z = (s["at"] - origin_frame + s["len"]) / FPS
-            op = f",format=yuva420p,colorchannelmixer=aa={s['opacity']:.3f}" if s["opacity"] < 0.999 else ""
-            chain.append(f"[{j}:v]setpts=PTS-STARTPTS+{a:.6f}/TB{op}[b{j}]")
-            chain.append(f"[{last}][b{j}]overlay=eof_action=pass:enable='gte(t,{a - 0.0001:.6f})*lt(t,{z - 0.0001:.6f})'[o{j}]")
+            parts, _ = _look(sg, j, w, h, origin_frame)
+            chain += [parts[0], parts[1].replace("{last}", last)]
             last = f"o{j}"
         nxt = os.path.join(work, f"layer_{os.getpid()}_{i}.mp4")
         export._run(["-i", cur, *inputs, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p",
                      "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "copy", "-movflags", "+faststart", nxt])
-        for s in batch:
-            os.remove(s["_piece"])
+        for sg in batch:
+            os.remove(sg["_piece"])
         if cur != video:
             os.remove(cur)
         cur = nxt
-    replace_keeping_damaged(cur, video)
+    snds = [x for x in snds if export._has_audio(x["file"])]
+    if snds:                                            # their own sound, laid at their place on the song's soundtrack; the picture is copied, not encoded again
+        inputs, chain, names = [], [], ["[0:a]"]
+        for j, x in enumerate(snds, 1):
+            inputs += ["-ss", f"{x['src_in'] / FPS:.4f}", "-t", f"{x['len'] / FPS:.4f}", "-i", x["file"]]
+            ms = int(round((x["at"] - origin_frame) / FPS * 1000))
+            chain.append(f"[{j}:a]aresample=48000,volume={x['gain_db']:.1f}dB,adelay={ms}|{ms}[a{j}]")
+            names.append(f"[a{j}]")
+        mixed = os.path.join(work, f"sound_{os.getpid()}.mp4")
+        export._run(["-i", cur, *inputs, "-filter_complex", ";".join(chain) + f";{''.join(names)}amix=inputs={len(names)}:normalize=0:duration=first[m]", "-map", "0:v", "-map", "[m]", "-c:v", "copy",
+                     "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", mixed])
+        if cur != video:
+            os.remove(cur)
+        cur = mixed
+    if cur != video:
+        replace_keeping_damaged(cur, video)
     return len(segs)
 
 
@@ -483,7 +671,7 @@ def run(d: str, action: str, x: dict) -> dict:
     if action == "add_source":
         return add_source(d, x.get("name", ""), x.get("description", ""), x.get("seconds", 4.0), x.get("performers"))
     if action == "place":
-        return place(d, str(x.get("source")), float(x.get("at")), n("seconds"))
+        return place(d, str(x.get("source")), float(x.get("at")), n("seconds"), str(x.get("track") or BROLL))
     if action == "move":
         return move(d, str(x.get("clip")), float(x.get("at")))
     if action == "trim":
@@ -500,12 +688,24 @@ def run(d: str, action: str, x: dict) -> dict:
         return set_locked(d, "track" if x.get("track") else "clip", str(x.get("track") or x.get("clip")), bool(x.get("value", True)))
     if action == "undo":
         return undo(d)
+    if action == "add_track":
+        return add_track(d, x.get("name", ""))
+    if action == "set_track":
+        return set_track(d, str(x.get("track")), **{k: v for k, v in x.items() if k != "track"})
+    if action == "reorder":
+        return reorder_tracks(d, x.get("ids") if isinstance(x.get("ids"), list) else [])
+    if action == "remove_track":
+        return remove_track(d, str(x.get("track")))
+    if action == "set_clip":
+        return set_clip(d, str(x.get("clip")), **{k: v for k, v in x.items() if k != "clip"})
+    if action == "composition":
+        return composition(d)
     raise SystemExit("Unknown action.")
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-timeline")
-    ap.add_argument("action", choices=["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo"])
+    ap.add_argument("action", choices=["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo", "add_track", "set_track", "reorder", "remove_track", "set_clip", "composition"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)

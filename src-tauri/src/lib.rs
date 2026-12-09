@@ -2438,7 +2438,7 @@ async fn edit_pass(app: AppHandle, dir: String, action: String, data: Value) -> 
 /// sent, and no key is held. A clip is only a place on the song for a shot; editing it never changes the shot, its takes or its approvals.
 #[tauri::command]
 async fn timeline(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 11] = ["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo"];
+    const ACTIONS: [&str; 17] = ["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo", "add_track", "set_track", "reorder", "remove_track", "set_clip", "composition"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

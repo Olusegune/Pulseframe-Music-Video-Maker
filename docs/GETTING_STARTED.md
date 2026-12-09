@@ -1654,4 +1654,6 @@ Open **Actions > B-roll**. A B-roll *shot* is directed and made like any other s
 - **Changing the shot's direction** changes every clip that uses it; changing a clip changes only that clip.
 - **Old projects** are untouched until you add B-roll (one file, `timeline.json`, plus `broll.json`; delete both to go back).
 
-Limits in this version: one B-roll track, 24 frames per second only, B-roll sound is not mixed in, no drag on the timeline yet (the sheet takes typed times). See `docs/production-tracks/DESIGN.md` for the plan for more tracks, agent tools and supervised production.
+**More tracks and looks.** Add tracks (up to 8). A higher track covers a lower one, and the main film is always the bottom. Each track has **Picture shown**, **Solo** (only the solo B-roll tracks show), **Its own sound** (off by default) and **Locked**; hiding a picture never silences a track or touches the song. Each clip has opacity, size, and fade in / fade out (the two fades cannot be longer than the clip). The film and its Preview are made from the same description, so what Preview shows is what the export makes.
+
+Limits in this version: 24 frames per second only, no drag on the timeline yet (the sheet takes typed times), no transitions other than fades. See `docs/production-tracks/DESIGN.md` for the plan for more tracks, agent tools and supervised production.
