@@ -1641,3 +1641,17 @@ Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the se
 - **Apply is one undo step.** Untick what you do not want, press **Apply**, and **Undo all of it** puts everything back, as long as nothing else was changed in between (then it says so, and you undo the changes one at a time). A shot you locked, the song, the order of shots, the film's length, approved takes and every picture are never touched. If the film changed after the plan was made, it asks you to make the plan again.
 - **It is free and rule-based.** The plan is made on this computer from the song's beats and sections and your shots; no AI brain is used and nothing is sent or spent. It judges timing, structure and settings. It cannot tell whether a picture looks good.
 - **In the chat.** Ask the assistant to polish the film: it looks at the plan, tells you in a sentence or two, and files one suggestion with **Review the changes**. It can only name a style and a scene; it cannot write or change the plan, and it never applies it.
+
+
+## 41. B-roll: cutaway shots over your film
+
+Open **Actions > B-roll**. A B-roll *shot* is directed and made like any other shot (its pictures, takes, approvals and prices work as they always do; making one shows the price first). A *clip* only says where on the song that shot plays, over the main film.
+
+- **Add a shot:** a name, what it shows, how long. Nothing is rendered or charged by adding it.
+- **Place it:** type a start time and press Place on song. Clips on this track cannot overlap and cannot leave the song.
+- **Edit a clip:** move, split, trim a quarter second off either end, place the same shot again (one picture serves both), make an independent copy (a new shot with the same direction and no takes), lock, remove. Undo goes back one edit at a time.
+- **Safe by design:** removing a clip never removes the shot, its takes or its approvals. A new take never replaces an approved one. A clip with no take yet shows a slate and stays on the timeline. The song is never cut or muted.
+- **Changing the shot's direction** changes every clip that uses it; changing a clip changes only that clip.
+- **Old projects** are untouched until you add B-roll (one file, `timeline.json`, plus `broll.json`; delete both to go back).
+
+Limits in this version: one B-roll track, 24 frames per second only, B-roll sound is not mixed in, no drag on the timeline yet (the sheet takes typed times). See `docs/production-tracks/DESIGN.md` for the plan for more tracks, agent tools and supervised production.

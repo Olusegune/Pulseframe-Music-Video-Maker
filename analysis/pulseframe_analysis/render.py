@@ -1946,6 +1946,11 @@ def _load_plan(d: str) -> tuple[str, dict]:
     for name in ("directed", "production"):
         p = _read(os.path.join(d, f"{name}.json"), None)
         if p:
+            if os.path.exists(os.path.join(d, "broll.json")):          # B-roll shots are made like any other: here, in memory only, never written into the plan
+                from . import timeline
+                extra = [sc for sc in timeline.sources(d)["scenes"] if sc.get("shots")]
+                if extra:
+                    p = {**p, "scenes": list(p.get("scenes", [])) + extra}
             return name, p
     raise SystemExit("This project has no shot plan yet.")
 

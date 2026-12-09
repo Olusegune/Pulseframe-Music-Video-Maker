@@ -1,0 +1,527 @@
+"""Timeline clips and one B-roll track: a source shot is directed and made like any shot, and a clip puts it over the main sequence for a while.
+
+  SOURCE SHOT   a shot record (direction, references, camera, takes, approvals) kept in broll.json. It is NOT part of the main sequence, so every part of the app that expects the
+                main shots to tile the song never sees it. Takes, approvals, spend and the render queue are the ordinary ones: they are keyed by the shot's id (B01-01).
+  CLIP          a row in timeline.json: which source shot, where on the SONG (whole frames), which part of the source (in/out, whole frames of the take at the project's rate).
+  TRACK         T1 is the main sequence (virtual: its clips are the shots as they are, nothing is copied); T2 is the B-roll track.
+
+The song is the master clock. Without timeline.json a project is exactly what it was. Editing a clip changes only that clip; editing the source shot changes every clip that uses it.
+Nothing here renders, charges or changes a take.
+
+  python -m pulseframe_analysis.timeline <state|add_source|place|move|trim|split|remove|duplicate|copy|lock|undo> <project> --data '{...}'
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import subprocess
+import sys
+import time
+
+from .projectlock import locked, replace_keeping_damaged
+from .safe import check_id
+
+FPS = 24                        # the only project rate in this version (stored as a rational so another can be added; anything else is refused)
+TIMEBASE = {"num": 24, "den": 1}
+MAIN, BROLL = "T1", "T2"
+MIN_FRAMES = 6                  # a clip is at least a quarter of a second
+MAX_UNDO = 30
+MAX_CLIPS = 2000
+MAX_SOURCES = 500
+
+
+def _read(path: str, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write(path: str, data) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, indent=1, ensure_ascii=False)
+    replace_keeping_damaged(tmp, path)
+
+
+def _p(d: str, name: str) -> str:
+    return os.path.join(d, name)
+
+
+def _frames(seconds) -> int:
+    try:
+        return int(round(float(seconds) * FPS))
+    except (TypeError, ValueError):
+        raise SystemExit("Give a time in seconds.") from None
+
+
+def _duration_frames(d: str) -> int:
+    sm = _read(_p(d, "songmap.json"), {}) or {}
+    try:
+        return int(round(float(sm["duration"]) * FPS))
+    except (KeyError, TypeError, ValueError):
+        raise SystemExit("This project needs a song map before B-roll can be placed on it.") from None
+
+
+# ---------------------------------------------------------------- the files
+
+def _fresh() -> dict:
+    return {"schema": 1, "min_app": "1.112.0", "timebase": dict(TIMEBASE), "revision": 0, "next_clip": 1, "next_source": 1, "undo": [],
+            "tracks": [{"id": MAIN, "name": "Main", "role": "main", "order": 0, "visible": True, "locked": False, "audio": {"mute": False}},
+                       {"id": BROLL, "name": "B-roll", "role": "broll", "order": 1, "visible": True, "locked": False, "audio": {"mute": True}}],
+            "clips": []}
+
+
+def load(d: str) -> dict:
+    """The timeline, or the fresh one a project without B-roll has (nothing is written by reading)."""
+    if not os.path.exists(_p(d, "timeline.json")):
+        return _fresh()
+    t = _read(_p(d, "timeline.json"))
+    if not isinstance(t, dict) or t.get("schema") != 1 or not isinstance(t.get("clips"), list) or not isinstance(t.get("tracks"), list):
+        raise SystemExit("This project's timeline.json cannot be read by this version of PULSEFRAME, so nothing was changed.")
+    if t.get("timebase") != TIMEBASE:
+        raise SystemExit("This project's timeline uses a frame rate this version does not support, so nothing was changed.")
+    return t
+
+
+def sources(d: str) -> dict:
+    b = _read(_p(d, "broll.json"), None)
+    return b if isinstance(b, dict) and isinstance(b.get("scenes"), list) else {"scenes": [{"number": 0, "heading": "B-roll", "track": BROLL, "shots": []}]}
+
+
+def source_shots(d: str) -> list[dict]:
+    return [s for sc in sources(d)["scenes"] for s in sc.get("shots", []) if isinstance(s, dict) and s.get("id")]
+
+
+def source(d: str, sid: str) -> dict | None:
+    return next((s for s in source_shots(d) if s["id"] == sid), None)
+
+
+def has_broll(d: str) -> bool:
+    return os.path.exists(_p(d, "timeline.json")) and any(c.get("track") == BROLL for c in load(d)["clips"])
+
+
+def _track(t: dict, tid: str) -> dict:
+    tr = next((x for x in t["tracks"] if x["id"] == tid), None)
+    if not tr:
+        raise SystemExit("There is no such track.")
+    return tr
+
+
+def _clip(t: dict, cid: str) -> dict:
+    c = next((x for x in t["clips"] if x["id"] == cid), None)
+    if not c:
+        raise SystemExit("There is no such clip.")
+    return c
+
+
+def _length(c: dict) -> int:
+    return int(c["src_out"]) - int(c["src_in"])
+
+
+def _end(c: dict) -> int:
+    return int(c["at"]) + _length(c)
+
+
+def _commit(d: str, t: dict, before: dict, what: str) -> None:
+    t["undo"] = (before.get("undo", []) + [{"what": what, "state": {k: v for k, v in before.items() if k != "undo"}}])[-MAX_UNDO:]
+    t["revision"] = int(before.get("revision", 0)) + 1
+    _write(_p(d, "timeline.json"), t)
+
+
+def _refuse_if_locked(t: dict, c: dict) -> None:
+    if _track(t, c["track"]).get("locked"):
+        raise SystemExit("That track is locked. Unlock it to change its clips.")
+    if c.get("locked"):
+        raise SystemExit("That clip is locked. Unlock it to change it.")
+
+
+def _free(t: dict, track: str, a: int, b: int, ignore: str | None = None) -> None:
+    for o in t["clips"]:
+        if o["track"] == track and o["id"] != ignore and int(o["at"]) < b and _end(o) > a:
+            raise SystemExit(f"Another clip ({o['id']}) is already there, from {int(o['at']) / FPS:.2f} s to {_end(o) / FPS:.2f} s. Clips on one track cannot overlap.")
+
+
+def _check_span(d: str, a: int, b: int) -> None:
+    if a < 0 or b > _duration_frames(d):
+        raise SystemExit("A clip has to stay inside the song.")
+    if b - a < MIN_FRAMES:
+        raise SystemExit(f"A clip is at least {MIN_FRAMES / FPS:.2f} s long.")
+
+
+# ---------------------------------------------------------------- source shots
+
+def add_source(d: str, name: str, description: str, seconds: float = 4.0, performers: list | None = None) -> dict:
+    """A new B-roll shot: its own direction and takes, in no clip yet. Its length is how long a take of it is asked to be."""
+    secs = float(seconds)
+    if not (0.5 <= secs <= 30):
+        raise SystemExit("A B-roll shot is between half a second and 30 seconds long.")
+    text = " ".join(str(description or "").split())[:1500]
+    if not text:
+        raise SystemExit("Describe what the B-roll shows.")
+    with locked(d):
+        b = sources(d)
+        if len(source_shots(d)) >= MAX_SOURCES:
+            raise SystemExit("That is as many B-roll shots as one project holds.")
+        t = load(d)
+        nn = int(t.get("next_source", 1))
+        sid = f"B{nn:02d}-01"
+        shot = {"id": sid, "scene": 0, "number": nn, "start": 0.0, "end": round(secs, 3), "duration_seconds": round(secs, 3), "source_shots": [], "beats": [text], "dropped_beats": [],
+                "purpose": "B-roll", "performers": [str(p)[:60] for p in (performers or [])][:6], "emotion": "", "performance_intensity": 3, "performance": "", "expression": "",
+                "movement": "", "framing": "", "lens": "", "camera_movement": "", "camera_energy": "gentle", "lighting": "", "environment": "", "wardrobe": "", "continuity": "",
+                "sync_event": "", "visual_prompt": text + " No text, no letters, no logos.", "renderer": "auto", "state": "planned", "revised": int(time.time()),
+                "track": BROLL, "broll": True, "name": " ".join(str(name or sid).split())[:60]}
+        b["scenes"][0]["shots"].append(shot)
+        _write(_p(d, "broll.json"), b)
+        t2 = copy.deepcopy(t)
+        t2["next_source"] = nn + 1
+        t2["min_app"] = t.get("min_app", "1.112.0")
+        _write(_p(d, "timeline.json"), t2) if os.path.exists(_p(d, "timeline.json")) else _write(_p(d, "timeline.json"), t2)
+    return {"source": sid, "seconds": secs}
+
+
+def set_source_direction(d: str, sid: str, **fields) -> dict:
+    """Source-wide: every clip that uses this shot changes with it."""
+    allowed = {"description", "framing", "camera_movement", "lighting", "environment", "wardrobe", "emotion", "performers", "name", "seconds"}
+    bad = [k for k in fields if k not in allowed]
+    if bad:
+        raise SystemExit(f"These cannot be set here: {', '.join(bad)}.")
+    check_id(sid)
+    with locked(d):
+        b = sources(d)
+        sh = next((s for sc in b["scenes"] for s in sc["shots"] if s["id"] == sid), None)
+        if not sh:
+            raise SystemExit("There is no such B-roll shot.")
+        from .library import shot_state
+        if shot_state(d).get(sid, {}).get("locked"):
+            raise SystemExit(f"{sid} is locked. Unlock it to change its direction.")
+        for k, v in fields.items():
+            if k == "description":
+                sh["beats"] = [" ".join(str(v).split())[:1500]]
+                sh["visual_prompt"] = sh["beats"][0] + " No text, no letters, no logos."
+            elif k == "seconds":
+                sh["end"], sh["duration_seconds"] = round(float(v), 3), round(float(v), 3)
+            elif k == "performers":
+                sh["performers"] = [str(p)[:60] for p in v][:6]
+            else:
+                sh[k] = " ".join(str(v).split())[:200]
+        sh["revised"] = int(time.time())
+        _write(_p(d, "broll.json"), b)
+    users = [c["id"] for c in load(d)["clips"] if c["source"] == sid]
+    return {"source": sid, "clips_changed": users, "scope": f"Source-wide: {len(users)} clip(s) use this shot and all of them change." if users else "No clip uses this shot yet."}
+
+
+def remove_source(d: str, sid: str) -> dict:
+    with locked(d):
+        if any(c["source"] == sid for c in load(d)["clips"]):
+            raise SystemExit("A clip still uses that shot. Remove its clips first.")
+        b = sources(d)
+        for sc in b["scenes"]:
+            sc["shots"] = [s for s in sc["shots"] if s["id"] != sid]
+        _write(_p(d, "broll.json"), b)
+    return {"removed": sid}
+
+
+# ---------------------------------------------------------------- clips
+
+def place(d: str, sid: str, at_s: float, seconds: float | None = None, track: str = BROLL) -> dict:
+    """Put a B-roll shot on the song from `at_s` for `seconds` (default: its own length)."""
+    check_id(sid)
+    if track != BROLL:
+        raise SystemExit("Only the B-roll track takes clips in this version.")
+    with locked(d):
+        sh = source(d, sid)
+        if not sh:
+            raise SystemExit("There is no such B-roll shot.")
+        t = load(d)
+        before = copy.deepcopy(t)
+        if len(t["clips"]) >= MAX_CLIPS:
+            raise SystemExit("That is as many clips as one timeline holds.")
+        if _track(t, BROLL).get("locked"):
+            raise SystemExit("That track is locked. Unlock it to add clips.")
+        a = _frames(at_s)
+        n = _frames(seconds if seconds is not None else sh["duration_seconds"])
+        _check_span(d, a, a + n)
+        _free(t, BROLL, a, a + n)
+        cid = f"C{int(t.get('next_clip', 1)):04d}"
+        t["next_clip"] = int(t.get("next_clip", 1)) + 1
+        t["clips"].append({"id": cid, "track": BROLL, "source": sid, "take": None, "at": a, "src_in": 0, "src_out": n, "rate": {"num": 1, "den": 1}, "opacity": 1.0, "name": "", "locked": False})
+        _commit(d, t, before, f"placed {sid}")
+    return {"clip": cid, "at_s": a / FPS, "seconds": n / FPS}
+
+
+def move(d: str, cid: str, at_s: float) -> dict:
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        c = _clip(t, cid)
+        _refuse_if_locked(t, c)
+        a = _frames(at_s)
+        _check_span(d, a, a + _length(c))
+        _free(t, c["track"], a, a + _length(c), ignore=cid)
+        c["at"] = a
+        _commit(d, t, before, f"moved {cid}")
+    return {"clip": cid, "at_s": a / FPS}
+
+
+def trim(d: str, cid: str, head_s: float = 0.0, tail_s: float = 0.0) -> dict:
+    """Shorten (positive) or lengthen (negative) one end. The picture stays where it is on the song: trimming the start moves the clip's start and the source start together.
+    The source's own length is the limit when lengthening, because a clip cannot show more of a take than the take holds."""
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        c = _clip(t, cid)
+        _refuse_if_locked(t, c)
+        h, tl = _frames(head_s), _frames(tail_s)
+        new_in, new_out, new_at = int(c["src_in"]) + h, int(c["src_out"]) - tl, int(c["at"]) + h
+        if new_in < 0:
+            raise SystemExit("There is no more of the source before the start.")
+        sh = source(d, c["source"])
+        if sh and new_out > _frames(sh["duration_seconds"]):
+            raise SystemExit(f"The source shot is only {float(sh['duration_seconds']):.2f} s long, so the clip cannot show more.")
+        _check_span(d, new_at, new_at + (new_out - new_in))
+        _free(t, c["track"], new_at, new_at + (new_out - new_in), ignore=cid)
+        c["src_in"], c["src_out"], c["at"] = new_in, new_out, new_at
+        _commit(d, t, before, f"trimmed {cid}")
+    return {"clip": cid, "at_s": new_at / FPS, "seconds": (new_out - new_in) / FPS}
+
+
+def split(d: str, cid: str, at_s: float) -> dict:
+    """Cut one clip in two at a song time. Both halves keep the same source and, together, show exactly what the one clip showed."""
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        c = _clip(t, cid)
+        _refuse_if_locked(t, c)
+        f = _frames(at_s)
+        if not (int(c["at"]) + MIN_FRAMES <= f <= _end(c) - MIN_FRAMES):
+            raise SystemExit(f"Cut inside the clip, at least {MIN_FRAMES / FPS:.2f} s from either end.")
+        k = f - int(c["at"])
+        nid = f"C{int(t.get('next_clip', 1)):04d}"
+        t["next_clip"] = int(t.get("next_clip", 1)) + 1
+        right = {**copy.deepcopy(c), "id": nid, "at": f, "src_in": int(c["src_in"]) + k}
+        c["src_out"] = int(c["src_in"]) + k
+        t["clips"].append(right)
+        _commit(d, t, before, f"split {cid}")
+    return {"left": cid, "right": nid, "at_s": f / FPS}
+
+
+def remove(d: str, cid: str) -> dict:
+    """Take a clip off the timeline. The source shot, its takes and approvals stay."""
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        c = _clip(t, cid)
+        _refuse_if_locked(t, c)
+        t["clips"] = [x for x in t["clips"] if x["id"] != cid]
+        _commit(d, t, before, f"removed {cid}")
+    return {"removed": cid, "source_kept": c["source"]}
+
+
+def duplicate_placement(d: str, cid: str, at_s: float) -> dict:
+    """Another clip of the SAME source shot: one generation serves both."""
+    c0 = _clip(load(d), cid)
+    return place(d, c0["source"], at_s, _length(c0) / FPS) | {"same_source": c0["source"]}
+
+
+def independent_copy(d: str, cid: str, at_s: float) -> dict:
+    """A NEW source shot with this one's direction (not its takes or approvals) and a clip of it: editing either afterwards never changes the other."""
+    c0 = _clip(load(d), cid)
+    s0 = source(d, c0["source"])
+    if not s0:
+        raise SystemExit("That clip's source shot is missing.")
+    made = add_source(d, (s0.get("name") or c0["source"]) + " copy", (s0.get("beats") or [""])[0], float(s0["duration_seconds"]), s0.get("performers"))
+    with locked(d):
+        b = sources(d)
+        new = next(s for sc in b["scenes"] for s in sc["shots"] if s["id"] == made["source"])
+        for k in ("framing", "camera_movement", "camera_energy", "lighting", "environment", "wardrobe", "emotion", "lens", "movement", "continuity"):
+            new[k] = s0.get(k, new.get(k, ""))
+        _write(_p(d, "broll.json"), b)
+    return place(d, made["source"], at_s, _length(c0) / FPS) | {"new_source": made["source"], "copied_from": c0["source"]}
+
+
+def set_locked(d: str, what: str, ident: str, value: bool) -> dict:
+    with locked(d):
+        t = load(d)
+        before = copy.deepcopy(t)
+        (_track(t, ident) if what == "track" else _clip(t, ident))["locked"] = bool(value)
+        _commit(d, t, before, f"{'locked' if value else 'unlocked'} {ident}")
+    return {what: ident, "locked": bool(value)}
+
+
+def undo(d: str) -> dict:
+    with locked(d):
+        t = load(d)
+        if not t.get("undo"):
+            raise SystemExit("There is nothing to undo.")
+        last = t["undo"][-1]
+        back = {**last["state"], "undo": t["undo"][:-1], "revision": int(t.get("revision", 0)) + 1}
+        _write(_p(d, "timeline.json"), back)
+    return {"undone": last["what"]}
+
+
+# ---------------------------------------------------------------- what is on the film
+
+def _take_for(d: str, sid: str):
+    from .library import chosen_take, shot_state
+    from .render import _load_plan
+    name, _ = _load_plan(d)
+    jobs = (_read(_p(d, "jobs.json"), {"jobs": []}) or {}).get("jobs", [])
+    return chosen_take(d, sid, name, jobs, shot_state(d))
+
+
+def state(d: str) -> dict:
+    """Everything the screen and the agent need: tracks, clips with their source and take status, and the sources no clip uses."""
+    from .safe import inside
+    t = load(d)
+    srcs = {s["id"]: s for s in source_shots(d)}
+    clips = []
+    for c in sorted(t["clips"], key=lambda x: (x["track"], x["at"])):
+        take = _take_for(d, c["source"]) if c["source"] in srcs else None
+        path = inside(d, take["output"]) if take and take.get("output") else None
+        clips.append({**c, "at_s": c["at"] / FPS, "seconds": _length(c) / FPS, "name_of_source": srcs.get(c["source"], {}).get("name", ""),
+                      "take": ("ready" if path and os.path.exists(path) else "missing") if take else "none", "source_missing": c["source"] not in srcs})
+    used = {c["source"] for c in t["clips"]}
+    return {"tracks": t["tracks"], "clips": clips, "sources": [{"id": s["id"], "name": s.get("name", ""), "seconds": s["duration_seconds"], "used": s["id"] in used} for s in srcs.values()],
+            "revision": t.get("revision", 0), "can_undo": bool(t.get("undo")), "timebase": t.get("timebase", TIMEBASE)}
+
+
+def resolve(d: str) -> list[dict]:
+    """The B-roll layer as the film will show it, in song frames: [{clip, at, len, file, kind, src_in, opacity}]. `kind` is video, image or slate (no take that can be read: a slate is
+    shown and the clip stays). The same description is what export reads."""
+    from .safe import inside
+    t = load(d)
+    out = []
+    for c in sorted((c for c in t["clips"] if c["track"] == BROLL and _track(t, BROLL).get("visible", True)), key=lambda x: x["at"]):
+        take = _take_for(d, c["source"])
+        path = inside(d, take["output"]) if take and take.get("output") else None
+        ok = bool(path and os.path.exists(path))
+        kind = ("image" if take.get("media_kind") == "image" else "video") if ok else "slate"
+        out.append({"clip": c["id"], "source": c["source"], "at": int(c["at"]), "len": _length(c), "file": path if ok else None, "kind": kind, "src_in": int(c["src_in"]),
+                    "opacity": float(c.get("opacity", 1.0)), "motion": take.get("motion") if ok and kind == "image" else None})
+    return out
+
+
+# ---------------------------------------------------------------- export: the B-roll layer over the finished main picture
+
+BATCH = 6               # clips composited in one pass; each pass re-encodes the picture once (PR 2 replaces this with one pass)
+
+
+def _piece(d: str, seg: dict, w: int, h: int, out: str) -> None:
+    from . import export
+    fill = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps={FPS},format=yuv420p"
+    enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"]
+    n = seg["len"]
+    if seg["kind"] == "video":
+        export._run(["-ss", f"{seg['src_in'] / FPS:.4f}", "-i", seg["file"], "-vf", fill + ",tpad=stop_mode=clone:stop=-1", "-frames:v", str(n), *enc, out])
+    elif seg["kind"] == "image":
+        export._run(["-loop", "1", "-framerate", str(FPS), "-i", seg["file"], "-vf", export.ken_burns(seg.get("motion"), n, w, h, None), "-frames:v", str(n), *enc, out])
+    else:
+        img = out + ".png"
+        shot = source(d, seg["source"]) or {"id": seg["source"], "beats": []}
+        export.slate(img, w, h, shot, None)
+        export._run(["-loop", "1", "-framerate", str(FPS), "-i", img, "-vf", "setsar=1,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-frames:v", str(n), *enc, out])
+        os.remove(img)
+    export._check_frames(out, n)
+
+
+def composite(d: str, video: str, w: int, h: int, origin_frame: int = 0, length_frames: int | None = None) -> int:
+    """Lay the B-roll clips over `video` (the finished main picture, whose first frame is song frame `origin_frame`). Returns how many clips were laid. A project without B-roll is not touched."""
+    from . import export
+    segs = []
+    for s in resolve(d):
+        a, b = s["at"], s["at"] + s["len"]
+        hi = origin_frame + length_frames if length_frames is not None else None
+        if b <= origin_frame or (hi is not None and a >= hi):
+            continue
+        cut = max(0, origin_frame - a)                 # a preview that starts inside a clip shows the rest of it
+        s = {**s, "at": max(a, origin_frame), "len": s["len"] - cut, "src_in": s["src_in"] + cut}
+        if hi is not None and s["at"] + s["len"] > hi:
+            s["len"] = hi - s["at"]
+        if s["len"] > 0:
+            segs.append(s)
+    if not segs:
+        return 0
+    work = os.path.join(d, "cache", "broll")
+    os.makedirs(work, exist_ok=True)
+    cur = video
+    for i in range(0, len(segs), BATCH):
+        batch, inputs, chain, last = segs[i:i + BATCH], [], [], "0:v"
+        for j, s in enumerate(batch, 1):
+            piece = os.path.join(work, f"piece_{os.getpid()}_{i + j}.mp4")
+            _piece(d, s, w, h, piece)
+            s["_piece"] = piece
+            inputs += ["-i", piece]
+            a = (s["at"] - origin_frame) / FPS
+            z = (s["at"] - origin_frame + s["len"]) / FPS
+            op = f",format=yuva420p,colorchannelmixer=aa={s['opacity']:.3f}" if s["opacity"] < 0.999 else ""
+            chain.append(f"[{j}:v]setpts=PTS-STARTPTS+{a:.6f}/TB{op}[b{j}]")
+            chain.append(f"[{last}][b{j}]overlay=eof_action=pass:enable='gte(t,{a - 0.0001:.6f})*lt(t,{z - 0.0001:.6f})'[o{j}]")
+            last = f"o{j}"
+        nxt = os.path.join(work, f"layer_{os.getpid()}_{i}.mp4")
+        export._run(["-i", cur, *inputs, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p",
+                     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "copy", "-movflags", "+faststart", nxt])
+        for s in batch:
+            os.remove(s["_piece"])
+        if cur != video:
+            os.remove(cur)
+        cur = nxt
+    replace_keeping_damaged(cur, video)
+    return len(segs)
+
+
+# ---------------------------------------------------------------- command line
+
+def run(d: str, action: str, x: dict) -> dict:
+    n = lambda k: float(x[k]) if k in x else None          # noqa: E731
+    if action == "state":
+        return state(d)
+    if action == "add_source":
+        return add_source(d, x.get("name", ""), x.get("description", ""), x.get("seconds", 4.0), x.get("performers"))
+    if action == "place":
+        return place(d, str(x.get("source")), float(x.get("at")), n("seconds"))
+    if action == "move":
+        return move(d, str(x.get("clip")), float(x.get("at")))
+    if action == "trim":
+        return trim(d, str(x.get("clip")), float(x.get("head", 0)), float(x.get("tail", 0)))
+    if action == "split":
+        return split(d, str(x.get("clip")), float(x.get("at")))
+    if action == "remove":
+        return remove(d, str(x.get("clip")))
+    if action == "duplicate":
+        return duplicate_placement(d, str(x.get("clip")), float(x.get("at")))
+    if action == "copy":
+        return independent_copy(d, str(x.get("clip")), float(x.get("at")))
+    if action == "lock":
+        return set_locked(d, "track" if x.get("track") else "clip", str(x.get("track") or x.get("clip")), bool(x.get("value", True)))
+    if action == "undo":
+        return undo(d)
+    raise SystemExit("Unknown action.")
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="pulseframe-timeline")
+    ap.add_argument("action", choices=["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo"])
+    ap.add_argument("project")
+    ap.add_argument("--data", default="{}")
+    a = ap.parse_args(argv)
+    try:
+        x = json.loads(a.data)
+        if not isinstance(x, dict):
+            raise SystemExit("Bad request.")
+        print(json.dumps({"event": "result", "data": run(a.project, a.action, x)}), flush=True)
+        return 0
+    except SystemExit as e:
+        print(json.dumps({"event": "error", "message": str(e)}), flush=True)
+        return 1
+    except (ValueError, TypeError):
+        print(json.dumps({"event": "error", "message": "Bad request."}), flush=True)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
