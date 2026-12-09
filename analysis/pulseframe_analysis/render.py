@@ -1678,7 +1678,7 @@ def describe_error(e: Exception | str, status: int | None = None) -> str:
 def _err_text(r: requests.Response) -> str:
     try:
         j = r.json()
-        d = j.get("detail") or j.get("msg") or j.get("message") or j
+        d = (j.get("detail") or j.get("msg") or j.get("message") or j) if isinstance(j, dict) else j        # some providers answer an error with a list
         if isinstance(d, list):
             d = "; ".join(str(x.get("msg", x)) if isinstance(x, dict) else str(x) for x in d)
         return f"{r.status_code}: {str(d)[:400]}"
@@ -1946,13 +1946,18 @@ def _load_plan(d: str) -> tuple[str, dict]:
     for name in ("directed", "production"):
         p = _read(os.path.join(d, f"{name}.json"), None)
         if p:
-            if os.path.exists(os.path.join(d, "broll.json")):          # B-roll shots are made like any other: here, in memory only, never written into the plan
-                from . import timeline
-                extra = [sc for sc in timeline.sources(d)["scenes"] if sc.get("shots")]
-                if extra:
-                    p = {**p, "scenes": list(p.get("scenes", [])) + extra}
-            return name, p
+            return name, _with_broll(d, p)
     raise SystemExit("This project has no shot plan yet.")
+
+
+def _with_broll(d: str, p: dict) -> dict:
+    """B-roll shots are made like any other: here, in memory only, never written into the plan."""
+    if p and os.path.exists(os.path.join(d, "broll.json")):
+        from . import timeline
+        extra = [sc for sc in timeline.sources(d)["scenes"] if sc.get("shots")]
+        if extra:
+            return {**p, "scenes": list(p.get("scenes", [])) + extra}
+    return p
 
 
 def _shot(plan: dict, shot_id: str) -> tuple[dict, dict]:
@@ -2544,7 +2549,7 @@ def _submit_asset(d: str, store: Store, p, j: dict) -> None:
 
 def _submit_motion(d: str, store: Store, project: dict, p, j: dict) -> None:
     """A motion-control take: the request is the character picture, the motion video and a few settings; nothing else about the shot is sent."""
-    _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
+    _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _with_broll(d, _read(os.path.join(d, "production.json"), {})))
     shot, _scene = _shot(plan, j["shot_id"])
     man = manifest(j["provider"], j["model"])
     emit(event="progress", stage=f"preparing motion for {j['shot_id']}")
@@ -2576,7 +2581,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         return _submit_asset(d, store, p, j)
     if j.get("motion"):
         return _submit_motion(d, store, project, p, j)
-    _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
+    _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _with_broll(d, _read(os.path.join(d, "production.json"), {})))
     shot, scene = _shot(plan, j["shot_id"])
     shot = _with_movement(d, shot)
     if j.get("previs"):

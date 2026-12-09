@@ -238,3 +238,23 @@ def test_the_export_guardian_reports_b_roll_clips_with_no_take_or_no_shot(proj):
     assert f["broll_source_missing"]["level"] == "error"
     open(os.path.join(proj, "timeline.json"), "w").write("{bad")
     assert any(x["code"] == "timeline_unreadable" for x in guardian.check(proj)["findings"])
+
+
+def test_a_production_plan_read_by_the_job_runner_includes_b_roll_shots(proj):
+    """A queued job names its plan ("production" when the project was never directed); the runner re-reads that file and must still find a B-roll shot (it said 'Shot B01-01 not found.')."""
+    from pulseframe_analysis import render
+    sid = _with_source(proj, with_take=False)
+    plan = render._with_broll(proj, render._read(os.path.join(proj, "production.json"), {}))
+    assert sid in [s["id"] for sc in plan["scenes"] for s in sc["shots"]]
+    on_disk = render._read(os.path.join(proj, "production.json"), {})
+    assert sid not in [s["id"] for sc in on_disk["scenes"] for s in sc["shots"]]           # in memory only
+
+
+def test_a_provider_error_that_is_a_list_is_reported_not_crashed_on():
+    from pulseframe_analysis import render
+
+    class R:
+        status_code = 400
+        text = "[]"
+        def json(self): return [{"error": {"message": "API key not valid"}}]
+    assert render._err_text(R()).startswith("400:")
