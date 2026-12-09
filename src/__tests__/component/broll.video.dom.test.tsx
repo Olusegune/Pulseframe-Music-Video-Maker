@@ -29,4 +29,9 @@ describe("B-roll sheet with the real price sheet", () => {
     await waitFor(() => expect(screen.getByRole("dialog", { name: "Confirm render" })).toBeTruthy());
     expect(screen.getByText("Price not published")).toBeTruthy();
   });
+  it("puts a picture's shot on the film at the playhead straight from the gallery", async () => {
+    const job = { id: "j1", shot_id: "B01-01", kind: "image", state: "ready", output: "generations/B01-01.png", created: 5 };
+    render(<BrollSheet dir="d" duration={60} time={10} onClose={() => {}} jobs={[job as never]} />);
+    expect(await screen.findByRole("button", { name: /Use again at/ })).toBeTruthy();
+  });
 });

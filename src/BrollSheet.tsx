@@ -221,7 +221,8 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
           <figure key={id} className="br-pic">
             {job!.output && (job!.state === "ready" || job!.state === "failed") ? <img src={api.mediaUrl(`${dir}/${job!.output}`)} alt={`Picture for ${name}`} loading="lazy" /> : <div className="br-ph" aria-hidden="true">{job!.state}</div>}
             <figcaption>{job!.state === "ready" && <label className="br-pick"><input type="checkbox" checked={picked.includes(id)} onChange={(e) => setPicked((cur) => e.target.checked ? [...cur, id] : cur.filter((x) => x !== id))} aria-label={`Make a video of ${name}`} /> Make a video</label>}<b>{name}</b> <span className="dim">{job!.state === "ready" ? "ready" : job!.state === "failed" && job!.output ? "made, not yet confirmed" : job!.state}</span>
-              {job!.state === "failed" && job!.output && job!.provider_job_id && <button className="btn small" onClick={() => void recheck(job!)}>Check again (no charge)</button>}</figcaption>
+              {job!.state === "failed" && job!.output && job!.provider_job_id && <button className="btn small" onClick={() => void recheck(job!)}>Check again (no charge)</button>}
+              {(() => { const src = (st?.sources ?? []).find((s) => s.id === id); return src && <button className="btn small br-put" disabled={!target} onClick={() => act("place", { source: id, at: here, seconds: Math.min(src.seconds, dur - here), track: target?.id }, `Placed at ${fmt(here)}.`)}>{src.used ? "Use again at" : "Place at"} {fmt(here)}</button>; })()}</figcaption>
           </figure>))}</div>
       </section>}
       {!!picked.length && <div className="br-pics" role="group" aria-label="Make videos">

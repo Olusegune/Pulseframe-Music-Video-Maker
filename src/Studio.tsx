@@ -821,7 +821,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label="Show the timeline" title="Show the timeline (Ctrl+J)"><I.PanelBottom size={14} /> Show the timeline <span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
-      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} onSpoken={() => setSpokenOpen(true)} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} onSpoken={() => setSpokenOpen(true)} onBroll={plan ? () => setBrollOpen(true) : undefined} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />}
@@ -1320,8 +1320,8 @@ const CARD_MIN = 96;
 const TL_MIN_SAVED = 300;                                   // an older, shorter saved height gave pictures too small to read, so it is not kept
 const defaultTimelineHeight = () => Math.max(340, Math.min(480, Math.round(window.innerHeight * 0.42)));
 
-function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen, onInsertShot, onSpoken }: {
-  compact: boolean; onCompact: () => void; onInsertShot?: () => void; onSpoken?: () => void;
+function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen, onInsertShot, onSpoken, onBroll }: {
+  compact: boolean; onCompact: () => void; onInsertShot?: () => void; onSpoken?: () => void; onBroll?: () => void;
   map: SongMap | null; time: number; sel: Selection; flagged: number; dir: string; board: BoardShot[];
   thumbs: Record<string, string | null>; want: (srcs: string[]) => void;
   layerSel: string | null; onLayerSelect: (id: string | null) => void; onBoardChanged: () => void;
@@ -1462,11 +1462,13 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
         <span title="The song's sections, its waveform and the lyrics, with your shots under them. Gold is the music, blue is the playhead.">Song Map</span>
         <div style={{ flex: 1 }} />
         {flagged > 0 && <span style={{ color: "var(--warning)", display: "flex", gap: 6, alignItems: "center" }}><I.Alert size={14} /> {flagged} shots may need attention</span>}
+        {onBroll && <button className="btn small" onClick={onBroll} title="Cutaway shots laid over the film: describe one, make its picture and video, and drop it at the playhead">B-roll</button>}
         <div className="tl-add" ref={addRef}>
           <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title="Add something at the playhead: a shot, text, a picture, an icon or a shape">+ Add ▾</button>
           {addMenu && <div className="tl-add-menu" role="menu">
             {onInsertShot && <button role="menuitem" onClick={() => { setAddMenu(false); onInsertShot(); }} title="A text card, a picture, a clip or a generated shot">Shot…</button>}
             {onSpoken && <button role="menuitem" onClick={() => { setAddMenu(false); onSpoken(); }} title="Someone speaks, or a narrator: written here, voiced once, laid over the song at the playhead">Spoken line…</button>}
+            {onBroll && <button role="menuitem" onClick={() => { setAddMenu(false); onBroll(); }} title="A cutaway shot laid over the film at the playhead">B-roll…</button>}
             <div className="menu-h" role="presentation">On top of the video</div>
             <button role="menuitem" onClick={() => addLayer({ kind: "text", text: "Your text", y: 0.5, anim: "rise" })}>Text</button>
             <button role="menuitem" onClick={addPicture}>Picture…</button>
