@@ -58,10 +58,10 @@ def check(d: str, job: dict) -> dict:
     from .director import DEFAULT_MODEL, resolve_model
     from .library import load, shot_items
     from .llm import client as brain
-    from .render import _load_plan, _shot, resolve_look
+    from .render import _load_plan, _shot, _with_broll, resolve_look
     from .review import _image
     project = _read(os.path.join(d, "project.json"), {})
-    _, plan = _load_plan(d) if job.get("plan") == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
+    _, plan = _load_plan(d) if job.get("plan") == "directed" else ("production", _with_broll(d, _read(os.path.join(d, "production.json"), {})))
     shot, scene = _shot(plan, job["shot_id"])
     _, lib = load(d)
     content = []
@@ -121,7 +121,7 @@ def after_still(d: str, store, job: dict) -> None:
     emit(event="progress", stage=f"checking keyframe {job['shot_id']}")
     try:
         res = check(d, job)
-    except Exception as e:  # never break rendering; the still stays usable, marked unchecked
+    except (Exception, SystemExit) as e:  # never break rendering; the still stays usable, marked unchecked (a SystemExit here once turned a finished, billed picture into a "failed" job)
         store.update(job, still_check={"ok": None, "error": openai_error(e)})
         return
     store.update(job, still_check=res)

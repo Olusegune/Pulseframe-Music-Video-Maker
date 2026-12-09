@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const timeline = vi.fn();
 const queueRender = vi.fn();
+const resolveJob = vi.fn();
 vi.mock("../../Render", () => ({ ConfirmRender: ({ onConfirm }: { onConfirm: () => void }) => <button onClick={onConfirm}>Yes, send</button> }));
-vi.mock("../../api", () => ({ api: { timeline: (...a: unknown[]) => timeline(...a), queueRender: (...a: unknown[]) => queueRender(...a), routing: () => Promise.resolve({ image: { provider: "google", model: "gemini-nano-banana-3" } }) }, errorText: (e: unknown) => String(e) }));
+vi.mock("../../api", () => ({ api: { timeline: (...a: unknown[]) => timeline(...a), queueRender: (...a: unknown[]) => queueRender(...a), resolveJob: (...a: unknown[]) => resolveJob(...a), mediaUrl: (p: string) => p, routing: () => Promise.resolve({ image: { provider: "google", model: "gemini-nano-banana-3" } }) }, errorText: (e: unknown) => String(e) }));
 import { BrollSheet } from "../../BrollSheet";
 
 const STATE = { tracks: [{ id: "T1", name: "Main", role: "main", order: 0 }, { id: "T2", name: "B-roll", role: "broll", order: 1, visible: true, audio: { mute: true } }], can_undo: true, sources: [{ id: "B01-01", name: "Rain on glass", seconds: 4, used: true }],
@@ -83,5 +84,15 @@ describe("B-roll sheet", () => {
     await waitFor(() => expect(queueRender).toHaveBeenCalled());
     expect(queueRender.mock.calls[0].slice(0, 3)).toEqual(["d", ["B01-01"], "google"]);
     expect(queueRender.mock.calls[0][6]).toBe("image");
+  });
+  it("a picture that was made but not confirmed is shown, and Check again asks the service with no new charge", async () => {
+    resolveJob.mockResolvedValue({ id: "j1" });
+    const job = { id: "j1", shot_id: "B01-01", kind: "image", state: "failed", output: "generations/B01-01.png", provider_job_id: "inline-x.png", created: 5 };
+    render(<BrollSheet dir="d" duration={60} time={10} onClose={() => {}} jobs={[job as never]} />);
+    expect(await screen.findByAltText("Picture for Rain on glass")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Make the/ })).toBeNull();                  // already made: never offered (and billed) again
+    fireEvent.click(screen.getByRole("button", { name: "Check again (no charge)" }));
+    await waitFor(() => expect(resolveJob).toHaveBeenCalledWith("d", "j1", "recheck"));
+    expect(queueRender).not.toHaveBeenCalled();
   });
 });

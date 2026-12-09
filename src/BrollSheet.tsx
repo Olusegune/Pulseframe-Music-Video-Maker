@@ -22,8 +22,8 @@ const TAKE: Record<Clip["take"], string> = { ready: "Has a take", missing: "Its 
  * B-roll: cutaway shots over your film. The timeline is the whole interface: drag a block to move it, drag its edges to trim, click an empty place to jump there. A shot is directed and made like any
  * shot (you see the price first); a clip only says where on the song it plays. Nothing here renders or charges, and the song always plays on.
  */
-export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected = null, zoom0 = 1, imagePin: pinProp = null, onQueued }: { dir: string; duration: number; time?: number; onClose: () => void; onSeek?: (t: number) => void; selected?: string | null; zoom0?: number;
-  imagePin?: { provider: string; model: string } | null; onQueued?: (jobs: Job[]) => void }) {
+export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected = null, zoom0 = 1, imagePin: pinProp = null, onQueued, jobs = [] }: { dir: string; duration: number; time?: number; onClose: () => void; onSeek?: (t: number) => void; selected?: string | null; zoom0?: number;
+  imagePin?: { provider: string; model: string } | null; onQueued?: (jobs: Job[]) => void; jobs?: Job[] }) {
   const [st, setSt] = useState<State | null>(null);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
@@ -56,7 +56,10 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const clip = st?.clips.find((c) => c.id === sel) ?? null;
   const here = clamp(snap(time), 0, Math.max(0, dur - 1));
   const target = broll.find((t) => !t.locked) ?? broll[0];
-  const needPicture = [...new Set((st?.clips ?? []).filter((c) => c.take !== "ready" && !c.source_missing).map((c) => c.source))];
+  const picOf = (src: string) => jobs.filter((j) => j.shot_id === src && j.kind === "image" && j.state !== "dismissed").sort((a, b) => (b.created ?? 0) - (a.created ?? 0))[0];
+  const needPicture = [...new Set((st?.clips ?? []).filter((c) => c.take !== "ready" && !c.source_missing).map((c) => c.source))].filter((id) => { const j = picOf(id); return !j || j.state === "failed" && !j.output; });
+  const recheck = async (j: Job) => { setErr(""); try { const done = await api.resolveJob(dir, j.id, "recheck"); onQueued?.([done]); setNote("Asked the service for the finished picture again. No charge."); } catch (e) { setErr(errorText(e)); } };
+  const pics = [...new Set((st?.clips ?? []).map((c) => c.source))].map((id) => ({ id, job: picOf(id), name: (st?.sources ?? []).find((x) => x.id === id)?.name ?? id })).filter((x) => x.job);
   const makePictures = async () => {
     if (!imagePin) return;
     setConfirm(false); setErr(""); setNote("");
@@ -195,6 +198,15 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         <b>{needPicture.length} cutaway{needPicture.length === 1 ? " has" : "s have"} no picture yet.</b>
         <span className="dim">{imagePin ? `One picture each with ${imagePin.model}. You see the price before anything is sent.` : "Choose a picture model for this project first (Plan & budget), then come back."}</span>
         <button className="btn primary" disabled={!imagePin} onClick={() => setConfirm(true)}>Make the {needPicture.length} picture{needPicture.length === 1 ? "" : "s"}…</button>
+      </section>}
+      {!!pics.length && <section aria-label="Cutaway pictures" className="br-gallery">
+        <h3>Pictures</h3>
+        <div className="br-pics-grid">{pics.map(({ id, job, name }) => (
+          <figure key={id} className="br-pic">
+            {job!.output && (job!.state === "ready" || job!.state === "failed") ? <img src={api.mediaUrl(`${dir}/${job!.output}`)} alt={`Picture for ${name}`} loading="lazy" /> : <div className="br-ph" aria-hidden="true">{job!.state}</div>}
+            <figcaption><b>{name}</b> <span className="dim">{job!.state === "ready" ? "ready" : job!.state === "failed" && job!.output ? "made, not yet confirmed" : job!.state}</span>
+              {job!.state === "failed" && job!.output && job!.provider_job_id && <button className="btn small" onClick={() => void recheck(job!)}>Check again (no charge)</button>}</figcaption>
+          </figure>))}</div>
       </section>}
       {confirm && imagePin && <ConfirmRender count={needPicture.length} seconds={0} provider={imagePin.provider} model={imagePin.model} kind="image" dir={dir} shots={needPicture} modelId={imagePin.model}
         onCancel={() => setConfirm(false)} onConfirm={() => void makePictures()} />}
