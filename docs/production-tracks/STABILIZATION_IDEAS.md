@@ -8,7 +8,7 @@ Ordered by value for "prime time". None of these is done unless marked.
 4. **Show and sign the agreement in the app.** It is command-line only. A small sheet (cap, batch limit, retries, services, margin, Sign) removes the last rough edge of the Production run. Until then the run is for people comfortable with a command.
 5. **Route Make my film and Autopilot through the ledger.** Today those have their own cap checks. One ledger for all paid work would make "committed" honest across features and close the window between a check and a queue.
 6. **Real price estimates.** The run reserves fallback prices (video $1.00, image $0.25) because Kie shows none; reading the app's own estimate for the chosen model would make the cap tighter. Record the real charge back and show estimate vs actual.
-7. **Timeline lane with drag.** The sheet takes typed times. A lane beside the shot cards (the existing Layer lanes are the pattern) makes B-roll feel like editing.
+7. **Show B-roll lanes beside the main shot cards in the Studio** (the B-roll sheet itself now has a draggable timeline).
 8. **Fix the shared default-name behaviour of other writers** the same way as exports (a per-minute name collision is easy to miss): audit every place a default name uses a minute stamp.
 9. **Merge hygiene.** Three unmerged lines of work exist: `fix/video-stress` (video stress fixes), `feature/elevate` (its guide section is also numbered 41, so one needs renumbering when both land) and this stack. Decide the order and merge one at a time with the full gate between.
 10. **CI for macOS.** Mac builds cannot be made on Windows; the existing workflow builds the `.app` and `.dmg`. Run it on the stack branch before any release.

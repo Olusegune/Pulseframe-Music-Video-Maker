@@ -546,7 +546,7 @@ const scenes: Record<string, () => ReactNode> = {
   keyframetools: () => <KeyframeTools dir={DIR} onClose={noop} />,
   directorstyle: () => <DirectorStyleSheet dir={DIR} onClose={noop} />,
   editpass: () => <EditPassSheet dir={DIR} onClose={noop} />,
-  broll: () => <BrollSheet dir={DIR} duration={180} onClose={noop} />,
+  broll: () => <BrollSheet dir={DIR} duration={180} time={31} selected="C0001" zoom0={8} onClose={noop} />,
   production: () => <ProductionSheet dir={DIR} onClose={noop} />,
   directorchat: () => <div style={{ height: "100vh", display: "flex", justifyContent: "flex-end" }}><AssistantPanel dir={DIR} open onOpen={noop} onFold={noop} /></div>,
   handfix: () => <HandFix dir={DIR} shot="S01-02" image="s2.png" onClose={noop} />,

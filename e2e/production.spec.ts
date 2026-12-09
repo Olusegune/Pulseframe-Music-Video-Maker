@@ -16,7 +16,7 @@ test.describe("B-roll and the production run", () => {
   test("B-roll opens from Actions, shows a clip and its slate warning, keeps focus inside and closes with Escape", async ({ page }) => {
     const dlg = await openFromPalette(page, /B-roll/, "B-roll");
     await expect(dlg).toContainText("Rain on a window");
-    await expect(dlg).toContainText("no take yet: a slate is shown");
+    await expect(dlg.getByRole("button", { name: /No take yet: a card is shown/ })).toBeVisible();
     for (let i = 0; i < 30; i++) {
       await page.keyboard.press("Tab");
       expect(await dlg.evaluate((d) => d.contains(document.activeElement))).toBe(true);

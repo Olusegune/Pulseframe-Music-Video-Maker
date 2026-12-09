@@ -853,7 +853,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {castOpen && <CastBoardSheet dir={project.dir} onClose={() => setCastOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {lanesOpen && <SoundLanesSheet dir={project.dir} time={time} onSeek={(t) => seek(t)} onClose={() => setLanesOpen(false)} />}
       {prodOpen && <ProductionSheet dir={project.dir} onClose={() => setProdOpen(false)} />}
-      {brollOpen && <BrollSheet dir={project.dir} duration={map?.duration ?? 0} onClose={() => setBrollOpen(false)} onSeek={seek} />}
+      {brollOpen && <BrollSheet dir={project.dir} duration={map?.duration ?? 0} time={time} onClose={() => setBrollOpen(false)} onSeek={seek} />}
       {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
       {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}

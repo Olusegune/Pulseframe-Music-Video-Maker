@@ -1645,20 +1645,20 @@ Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the se
 
 ## 41. B-roll: cutaway shots over your film
 
-![The B-roll sheet: new shot, tracks with picture, solo, sound and lock, the shots, and each clip with opacity, size and fades](img/broll-tracks.png)
+![The B-roll sheet: add a cutaway, a draggable timeline and the selected clip's sliders](img/broll-tracks.png)
 
 Open **B-roll** (press Ctrl+Shift+P and type B-roll). A B-roll *shot* is directed and made like any other shot (its pictures, takes, approvals and prices work as they always do; making one shows the price first). A *clip* only says where on the song that shot plays, over the main film.
 
-- **Add a shot:** a name, what it shows, how long. Nothing is rendered or charged by adding it.
-- **Place it:** type a start time and press Place on song. Clips on this track cannot overlap and cannot leave the song.
-- **Edit a clip:** move, split, trim a quarter second off either end, place the same shot again (one picture serves both), make an independent copy (a new shot with the same direction and no takes), lock, remove. Undo goes back one edit at a time.
-- **Safe by design:** removing a clip never removes the shot, its takes or its approvals. A new take never replaces an approved one. A clip with no take yet shows a slate and stays on the timeline. The song is never cut or muted.
+- **Add a cutaway:** type what it shows (and how many seconds) and press **Add at** the playhead time. The shot is made and placed in one step; nothing is rendered or charged.
+- **Move and trim by dragging:** drag a block along its track, drag either end to trim. Everything snaps to a quarter second. With a block selected, the arrow keys nudge it (Shift for a second) and Delete takes it off the film. Click an empty place on a track to move the playhead there. **+** and **−** zoom the timeline in on the selected clip.
+- **Look:** select a block for sliders: opacity, size, fade in, fade out. Also split at the playhead, use it again (one picture serves both), make an independent copy (a new shot with the same direction and no takes), lock, take off the film. Undo goes back one edit at a time.
+- **Safe by design:** removing a clip never removes the shot, its takes or its approvals. A new take never replaces an approved one. A clip with no take yet is drawn hatched and the film shows a card there and stays on the timeline. The song is never cut or muted.
 - **Changing the shot's direction** changes every clip that uses it; changing a clip changes only that clip.
 - **Old projects** are untouched until you add B-roll (one file, `timeline.json`, plus `broll.json`; delete both to go back).
 
-**More tracks and looks.** Add tracks (up to 8). A higher track covers a lower one, and the main film is always the bottom. Each track has **Picture shown**, **Solo** (only the solo B-roll tracks show), **Its own sound** (off by default) and **Locked**; hiding a picture never silences a track or touches the song. Each clip has opacity, size, and fade in / fade out (the two fades cannot be longer than the clip). The film and its Preview are made from the same description, so what Preview shows is what the export makes.
+**More tracks and looks.** Add tracks (up to 8). A higher track covers a lower one, and the main film is always the bottom. Each track has **Shown**, **Solo** (only the solo B-roll tracks show), **Sound** (off by default) and **Locked**; hiding a picture never silences a track or touches the song. Each clip has opacity, size, and fade in / fade out (the two fades cannot be longer than the clip). The film and its Preview are made from the same description, so what Preview shows is what the export makes.
 
-Limits in this version: 24 frames per second only, no drag on the timeline yet (the sheet takes typed times), no transitions other than fades. See `docs/production-tracks/DESIGN.md` for the plan for more tracks, agent tools and supervised production.
+Limits in this version: 24 frames per second only, no transitions other than fades. See `docs/production-tracks/DESIGN.md` for the plan for more tracks, agent tools and supervised production.
 
 ## 42. The production agreement and the Production run
 

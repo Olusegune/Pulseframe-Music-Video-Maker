@@ -14,40 +14,63 @@ afterEach(cleanup);
 const calls = () => timeline.mock.calls.map((c) => c[1]);
 
 describe("B-roll sheet", () => {
-  it("lists the clips and says a missing take shows a slate", async () => {
-    render(<BrollSheet dir="d" duration={60} onClose={() => {}} />);
-    await screen.findByText(/no take yet: a slate is shown/);
-    expect(screen.getByText(/3\.00s to 5\.00s/)).toBeTruthy();
+  const open = (extra = {}) => render(<BrollSheet dir="d" duration={60} time={10} onClose={() => {}} {...extra} />);
+  const block = async () => await screen.findByRole("button", { name: /Rain on glass, 0:03\.0 to 0:05\.0/ });
+  it("shows the clip on a timeline and says a missing take shows a card", async () => {
+    open();
+    expect((await block()).getAttribute("aria-label")).toMatch(/No take yet: a card is shown/);
   });
-  it("removing a clip sends only a remove, and says the shot is kept", async () => {
-    render(<BrollSheet dir="d" duration={60} onClose={() => {}} />);
-    fireEvent.click(await screen.findByText("Remove clip"));
+  it("describing a cutaway adds the shot and places it at the playhead, sending nothing paid", async () => {
+    timeline.mockImplementation((_d: string, a: string) => Promise.resolve(a === "state" ? STATE : a === "add_source" ? { source: "B02-01" } : { clip: "C0002" }));
+    open();
+    fireEvent.change(await screen.findByPlaceholderText(/Rain running down/), { target: { value: "A moth" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add at 0:10.0" }));
+    await waitFor(() => expect(calls()).toContain("place"));
+    expect(timeline.mock.calls.find((c) => c[1] === "add_source")![2]).toMatchObject({ description: "A moth", seconds: 4 });
+    expect(timeline.mock.calls.find((c) => c[1] === "place")![2]).toMatchObject({ source: "B02-01", at: 10, track: "T2" });
+    expect(calls().every((c) => ["state", "add_source", "place"].includes(c as string))).toBe(true);
+  });
+  it("the arrow key moves a selected clip by a quarter second; Delete takes it off and says the shot is kept", async () => {
+    open();
+    const b = await block();
+    fireEvent.keyDown(b, { key: "ArrowRight" });
+    await waitFor(() => expect(calls()).toContain("move"));
+    expect(timeline.mock.calls.find((c) => c[1] === "move")![2]).toEqual({ clip: "C0001", at: 3.25 });
+    fireEvent.keyDown(b, { key: "Delete" });
     await waitFor(() => expect(calls()).toContain("remove"));
     expect(timeline.mock.calls.find((c) => c[1] === "remove")![2]).toEqual({ clip: "C0001" });
     await screen.findByText(/shot and its takes are kept/);
   });
-  it("shows the engine's refusal in words and sends nothing paid", async () => {
+  it("shows the engine's refusal in words", async () => {
     timeline.mockImplementation((_d: string, a: string) => (a === "state" ? Promise.resolve(STATE) : Promise.reject("Clips on one track cannot overlap.")));
-    render(<BrollSheet dir="d" duration={60} onClose={() => {}} />);
-    fireEvent.click(await screen.findByText("Move here"));
-    await screen.findByRole("alert");
-    expect(screen.getByRole("alert").textContent).toContain("cannot overlap");
+    open();
+    fireEvent.keyDown(await block(), { key: "ArrowRight" });
+    expect((await screen.findByRole("alert")).textContent).toContain("cannot overlap");
   });
-  it("hiding a track sends only its picture switch, and sound is a separate switch", async () => {
-    render(<BrollSheet dir="d" duration={60} onClose={() => {}} />);
-    fireEvent.click(await screen.findByLabelText("Picture shown"));
+  it("Shown sends only the picture switch, and Sound is a separate switch", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Shown" }));
     await waitFor(() => expect(calls()).toContain("set_track"));
     expect(timeline.mock.calls.find((c) => c[1] === "set_track")![2]).toEqual({ track: "T2", visible: false });
-    fireEvent.click(screen.getByLabelText("Its own sound"));
+    fireEvent.click(screen.getByRole("button", { name: "Sound" }));
     await waitFor(() => expect(timeline.mock.calls.filter((c) => c[1] === "set_track").length).toBe(2));
     expect(timeline.mock.calls.filter((c) => c[1] === "set_track")[1][2]).toEqual({ track: "T2", mute: false });
   });
-  it("changing a clip's opacity sends one set_clip with that value", async () => {
-    render(<BrollSheet dir="d" duration={60} onClose={() => {}} />);
+  it("selecting a clip shows its sliders; releasing the opacity slider sends one set_clip", async () => {
+    open();
+    fireEvent.click(await block());
     const box = await screen.findByLabelText("opacity of C0001");
     fireEvent.change(box, { target: { value: "0.5" } });
-    fireEvent.blur(box);
+    fireEvent.keyUp(box);
     await waitFor(() => expect(calls()).toContain("set_clip"));
+    expect(timeline.mock.calls.filter((c) => c[1] === "set_clip").length).toBe(1);
     expect(timeline.mock.calls.find((c) => c[1] === "set_clip")![2]).toEqual({ clip: "C0001", opacity: 0.5 });
+  });
+  it("Lock sends one lock for the selected clip", async () => {
+    open();
+    fireEvent.click(await block());
+    fireEvent.click(await screen.findByRole("button", { name: "Lock" }));
+    await waitFor(() => expect(calls()).toContain("lock"));
+    expect(timeline.mock.calls.find((c) => c[1] === "lock")![2]).toEqual({ clip: "C0001", value: true });
   });
 });
