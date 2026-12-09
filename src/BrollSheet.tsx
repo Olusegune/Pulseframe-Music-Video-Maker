@@ -35,7 +35,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const [confirm, setConfirm] = useState(false);
   const [pin, setPin] = useState<{ provider: string; model: string } | null>(null);
   const imagePin = pinProp ?? pin;
-  useEffect(() => { try { void api.routing<{ image?: { provider?: string; model?: string } }>(dir, "status").then((r) => { if (r.image?.provider && r.image?.model) setPin({ provider: r.image.provider, model: r.image.model }); }).catch(() => {}); } catch { /* no routing here */ } }, [dir]);
+  useEffect(() => { try { void api.routing<{ image?: { provider?: string | null; model?: string }; pins?: { image?: { provider?: string; model?: string } } }>(dir, "status").then((r) => { const x = r.pins?.image?.provider && r.pins.image.model ? r.pins.image : r.image; if (x?.provider && x.model) setPin({ provider: x.provider, model: x.model }); }).catch(() => {}); } catch { /* no routing here */ } }, [dir]);
   const [look, setLook] = useState<Record<string, number>>({});
   const lane = useRef<HTMLDivElement>(null);
   const dur = Math.max(1, duration || 1);
