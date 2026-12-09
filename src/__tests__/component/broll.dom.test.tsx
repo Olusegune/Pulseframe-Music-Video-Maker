@@ -3,13 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const timeline = vi.fn();
-vi.mock("../../api", () => ({ api: { timeline: (...a: unknown[]) => timeline(...a) }, errorText: (e: unknown) => String(e) }));
+const queueRender = vi.fn();
+vi.mock("../../Render", () => ({ ConfirmRender: ({ onConfirm }: { onConfirm: () => void }) => <button onClick={onConfirm}>Yes, send</button> }));
+vi.mock("../../api", () => ({ api: { timeline: (...a: unknown[]) => timeline(...a), queueRender: (...a: unknown[]) => queueRender(...a), routing: () => Promise.resolve({ image: { provider: "google", model: "gemini-nano-banana-3" } }) }, errorText: (e: unknown) => String(e) }));
 import { BrollSheet } from "../../BrollSheet";
 
 const STATE = { tracks: [{ id: "T1", name: "Main", role: "main", order: 0 }, { id: "T2", name: "B-roll", role: "broll", order: 1, visible: true, audio: { mute: true } }], can_undo: true, sources: [{ id: "B01-01", name: "Rain on glass", seconds: 4, used: true }],
   clips: [{ id: "C0001", track: "T2", source: "B01-01", at_s: 3, seconds: 2, name_of_source: "Rain on glass", take: "none", source_missing: false }] };
 
-beforeEach(() => { timeline.mockReset(); timeline.mockImplementation((_d: string, a: string) => Promise.resolve(a === "state" ? STATE : { ok: true })); });
+beforeEach(() => { queueRender.mockReset(); queueRender.mockResolvedValue([]); timeline.mockReset(); timeline.mockImplementation((_d: string, a: string) => Promise.resolve(a === "state" ? STATE : { ok: true })); });
 afterEach(cleanup);
 const calls = () => timeline.mock.calls.map((c) => c[1]);
 
@@ -72,5 +74,14 @@ describe("B-roll sheet", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Lock" }));
     await waitFor(() => expect(calls()).toContain("lock"));
     expect(timeline.mock.calls.find((c) => c[1] === "lock")![2]).toEqual({ clip: "C0001", value: true });
+  });
+  it("Make the pictures shows the price sheet first and only then sends one image job for the cutaway", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /Make the 1 picture/ }));
+    expect(queueRender).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText("Yes, send"));
+    await waitFor(() => expect(queueRender).toHaveBeenCalled());
+    expect(queueRender.mock.calls[0].slice(0, 3)).toEqual(["d", ["B01-01"], "google"]);
+    expect(queueRender.mock.calls[0][6]).toBe("image");
   });
 });

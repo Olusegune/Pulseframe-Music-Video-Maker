@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Sheet } from "./Sheet";
-import { api, errorText } from "./api";
+import { api, errorText, type Job } from "./api";
+import { ConfirmRender } from "./Render";
 import "./broll.css";
 
 type Clip = { id: string; track: string; source: string; at_s: number; seconds: number; name_of_source: string; take: "ready" | "missing" | "none"; locked?: boolean; source_missing: boolean;
@@ -21,7 +22,8 @@ const TAKE: Record<Clip["take"], string> = { ready: "Has a take", missing: "Its 
  * B-roll: cutaway shots over your film. The timeline is the whole interface: drag a block to move it, drag its edges to trim, click an empty place to jump there. A shot is directed and made like any
  * shot (you see the price first); a clip only says where on the song it plays. Nothing here renders or charges, and the song always plays on.
  */
-export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected = null, zoom0 = 1 }: { dir: string; duration: number; time?: number; onClose: () => void; onSeek?: (t: number) => void; selected?: string | null; zoom0?: number }) {
+export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected = null, zoom0 = 1, imagePin: pinProp = null, onQueued }: { dir: string; duration: number; time?: number; onClose: () => void; onSeek?: (t: number) => void; selected?: string | null; zoom0?: number;
+  imagePin?: { provider: string; model: string } | null; onQueued?: (jobs: Job[]) => void }) {
   const [st, setSt] = useState<State | null>(null);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
@@ -30,6 +32,10 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const [secs, setSecs] = useState("4");
   const [drag, setDrag] = useState<Drag | null>(null);
   const [live, setLive] = useState<{ at: number; len: number } | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [pin, setPin] = useState<{ provider: string; model: string } | null>(null);
+  const imagePin = pinProp ?? pin;
+  useEffect(() => { try { void api.routing<{ image?: { provider?: string; model?: string } }>(dir, "status").then((r) => { if (r.image?.provider && r.image?.model) setPin({ provider: r.image.provider, model: r.image.model }); }).catch(() => {}); } catch { /* no routing here */ } }, [dir]);
   const [look, setLook] = useState<Record<string, number>>({});
   const lane = useRef<HTMLDivElement>(null);
   const dur = Math.max(1, duration || 1);
@@ -50,6 +56,13 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const clip = st?.clips.find((c) => c.id === sel) ?? null;
   const here = clamp(snap(time), 0, Math.max(0, dur - 1));
   const target = broll.find((t) => !t.locked) ?? broll[0];
+  const needPicture = [...new Set((st?.clips ?? []).filter((c) => c.take !== "ready" && !c.source_missing).map((c) => c.source))];
+  const makePictures = async () => {
+    if (!imagePin) return;
+    setConfirm(false); setErr(""); setNote("");
+    try { const jobs = await api.queueRender(dir, needPicture, imagePin.provider, imagePin.model, {}, [], "image"); onQueued?.(jobs); setNote(`Sent ${needPicture.length} picture${needPicture.length === 1 ? "" : "s"} to ${imagePin.provider}. They appear in the Studio's queue; when ready, approve them and make the video from the shot's own panel.`); }
+    catch (e) { setErr(errorText(e)); }
+  };
   const unplaced = (st?.sources ?? []).filter((s) => !s.used);
 
   // ---- quick add: describe it, it lands at the playhead
@@ -178,6 +191,13 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         </div>
       </section>}
 
+      {!!needPicture.length && <section aria-label="Pictures" className="br-pics">
+        <b>{needPicture.length} cutaway{needPicture.length === 1 ? " has" : "s have"} no picture yet.</b>
+        <span className="dim">{imagePin ? `One picture each with ${imagePin.model}. You see the price before anything is sent.` : "Choose a picture model for this project first (Plan & budget), then come back."}</span>
+        <button className="btn primary" disabled={!imagePin} onClick={() => setConfirm(true)}>Make the {needPicture.length} picture{needPicture.length === 1 ? "" : "s"}…</button>
+      </section>}
+      {confirm && imagePin && <ConfirmRender count={needPicture.length} seconds={0} provider={imagePin.provider} model={imagePin.model} kind="image" dir={dir} shots={needPicture} modelId={imagePin.model}
+        onCancel={() => setConfirm(false)} onConfirm={() => void makePictures()} />}
       {!st?.clips.length && !unplaced.length && <p className="br-empty">Nothing is laid over the film yet. Describe a cutaway above to start.</p>}
       {!!unplaced.length && <section aria-label="Not placed yet" className="br-unplaced">
         <h3>Not placed yet</h3>

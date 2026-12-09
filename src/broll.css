@@ -41,3 +41,5 @@
 .br-zoom { display: inline-flex; align-items: center; gap: 6px; }
 .br-tlbar .br-zoom { margin-left: auto; order: 2; }
 .br-tlbar { flex-wrap: wrap; } .br-tlbar .btn, .br-zoom span { white-space: nowrap; flex: none; }
+.br-pics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; border-radius: 14px; background: rgba(245, 165, 36, .08); border: 1px solid rgba(245, 165, 36, .3); }
+.br-pics .dim { flex: 1 1 260px; font-size: 12px; }
