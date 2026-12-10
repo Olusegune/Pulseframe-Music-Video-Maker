@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Sheet } from "./Sheet";
-import { api, errorText, fmtTime, type CatalogItem, type Job, type Shot } from "./api";
+import { api, errorText, fmtTime, type Job, type Shot } from "./api";
+import { ModelSelect, SERVICE_NAME, type Pin } from "./ModelSelect";
 import { ConfirmRender } from "./Render";
 import * as I from "./icons";
 import "./simple.css";
 
 type Kind = "image" | "video";
-type Pin = { provider: string; model: string };
 type Route = { image?: Partial<Pin>; video?: Partial<Pin>; pins?: Partial<Record<Kind, Partial<Pin>>> };
-const SERVICES = ["kie", "fal", "google"] as const;                     // Kie first: it is the default service
-const SERVICE_NAME: Record<string, string> = { kie: "Kie", fal: "fal", google: "Google" };
 const OVER = ["ready", "failed", "dismissed", "cancelled"];
 const full = (p?: Partial<Pin>): Pin | null => (p?.provider && p.model ? { provider: p.provider, model: p.model } : null);
 
@@ -24,7 +22,6 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
   onStory: () => void; onCast: () => void; onExport: () => void; onOpenShot: (id: string) => void;
 }) {
   const [pins, setPins] = useState<Record<Kind, Pin | null>>({ image: null, video: null });
-  const [catalog, setCatalog] = useState<Record<Kind, CatalogItem[]>>({ image: [], video: [] });
   const [words, setWords] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState("");
   const [err, setErr] = useState("");
@@ -33,14 +30,9 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
 
   useEffect(() => {
     api.routing<Route>(dir, "status").then((r) => setPins({ image: full(r.pins?.image) ?? full(r.image), video: full(r.pins?.video) ?? full(r.video) })).catch(() => {});
-    (["image", "video"] as const).forEach((kind) => {
-      void Promise.all(SERVICES.map((s) => api.renderCatalog(s, kind).catch(() => [] as CatalogItem[])))
-        .then((lists) => setCatalog((c) => ({ ...c, [kind]: [...new Map(lists.flat().map((m) => [`${m.provider}|${m.model}`, m])).values()] })));
-    });
   }, [dir]);
 
-  const choose = async (kind: Kind, value: string) => {
-    const [provider, model] = value.split("|");
+  const choose = async (kind: Kind, { provider, model }: Pin) => {
     setErr("");
     try { await api.routing(dir, "set", { pin: { kind, provider, model } }); setPins((p) => ({ ...p, [kind]: { provider, model } })); }
     catch (e) { setErr(errorText(e)); }
@@ -87,20 +79,6 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
     catch (e) { setErr(errorText(e)); }
   };
 
-  const picker = (kind: Kind, label: string) => {
-    const now = pins[kind] ? `${pins[kind]!.provider}|${pins[kind]!.model}` : "";
-    const known = catalog[kind].some((c) => `${c.provider}|${c.model}` === now);
-    return (
-      <label className="sm-pick">{label}
-        <select value={now} onChange={(e) => void choose(kind, e.target.value)}>
-          {!now && <option value="">Choose a model</option>}
-          {now && !known && <option value={now}>{SERVICE_NAME[pins[kind]!.provider] ?? pins[kind]!.provider}: {pins[kind]!.model}</option>}
-          {catalog[kind].map((c) => <option key={`${c.provider}|${c.model}`} value={`${c.provider}|${c.model}`}>{SERVICE_NAME[c.provider] ?? c.provider}: {c.title}</option>)}
-        </select>
-      </label>
-    );
-  };
-
   return (
     <Sheet label="Make your video" onDismiss={onClose} className="sm-sheet">
       <div className="sm-head">
@@ -111,7 +89,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
       <ol className="sm-steps" aria-label="Steps">
         <li><b>1 · Story</b><button className="btn small" onClick={onStory}>Add or change the script</button></li>
         <li><b>2 · Cast and sets</b><button className="btn small" onClick={onCast}>Characters and places</button></li>
-        <li><b>3 · Models</b>{picker("image", "Pictures")}{picker("video", "Video")}</li>
+        <li><b>3 · Models</b><ModelSelect kind="image" label="Pictures" value={pins.image} onChange={(p) => void choose("image", p)} /><ModelSelect kind="video" label="Video" value={pins.video} onChange={(p) => void choose("video", p)} /></li>
       </ol>
 
       {err && <p className="err-line" role="alert">{err}</p>}

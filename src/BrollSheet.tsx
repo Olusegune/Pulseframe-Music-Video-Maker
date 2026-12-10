@@ -3,6 +3,10 @@ import { Sheet } from "./Sheet";
 import { api, errorText, type Job } from "./api";
 import { createPortal } from "react-dom";
 import { ConfirmRender } from "./Render";
+import { ModelSelect, type Pin } from "./ModelSelect";
+import { open as pickFile } from "@tauri-apps/plugin-dialog";
+import { CLIP_EXT, IMAGE_EXT } from "./OwnMedia";
+import "./simple.css";
 import "./broll.css";
 
 type Clip = { id: string; track: string; source: string; at_s: number; seconds: number; name_of_source: string; take: "ready" | "missing" | "none"; locked?: boolean; source_missing: boolean;
@@ -38,7 +42,11 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const [vpin, setVpin] = useState<{ provider: string; model: string } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [vconfirm, setVconfirm] = useState(false);
-  const imagePin = pinProp ?? pin;
+  const [imgOnce, setImgOnce] = useState<Pin | null>(null);          // a model picked here is for what is sent from this sheet; the project's own choice stays
+  const [vidOnce, setVidOnce] = useState<Pin | null>(null);
+  const [motion, setMotion] = useState("");
+  const imagePin = imgOnce ?? pinProp ?? pin;
+  const videoPin = vidOnce ?? vpin;
   useEffect(() => { try { void api.routing<{ image?: { provider?: string | null; model?: string }; pins?: { image?: { provider?: string; model?: string }; video?: { provider?: string; model?: string } } }>(dir, "status").then((r) => { const x = r.pins?.image?.provider && r.pins.image.model ? r.pins.image : r.image; if (x?.provider && x.model) setPin({ provider: x.provider, model: x.model }); const v = r.pins?.video; if (v?.provider && v.model) setVpin({ provider: v.provider, model: v.model }); }).catch(() => {}); } catch { /* no routing here */ } }, [dir]);
   const [look, setLook] = useState<Record<string, number>>({});
   const lane = useRef<HTMLDivElement>(null);
@@ -74,12 +82,12 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const paidSeconds = picked.reduce((n, id) => n + Math.max(5, Math.ceil(secOf(id))), 0);           // the models bill in whole seconds, 5 at least
   const FAL_LISTED_PER_S = 0.2;                                                                    // fal's published rate for Happy Wan (read 2026-12-09); the app has no price for it, so this is a ceiling, never a quote
   const makeVideos = async () => {
-    if (!vpin) return;
+    if (!videoPin) return;
     setVconfirm(false); setErr(""); setNote("");
     try {
       for (const id of picked) { const j = picOf(id); if (j?.state === "ready") await api.library(dir, "choose_keyframe", { shot: id, job: j.id }); }
-      const out = await api.queueRender(dir, picked, vpin.provider, vpin.model, {}, [], "video");
-      onQueued?.(out); setNote(`Sent ${picked.length} video${picked.length === 1 ? "" : "s"} to ${vpin.provider}. They take a few minutes; the Studio's queue shows progress.`); setPicked([]);
+      const out = await api.queueRender(dir, picked, videoPin.provider, videoPin.model, {}, motion.trim() ? [`Camera and motion: ${motion.trim()}`] : [], "video");
+      onQueued?.(out); setNote(`Sent ${picked.length} video${picked.length === 1 ? "" : "s"} to ${videoPin.provider}. They take a few minutes; the Studio's queue shows progress.`); setPicked([]);
     } catch (e) { setErr(errorText(e)); }
   };
   const unplaced = (st?.sources ?? []).filter((s) => !s.used);
@@ -99,6 +107,25 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
       setDesc("");
       await load();
     } catch (e) { setErr(errorText(e)); }
+  };
+
+  // ---- your own file as a cutaway: free, nothing is sent anywhere
+  const upload = async () => {
+    if (!target) return;
+    setErr(""); setNote("");
+    try {
+      const path = await pickFile({ multiple: false, filters: [{ name: "Images and video clips", extensions: [...IMAGE_EXT, ...CLIP_EXT] }] });
+      if (typeof path !== "string") return;
+      const name = (path.split(/[\\/]/).pop() ?? "My file").slice(0, 40);
+      const len = clamp(Number(secs) || 4, 0.5, 30);
+      const made = await api.timeline<{ source: string }>(dir, "add_source", { name, description: desc.trim() || name, seconds: len });
+      await api.media(dir, "import", { shot: made.source, path });
+      const placed = await api.timeline<{ clip: string }>(dir, "place", { source: made.source, at: here, seconds: Math.min(len, dur - here), track: target.id });
+      setSel(placed.clip); setDesc("");
+      setNote(`Your file is on the film at ${fmt(here)}. Nothing was sent anywhere.`);
+      window.dispatchEvent(new Event("pf-media-changed"));
+    } catch (e) { setErr(errorText(e)); }
+    await load();
   };
 
   // ---- dragging
@@ -179,6 +206,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
           <input type="number" min={0.5} max={30} step={0.5} value={secs} onChange={(e) => setSecs(e.target.value)} />
         </label>
         <button className="btn primary" disabled={!desc.trim() || !target} onClick={() => void quickAdd()}>Add at {fmt(here)}</button>
+        <button className="btn" disabled={!target} onClick={() => void upload()} title="Put your own picture or video on the film at the playhead. Free: nothing is sent anywhere.">Upload image or video…</button>
       </section>
 
       <section aria-label="Timeline" className="br-tl">
@@ -212,7 +240,8 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
 
       {!!needPicture.length && <section aria-label="Pictures" className="br-pics">
         <b>{needPicture.length} cutaway{needPicture.length === 1 ? " has" : "s have"} no picture yet.</b>
-        <span className="dim">{imagePin ? `One picture each with ${imagePin.model}. You see the price before anything is sent.` : "Choose a picture model for this project first (Plan & budget), then come back."}</span>
+        <ModelSelect kind="image" label="Picture model" value={imagePin} onChange={setImgOnce} />
+        <span className="dim">{imagePin ? `One picture each with ${imagePin.model}. You see the price before anything is sent.` : "Choose a picture model first."}</span>
         <button className="btn primary" disabled={!imagePin} onClick={() => setConfirm(true)}>Make the {needPicture.length} picture{needPicture.length === 1 ? "" : "s"}…</button>
       </section>}
       {!!pics.length && <section aria-label="Cutaway pictures" className="br-gallery">
@@ -227,10 +256,12 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
       </section>}
       {!!picked.length && <div className="br-pics" role="group" aria-label="Make videos">
         <b>{picked.length} video{picked.length === 1 ? "" : "s"} chosen ({paidSeconds} s billed).</b>
-        <span className="dim">{vpin ? `${vpin.model} on ${vpin.provider}. ${vpin.provider === "fal" ? `The app has no price for this model; fal lists $${FAL_LISTED_PER_S.toFixed(2)} a second, so at most about $${(paidSeconds * FAL_LISTED_PER_S).toFixed(2)}.` : "The price sheet shows the price (or credits) before anything is sent."} Each picture is made the shot's keyframe first.` : "Choose a video model for this project first."}</span>
-        <button className="btn primary" disabled={!vpin} onClick={() => setVconfirm(true)}>Make {picked.length} video{picked.length === 1 ? "" : "s"}…</button>
+        <ModelSelect kind="video" label="Video model" value={videoPin} onChange={setVidOnce} />
+        <label className="br-motion">How it moves (optional)<input value={motion} maxLength={300} onChange={(e) => setMotion(e.target.value)} placeholder="Camera pushes in, the ring spins faster" /></label>
+        <span className="dim">{videoPin ? `${videoPin.provider === "fal" ? `The app has no price for some fal models; at fal's listed $${FAL_LISTED_PER_S.toFixed(2)} a second this is at most about $${(paidSeconds * FAL_LISTED_PER_S).toFixed(2)}.` : "The price sheet shows the price (or credits) before anything is sent."} Each picture is made the shot's keyframe first.` : "Choose a video model first."}</span>
+        <button className="btn primary" disabled={!videoPin} onClick={() => setVconfirm(true)}>Make {picked.length} video{picked.length === 1 ? "" : "s"}…</button>
       </div>}
-      {vconfirm && vpin && createPortal(<ConfirmRender count={picked.length} seconds={0} provider={vpin.provider} model={vpin.model} kind="video" dir={dir} shots={picked} modelId={vpin.model}
+      {vconfirm && videoPin && createPortal(<ConfirmRender count={picked.length} seconds={0} provider={videoPin.provider} model={videoPin.model} kind="video" dir={dir} shots={picked} modelId={videoPin.model}
         onCancel={() => setVconfirm(false)} onConfirm={() => void makeVideos()} />, document.body)}
       {confirm && imagePin && createPortal(<ConfirmRender count={needPicture.length} seconds={0} provider={imagePin.provider} model={imagePin.model} kind="image" dir={dir} shots={needPicture} modelId={imagePin.model}
         onCancel={() => setConfirm(false)} onConfirm={() => void makePictures()} />, document.body)}
