@@ -63,7 +63,7 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
         <div className="kv settings-kv route-kv">
           <span className="k">Videos render with</span><span>{pickText(route.video)}</span>
           <span className="k">Keyframes render with</span><span>{pickText(route.image)}</span>
-          <span className="k">AI brain</span><span>{route.brain.local ? "A local model on this computer (free)" : "A paid cloud model (OpenAI, Gemini or OpenRouter): Settings, AI brain has free local choices"}</span>
+          <span className="k">AI brain</span><span>{route.brain.local ? "A local model on this computer (free)" : "A paid cloud model (Claude, OpenAI, Gemini or OpenRouter): Settings, AI brain has free local choices"}</span>
         </div>
         <div className="wiz-row"><button className="btn" onClick={() => setNewOpen(true)}>New and cheap models…</button><span className="dim">Finds the latest Wan, LTX and other cheap or free models as they appear.</span></div>
         {newOpen && <NewModelsSheet dir={dir} onClose={() => setNewOpen(false)} onChanged={reloadRoute} />}
@@ -180,8 +180,8 @@ export function LocalModelsPanel() {
         </div>
       </div>
       <div className="lm-test">
-        <button className="btn small" disabled={!!busy || !s.brain.model || s.brain.provider === "openai" || s.brain.provider === "openrouter"} onClick={() => runTest({ server: s.brain.provider }, "Asking the planning model a small question…")}>Test the planning model</button>
-        <button className="btn small" disabled={!!busy || !s.brain.vision_model || s.brain.provider === "openai" || s.brain.provider === "openrouter"} onClick={() => runTest({ server: s.brain.provider, vision: true }, "Showing the vision model a small picture…")}>Test the vision model</button>
+        <button className="btn small" disabled={!!busy || !s.brain.model || !["ollama", "lmstudio"].includes(s.brain.provider)} onClick={() => runTest({ server: s.brain.provider }, "Asking the planning model a small question…")}>Test the planning model</button>
+        <button className="btn small" disabled={!!busy || !s.brain.vision_model || !["ollama", "lmstudio"].includes(s.brain.provider)} onClick={() => runTest({ server: s.brain.provider, vision: true }, "Showing the vision model a small picture…")}>Test the vision model</button>
         <span className="dim">Proves the whole path works before you rely on it. Nothing is charged.</span>
         {tested && <div className={tested.ok && tested.saw !== false ? "status-ok" : "error-text"} role="status">
           {tested.ok ? `${tested.model} answered in ${tested.seconds} s: “${tested.answer}”` : "No answer."}{tested.note ? ` ${tested.note}` : ""}</div>}

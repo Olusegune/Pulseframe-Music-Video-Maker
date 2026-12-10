@@ -10,6 +10,7 @@ import { Check, Close } from "./icons";
 
 const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
   { id: "kie", name: "Kie.ai", purpose: "Video, images and upscaling · the first choice: most models, lowest prices" },
+  { id: "anthropic", name: "Claude", purpose: "Anthropic's Claude plans, directs, chats and reviews your takes (pick it under AI brain)" },
   { id: "openai", name: "OpenAI", purpose: "Director Engine: treatment, shot planning and direction" },
   { id: "openrouter", name: "OpenRouter", purpose: "One key for hundreds of cheaper AI models for planning, directing and reviews (pick it under AI brain)" },
   { id: "fal", name: "fal.ai", purpose: "Video, images and upscaling" },
@@ -20,7 +21,7 @@ const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
 
 /** Keys go straight to the Windows Credential Manager / macOS Keychain; they never touch project files. */
 export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: () => void }) {
-  const [status, setStatus] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false, elevenlabs: false, openrouter: false });
+  const [status, setStatus] = useState<KeyStatus>({ openai: false, fal: false, kie: false, google: false, elevenlabs: false, openrouter: false, anthropic: false });
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<Record<string, string>>({});
 
@@ -102,7 +103,7 @@ export function Settings({ onClose, onHelp }: { onClose: () => void; onHelp?: ()
             <ProviderOverview keys={status} />
             <Diagnostics keys={status} />
           </>}
-          {tab === "brain" && <BrainPanel openaiKey={status.openai} openrouterKey={!!status.openrouter} googleKey={!!status.google} />}
+          {tab === "brain" && <BrainPanel openaiKey={status.openai} openrouterKey={!!status.openrouter} googleKey={!!status.google} claudeKey={!!status.anthropic} />}
           {tab === "computer" && <>
             <InterfaceSize />
             <OpeningPicture />
@@ -139,18 +140,18 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 /** The keys, in the order a beginner needs them: something to make pictures and video, something to plan the film, then the optional extras. */
 export const KEY_GROUPS: { title: string; note: string; ids: (keyof KeyStatus)[] }[] = [
   { title: "To make pictures and video", note: "at least one", ids: ["kie", "fal", "google"] },
-  { title: "To plan and direct your film", note: "at least one, unless a free AI runs on this computer", ids: ["openai", "openrouter"] },
+  { title: "To plan and direct your film", note: "at least one, unless a free AI runs on this computer", ids: ["anthropic", "openai", "openrouter"] },
   { title: "Optional", note: "voices, songs and your own Topaz upscaling", ids: ["elevenlabs", "topaz"] },
 ];
 
-export const KEY_GUIDE = "Most people need two keys: one to make the pictures and video (Kie.ai is the usual first choice) and one for the AI that plans the film (OpenRouter costs little, OpenAI costs the most). "
+export const KEY_GUIDE = "Most people need two keys: one to make the pictures and video (Kie.ai is the usual first choice) and one for the AI that plans the film (OpenRouter costs little; Claude and OpenAI cost more and plan best). "
   + "A single Google Gemini key can do both. ElevenLabs is only for voices and songs. If you run ComfyUI and a free AI on this computer you need none (see the AI brain and This computer tabs). "
   + "Nothing is charged without showing you the price first.";
 
 /** Which of the keys that matter for a first film are connected: what makes pictures and video, and what plans the film (Google does both). */
 export function keyNeeds(s: KeyStatus): { render: string[]; plan: string[] } {
   const names = (ids: (keyof KeyStatus)[]) => ids.filter((i) => s[i]).map((i) => PROVIDERS.find((p) => p.id === i)!.name);
-  return { render: names(["kie", "fal", "google"]), plan: names(["openai", "openrouter", "google"]) };
+  return { render: names(["kie", "fal", "google"]), plan: names(["anthropic", "openai", "openrouter", "google"]) };
 }
 
 /** Local rendering with your own ComfyUI workflows: no key, no per-render charge. */
@@ -365,6 +366,7 @@ export const BRAIN_COST: Record<Brain["provider"], { tag: string; warn: string }
   ollama: { tag: "Free", warn: "" },
   lmstudio: { tag: "Free", warn: "" },
   openrouter: { tag: "Low cost", warn: "" },
+  anthropic: { tag: "Paid", warn: "Claude charges for every plan, direction and review. Opus plans best; Sonnet costs half as much and Haiku a tiny fraction." },
   gemini: { tag: "Paid", warn: "Google Gemini charges for every plan, direction and review. It is much more expensive than a model on this computer, so use it when you want its quality." },
   openai: { tag: "Paid, the dearest", warn: "OpenAI charges for every plan, direction and review and is usually the most expensive way to run PULSEFRAME's AI. A free model on this computer (Ollama or LM Studio) or a cheap one on OpenRouter does the same job for much less." },
 };
@@ -372,13 +374,14 @@ export const BRAIN_COST: Record<Brain["provider"], { tag: string; warn: string }
 const BRAINS: { id: Brain["provider"]; name: string; url: string; blurb: string }[] = [
   { id: "ollama", name: "Ollama", url: "http://127.0.0.1:11434/v1", blurb: "Free, on this PC. Pick and download models in the Ollama app, then leave it running." },
   { id: "lmstudio", name: "LM Studio", url: "http://127.0.0.1:1234/v1", blurb: "Free, on this PC. An app: download a model in its Discover tab, then turn on the local server (Developer tab)." },
+  { id: "anthropic", name: "Claude", url: "", blurb: "Cloud, from Anthropic, with your Claude key (Accounts tab). Plans, directs, chats about your film and looks at your takes to review them." },
   { id: "openai", name: "OpenAI", url: "", blurb: "Cloud. Best plans and reviews; uses your OpenAI key and credits." },
   { id: "gemini", name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai", blurb: "Cloud, from Google, with your Google Gemini key (Accounts tab). Its models see pictures, so they can review takes too." },
   { id: "openrouter", name: "OpenRouter", url: "https://openrouter.ai/api/v1", blurb: "Cloud, one key (add it on the Accounts tab). Hundreds of models, many far cheaper than OpenAI: pick one by price. Plans and reviews are only as good as the model you choose." },
 ];
 
 /** Which AI plans, directs, choreographs and reviews: OpenAI, or a local model via Ollama / LM Studio. */
-function BrainPanel({ openaiKey, openrouterKey, googleKey = false }: { openaiKey: boolean; openrouterKey: boolean; googleKey?: boolean }) {
+function BrainPanel({ openaiKey, openrouterKey, googleKey = false, claudeKey = false }: { openaiKey: boolean; openrouterKey: boolean; googleKey?: boolean; claudeKey?: boolean }) {
   const [b, setB] = useState<Brain | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [vision, setVision] = useState<string[]>([]);
@@ -392,8 +395,13 @@ function BrainPanel({ openaiKey, openrouterKey, googleKey = false }: { openaiKey
   if (!b) return null;
   const routed = b.provider === "openrouter";
   const gemini = b.provider === "gemini";
+  const claude = b.provider === "anthropic";
+  const priced = routed || claude;
+  const label = (m: string) => claude ? CLAUDE_NAMES[m] ?? m : m;
   const local = b.provider !== "openai";
-  const pick = (id: Brain["provider"]) => { setB({ ...b, provider: id, base_url: BRAINS.find((x) => x.id === id)!.url, model: id === b.provider ? b.model : "", vision_model: id === b.provider ? b.vision_model : "" });
+  const pick = (id: Brain["provider"]) => { const start = id === "anthropic" ? CLAUDE_DEFAULT : "";       // Claude needs no looking: start on its best all-round model
+    setB({ ...b, provider: id, base_url: BRAINS.find((x) => x.id === id)!.url, model: id === b.provider ? b.model : start, vision_model: id === b.provider ? b.vision_model : start });
+    if (id === "anthropic") { setModels(Object.keys(CLAUDE_NAMES)); setVision(Object.keys(CLAUDE_NAMES)); setPrices(CLAUDE_PRICES); setMsg(""); setErr(""); return; }
     setModels([]); setMsg(""); setErr(""); if (id === "openai") save({ ...b, provider: "openai" }); };
   const find = async () => {
     setBusy("Looking…"); setErr(""); setMsg("");
@@ -401,8 +409,9 @@ function BrainPanel({ openaiKey, openrouterKey, googleKey = false }: { openaiKey
       const r = await api.aiBrain<{ base_url: string; models: string[]; vision_capable: string[]; prices?: Record<string, { in: number; out: number }>; structured?: string[] }>("models", { provider: b.provider, base_url: b.base_url });
       setModels(r.models); setVision(r.vision_capable); setPrices(r.prices ?? {}); setStructured(r.structured ?? []);
       if (!r.models.length) setErr(routed ? "OpenRouter sent no models. Try again in a minute." : "The server is running but has no models yet. Download one first.");
-      setB({ ...b, base_url: r.base_url, model: routed ? routedDefault(b.model, r.models, r.structured ?? []) : planningDefault(b.model, r.models, r.vision_capable),
-             vision_model: r.models.includes(b.vision_model) ? b.vision_model : routed ? routedVision(r.vision_capable) : r.vision_capable[0] ?? "" });
+      const model = claude ? (r.models.includes(b.model) ? b.model : r.models[0] ?? "") : routed ? routedDefault(b.model, r.models, r.structured ?? []) : planningDefault(b.model, r.models, r.vision_capable);
+      setB({ ...b, base_url: r.base_url, model,
+             vision_model: r.models.includes(b.vision_model) ? b.vision_model : claude ? model : routed ? routedVision(r.vision_capable) : r.vision_capable[0] ?? "" });
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const save = async (next: Brain = b) => {
@@ -422,11 +431,11 @@ function BrainPanel({ openaiKey, openrouterKey, googleKey = false }: { openaiKey
     <div className="field brain-panel">
       <label style={{ display: "flex", justifyContent: "space-between" }}>
         <span>AI brain <span className="opt">Plans, directs, choreographs and reviews · renders still use fal / Kie / Google</span></span>
-        <span className="status-ok">{BRAINS.find((x) => x.id === b.provider)!.name}{local && b.model ? ` · ${b.model}` : ""}</span>
+        <span className="status-ok">{BRAINS.find((x) => x.id === b.provider)!.name}{local && b.model ? ` · ${label(b.model)}` : ""}</span>
       </label>
       <div className="seg" role="radiogroup" aria-label="AI brain" style={{ marginBottom: 8 }}>
         {BRAINS.map((x) => <button key={x.id} role="radio" aria-checked={b.provider === x.id} className={b.provider === x.id ? "on" : ""} onClick={() => pick(x.id)}>
-          {x.name} <span className={`brain-cost cost-${BRAIN_COST[x.id].tag.split(",")[0].toLowerCase().replace(" ", "-")}`}>{BRAIN_COST[x.id].tag}</span>{x.id === "openai" && !openaiKey && <span className="dim"> · no key</span>}{x.id === "openrouter" && !openrouterKey && <span className="dim"> · no key</span>}{x.id === "gemini" && !googleKey && <span className="dim"> · no key</span>}</button>)}
+          {x.name} <span className={`brain-cost cost-${BRAIN_COST[x.id].tag.split(",")[0].toLowerCase().replace(" ", "-")}`}>{BRAIN_COST[x.id].tag}</span>{x.id === "openai" && !openaiKey && <span className="dim"> · no key</span>}{x.id === "openrouter" && !openrouterKey && <span className="dim"> · no key</span>}{x.id === "gemini" && !googleKey && <span className="dim"> · no key</span>}{x.id === "anthropic" && !claudeKey && <span className="dim"> · no key</span>}</button>)}
       </div>
       {b.auto && <p className="status-ok" role="status" style={{ margin: "0 0 8px" }}>Chosen for you: {BRAINS.find((x) => x.id === b.provider)!.name} is running on this computer, so PULSEFRAME uses it for free. Pick another brain below any time.</p>}
       <p className="dim" style={{ margin: "0 0 8px", fontSize: 12.5 }}>{BRAINS.find((x) => x.id === b.provider)!.blurb}</p>
@@ -434,30 +443,33 @@ function BrainPanel({ openaiKey, openrouterKey, googleKey = false }: { openaiKey
       {local && <>
         <div className="key-row">
           {routed ? <span className="dim" style={{ flex: 1, alignSelf: "center" }}>Models and prices come from openrouter.ai (public list, no key needed to look).</span>
+            : claude ? <span className="dim" style={{ flex: 1, alignSelf: "center" }}>Find models asks Anthropic which ones your key can use.</span>
             : gemini ? <span className="dim" style={{ flex: 1, alignSelf: "center" }}>Models come from Google, using your Gemini key.</span>
             : <input className="text-input" aria-label="Server address" value={b.base_url} onChange={(e) => setB({ ...b, base_url: e.target.value })} spellCheck={false} />}
           <button className="btn" onClick={find} disabled={!!busy}>{busy === "Looking…" ? busy : routed ? "Find models and prices" : "Find models"}</button>
         </div>
         {routed && !openrouterKey && <p className="mp-warn" role="note">Add your OpenRouter key on the Accounts tab, then press Test.</p>}
+        {claude && !claudeKey && <p className="mp-warn" role="note">Add your Claude key on the Accounts tab, then press Test.</p>}
         {gemini && !googleKey && <p className="mp-warn" role="note">Add your Google Gemini key on the Accounts tab, then press Find models.</p>}
         {routed && models.length > 0 && <input className="text-input" aria-label="Search models" placeholder="Search models, for example gemini, deepseek, qwen" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ marginTop: 8 }} />}
         {(models.length > 0 || b.model) && <div className="brain-models">
           <label className="wiz-label" htmlFor="brain-model">Model for planning and direction</label>
           <select id="brain-model" className="text-input" value={b.model} onChange={(e) => setB({ ...b, model: e.target.value })}>
-            {[...new Set([b.model, ...models])].filter(Boolean).filter((m) => m === b.model || !filter || m.toLowerCase().includes(filter.toLowerCase())).map((m) => <option key={m} value={m}>{routed ? `${m}  ·  ${priceLabel(prices[m])}${structured.length && !structured.includes(m) ? "  ·  may not return clean JSON" : ""}` : m}</option>)}
+            {[...new Set([b.model, ...models])].filter(Boolean).filter((m) => m === b.model || !filter || m.toLowerCase().includes(filter.toLowerCase())).map((m) => <option key={m} value={m}>{priced ? `${label(m)}  ·  ${priceLabel(prices[m] ?? CLAUDE_PRICES[m])}${routed && structured.length && !structured.includes(m) ? "  ·  may not return clean JSON" : ""}` : m}</option>)}
           </select>
-          {routed && prices[b.model] && <p className="dim" style={{ fontSize: 12, margin: "4px 0 0" }}>{priceLabel(prices[b.model])}. A whole project plan is roughly 20,000 tokens in and 10,000 out: about {planCost(prices[b.model])}.</p>}
+          {priced && (prices[b.model] ?? CLAUDE_PRICES[b.model]) && <p className="dim" style={{ fontSize: 12, margin: "4px 0 0" }}>{priceLabel(prices[b.model] ?? CLAUDE_PRICES[b.model])}. A whole project plan is roughly 20,000 tokens in and 10,000 out: about {planCost(prices[b.model] ?? CLAUDE_PRICES[b.model])}.</p>}
           <label className="wiz-label" htmlFor="brain-vision" style={{ marginTop: 8 }}>Model for reviewing takes (must see images)</label>
           <select id="brain-vision" className="text-input" value={b.vision_model} onChange={(e) => setB({ ...b, vision_model: e.target.value })}>
             <option value="">None: skip the visual review</option>
-            {[...new Set([b.vision_model, ...vision, ...(routed ? [] : models)])].filter(Boolean).filter((m) => m === b.vision_model || !filter || m.toLowerCase().includes(filter.toLowerCase())).map((m) => <option key={m} value={m}>{m}{routed && prices[m] ? `  ·  ${priceLabel(prices[m])}` : ""}{vision.includes(m) ? " · sees images" : ""}</option>)}
+            {[...new Set([b.vision_model, ...vision, ...(routed ? [] : models)])].filter(Boolean).filter((m) => m === b.vision_model || !filter || m.toLowerCase().includes(filter.toLowerCase())).map((m) => <option key={m} value={m}>{label(m)}{priced && prices[m] ? `  ·  ${priceLabel(prices[m])}` : ""}{vision.includes(m) ? " · sees images" : ""}</option>)}
           </select>
         </div>}
         <div className="wiz-row" style={{ marginTop: 8 }}>
           <button className="btn primary" onClick={() => save()} disabled={!b.model || !!busy}>Use this model</button>
           <button className="btn" onClick={test} disabled={!b.model || !!busy}>{busy === "Testing…" ? busy : "Test"}</button>
         </div>
-        {routed ? <p className="dim" style={{ fontSize: 12, marginTop: 6 }}>Good cheap starting points: <b>google/gemini-2.5-flash</b> (sees images too), <b>deepseek/deepseek-chat-v3.1</b> or <b>openai/gpt-4.1-mini</b> for planning. Models marked “may not return clean JSON” can fail on the Director's structured plans; the Test button tells you before you spend anything real.</p> : <p className="dim" style={{ fontSize: 12, marginTop: 6 }}>For a 12 GB graphics card, good choices: <b>qwen2.5 14B</b> or <b>qwen3 14B</b> for planning,
+        {claude ? <p className="dim" style={{ fontSize: 12, marginTop: 6 }}><b>Opus 5.5</b> is the best choice for planning and direction. <b>Sonnet 5.5</b> costs half as much; <b>Haiku 5.5</b> is cheapest and good for quick reviews.</p>
+        : routed ? <p className="dim" style={{ fontSize: 12, marginTop: 6 }}>Good cheap starting points: <b>google/gemini-2.5-flash</b> (sees images too), <b>deepseek/deepseek-chat-v3.1</b> or <b>openai/gpt-4.1-mini</b> for planning. Models marked “may not return clean JSON” can fail on the Director's structured plans; the Test button tells you before you spend anything real.</p> : <p className="dim" style={{ fontSize: 12, marginTop: 6 }}>For a 12 GB graphics card, good choices: <b>qwen2.5 14B</b> or <b>qwen3 14B</b> for planning,
           <b> gemma3 12B</b> (also sees images) or <b>llava</b> for reviews. DeepSeek-R1 14B works but thinks slowly. Local models are free and private,
           but plans are simpler than GPT-5’s; you can switch back any time.</p>}
       </>}
@@ -481,6 +493,11 @@ export function planCost(p: { in: number; out: number }): string {
   const usd = (20_000 * p.in + 10_000 * p.out) / 1e6;
   return usd === 0 ? "nothing" : usd < 0.01 ? "less than 1 cent" : `${Math.round(usd * 100) / 100 < 1 ? Math.round(usd * 100) + " cents" : "$" + usd.toFixed(2)}`;
 }
+
+/** Claude's current models (the engine's claude.py has the same list and prices), best all-round first. */
+export const CLAUDE_DEFAULT = "claude-opus-5-5";
+export const CLAUDE_NAMES: Record<string, string> = { "claude-opus-5-5": "Claude Opus 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5", "claude-haiku-5-5": "Claude Haiku 5.5", "claude-fable-5-2": "Claude Fable 5.2" };
+export const CLAUDE_PRICES: Record<string, { in: number; out: number }> = { "claude-opus-5-5": { in: 4, out: 20 }, "claude-sonnet-5-5": { in: 2, out: 10 }, "claude-haiku-5-5": { in: 0.1, out: 0.5 }, "claude-fable-5-2": { in: 8, out: 40 } };
 
 const ROUTED_FAVOURITES = ["google/gemini-2.5-flash", "openai/gpt-4.1-mini", "deepseek/deepseek-chat-v3.1", "deepseek/deepseek-chat", "qwen/qwen3-235b-a22b", "anthropic/claude-sonnet-4"];
 

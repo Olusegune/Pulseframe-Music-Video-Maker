@@ -85,7 +85,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
   useEffect(() => { if (outputs.length) api.thumbs(dir, outputs).then(setThumbs).catch(() => {}); }, [dir, outputs]);
 
   const [localEyes, setLocalEyes] = useState(false);
-  useEffect(() => { api.aiBrain("get").then((b) => setLocalEyes(b.provider !== "openai" && !!b.vision_model && (b.provider !== "openrouter" || !!keys.openrouter))).catch(() => {}); }, [keys.openrouter]);
+  useEffect(() => { api.aiBrain("get").then((b) => setLocalEyes(b.provider !== "openai" && !!b.vision_model && (b.provider !== "openrouter" || !!keys.openrouter) && (b.provider !== "anthropic" || !!keys.anthropic))).catch(() => {}); }, [keys.openrouter, keys.anthropic]);
   const visualOff = !keys.openai && !localEyes;
   const tgt = FIX_TARGETS.find((t) => t.id === target)!;
   const fixing = (id: string) => queue.rows.some((r) => r.job.shot_id === id && (r.job.kind ?? "video") === "video");

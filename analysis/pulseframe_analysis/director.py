@@ -109,6 +109,8 @@ def _is_local() -> bool:
 
 def openai_error(e: Exception) -> str:
     """One clear sentence for OpenAI failures (quota, key, rate limit), else the original error."""
+    if type(e).__name__ == "ClaudeError":                # already a sentence, and about Claude
+        return str(e)
     t = f"{type(e).__name__}: {e}"
     low = t.lower()
     if "insufficient_quota" in low or "credit_balance_exhausted" in low or "no credits remaining" in low:

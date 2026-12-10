@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use tauri::{AppHandle, Emitter, Manager};
 
 const KEY_SERVICE: &str = "pulseframe";
-const PROVIDERS: [&str; 7] = ["openai", "fal", "kie", "google", "elevenlabs", "openrouter", "topaz"];
+const PROVIDERS: [&str; 8] = ["openai", "fal", "kie", "google", "elevenlabs", "openrouter", "topaz", "anthropic"];
 
 // ---- S-01: the spend confirmation -------------------------------------------------------------------------------------------------------
 // A billable batch is queued only with a token that the confirmation sheet's Confirm button obtained from `confirm_spend`. A token is
@@ -673,7 +673,7 @@ async fn setup_engine(app: AppHandle) -> Result<Value, String> {
         }
         link_engine_code(&env, &engine_dir());
         setup_step(&app, 5, total, "Checking everything works");
-        run_quiet(&s(&py), &["-c", "import librosa, demucs, faster_whisper, openai, fal_client, pypdf, imageio_ffmpeg, PIL, yaml, keyring, pulseframe_analysis.render"], Some(&env))?;
+        run_quiet(&s(&py), &["-c", "import librosa, demucs, faster_whisper, openai, anthropic, fal_client, pypdf, imageio_ffmpeg, PIL, yaml, keyring, pulseframe_analysis.render"], Some(&env))?;
         fs::write(env.join(".ready"), "ok").map_err(err)?;
         Ok(json!({"ready": true, "gpu": gpu}))
     }).await.map_err(err)?
@@ -1003,7 +1003,7 @@ async fn direct_project(app: AppHandle, dir: String) -> Result<(), String> {
 fn provider_env() -> Vec<(&'static str, String)> {
     let mut env = vec![];
     // OpenAI powers the visual review of finished takes.
-    for (provider, var) in [("fal", "FAL_KEY"), ("kie", "KIE_KEY"), ("openai", "PULSEFRAME_OPENAI_KEY"), ("google", "GEMINI_API_KEY"), ("elevenlabs", "ELEVENLABS_KEY"), ("topaz", "TOPAZ_KEY")] {
+    for (provider, var) in [("fal", "FAL_KEY"), ("kie", "KIE_KEY"), ("openai", "PULSEFRAME_OPENAI_KEY"), ("google", "GEMINI_API_KEY"), ("elevenlabs", "ELEVENLABS_KEY"), ("topaz", "TOPAZ_KEY"), ("anthropic", "PULSEFRAME_ANTHROPIC_KEY")] {
         if let Ok(k) = keyring::Entry::new(KEY_SERVICE, provider).and_then(|e| e.get_password()) {
             env.push((var, k));
         }
@@ -1022,7 +1022,7 @@ fn provider_env_some(providers: &[&str]) -> Vec<(&'static str, String)> {
 }
 
 fn env_var_provider(var: &str) -> &'static str {
-    match var { "FAL_KEY" => "fal", "KIE_KEY" => "kie", "PULSEFRAME_OPENAI_KEY" => "openai", "GEMINI_API_KEY" => "google", "ELEVENLABS_KEY" => "elevenlabs", "TOPAZ_KEY" => "topaz", _ => "" }
+    match var { "FAL_KEY" => "fal", "KIE_KEY" => "kie", "PULSEFRAME_OPENAI_KEY" => "openai", "GEMINI_API_KEY" => "google", "ELEVENLABS_KEY" => "elevenlabs", "TOPAZ_KEY" => "topaz", "PULSEFRAME_ANTHROPIC_KEY" => "anthropic", _ => "" }
 }
 
 fn render_args(sub: &str, rest: &[String]) -> Vec<String> {
@@ -3021,6 +3021,15 @@ fn openai_env() -> Result<Vec<(&'static str, String)>, String> {
         }
         return Ok(env);
     }
+    if brain_provider() == "anthropic" {
+        let key = keyring::Entry::new(KEY_SERVICE, "anthropic").and_then(|e| e.get_password()).ok().filter(|k| !k.is_empty())
+            .ok_or_else(|| "Add your Claude key in Settings, or choose another AI brain.".to_string())?;
+        let mut env = vec![("PULSEFRAME_ANTHROPIC_KEY", key)];
+        if let Ok(k) = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password()) {
+            env.push(("PULSEFRAME_OPENAI_KEY", k));
+        }
+        return Ok(env);
+    }
     if brain_provider() == "gemini" {
         let key = keyring::Entry::new(KEY_SERVICE, "google").and_then(|e| e.get_password()).ok().filter(|k| !k.is_empty())
             .ok_or_else(|| "Add your Google Gemini key in Settings, or choose another AI brain.".to_string())?;
@@ -3043,7 +3052,7 @@ fn brain_provider() -> String {
     dirs_home().map(|h| h.join(".pulseframe").join("llm.json"))
         .and_then(|p| read_json(&p))
         .and_then(|v| v["provider"].as_str().map(String::from))
-        .filter(|p| ["openai", "openrouter", "gemini", "ollama", "lmstudio"].contains(&p.as_str()))
+        .filter(|p| ["openai", "anthropic", "openrouter", "gemini", "ollama", "lmstudio"].contains(&p.as_str()))
         .unwrap_or_else(detect_local_server)
 }
 
@@ -3332,7 +3341,7 @@ mod tests {
 
     #[test]
     fn each_key_variable_maps_back_to_its_provider_and_unknown_ones_to_none() {
-        for (var, p) in [("FAL_KEY", "fal"), ("KIE_KEY", "kie"), ("PULSEFRAME_OPENAI_KEY", "openai"), ("GEMINI_API_KEY", "google"), ("ELEVENLABS_KEY", "elevenlabs")] {
+        for (var, p) in [("FAL_KEY", "fal"), ("KIE_KEY", "kie"), ("PULSEFRAME_OPENAI_KEY", "openai"), ("GEMINI_API_KEY", "google"), ("ELEVENLABS_KEY", "elevenlabs"), ("TOPAZ_KEY", "topaz"), ("PULSEFRAME_ANTHROPIC_KEY", "anthropic")] {
             assert_eq!(env_var_provider(var), p);
         }
         assert_eq!(env_var_provider("PATH"), "");

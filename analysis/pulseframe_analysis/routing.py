@@ -288,9 +288,9 @@ def status(d: str) -> dict:
             "remaining_usd": round(s["budget_usd"] - used, 2) if s["budget_usd"] else None, "online": net,
             "video": pick(project, "video"), "image": pick(project, "image"),
             "pins": (project.get("routing") or {}).get("pins") or {}, "consistency": consistency(d), "auto_retry": bool((project.get("routing") or {}).get("auto_retry")),
-            "brain": {"provider": brain["provider"], "local": brain["provider"] != "openai"},
+            "brain": {"provider": brain["provider"], "local": brain["provider"] in ("ollama", "lmstudio")},
             "works_offline": ["Moving stills and your own media", "Transitions, camera moves, acting micro-motion",
-                              "Continuity rules", "Export"] + (["The AI brain (local model)"] if brain["provider"] != "openai" else [])
+                              "Continuity rules", "Export"] + (["The AI brain (local model)"] if brain["provider"] in ("ollama", "lmstudio") else [])
             + (["ComfyUI renders"] if _comfy_flow("video") or _comfy_flow("image") else [])}
 
 

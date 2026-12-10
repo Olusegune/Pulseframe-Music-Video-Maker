@@ -1,8 +1,8 @@
 """The AI "brain" behind the Director, Director Command, creative directions, the Choreography Engine and take
-review: OpenAI (cloud), OpenRouter (cloud, one key for hundreds of cheaper models) or a local model served by Ollama or LM Studio (all speak the OpenAI chat API).
+review: Claude (cloud, see claude.py), OpenAI (cloud), OpenRouter (cloud, one key for hundreds of cheaper models) or a local model served by Ollama or LM Studio (all speak the OpenAI chat API).
 
 Settings live in ~/.pulseframe/llm.json (no secrets):
-  {"provider": "openai" | "openrouter" | "ollama" | "lmstudio", "base_url": "...", "model": "...", "vision_model": "..."}
+  {"provider": "anthropic" | "openai" | "gemini" | "openrouter" | "ollama" | "lmstudio", "base_url": "...", "model": "...", "vision_model": "..."}
 The OpenRouter key lives in the OS keychain (service "pulseframe", account "openrouter"), never in this file.
 
 Every module calls `client()` and `client.responses.create(model=…, input=[…], text={"format": json_schema})`.
@@ -23,8 +23,8 @@ import types
 CONFIG = os.path.join(os.path.expanduser("~"), ".pulseframe", "llm.json")
 DEFAULT_URLS = {"ollama": "http://127.0.0.1:11434/v1", "lmstudio": "http://127.0.0.1:1234/v1", "openrouter": "https://openrouter.ai/api/v1",
                 "gemini": "https://generativelanguage.googleapis.com/v1beta/openai"}
-NAMES = {"openai": "OpenAI", "openrouter": "OpenRouter", "ollama": "Ollama", "lmstudio": "LM Studio", "gemini": "Google Gemini"}
-COST = {"ollama": "free", "lmstudio": "free", "openrouter": "low", "gemini": "paid", "openai": "paid"}     # what the person is told next to each choice
+NAMES = {"openai": "OpenAI", "openrouter": "OpenRouter", "ollama": "Ollama", "lmstudio": "LM Studio", "gemini": "Google Gemini", "anthropic": "Claude"}
+COST = {"ollama": "free", "lmstudio": "free", "openrouter": "low", "gemini": "paid", "openai": "paid", "anthropic": "paid"}     # what the person is told next to each choice
 # a model to start with when a local server is found and nothing was chosen: the first of these installed, else the first model listed
 LOCAL_PREFERENCE = ("qwen3", "qwen2.5", "llama3.3", "llama3.1", "gemma3", "mistral", "phi4", "deepseek-r1")
 LOCAL = ("ollama", "lmstudio")        # run on this computer: free
@@ -70,9 +70,13 @@ def config() -> dict:
 def save(c: dict) -> dict:
     prov = c.get("provider")
     if prov not in NAMES:
-        raise SystemExit("Choose OpenAI, Google Gemini, OpenRouter, Ollama or LM Studio.")
+        raise SystemExit("Choose Claude, OpenAI, Google Gemini, OpenRouter, Ollama or LM Studio.")
     url = (c.get("base_url") or DEFAULT_URLS.get(prov, "")).strip().rstrip("/")
-    if prov == "gemini":
+    if prov == "anthropic":
+        url = ""                                # Anthropic's SDK knows its own address
+        if not (c.get("model") or "").strip():
+            raise SystemExit("Choose which Claude model to use.")
+    elif prov == "gemini":
         url = DEFAULT_URLS["gemini"]            # Google's own address; it is never something else
         if not (c.get("model") or "").strip():
             raise SystemExit("Choose which Gemini model to use.")
@@ -111,6 +115,8 @@ def visual_ready() -> bool:
         return bool(os.environ.get("PULSEFRAME_OPENROUTER_KEY")) and bool(cfg["vision_model"])
     if cfg["provider"] == "gemini":
         return bool(os.environ.get("GEMINI_API_KEY")) and bool(cfg["vision_model"])
+    if cfg["provider"] == "anthropic":
+        return bool(os.environ.get("PULSEFRAME_ANTHROPIC_KEY")) and bool(cfg["vision_model"])
     return True                       # a local brain says plainly in local_model() when no vision model is chosen
 
 
@@ -229,8 +235,11 @@ class _Local:
 def client():
     """The configured brain: an OpenAI client, or a local server behind the same interface."""
     cfg = config()
+    if cfg["provider"] == "anthropic":
+        from .claude import Claude
+        return Claude(cfg)
     if cfg["provider"] != "openai":
-        return _Local(cfg)             # OpenRouter, Ollama or LM Studio
+        return _Local(cfg)             # Gemini, OpenRouter, Ollama or LM Studio
     import keyring
     from openai import OpenAI
     key = os.environ.get("PULSEFRAME_OPENAI_KEY") or keyring.get_password("pulseframe", "openai")
@@ -246,7 +255,7 @@ def local_model(c, vision: bool = False) -> str | None:
     cfg = c.cfg
     if vision:
         if not cfg["vision_model"]:
-            hint = "(for example google/gemini-2.5-flash)" if cfg["provider"] == "openrouter" else "(e.g. llava, qwen2.5-vl, gemma3)"
+            hint = {"openrouter": "(for example google/gemini-2.5-flash)", "anthropic": "(every Claude model can)"}.get(cfg["provider"], "(e.g. llava, qwen2.5-vl, gemma3)")
             raise SystemExit(f"Visual review needs a {NAMES[cfg['provider']]} model that can see images {hint}. Choose one in Settings, or use OpenAI.")
         return cfg["vision_model"]
     return cfg["model"]
@@ -296,8 +305,12 @@ def openrouter_models(fetch=None) -> dict:
 
 
 def price_per_mtok() -> tuple[float, float] | None:
-    """(input, output) USD per million tokens of the model chosen on OpenRouter, from the last list fetched; None for any other brain or an unknown model."""
+    """(input, output) USD per million tokens of the model chosen on OpenRouter (from the last list fetched) or of a Claude model; None for any other brain or an unknown model."""
     cfg = config()
+    if cfg["provider"] == "anthropic":
+        from .claude import MODELS
+        m = MODELS.get(cfg["model"])
+        return (m[1], m[2]) if m else None
     if cfg["provider"] != "openrouter" or not cfg["model"]:
         return None
     try:
@@ -312,6 +325,9 @@ def list_models(c: dict) -> dict:
     """Models the chosen server has (for the Settings picker): the local server's own list, or OpenRouter's public list with prices."""
     import requests
     prov = c.get("provider")
+    if prov == "anthropic":
+        from .claude import list_models as claude_models
+        return claude_models()
     if prov == "openrouter":
         try:
             return openrouter_models()
@@ -352,6 +368,10 @@ def test(c: dict) -> dict:
         model = "gpt-5"
         from .director import resolve_model
         model = resolve_model(cl, model)
+    elif cfg["provider"] == "anthropic":
+        from .claude import Claude, DEFAULT_MODEL
+        model = cfg.get("model") or DEFAULT_MODEL
+        cl = Claude({**cfg, "model": model})
     else:
         if cfg["provider"] != "gemini" and not cfg["base_url"].endswith("/v1"):
             cfg["base_url"] = cfg["base_url"].rstrip("/") + "/v1"

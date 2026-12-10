@@ -196,7 +196,7 @@ export type ShotLevels = { shot: string; layers: Record<string, number | null>; 
 export type ShotSound = { shot: string; native: boolean; take: { id: string; model?: string; output: string } | null; has_audio: boolean; silent: boolean; split: boolean; changed: boolean;
   layers: SoundLayer[]; note?: string };
 
-export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: boolean; elevenlabs: boolean; openrouter?: boolean; topaz?: boolean };
+export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: boolean; elevenlabs: boolean; openrouter?: boolean; topaz?: boolean; anthropic?: boolean };
 export type EngineEvent = { task: string; event: string; job?: unknown; stage?: string; progress?: number; message?: string; [k: string]: unknown };
 
 export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
@@ -276,7 +276,7 @@ export type ChoreoPlan = { concept: string; dancers: string[]; bpm: number; sour
 export type Choreography = { mode: "none" | "upload" | "written" | "style" | "ai" | null; style: string | null; notes: string;
   files: string[]; sections: { section: string; performers: string[]; notes: string }[]; precise: boolean; plan?: ChoreoPlan };
 
-export type Brain = { provider: "openai" | "openrouter" | "gemini" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string; auto?: boolean };
+export type Brain = { provider: "anthropic" | "openai" | "openrouter" | "gemini" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string; auto?: boolean };
 
 export type PrevisItem = { id: string; name: string; kind: string };
 export type PrevisAssign = { objectName: string; assetId: string; role: string; item: string | null };
@@ -387,6 +387,7 @@ export const api = {
   aiReady: async () => {
     const [k, b] = await Promise.all([invoke<KeyStatus>("key_status"), invoke<Brain>("ai_brain", { action: "get", data: {} }).catch(() => null)]);
     if (!b || b.provider === "openai") return !!k.openai;                                  // OpenAI: its key
+    if (b.provider === "anthropic") return !!k.anthropic && !!b.model;                       // Claude: its key and a model chosen
     if (b.provider === "openrouter") return !!k.openrouter && !!b.model;                     // OpenRouter: its key and a model chosen
     if (b.provider === "gemini") return !!k.google && !!b.model;                              // Gemini: its key and a model chosen
     return !!b.model;                                                                         // Ollama / LM Studio: a model chosen

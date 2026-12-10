@@ -26,7 +26,7 @@ describe("Settings", () => {
 
   it("puts every key in exactly one group, with the first-choice renderer first", () => {
     const ids = KEY_GROUPS.flatMap((g) => g.ids).sort();
-    expect(ids).toEqual(["elevenlabs", "fal", "google", "kie", "openai", "openrouter", "topaz"]);
+    expect(ids).toEqual(["anthropic", "elevenlabs", "fal", "google", "kie", "openai", "openrouter", "topaz"]);
     expect(KEY_GROUPS[0].ids[0]).toBe("kie");
     expect(KEY_GROUPS[2].ids).toEqual(["elevenlabs", "topaz"]);
   });
@@ -34,6 +34,7 @@ describe("Settings", () => {
   it("says what is covered by the keys that are connected, and Google covers both", () => {
     expect(keyNeeds(none)).toEqual({ render: [], plan: [] });
     expect(keyNeeds({ ...none, kie: true, openrouter: true })).toEqual({ render: ["Kie.ai"], plan: ["OpenRouter"] });
+    expect(keyNeeds({ ...none, kie: true, anthropic: true })).toEqual({ render: ["Kie.ai"], plan: ["Claude"] });
     expect(keyNeeds({ ...none, google: true })).toEqual({ render: ["Google Gemini"], plan: ["Google Gemini"] });
     expect(keyNeeds({ ...none, elevenlabs: true })).toEqual({ render: [], plan: [] });
   });
