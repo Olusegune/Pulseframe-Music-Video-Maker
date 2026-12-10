@@ -22,6 +22,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
   onStory: () => void; onCast: () => void; onExport: () => void; onOpenShot: (id: string) => void;
 }) {
   const [pins, setPins] = useState<Record<Kind, Pin | null>>({ image: null, video: null });
+  const [loading, setLoading] = useState(true);                       // reading the project's models takes a few seconds
   const [words, setWords] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState("");
   const [err, setErr] = useState("");
@@ -29,7 +30,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
   const [confirm, setConfirm] = useState<Kind | null>(null);
 
   useEffect(() => {
-    api.routing<Route>(dir, "status").then((r) => setPins({ image: full(r.pins?.image) ?? full(r.image), video: full(r.pins?.video) ?? full(r.video) })).catch(() => {});
+    api.routing<Route>(dir, "status").then((r) => setPins({ image: full(r.pins?.image) ?? full(r.image), video: full(r.pins?.video) ?? full(r.video) })).catch(() => {}).finally(() => setLoading(false));
   }, [dir]);
 
   const choose = async (kind: Kind, { provider, model }: Pin) => {
@@ -89,7 +90,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
       <ol className="sm-steps" aria-label="Steps">
         <li><b>1 · Story</b><button className="btn small" onClick={onStory}>Add or change the script</button></li>
         <li><b>2 · Cast and sets</b><button className="btn small" onClick={onCast}>Characters and places</button></li>
-        <li><b>3 · Models</b><ModelSelect kind="image" label="Pictures" value={pins.image} onChange={(p) => void choose("image", p)} /><ModelSelect kind="video" label="Video" value={pins.video} onChange={(p) => void choose("video", p)} /></li>
+        <li><b>3 · Models</b><ModelSelect loading={loading} kind="image" label="Pictures" value={pins.image} onChange={(p) => void choose("image", p)} /><ModelSelect loading={loading} kind="video" label="Video" value={pins.video} onChange={(p) => void choose("video", p)} /></li>
       </ol>
 
       {err && <p className="err-line" role="alert">{err}</p>}
