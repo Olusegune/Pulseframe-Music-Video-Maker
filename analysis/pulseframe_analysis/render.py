@@ -3363,6 +3363,16 @@ def _with_kie_balance(out: dict) -> dict:
     return out
 
 
+KIE_LIPSYNC_PER_S = {"volcengine/video-to-video-lip-sync": 8}   # credits a second of the take, from billed jobs: 48 for 6 s, 72 for 9 s, 80 for 10 s
+
+
+def _take_seconds(jobs: list[dict], shot_id: str) -> float:
+    """How long the newest finished video of this shot is, by what was asked of the model (0 when not recorded, such as a moving still)."""
+    takes = [j for j in jobs if j.get("shot_id") == shot_id and j.get("state") == "ready" and j.get("kind", "video") == "video"
+             and _seconds_of((j.get("payload") or {}).get("duration")) > 0]
+    return _seconds_of((max(takes, key=lambda j: j.get("created", 0)).get("payload") or {}).get("duration")) if takes else 0.0
+
+
 def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | None) -> dict:
     """The price of re-syncing takes: by the second of video, not a video render of the shot."""
     model = model or AUTO_LIPSYNC.get(provider, "")
@@ -3378,12 +3388,20 @@ def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | No
             out.update(usd=usd, usd_known=usd, unknown=0, basis=f"${float(price['unit_price'])}/second × {sum(lengths):.1f} s")
     elif provider == "kie":
         jobs = Store(d).jobs
-        each = [kie_credits_for(jobs, model, secs) for secs in lengths]
+        rate = KIE_LIPSYNC_PER_S.get(model)
+        if rate:                                      # billed by the length of the take that is re-synced, which is often longer than the shot
+            takes = [_take_seconds(jobs, sid) or secs for sid, secs in zip(shot_ids, lengths)]
+            each = [rate * max(1, round(t)) for t in takes]
+            basis_end = f"{rate} a second of the take ({sum(takes):.0f} s)"
+        else:
+            each = [kie_credits_for(jobs, model, secs) for secs in lengths]
+            basis_end = f"from what {name} cost before"
         if each and all(each):
             from .budget import KIE_USD_PER_CREDIT
             out["kie_credits_est"] = round(sum(each))
             out["kie_usd_est"] = round(sum(each) * KIE_USD_PER_CREDIT, 2)
-            out["basis"] = f"≈{round(sum(each)):,} credits (≈${out['kie_usd_est']:.2f}), from what {name} cost before"
+            out["unknown"] = 0 if rate else out["unknown"]
+            out["basis"] = f"≈{round(sum(each)):,} credits (≈${out['kie_usd_est']:.2f}), {basis_end}"
         else:
             out["basis"] = (f"{name} has not been used on this computer yet, so there is no price to show. "
                             f"It is billed in Kie credits for {sum(lengths):.1f} s of video; the amount is recorded after it runs.")
