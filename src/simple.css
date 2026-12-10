@@ -16,7 +16,7 @@
 .sm-lyric { margin: 0; font-size: 12.5px; font-style: italic; color: var(--mist); }
 .sm-words { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--mist); }
 .sm-words textarea { width: 100%; resize: vertical; font-size: 13px; }
-.sm-foot { position: sticky; bottom: -1px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; padding: 12px 0; background: var(--graphite); border-top: 1px solid var(--line); }
+.sm-foot { position: sticky; bottom: calc(-1 * var(--sp-6)); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px calc(-1 * var(--sp-6)) calc(-1 * var(--sp-6)); padding: 12px var(--sp-6); background: var(--graphite); border-top: 1px solid var(--line); }
 /* the way in, beside the mode switch */
 .btn.sm-open { border-color: #2563d9; color: var(--frost); }
 .btn.sm-open svg { color: #6ea8ff; }

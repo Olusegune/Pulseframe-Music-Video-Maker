@@ -40,7 +40,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
 
   const latest = (id: string, kind: Kind) => jobs.filter((j) => j.shot_id === id && (j.kind ?? "video") === kind && j.state !== "dismissed").sort((a, b) => b.created - a.created)[0];
   const picture = (id: string) => {
-    if (approved[id]) return approved[id];
+    if (approved[id]) return approved[id].replace(/^project:/, "");              // a chosen picture is stored as "project:generations/…"
     const j = latest(id, "image");
     return j?.state === "ready" ? j.output : null;
   };

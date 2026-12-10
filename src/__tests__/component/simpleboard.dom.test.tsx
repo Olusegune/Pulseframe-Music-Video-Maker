@@ -32,6 +32,12 @@ describe("Simple Mode's shot cards", () => {
     expect(within(screen.getByRole("article", { name: "Shot S2" })).getByText("Picture ready")).toBeTruthy();
   });
 
+  it("shows a chosen picture, which the project stores with a project: prefix", async () => {
+    open({ approved: { S1: "project:generations/S1.png" } });
+    const one = await screen.findByRole("article", { name: "Shot S1" });
+    expect(one.querySelector("img")?.getAttribute("src")).toBe("d/generations/S1.png");
+  });
+
   it("saves new words when you leave the box, and not when nothing changed", async () => {
     open();
     const box = within(await screen.findByRole("article", { name: "Shot S1" })).getByRole("textbox");
