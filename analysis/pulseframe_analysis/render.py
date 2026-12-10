@@ -1071,7 +1071,14 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
             blocks.append((9, " ".join(shapes_)))
     from .performance import direction as perf_direction
     perf = perf_direction(project, shot, video="duration" in roles)
+    lively = shot.get("music_energy") if "duration" in roles and not custom else None   # the song's energy, in one short line that is never dropped (energy.py)
+    if lively:
+        blocks.append((10, lively["text"]))
+        if perf and lively["level"] != "feeling":            # "small gestures, no exaggerated poses" would cancel it
+            perf = None
     acting = acting_direction(shot, plan, perf and perf["play"])
+    if lively and lively["level"] != "feeling" and not (shot.get("emotion") or shot.get("performance") or shot.get("expression") or shot.get("movement")):
+        acting = ""                                          # nothing directed for this shot: only the default "truthful and small" note would be left
     if acting and not custom:
         blocks.append((8, acting))
     if perf and perf.get("extra") and not custom:   # micro-animation for video; the matching expression for a still
@@ -1211,7 +1218,7 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if "duration" in roles:      # the film keeps only the shot's own length of a longer clip: say so, so the action is finished inside it (pacing.py)
         from . import pacing
         slot = shot["end"] - shot["start"]
-        tl = pacing.timing_line(slot, pacing.clip_seconds(_duration_value(fields[roles["duration"]], slot)))
+        tl = pacing.timing_line(slot, pacing.clip_seconds(_duration_value(fields[roles["duration"]], slot)), keep_moving=bool(lively and lively["level"] != "feeling"))
         if tl and not native:
             blocks.append((10, tl))
     limit = (fields.get(roles.get("prompt", "prompt")) or {}).get("max_length") or known_prompt_limit(man.get("model", ""))
@@ -1222,6 +1229,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         return " ".join(blocks[i][1] for i in sorted(keep))
 
     # limits are in bytes for some providers: measure UTF-8 so curly quotes and accents can't push it over
+    if lively and style_lock and limit and len(text().encode("utf-8")) > limit:   # the short look makes room for the acting; the keyframe already shows the look
+        blocks[:] = [(p, SG.lock(project, look, short=True) if t == style_lock else t) for p, t in blocks]
+        style_lock = SG.lock(project, look, short=True)
     while limit and len(text().encode("utf-8")) > limit and drop_order:
         nxt = drop_order[0]
         if style_lock and blocks[nxt][0] == SG.LOCK_PRIORITY and blocks[nxt][1] != SG.lock(project, look, short=True):
@@ -2765,6 +2775,14 @@ def _with_movement(d: str, shot: dict) -> dict:
         pass
     if sing_setting(d, shot.get("id")) == "silent":      # "No singing or talking" chosen for this shot
         extra["silent_mouths"] = True
+    try:   # how hard the performer goes here, from the song's tempo, section and words (energy.py)
+        from . import energy, spoken
+        found = energy.read(d, {**shot, **extra}, spoken=bool(spoken.lyric_lines(d)) and any(
+            x.get("start") is not None and x["start"] < shot["end"] and (x.get("end") or x["start"]) > shot["start"] for x in spoken.lyric_lines(d)))
+        if found:
+            extra["music_energy"] = found
+    except Exception:
+        pass
     try:   # an instrument the song is playing here that the filmmaker accepted for this shot (instruments.py)
         cue = (_read(os.path.join(d, "shots.json"), {}).get(shot.get("id")) or {}).get("instrument_cue")
         if cue:

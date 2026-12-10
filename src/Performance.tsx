@@ -8,7 +8,9 @@ import { ArcSection, BeatsPanel, GesturesSection } from "./ActingDepth";
 export type PerfData = { profiles: { id: string; label: string; blurb: string }[]; default: string;
   scenes: Record<string, string>; characters: Record<string, string>; shots: Record<string, string>; set: boolean;
   /** shots whose dance direction was chosen: always ("on") or never ("off"); any other shot decides from its own text */
-  dance?: Record<string, "on" | "off"> };
+  dance?: Record<string, "on" | "off">;
+  /** how much the performers follow the song's energy in new videos */
+  music_energy?: "auto" | "max" | "off" };
 
 export function usePerformance(dir: string) {
   const [p, setP] = useState<PerfData | null>(null);
@@ -36,6 +38,12 @@ export function PerformanceSheet({ dir, scenes, characters, onClose, onChanged }
         <p className="sub">How big the performances are, with the small living motion between actions: blinks, breathing, weight shifts. It goes into every new keyframe and video prompt. Free to change.</p>
         {err && <div className="error-text">{err}</div>}
         {!perf ? <div className="dim">Loading…</div> : <>
+          <h3 className="perf-h">Energy from the music</h3>
+          <div className="perf-row"><span>Performers move and feel like the song does: tempo, chorus or verse, and the words being sung.</span>
+            <select aria-label="Energy from the music" value={perf.music_energy ?? "auto"} onChange={(e) => set({ music_energy: e.target.value })}>
+              <option value="auto">Automatic (follows the song)</option>
+              <option value="max">Maximum in every shot</option>
+              <option value="off">Off</option></select></div>
           <h3 className="perf-h">For the whole video</h3>
           <div className="perf-cards" role="radiogroup">{perf.profiles.map((p) => (
             <button key={p.id} role="radio" aria-checked={perf.set && perf.default === p.id}
