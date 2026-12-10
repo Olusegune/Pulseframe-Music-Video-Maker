@@ -41,7 +41,12 @@ def _p(d: str) -> str:
 
 def _fresh() -> dict:
     return {"schema": 1, "enabled": False, "who": None, "run": None, "agreement_revision": None, "authorized_at": None, "expires": None,
-            "daily_cap_usd": 0.0, "max_batches": 0, "spent": [], "pending_batch": None, "ended": None}
+            "daily_cap_usd": 0.0, "max_batches": 0, "spent": [], "pending_batch": None, "ended": None, "home": None}
+
+
+def _home(d: str) -> str:
+    from .render import _home as home            # the same mark a waiting render carries: this folder on this computer
+    return home(d)
 
 
 def load(d: str) -> dict:
@@ -113,7 +118,7 @@ def authorize(d: str, who: str, daily_cap_usd, max_batches, hours=DEFAULT_HOURS,
         n = int(_num(max_batches, 1, 50, "The number of batches"))
         h = _num(hours, 0.25, MAX_HOURS, "The time allowed (hours)")
         a = _fresh()
-        a.update(enabled=True, who=str(who)[:40], run=r["run"], agreement_revision=ag["revision"], authorized_at=int(now), expires=int(now + h * 3600), daily_cap_usd=cap, max_batches=n)
+        a.update(enabled=True, home=_home(d), who=str(who)[:40], run=r["run"], agreement_revision=ag["revision"], authorized_at=int(now), expires=int(now + h * 3600), daily_cap_usd=cap, max_batches=n)
         _save(d, a)
     return {"enabled": True, "expires": a["expires"], "daily_cap_usd": cap, "max_batches": n,
             "message": "Autonomous batches are allowed until the time runs out, a limit is reached, or anything goes wrong. Halt turns it off at once."}
@@ -156,6 +161,8 @@ def check(d: str, now: float | None = None) -> dict:
     a = load(d)
     if not a["enabled"]:
         return {"ok": False, "why": "Autonomous work is off."}
+    if a.get("home") != _home(d):
+        return {"ok": False, "why": "This project folder was copied or moved after autonomous work was allowed. Allow it again here if you want it."}
     if now >= float(a["expires"] or 0):
         return {"ok": False, "why": "The time allowed has run out."}
     ag = ledger.binding(d)

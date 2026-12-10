@@ -180,8 +180,18 @@ def _park(jobs: list) -> bool:
 
 
 def _stop_spending(folder: str) -> None:
-    """Make a restored or opened copy inert: nothing waiting to be sent, and no overnight run still going."""
+    """Make a restored or opened copy inert: nothing waiting to be sent, no overnight run still going, and no permission to run by itself."""
     from .render import read_jobs
+    permit = os.path.join(folder, "autonomy.json")       # the "run by itself" permission, written here as plain data: only the Production run sheet may use that module
+    try:
+        with open(permit, encoding="utf-8-sig") as f:
+            allowed = json.load(f)
+    except (OSError, ValueError):
+        allowed = None                                    # none, or damaged: a damaged one already keeps it off
+    if isinstance(allowed, dict) and allowed.get("enabled"):
+        allowed.update(enabled=False, pending_batch=None, ended={"t": int(time.time()), "why": "this project was opened from a package or restored from a backup"})
+        with open(permit, "w", encoding="utf-8") as f:
+            json.dump(allowed, f, indent=1, ensure_ascii=False)
     record = os.path.join(folder, "jobs.json")
     try:
         data = read_jobs(record)
