@@ -66,6 +66,7 @@ import { LayersPanel } from "./Layers";
 import { LayerStrip } from "./LayerStrip";
 import { LayerLanes, LANE_H } from "./LayerLanes";
 import { BrollSheet } from "./BrollSheet";
+import { SimpleBoard } from "./SimpleBoard";
 import { ProductionSheet } from "./ProductionSheet";
 import { UpscaleSheet, type UpscaleRequest } from "./UpscaleSheet";
 import { TransitionHandles } from "./TransitionHandles";
@@ -175,6 +176,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [dreviewOpen, setDreviewOpen] = useState(false);
   const [brollOpen, setBrollOpen] = useState(false);
+  const [cardsOpen, setCardsOpen] = useState(false);
   const [prodOpen, setProdOpen] = useState(false);
   const [lanesOpen, setLanesOpen] = useState(false);
   const [castOpen, setCastOpen] = useState(false);
@@ -670,6 +672,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             <button className={`mode-simple ${!director ? "on" : ""}`} aria-pressed={!director} onClick={() => setDirector(false)} title="The short path: song, story, cast, shots, make it"><I.Wand size={14} /> Simple</button>
             <button className={`mode-director ${director ? "on" : ""}`} aria-pressed={director} onClick={() => setDirector(true)} title="Every tool: timeline layers, per-shot models and prompts, budget and agents"><I.Clapper size={14} /> Director Mode</button>
           </div>
+          {!director && plan && <button className="btn ghost sm-open" onClick={() => setCardsOpen(true)} aria-label="Shot cards" title="Shot cards: one card per shot. Say what we see, make the pictures, then the video"><I.Wand size={14} /> <span className="sm-label">Shot cards</span></button>}
           {night?.active && <button className="spend-chip route-chip" title="Stop the overnight render" onClick={async () => setNight(await api.overnight(project.dir, "stop"))}>
             <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
           <QueueChip q={queue} onOpen={() => setQueueOpen(true)} />
@@ -855,6 +858,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {castOpen && <CastBoardSheet dir={project.dir} onClose={() => setCastOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {lanesOpen && <SoundLanesSheet dir={project.dir} time={time} onSeek={(t) => seek(t)} onClose={() => setLanesOpen(false)} />}
       {prodOpen && <ProductionSheet dir={project.dir} onClose={() => setProdOpen(false)} />}
+      {cardsOpen && plan && <SimpleBoard dir={project.dir} shots={shots} jobs={jobs.filter((j) => j.plan === planName)} approved={keyframes[planName] ?? {}}
+                                  onClose={() => setCardsOpen(false)} onQueued={mergeJobs}
+                                  onChanged={() => { reloadBoard(); onReload(); api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {}); }}
+                                  onStory={() => { setCardsOpen(false); setScriptOpen(true); }} onCast={() => { setCardsOpen(false); setLibraryOpen(true); }}
+                                  onExport={() => { setCardsOpen(false); setExporting(true); }}
+                                  onOpenShot={(id) => { setCardsOpen(false); setSel({ kind: "shot", id }); setInspector(true); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {brollOpen && <BrollSheet dir={project.dir} duration={map?.duration ?? 0} time={time} onClose={() => setBrollOpen(false)} onSeek={seek} onQueued={mergeJobs} jobs={jobs} />}
       {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
@@ -949,6 +958,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "cast", label: "Cast board", hint: "Who wears what, scene by scene, and where it drifts or changes", run: () => setCastOpen(true) },
           plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
           plan && { id: "production", label: "Production run", hint: "The supervised production: what is left to make, the money reserved, and the one batch waiting for your answer (nothing is queued or charged here)", run: () => setProdOpen(true) },
+          plan && { id: "shot-cards", label: "Shot cards", hint: "One card per shot: the lyric, what we see and its picture, with the models and the two buttons that make it", run: () => setCardsOpen(true) },
           plan && { id: "broll", label: "B-roll", hint: "Cutaway shots laid over the film: direct a shot, make it like any other, then place, move, trim and split it on the song (free: nothing is rendered here)", run: () => setBrollOpen(true) },
           plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
           plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
