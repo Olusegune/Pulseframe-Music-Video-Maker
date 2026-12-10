@@ -44,15 +44,16 @@ describe("B-roll: your own file, and your choices for what is sent", () => {
     expect(calls.media).not.toHaveBeenCalled();
   });
 
-  it("sends the motion words and the model picked here with the video", async () => {
+  it("sends the motion words, the shape and the model picked here with the video", async () => {
     const job = { id: "j1", shot_id: "B01-01", kind: "image", state: "ready", output: "generations/B01-01.png", created: 5 };
     render(<BrollSheet dir="d" duration={60} time={10} onClose={() => {}} jobs={[job as never]} />);
     fireEvent.click(await screen.findByRole("checkbox", { name: "Make a video of Rain" }));
     await screen.findByRole("option", { name: "Kie: Other video" });
     fireEvent.change(screen.getByRole("combobox", { name: "Video model" }), { target: { value: "kie|video-b" } });
     fireEvent.change(screen.getByRole("textbox", { name: "How it moves (optional)" }), { target: { value: "camera pushes in" } });
+    fireEvent.change(screen.getAllByRole("combobox", { name: "Shape" }).at(-1)!, { target: { value: "9:16" } });
     fireEvent.click(screen.getByRole("button", { name: /Make 1 video/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
-    await waitFor(() => expect(calls.queue).toHaveBeenCalledWith("d", ["B01-01"], "kie", "video-b", {}, ["Camera and motion: camera pushes in"], "video"));
+    await waitFor(() => expect(calls.queue).toHaveBeenCalledWith("d", ["B01-01"], "kie", "video-b", { _aspect: "9:16" }, ["Camera and motion: camera pushes in"], "video"));
   });
 });

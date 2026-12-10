@@ -3,7 +3,7 @@
 .br section { margin: 16px 0 0; }
 .br h3 { margin: 0 0 8px; }
 .br-note { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: rgba(245, 165, 36, .1); border: 1px solid rgba(245, 165, 36, .28); font-size: 13px; }
-.br-add { display: grid; grid-template-columns: 1fr 90px auto; gap: 10px; align-items: end; }
+.br-add { display: grid; grid-template-columns: 1fr 90px auto auto; gap: 10px; align-items: end; }
 .br-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; opacity: .95; }
 .br-field input { width: 100%; }
 .br-tl { position: relative; padding: 10px 12px 12px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .08); }
@@ -51,3 +51,5 @@
 .br-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 
 .br-motion { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--mist); min-width: 260px; flex: 1; }
+.br-shape { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+.br-shape select { background: var(--ink-2, #14181d); color: inherit; border: 1px solid var(--line, #333); border-radius: 6px; padding: 4px 6px; }

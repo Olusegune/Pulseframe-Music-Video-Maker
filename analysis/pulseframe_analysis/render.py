@@ -1015,6 +1015,14 @@ def bible_text(text) -> str:
     return ". ".join(k for k in keep if k).strip()
 
 
+SHAPES = ("21:9", "16:9", "4:3", "1:1", "3:4", "9:16")
+
+
+def shaped(project: dict, shape: str | None) -> dict:
+    """The project as it is, or with one render's own frame shape."""
+    return {**project, "aspect_ratio": shape} if shape in SHAPES else project
+
+
 def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, man: dict,
                     refs: list[dict], overrides: dict | None = None, fix_notes: list[str] | None = None,
                     sung: dict | None = None, native: dict | None = None, said: dict | None = None, trace: list | None = None) -> dict:
@@ -1025,6 +1033,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     shot (native_for), for a scene whose dialogue is spoken by the video model instead of a recorded voice.
     """
     roles, fields = man["roles"], {f["name"]: f for f in man["inputs"]}
+    overrides = dict(overrides or {})
+    project = shaped(project, overrides.pop("_aspect", None))              # a cutaway can be asked for in its own shape (B-roll)
     payload: dict = {}
     look = resolve_look(project, (scene or {}).get("number"), shot.get("id"))  # the same look wording goes into every shot of the project (a scene played in its own look gets that one)
     from . import styleguard as SG   # a stylised look is kept: words that ask for a photograph, from elsewhere in the prompt, are reworded (see styleguard.py)
@@ -3059,7 +3069,7 @@ def _check(d: str, store: Store, p, j: dict) -> None:
             return
         store.update(j, extension_part=os.path.relpath(part, d).replace(os.sep, "/"))
     if j.get("kind") == "image":   # a keyframe is trimmed to the project's shape if the model made another (21:9 from a 3:2 model, say)
-        fit_to_aspect(out, _read(os.path.join(d, "project.json"), {}).get("aspect_ratio"))
+        fit_to_aspect(out, shaped(_read(os.path.join(d, "project.json"), {}), (j.get("overrides") or {}).get("_aspect")).get("aspect_ratio"))
     if j.get("kind") == "asset":   # it must open as a real picture before anyone is offered it
         from .refgen import verify_picture
         try:
