@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.113.0 (2026-12-10) preview build
+
+- **Simple Mode and Director Mode.** A blue and a yellow switch. In Simple Mode, **Shot cards** takes you from story, cast and models to one card per shot, then pictures, video and export.
+- **Claude as an AI brain.** Add your Claude API key and use Claude for planning, direction, the director chat and take review.
+- **Topaz with your own key.** Choose the model: upscale, sharpen or remove noise from pictures, and upscale videos (with optional 60 fps), with Topaz's price shown first.
+- **B-roll.** Upload your own picture or video, and choose the model, the shape and the motion for each batch.
+- **Fixed:** a failed lip-sync no longer marks a shot that has a good video as failed; the lip-sync price estimate now matches what Kie bills; the project title and shot look are no longer cut off in the top bar; shot card thumbnails show.
+- Preview build for testing; not merged into main. Windows files are unsigned. The Claude and Topaz connections are tested with stand-ins, not yet with a real key.
+
 ## 1.112.1 (2026-12-10) preview build
 
 - **B-roll is easier to find.** A B-roll button on the timeline, and B-roll in the + Add menu.

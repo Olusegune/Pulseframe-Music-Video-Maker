@@ -96,7 +96,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
       {err && <p className="err-line" role="alert">{err}</p>}
       {note && <p className="sm-note" role="status">{note}</p>}
 
-      <h3>4 · Shots <span className="dim num">{pictured} of {shots.length} have a picture, {filmed} have video</span></h3>
+      <h3>4 · Shots <span className="dim num">{pictured} of {shots.length} {pictured === 1 ? "has" : "have"} a picture, {filmed} {filmed === 1 ? "has" : "have"} video</span></h3>
       <div className="sm-grid">
         {shots.map((s) => {
           const pic = picture(s.id);

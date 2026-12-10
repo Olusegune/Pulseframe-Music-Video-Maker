@@ -1678,3 +1678,65 @@ Where things live: `agreement.json`, `ledger.json`, `production_run.json`, `cove
 
 ![Run by itself, off, and running](img/production-run.png)
 ![Running by itself, with Halt now](img/production-run-by-itself.png)
+
+## 43. Simple Mode and Director Mode
+
+The switch at the top of the Studio has two sides. **Simple** (blue) is for making a music video without learning the whole studio. **Director Mode** (yellow) opens every tool. Switching never changes your film; it only changes what you see.
+
+In Simple Mode, press **Shot cards** on the golden path's row. One page takes you through the whole video, in order.
+
+![Shot cards: story, cast and sets, models, one card per shot, then make it](img/simple-cards.png)
+
+1. **Story.** Add or change your script, story or lyrics.
+2. **Cast and sets.** Your characters and places, so faces and rooms stay the same from shot to shot.
+3. **Models.** Choose which model makes the pictures and which makes the video.
+4. **Shots.** One card for each shot, with the words sung during it. Write what we see.
+5. **Make it.** Make the pictures, look at them, then make the videos, then export. Every price is shown before anything is sent.
+
+The director chat (**Ask the director**, on the right) works in both modes.
+
+## 44. Claude as your AI brain
+
+The AI brain plans your film, directs it, chats about it and reviews your takes. Claude, from Anthropic, can be that brain.
+
+![Settings, AI brain, with Claude chosen](img/claude-brain.png)
+
+1. Get an API key at platform.claude.com and add credit there. A claude.ai subscription does not include API use.
+2. In **Settings**, on the **Accounts** tab, paste it under **Claude** and press **Save**. The key is kept in your computer's credential store.
+3. On the **AI brain** tab, choose **Claude**, pick a model and press **Use this model**. **Test** sends one tiny request to check that it works.
+
+| Model | Price per million tokens (in / out) | Good for |
+|---|---|---|
+| Claude Opus 5.5 | $4 / $20 | Planning and direction (the usual choice) |
+| Claude Sonnet 5.5 | $2 / $10 | The same jobs at half the price |
+| Claude Haiku 5.5 | $0.10 / $0.50 | Quick, cheap reviews |
+| Claude Fable 5.2 | $8 / $40 | The hardest planning |
+
+On an installation made before this version, PULSEFRAME downloads the Claude component the first time you use it, so that first request takes a little longer and needs the internet. If Claude declines a request on Opus, Sonnet or Fable, Anthropic may answer it with another Claude model, billed at that model's price.
+
+## 45. Topaz with your own key
+
+Kie.ai and fal.ai already sell Topaz upscaling. If you hold Topaz Labs credits, you can use them directly and also choose the model. Add your key in **Settings**, **Accounts**, under **Topaz Labs**. Then press **Upscale…** on a keyframe or on a take.
+
+![Upscaling a keyframe with a chosen Topaz model](img/topaz-upscale.png)
+
+**Pictures** can be:
+
+- **Upscaled** 2× or 4×, with nine models: Standard Max (the usual choice), Wonder, Recovery, Redefine, Standard, High fidelity, Low resolution, Art and CGI, and Text and shapes.
+- **Sharpened** (same size), with a model for the kind of blur: general, strong, natural, portrait, missed focus, lens blur, motion blur or wildlife.
+- **Cleaned of noise** (same size): normal, strong or extreme.
+
+**Videos** can be upscaled 2× or 4× with Proteus (the usual choice), Iris for faces, Rhea, Gaia, Artemis, Theia or Nyx. Tick **Smoother motion** for 60 frames a second. Before anything is processed, PULSEFRAME asks Topaz for the price and shows it in Topaz credits; nothing is charged unless you confirm.
+
+![Upscaling a take with a Topaz video model](img/topaz-video.png)
+
+The original is always kept, and **Undo the last upscale** brings it back.
+
+## 46. B-roll: your own files, models and shapes
+
+![The B-roll sheet with upload, picture model and shape](img/broll-upload.png)
+
+- **Use your own file.** **Upload image or video…** puts it on the film at the playhead. It is free; nothing is sent anywhere.
+- **Choose the model** for the cutaway pictures, and again for the videos. It applies to what you send from this sheet and leaves the project's own choice alone.
+- **Choose the shape.** **Shape** makes that batch 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16 instead of the film's own shape. A cutaway whose shape differs from the film is fitted into the film's frame at export.
+- **Say how it moves.** **How it moves** adds your camera and motion words to the video request.
