@@ -206,7 +206,8 @@ export type RefItem = { id: string; kind: RefKind; name: string; files: string[]
 export type Revision = { id: string; state: string; at?: number; files: { path: string; from?: string }[]; source?: { how?: string; model?: string } };
 export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
 export type ModelInput = { role: "first_frame" | "reference" | "end_frame" | "audio"; label: string; path: string | null; sent: boolean };
-export type UpscaleTool = { id: string; provider: "kie" | "fal" | "google"; model: string; media: "image" | "video"; label: string; blurb: string; ready: boolean; factors: number[] };
+export type UpscaleTool = { id: string; provider: "kie" | "fal" | "google" | "topaz"; model: string; media: "image" | "video"; label: string; blurb: string; ready: boolean; factors: number[];
+  /** Only for tools that let the model be chosen (your own Topaz key). */ models?: { id: string; name: string; note: string }[]; /** Frames a second when smoother motion is offered. */ smooth?: number | null };
 export type UpscaleRun = { id: string; tool: string; provider: string; model: string; kind: "keyframe" | "take"; shot: string; source: string; factor: number; state: "queued" | "submitted" | "ready" | "failed" | "undone";
   output: string | null; error: string | null; cost: number | null; job?: string };
 export type ModelTrack = { provider: string; model: string; takes: number; failed: number; failures: Record<string, number>; cost: number; reviews: Record<string, number>; sound: Record<string, number>; sung: number };
@@ -371,7 +372,7 @@ export const api = {
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null, pick: { only?: string[]; skip?: string[] } = {}) =>
     invoke<T>("producer", { action, path, dir, ...pick }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split" | "changes", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
-  upscale: <T = unknown>(dir: string, action: "tools" | "status" | "resume" | "revert" | "run", data: Record<string, unknown> = {}) => invoke<T>("upscale", { dir, action, data }),
+  upscale: <T = unknown>(dir: string, action: "tools" | "status" | "resume" | "revert" | "run" | "quote", data: Record<string, unknown> = {}) => invoke<T>("upscale", { dir, action, data }),
   track: (dir: string) => invoke<TrackStats>("track", { dir, action: "stats" }),
   dance: (dir: string) => invoke<DanceCheck>("dance", { dir, action: "check" }),
   lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run" | "timing", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),

@@ -8,7 +8,7 @@ Two things can be upscaled:
 The tool's own inputs are read from its published schema (render.manifest), so the right field gets the file and the right factor gets the size, whatever each tool calls them.
 Nothing is sent without being asked for, and each run is written to upscales.json the moment the provider accepts it, so a paid run is never lost if the app closes: `resume` picks it up.
 
-  python -m pulseframe_analysis.upscale tools|status|resume|revert|run <project> --data '{...}'
+  python -m pulseframe_analysis.upscale tools|status|resume|revert|run|quote <project> --data '{...}'
 """
 from __future__ import annotations
 
@@ -35,8 +35,14 @@ TOOLS = [
     ("fal-topaz-video", "fal", "fal-ai/topaz/upscale/video", "video", "Topaz · video (fal)", "Topaz on fal.ai."),
     ("fal-seedvr-video", "fal", "fal-ai/seedvr/upscale/video", "video", "SeedVR · video (fal)", "Restoration for a finished take."),
     ("google-nb3-image", "google", "gemini-nano-banana-3", "image", "Nano Banana 3 · picture (Google)", "Up to 4K, or 8K from a picture that is already 2K. About $0.05 to $0.34."),
-    ("topaz-image", "topaz", "Standard MAX", "image", "Topaz · picture (your Topaz key)", "Straight from Topaz Labs, billed in your Topaz credits."),
+    ("topaz-image", "topaz", "Standard MAX", "image", "Topaz · upscale (your Topaz key)", "Bigger and sharper, with your choice of Topaz model."),
+    ("topaz-sharpen", "topaz", "Standard", "image", "Topaz · sharpen (your Topaz key)", "Fixes softness and blur. Same size."),
+    ("topaz-denoise", "topaz", "Normal", "image", "Topaz · remove noise (your Topaz key)", "Cleans grain and speckle. Same size."),
+    ("topaz-video", "topaz", "prob-4", "video", "Topaz · video (your Topaz key)", "Your choice of Topaz model, and smoother motion if you want it. Shows the price first."),
 ]
+TOPAZ_JOB = {"topaz-image": "upscale", "topaz-sharpen": "sharpen", "topaz-denoise": "denoise", "topaz-video": "video"}
+SAME_SIZE = ("sharpen", "denoise")
+SMOOTH_FPS = 60
 KEY_ENV = {"kie": "KIE_KEY", "fal": "FAL_KEY", "google": "GEMINI_API_KEY", "topaz": "TOPAZ_KEY"}
 FACTORS = (2, 4)
 POLL_S = 4.0
@@ -75,7 +81,12 @@ def tools(media: str | None = None) -> list[dict]:
     for t in TOOLS:
         if media and t[3] != media:
             continue
-        out.append({"id": t[0], "provider": t[1], "model": t[2], "media": t[3], "label": t[4], "blurb": t[5], "ready": bool(os.environ.get(KEY_ENV[t[1]])), "factors": list(FACTORS)})
+        row = {"id": t[0], "provider": t[1], "model": t[2], "media": t[3], "label": t[4], "blurb": t[5], "ready": bool(os.environ.get(KEY_ENV[t[1]])), "factors": list(FACTORS)}
+        job = TOPAZ_JOB.get(t[0])
+        if job:
+            from .topaz import models
+            row.update(models=models(job), factors=[1] if job in SAME_SIZE else list(FACTORS), smooth=SMOOTH_FPS if job == "video" else None)
+        out.append(row)
     return out
 
 
@@ -152,12 +163,40 @@ def _plan_name(d: str) -> str:
     return R._load_plan(d)[0]
 
 
-def start(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | None = None, factor: int = 2, provider=None) -> dict:
+def _take(d: str, job: str | None) -> dict:
+    src = next((j for j in R.Store(d).jobs if j.get("id") == job and j.get("state") == "ready" and j.get("output") and (j.get("kind", "video") != "image")), None)
+    if not src:
+        raise SystemExit("Choose a finished take to upscale.")
+    return src
+
+
+def _video_info(path: str) -> dict:
+    from .editor_export import probe
+    return probe(path)
+
+
+def quote(d: str, tool_id: str, job: str | None = None, factor: int = 2, model: str | None = None, smooth: bool = False, provider=None) -> dict:
+    """What Topaz would charge for this video, in its credits. Free to ask; nothing is sent to be processed. Other upscalers don't say beforehand."""
+    t = tool(tool_id)
+    if TOPAZ_JOB.get(t["id"]) != "video":
+        return {"credits": None}
+    path = _local(d, _take(d, job)["output"])
+    factor = int(factor) if str(factor).isdigit() and int(factor) in FACTORS else 2
+    p = provider or _client("topaz")
+    try:
+        q = p.quote_video(path, _video_info(path), factor, model, SMOOTH_FPS if smooth else None)
+    except R.RequestProblem as e:
+        raise SystemExit(str(e))
+    return {"credits": q.get("credits")}
+
+
+def start(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | None = None, factor: int = 2, provider=None, model: str | None = None, smooth: bool = False) -> dict:
     """Send one picture or video to an upscaler. Returns the saved run (state 'submitted'); `finish` waits for it."""
     t = tool(tool_id)
     if kind not in ("keyframe", "take") or t["media"] != ("image" if kind == "keyframe" else "video"):
         raise SystemExit(f"{t['label']} upscales {'pictures' if t['media'] == 'image' else 'videos'}: choose {'a keyframe' if t['media'] == 'image' else 'a take'} to match.")
-    factor = int(factor) if str(factor).isdigit() and int(factor) in FACTORS else 2
+    topaz_job = TOPAZ_JOB.get(t["id"])
+    factor = 1 if topaz_job in SAME_SIZE else int(factor) if str(factor).isdigit() and int(factor) in FACTORS else 2
     plan_name = _plan_name(d)
     if kind == "keyframe":
         if not shot:
@@ -167,16 +206,19 @@ def start(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | N
             raise SystemExit(f"{shot} has no approved keyframe to upscale.")
         src_path, src_id = _local(d, ref), ref
     else:
-        store = R.Store(d)
-        src = next((j for j in store.jobs if j.get("id") == job and j.get("state") == "ready" and j.get("output") and (j.get("kind", "video") != "image")), None)
-        if not src:
-            raise SystemExit("Choose a finished take to upscale.")
+        src = _take(d, job)
         shot, src_path, src_id = src["shot_id"], _local(d, src["output"]), src["id"]
     direct = t["provider"] == "topaz"                              # Topaz takes the file itself, with no published schema to read
-    man = {"model": t["model"], "title": t["label"]} if direct else R.manifest(t["provider"], t["model"])
+    if direct:
+        from .topaz import pick
+        man = {"model": pick(topaz_job, model), "title": t["label"]}
+    else:
+        man = R.manifest(t["provider"], t["model"])
     p = provider or _client(t["provider"])
     payload: dict = {}
-    if direct:
+    if topaz_job == "video":
+        info = _video_info(src_path)
+    elif direct:
         from PIL import Image
         with Image.open(src_path) as im:
             size = (im.size[0] * factor, im.size[1] * factor)
@@ -192,7 +234,12 @@ def start(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | N
         _save(d, [*load(d), run])
     emit(event="progress", stage=f"sending {shot} to {t['label']}")
     try:
-        sub = p.submit_file(src_path, *size) if direct else p.submit(man["model"], payload)
+        if topaz_job == "video":
+            sub = p.submit_video(src_path, info, factor, man["model"], SMOOTH_FPS if smooth else None)
+        elif direct:
+            sub = p.submit_image(src_path, topaz_job, man["model"], size)
+        else:
+            sub = p.submit(man["model"], payload)
     except R.RequestProblem as e:
         _update(d, run, state="failed", error=str(e))
         raise SystemExit(str(e))
@@ -301,8 +348,9 @@ def _add_take(d: str, run: dict, out: str, res: dict) -> None:
     run["job"] = job["id"]
 
 
-def run_one(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | None = None, factor: int = 2, provider=None, poll_s: float = POLL_S) -> dict:
-    run = start(d, tool_id, kind, shot, job, factor, provider)
+def run_one(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | None = None, factor: int = 2, provider=None, poll_s: float = POLL_S, model: str | None = None,
+            smooth: bool = False) -> dict:
+    run = start(d, tool_id, kind, shot, job, factor, provider, model, smooth)
     return finish(d, run, provider, True, poll_s)
 
 
@@ -353,7 +401,7 @@ def status(d: str, shot: str | None = None) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-upscale")
-    ap.add_argument("action", choices=["tools", "status", "resume", "revert", "run"])
+    ap.add_argument("action", choices=["tools", "status", "resume", "revert", "run", "quote"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -367,8 +415,10 @@ def main(argv: list[str]) -> int:
             res = resume(a.project)
         elif a.action == "revert":
             res = revert(a.project, str(x["shot"]), str(x["kind"]))
+        elif a.action == "quote":
+            res = quote(a.project, str(x["tool"]), x.get("job"), x.get("factor", 2), x.get("model"), bool(x.get("smooth")))
         else:
-            res = run_one(a.project, str(x["tool"]), str(x["kind"]), x.get("shot"), x.get("job"), x.get("factor", 2))
+            res = run_one(a.project, str(x["tool"]), str(x["kind"]), x.get("shot"), x.get("job"), x.get("factor", 2), model=x.get("model"), smooth=bool(x.get("smooth")))
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:

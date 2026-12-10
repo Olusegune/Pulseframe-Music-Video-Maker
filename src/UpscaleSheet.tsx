@@ -7,13 +7,16 @@ import * as I from "./icons";
 export type UpscaleRequest = { kind: "keyframe" | "take"; shot: string; job?: string };
 export const openUpscale = (req: UpscaleRequest) => window.dispatchEvent(new CustomEvent("pf-open-upscale", { detail: req }));
 
-const SERVICE: Record<string, string> = { kie: "Kie.ai", fal: "fal.ai", google: "Google Gemini" };
+const SERVICE: Record<string, string> = { kie: "Kie.ai", fal: "fal.ai", google: "Google Gemini", topaz: "Topaz Labs" };
 
 /** What each choice means, in words: the tool, how much bigger, what it costs. Pure display. */
-export function UpscaleChoices({ tools, tool, factor, busy, onTool, onFactor }: {
+export function UpscaleChoices({ tools, tool, factor, busy, onTool, onFactor, model = "", onModel, smooth = false, onSmooth }: {
   tools: UpscaleTool[]; tool: string; factor: number; busy: boolean; onTool: (id: string) => void; onFactor: (n: number) => void;
+  model?: string; onModel?: (id: string) => void; smooth?: boolean; onSmooth?: (on: boolean) => void;
 }) {
   const t = tools.find((x) => x.id === tool);
+  const chosenModel = t?.models?.find((m) => m.id === model) ?? t?.models?.[0];
+  const sameSize = t?.factors.length === 1 && t.factors[0] === 1;
   return (
     <div className="up-choices">
       <div role="radiogroup" aria-label="Upscaler" className="up-tools">
@@ -22,10 +25,18 @@ export function UpscaleChoices({ tools, tool, factor, busy, onTool, onFactor }: 
                   title={x.ready ? x.blurb : `Add your ${SERVICE[x.provider]} key in Settings to use this`}>
             <b>{x.label}</b><span>{x.ready ? x.blurb : `needs a ${SERVICE[x.provider]} key`}</span></button>))}
       </div>
+      {t?.models && chosenModel && <label className="up-model">
+        <span>Topaz model</span>
+        <select className="text-input" aria-label="Topaz model" value={chosenModel.id} disabled={busy} onChange={(e) => onModel?.(e.target.value)}>
+          {t.models.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.note}</option>)}
+        </select>
+      </label>}
+      {sameSize ? <p className="dim up-factors">The picture keeps its size.</p> :
       <div role="radiogroup" aria-label="How much bigger" className="up-factors">
         {(t?.factors ?? [2, 4]).map((n) => <button key={n} role="radio" aria-checked={n === factor} disabled={busy} className={`btn small ${n === factor ? "primary" : "ghost"}`} onClick={() => onFactor(n)}>{n}× bigger</button>)}
         <span className="dim">Width and height each ×{factor}: {factor * factor}× the pixels.</span>
-      </div>
+      </div>}
+      {!!t?.smooth && <label className="up-smooth"><input type="checkbox" checked={smooth} disabled={busy} onChange={(e) => onSmooth?.(e.target.checked)} /> Smoother motion ({t.smooth} frames a second). Costs more.</label>}
     </div>
   );
 }
@@ -36,6 +47,8 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
   const [tools, setTools] = useState<UpscaleTool[]>([]);
   const [tool, setTool] = useState("");
   const [factor, setFactor] = useState(2);
+  const [model, setModel] = useState("");
+  const [smooth, setSmooth] = useState(false);
   const [busy, setBusy] = useState("");
   const [done, setDone] = useState<UpscaleRun | null>(null);
   const [past, setPast] = useState<UpscaleRun[]>([]);
@@ -48,13 +61,30 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
     return () => { un.then((f) => f()); };
   }, [dir, req.shot, req.job]);   // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = tools.find((x) => x.id === tool);
+  const sameSize = chosen?.factors.length === 1 && chosen.factors[0] === 1;
+  const times = sameSize ? 1 : factor;
+  const verb = chosen?.id === "topaz-sharpen" ? "Sharpen" : chosen?.id === "topaz-denoise" ? "Remove noise" : `Upscale ${times}×`;
+  const modelId = (chosen?.models?.find((m) => m.id === model) ?? chosen?.models?.[0])?.id;
   const go = async () => {
     if (!chosen) return;
     const what = req.kind === "keyframe" ? `${req.shot}'s approved keyframe` : `this take of ${req.shot}`;
-    if (!await ask(`Upscale ${what} ${factor}× with ${chosen.label}? ${chosen.provider === "google" ? "Google bills it: about $0.05 at 2K, $0.11 at 4K, $0.34 at 8K." : `${chosen.provider === "kie" ? "Kie.ai bills it in credits" : "fal.ai bills it"}; the price is shown on your provider's dashboard, not here.`} The original is kept and you can undo it.`, { ok: "Upscale" })) return;
-    setBusy("Sending…"); setErr(""); setDone(null);
+    const choice = { tool, kind: req.kind, shot: req.shot, job: req.job, factor: times, model: modelId, smooth: !!chosen.smooth && smooth };
+    setErr(""); setDone(null);
+    let price = chosen.provider === "google" ? "Google bills it: about $0.05 at 2K, $0.11 at 4K, $0.34 at 8K."
+      : chosen.provider === "topaz" ? "Topaz takes it from your Topaz credits; bigger pictures cost more."
+      : `${chosen.provider === "kie" ? "Kie.ai bills it in credits" : "fal.ai bills it"}; the price is shown on your provider's dashboard, not here.`;
+    if (chosen.id === "topaz-video") {
+      setBusy("Asking Topaz for the price…");
+      try {
+        const q = await api.upscale<{ credits: number[] | null }>(dir, "quote", choice);
+        if (q.credits?.length) price = `Topaz's price for this take: ${q.credits[0]} Topaz credits.`;
+      } catch (e) { setErr(errorText(e)); setBusy(""); return; }
+      setBusy("");
+    }
+    if (!await ask(`${verb}: ${what} with ${chosen.label}? ${price} The original is kept and you can undo it.`, { ok: sameSize ? verb : "Upscale" })) return;
+    setBusy("Sending…");
     try {
-      const r = await api.upscale<UpscaleRun>(dir, "run", { tool, kind: req.kind, shot: req.shot, job: req.job, factor });
+      const r = await api.upscale<UpscaleRun>(dir, "run", choice);
       if (r.state === "failed") setErr(r.error ?? "The upscale failed."); else { setDone(r); onChanged(); }
       load();
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
@@ -67,13 +97,13 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
     <Sheet onDismiss={() => !busy && onClose()} label="Upscale" className="up-sheet">
         <div className="vs-head"><h2><I.Sparkle size={18} /> Upscale {req.kind === "keyframe" ? "the keyframe" : "this take"} of {req.shot}</h2><div style={{ flex: 1 }} />
           <button className="icon-btn" onClick={onClose} aria-label="Close" disabled={!!busy}><I.Close size={18} /></button></div>
-        <p className="sub">Sharper and larger: Topaz and Recraft on Kie.ai, and more on fal.ai. {req.kind === "keyframe"
+        <p className="sub">Sharper and larger: Topaz, Recraft and others. With your own Topaz key you also choose the Topaz model. {req.kind === "keyframe"
           ? "The upscaled picture becomes the keyframe for this shot (takes already made from it stay as they are)."
           : "The upscaled video is added as a new take of this shot and used in the film; the original take is kept."}</p>
-        {tools.length === 0 && !err ? <p className="dim">Looking for upscalers…</p> : <UpscaleChoices tools={tools} tool={tool} factor={factor} busy={!!busy} onTool={setTool} onFactor={setFactor} />}
-        {tools.length > 0 && !tools.some((x) => x.ready) && <p className="mp-warn" role="note">No upscaler is ready: add your Kie.ai or fal.ai key in Settings.</p>}
+        {tools.length === 0 && !err ? <p className="dim">Looking for upscalers…</p> : <UpscaleChoices tools={tools} tool={tool} factor={factor} busy={!!busy} onTool={(id) => { setTool(id); setModel(""); }} onFactor={setFactor} model={model} onModel={setModel} smooth={smooth} onSmooth={setSmooth} />}
+        {tools.length > 0 && !tools.some((x) => x.ready) && <p className="mp-warn" role="note">No upscaler is ready: add your Kie.ai, fal.ai or Topaz key in Settings.</p>}
         <div className="wiz-row" style={{ marginTop: 12 }}>
-          <button className="btn primary" onClick={go} disabled={!!busy || !chosen?.ready}>{busy || `Upscale ${factor}×`}</button>
+          <button className="btn primary" onClick={go} disabled={!!busy || !chosen?.ready}>{busy || verb}</button>
           {past.length > 0 && <button className="btn ghost" onClick={undo} disabled={!!busy} title="Go back to the picture or take that was upscaled">Undo the last upscale</button>}
           <span className="dim" style={{ fontSize: 12 }}>Magnific has its own account and API and is not connected; Topaz and Clarity cover the same ground.</span>
         </div>

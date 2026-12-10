@@ -1475,7 +1475,7 @@ async fn track(app: AppHandle, dir: String, action: String) -> Result<Value, Str
 /// actions only read or undo. A run is written to the project the moment the provider accepts it, so closing the app does not lose it ("resume").
 #[tauri::command]
 async fn upscale(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 5] = ["tools", "status", "resume", "revert", "run"];
+    const ACTIONS: [&str; 6] = ["tools", "status", "resume", "revert", "run", "quote"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown upscale action.".into());
     }
