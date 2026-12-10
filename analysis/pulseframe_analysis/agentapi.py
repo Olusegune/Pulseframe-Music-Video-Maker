@@ -59,7 +59,7 @@ HTTP_EXCLUDED = ("export_film",)   # over HTTP: a film takes minutes and a lot o
 TOOLS: dict[str, dict] = {}
 # Tools that use a picture the filmmaker gave the assistant in the app. Only the chat offers them (not an outside program), and they only ever suggest.
 PICTURE_TOOLS = ("picture_for_asset", "new_asset_from_picture", "picture_for_shot")
-ALWAYS_PROPOSE = PICTURE_TOOLS + ("edit_my_film",)          # these never act at once, in any mode: the filmmaker reviews and applies
+ALWAYS_PROPOSE = PICTURE_TOOLS + ("edit_my_film", "propose_agreement_terms")          # these never act at once, in any mode: the filmmaker reviews and applies
 
 
 class ToolError(Exception):
@@ -607,6 +607,8 @@ def _involved(args: dict) -> list[str]:
 def _revision(d: str, ids: list[str]) -> str:
     """A fingerprint of the settings of these shots: a proposal is only applied if it is still the same when the filmmaker says yes."""
     parts = {}
+    for name in ("timeline.json", "coverage.json"):          # the timeline and the coverage plan: a proposal about them is stale once either has been edited
+        parts[name] = (_read(os.path.join(d, name), {}) or {}).get("revision") if os.path.exists(os.path.join(d, name)) else None
     for name in ("shots.json", "compose.json"):             # the settings an agent's tools change
         st = _read(os.path.join(d, name), {}) or {}
         parts[name] = {i: st.get(i, {}) for i in sorted(set(ids))} if isinstance(st, dict) else {}
@@ -634,6 +636,12 @@ def _as(who: str):
 
 
 # ---------------------------------------------------------------- calling a tool
+
+from . import agent_timeline as _agent_timeline   # noqa: E402  (B-roll, timeline and coverage tools; registered here so there is one TOOLS table even when this file runs as __main__)
+_agent_timeline.register(tool, ToolError)
+from . import agent_ledger as _agent_ledger   # noqa: E402  (the production agreement and the budget room)
+_agent_ledger.register(tool, ToolError)
+
 
 def call(d: str, name: str, args: dict | None, mode: str = "propose", who: str = "agent") -> dict:
     """Run one tool as `who`. Returns the tool's result; raises ToolError for a refused request."""

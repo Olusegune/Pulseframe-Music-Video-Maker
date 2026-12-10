@@ -1,0 +1,293 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Sheet } from "./Sheet";
+import { api, errorText, type Job } from "./api";
+import { createPortal } from "react-dom";
+import { ConfirmRender } from "./Render";
+import { ModelSelect, type Pin } from "./ModelSelect";
+import { open as pickFile } from "@tauri-apps/plugin-dialog";
+import { CLIP_EXT, IMAGE_EXT } from "./OwnMedia";
+import "./simple.css";
+import "./broll.css";
+
+type Clip = { id: string; track: string; source: string; at_s: number; seconds: number; name_of_source: string; take: "ready" | "missing" | "none"; locked?: boolean; source_missing: boolean;
+  opacity?: number; scale?: number; fade_in?: number; fade_out?: number };
+type Source = { id: string; name: string; seconds: number; used: boolean };
+type Track = { id: string; name: string; role: string; order: number; visible?: boolean; solo?: boolean; locked?: boolean; audio?: { mute?: boolean } };
+type State = { tracks: Track[]; clips: Clip[]; sources: Source[]; can_undo: boolean };
+type Drag = { id: string; mode: "move" | "head" | "tail"; x0: number; at: number; len: number; width: number };
+
+const FPS = 24;
+const SHAPES = ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
+
+/** The frame shape of what is made from this sheet; the film keeps its own. */
+function ShapeSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return <label className="br-shape">Shape<select aria-label="Shape" value={value} onChange={(e) => onChange(e.target.value)}>
+    <option value="">Same as the film</option>{SHAPES.map((s) => <option key={s} value={s}>{s}</option>)}
+  </select></label>;
+}
+const SNAP = 0.25;
+const snap = (v: number) => Math.round(v / SNAP) * SNAP;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+const TAKE: Record<Clip["take"], string> = { ready: "Has a take", missing: "Its take file is missing: a card is shown", none: "No take yet: a card is shown until you make it" };
+
+/**
+ * B-roll: cutaway shots over your film. The timeline is the whole interface: drag a block to move it, drag its edges to trim, click an empty place to jump there. A shot is directed and made like any
+ * shot (you see the price first); a clip only says where on the song it plays. Nothing here renders or charges, and the song always plays on.
+ */
+export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected = null, zoom0 = 1, imagePin: pinProp = null, onQueued, jobs = [] }: { dir: string; duration: number; time?: number; onClose: () => void; onSeek?: (t: number) => void; selected?: string | null; zoom0?: number;
+  imagePin?: { provider: string; model: string } | null; onQueued?: (jobs: Job[]) => void; jobs?: Job[] }) {
+  const [st, setSt] = useState<State | null>(null);
+  const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
+  const [sel, setSel] = useState<string | null>(selected);
+  const [desc, setDesc] = useState("");
+  const [secs, setSecs] = useState("4");
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [live, setLive] = useState<{ at: number; len: number } | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [pin, setPin] = useState<{ provider: string; model: string } | null>(null);
+  const [vpin, setVpin] = useState<{ provider: string; model: string } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [vconfirm, setVconfirm] = useState(false);
+  const [imgOnce, setImgOnce] = useState<Pin | null>(null);          // a model picked here is for what is sent from this sheet; the project's own choice stays
+  const [vidOnce, setVidOnce] = useState<Pin | null>(null);
+  const [motion, setMotion] = useState("");
+  const [shape, setShape] = useState("");                             // "" = the film's own shape
+  const shapeOver = shape ? { _aspect: shape } : {};
+  const imagePin = imgOnce ?? pinProp ?? pin;
+  const videoPin = vidOnce ?? vpin;
+  useEffect(() => { try { void api.routing<{ image?: { provider?: string | null; model?: string }; pins?: { image?: { provider?: string; model?: string }; video?: { provider?: string; model?: string } } }>(dir, "status").then((r) => { const x = r.pins?.image?.provider && r.pins.image.model ? r.pins.image : r.image; if (x?.provider && x.model) setPin({ provider: x.provider, model: x.model }); const v = r.pins?.video; if (v?.provider && v.model) setVpin({ provider: v.provider, model: v.model }); }).catch(() => {}); } catch { /* no routing here */ } }, [dir]);
+  const [look, setLook] = useState<Record<string, number>>({});
+  const lane = useRef<HTMLDivElement>(null);
+  const dur = Math.max(1, duration || 1);
+  const [zoom, setZoom] = useState(zoom0);                                // 1 = the whole song; each step shows half as much, centred on the selected clip or the playhead
+  const vlen = dur / zoom;
+  const centre = clip0(sel);
+  function clip0(id: string | null) { const c = st?.clips.find((x) => x.id === id); return c ? c.at_s + c.seconds / 2 : time; }
+  const v0 = clamp(centre - vlen / 2, 0, Math.max(0, dur - vlen));
+
+  const load = useCallback(() => api.timeline<State>(dir, "state").then(setSt).catch((e) => setErr(errorText(e))), [dir]);
+  useEffect(() => { void load(); }, [load]);
+  const act = async (action: Parameters<typeof api.timeline>[1], data: Record<string, unknown>, said = ""): Promise<unknown> => {
+    setErr(""); setNote("");
+    try { const r = await api.timeline(dir, action, data); setNote(said); await load(); return r; } catch (e) { setErr(errorText(e)); await load(); return null; }
+  };
+
+  const broll = useMemo(() => (st?.tracks ?? []).filter((t) => t.role === "broll").sort((a, b) => b.order - a.order), [st]);
+  const clip = st?.clips.find((c) => c.id === sel) ?? null;
+  const here = clamp(snap(time), 0, Math.max(0, dur - 1));
+  const target = broll.find((t) => !t.locked) ?? broll[0];
+  const picOf = (src: string) => jobs.filter((j) => j.shot_id === src && j.kind === "image" && j.state !== "dismissed").sort((a, b) => (b.created ?? 0) - (a.created ?? 0))[0];
+  const needPicture = [...new Set((st?.clips ?? []).filter((c) => c.take !== "ready" && !c.source_missing).map((c) => c.source))].filter((id) => { const j = picOf(id); return !j || j.state === "failed" && !j.output; });
+  const recheck = async (j: Job) => { setErr(""); try { const done = await api.resolveJob(dir, j.id, "recheck"); onQueued?.([done]); setNote("Asked the service for the finished picture again. No charge."); } catch (e) { setErr(errorText(e)); } };
+  const pics = [...new Set((st?.clips ?? []).map((c) => c.source))].map((id) => ({ id, job: picOf(id), name: (st?.sources ?? []).find((x) => x.id === id)?.name ?? id })).filter((x) => x.job);
+  const makePictures = async () => {
+    if (!imagePin) return;
+    setConfirm(false); setErr(""); setNote("");
+    try { const jobs = await api.queueRender(dir, needPicture, imagePin.provider, imagePin.model, shapeOver, [], "image"); onQueued?.(jobs); setNote(`Sent ${needPicture.length} picture${needPicture.length === 1 ? "" : "s"} to ${imagePin.provider}. They appear in the Studio's queue; when ready, approve them and make the video from the shot's own panel.`); }
+    catch (e) { setErr(errorText(e)); }
+  };
+  const secOf = (id: string) => (st?.sources ?? []).find((x) => x.id === id)?.seconds ?? 4;
+  const paidSeconds = picked.reduce((n, id) => n + Math.max(5, Math.ceil(secOf(id))), 0);           // the models bill in whole seconds, 5 at least
+  const FAL_LISTED_PER_S = 0.2;                                                                    // fal's published rate for Happy Wan (read 2026-12-09); the app has no price for it, so this is a ceiling, never a quote
+  const makeVideos = async () => {
+    if (!videoPin) return;
+    setVconfirm(false); setErr(""); setNote("");
+    try {
+      for (const id of picked) { const j = picOf(id); if (j?.state === "ready") await api.library(dir, "choose_keyframe", { shot: id, job: j.id }); }
+      const out = await api.queueRender(dir, picked, videoPin.provider, videoPin.model, shapeOver, motion.trim() ? [`Camera and motion: ${motion.trim()}`] : [], "video");
+      onQueued?.(out); setNote(`Sent ${picked.length} video${picked.length === 1 ? "" : "s"} to ${videoPin.provider}. They take a few minutes; the Studio's queue shows progress.`); setPicked([]);
+    } catch (e) { setErr(errorText(e)); }
+  };
+  const unplaced = (st?.sources ?? []).filter((s) => !s.used);
+
+  // ---- quick add: describe it, it lands at the playhead
+  const quickAdd = async () => {
+    if (!desc.trim() || !target) return;
+    const len = clamp(Number(secs) || 4, 0.5, 30);
+    setErr(""); setNote("");
+    try {
+      const made = await api.timeline<{ source: string }>(dir, "add_source", { name: desc.trim().slice(0, 40), description: desc, seconds: len });
+      try {
+        const placed = await api.timeline<{ clip: string }>(dir, "place", { source: made.source, at: here, seconds: Math.min(len, dur - here), track: target.id });
+        setSel(placed.clip);
+        setNote(`Added at ${fmt(here)}. Make its picture in the Studio when you are ready; until then the film shows a card there.`);
+      } catch (e) { setErr(`${errorText(e)} The shot was added; place it from "Not placed yet" below.`); }
+      setDesc("");
+      await load();
+    } catch (e) { setErr(errorText(e)); }
+  };
+
+  // ---- your own file as a cutaway: free, nothing is sent anywhere
+  const upload = async () => {
+    if (!target) return;
+    setErr(""); setNote("");
+    try {
+      const path = await pickFile({ multiple: false, filters: [{ name: "Images and video clips", extensions: [...IMAGE_EXT, ...CLIP_EXT] }] });
+      if (typeof path !== "string") return;
+      const name = (path.split(/[\\/]/).pop() ?? "My file").slice(0, 40);
+      const len = clamp(Number(secs) || 4, 0.5, 30);
+      const made = await api.timeline<{ source: string }>(dir, "add_source", { name, description: desc.trim() || name, seconds: len });
+      await api.media(dir, "import", { shot: made.source, path });
+      const placed = await api.timeline<{ clip: string }>(dir, "place", { source: made.source, at: here, seconds: Math.min(len, dur - here), track: target.id });
+      setSel(placed.clip); setDesc("");
+      setNote(`Your file is on the film at ${fmt(here)}. Nothing was sent anywhere.`);
+      window.dispatchEvent(new Event("pf-media-changed"));
+    } catch (e) { setErr(errorText(e)); }
+    await load();
+  };
+
+  // ---- dragging
+  const begin = (e: PointerEvent, c: Clip, mode: Drag["mode"]) => {
+    if (c.locked || !lane.current) return;
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    setSel(c.id);
+    setDrag({ id: c.id, mode, x0: e.clientX, at: c.at_s, len: c.seconds, width: lane.current.getBoundingClientRect().width });
+    setLive({ at: c.at_s, len: c.seconds });
+  };
+  const moveDrag = (e: PointerEvent) => {
+    if (!drag) return;
+    const dt = snap(((e.clientX - drag.x0) / Math.max(1, drag.width)) * vlen);
+    if (drag.mode === "move") setLive({ at: clamp(drag.at + dt, 0, dur - drag.len), len: drag.len });
+    else if (drag.mode === "head") { const a = clamp(drag.at + dt, 0, drag.at + drag.len - 0.25); setLive({ at: a, len: drag.at + drag.len - a }); }
+    else setLive({ at: drag.at, len: clamp(drag.len + dt, 0.25, dur - drag.at) });
+  };
+  const endDrag = async () => {
+    const d = drag, l = live;
+    setDrag(null); setLive(null);
+    if (!d || !l) return;
+    if (d.mode === "move" && Math.abs(l.at - d.at) > 0.01) await act("move", { clip: d.id, at: l.at });
+    else if (d.mode === "head" && Math.abs(l.at - d.at) > 0.01) await act("trim", { clip: d.id, head: l.at - d.at });
+    else if (d.mode === "tail" && Math.abs(l.len - d.len) > 0.01) await act("trim", { clip: d.id, tail: d.len - l.len });
+  };
+  const key = (e: KeyboardEvent, c: Clip) => {
+    const step = e.shiftKey ? 1 : SNAP;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); void act("move", { clip: c.id, at: clamp(c.at_s + (e.key === "ArrowLeft" ? -step : step), 0, dur - c.seconds) }); }
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); void act("remove", { clip: c.id }, "Taken off the film. The shot and its takes are kept."); setSel(null); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(c.id); onSeek?.(c.at_s); }
+  };
+
+  const shown = (c: Clip) => (drag && drag.id === c.id && live ? live : { at: c.at_s, len: c.seconds });
+  const val = (k: "opacity" | "scale" | "fade_in" | "fade_out") => look[`${sel}${k}`] ?? (k === "fade_in" || k === "fade_out" ? (clip?.[k] ?? 0) / FPS : (clip?.[k] ?? 1));
+  const commitLook = (k: "opacity" | "scale" | "fade_in" | "fade_out") => { if (clip && look[`${clip.id}${k}`] !== undefined) void act("set_clip", { clip: clip.id, [k]: look[`${clip.id}${k}`] }); };
+  const setL = (k: string, v: number) => setLook((cur) => ({ ...cur, [`${sel}${k}`]: v }));
+  const pct = (s: number) => `${((clamp(s, v0, v0 + vlen) - v0) / vlen) * 100}%`;
+  const track = (t: Track) => (
+    <div key={t.id} className="br-trackrow">
+      <div className="br-trackhead">
+        <b title={t.id}>{t.name}</b>
+        <span className="br-toggles" role="group" aria-label={`${t.name} controls`}>
+          <button className="br-tg" aria-pressed={t.visible !== false} onClick={() => act("set_track", { track: t.id, visible: t.visible === false })} title="Show or hide this track's picture. Hiding never silences it.">Shown</button>
+          <button className="br-tg" aria-pressed={!!t.solo} onClick={() => act("set_track", { track: t.id, solo: !t.solo })} title="Show only this track among the B-roll tracks">Solo</button>
+          <button className="br-tg" aria-pressed={t.audio?.mute === false} onClick={() => act("set_track", { track: t.id, mute: t.audio?.mute === false })} title="Play this track's own sound (off by default)">Sound</button>
+          <button className="br-tg" aria-pressed={!!t.locked} onClick={() => act("set_track", { track: t.id, locked: !t.locked })} title="Lock this track so nothing on it can change">Locked</button>
+        </span>
+      </div>
+      <div className="br-lane" ref={t.id === broll[0]?.id ? lane : undefined} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onSeek?.(v0 + ((e.clientX - r.left) / r.width) * vlen); setSel(null); }}>
+        {(st?.clips ?? []).filter((c) => c.track === t.id).map((c) => { const p = shown(c); return (
+          <div key={c.id} role="button" tabIndex={0} className={`br-clip ${c.take} ${sel === c.id ? "sel" : ""} ${c.locked ? "locked" : ""} ${drag?.id === c.id ? "dragging" : ""}`}
+            style={{ left: pct(p.at), width: `max(10px, ${(Math.min(p.at + p.len, v0 + vlen) - Math.max(p.at, v0)) / vlen * 100}%)`, display: p.at + p.len < v0 || p.at > v0 + vlen ? "none" : undefined }} aria-pressed={sel === c.id}
+            aria-label={`${c.name_of_source || c.source}, ${fmt(p.at)} to ${fmt(p.at + p.len)}. ${TAKE[c.take]}${c.locked ? ". Locked" : ""}. Arrow keys move it, Delete removes it.`}
+            onClick={(e) => { e.stopPropagation(); setSel(c.id); }} onKeyDown={(e) => key(e, c)}
+            onPointerDown={(e) => begin(e, c, "move")} onPointerMove={moveDrag} onPointerUp={() => void endDrag()}>
+            <span className="br-handle head" onPointerDown={(e) => begin(e, c, "head")} onPointerMove={moveDrag} onPointerUp={() => void endDrag()} aria-hidden="true" />
+            <span className="br-name">{c.name_of_source || c.source}</span>
+            <span className="br-handle tail" onPointerDown={(e) => begin(e, c, "tail")} onPointerMove={moveDrag} onPointerUp={() => void endDrag()} aria-hidden="true" />
+          </div>); })}
+        <span className="br-playhead" style={{ left: pct(time) }} aria-hidden="true" />
+      </div>
+    </div>
+  );
+
+  return (
+    <Sheet onDismiss={onClose} label="B-roll" className="editpass broll br">
+      <h2>B-roll</h2>
+      <p className="sub">Cutaways over your film. Describe one below and it lands at the playhead; drag it into place. The song always plays on, and taking a clip off never deletes its shot.</p>
+      {err && <div className="error-text" role="alert">{err}</div>}
+      {note && <p className="br-note" role="status">{note}</p>}
+
+      <section aria-label="Add a cutaway" className="br-add">
+        <label className="br-field">What does it show?
+          <input value={desc} maxLength={300} onChange={(e) => setDesc(e.target.value)} placeholder="Rain running down a window at night" onKeyDown={(e) => { if (e.key === "Enter") void quickAdd(); }} />
+        </label>
+        <label className="br-field small">Seconds
+          <input type="number" min={0.5} max={30} step={0.5} value={secs} onChange={(e) => setSecs(e.target.value)} />
+        </label>
+        <button className="btn primary" disabled={!desc.trim() || !target} onClick={() => void quickAdd()}>Add at {fmt(here)}</button>
+        <button className="btn" disabled={!target} onClick={() => void upload()} title="Put your own picture or video on the film at the playhead. Free: nothing is sent anywhere.">Upload image or video…</button>
+      </section>
+
+      <section aria-label="Timeline" className="br-tl">
+        <div className="br-ruler" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => { const t = v0 + (i * vlen) / 8; return <span key={i} style={{ left: `${(i / 8) * 100}%` }}>{fmt(t)}</span>; })}</div>
+        {broll.map(track)}
+        <div className="br-trackrow main"><div className="br-trackhead"><b>Main film</b></div><div className="br-lane mainlane" aria-hidden="true"><span className="br-playhead" style={{ left: pct(time) }} /></div></div>
+        <div className="br-tlbar">
+          <button className="btn small ghost" onClick={() => act("add_track", {}, "Track added.")}>Add a track</button>
+          <span className="br-zoom" role="group" aria-label="Zoom"><button className="btn small ghost" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 2))} aria-label="Zoom out">−</button><span className="dim">{zoom === 1 ? "Whole song" : `${zoom}× in`}</span><button className="btn small ghost" disabled={zoom >= 16} onClick={() => setZoom((z) => Math.min(16, z * 2))} aria-label="Zoom in">+</button></span>
+          <span className="dim">Drag a block to move it, drag its ends to trim, or select it and use the arrow keys.</span>
+        </div>
+      </section>
+
+      {clip && <section aria-label="Selected clip" className="br-insp">
+        <h3>{clip.name_of_source || clip.source} <span className="dim">{fmt(clip.at_s)} to {fmt(clip.at_s + clip.seconds)} · {TAKE[clip.take]}{clip.locked ? " · locked" : ""}</span></h3>
+        <div className="br-sliders">
+          {([["opacity", "Opacity", 0, 1, 0.05], ["scale", "Size", 0.1, 2, 0.05], ["fade_in", "Fade in (s)", 0, 3, 0.25], ["fade_out", "Fade out (s)", 0, 3, 0.25]] as const).map(([k, label, lo, hi, step]) =>
+            <label key={k} className="br-slider">{label}
+              <input type="range" min={lo} max={hi} step={step} value={val(k)} disabled={clip.locked} aria-label={`${k} of ${clip.id}`} onChange={(e) => setL(k, Number(e.target.value))}
+                onPointerUp={() => commitLook(k)} onKeyUp={() => commitLook(k)} onBlur={() => commitLook(k)} />
+              <output>{k.startsWith("fade") ? `${val(k).toFixed(2)}s` : val(k).toFixed(2)}</output></label>)}
+        </div>
+        <div className="br-actions">
+          <button className="btn small" onClick={() => act("split", { clip: clip.id, at: clamp(here, clip.at_s + 0.25, clip.at_s + clip.seconds - 0.25) }, "Split in two at the playhead.")}>Split at playhead</button>
+          <button className="btn small ghost" onClick={() => act("duplicate", { clip: clip.id, at: clamp(clip.at_s + clip.seconds + 0.5, 0, dur - clip.seconds) }, "Another clip of the same shot (one picture serves both).")}>Use it again</button>
+          <button className="btn small ghost" onClick={() => act("copy", { clip: clip.id, at: clamp(clip.at_s + clip.seconds + 0.5, 0, dur - clip.seconds) }, "A separate copy of the shot, with no takes of its own.")}>Make an independent copy</button>
+          <button className="btn small ghost" onClick={() => act("lock", { clip: clip.id, value: !clip.locked })}>{clip.locked ? "Unlock" : "Lock"}</button>
+          <button className="btn small ghost" onClick={() => { void act("remove", { clip: clip.id }, "Taken off the film. The shot and its takes are kept."); setSel(null); }}>Take off the film</button>
+        </div>
+      </section>}
+
+      {!!needPicture.length && <section aria-label="Pictures" className="br-pics">
+        <b>{needPicture.length} cutaway{needPicture.length === 1 ? " has" : "s have"} no picture yet.</b>
+        <ModelSelect kind="image" label="Picture model" value={imagePin} onChange={setImgOnce} />
+        <ShapeSelect value={shape} onChange={setShape} />
+        <span className="dim">{imagePin ? `One picture each with ${imagePin.model}. You see the price before anything is sent.` : "Choose a picture model first."}</span>
+        <button className="btn primary" disabled={!imagePin} onClick={() => setConfirm(true)}>Make the {needPicture.length} picture{needPicture.length === 1 ? "" : "s"}…</button>
+      </section>}
+      {!!pics.length && <section aria-label="Cutaway pictures" className="br-gallery">
+        <h3>Pictures</h3>
+        <div className="br-pics-grid">{pics.map(({ id, job, name }) => (
+          <figure key={id} className="br-pic">
+            {job!.output && (job!.state === "ready" || job!.state === "failed") ? <img src={api.mediaUrl(`${dir}/${job!.output}`)} alt={`Picture for ${name}`} loading="lazy" /> : <div className="br-ph" aria-hidden="true">{job!.state}</div>}
+            <figcaption>{job!.state === "ready" && <label className="br-pick"><input type="checkbox" checked={picked.includes(id)} onChange={(e) => setPicked((cur) => e.target.checked ? [...cur, id] : cur.filter((x) => x !== id))} aria-label={`Make a video of ${name}`} /> Make a video</label>}<b>{name}</b> <span className="dim">{job!.state === "ready" ? "ready" : job!.state === "failed" && job!.output ? "made, not yet confirmed" : job!.state}</span>
+              {job!.state === "failed" && job!.output && job!.provider_job_id && <button className="btn small" onClick={() => void recheck(job!)}>Check again (no charge)</button>}
+              {(() => { const src = (st?.sources ?? []).find((s) => s.id === id); return src && <button className="btn small br-put" disabled={!target} onClick={() => act("place", { source: id, at: here, seconds: Math.min(src.seconds, dur - here), track: target?.id }, `Placed at ${fmt(here)}.`)}>{src.used ? "Use again at" : "Place at"} {fmt(here)}</button>; })()}</figcaption>
+          </figure>))}</div>
+      </section>}
+      {!!picked.length && <div className="br-pics" role="group" aria-label="Make videos">
+        <b>{picked.length} video{picked.length === 1 ? "" : "s"} chosen ({paidSeconds} s billed).</b>
+        <ModelSelect kind="video" label="Video model" value={videoPin} onChange={setVidOnce} />
+        <ShapeSelect value={shape} onChange={setShape} />
+        <label className="br-motion">How it moves (optional)<input value={motion} maxLength={300} onChange={(e) => setMotion(e.target.value)} placeholder="Camera pushes in, the ring spins faster" /></label>
+        <span className="dim">{videoPin ? `${videoPin.provider === "fal" ? `The app has no price for some fal models; at fal's listed $${FAL_LISTED_PER_S.toFixed(2)} a second this is at most about $${(paidSeconds * FAL_LISTED_PER_S).toFixed(2)}.` : "The price sheet shows the price (or credits) before anything is sent."} Each picture is made the shot's keyframe first.` : "Choose a video model first."}</span>
+        <button className="btn primary" disabled={!videoPin} onClick={() => setVconfirm(true)}>Make {picked.length} video{picked.length === 1 ? "" : "s"}…</button>
+      </div>}
+      {vconfirm && videoPin && createPortal(<ConfirmRender count={picked.length} seconds={0} provider={videoPin.provider} model={videoPin.model} kind="video" dir={dir} shots={picked} modelId={videoPin.model} overrides={shapeOver}
+        onCancel={() => setVconfirm(false)} onConfirm={() => void makeVideos()} />, document.body)}
+      {confirm && imagePin && createPortal(<ConfirmRender count={needPicture.length} seconds={0} provider={imagePin.provider} model={imagePin.model} kind="image" dir={dir} shots={needPicture} modelId={imagePin.model} overrides={shapeOver}
+        onCancel={() => setConfirm(false)} onConfirm={() => void makePictures()} />, document.body)}
+      {!st?.clips.length && !unplaced.length && <p className="br-empty">Nothing is laid over the film yet. Describe a cutaway above to start.</p>}
+      {!!unplaced.length && <section aria-label="Not placed yet" className="br-unplaced">
+        <h3>Not placed yet</h3>
+        {unplaced.map((s) => <div key={s.id} className="br-chip"><span><b>{s.name || s.id}</b> <span className="dim">{s.seconds}s</span></span>
+          <button className="btn small" disabled={!target} onClick={() => act("place", { source: s.id, at: here, seconds: Math.min(s.seconds, dur - here), track: target?.id }, `Placed at ${fmt(here)}.`)}>Place at {fmt(here)}</button></div>)}
+      </section>}
+
+      <div className="sheet-actions">
+        <button className="btn ghost" onClick={() => act("undo", {}, "Undone.")} disabled={!st?.can_undo}>Undo</button>
+        <button className="btn primary" onClick={onClose}>Done</button>
+      </div>
+    </Sheet>
+  );
+}

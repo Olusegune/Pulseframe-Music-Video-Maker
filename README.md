@@ -16,6 +16,9 @@ For developers: the architecture in the twelve [arc42](https://arc42.org) sectio
 
 ## What it does
 
+- **Two ways to work**: **Simple Mode** takes you from story to finished video on one page of shot cards; **Director Mode** opens every tool.
+- **Your choice of AI brain**: Claude, OpenAI, Google Gemini, OpenRouter, or a free model on your own computer.
+- **Upscales with Topaz**: through Kie.ai or fal.ai, or with your own Topaz key and your choice of model, for pictures and video.
 - **Understands the song**: tempo, beats, sections, energy, vocals and lyric timing.
 - **Directs**: creative directions, a treatment, and a shot list timed to the music; or follows your own script.
 - **Create from song**: the Producer plans the whole production inside the app: cast with locked looks and one outfit each, props, places, movement and a shot list laid on your song's lyric lines. You approve and reshape each step ("make the mother more theatrical"), and it imports exactly like a package from the Producer plugin.

@@ -40,4 +40,19 @@ describe("choosing an upscaler", () => {
     const html = view({ tools: [], tool: "" });
     expect(html).toContain("2× bigger");
   });
+  it("lets your own Topaz key pick the model, and offers smoother motion for video", () => {
+    const topaz: UpscaleTool = { id: "topaz-video", provider: "topaz", model: "prob-4", media: "video", label: "Topaz video", blurb: "x", ready: true, factors: [2, 4], smooth: 60,
+      models: [{ id: "prob-4", name: "Proteus", note: "All round" }, { id: "iris-3", name: "Iris", note: "Faces" }] };
+    const html = view({ tools: [topaz], tool: "topaz-video", model: "iris-3" });
+    expect(html).toContain('aria-label="Topaz model"');
+    expect(html).toMatch(/<option value="iris-3" selected="">Iris · Faces/);
+    expect(html).toContain("Smoother motion (60 frames a second)");
+  });
+  it("offers no size for sharpening, and says which key Topaz needs", () => {
+    const sharpen: UpscaleTool = { id: "topaz-sharpen", provider: "topaz", model: "Standard", media: "image", label: "Sharpen", blurb: "x", ready: false, factors: [1], models: [{ id: "Standard", name: "Standard", note: "n" }] };
+    const html = view({ tools: [sharpen], tool: "topaz-sharpen" });
+    expect(html).toContain("The picture keeps its size.");
+    expect(html).not.toContain("bigger");
+    expect(html).toContain("needs a Topaz Labs key");
+  });
 });

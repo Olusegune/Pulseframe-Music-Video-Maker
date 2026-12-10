@@ -97,6 +97,10 @@
 .up-tool.on { border-color: var(--gold); background: var(--gold-wash, rgba(232, 180, 92, .12)); }
 .up-tool:disabled { opacity: .45; cursor: not-allowed; }
 .up-factors { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.up-model { display: flex; align-items: center; gap: 10px; font-size: 12px; margin-bottom: 10px; }
+.up-model span { white-space: nowrap; }
+.up-model select { flex: 1; min-width: 0; }
+.up-smooth { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-top: 8px; }
 
 /* a small square badge holding a picture, at the head of a card */
 .glyph-badge { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; margin-right: 8px; background: var(--gold-wash, rgba(232, 180, 92, .14)); color: var(--gold); border: 1px solid rgba(232, 180, 92, .35); }

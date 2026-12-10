@@ -261,11 +261,11 @@ def output_path(d: str, title: str, preset_label: str, stamp: str, status: str, 
         raise SystemExit("That file name has nothing usable in it. Use letters, numbers, spaces, - _ ( ).")
     stem = clean or f"{title} - {preset_label.split(' ')[0]} - {stamp}{status}"
     path = os.path.join(out_dir, stem + ".mp4")
-    if clean:                                  # a name the person chose is theirs: keep it, and never replace what is there
-        n = 2
-        while os.path.exists(path):
-            path = os.path.join(out_dir, f"{stem} ({n}).mp4")
-            n += 1
+    # never replace a film that is already there: two exports in the same minute (the default name changes once a minute) kept only the last one
+    n = 2
+    while os.path.exists(path):
+        path = os.path.join(out_dir, f"{stem} ({n}).mp4")
+        n += 1
     return path
 
 
@@ -506,6 +506,10 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
           "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "320k",
           "-t", f"{length:.3f}", "-movflags", "+faststart", out_path + ".part.mp4"])
     replace_keeping_damaged(out_path + ".part.mp4", out_path)
+    from . import timeline   # B-roll clips laid over the finished main picture, before text is drawn on top (nothing happens without B-roll)
+    if os.path.exists(os.path.join(d, "timeline.json")):
+        emit(event="progress", stage="adding B-roll", progress=0.95)
+        timeline.composite(d, out_path, w, h, origin_frame=base, length_frames=sum(s[3] for s in segments))
     from . import overlays   # on-screen text, drawn over the finished picture (one more pass, only when there is any)
     from . import captions
     if any(o.get("enabled", True) for o in overlays.load(d)) or captions.load(d)["enabled"]:

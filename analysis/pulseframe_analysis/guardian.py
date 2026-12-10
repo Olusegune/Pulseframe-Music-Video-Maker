@@ -80,6 +80,16 @@ def check(d: str) -> dict:
     dur = (fitmod._read(os.path.join(d, "songmap.json"), {}) or {}).get("duration") or 0
     if dur and dur - last > 0.5:
         findings.append(_finding("info", "tail_gap", f"The last {_sec(dur - last)} of the song has no shot and ends in black."))
+    if os.path.exists(os.path.join(d, "timeline.json")):          # B-roll: a clip with no take shows a slate, and a clip whose shot is gone shows nothing
+        from . import timeline
+        try:
+            for c in timeline.state(d)["clips"]:
+                if c["source_missing"]:
+                    findings.append(_finding("error", "broll_source_missing", f"B-roll clip {c['id']} at {_sec(c['at_s'])}: its shot {c['source']} no longer exists.", c["source"], "Remove the clip."))
+                elif c["take"] != "ready":
+                    findings.append(_finding("warn", "broll_no_take", f"B-roll clip {c['id']} ({c['name_of_source'] or c['source']}) at {_sec(c['at_s'])}: no finished take, so the film shows a storyboard card there.", c["source"], "Make the B-roll shot, or remove the clip."))
+        except SystemExit as e:                                  # an unreadable timeline is reported, never guessed at
+            findings.append(_finding("error", "timeline_unreadable", str(e)))
     return {"level": worst(findings), "plan": plan_name, "findings": findings, "summary": s, "rows": rows}
 
 

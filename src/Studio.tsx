@@ -65,6 +65,9 @@ import { InsertFrameSheet } from "./InsertFrame";
 import { LayersPanel } from "./Layers";
 import { LayerStrip } from "./LayerStrip";
 import { LayerLanes, LANE_H } from "./LayerLanes";
+import { BrollSheet } from "./BrollSheet";
+import { SimpleBoard } from "./SimpleBoard";
+import { ProductionSheet } from "./ProductionSheet";
 import { UpscaleSheet, type UpscaleRequest } from "./UpscaleSheet";
 import { TransitionHandles } from "./TransitionHandles";
 import { snapPoints } from "./laneMath";
@@ -122,9 +125,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [songError, setSongError] = useState("");
   const [sel, setSel] = useState<Selection>(null);
   // Production Review's "Open Director Mode" (read once for this project)
-  const [director, setDirector] = useState(() => {
-    try { const k = `pf-open-director:${project.dir}`; const v = localStorage.getItem(k) === "1"; localStorage.removeItem(k); return v; } catch { return false; }
+  // The chosen mode is remembered; Production Review's "Open Director Mode" wins once for its project.
+  const [director, setDirectorState] = useState(() => {
+    try { const k = `pf-open-director:${project.dir}`; const v = localStorage.getItem(k); localStorage.removeItem(k); return v === "1" || readFlag("pf-director", false); } catch { return false; }
   });
+  const setDirector = (v: boolean) => { setDirectorState(v); writeFlag("pf-director", v); };
   const [inspector, setInspector] = useState(true);
   const [timelineOpen, setTimelineOpenState] = useState(() => readFlag("pf-timeline", true));     // the timeline can be put away to give the video the room; remembered
   const setTimelineOpen = (v: boolean | ((x: boolean) => boolean)) => setTimelineOpenState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-timeline", n); return n; });
@@ -170,6 +175,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   }, [project.dir, project.directed, project.production, checkOpen, voicesOpen, danceOpen]);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [dreviewOpen, setDreviewOpen] = useState(false);
+  const [brollOpen, setBrollOpen] = useState(false);
+  const [cardsOpen, setCardsOpen] = useState(false);
+  const [prodOpen, setProdOpen] = useState(false);
   const [lanesOpen, setLanesOpen] = useState(false);
   const [castOpen, setCastOpen] = useState(false);
   useEffect(() => { const h = () => setLightOpen(true); window.addEventListener("pf-open-lighting", h); return () => window.removeEventListener("pf-open-lighting", h); }, []);
@@ -661,8 +669,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           </div>
           <div className="grow" />
           <div className="mode-toggle" role="group" aria-label="Mode">
-            <button className={!director ? "on" : ""} onClick={() => setDirector(false)}>Simple</button>
-            <button className={director ? "on" : ""} onClick={() => setDirector(true)}>Director Mode</button>
+            <button className={`mode-simple ${!director ? "on" : ""}`} aria-pressed={!director} onClick={() => setDirector(false)} title="The short path: song, story, cast, shots, make it"><I.Wand size={14} /> Simple</button>
+            <button className={`mode-director ${director ? "on" : ""}`} aria-pressed={director} onClick={() => setDirector(true)} title="Every tool: timeline layers, per-shot models and prompts, budget and agents"><I.Clapper size={14} /> Director Mode</button>
           </div>
           {night?.active && <button className="spend-chip route-chip" title="Stop the overnight render" onClick={async () => setNight(await api.overnight(project.dir, "stop"))}>
             <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
@@ -716,7 +724,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep} />}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep}
+          extra={!director && <button className="btn small sm-open" onClick={() => setCardsOpen(true)} title="One card per shot. Say what we see, make the pictures, then the video"><I.Wand size={14} /> Shot cards</button>} />}
         {!assistOpen && whatsNext}
 
         {!plan && onProduce && <div className="pr-callout">
@@ -817,7 +826,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label="Show the timeline" title="Show the timeline (Ctrl+J)"><I.PanelBottom size={14} /> Show the timeline <span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
-      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} onSpoken={() => setSpokenOpen(true)} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} onSpoken={() => setSpokenOpen(true)} onBroll={plan ? () => setBrollOpen(true) : undefined} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />}
@@ -848,6 +857,14 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); window.dispatchEvent(new Event("pf-media-changed")); }} />}
       {castOpen && <CastBoardSheet dir={project.dir} onClose={() => setCastOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {lanesOpen && <SoundLanesSheet dir={project.dir} time={time} onSeek={(t) => seek(t)} onClose={() => setLanesOpen(false)} />}
+      {prodOpen && <ProductionSheet dir={project.dir} onClose={() => setProdOpen(false)} />}
+      {cardsOpen && plan && <SimpleBoard dir={project.dir} shots={shots} jobs={jobs.filter((j) => j.plan === planName)} approved={keyframes[planName] ?? {}}
+                                  onClose={() => setCardsOpen(false)} onQueued={mergeJobs}
+                                  onChanged={() => { reloadBoard(); onReload(); api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {}); }}
+                                  onStory={() => { setCardsOpen(false); setScriptOpen(true); }} onCast={() => { setCardsOpen(false); setLibraryOpen(true); }}
+                                  onExport={() => { setCardsOpen(false); setExporting(true); }}
+                                  onOpenShot={(id) => { setCardsOpen(false); setSel({ kind: "shot", id }); setInspector(true); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
+      {brollOpen && <BrollSheet dir={project.dir} duration={map?.duration ?? 0} time={time} onClose={() => setBrollOpen(false)} onSeek={seek} onQueued={mergeJobs} jobs={jobs} />}
       {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
       {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
@@ -940,6 +957,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "review", label: "Review", run: () => setReviewing(true) },
           plan && { id: "cast", label: "Cast board", hint: "Who wears what, scene by scene, and where it drifts or changes", run: () => setCastOpen(true) },
           plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
+          plan && { id: "production", label: "Production run", hint: "The supervised production: what is left to make, the money reserved, and the one batch waiting for your answer (nothing is queued or charged here)", run: () => setProdOpen(true) },
+          plan && { id: "shot-cards", label: "Shot cards", hint: "One card per shot: the lyric, what we see and its picture, with the models and the two buttons that make it", run: () => setCardsOpen(true) },
+          plan && { id: "broll", label: "B-roll", hint: "Cutaway shots laid over the film: direct a shot, make it like any other, then place, move, trim and split it on the song (free: nothing is rendered here)", run: () => setBrollOpen(true) },
           plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
           plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
           plan && { id: "model-plans", label: "Model plans: Economy, Balanced, Premium", hint: "The right model for each shot, three ways, with what each costs; nothing is spent", run: () => setAdvisorOpen(true) },
@@ -1312,8 +1332,8 @@ const CARD_MIN = 96;
 const TL_MIN_SAVED = 300;                                   // an older, shorter saved height gave pictures too small to read, so it is not kept
 const defaultTimelineHeight = () => Math.max(340, Math.min(480, Math.round(window.innerHeight * 0.42)));
 
-function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen, onInsertShot, onSpoken }: {
-  compact: boolean; onCompact: () => void; onInsertShot?: () => void; onSpoken?: () => void;
+function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thumbs, want, layerSel, onLayerSelect, onBoardChanged, onSeek, onSelect, onOpen, onInsertShot, onSpoken, onBroll }: {
+  compact: boolean; onCompact: () => void; onInsertShot?: () => void; onSpoken?: () => void; onBroll?: () => void;
   map: SongMap | null; time: number; sel: Selection; flagged: number; dir: string; board: BoardShot[];
   thumbs: Record<string, string | null>; want: (srcs: string[]) => void;
   layerSel: string | null; onLayerSelect: (id: string | null) => void; onBoardChanged: () => void;
@@ -1454,11 +1474,13 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
         <span title="The song's sections, its waveform and the lyrics, with your shots under them. Gold is the music, blue is the playhead.">Song Map</span>
         <div style={{ flex: 1 }} />
         {flagged > 0 && <span style={{ color: "var(--warning)", display: "flex", gap: 6, alignItems: "center" }}><I.Alert size={14} /> {flagged} shots may need attention</span>}
+        {onBroll && <button className="btn small" onClick={onBroll} title="Cutaway shots laid over the film: describe one, make its picture and video, and drop it at the playhead">B-roll</button>}
         <div className="tl-add" ref={addRef}>
           <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title="Add something at the playhead: a shot, text, a picture, an icon or a shape">+ Add ▾</button>
           {addMenu && <div className="tl-add-menu" role="menu">
             {onInsertShot && <button role="menuitem" onClick={() => { setAddMenu(false); onInsertShot(); }} title="A text card, a picture, a clip or a generated shot">Shot…</button>}
             {onSpoken && <button role="menuitem" onClick={() => { setAddMenu(false); onSpoken(); }} title="Someone speaks, or a narrator: written here, voiced once, laid over the song at the playhead">Spoken line…</button>}
+            {onBroll && <button role="menuitem" onClick={() => { setAddMenu(false); onBroll(); }} title="A cutaway shot laid over the film at the playhead">B-roll…</button>}
             <div className="menu-h" role="presentation">On top of the video</div>
             <button role="menuitem" onClick={() => addLayer({ kind: "text", text: "Your text", y: 0.5, anim: "rise" })}>Text</button>
             <button role="menuitem" onClick={addPicture}>Picture…</button>

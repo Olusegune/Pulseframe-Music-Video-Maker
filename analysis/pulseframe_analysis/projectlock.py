@@ -28,7 +28,7 @@ _threads: dict[str, threading.RLock] = {}  # same-thread nesting only; another t
 
 
 # the files that hold a filmmaker's work and what was paid for (the song map is not here: nothing writes it back without first reading its lyrics)
-STATE_FILES = ("project.json", "shots.json", "keyframes.json", "jobs.json", "directed.json", "production.json", "overlays.json")
+STATE_FILES = ("project.json", "shots.json", "keyframes.json", "jobs.json", "directed.json", "production.json", "overlays.json", "timeline.json", "broll.json", "coverage.json", "agreement.json", "ledger.json", "production_run.json")
 
 
 def keep_damaged(path: str) -> None:

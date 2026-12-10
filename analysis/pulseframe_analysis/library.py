@@ -895,6 +895,35 @@ def set_shot(d: str, shot_id: str, **kw) -> dict:
         return s[shot_id]
 
 
+def describe_shot(d: str, shot_id: str, text: str = "", restore: bool = False) -> dict:
+    """"What we see" in a shot, in the filmmaker's own words (Simple Mode's shot cards). Free: nothing is rendered. The planned words are kept the first time, so `restore` puts them back."""
+    from .projectlock import locked
+    words = " ".join(str(text or "").split())[:1500]
+    if not restore and not words:
+        raise SystemExit("Say what we see in this shot.")
+    with locked(d):
+        if shot_state(d).get(shot_id, {}).get("locked"):
+            raise SystemExit(f"{shot_id} is locked. Unlock it to change what we see.")
+        name, plan = _plan(d)
+        shot = next((s for sc in plan["scenes"] for s in sc["shots"] if s["id"] == shot_id), None)
+        if not shot:
+            raise SystemExit("That shot isn't in the film any more.")
+        if restore:
+            before = shot.pop("before_edit", None)
+            if before:
+                for k in ("beats", "visual_prompt", "description"):
+                    if k in before:
+                        shot[k] = before[k]
+                    else:
+                        shot.pop(k, None)
+        else:
+            shot.setdefault("before_edit", {k: shot[k] for k in ("beats", "visual_prompt", "description") if k in shot})
+            shot["beats"], shot["visual_prompt"], shot["description"] = [words], words, words
+        shot["revised"] = int(time.time())
+        _write(os.path.join(d, f"{name}.json"), plan)
+    return {"shot": shot_id, "words": shot.get("visual_prompt") or " ".join(shot.get("beats") or []), "edited": "before_edit" in shot}
+
+
 def _plan_shot_ids(d: str) -> list[str]:
     try:
         return [s["id"] for sc in _plan(d)[1]["scenes"] for s in sc["shots"]]
@@ -1183,7 +1212,7 @@ def main(argv: list[str]) -> int:
                                        "approve", "approve_latest", "lock", "shot_refs",
                                        "pending_keyframes", "approve_keyframes", "bible",
                                        "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore",
-                                       "affected", "adopt", "follow_latest", "set_role", "merge", "crop", "set_proportions"])
+                                       "affected", "adopt", "follow_latest", "set_role", "merge", "crop", "set_proportions", "describe_shot"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -1227,6 +1256,8 @@ def main(argv: list[str]) -> int:
             res = approve_keyframes(d, data.get("shots"))
         elif a.action == "keyframe_options":
             res = keyframe_options(d, data.get("shots") or [])
+        elif a.action == "describe_shot":
+            res = describe_shot(d, data["shot"], data.get("text", ""), bool(data.get("restore")))
         elif a.action == "choose_keyframe":
             res = choose_keyframe(d, data["shot"], data["job"])
         elif a.action == "reject_keyframe":

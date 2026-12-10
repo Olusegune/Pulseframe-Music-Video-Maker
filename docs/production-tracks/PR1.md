@@ -1,0 +1,13 @@
+# PR 1: B-roll source shots, timeline clips, one B-roll track
+
+**Problem.** The film is one sequence of shots that tiles the song, so there was nowhere to put a cutaway that is directed, generated and approved like a shot but plays over the main footage.
+
+**What it does.** `broll.json` holds B-roll source shots (ordinary shot records, kept out of the main sequence). `timeline.json` holds tracks and clips (song frames, source in/out). The main sequence is the virtual track T1 and is not copied or changed. `timeline.resolve()` describes the B-roll layer; `export.build` composites it over the finished main picture before text overlays. `render._load_plan` shows B-roll shots to the render queue in memory only, so takes, approvals, prices and consent are the existing ones.
+
+**Changed files.** new: `analysis/pulseframe_analysis/timeline.py`, `analysis/tests/test_timeline.py`, `src/BrollSheet.tsx`, `src/__tests__/component/broll.dom.test.tsx`, this file. edited: `export.py` (composite hook), `render.py` (`_load_plan`), `projectlock.py` (two new state files get the damaged-file guard), `src-tauri/src/lib.rs` (`timeline` command), `src/api.ts`, `src/Studio.tsx` (menu entry and sheet), `docs/GETTING_STARTED.md`.
+
+**Compatibility, migration, rollback.** No migration: without `timeline.json` nothing changes (a test checks reading writes nothing). Rollback is deleting `timeline.json` and `broll.json`. A damaged or unsupported-rate `timeline.json` is refused and left alone. An older build ignores both files and exports the main film only.
+
+**Tests.** `test_timeline.py` (16, real ffmpeg, fake takes): no-write on read, source outside the main sequence, nondestructive edits, overlap/bounds/lock refusals, trim limit, duplicate vs independent copy, source in use, undo, approved take kept, render queue sees B-roll with the plan on disk unchanged, film frames show B-roll only inside the clip and the song length is whole, missing take shows a slate, preview window inside a clip, 200 clips, damaged and wrong-rate files. Component: `broll.dom.test.tsx` (3).
+
+**Limitations / Not checked.** One extra track; 24 fps only; no B-roll audio; typed times, no timeline drag or lane yet; each pass of six clips re-encodes the main picture once (PR 2 replaces this with one pass, so a film with hundreds of clips is slow to export: not measured); the Keyframe and picture tools that read the plan from disk (not through `render._load_plan`) may not yet see B-roll shots; no screenshots at 1280x720, 1440x900 or UI scaling, no installed-app test, no hand-checked overlap with transitions on the main track; Export Guardian does not yet warn about a missing B-roll take (the clip shows a slate).

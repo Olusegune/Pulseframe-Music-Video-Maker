@@ -196,7 +196,7 @@ export type ShotLevels = { shot: string; layers: Record<string, number | null>; 
 export type ShotSound = { shot: string; native: boolean; take: { id: string; model?: string; output: string } | null; has_audio: boolean; silent: boolean; split: boolean; changed: boolean;
   layers: SoundLayer[]; note?: string };
 
-export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: boolean; elevenlabs: boolean; openrouter?: boolean };
+export type KeyStatus = { openai: boolean; fal: boolean; kie: boolean; google: boolean; elevenlabs: boolean; openrouter?: boolean; topaz?: boolean; anthropic?: boolean };
 export type EngineEvent = { task: string; event: string; job?: unknown; stage?: string; progress?: number; message?: string; [k: string]: unknown };
 
 export type RefKind = "character" | "set" | "prop" | "wardrobe" | "lighting" | "style" | "video" | "audio";
@@ -206,7 +206,8 @@ export type RefItem = { id: string; kind: RefKind; name: string; files: string[]
 export type Revision = { id: string; state: string; at?: number; files: { path: string; from?: string }[]; source?: { how?: string; model?: string } };
 export type LookSuggestion = { shot: string; emotion: string; intensity: number; why: string; proposals: { group: string; term: string; label: string; wording: string }[] };
 export type ModelInput = { role: "first_frame" | "reference" | "end_frame" | "audio"; label: string; path: string | null; sent: boolean };
-export type UpscaleTool = { id: string; provider: "kie" | "fal" | "google"; model: string; media: "image" | "video"; label: string; blurb: string; ready: boolean; factors: number[] };
+export type UpscaleTool = { id: string; provider: "kie" | "fal" | "google" | "topaz"; model: string; media: "image" | "video"; label: string; blurb: string; ready: boolean; factors: number[];
+  /** Only for tools that let the model be chosen (your own Topaz key). */ models?: { id: string; name: string; note: string }[]; /** Frames a second when smoother motion is offered. */ smooth?: number | null };
 export type UpscaleRun = { id: string; tool: string; provider: string; model: string; kind: "keyframe" | "take"; shot: string; source: string; factor: number; state: "queued" | "submitted" | "ready" | "failed" | "undone";
   output: string | null; error: string | null; cost: number | null; job?: string };
 export type ModelTrack = { provider: string; model: string; takes: number; failed: number; failures: Record<string, number>; cost: number; reviews: Record<string, number>; sound: Record<string, number>; sung: number };
@@ -276,7 +277,7 @@ export type ChoreoPlan = { concept: string; dancers: string[]; bpm: number; sour
 export type Choreography = { mode: "none" | "upload" | "written" | "style" | "ai" | null; style: string | null; notes: string;
   files: string[]; sections: { section: string; performers: string[]; notes: string }[]; precise: boolean; plan?: ChoreoPlan };
 
-export type Brain = { provider: "openai" | "openrouter" | "gemini" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string; auto?: boolean };
+export type Brain = { provider: "anthropic" | "openai" | "openrouter" | "gemini" | "ollama" | "lmstudio"; base_url: string; model: string; vision_model: string; auto?: boolean };
 
 export type PrevisItem = { id: string; name: string; kind: string };
 export type PrevisAssign = { objectName: string; assetId: string; role: string; item: string | null };
@@ -371,7 +372,7 @@ export const api = {
   producer: <T = unknown>(action: "inspect" | "apply", path: string, dir: string | null = null, pick: { only?: string[]; skip?: string[] } = {}) =>
     invoke<T>("producer", { action, path, dir, ...pick }),
   golden: <T = unknown>(dir: string, action: "status" | "preview" | "split" | "changes", data: Record<string, unknown> = {}) => invoke<T>("golden", { dir, action, data }),
-  upscale: <T = unknown>(dir: string, action: "tools" | "status" | "resume" | "revert" | "run", data: Record<string, unknown> = {}) => invoke<T>("upscale", { dir, action, data }),
+  upscale: <T = unknown>(dir: string, action: "tools" | "status" | "resume" | "revert" | "run" | "quote", data: Record<string, unknown> = {}) => invoke<T>("upscale", { dir, action, data }),
   track: (dir: string) => invoke<TrackStats>("track", { dir, action: "stats" }),
   dance: (dir: string) => invoke<DanceCheck>("dance", { dir, action: "check" }),
   lipsyncCheck: <T = unknown>(dir: string, action: "count" | "run" | "timing", data: Record<string, unknown> = {}) => invoke<T>("lipsync_check", { dir, action, data }),
@@ -387,6 +388,7 @@ export const api = {
   aiReady: async () => {
     const [k, b] = await Promise.all([invoke<KeyStatus>("key_status"), invoke<Brain>("ai_brain", { action: "get", data: {} }).catch(() => null)]);
     if (!b || b.provider === "openai") return !!k.openai;                                  // OpenAI: its key
+    if (b.provider === "anthropic") return !!k.anthropic && !!b.model;                       // Claude: its key and a model chosen
     if (b.provider === "openrouter") return !!k.openrouter && !!b.model;                     // OpenRouter: its key and a model chosen
     if (b.provider === "gemini") return !!k.google && !!b.model;                              // Gemini: its key and a model chosen
     return !!b.model;                                                                         // Ollama / LM Studio: a model chosen
@@ -546,6 +548,10 @@ export const api = {
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
   editPass: <T = unknown>(dir: string, action: "styles" | "plan" | "apply" | "undo", data: Record<string, unknown> = {}) => invoke<T>("edit_pass", { dir, action, data }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
+  timeline: <T = unknown>(dir: string, action: "state" | "add_source" | "place" | "move" | "trim" | "split" | "remove" | "duplicate" | "copy" | "lock" | "undo" | "add_track" | "set_track" | "reorder" | "remove_track" | "set_clip" | "composition", data: Record<string, unknown> = {}) => invoke<T>("timeline", { dir, action, data }),
+  productionLedger: <T = unknown>(dir: string, action: "status" | "get" | "set" | "sign" | "release" | "resolve" | "reconcile", data: Record<string, unknown> = {}) => invoke<T>("production_ledger", { dir, action, data }),
+  productionRun: <T = unknown>(dir: string, action: "status" | "plan" | "propose" | "decline" | "record_queued" | "observe" | "pause" | "resume" | "stop", data: Record<string, unknown> = {}) => invoke<T>("production_run", { dir, action, data }),
+  autonomy: <T = unknown>(dir: string, action: "status" | "authorize" | "halt" | "step", data: Record<string, unknown> = {}) => invoke<T>("autonomy", { dir, action, data }),
   versions: <T = unknown>(dir: string, action: "list" | "save" | "restore" | "diff" | "compare" | "remove", data: Record<string, unknown> = {}) => invoke<T>("versions", { dir, action, data }),
   directorsReview: <T = DirectorsReview>(dir: string, action: "review" | "propose", data: Record<string, unknown> = {}) => invoke<T>("directors_review", { dir, action, data }),
   castBoard: (dir: string) => invoke<CastBoard>("cast_board", { dir }),

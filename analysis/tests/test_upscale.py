@@ -252,5 +252,5 @@ def test_an_unreadable_runs_file_is_started_again_not_fatal(proj):
 
 def test_the_engine_and_the_app_agree_on_the_action_names():
     lib = open(os.path.join(os.path.dirname(__file__), "..", "..", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
-    assert "pulseframe_analysis.upscale" in lib and '"tools", "status", "resume", "revert", "run"' in lib
-    assert 'choices=["tools", "status", "resume", "revert", "run"]' in open(U.__file__, encoding="utf-8").read()
+    assert "pulseframe_analysis.upscale" in lib and '"tools", "status", "resume", "revert", "run", "quote"' in lib
+    assert 'choices=["tools", "status", "resume", "revert", "run", "quote"]' in open(U.__file__, encoding="utf-8").read()

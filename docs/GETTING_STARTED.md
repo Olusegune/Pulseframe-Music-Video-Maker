@@ -1641,3 +1641,102 @@ Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the se
 - **Apply is one undo step.** Untick what you do not want, press **Apply**, and **Undo all of it** puts everything back, as long as nothing else was changed in between (then it says so, and you undo the changes one at a time). A shot you locked, the song, the order of shots, the film's length, approved takes and every picture are never touched. If the film changed after the plan was made, it asks you to make the plan again.
 - **It is free and rule-based.** The plan is made on this computer from the song's beats and sections and your shots; no AI brain is used and nothing is sent or spent. It judges timing, structure and settings. It cannot tell whether a picture looks good.
 - **In the chat.** Ask the assistant to polish the film: it looks at the plan, tells you in a sentence or two, and files one suggestion with **Review the changes**. It can only name a style and a scene; it cannot write or change the plan, and it never applies it.
+
+
+## 41. B-roll: cutaway shots over your film
+
+![The B-roll sheet: add a cutaway, a draggable timeline and the selected clip's sliders](img/broll-tracks.png)
+
+Open **B-roll** (press Ctrl+Shift+P and type B-roll). A B-roll *shot* is directed and made like any other shot (its pictures, takes, approvals and prices work as they always do; making one shows the price first). A *clip* only says where on the song that shot plays, over the main film.
+
+- **Add a cutaway:** type what it shows (and how many seconds) and press **Add at** the playhead time. The shot is made and placed in one step; nothing is rendered or charged.
+- **Move and trim by dragging:** drag a block along its track, drag either end to trim. Everything snaps to a quarter second. With a block selected, the arrow keys nudge it (Shift for a second) and Delete takes it off the film. Click an empty place on a track to move the playhead there. **+** and **−** zoom the timeline in on the selected clip.
+- **Look:** select a block for sliders: opacity, size, fade in, fade out. Also split at the playhead, use it again (one picture serves both), make an independent copy (a new shot with the same direction and no takes), lock, take off the film. Undo goes back one edit at a time.
+- **Safe by design:** removing a clip never removes the shot, its takes or its approvals. A new take never replaces an approved one. A clip with no take yet is drawn hatched and the film shows a card there and stays on the timeline. The song is never cut or muted.
+- **Changing the shot's direction** changes every clip that uses it; changing a clip changes only that clip.
+- **Old projects** are untouched until you add B-roll (one file, `timeline.json`, plus `broll.json`; delete both to go back).
+
+**More tracks and looks.** Add tracks (up to 8). A higher track covers a lower one, and the main film is always the bottom. Each track has **Shown**, **Solo** (only the solo B-roll tracks show), **Sound** (off by default) and **Locked**; hiding a picture never silences a track or touches the song. Each clip has opacity, size, and fade in / fade out (the two fades cannot be longer than the clip). The film and its Preview are made from the same description, so what Preview shows is what the export makes.
+
+Limits in this version: 24 frames per second only, no transitions other than fades. See `docs/production-tracks/DESIGN.md` for the plan for more tracks, agent tools and supervised production.
+
+**Pictures and videos.** In the sheet's *Pictures* gallery, **Make the pictures** prices and sends the cutaways that have none yet; **Check again (no charge)** looks for one that finished but did not arrive. Tick **Make a video** on the pictures worth animating, then **Make N videos…**: each becomes its shot's keyframe, the price sheet opens, and nothing is sent until you confirm. If the app has no price for the video model it says so and shows the provider's listed rate as a ceiling, not a quote; check your provider's dashboard for the real charge.
+
+## 42. The production agreement and the Production run
+
+![The Production run sheet: money left, the batch waiting for you, who is needed, and every step](img/production-run.png)
+
+A **production agreement** is what you allow a supervised production to do: a spending cap, the most one batch may cost, how many retries a shot gets, which services and kinds of work are allowed, and a margin put on every price estimate (prices are estimates, and Kie shows none in advance). Anyone, including an AI agent, can *draft* terms; only you make them binding by signing, and any change afterwards makes it a draft again. This version has no screen for it yet: sign it with `python -m pulseframe_analysis.ledger sign <project folder>` (draft terms with `set`).
+
+Open **Production run** (Ctrl+Shift+P, type Production run). A run is planned from the coverage plan: the B-roll shots that still have no take. It proposes **one batch at a time** and reserves its money, so two things can never take the last dollar. **Nothing is queued or charged by this sheet.** To go ahead, queue the batch from the Studio's price sheet and confirm the price there; the run notices the jobs by itself. You can **decline** a batch (the money is released), **pause** (no new batch; work already sent carries on and is still charged) or **stop**.
+
+It stops and asks you when: a shot has been tried as many times as the agreement allows, the outcome of a send is not known after a crash (the money stays held; nothing is repeated), the coverage plan or agreement changed after the run was planned, or a price is unknown.
+
+Where things live: `agreement.json`, `ledger.json`, `production_run.json`, `coverage.json`, `timeline.json`, `broll.json` in the project folder. Deleting a file removes that feature's data for the project and changes nothing else. See `docs/production-tracks/` for the design, each step's tests and limits, and the known gaps.
+
+**Run by itself (pictures only).** Once you have approved the first batch on the price sheet, the Production run sheet can let a few more batches of *pictures* go on their own. Set the most to spend a day, the number of batches and the hours (at most 12), type `RUN BY ITSELF`, and press **Allow it**. It stays inside your signed agreement and these limits, never retries, and turns itself off at the first failure, unknown price, change to the plan or agreement, or when the time ends; the sheet says why. It only moves while the sheet is open. **Halt now** stops it and pauses the run; work already with a provider carries on and is still charged. Videos and lip-sync always wait for you.
+
+![Run by itself, off, and running](img/production-run.png)
+![Running by itself, with Halt now](img/production-run-by-itself.png)
+
+## 43. Simple Mode and Director Mode
+
+The switch at the top of the Studio has two sides. **Simple** (blue) is for making a music video without learning the whole studio. **Director Mode** (yellow) opens every tool. Switching never changes your film; it only changes what you see.
+
+In Simple Mode, press **Shot cards** on the golden path's row. One page takes you through the whole video, in order.
+
+![Shot cards: story, cast and sets, models, one card per shot, then make it](img/simple-cards.png)
+
+1. **Story.** Add or change your script, story or lyrics.
+2. **Cast and sets.** Your characters and places, so faces and rooms stay the same from shot to shot.
+3. **Models.** Choose which model makes the pictures and which makes the video.
+4. **Shots.** One card for each shot, with the words sung during it. Write what we see.
+5. **Make it.** Make the pictures, look at them, then make the videos, then export. Every price is shown before anything is sent.
+
+The director chat (**Ask the director**, on the right) works in both modes.
+
+## 44. Claude as your AI brain
+
+The AI brain plans your film, directs it, chats about it and reviews your takes. Claude, from Anthropic, can be that brain.
+
+![Settings, AI brain, with Claude chosen](img/claude-brain.png)
+
+1. Get an API key at platform.claude.com and add credit there. A claude.ai subscription does not include API use.
+2. In **Settings**, on the **Accounts** tab, paste it under **Claude** and press **Save**. The key is kept in your computer's credential store.
+3. On the **AI brain** tab, choose **Claude**, pick a model and press **Use this model**. **Test** sends one tiny request to check that it works.
+
+| Model | Price per million tokens (in / out) | Good for |
+|---|---|---|
+| Claude Opus 5.5 | $4 / $20 | Planning and direction (the usual choice) |
+| Claude Sonnet 5.5 | $2 / $10 | The same jobs at half the price |
+| Claude Haiku 5.5 | $0.10 / $0.50 | Quick, cheap reviews |
+| Claude Fable 5.2 | $8 / $40 | The hardest planning |
+
+On an installation made before this version, PULSEFRAME downloads the Claude component the first time you use it, so that first request takes a little longer and needs the internet. If Claude declines a request on Opus, Sonnet or Fable, Anthropic may answer it with another Claude model, billed at that model's price.
+
+## 45. Topaz with your own key
+
+Kie.ai and fal.ai already sell Topaz upscaling. If you hold Topaz Labs credits, you can use them directly and also choose the model. Add your key in **Settings**, **Accounts**, under **Topaz Labs**. Then press **Upscale…** on a keyframe or on a take.
+
+![Upscaling a keyframe with a chosen Topaz model](img/topaz-upscale.png)
+
+**Pictures** can be:
+
+- **Upscaled** 2× or 4×, with nine models: Standard Max (the usual choice), Wonder, Recovery, Redefine, Standard, High fidelity, Low resolution, Art and CGI, and Text and shapes.
+- **Sharpened** (same size), with a model for the kind of blur: general, strong, natural, portrait, missed focus, lens blur, motion blur or wildlife.
+- **Cleaned of noise** (same size): normal, strong or extreme.
+
+**Videos** can be upscaled 2× or 4× with Proteus (the usual choice), Iris for faces, Rhea, Gaia, Artemis, Theia or Nyx. Tick **Smoother motion** for 60 frames a second. Before anything is processed, PULSEFRAME asks Topaz for the price and shows it in Topaz credits; nothing is charged unless you confirm.
+
+![Upscaling a take with a Topaz video model](img/topaz-video.png)
+
+The original is always kept, and **Undo the last upscale** brings it back.
+
+## 46. B-roll: your own files, models and shapes
+
+![The B-roll sheet with upload, picture model and shape](img/broll-upload.png)
+
+- **Use your own file.** **Upload image or video…** puts it on the film at the playhead. It is free; nothing is sent anywhere.
+- **Choose the model** for the cutaway pictures, and again for the videos. It applies to what you send from this sheet and leaves the project's own choice alone.
+- **Choose the shape.** **Shape** makes that batch 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16 instead of the film's own shape. A cutaway whose shape differs from the film is fitted into the film's frame at export.
+- **Say how it moves.** **How it moves** adds your camera and motion words to the video request.

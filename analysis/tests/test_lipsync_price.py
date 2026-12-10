@@ -14,8 +14,8 @@ def _setup(monkeypatch, jobs):
 
 def test_a_model_never_used_says_there_is_no_price(monkeypatch):
     _setup(monkeypatch, [])
-    e = render.estimate("d", ["S1"], "kie", None, "lipsync")
-    assert e["usd"] is None and e["model"] == render.AUTO_LIPSYNC["kie"]
+    e = render.estimate("d", ["S1"], "kie", "someone/new-lip-sync", "lipsync")   # the usual model has a known rate (test_lipsync_rate.py)
+    assert e["usd"] is None and e["model"] == "someone/new-lip-sync"
     assert "no price to show" in e["basis"] and "5.0 s" in e["basis"]
 
 

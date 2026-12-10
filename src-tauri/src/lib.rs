@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use tauri::{AppHandle, Emitter, Manager};
 
 const KEY_SERVICE: &str = "pulseframe";
-const PROVIDERS: [&str; 6] = ["openai", "fal", "kie", "google", "elevenlabs", "openrouter"];
+const PROVIDERS: [&str; 8] = ["openai", "fal", "kie", "google", "elevenlabs", "openrouter", "topaz", "anthropic"];
 
 // ---- S-01: the spend confirmation -------------------------------------------------------------------------------------------------------
 // A billable batch is queued only with a token that the confirmation sheet's Confirm button obtained from `confirm_spend`. A token is
@@ -673,7 +673,7 @@ async fn setup_engine(app: AppHandle) -> Result<Value, String> {
         }
         link_engine_code(&env, &engine_dir());
         setup_step(&app, 5, total, "Checking everything works");
-        run_quiet(&s(&py), &["-c", "import librosa, demucs, faster_whisper, openai, fal_client, pypdf, imageio_ffmpeg, PIL, yaml, keyring, pulseframe_analysis.render"], Some(&env))?;
+        run_quiet(&s(&py), &["-c", "import librosa, demucs, faster_whisper, openai, anthropic, fal_client, pypdf, imageio_ffmpeg, PIL, yaml, keyring, pulseframe_analysis.render"], Some(&env))?;
         fs::write(env.join(".ready"), "ok").map_err(err)?;
         Ok(json!({"ready": true, "gpu": gpu}))
     }).await.map_err(err)?
@@ -1003,7 +1003,7 @@ async fn direct_project(app: AppHandle, dir: String) -> Result<(), String> {
 fn provider_env() -> Vec<(&'static str, String)> {
     let mut env = vec![];
     // OpenAI powers the visual review of finished takes.
-    for (provider, var) in [("fal", "FAL_KEY"), ("kie", "KIE_KEY"), ("openai", "PULSEFRAME_OPENAI_KEY"), ("google", "GEMINI_API_KEY"), ("elevenlabs", "ELEVENLABS_KEY")] {
+    for (provider, var) in [("fal", "FAL_KEY"), ("kie", "KIE_KEY"), ("openai", "PULSEFRAME_OPENAI_KEY"), ("google", "GEMINI_API_KEY"), ("elevenlabs", "ELEVENLABS_KEY"), ("topaz", "TOPAZ_KEY"), ("anthropic", "PULSEFRAME_ANTHROPIC_KEY")] {
         if let Ok(k) = keyring::Entry::new(KEY_SERVICE, provider).and_then(|e| e.get_password()) {
             env.push((var, k));
         }
@@ -1022,7 +1022,7 @@ fn provider_env_some(providers: &[&str]) -> Vec<(&'static str, String)> {
 }
 
 fn env_var_provider(var: &str) -> &'static str {
-    match var { "FAL_KEY" => "fal", "KIE_KEY" => "kie", "PULSEFRAME_OPENAI_KEY" => "openai", "GEMINI_API_KEY" => "google", "ELEVENLABS_KEY" => "elevenlabs", _ => "" }
+    match var { "FAL_KEY" => "fal", "KIE_KEY" => "kie", "PULSEFRAME_OPENAI_KEY" => "openai", "GEMINI_API_KEY" => "google", "ELEVENLABS_KEY" => "elevenlabs", "TOPAZ_KEY" => "topaz", "PULSEFRAME_ANTHROPIC_KEY" => "anthropic", _ => "" }
 }
 
 fn render_args(sub: &str, rest: &[String]) -> Vec<String> {
@@ -1187,7 +1187,7 @@ async fn resolve_job(app: AppHandle, dir: String, job: String, action: String, s
 /// Reference library, storyboard, versions and thumbnails (pulseframe_analysis.library). Nothing billable.
 #[tauri::command]
 async fn library(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 26] = ["storyboard", "thumbs", "library", "upsert", "delete", "replace", "restore", "assign", "reset", "approve", "approve_latest", "lock",
+    const ACTIONS: [&str; 27] = ["describe_shot", "storyboard", "thumbs", "library", "upsert", "delete", "replace", "restore", "assign", "reset", "approve", "approve_latest", "lock",
                                  "shot_refs", "pending_keyframes", "approve_keyframes", "bible", "keyframe_options", "choose_keyframe", "reject_keyframe",
                                  "affected", "adopt", "follow_latest", "set_role", "merge", "crop", "set_proportions"];
     if !ACTIONS.contains(&action.as_str()) {
@@ -1475,7 +1475,7 @@ async fn track(app: AppHandle, dir: String, action: String) -> Result<Value, Str
 /// actions only read or undo. A run is written to the project the moment the provider accepts it, so closing the app does not lose it ("resume").
 #[tauri::command]
 async fn upscale(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    const ACTIONS: [&str; 5] = ["tools", "status", "resume", "revert", "run"];
+    const ACTIONS: [&str; 6] = ["tools", "status", "resume", "revert", "run", "quote"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown upscale action.".into());
     }
@@ -2434,6 +2434,84 @@ async fn edit_pass(app: AppHandle, dir: String, action: String, data: Value) -> 
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "edit_pass", &args, &[])).await.map_err(err)?
 }
 
+/// B-roll clips (pulseframe_analysis.timeline): state | add_source | place | move | trim | split | remove | duplicate | copy | lock | undo. Free and local: nothing is rendered, charged or
+/// sent, and no key is held. A clip is only a place on the song for a shot; editing it never changes the shot, its takes or its approvals.
+#[tauri::command]
+async fn timeline(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 17] = ["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo", "add_track", "set_track", "reorder", "remove_track", "set_clip", "composition"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.timeline".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "timeline", &args, &[])).await.map_err(err)?
+}
+
+/// The production agreement and the budget ledger (pulseframe_analysis.ledger): status | get | set | sign | release | resolve | reconcile. Free and local: it never queues, sends or charges anything;
+/// it holds the terms the filmmaker signs and answers how much of the cap is left. (`reserve` and `commit` are for the supervised controller, not the screen.)
+#[tauri::command]
+async fn production_ledger(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 7] = ["status", "get", "set", "sign", "release", "resolve", "reconcile"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.ledger".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "ledger", &args, &[])).await.map_err(err)?
+}
+
+/// The supervised production run (pulseframe_analysis.controller): status | plan | propose | decline | record_queued | observe | pause | resume | stop. Free and local: it never queues, sends or
+/// charges anything. A proposed batch only reserves money in the ledger; it is queued by the app's own confirmed price sheet, and `record_queued` tells the run which jobs that made.
+#[tauri::command]
+async fn production_run(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 9] = ["status", "plan", "propose", "decline", "record_queued", "observe", "pause", "resume", "stop"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.controller".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "controller", &args, &[])).await.map_err(err)?
+}
+
+/// Bounded autonomous batches (pulseframe_analysis.autonomy): status | authorize | halt | step. OFF until the filmmaker authorizes it with the typed phrase; pictures only; the engine refuses anything
+/// that is not inside the signed agreement and the authorization's own limits. `step` may queue the next batch WITHOUT a price sheet: that is exactly what the authorization allows, and it is the
+/// only path that does. It only makes queued jobs; the app's renderer sends them as for any batch.
+const AUTONOMY_PHRASE: &str = "RUN BY ITSELF";
+
+fn missing_service_keys(dir: &str) -> Vec<String> {
+    let providers: Vec<String> = fs::read_to_string(Path::new(dir).join("agreement.json")).ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v["providers"].as_array().map(|a| a.iter().filter_map(|p| p.as_str().map(String::from)).collect()))
+        .unwrap_or_default();
+    providers.into_iter().filter(|p| p != "comfyui" && keyring::Entry::new(KEY_SERVICE, p).and_then(|e| e.get_password()).is_err()).collect()
+}
+
+#[tauri::command]
+async fn autonomy(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["status", "authorize", "halt", "step"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    if action == "authorize" && data["confirm"].as_str() != Some(AUTONOMY_PHRASE) {
+        return Err(format!("Type {AUTONOMY_PHRASE} to allow this."));
+    }
+    if action == "authorize" || action == "step" {
+        let missing = missing_service_keys(&d);
+        if !missing.is_empty() {
+            return Err(format!("Add your key for {} in Settings first.", missing.join(", ")));
+        }
+    }
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.autonomy".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let env = if action == "step" { provider_env() } else { vec![] };
+    let app2 = app.clone();
+    let out = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "autonomy", &args, &env)).await.map_err(err)??;
+    if action == "step" && out["did"].as_str() == Some("queued") {
+        ensure_renderer(app, d);
+    }
+    Ok(out)
+}
+
 /// Versions (pulseframe_analysis.versions): named snapshots of the film's choices. list | save | restore | diff | compare | remove. Only the settings are kept and put back; no take or
 /// picture is ever copied, changed or removed. `compare` makes a preview film of the same stretch of two versions.
 #[tauri::command]
@@ -2943,6 +3021,15 @@ fn openai_env() -> Result<Vec<(&'static str, String)>, String> {
         }
         return Ok(env);
     }
+    if brain_provider() == "anthropic" {
+        let key = keyring::Entry::new(KEY_SERVICE, "anthropic").and_then(|e| e.get_password()).ok().filter(|k| !k.is_empty())
+            .ok_or_else(|| "Add your Claude key in Settings, or choose another AI brain.".to_string())?;
+        let mut env = vec![("PULSEFRAME_ANTHROPIC_KEY", key)];
+        if let Ok(k) = keyring::Entry::new(KEY_SERVICE, "openai").and_then(|e| e.get_password()) {
+            env.push(("PULSEFRAME_OPENAI_KEY", k));
+        }
+        return Ok(env);
+    }
     if brain_provider() == "gemini" {
         let key = keyring::Entry::new(KEY_SERVICE, "google").and_then(|e| e.get_password()).ok().filter(|k| !k.is_empty())
             .ok_or_else(|| "Add your Google Gemini key in Settings, or choose another AI brain.".to_string())?;
@@ -2965,7 +3052,7 @@ fn brain_provider() -> String {
     dirs_home().map(|h| h.join(".pulseframe").join("llm.json"))
         .and_then(|p| read_json(&p))
         .and_then(|v| v["provider"].as_str().map(String::from))
-        .filter(|p| ["openai", "openrouter", "gemini", "ollama", "lmstudio"].contains(&p.as_str()))
+        .filter(|p| ["openai", "anthropic", "openrouter", "gemini", "ollama", "lmstudio"].contains(&p.as_str()))
         .unwrap_or_else(detect_local_server)
 }
 
@@ -3220,7 +3307,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, versions, directors_review, sound_lanes, cast_board, previs
+            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -3254,7 +3341,7 @@ mod tests {
 
     #[test]
     fn each_key_variable_maps_back_to_its_provider_and_unknown_ones_to_none() {
-        for (var, p) in [("FAL_KEY", "fal"), ("KIE_KEY", "kie"), ("PULSEFRAME_OPENAI_KEY", "openai"), ("GEMINI_API_KEY", "google"), ("ELEVENLABS_KEY", "elevenlabs")] {
+        for (var, p) in [("FAL_KEY", "fal"), ("KIE_KEY", "kie"), ("PULSEFRAME_OPENAI_KEY", "openai"), ("GEMINI_API_KEY", "google"), ("ELEVENLABS_KEY", "elevenlabs"), ("TOPAZ_KEY", "topaz"), ("PULSEFRAME_ANTHROPIC_KEY", "anthropic")] {
             assert_eq!(env_var_provider(var), p);
         }
         assert_eq!(env_var_provider("PATH"), "");

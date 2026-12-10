@@ -142,7 +142,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
             <div className="hint-row">{catalog.length ? `${catalog.length} image models` : catalogError || "Loading models…"}</div>
           </>
         ) : (
-          <div className="set-line"><I.Sparkle size={14} /> {PROVIDER_NAME[provider]} · {modelName} <span className="dim">· change in Director Mode</span></div>
+          <div className="set-line"><I.Sparkle size={14} /> <span>{PROVIDER_NAME[provider]} · {modelName} <span className="dim">(change it in Director Mode)</span></span></div>
         )}
         <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="image"
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />

@@ -1015,6 +1015,14 @@ def bible_text(text) -> str:
     return ". ".join(k for k in keep if k).strip()
 
 
+SHAPES = ("21:9", "16:9", "4:3", "1:1", "3:4", "9:16")
+
+
+def shaped(project: dict, shape: str | None) -> dict:
+    """The project as it is, or with one render's own frame shape."""
+    return {**project, "aspect_ratio": shape} if shape in SHAPES else project
+
+
 def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, man: dict,
                     refs: list[dict], overrides: dict | None = None, fix_notes: list[str] | None = None,
                     sung: dict | None = None, native: dict | None = None, said: dict | None = None, trace: list | None = None) -> dict:
@@ -1025,6 +1033,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     shot (native_for), for a scene whose dialogue is spoken by the video model instead of a recorded voice.
     """
     roles, fields = man["roles"], {f["name"]: f for f in man["inputs"]}
+    overrides = dict(overrides or {})
+    project = shaped(project, overrides.pop("_aspect", None))              # a cutaway can be asked for in its own shape (B-roll)
     payload: dict = {}
     look = resolve_look(project, (scene or {}).get("number"), shot.get("id"))  # the same look wording goes into every shot of the project (a scene played in its own look gets that one)
     from . import styleguard as SG   # a stylised look is kept: words that ask for a photograph, from elsewhere in the prompt, are reworded (see styleguard.py)
@@ -1678,7 +1688,7 @@ def describe_error(e: Exception | str, status: int | None = None) -> str:
 def _err_text(r: requests.Response) -> str:
     try:
         j = r.json()
-        d = j.get("detail") or j.get("msg") or j.get("message") or j
+        d = (j.get("detail") or j.get("msg") or j.get("message") or j) if isinstance(j, dict) else j        # some providers answer an error with a list
         if isinstance(d, list):
             d = "; ".join(str(x.get("msg", x)) if isinstance(x, dict) else str(x) for x in d)
         return f"{r.status_code}: {str(d)[:400]}"
@@ -1946,8 +1956,18 @@ def _load_plan(d: str) -> tuple[str, dict]:
     for name in ("directed", "production"):
         p = _read(os.path.join(d, f"{name}.json"), None)
         if p:
-            return name, p
+            return name, _with_broll(d, p)
     raise SystemExit("This project has no shot plan yet.")
+
+
+def _with_broll(d: str, p: dict) -> dict:
+    """B-roll shots are made like any other: here, in memory only, never written into the plan."""
+    if p and os.path.exists(os.path.join(d, "broll.json")):
+        from . import timeline
+        extra = [sc for sc in timeline.sources(d)["scenes"] if sc.get("shots")]
+        if extra:
+            return {**p, "scenes": list(p.get("scenes", [])) + extra}
+    return p
 
 
 def _shot(plan: dict, shot_id: str) -> tuple[dict, dict]:
@@ -2539,7 +2559,7 @@ def _submit_asset(d: str, store: Store, p, j: dict) -> None:
 
 def _submit_motion(d: str, store: Store, project: dict, p, j: dict) -> None:
     """A motion-control take: the request is the character picture, the motion video and a few settings; nothing else about the shot is sent."""
-    _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
+    _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _with_broll(d, _read(os.path.join(d, "production.json"), {})))
     shot, _scene = _shot(plan, j["shot_id"])
     man = manifest(j["provider"], j["model"])
     emit(event="progress", stage=f"preparing motion for {j['shot_id']}")
@@ -2571,7 +2591,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         return _submit_asset(d, store, p, j)
     if j.get("motion"):
         return _submit_motion(d, store, project, p, j)
-    _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _read(os.path.join(d, "production.json"), {}))
+    _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _with_broll(d, _read(os.path.join(d, "production.json"), {})))
     shot, scene = _shot(plan, j["shot_id"])
     shot = _with_movement(d, shot)
     if j.get("previs"):
@@ -3049,7 +3069,7 @@ def _check(d: str, store: Store, p, j: dict) -> None:
             return
         store.update(j, extension_part=os.path.relpath(part, d).replace(os.sep, "/"))
     if j.get("kind") == "image":   # a keyframe is trimmed to the project's shape if the model made another (21:9 from a 3:2 model, say)
-        fit_to_aspect(out, _read(os.path.join(d, "project.json"), {}).get("aspect_ratio"))
+        fit_to_aspect(out, shaped(_read(os.path.join(d, "project.json"), {}), (j.get("overrides") or {}).get("_aspect")).get("aspect_ratio"))
     if j.get("kind") == "asset":   # it must open as a real picture before anyone is offered it
         from .refgen import verify_picture
         try:
@@ -3353,6 +3373,16 @@ def _with_kie_balance(out: dict) -> dict:
     return out
 
 
+KIE_LIPSYNC_PER_S = {"volcengine/video-to-video-lip-sync": 8}   # credits a second of the take, from billed jobs: 48 for 6 s, 72 for 9 s, 80 for 10 s
+
+
+def _take_seconds(jobs: list[dict], shot_id: str) -> float:
+    """How long the newest finished video of this shot is, by what was asked of the model (0 when not recorded, such as a moving still)."""
+    takes = [j for j in jobs if j.get("shot_id") == shot_id and j.get("state") == "ready" and j.get("kind", "video") == "video"
+             and _seconds_of((j.get("payload") or {}).get("duration")) > 0]
+    return _seconds_of((max(takes, key=lambda j: j.get("created", 0)).get("payload") or {}).get("duration")) if takes else 0.0
+
+
 def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | None) -> dict:
     """The price of re-syncing takes: by the second of video, not a video render of the shot."""
     model = model or AUTO_LIPSYNC.get(provider, "")
@@ -3368,12 +3398,20 @@ def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | No
             out.update(usd=usd, usd_known=usd, unknown=0, basis=f"${float(price['unit_price'])}/second × {sum(lengths):.1f} s")
     elif provider == "kie":
         jobs = Store(d).jobs
-        each = [kie_credits_for(jobs, model, secs) for secs in lengths]
+        rate = KIE_LIPSYNC_PER_S.get(model)
+        if rate:                                      # billed by the length of the take that is re-synced, which is often longer than the shot
+            takes = [_take_seconds(jobs, sid) or secs for sid, secs in zip(shot_ids, lengths)]
+            each = [rate * max(1, round(t)) for t in takes]
+            basis_end = f"{rate} a second of the take ({sum(takes):.0f} s)"
+        else:
+            each = [kie_credits_for(jobs, model, secs) for secs in lengths]
+            basis_end = f"from what {name} cost before"
         if each and all(each):
             from .budget import KIE_USD_PER_CREDIT
             out["kie_credits_est"] = round(sum(each))
             out["kie_usd_est"] = round(sum(each) * KIE_USD_PER_CREDIT, 2)
-            out["basis"] = f"≈{round(sum(each)):,} credits (≈${out['kie_usd_est']:.2f}), from what {name} cost before"
+            out["unknown"] = 0 if rate else out["unknown"]
+            out["basis"] = f"≈{round(sum(each)):,} credits (≈${out['kie_usd_est']:.2f}), {basis_end}"
         else:
             out["basis"] = (f"{name} has not been used on this computer yet, so there is no price to show. "
                             f"It is billed in Kie credits for {sum(lengths):.1f} s of video; the amount is recorded after it runs.")

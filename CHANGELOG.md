@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.113.0 (2026-12-10) preview build
+
+- **Simple Mode and Director Mode.** A blue and a yellow switch. In Simple Mode, **Shot cards** takes you from story, cast and models to one card per shot, then pictures, video and export.
+- **Claude as an AI brain.** Add your Claude API key and use Claude for planning, direction, the director chat and take review.
+- **Topaz with your own key.** Choose the model: upscale, sharpen or remove noise from pictures, and upscale videos (with optional 60 fps), with Topaz's price shown first.
+- **B-roll.** Upload your own picture or video, and choose the model, the shape and the motion for each batch.
+- **Fixed:** a failed lip-sync no longer marks a shot that has a good video as failed; the lip-sync price estimate now matches what Kie bills; the project title and shot look are no longer cut off in the top bar; shot card thumbnails show.
+- Preview build for testing; not merged into main. Windows files are unsigned. The Claude and Topaz connections are tested with stand-ins, not yet with a real key.
+
+## 1.112.1 (2026-12-10) preview build
+
+- **B-roll is easier to find.** A B-roll button on the timeline, and B-roll in the + Add menu.
+- **Place from the pictures.** Every picture in the B-roll sheet has a button that puts it on the film at the playhead.
+- **Production run:** new work goes to the project's chosen service, else Kie, instead of the first service on the list.
+- The B-roll video note quotes fal's rate only when the video service is fal.
+- Preview build for testing; not merged into main. Windows files are unsigned.
+
+## 1.112.0 (2026-12-09) preview build
+
+- **B-roll tracks.** the command palette (Ctrl+Shift+P) > B-roll: direct a cutaway shot, make it like any shot (price shown first), then place, move, trim, split, fade and layer it over your film on up to seven B-roll tracks. Hiding a picture never silences it, and the song is never cut. Old projects are untouched until you add B-roll.
+- **Pictures and videos from the B-roll sheet.** Make the pictures for cutaways (price first), see them in a gallery with **Check again (no charge)**, then tick the ones worth animating and **Make videos**: each picture becomes the shot's keyframe, the price sheet shows, and nothing is sent until you confirm. The sheet also states the provider's listed rate when the app has no price for a model. Price sheets now open above the panel, so they are never hidden by scrolling.
+- **Run by itself (pictures only, off by default).** In the Production run sheet you can let a few batches of pictures go on their own after you have approved the first batch yourself: set a daily limit, a number of batches and hours, and type RUN BY ITSELF. It stays inside your agreement, never retries, shows what it has used, and turns itself off at the first failure, unknown price, edit or expiry. Halt now stops it. It only advances while the sheet is open. Videos always wait for you.
+- **Agent tools** for B-roll, the timeline and a coverage plan (a brief, how lyrics are read, and what covers each stretch of the song), as proposals you apply.
+- **Production agreement and budget ledger.** A signed agreement (cap, batch limit, retries, allowed services, margin) and money reserved before work is queued, safe against two callers taking the last dollar.
+- **Production run.** the command palette (Ctrl+Shift+P) > Production run: a restart-safe record of what is left to make and one reviewed batch at a time. It queues and charges nothing by itself.
+- **Fixes found while testing (more):** B-roll shots are now found by the job runner and the picture check (they failed with "Shot not found" or, after billing, with an uncaught exit); a provider error that arrives as a list no longer leaves a job stuck.
+- **Fixes found while testing:** two exports in the same minute with the default name no longer replace each other (a number is added); the Export Guardian now reports B-roll clips with no take or no shot; a damaged timeline is refused instead of read as empty.
+- Preview build for testing; not merged into main and not released.
+
 ## 1.111.1 (2026-12-08)
 
 - The price badge on a button stays on one line in a narrow panel.

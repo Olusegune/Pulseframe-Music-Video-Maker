@@ -42,7 +42,9 @@ export function latestJobs(jobs: Job[], plan: string): Map<string, Job> {
   for (const j of jobs) {
     if (j.plan !== plan || j.state === "dismissed" || j.kind === "image") continue;
     const cur = m.get(j.shot_id);
-    if (!cur || j.created >= cur.created) m.set(j.shot_id, j);
+    // a failed attempt (a lip-sync, one more take) never hides a video the shot already has; it stays listed with the takes
+    if (cur && cur.state === "ready" && j.state === "failed") continue;
+    if (!cur || j.created >= cur.created || (cur.state === "failed" && j.state === "ready")) m.set(j.shot_id, j);
   }
   return m;
 }

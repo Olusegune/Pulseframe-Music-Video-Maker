@@ -133,7 +133,7 @@ describe("the engine's own follow-up renders (retry, hand fix, keyframe remakes,
 
 describe("who may queue paid work", () => {
   // Each of these shows the price (an ask(), a Sheet's Confirm, or the price beside the button) before it calls api.queueRender. A new file here needs the same, then an entry below.
-  const AUDITED = ["Autopilot.tsx", "Command.tsx", "Compose.tsx", "Extend.tsx", "Frames.tsx", "Keyframe.tsx", "ModelCompare.tsx", "OneShotTest.tsx", "Render.tsx", "Review.tsx", "SelectReview.tsx", "Studio.tsx", "Upgrade.tsx"];
+  const AUDITED = ["Autopilot.tsx", "BrollSheet.tsx", "Command.tsx", "Compose.tsx", "Extend.tsx", "Frames.tsx", "Keyframe.tsx", "ModelCompare.tsx", "OneShotTest.tsx", "Render.tsx", "Review.tsx", "SelectReview.tsx", "SimpleBoard.tsx", "Studio.tsx", "Upgrade.tsx"];
   const all = import.meta.glob("../*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
   const text = (f: string) => all[`../${f}`];
   const files = Object.keys(all).map((k) => k.slice(3)).sort();

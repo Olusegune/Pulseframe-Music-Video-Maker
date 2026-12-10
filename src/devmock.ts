@@ -157,6 +157,9 @@ const mockShotLooks: Record<string, string> = {};
             { id: "kie-recraft-image", provider: "kie", model: "recraft/crisp-upscale", media: "image", label: "Recraft · crisp", blurb: "Clean, crisp edges; good for illustration and 3D renders.", ready: true, factors: [2, 4] },
             { id: "kie-topaz-video", provider: "kie", model: "topaz/video-upscale", media: "video", label: "Topaz · video", blurb: "Topaz Video AI quality for a finished take. 2× or 4×.", ready: true, factors: [2, 4] },
             { id: "fal-clarity-image", provider: "fal", model: "fal-ai/clarity-upscaler", media: "image", label: "Clarity · picture (fal)", blurb: "Adds fine detail while it enlarges.", ready: false, factors: [2, 4] },
+            { id: "topaz-image", provider: "topaz", model: "Standard MAX", media: "image", label: "Topaz · upscale (your Topaz key)", blurb: "Bigger and sharper, with your choice of Topaz model.", ready: true, factors: [2, 4], models: [{ id: "Standard MAX", name: "Standard Max", note: "The best all-round choice" }, { id: "Wonder", name: "Wonder", note: "Generative: rebuilds fine detail" }, { id: "CGI", name: "Art and CGI", note: "Animation, 3D renders and illustration" }] },
+            { id: "topaz-sharpen", provider: "topaz", model: "Standard", media: "image", label: "Topaz · sharpen (your Topaz key)", blurb: "Fixes softness and blur. Same size.", ready: true, factors: [1], models: [{ id: "Standard", name: "Standard", note: "General softness" }, { id: "Portrait", name: "Portrait", note: "Faces" }] },
+            { id: "topaz-video", provider: "topaz", model: "prob-4", media: "video", label: "Topaz · video (your Topaz key)", blurb: "Your choice of Topaz model, and smoother motion if you want it. Shows the price first.", ready: true, factors: [2, 4], smooth: 60, models: [{ id: "prob-4", name: "Proteus", note: "The best all-round choice" }, { id: "iris-3", name: "Iris", note: "Faces" }] },
           ].filter((t) => !media || t.media === media) }; }
         if (a.action === "status") return { runs: [], upscaled_keyframes: [] };
         return { id: "u1", state: "ready", kind: "keyframe", shot: "S01-04", output: "x.png", error: null, cost: null };
@@ -354,6 +357,11 @@ const mockShotLooks: Record<string, string> = {};
               ["detail", "Details", ["Face close-up", "Hair from behind", "Hands", "Outfit and fabric", "Footwear", "Accessories"]]] as [string, string, string[]][])
               .map(([sheet, title, names]) => ({ id: sheet, title, contact_sheet: null, panels: panels(sheet, names) })) }; }
         return null;
+      case "timeline": return { tracks: [{ id: "T1", name: "Main", role: "main", order: 0 }, { id: "T2", name: "B-roll", role: "broll", order: 1, visible: true, audio: { mute: true } }], can_undo: false, revision: 1,
+        sources: [{ id: "B01-01", name: "Rain on a window", seconds: 4, used: true }],
+        clips: [{ id: "C0001", track: "T2", source: "B01-01", at_s: 12, seconds: 4, name_of_source: "Rain on a window", take: "none", source_missing: false, opacity: 1, scale: 1, fade_in: 0, fade_out: 0 }] };
+      case "autonomy": return { enabled: false, who: null, expires: null, daily_cap_usd: 0, max_batches: 0, batches_made: 0, spent_today_usd: 0, ended: null, now_allowed: { ok: false, why: "Autonomous work is off." }, can_authorize: { ok: false, why: "The first batch must be approved by a person on the price sheet before anything can run by itself." }, kinds: ["image"], max_hours: 12, default_hours: 4 };
+      case "production_run": return { run: null, money: { charged_usd: 0, committed_usd: 0, held_usd: 0, room_usd: 0 }, agreement_binding: false };
       default: return null;
     }
   });
