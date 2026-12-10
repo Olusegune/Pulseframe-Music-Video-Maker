@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.113.1 (2026-12-10) preview build
+
+- **Upscale is easy to find.** It is now a button under the keyframe, and each shot card in Simple Mode has **Upscale picture…** and **Upscale video…**.
+
 ## 1.113.0 (2026-12-10) preview build
 
 - **Simple Mode and Director Mode.** A blue and a yellow switch. In Simple Mode, **Shot cards** takes you from story, cast and models to one card per shot, then pictures, video and export.

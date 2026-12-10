@@ -101,7 +101,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
             <span className="dim num kf-meta">{shownJob!.model.split("/").slice(-2).join("/")}</span>
             {inUse && approved && <button className="link" onClick={() => setFixHand(true)} title="Redraw only a hand, and leave the rest of the picture alone">Fix a hand…</button>}
             {inUse && <button className="link" onClick={() => approve(null)}>Stop using this keyframe</button>}
-            {inUse && <button className="link" onClick={() => openUpscale({ kind: "keyframe", shot: shot.id })} title="Make this keyframe sharper and larger (Topaz, Recraft…)">Upscale…</button>}
+            {inUse && <button className="btn small kf-upscale" onClick={() => openUpscale({ kind: "keyframe", shot: shot.id })} title="Make this keyframe sharper and larger (Topaz, Recraft…)"><I.Sparkle size={14} /> Upscale…</button>}
           </div>
         </div>
       ) : stills.length ? (

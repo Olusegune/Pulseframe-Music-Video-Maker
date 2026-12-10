@@ -1716,7 +1716,7 @@ On an installation made before this version, PULSEFRAME downloads the Claude com
 
 ## 45. Topaz with your own key
 
-Kie.ai and fal.ai already sell Topaz upscaling. If you hold Topaz Labs credits, you can use them directly and also choose the model. Add your key in **Settings**, **Accounts**, under **Topaz Labs**. Then press **Upscale…** on a keyframe or on a take.
+Kie.ai and fal.ai already sell Topaz upscaling. If you hold Topaz Labs credits, you can use them directly and also choose the model. Add your key in **Settings**, **Accounts**, under **Topaz Labs**. Then press the **Upscale…** button under a keyframe (**Keyframe** tab) or on a take (**Video** tab). In Simple Mode, each shot card has **Upscale picture…** and **Upscale video…**.
 
 ![Upscaling a keyframe with a chosen Topaz model](img/topaz-upscale.png)
 
