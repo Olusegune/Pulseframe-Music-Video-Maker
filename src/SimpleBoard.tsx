@@ -4,6 +4,7 @@ import { Sheet } from "./Sheet";
 import { api, errorText, fmtTime, type Job, type Shot } from "./api";
 import { ModelSelect, SERVICE_NAME, type Pin } from "./ModelSelect";
 import { ConfirmRender } from "./Render";
+import { openUpscale } from "./UpscaleSheet";
 import * as I from "./icons";
 import "./simple.css";
 
@@ -71,6 +72,16 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
     } catch (e) { setErr(errorText(e)); }
   };
 
+  const newestVideo = (id: string) => jobs.filter((j) => j.shot_id === id && (j.kind ?? "video") === "video" && j.state === "ready").sort((a, b) => b.created - a.created)[0];
+  const upscalePicture = async (id: string) => {
+    setErr("");
+    try {
+      const j = latest(id, "image");                                    // the upscaler works on the chosen picture, so the one on the card is chosen first
+      if (!approved[id] && j?.state === "ready") { await api.library(dir, "choose_keyframe", { shot: id, job: j.id }); onChanged(); }
+      openUpscale({ kind: "keyframe", shot: id });
+    } catch (e) { setErr(errorText(e)); }
+  };
+
   const planned = (s: Shot) => s.visual_prompt || s.beats.join(" ") || s.description || "";
   const save = async (s: Shot) => {
     const text = words[s.id];
@@ -108,6 +119,10 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
                 {pic ? <img src={api.mediaUrl(`${dir}/${pic}`)} alt="" loading="lazy" /> : <span><I.ImageIcon size={22} /></span>}
               </button>
               <div className="sm-meta"><b className="num">{s.id}</b><span className="dim num">{fmtTime(s.start)}</span><span className="sm-state">{state}</span></div>
+              {(pic || hasVideo(s.id)) && <div className="sm-actions">
+                {pic && <button className="btn small" onClick={() => void upscalePicture(s.id)} title="Make this picture sharper and larger"><I.Sparkle size={14} /> Upscale picture…</button>}
+                {hasVideo(s.id) && <button className="btn small" onClick={() => openUpscale({ kind: "take", shot: s.id, job: newestVideo(s.id).id })} title="Make the newest video of this shot sharper and larger"><I.Sparkle size={14} /> Upscale video…</button>}
+              </div>}
               {!!s.lyrics?.length && <p className="sm-lyric">“{s.lyrics.join(" ")}”</p>}
               <label className="sm-words">What we see
                 <textarea rows={3} value={words[s.id] ?? planned(s)} onChange={(e) => { setSaved(""); setWords((w) => ({ ...w, [s.id]: e.target.value })); }} onBlur={() => void save(s)} />

@@ -854,7 +854,6 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {cmdResult && <CommandToast result={cmdResult} onDismiss={() => setCmdResult(null)}
                                   onSelect={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onUndo={async () => { try { await api.undoCommand(project.dir, cmdResult.id!); setCmdResult(null); onReload(); } catch (e) { setError(errorText(e)); } }} />}
-      {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); window.dispatchEvent(new Event("pf-media-changed")); }} />}
       {castOpen && <CastBoardSheet dir={project.dir} onClose={() => setCastOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {lanesOpen && <SoundLanesSheet dir={project.dir} time={time} onSeek={(t) => seek(t)} onClose={() => setLanesOpen(false)} />}
       {prodOpen && <ProductionSheet dir={project.dir} onClose={() => setProdOpen(false)} />}
@@ -864,6 +863,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                   onStory={() => { setCardsOpen(false); setScriptOpen(true); }} onCast={() => { setCardsOpen(false); setLibraryOpen(true); }}
                                   onExport={() => { setCardsOpen(false); setExporting(true); }}
                                   onOpenShot={(id) => { setCardsOpen(false); setSel({ kind: "shot", id }); setInspector(true); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
+      {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); mediaChanged(); }} />}
       {brollOpen && <BrollSheet dir={project.dir} duration={map?.duration ?? 0} time={time} onClose={() => setBrollOpen(false)} onSeek={seek} onQueued={mergeJobs} jobs={jobs} />}
       {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}

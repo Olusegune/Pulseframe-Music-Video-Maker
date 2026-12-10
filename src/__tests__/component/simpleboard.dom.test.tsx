@@ -64,6 +64,30 @@ describe("Simple Mode's shot cards", () => {
     expect(calls.library).toHaveBeenCalledWith("d", "choose_keyframe", { shot: "S2", job: "j2" });
   });
 
+  it("offers Upscale on a card with a picture, choosing that picture first", async () => {
+    const asked = vi.fn();
+    const on = (e: Event) => asked((e as CustomEvent).detail);
+    window.addEventListener("pf-open-upscale", on);
+    open();
+    const two = await screen.findByRole("article", { name: "Shot S2" });
+    expect(within(screen.getByRole("article", { name: "Shot S1" })).queryByRole("button", { name: /Upscale/ })).toBeNull();
+    fireEvent.click(within(two).getByRole("button", { name: "Upscale picture…" }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith({ kind: "keyframe", shot: "S2" }));
+    expect(calls.library).toHaveBeenCalledWith("d", "choose_keyframe", { shot: "S2", job: "j2" });
+    window.removeEventListener("pf-open-upscale", on);
+  });
+
+  it("upscales the newest video of a shot", async () => {
+    const asked = vi.fn();
+    const on = (e: Event) => asked((e as CustomEvent).detail);
+    window.addEventListener("pf-open-upscale", on);
+    const video = (id: string, created: number) => ({ id, shot_id: "S2", kind: "video", state: "ready", output: `generations/${id}.mp4`, created });
+    open({ jobs: [pictureJob, video("v1", 3), video("v2", 4)] });
+    fireEvent.click(within(await screen.findByRole("article", { name: "Shot S2" })).getByRole("button", { name: "Upscale video…" }));
+    expect(asked).toHaveBeenCalledWith({ kind: "take", shot: "S2", job: "v2" });
+    window.removeEventListener("pf-open-upscale", on);
+  });
+
   it("keeps the chosen video model for the project", async () => {
     open();
     const select = await screen.findByRole("combobox", { name: "Video" });
