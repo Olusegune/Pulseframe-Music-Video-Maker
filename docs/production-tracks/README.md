@@ -12,4 +12,4 @@ Read in this order: `DESIGN.md` (the plan and the pushback), then `PR1.md` to `P
 | PR 4b | `feature/production-controller-4b` | supervised run and dashboard |
 | QA and docs | `feature/production-docs-qa` | screenshots, e2e, Guardian check, this folder |
 
-Each branch is stacked on the one before. Nothing is merged or released. User guide: `docs/GETTING_STARTED.md` sections 41 and 42. Agent tools: `docs/AGENTS.md`.
+Each branch is stacked on the one before. All of it is now merged into main (1.113.1); it has not been published as a release. User guide: `docs/GETTING_STARTED.md` sections 41 and 42. Agent tools: `docs/AGENTS.md`.

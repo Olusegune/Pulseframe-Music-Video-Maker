@@ -1740,3 +1740,11 @@ The original is always kept, and **Undo the last upscale** brings it back.
 - **Choose the model** for the cutaway pictures, and again for the videos. It applies to what you send from this sheet and leaves the project's own choice alone.
 - **Choose the shape.** **Shape** makes that batch 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16 instead of the film's own shape. A cutaway whose shape differs from the film is fitted into the film's frame at export.
 - **Say how it moves.** **How it moves** adds your camera and motion words to the video request.
+
+## 47. Performances that follow the music
+
+When PULSEFRAME makes a video of a performer, it adds a short direction built from your song: the tempo, how loud that part is and the feeling in the words. The chorus moves more than the quiet intro, and the face changes with the lyrics.
+
+- A shot, scene or character set to **Restrained**, or a shot whose description asks for stillness, stays calm.
+- On the **Performance** screen, **Energy from the music** can follow the song, be at maximum in every shot, or be off.
+- It changes only new renders. Videos you already made stay as they are.

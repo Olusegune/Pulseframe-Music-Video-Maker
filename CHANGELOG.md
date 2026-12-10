@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.114.0 (2026-12-10) preview build
+
+- **Performances follow the music.** A short line built from the song (tempo, how loud the section is, the words being sung) now goes with every video of a performer, so they move and emote with the track. It is never dropped when a model has a short prompt limit. Shots set to Restrained or asking for stillness are left calm. Not yet judged on a real render.
+- **Fixed: Run by itself.** Two checks at once could send the same batch twice, and Halt, Pause or Stop pressed during a price check did not stop the send.
+- **Fixed: copied projects.** A copied, packaged or restored project no longer keeps Run by itself switched on.
+- **Fixed: B-roll with only a picture** exported as a card of words; it now shows the picture with a slow zoom, and the Export Guardian says so.
+- Preview build for testing; not merged into main and not released. Windows files are unsigned.
+
 ## 1.113.1 (2026-12-10) preview build
 
 - **Upscale is easy to find.** It is now a button under the keyframe, and each shot card in Simple Mode has **Upscale picture…** and **Upscale video…**.
@@ -11,7 +19,7 @@
 - **Topaz with your own key.** Choose the model: upscale, sharpen or remove noise from pictures, and upscale videos (with optional 60 fps), with Topaz's price shown first.
 - **B-roll.** Upload your own picture or video, and choose the model, the shape and the motion for each batch.
 - **Fixed:** a failed lip-sync no longer marks a shot that has a good video as failed; the lip-sync price estimate now matches what Kie bills; the project title and shot look are no longer cut off in the top bar; shot card thumbnails show.
-- Preview build for testing; not merged into main. Windows files are unsigned. The Claude and Topaz connections are tested with stand-ins, not yet with a real key.
+- Preview build; since merged into main with 1.113. Windows files are unsigned. The Claude and Topaz connections are tested with stand-ins, not yet with a real key.
 
 ## 1.112.1 (2026-12-10) preview build
 
@@ -19,7 +27,7 @@
 - **Place from the pictures.** Every picture in the B-roll sheet has a button that puts it on the film at the playhead.
 - **Production run:** new work goes to the project's chosen service, else Kie, instead of the first service on the list.
 - The B-roll video note quotes fal's rate only when the video service is fal.
-- Preview build for testing; not merged into main. Windows files are unsigned.
+- Preview build; since merged into main with 1.113. Windows files are unsigned.
 
 ## 1.112.0 (2026-12-09) preview build
 
@@ -31,7 +39,7 @@
 - **Production run.** the command palette (Ctrl+Shift+P) > Production run: a restart-safe record of what is left to make and one reviewed batch at a time. It queues and charges nothing by itself.
 - **Fixes found while testing (more):** B-roll shots are now found by the job runner and the picture check (they failed with "Shot not found" or, after billing, with an uncaught exit); a provider error that arrives as a list no longer leaves a job stuck.
 - **Fixes found while testing:** two exports in the same minute with the default name no longer replace each other (a number is added); the Export Guardian now reports B-roll clips with no take or no shot; a damaged timeline is refused instead of read as empty.
-- Preview build for testing; not merged into main and not released.
+- Preview build; since merged into main with 1.113. Not published as a release.
 
 ## 1.111.1 (2026-12-08)
 

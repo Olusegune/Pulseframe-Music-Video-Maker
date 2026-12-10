@@ -21,6 +21,17 @@ Honest account. "Checked" means a test ran and passed; "Not checked" means nobod
 - The user guide said the sheets were in "Actions"; they are in the command palette (Ctrl+Shift+P). Fixed in every document.
 - The first B-roll sheet had a cramped layout; restyled (`src/broll.css`) and re-shot.
 
+## Hardening pass (1.114.0)
+Source inspection and tests with fake providers only; no real provider was called by these tests.
+
+| Confirmed defect | Fix | Regression test |
+|---|---|---|
+| Two callers of `autonomy.step` could queue the same batch; Halt/Pause/Stop during a price check was ignored | fe8bcf7 | `test_autonomy_races.py` |
+| A copied, packaged or restored project kept Run by itself switched on | c11ab5a | `test_autonomy_copies.py` |
+| A B-roll clip with a picture and no video exported as a text card | 00e0596 | `test_timeline.py` |
+
+Not covered by this pass: the Claude and Topaz connections against the official contracts with real keys, the agent tools through an outside client, price checks for every model, performance at full size, and the accessibility sizes listed below.
+
 ## Not checked (do these before any release)
 - Installing and running the 1.112.0 installer, MSI or portable zip on Windows; opening an older real project in it; save, close, reopen.
 - A real B-roll shot made with a real provider (the price sheet path for a `B..` shot id has only been exercised with fake jobs).
