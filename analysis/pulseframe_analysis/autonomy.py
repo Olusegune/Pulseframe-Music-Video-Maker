@@ -20,13 +20,14 @@ the app's existing runner sends them, exactly as for a batch confirmed on the pr
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
 import time
 
 from . import controller, ledger
-from .projectlock import locked, replace_keeping_damaged
+from .projectlock import _release, _try, locked, replace_keeping_damaged
 
 AUTONOMOUS_KINDS = ("image",)          # only the cheap, well-priced work may run unattended; widen this only once a kind's price is verified
 MAX_HOURS = 12.0
@@ -191,8 +192,39 @@ def _default_pricer(d: str):
     return price
 
 
+@contextlib.contextmanager
+def _one_stepper(d: str):
+    """True for the one caller, in any thread or process, that may step this project now. The system lets go of it if the process dies."""
+    folder = os.path.join(d, "cache")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        f = open(os.path.join(folder, ".autonomy.lock"), "a+b")
+        if f.tell() == 0:
+            f.write(b"0")
+            f.flush()
+    except OSError:
+        yield False                                   # no way to be sure we are alone, so nothing is sent
+        return
+    mine = _try(f)
+    try:
+        yield mine
+    finally:
+        if mine:
+            _release(f)
+        else:
+            f.close()
+
+
 def step(d: str, queue=None, pricer=None, now: float | None = None) -> dict:
-    """Do at most one autonomous thing: propose the next batch and queue it, if every rule allows. Returns {did, why}. Never raises for 'not allowed': it says why and, for trouble, turns itself off."""
+    """Do at most one autonomous thing: propose the next batch and queue it, if every rule allows. Returns {did, why}. Never raises for 'not allowed': it says why and, for trouble, turns itself off.
+    Only one step runs at a time: a second caller (another window, a timer that fired again while a price was being fetched) does nothing."""
+    with _one_stepper(d) as mine:
+        if not mine:
+            return {"did": "nothing", "why": "Another check of this run is already under way."}
+        return _step(d, queue, pricer, now)
+
+
+def _step(d: str, queue, pricer, now: float | None) -> dict:
     now = time.time() if now is None else now
     queue = queue or _default_queue(d)
     pricer = pricer or _default_pricer(d)
@@ -264,17 +296,30 @@ def step(d: str, queue=None, pricer=None, now: float | None = None) -> dict:
             _end(a, why, now)
             _save(d, a)
     if why:
-        controller.decline(d, waiting["n"], "autonomy: " + why)
+        with contextlib.suppress(SystemExit):                # already released by Stop
+            controller.decline(d, waiting["n"], "autonomy: " + why)
         return {"did": "nothing", "why": why + " Autonomous work is off; the money held was released."}
-    jobs = queue(waiting)
-    controller.record_queued(d, waiting["n"], jobs)
     with locked(d):
+        # The price check took time. Halt, Pause, Stop or an edit may have come in, so everything is asked again, and the lock is held until the batch is recorded:
+        # whatever the person presses from here on is applied after this batch, never in the middle of it.
+        still = next((b for b in controller.load(d)["batches"] if b["n"] == waiting["n"] and b["state"] == "awaiting"), None)
+        ok = check(d, now)
+        if not ok["ok"] or still is None:
+            why = ok["why"] or "The batch is no longer waiting."
+            a = load(d)
+            if a["enabled"]:
+                _end(a, why, now)
+                _save(d, a)
+            if still is not None:
+                controller.decline(d, waiting["n"], "autonomy: " + why)
+            return {"did": "nothing", "why": why + " Nothing was sent."}
+        jobs = queue(waiting)
+        controller.record_queued(d, waiting["n"], jobs)
         a = load(d)
         a["spent"].append({"t": now, "usd": real, "batch": waiting["n"]})
         a["pending_batch"] = None
         _save(d, a)
-    rr = controller.load(d)
-    with locked(d):
+        rr = controller.load(d)
         for b in rr["batches"]:
             if b["n"] == waiting["n"]:
                 b["autonomous"] = True
