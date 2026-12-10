@@ -1,7 +1,7 @@
 {
-  "version": "1.112.0",
-  "date": "9 Dec 2026",
+  "version": "1.112.1",
+  "date": "10 Dec 2026",
   "notes": [
-    "B-roll tracks: direct cutaway shots, place, trim, split, fade and layer them over your film (Actions > B-roll). Agent tools for B-roll and a coverage plan. A signed production agreement and budget ledger, and a Production run that proposes one batch at a time and queues nothing by itself. Preview build."
+    "B-roll is easier to find: a button on the timeline, and each picture can be placed at the playhead. Production run now prefers your chosen service, else Kie. Preview build."
   ]
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.112.1 (2026-12-10) preview build
+
+- **B-roll is easier to find.** A B-roll button on the timeline, and B-roll in the + Add menu.
+- **Place from the pictures.** Every picture in the B-roll sheet has a button that puts it on the film at the playhead.
+- **Production run:** new work goes to the project's chosen service, else Kie, instead of the first service on the list.
+- The B-roll video note quotes fal's rate only when the video service is fal.
+- Preview build for testing; not merged into main. Windows files are unsigned.
+
 ## 1.112.0 (2026-12-09) preview build
 
 - **B-roll tracks.** the command palette (Ctrl+Shift+P) > B-roll: direct a cutaway shot, make it like any shot (price shown first), then place, move, trim, split, fade and layer it over your film on up to seven B-roll tracks. Hiding a picture never silences it, and the song is never cut. Old projects are untouched until you add B-roll.
