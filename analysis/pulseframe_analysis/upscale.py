@@ -35,8 +35,9 @@ TOOLS = [
     ("fal-topaz-video", "fal", "fal-ai/topaz/upscale/video", "video", "Topaz · video (fal)", "Topaz on fal.ai."),
     ("fal-seedvr-video", "fal", "fal-ai/seedvr/upscale/video", "video", "SeedVR · video (fal)", "Restoration for a finished take."),
     ("google-nb3-image", "google", "gemini-nano-banana-3", "image", "Nano Banana 3 · picture (Google)", "Up to 4K, or 8K from a picture that is already 2K. About $0.05 to $0.34."),
+    ("topaz-image", "topaz", "Standard MAX", "image", "Topaz · picture (your Topaz key)", "Straight from Topaz Labs, billed in your Topaz credits."),
 ]
-KEY_ENV = {"kie": "KIE_KEY", "fal": "FAL_KEY", "google": "GEMINI_API_KEY"}
+KEY_ENV = {"kie": "KIE_KEY", "fal": "FAL_KEY", "google": "GEMINI_API_KEY", "topaz": "TOPAZ_KEY"}
 FACTORS = (2, 4)
 POLL_S = 4.0
 GIVE_UP_S = 25 * 60
@@ -171,25 +172,39 @@ def start(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | N
         if not src:
             raise SystemExit("Choose a finished take to upscale.")
         shot, src_path, src_id = src["shot_id"], _local(d, src["output"]), src["id"]
-    man = R.manifest(t["provider"], t["model"])
-    p = provider or R.PROVIDERS[t["provider"]]()
-    url = R._upload_cached(d, p, src_path)
-    payload = google_payload(url, src_path, factor) if t["provider"] == "google" else build_payload(man, t["media"], url, factor)
-    problems = [] if t["provider"] == "google" else R.validate_request(man, payload)
-    if problems:
-        raise SystemExit(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
+    direct = t["provider"] == "topaz"                              # Topaz takes the file itself, with no published schema to read
+    man = {"model": t["model"], "title": t["label"]} if direct else R.manifest(t["provider"], t["model"])
+    p = provider or _client(t["provider"])
+    payload: dict = {}
+    if direct:
+        from PIL import Image
+        with Image.open(src_path) as im:
+            size = (im.size[0] * factor, im.size[1] * factor)
+    else:
+        url = R._upload_cached(d, p, src_path)
+        payload = google_payload(url, src_path, factor) if t["provider"] == "google" else build_payload(man, t["media"], url, factor)
+        problems = [] if t["provider"] == "google" else R.validate_request(man, payload)
+        if problems:
+            raise SystemExit(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
     run = {"id": uuid.uuid4().hex[:10], "tool": t["id"], "provider": t["provider"], "model": man["model"], "kind": kind, "shot": shot, "plan": plan_name, "source": src_id,
            "factor": factor, "state": "queued", "created": int(time.time()), "task": None, "meta": None, "output": None, "error": None, "cost": None}
     with locked(d):
         _save(d, [*load(d), run])
     emit(event="progress", stage=f"sending {shot} to {t['label']}")
     try:
-        sub = p.submit(man["model"], payload)
+        sub = p.submit_file(src_path, *size) if direct else p.submit(man["model"], payload)
     except R.RequestProblem as e:
         _update(d, run, state="failed", error=str(e))
         raise SystemExit(str(e))
     _update(d, run, state="submitted", task=sub.pop("id"), meta=sub, submitted=int(time.time()))
     return run
+
+
+def _client(name: str):
+    if name == "topaz":
+        from .topaz import Topaz
+        return Topaz()
+    return R.PROVIDERS[name]()
 
 
 @writes
@@ -204,7 +219,7 @@ def _update(d: str, run: dict, **kw) -> None:
 
 def finish(d: str, run: dict, provider=None, wait: bool = True, poll_s: float = POLL_S) -> dict:
     """Wait for the provider, download the result and put it where it belongs. With wait=False, look once."""
-    p = provider or R.PROVIDERS[run["provider"]]()
+    p = provider or _client(run["provider"])
     began = time.time()
     while True:
         res = p.poll(run["model"], run["task"], run.get("meta"))

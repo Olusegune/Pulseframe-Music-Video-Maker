@@ -15,6 +15,7 @@ const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
   { id: "fal", name: "fal.ai", purpose: "Video, images and upscaling" },
   { id: "google", name: "Google Gemini", purpose: "Veo video and Nano Banana images, direct from Google; also an AI brain choice (paid per use)" },
   { id: "elevenlabs", name: "ElevenLabs", purpose: "Voices for spoken scenes, and songs from Eleven Music" },
+  { id: "topaz", name: "Topaz Labs", purpose: "Upscaling with your own Topaz credits (Kie and fal can do it without this)" },
 ];
 
 /** Keys go straight to the Windows Credential Manager / macOS Keychain; they never touch project files. */
@@ -139,7 +140,7 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 export const KEY_GROUPS: { title: string; note: string; ids: (keyof KeyStatus)[] }[] = [
   { title: "To make pictures and video", note: "at least one", ids: ["kie", "fal", "google"] },
   { title: "To plan and direct your film", note: "at least one, unless a free AI runs on this computer", ids: ["openai", "openrouter"] },
-  { title: "Optional", note: "only for voices and songs", ids: ["elevenlabs"] },
+  { title: "Optional", note: "voices, songs and your own Topaz upscaling", ids: ["elevenlabs", "topaz"] },
 ];
 
 export const KEY_GUIDE = "Most people need two keys: one to make the pictures and video (Kie.ai is the usual first choice) and one for the AI that plans the film (OpenRouter costs little, OpenAI costs the most). "

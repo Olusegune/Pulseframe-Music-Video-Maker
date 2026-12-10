@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use tauri::{AppHandle, Emitter, Manager};
 
 const KEY_SERVICE: &str = "pulseframe";
-const PROVIDERS: [&str; 6] = ["openai", "fal", "kie", "google", "elevenlabs", "openrouter"];
+const PROVIDERS: [&str; 7] = ["openai", "fal", "kie", "google", "elevenlabs", "openrouter", "topaz"];
 
 // ---- S-01: the spend confirmation -------------------------------------------------------------------------------------------------------
 // A billable batch is queued only with a token that the confirmation sheet's Confirm button obtained from `confirm_spend`. A token is
@@ -1003,7 +1003,7 @@ async fn direct_project(app: AppHandle, dir: String) -> Result<(), String> {
 fn provider_env() -> Vec<(&'static str, String)> {
     let mut env = vec![];
     // OpenAI powers the visual review of finished takes.
-    for (provider, var) in [("fal", "FAL_KEY"), ("kie", "KIE_KEY"), ("openai", "PULSEFRAME_OPENAI_KEY"), ("google", "GEMINI_API_KEY"), ("elevenlabs", "ELEVENLABS_KEY")] {
+    for (provider, var) in [("fal", "FAL_KEY"), ("kie", "KIE_KEY"), ("openai", "PULSEFRAME_OPENAI_KEY"), ("google", "GEMINI_API_KEY"), ("elevenlabs", "ELEVENLABS_KEY"), ("topaz", "TOPAZ_KEY")] {
         if let Ok(k) = keyring::Entry::new(KEY_SERVICE, provider).and_then(|e| e.get_password()) {
             env.push((var, k));
         }
@@ -1022,7 +1022,7 @@ fn provider_env_some(providers: &[&str]) -> Vec<(&'static str, String)> {
 }
 
 fn env_var_provider(var: &str) -> &'static str {
-    match var { "FAL_KEY" => "fal", "KIE_KEY" => "kie", "PULSEFRAME_OPENAI_KEY" => "openai", "GEMINI_API_KEY" => "google", "ELEVENLABS_KEY" => "elevenlabs", _ => "" }
+    match var { "FAL_KEY" => "fal", "KIE_KEY" => "kie", "PULSEFRAME_OPENAI_KEY" => "openai", "GEMINI_API_KEY" => "google", "ELEVENLABS_KEY" => "elevenlabs", "TOPAZ_KEY" => "topaz", _ => "" }
 }
 
 fn render_args(sub: &str, rest: &[String]) -> Vec<String> {

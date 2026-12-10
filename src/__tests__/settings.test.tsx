@@ -26,9 +26,9 @@ describe("Settings", () => {
 
   it("puts every key in exactly one group, with the first-choice renderer first", () => {
     const ids = KEY_GROUPS.flatMap((g) => g.ids).sort();
-    expect(ids).toEqual(["elevenlabs", "fal", "google", "kie", "openai", "openrouter"]);
+    expect(ids).toEqual(["elevenlabs", "fal", "google", "kie", "openai", "openrouter", "topaz"]);
     expect(KEY_GROUPS[0].ids[0]).toBe("kie");
-    expect(KEY_GROUPS[2].ids).toEqual(["elevenlabs"]);
+    expect(KEY_GROUPS[2].ids).toEqual(["elevenlabs", "topaz"]);
   });
 
   it("says what is covered by the keys that are connected, and Google covers both", () => {
