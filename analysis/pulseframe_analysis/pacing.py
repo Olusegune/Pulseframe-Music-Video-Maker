@@ -51,10 +51,13 @@ def beat_budget(slot_s: float) -> int:
     return max(1, int(slot_s // MIN_BEAT_S))
 
 
-def timing_line(slot_s: float, clip_s: float) -> str:
+def timing_line(slot_s: float, clip_s: float, keep_moving: bool = False) -> str:
     """For the prompt of a clip that is longer than its shot: the film keeps only the first part, so the action must be finished inside it."""
     if clip_s - slot_s < CLIP_NOTE_S or slot_s <= 0:
         return ""
+    if keep_moving:          # a performance does not "finish": asking it to hold a pose is what made singers freeze
+        return (f"Timing: only the first {slot_s:.1f} seconds of this clip are used, so the action starts at once and is at full strength within them. "
+                "Keep performing at real speed to the very end; no slow motion and no holding a pose.")
     return (f"Timing: only the first {slot_s:.1f} seconds of this clip are used. Everything described above must happen, and be finished, within those first {slot_s:.1f} seconds, "
             "at a natural pace; do not save any action for later in the clip, and hold the final pose once the action is complete.")
 
