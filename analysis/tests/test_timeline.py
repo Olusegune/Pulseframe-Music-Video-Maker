@@ -188,6 +188,20 @@ def test_the_film_shows_the_b_roll_only_while_its_clip_plays_and_the_song_is_who
     assert dur == pytest.approx(8.0, abs=0.1)
 
 
+def test_a_cutaway_with_only_a_picture_shows_that_picture_not_a_card_of_words(proj, tmp_path):
+    from pulseframe_analysis import guardian
+    sid = _with_source(proj, with_take=False)
+    Image.new("RGB", (320, 180), (255, 255, 255)).save(os.path.join(proj, "generations", "pic.png"))
+    _job(proj, sid, "pic", kind="image", output="generations/pic.png")
+    timeline.place(proj, sid, 1.0, 2.0)
+    layer = timeline.resolve(proj)[0]
+    assert layer["kind"] == "image" and layer["file"].endswith("pic.png") and layer["motion"] == "zoom_in"
+    assert timeline.state(proj)["clips"][0]["take"] == "none"            # it is still not a video, and nothing counts it as one
+    assert "broll_still" in {f["code"] for f in guardian.check(proj)["findings"]}
+    film = export.build(proj, "preview")["path"]
+    assert _luma(film, 2.0, str(tmp_path)) > 200, "the white picture should fill the frame while the clip is on"
+
+
 def test_a_clip_whose_take_is_missing_stays_and_shows_a_slate(proj, tmp_path):
     sid = _with_source(proj, with_take=False)
     c = timeline.place(proj, sid, 3.0, 2.0)["clip"]

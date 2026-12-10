@@ -491,6 +491,28 @@ def _take_for(d: str, sid: str):
     return chosen_take(d, sid, name, jobs, shot_state(d))
 
 
+def _picture_for(d: str, sid: str) -> str | None:
+    """The picture made for a cutaway that has no video yet: the one chosen for it, else the newest that passed (or was never) checked."""
+    from .render import _load_plan
+    from .safe import inside
+    name, _ = _load_plan(d)
+
+    def there(rel: str) -> str | None:
+        path = inside(d, rel) if rel else None
+        return path if path and os.path.isfile(path) else None
+
+    chosen = ((_read(_p(d, "keyframes.json"), {}) or {}).get(name) or {}).get(sid) or ""
+    if chosen.startswith("project:") and there(chosen[len("project:"):]):
+        return there(chosen[len("project:"):])
+    jobs = (_read(_p(d, "jobs.json"), {"jobs": []}) or {}).get("jobs", [])
+    made = [j for j in jobs if j.get("shot_id") == sid and j.get("plan") == name and j.get("kind") == "image" and j.get("state") == "ready"
+            and not j.get("rejected") and j.get("frame", "start") != "end" and there(j.get("output"))]
+    if not made:
+        return None
+    best = max(made, key=lambda j: ({True: 2, None: 1, False: 0}[(j.get("still_check") or {}).get("ok")], j.get("created") or 0))
+    return there(best["output"])
+
+
 def state(d: str) -> dict:
     """Everything the screen and the agent need: tracks, clips with their source and take status, and the sources no clip uses."""
     from .safe import inside
@@ -527,9 +549,14 @@ def resolve(d: str) -> list[dict]:
         path = inside(d, take["output"]) if take and take.get("output") else None
         ok = bool(path and os.path.exists(path))
         kind = ("image" if take.get("media_kind") == "image" else "video") if ok else "slate"
+        motion = take.get("motion") if ok and kind == "image" else None
+        if not ok and not take:                        # no video yet, but it has a picture: show the picture, gently moving, instead of a card of words
+            path = _picture_for(d, c["source"])
+            if path:
+                ok, kind, motion = True, "image", "zoom_in"
         out.append({"clip": c["id"], "track": c["track"], "order": order[c["track"]], "source": c["source"], "at": int(c["at"]), "len": _length(c), "file": path if ok else None, "kind": kind,
                     "src_in": int(c["src_in"]), "opacity": float(c.get("opacity", 1.0)), "scale": float(c.get("scale", 1.0)), "x": float(c.get("x", 0.0)), "y": float(c.get("y", 0.0)),
-                    "fade_in": int(c.get("fade_in", 0)), "fade_out": int(c.get("fade_out", 0)), "motion": take.get("motion") if ok and kind == "image" else None, "covered": False,
+                    "fade_in": int(c.get("fade_in", 0)), "fade_out": int(c.get("fade_out", 0)), "motion": motion, "covered": False,
                     "_opaque": _opaque_full(c)})
     for lo in out:                                     # covered: one higher opaque full-frame clip spans the whole of it
         lo["covered"] = any(hi["order"] > lo["order"] and hi["_opaque"] and hi["at"] <= lo["at"] and hi["at"] + hi["len"] >= lo["at"] + lo["len"] for hi in out)
