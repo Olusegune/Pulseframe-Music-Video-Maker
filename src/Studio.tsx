@@ -124,9 +124,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [songError, setSongError] = useState("");
   const [sel, setSel] = useState<Selection>(null);
   // Production Review's "Open Director Mode" (read once for this project)
-  const [director, setDirector] = useState(() => {
-    try { const k = `pf-open-director:${project.dir}`; const v = localStorage.getItem(k) === "1"; localStorage.removeItem(k); return v; } catch { return false; }
+  // The chosen mode is remembered; Production Review's "Open Director Mode" wins once for its project.
+  const [director, setDirectorState] = useState(() => {
+    try { const k = `pf-open-director:${project.dir}`; const v = localStorage.getItem(k); localStorage.removeItem(k); return v === "1" || readFlag("pf-director", false); } catch { return false; }
   });
+  const setDirector = (v: boolean) => { setDirectorState(v); writeFlag("pf-director", v); };
   const [inspector, setInspector] = useState(true);
   const [timelineOpen, setTimelineOpenState] = useState(() => readFlag("pf-timeline", true));     // the timeline can be put away to give the video the room; remembered
   const setTimelineOpen = (v: boolean | ((x: boolean) => boolean)) => setTimelineOpenState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-timeline", n); return n; });
@@ -665,8 +667,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           </div>
           <div className="grow" />
           <div className="mode-toggle" role="group" aria-label="Mode">
-            <button className={!director ? "on" : ""} onClick={() => setDirector(false)}>Simple</button>
-            <button className={director ? "on" : ""} onClick={() => setDirector(true)}>Director Mode</button>
+            <button className={`mode-simple ${!director ? "on" : ""}`} aria-pressed={!director} onClick={() => setDirector(false)} title="The short path: song, story, cast, shots, make it"><I.Wand size={14} /> Simple</button>
+            <button className={`mode-director ${director ? "on" : ""}`} aria-pressed={director} onClick={() => setDirector(true)} title="Every tool: timeline layers, per-shot models and prompts, budget and agents"><I.Clapper size={14} /> Director Mode</button>
           </div>
           {night?.active && <button className="spend-chip route-chip" title="Stop the overnight render" onClick={async () => setNight(await api.overnight(project.dir, "stop"))}>
             <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
