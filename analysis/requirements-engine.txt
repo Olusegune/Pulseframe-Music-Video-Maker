@@ -86,4 +86,4 @@ typing-inspection==0.4.4
 typing_extensions==4.16.0
 urllib3==2.8.0
 websockets==17.1
-zipp==4.1.0
+zipp==4.1.1
