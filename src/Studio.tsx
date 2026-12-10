@@ -672,7 +672,6 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             <button className={`mode-simple ${!director ? "on" : ""}`} aria-pressed={!director} onClick={() => setDirector(false)} title="The short path: song, story, cast, shots, make it"><I.Wand size={14} /> Simple</button>
             <button className={`mode-director ${director ? "on" : ""}`} aria-pressed={director} onClick={() => setDirector(true)} title="Every tool: timeline layers, per-shot models and prompts, budget and agents"><I.Clapper size={14} /> Director Mode</button>
           </div>
-          {!director && plan && <button className="btn ghost sm-open" onClick={() => setCardsOpen(true)} aria-label="Shot cards" title="Shot cards: one card per shot. Say what we see, make the pictures, then the video"><I.Wand size={14} /> <span className="sm-label">Shot cards</span></button>}
           {night?.active && <button className="spend-chip route-chip" title="Stop the overnight render" onClick={async () => setNight(await api.overnight(project.dir, "stop"))}>
             <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
           <QueueChip q={queue} onOpen={() => setQueueOpen(true)} />
@@ -725,7 +724,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep} />}
+        {plan && <GoldenStrip onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep}
+          extra={!director && <button className="btn small sm-open" onClick={() => setCardsOpen(true)} title="One card per shot. Say what we see, make the pictures, then the video"><I.Wand size={14} /> Shot cards</button>} />}
         {!assistOpen && whatsNext}
 
         {!plan && onProduce && <div className="pr-callout">

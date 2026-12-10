@@ -31,7 +31,7 @@ export function goldenSteps(g: GoldenInput): { steps: Step[]; next: Step | null 
   return { steps, next: steps[firstOpen] ?? null };
 }
 
-export function GoldenStrip({ input, onGo, onTour }: { input: GoldenInput; onGo: (step: string) => void; onTour?: () => void }) {
+export function GoldenStrip({ input, onGo, onTour, extra }: { input: GoldenInput; onGo: (step: string) => void; onTour?: () => void; extra?: React.ReactNode }) {
   const { steps, next } = useMemo(() => goldenSteps(input), [input]);
   return (
     <nav className="golden" aria-label="Where you are in the production">
@@ -47,6 +47,7 @@ export function GoldenStrip({ input, onGo, onTour }: { input: GoldenInput; onGo:
           </li>))}
       </ol>
       <div className="g-side">
+        {extra}
         {onTour && <button className="g-help" onClick={onTour} title="Show the welcome tour" aria-label="Show the welcome tour">?</button>}
         {next && <span className="g-next"><I.Rocket size={13} /> Next: <b>{next.label.toLowerCase()}</b></span>}
       </div>
