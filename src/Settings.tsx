@@ -431,7 +431,7 @@ function BrainPanel({ openaiKey, openrouterKey, googleKey = false, claudeKey = f
     <div className="field brain-panel">
       <label style={{ display: "flex", justifyContent: "space-between" }}>
         <span>AI brain <span className="opt">Plans, directs, choreographs and reviews · renders still use fal / Kie / Google</span></span>
-        <span className="status-ok">{BRAINS.find((x) => x.id === b.provider)!.name}{local && b.model ? ` · ${label(b.model)}` : ""}</span>
+        <span className="status-ok">{BRAINS.find((x) => x.id === b.provider)!.name}{local && b.model ? ` · ${label(b.model).replace(/^Claude /, "")}` : ""}</span>
       </label>
       <div className="seg" role="radiogroup" aria-label="AI brain" style={{ marginBottom: 8 }}>
         {BRAINS.map((x) => <button key={x.id} role="radio" aria-checked={b.provider === x.id} className={b.provider === x.id ? "on" : ""} onClick={() => pick(x.id)}>
@@ -484,7 +484,7 @@ function BrainPanel({ openaiKey, openrouterKey, googleKey = false, claudeKey = f
 export function priceLabel(p?: { in: number; out: number }): string {
   if (!p) return "price unknown";
   if (p.in === 0 && p.out === 0) return "free";
-  const f = (n: number) => `$${n < 1 ? n.toFixed(2) : n.toFixed(n < 10 ? 2 : 1)}`;
+  const f = (n: number) => `$${n < 10 ? n.toFixed(2) : Number.isInteger(n) ? n : n.toFixed(1)}`;
   return `${f(p.in)} in / ${f(p.out)} out per million tokens`;
 }
 

@@ -274,6 +274,7 @@ textarea.text-input { min-height: 150px; resize: vertical; line-height: 1.55; }
 .key-row { display: flex; gap: 10px; align-items: center; }
 .key-row .text-input { flex: 1; }
 .status-ok { color: var(--success); font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; }
+label > .status-missing, label > .status-ok { white-space: nowrap; margin-left: 12px; }
 .status-missing { color: var(--smoke); font-size: 12.5px; }
 
 @keyframes fade { from { opacity: 0 } to { opacity: 1 } }

@@ -51,7 +51,7 @@ describe("B-roll: your own file, and your choices for what is sent", () => {
     await screen.findByRole("option", { name: "Kie: Other video" });
     fireEvent.change(screen.getByRole("combobox", { name: "Video model" }), { target: { value: "kie|video-b" } });
     fireEvent.change(screen.getByRole("textbox", { name: "How it moves (optional)" }), { target: { value: "camera pushes in" } });
-    fireEvent.change(screen.getAllByRole("combobox", { name: "Shape" }).at(-1)!, { target: { value: "9:16" } });
+    fireEvent.change(screen.getAllByRole("combobox", { name: "Shape" }).slice(-1)[0], { target: { value: "9:16" } });
     fireEvent.click(screen.getByRole("button", { name: /Make 1 video/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(calls.queue).toHaveBeenCalledWith("d", ["B01-01"], "kie", "video-b", { _aspect: "9:16" }, ["Camera and motion: camera pushes in"], "video"));
