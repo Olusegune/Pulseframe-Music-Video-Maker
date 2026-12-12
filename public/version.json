@@ -1,7 +1,7 @@
 {
-  "version": "1.116.0",
+  "version": "1.117.0",
   "date": "12 Dec 2026",
   "notes": [
-    "Cutaways now get the film's colour grade, with a switch per clip, and Colour Studio can grade one cutaway. Preview build."
+    "The main player now shows cutaways and the title card as you scrub and play. Preview build."
   ]
 }

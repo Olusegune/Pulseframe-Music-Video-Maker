@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.117.0 (2026-12-12) preview build
+
+- **The main player shows your cutaways.** B-roll, including a title card built as a cutaway, used to appear only in Preview and in the exported file. The colour grade still shows in Preview and export.
+
 ## 1.116.0 (2026-12-12) preview build
 
 - **Cutaways are colour graded.** The film's grade now goes on B-roll too (it used to stop at the main shots). Each clip has **Use the film's colour grade**, and Colour Studio can grade one cutaway.
