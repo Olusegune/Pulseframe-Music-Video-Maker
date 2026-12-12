@@ -126,15 +126,43 @@ def check_picture(guard: dict, rows: list[dict]) -> dict:
     return _check("picture", "Right picture shown", "pass", f"{checked} shots compared with their takes: each shows the part the plan says{note}.")
 
 
-def check_black(guard: dict) -> dict:
-    found = [f for f in guard.get("findings", []) if f["code"] == "black_frames"]
+def planned_cover_spans(d: str) -> list[tuple[float, float]]:
+    """Stretches the person covered on purpose with a full-frame fill layer (a title sequence that opens on black, a fade through black): black and still there is the plan."""
+    try:
+        with open(os.path.join(d, "overlays.json"), encoding="utf-8-sig") as fh:
+            items = (json.load(fh) or {}).get("overlays", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    spans = []
+    for o in items:
+        if isinstance(o, dict) and o.get("kind") == "fill" and (o.get("cover") or float(o.get("opacity", 1.0) or 0) >= 0.95):
+            try:
+                spans.append((float(o["start"]), float(o["end"])))
+            except (KeyError, TypeError, ValueError):
+                continue
+    spans.sort()
+    merged: list[list[float]] = []
+    for a, b in spans:
+        if merged and a <= merged[-1][1] + 0.3:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    return [(a, b) for a, b in merged]
+
+
+def _inside_cover(f: dict, covers: list[tuple[float, float]]) -> bool:
+    return any(f.get("start", 0) >= a - 0.3 and f.get("end", 0) <= b + 0.3 for a, b in covers)
+
+
+def check_black(guard: dict, covers: list[tuple[float, float]] | None = None) -> dict:
+    found = [f for f in guard.get("findings", []) if f["code"] == "black_frames" and not _inside_cover(f, covers or [])]
     if found:
         return _check("black", "Unplanned black", "warn", f"{len(found)} black stretches the plan does not call for.", [{"from_s": f.get("start"), "to_s": f.get("end")} for f in found])
     return _check("black", "Unplanned black", "pass", "No black stretch beyond the planned dips and gaps.")
 
 
-def check_frozen(guard: dict, rows: list[dict], fps: int) -> dict:
-    found = [f for f in guard.get("findings", []) if f["code"] == "frozen_picture"]
+def check_frozen(guard: dict, rows: list[dict], fps: int, covers: list[tuple[float, float]] | None = None) -> dict:
+    found = [f for f in guard.get("findings", []) if f["code"] == "frozen_picture" and not _inside_cover(f, covers or [])]
     held = sorted((r["start"], r["end"]) for r in rows if "no_take" in r["flags"] or (r.get("plan") and r["plan"]["frozen_s"] > fitmod.TOLERANCE_S))   # a storyboard card, or a take shorter than its shot (its last picture is held), as planned
     merged: list[list[float]] = []
     for a, b in held:                                           # neighbouring cards look alike, so the detector sees one long stillness
@@ -200,8 +228,9 @@ def validate(d: str, film: str, duration: float, fps: int, items: list[dict], pl
         w, h = _size(film)
         guard = guardian.verify(d, film, duration, fps, w, h, items, planned_black)
     rows = fitmod.analyze(d, fps)["rows"]
+    covers = planned_cover_spans(d)
     checks = [check_duration(film, duration, fps, guard), check_ledger(ledger, duration, fps), check_lost(rows), check_picture(guard, rows),
-              check_black(guard), check_frozen(guard, rows, fps), check_media(rows), check_sync(d, film, fps, shot_sound)]
+              check_black(guard, covers), check_frozen(guard, rows, fps, covers), check_media(rows), check_sync(d, film, fps, shot_sound)]
     lost = [s for s in lost_footage(rows) if s["lost_s"] > fitmod.TOLERANCE_S]
     status = worst(checks)
     bad = [c for c in checks if c["status"] in ("warn", "fail")]

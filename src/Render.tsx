@@ -4,6 +4,7 @@ import { reviewSummary } from "./reviewSwap";
 import { Sheet } from "./Sheet";
 import { LookCheck } from "./LookCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { savePick, usablePick } from "./modelPick";
 import { Takes } from "./Takes";
 import { Fold } from "./Fold";
 import { ModelCompare } from "./ModelCompare";
@@ -72,10 +73,11 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   onQueued: (jobs: Job[]) => void; onSettings: () => void; lookId: string; keyframeKey?: string | null; frame?: string; quality?: string; onBack?: () => void;
   approvedTake?: string | null; onTakeChosen?: () => void;
 }) {
-  const [provider, setProvider] = useState(defaultProvider(keys));
-  const [chosen, setModel] = useState(AUTO_MODEL[defaultProvider(keys)]);
+  const remembered = useMemo(() => usablePick(dir, (p) => Boolean((keys as Record<string, unknown>)[p])), [dir, keys]);   // what the person last picked for this project
+  const [provider, setProvider] = useState(remembered?.provider ?? defaultProvider(keys));
+  const [chosen, setModel] = useState(remembered?.model ?? AUTO_MODEL[defaultProvider(keys)]);
   const { route } = useRouting(dir);
-  const routed = useRef(false);
+  const routed = useRef(Boolean(remembered));
   useEffect(() => {   // start from what the project's mode picks (once; the user can still change it)
     const p = route?.video;
     if (!routed.current && p?.provider) { routed.current = true; setProvider(p.provider); setModel(p.model!); }   // incl. ComfyUI (Hybrid / Local First)
@@ -86,11 +88,12 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   useEffect(() => {
     if (director) return;
     if (advised?.provider === provider) { setModel(advised.model); return; }
+    if (remembered?.provider === provider) { setModel(remembered.model); return; }
     const m = premium ? PREMIUM_MODEL[provider] : undefined;
     if (m) setModel(m);
     else if (route?.video.provider === provider && route.video.model) setModel(route.video.model);
     else setModel(AUTO_MODEL[provider] ?? "");
-  }, [director, premium, provider, route?.video.provider, route?.video.model, advised]);
+  }, [director, premium, provider, route?.video.provider, route?.video.model, advised, remembered]);
   const [measured, setMeasured] = useState<{ confident: boolean; suggest: number; note: string } | "busy" | null>(null);
   const [nudge, setNudge] = useState(0);        // lip-sync: seconds the mouth is moved against the song when the film is exported
   useEffect(() => { let live = true; api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id }).then((r) => { if (live) setNudge(r.seconds); }).catch(() => {}); return () => { live = false; }; }, [dir, shot.id]);
@@ -248,21 +251,21 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
           <>
             <div className="seg" role="group" aria-label="Provider">
               {(["fal", "kie", "google", "comfyui"] as const).map((p) => (
-                <button key={p} className={provider === p ? "on" : ""} onClick={() => { setAdvised(null); setProvider(p); setModel(AUTO_MODEL[p] ?? ""); setPins({}); }}>
+                <button key={p} className={provider === p ? "on" : ""} onClick={() => { setAdvised(null); setProvider(p); setModel(AUTO_MODEL[p] ?? ""); savePick(dir, p, AUTO_MODEL[p] ?? ""); setPins({}); }}>
                   <i className={`key-dot ${p === "comfyui" || keys[p] ? "on" : ""}`} title={p === "comfyui" ? "Runs on your computer" : keys[p] ? "Key added" : "No key yet"} />
                   {PROVIDER_NAME[p]}
                 </button>
               ))}
             </div>
             <label className="mini-label" htmlFor="model">Model</label>
-            <ModelPicker id="model" catalog={catalog} value={chosen} label="Model" onChange={(m) => { setModel(m); setPins({}); }}
-                         onBlur={(v) => { if (!v) setModel(AUTO_MODEL[provider] ?? ""); setPins({}); }}  onRefresh={async () => { setCatalog(await api.renderCatalog(provider, "video", true)); setCatalogError(""); }} />
+            <ModelPicker id="model" catalog={catalog} value={chosen} label="Model" onChange={(m) => { setModel(m); savePick(dir, provider, m); setPins({}); }}
+                         onBlur={(v) => { if (!v) { setModel(AUTO_MODEL[provider] ?? ""); savePick(dir, provider, AUTO_MODEL[provider] ?? ""); } setPins({}); }}  onRefresh={async () => { setCatalog(await api.renderCatalog(provider, "video", true)); setCatalogError(""); }} />
             <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
               : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : catalogError || "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
           </>
         )}
         <ModelAdvice dir={dir} shot={shot.id} keys={keys} provider={provider} model={chosen}
-                     onUse={(p, m) => { routed.current = true; setAdvised({ provider: p, model: m }); setProvider(p as typeof provider); setModel(m); setPins({}); }} />
+                     onUse={(p, m) => { routed.current = true; setAdvised({ provider: p, model: m }); setProvider(p as typeof provider); setModel(m); savePick(dir, p, m); setPins({}); }} />
         <button className="btn ghost small" onClick={() => setComparing(true)} disabled={!(keys.fal || keys.kie || keys.google)}><I.Film size={13} /> Compare models…</button>
         <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="video"
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />

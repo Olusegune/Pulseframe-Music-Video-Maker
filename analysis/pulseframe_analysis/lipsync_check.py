@@ -173,13 +173,27 @@ def timing_shot(d: str, shot: dict, take: dict) -> dict:
     return res
 
 
+def why_not_singing(d: str, shot: dict) -> str:
+    """In plain words, why a shot is not treated as singing: so a person who can hear a voice there knows what to change (mark the shot as singing, add the lyric line, put the singer on screen)."""
+    from .render import read_only, sing_setting
+    chosen = sing_setting(d, shot.get("id"))
+    if chosen in ("off", "silent"):
+        return "it is marked as not singing"
+    if not shot.get("performers"):
+        return "no performer is on screen in it (name the singer on the shot, or mark the shot as singing)"
+    song_map = read_only(os.path.join(d, "songmap.json"), {}) or {}
+    if not any(l.get("start") is not None and l["start"] < shot["end"] and (l.get("end") or l["start"]) > shot["start"] for l in song_map.get("lyrics", [])):
+        return "no lyric line falls under it (add the line in the lyrics, or mark the shot as singing)"
+    return "its lyric lines belong to someone who is not on screen in it"
+
+
 def timing(d: str, shots: list[str] | None = None) -> dict:
     """Free and local: for each singing shot in use, how closely the sound in its take follows the song's vocal. No AI, nothing sent anywhere."""
     from .library import chosen_take, shot_state
     from .render import Store, _load_plan, singing
     plan_name, plan = _load_plan(d)
     store, state = Store(d), shot_state(d)
-    rows = []
+    rows, skipped = [], []
     for sc in plan.get("scenes", []):
         for sh in sc["shots"]:
             if shots and sh["id"] not in shots:
@@ -190,8 +204,12 @@ def timing(d: str, shots: list[str] | None = None) -> dict:
                 j = next(x for x in store.jobs if x["id"] == t["id"])
                 store.update(j, audio_timing=res)
                 rows.append({"shot": sh["id"], **res})
-    return {"checked": len(rows), "rows": rows,
-            "note": "" if rows else "No shot in use shows someone singing."}
+            elif shots and t and t.get("media_kind") != "image":      # asked for by name, so say why it was not checked instead of staying silent
+                skipped.append({"shot": sh["id"], "why": why_not_singing(d, sh)})
+    note = "" if rows else "No shot in use shows someone singing."
+    if skipped:
+        note = (note + " " if note else "") + "Not checked: " + "; ".join(f"{x['shot']} ({x['why']})" for x in skipped) + "."
+    return {"checked": len(rows), "rows": rows, "skipped": skipped, "note": note}
 
 
 def run(d: str, shots: list[str] | None = None) -> dict:
