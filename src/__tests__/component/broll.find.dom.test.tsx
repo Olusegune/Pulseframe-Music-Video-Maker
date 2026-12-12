@@ -38,4 +38,12 @@ describe("finding and placing a cutaway", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Put on the film at 0:30.0" })[0]);
     await waitFor(() => expect(timeline).toHaveBeenCalledWith("d", "place", { source: "B08-01", at: 30, seconds: 3, track: "T2" }));
   });
+  it("lets one clip keep its own colours", async () => {
+    render(<BrollSheet dir="d" duration={60} time={10} onClose={() => {}} jobs={[job as never]} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Rain.*0:03/ }));
+    const box = screen.getByRole("checkbox", { name: "Use the film's colour grade" }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    await waitFor(() => expect(timeline).toHaveBeenCalledWith("d", "set_clip", { clip: "C0001", graded: false }));
+  });
 });

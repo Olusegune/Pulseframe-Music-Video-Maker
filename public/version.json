@@ -1,7 +1,7 @@
 {
-  "version": "1.115.0",
+  "version": "1.116.0",
   "date": "12 Dec 2026",
   "notes": [
-    "B-roll is easier to find: add it from a shot, and every cutaway video or picture is listed, playable and searchable. Preview build."
+    "Cutaways now get the film's colour grade, with a switch per clip, and Colour Studio can grade one cutaway. Preview build."
   ]
 }
