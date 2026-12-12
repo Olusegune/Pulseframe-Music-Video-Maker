@@ -668,7 +668,7 @@ export type CameraVocab = Record<CameraGroup, { label: string; terms: { id: stri
 export type ShotCamera = { shot: string; picked: Partial<Record<CameraGroup, string>>; detected: Record<CameraGroup, string | null>;
   director: { framing: string; lens: string; movement: string; lighting: string; energy: string };
   effective: { framing: string; movement: string; lens: string; lighting: string; focus: string }; changed_since_take: boolean };
-export type EditorPackage ={ path: string; folder: string; target: "premiere" | "resolve" | "aftereffects"; app: string; film: string; sequences: number; shot_clips: number;
+export type EditorPackage ={ path: string; folder: string; target: "premiere" | "resolve" | "aftereffects"; app: string; film: string; sequences: number; shot_clips: number; cutaway_clips?: number;
   missing: string[]; steps: string; markers?: number; stems?: { name: string; kind: "music" | "vocals" | "dialogue" | "mix"; speaker?: string | null }[]; captions?: string | null; edl?: string | null };
 export type SpokenLine = { id: string; character: string; text: string; start: number; emotion?: string | null; onscreen?: boolean; duck?: boolean; gain_db?: number; recording?: string; recording_name?: string;
   state?: "recorded" | "voiced" | "to voice" | "no voice" | "stale"; duration?: number | null; end?: number | null };

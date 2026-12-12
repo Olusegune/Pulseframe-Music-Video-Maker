@@ -161,7 +161,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
             {pkg && <div className="editor-done">
               <div className="status-ok"><I.Check size={16} /> {pkg.target === "aftereffects" ? "Script and lists for" : "Import file for"} {pkg.app} {pkg.target === "aftereffects" ? "are" : "is"} ready</div>
               <div className="dim">{pkg.steps}</div>
-              <div className="dim">{pkg.target === "aftereffects" ? `One composition with ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} and the audio tracks` : pkg.sequences === 2 ? `Two timelines: the finished film, and ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} laid out to re-edit` : "One timeline: the finished film"}.
+              <div className="dim">{pkg.target === "aftereffects" ? `One composition with ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} and the audio tracks` : pkg.sequences === 2 ? `Two timelines: the finished film, and ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} laid out to re-edit` : "One timeline: the finished film"}{pkg.cutaway_clips ? `, with ${pkg.cutaway_clips} cutaway${pkg.cutaway_clips === 1 ? "" : "s"} on top` : ""}.
                 {pkg.missing.length > 0 ? ` ${pkg.missing.length} shot${pkg.missing.length === 1 ? " has" : "s have"} no take yet and ${pkg.missing.length === 1 ? "is" : "are"} left out of the shots timeline.` : ""}
                 {" "}The files are used where they are: keep them in place, or relink in {pkg.app} if you move them.</div>
               {!!pkg.stems?.length && <div className="dim">Audio tracks: {pkg.stems.map((s) => s.name.replace(/\.wav$/, "")).join(", ")}.</div>}

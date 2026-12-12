@@ -1,7 +1,7 @@
 {
-  "version": "1.117.2",
+  "version": "1.117.3",
   "date": "12 Dec 2026",
   "notes": [
-    "The main player now shows cutaways and the title card as you scrub and play. Preview build."
+    "Cutaways, title and end cards now come through when you send a film to DaVinci Resolve, Premiere Pro or After Effects. Preview build."
   ]
 }

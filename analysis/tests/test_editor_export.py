@@ -134,3 +134,35 @@ def test_a_project_without_shots_still_gets_the_finished_film_timeline(tmp_path)
 def test_a_windows_path_is_written_the_way_premiere_writes_it():
     assert X._url(r"C:\Users\Ada Lovelace\My Films\a&b.mp4") == "file://localhost/C%3a/Users/Ada%20Lovelace/My%20Films/a%26b.mp4" or sys.platform != "win32"
     assert X._timebase(23.976) == (24, True) and X._timebase(24.0) == (24, False) and X._timebase(29.97) == (30, True) and X._timebase(25) == (25, False)
+
+
+def test_the_cutaways_come_through_above_the_shots(project):
+    d, film = project
+    from pulseframe_analysis import timeline as T
+    video = T.add_source(d, "City", "a city", 1.0)["source"]
+    still = T.add_source(d, "End card", "a card", 1.0)["source"]
+    empty = T.add_source(d, "Not made yet", "nothing", 1.0)["source"]
+    _clip(os.path.join(d, "generations", "city.mp4"), 1.0, False, "blue")
+    subprocess.run([E.ffmpeg(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=white:s=160x90", "-frames:v", "1", os.path.join(d, "generations", "card.png")], check=True, creationflags=E.NO_WINDOW)
+    jobs = json.load(open(os.path.join(d, "jobs.json")))["jobs"]
+    jobs += [{"id": "b1", "shot_id": video, "plan": "production", "state": "ready", "output": "generations/city.mp4", "created": 2, "kind": "video", "provider": "fal"},
+             {"id": "b2", "shot_id": still, "plan": "production", "state": "ready", "output": "generations/card.png", "created": 2, "kind": "video", "media_kind": "image", "provider": "fal"}]
+    json.dump({"jobs": jobs}, open(os.path.join(d, "jobs.json"), "w"))
+    first = T.place(d, video, 0.5, 1.0)
+    T.place(d, still, 2.0, 1.0)
+    T.place(d, empty, 3.0, 0.5)
+    T.trim(d, _clip_id(d, video), head_s=0.25)
+    r = X.package(d, "resolve")
+    assert first and r["cutaway_clips"] == 2 and r["shot_clips"] == 2 and empty in r["missing"]
+    shots_seq = list(ET.parse(r["path"]).getroot().iter("sequence"))[1]
+    tracks = shots_seq.findall("media/video/track")
+    assert len(tracks) == 2                                                                    # the shots, and the one B-roll layer above them
+    got = [(c.find("name").text.split(" - ")[0], c.find("start").text, c.find("end").text, c.find("in").text) for c in tracks[1].findall("clipitem")]
+    assert got == [(video, "18", "36", "6"), (still, "48", "72", "0")]                        # 0.75 s on for 0.75 s from 0.25 s into the file; the still for its full second
+    ae = X.package(d, "aftereffects")
+    assert ae["cutaway_clips"] == 2 and ae["shot_clips"] == 2
+
+
+def _clip_id(d, source):
+    from pulseframe_analysis import timeline as T
+    return next(c["id"] for c in T.load(d)["clips"] if c["source"] == source)

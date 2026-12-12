@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.117.3 (2026-12-12) preview build
+
+- **Cutaways now go to your editor.** Send to DaVinci Resolve, Premiere Pro and After Effects left out every B-roll cutaway, title and end cards among them. They now sit above the shots, where the film shows them.
+
 ## 1.117.2 (2026-12-12) preview build
 
 - **The Video tab keeps your latest model choice.** It could go back to the one you had picked earlier.

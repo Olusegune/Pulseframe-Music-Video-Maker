@@ -9,7 +9,8 @@ with a bin of two timelines:
 
   <title>: finished film            the exported film as one clip, picture and sound, ready to trim, grade or add to
   <title>: shots (to re-edit)       every shot's chosen take laid out at its place in the song, over the film's own soundtrack
-                                    (without the captions and text, which are drawn into the film), so any shot can be re-cut
+                                    (without the captions and text, which are drawn into the film), so any shot can be re-cut. The B-roll cutaways lie on their own video
+                                    tracks above the shots, where the film shows them (their fades, size and place on screen, and a picture's gentle movement, are not carried over)
 
 With `stems` the second timeline has the sound as separate audio tracks (music, vocals, dialogue, one per speaker, and the exported film's own mix switched off) instead of one
 mixed track, and both timelines carry markers for the song's sections and the spoken lines. Beside the XML go the captions (.srt: the lyrics and the spoken lines) and an .edl of
@@ -116,8 +117,9 @@ def _file(parent, ids: dict, path: str, info: dict):
     return f
 
 
-def _clip(track, ids: dict, n: list, name: str, path: str, info: dict, seq_fps: float, start: float, length: float, kind: str, link_to: str | None = None):
-    """One clip on a track: placed at `start` seconds for `length` seconds, taken from the start of its file."""
+def _clip(track, ids: dict, n: list, name: str, path: str, info: dict, seq_fps: float, start: float, length: float, kind: str, link_to: str | None = None,
+          src_in: float = 0.0):
+    """One clip on a track: placed at `start` seconds for `length` seconds, taken from `src_in` seconds into its file."""
     tb, _ = _timebase(seq_fps)
     s = round(start * tb)
     e = s + max(1, round(length * tb))
@@ -131,8 +133,9 @@ def _clip(track, ids: dict, n: list, name: str, path: str, info: dict, seq_fps: 
     _rate(c, info["fps"])
     _sub(c, "start", s)
     _sub(c, "end", e)
-    _sub(c, "in", 0)
-    _sub(c, "out", max(1, round(length * ftb)))
+    first = max(0, round(src_in * ftb))
+    _sub(c, "in", first)
+    _sub(c, "out", first + max(1, round(length * ftb)))
     _file(c, ids, path, info)
     if kind == "audio":
         st = _sub(c, "sourcetrack")
@@ -274,6 +277,29 @@ def _takes(d: str) -> tuple[list[dict], list[str]]:
     return out[:MAX_CLIPS], missing
 
 
+def _cutaways(d: str, film_s: float, fps: float) -> tuple[list[dict], list[str]]:
+    """The B-roll as the film shows it (visible tracks only), bottom track first: [{id, track, start, length, src_in, path, info}], and the ids of cutaways with nothing to show yet."""
+    if not os.path.isfile(os.path.join(d, "timeline.json")):
+        return [], []
+    from . import timeline
+    out, missing = [], []
+    for c in timeline.resolve(d):
+        start, src_in = c["at"] / timeline.FPS, c["src_in"] / timeline.FPS
+        if start >= film_s:
+            continue
+        info = probe(c["file"]) if c["file"] else None
+        if not info or not info["video"] or (c["kind"] == "video" and info["duration"] <= src_in):
+            missing.append(c["source"])
+            continue
+        length = min(c["len"] / timeline.FPS, film_s - start)
+        if c["kind"] == "image":                       # a still lasts as long as it is asked to
+            info, src_in = {**info, "duration": film_s, "fps": fps, "audio": False}, 0.0
+        else:
+            length = min(length, info["duration"] - src_in)
+        out.append({"id": c["source"], "track": c["order"], "start": start, "length": max(0.04, length), "src_in": src_in, "path": c["file"], "info": info})
+    return out[:MAX_CLIPS], missing
+
+
 AE_JSX = r"""// PULSEFRAME: builds the project in After Effects.  File > Scripts > Run Script File...  (not tested against a real After Effects here: see README.txt)
 (function () {
   var TITLE = %(title)s, FPS = %(fps)s, W = %(w)d, H = %(h)d, DUR = %(dur)s;
@@ -299,7 +325,7 @@ AE_JSX = r"""// PULSEFRAME: builds the project in After Effects.  File > Scripts
     if (it) {
       layer = comp.layers.add(it);
       layer.name = SHOTS[i].id;
-      layer.startTime = SHOTS[i].start;
+      layer.startTime = SHOTS[i].start - (SHOTS[i].offset || 0);
       layer.inPoint = SHOTS[i].start;
       layer.outPoint = SHOTS[i].start + SHOTS[i].length;
       if (layer.hasAudio) { layer.audioEnabled = false; }   // the shots' own sound is in the film mix; the stems are the sound to balance
@@ -368,6 +394,10 @@ def package_ae(d: str, film: str | None = None) -> dict:
             continue
         shots.append({"id": tk["id"], "start": round(tk["start"], 3), "length": round(max(0.04, min(tk["end"] - tk["start"], ti["duration"], fi["duration"] - tk["start"])), 3),
                       "path": tk["path"].replace("\\", "/")})
+    cuts, no_picture = _cutaways(d, fi["duration"], fi["fps"])
+    missing += no_picture
+    n_shots = len(shots)
+    shots += [{"id": c["id"], "start": round(c["start"], 3), "length": round(c["length"], 3), "offset": round(c["src_in"], 3), "path": c["path"].replace("\\", "/")} for c in cuts]   # added last: on top
     markers = [{"t": round(s, 3), "name": n} for s, n, _ in sorted(_marker_items(d))]
     audio = [{"name": s["name"], "path": s["path"].replace("\\", "/")} for s in files]
     jsx = AE_JSX % {"title": json.dumps(safe), "fps": json.dumps(round(fi["fps"], 3)), "w": fi["w"], "h": fi["h"], "dur": json.dumps(round(fi["duration"], 3)),
@@ -386,7 +416,7 @@ def package_ae(d: str, film: str | None = None) -> dict:
     with open(os.path.join(out_dir, "README.txt"), "w", encoding="utf-8") as f:
         f.write(AE_README.format(audio=audio_dir, srt=cap if n_cap else "(none: the film has no captions)"))
     return {"path": os.path.join(out_dir, "import.jsx"), "folder": out_dir, "target": "aftereffects", "app": "After Effects", "film": os.path.basename(film),
-            "sequences": 1, "shot_clips": len(shots), "missing": sorted(set(missing)), "markers": len(markers), "stems": [{"name": s["name"], "kind": s["kind"], "speaker": s.get("speaker")} for s in files],
+            "sequences": 1, "shot_clips": n_shots, "cutaway_clips": len(cuts), "missing": sorted(set(missing)), "markers": len(markers), "stems": [{"name": s["name"], "kind": s["kind"], "speaker": s.get("speaker")} for s in files],
             "captions": cap if n_cap else None, "edl": None,
             "steps": "In After Effects: File > Scripts > Run Script File, choose import.jsx. See README.txt in the folder."}
 
@@ -434,13 +464,15 @@ def package(d: str, target: str, film: str | None = None, stems: bool = False) -
 
     _markers(seq, fps, markers)
     takes, missing = _takes(d)
+    cuts, no_picture = _cutaways(d, fi["duration"], fps)
+    missing += no_picture
     clips = 0
     edl_takes: list[dict] = []
     stem_files: list[dict] = []
     if stems:
         from . import stems as stems_mod
         stem_files = stems_mod.make(d, os.path.join(out_dir, "audio"), fi["duration"], film)
-    if takes:
+    if takes or cuts:
         seq2, vt2, at2, audio2 = _sequence(kids, "sequence-2", f"{safe}: shots (to re-edit)", fps, w, h, fi["duration"])
         for t in takes:
             ti = probe(t["path"])
@@ -466,6 +498,10 @@ def package(d: str, target: str, film: str | None = None, stems: bool = False) -
                     _sub(track, "enabled", "FALSE")          # after the clips, where the format wants it
         elif fi["audio"]:
             _clip(at2, ids, n, os.path.basename(film) + " (sound)", film, fi, fps, 0, fi["duration"], "audio")
+        upper: dict = {}
+        for c in cuts:                                       # one video track per B-roll layer, above the shots, in the same order
+            track = upper[c["track"]] if c["track"] in upper else upper.setdefault(c["track"], _sub(seq2.find("media/video"), "track"))
+            _clip(track, ids, n, f"{c['id']} - {os.path.basename(c['path'])}", c["path"], c["info"], fps, c["start"], c["length"], "video", src_in=c["src_in"])
         _markers(seq2, fps, markers)
     ET.indent(root)
     out = os.path.join(out_dir, f"{safe} - {app}.xml")
@@ -480,8 +516,8 @@ def package(d: str, target: str, film: str | None = None, stems: bool = False) -
     n_cap = write_captions(d, cap)
     edl = os.path.join(out_dir, f"{safe} - shots.edl")
     n_edl = write_edl(edl, safe, fps, edl_takes) if edl_takes else 0
-    return {"path": out, "folder": out_dir, "target": target, "app": app, "film": os.path.basename(film), "sequences": 2 if takes else 1,
-            "shot_clips": clips, "missing": sorted(set(missing)), "steps": steps.format(bin=bin_name), "markers": len(markers),
+    return {"path": out, "folder": out_dir, "target": target, "app": app, "film": os.path.basename(film), "sequences": 2 if takes or cuts else 1,
+            "shot_clips": clips, "cutaway_clips": len(cuts), "missing": sorted(set(missing)), "steps": steps.format(bin=bin_name), "markers": len(markers),
             "stems": [{"name": s["name"], "kind": s["kind"], "speaker": s.get("speaker")} for s in stem_files],
             "captions": cap if n_cap else None, "edl": edl if n_edl else None}
 
