@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.117.1 (2026-12-12) preview build
+
+- **No more doubled lettering in the main player.** A text layer or cutaway changed outside the window stayed on screen as it was before. The player now reads them again when you come back to the window.
+
 ## 1.117.0 (2026-12-12) preview build
 
 - **The main player shows your cutaways.** B-roll, including a title card built as a cutaway, used to appear only in Preview and in the exported file. The colour grade still shows in Preview and export.

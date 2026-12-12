@@ -28,8 +28,10 @@ export function PlayerBroll({ dir, time, playing, stamp }: { dir: string; time: 
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     let live = true;
-    Promise.resolve(api.timeline<State>(dir, "state")).then((s) => { if (live) setSt(s ?? {}); }).catch(() => { if (live) setSt({}); });
-    return () => { live = false; };
+    const pull = () => Promise.resolve(api.timeline<State>(dir, "state")).then((s) => { if (live) setSt(s ?? {}); }).catch(() => { if (live) setSt({}); });
+    pull();
+    window.addEventListener("focus", pull);                              // the project can be changed outside this window
+    return () => { live = false; window.removeEventListener("focus", pull); };
   }, [dir, stamp]);
   const now = cutawayAt(st, time);
   const at = now ? (now.clip.src_in ?? 0) / FPS + (time - now.clip.at_s) : 0;

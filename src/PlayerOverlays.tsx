@@ -34,7 +34,8 @@ export function PlayerOverlays({ dir, time, selected, onSelect, beat, accents }:
     const pull = () => api.overlays(dir, "list").then(setItems).catch(() => setItems([]));
     pull();
     window.addEventListener("pf-overlays-changed", pull);
-    return () => window.removeEventListener("pf-overlays-changed", pull);
+    window.addEventListener("focus", pull);                              // the project can be changed outside this window
+    return () => { window.removeEventListener("pf-overlays-changed", pull); window.removeEventListener("focus", pull); };
   }, [dir]);
 
   const here = (o: Overlay) => o.enabled && o.placed && o.start != null && o.end != null && time >= o.start && time <= o.end;
