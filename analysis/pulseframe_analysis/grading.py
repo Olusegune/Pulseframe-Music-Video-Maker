@@ -494,7 +494,10 @@ def _shots(d: str) -> list[dict]:
         _, plan = load_plan(d)
     except SystemExit:
         return []
-    return [{"id": sh["id"], "scene": sc.get("number"), "heading": sc.get("heading", "")} for sc in plan.get("scenes", []) for sh in sc.get("shots", []) if isinstance(sh, dict) and sh.get("id")]
+    from . import timeline
+    main = [{"id": sh["id"], "scene": sc.get("number"), "heading": sc.get("heading", "")} for sc in plan.get("scenes", []) for sh in sc.get("shots", []) if isinstance(sh, dict) and sh.get("id")]
+    have = {s["id"] for s in main}
+    return main + [{"id": s["id"], "scene": None, "heading": f"Cutaway: {s.get('name') or s['id']}"} for s in timeline.source_shots(d) if s["id"] not in have]
 
 
 def _scope_ok(scope: str, key) -> str:
@@ -606,8 +609,10 @@ def _look(d: str, shot_id: str, grade: dict | None):
     shot_id = check_id(shot_id, "shot")
     plan_name, plan = load_plan(d)
     scene = next((sc for sc in plan.get("scenes", []) for sh in sc.get("shots", []) if sh.get("id") == shot_id), None)
-    if scene is None:
+    from . import timeline
+    if scene is None and not timeline.source(d, shot_id):      # a cutaway is not in the plan's scenes, but it is in the film
         raise SystemExit("That shot is not in the film.")
+    scene = scene or {}
     jobs = (_read(os.path.join(d, "jobs.json"), {"jobs": []}) or {}).get("jobs", [])
     take = chosen_take(d, shot_id, plan_name, jobs, shot_state(d))
     src = inside(d, take["output"]) if take else None

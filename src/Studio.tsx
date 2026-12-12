@@ -7,6 +7,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useLayoutE
 import { toggleShotSound } from "./ShotSound";
 import { Palette, type Command } from "./Palette";
 import { PlayerOverlays } from "./PlayerOverlays";
+import { PlayerBroll } from "./PlayerBroll";
 import { api, errorText, fmtTime, type BoardShot, type FitChoice, type EngineEvent, type LoadedProject, type Plan, type Scene, type Shot, type SongMap } from "./api";
 import * as I from "./icons";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, JobChip, latestJobs, RenderPanel } from "./Render";
@@ -65,7 +66,7 @@ import { InsertFrameSheet } from "./InsertFrame";
 import { LayersPanel } from "./Layers";
 import { LayerStrip } from "./LayerStrip";
 import { LayerLanes, LANE_H } from "./LayerLanes";
-import { BrollSheet } from "./BrollSheet";
+import { BrollSheet, type OverShot } from "./BrollSheet";
 import { SimpleBoard } from "./SimpleBoard";
 import { ProductionSheet } from "./ProductionSheet";
 import { UpscaleSheet, type UpscaleRequest } from "./UpscaleSheet";
@@ -176,6 +177,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [dreviewOpen, setDreviewOpen] = useState(false);
   const [brollOpen, setBrollOpen] = useState(false);
+  const [brollOver, setBrollOver] = useState<OverShot | null>(null);
   const [cardsOpen, setCardsOpen] = useState(false);
   const [prodOpen, setProdOpen] = useState(false);
   const [lanesOpen, setLanesOpen] = useState(false);
@@ -462,6 +464,12 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     setTime(c);
   }, [map]);
   useEffect(() => { if (playing) setPinned(false); }, [playing]);
+  const brollFor = (id: string) => {                              // B-roll over one shot: the sheet opens knowing where it goes
+    const sh = shots.find((x) => x.id === id);
+    if (!sh) return;
+    if (time < sh.start || time >= sh.end) seek(sh.start);
+    setBrollOver({ id: sh.id, start: sh.start, end: sh.end }); setBrollOpen(true);
+  };
   useEffect(() => { setPinned(true); }, [sel]);
 
   useEffect(() => {
@@ -746,6 +754,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
                                  hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
               <div className="empty">{plan ? "Press play to preview the song map" : "Add a script or press Direct My Video to plan shots"}</div>}
+            {plan && <PlayerBroll dir={project.dir} time={time} playing={playing} stamp={`${brollOpen}:${jobs.length}:${histTick}`} />}
             <PlayerOverlays dir={project.dir} time={time} beat={beatGrid(map)} accents={map?.accents} selected={layersOpen ? layerSel : null} onSelect={layersOpen ? setLayerSel : undefined} />
             <div className="subtitle" style={{ opacity: lyric ? 1 : 0 }}>{lyric?.text ?? ""}</div>
           </div>
@@ -757,6 +766,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             <button className="icon-btn" onClick={() => seek((map?.duration ?? 0))} aria-label="To end"><I.SkipFwd size={18} /></button>
             <div className="time num">{fmtTime(time)} / {fmtTime(map?.duration ?? 0)}</div>
             <button className="btn small ghost" onClick={() => { if (playing) toggle(); setPreviewOpen(true); }} title="A quick small version of the next few seconds, with layers and sound" disabled={!plan}>Preview</button>
+            {plan && <button className="btn small ghost" onClick={() => { const sh = shots.find((s) => time >= s.start && time < s.end); if (sh) brollFor(sh.id); else { setBrollOver(null); setBrollOpen(true); } }} title="Lay a cutaway video or picture over the shot you are looking at (free: nothing is rendered)">Add B-roll</button>}
             <input className="scrub" type="range" min={0} max={map?.duration ?? 0} step={0.04} value={Math.min(time, map?.duration ?? 0)}
                    aria-label="Scrub through the video" onChange={(e) => seek(Number(e.target.value))}
                    style={{ ["--v" as string]: `${map?.duration ? (time / map.duration) * 100 : 0}%` }} />
@@ -777,6 +787,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
         <Inspector key={histTick} sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
                    onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
+                   onBroll={plan ? brollFor : undefined}
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot): ShotTabs => {
                      const pj = jobs.filter((j) => j.plan === planName && j.shot_id === s.id && j.state !== "dismissed");
@@ -826,13 +837,14 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
       {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label="Show the timeline" title="Show the timeline (Ctrl+J)"><I.PanelBottom size={14} /> Show the timeline <span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
-      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} onSpoken={() => setSpokenOpen(true)} onBroll={plan ? () => setBrollOpen(true) : undefined} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
+      {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} onSpoken={() => setSpokenOpen(true)} onBroll={plan ? () => { setBrollOver(null); setBrollOpen(true); } : undefined} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
                 onSeek={seek} onSelect={(s) => { setSel(s); if (s?.kind === "shot") { const sh = shots.find((x) => x.id === s.id); if (sh) seek(sh.start); } }} />}
       {viewing && boardShot.get(viewing) && board && <ShotViewer dir={project.dir} shot={boardShot.get(viewing)!} library={board.library}
                                     onClose={() => setViewing(null)} onChanged={reloadBoard}
-                                    onRegenerate={() => { setSel({ kind: "shot", id: viewing }); setInspector(true); setViewing(null); }} />}
+                                    onRegenerate={() => { setSel({ kind: "shot", id: viewing }); setInspector(true); setViewing(null); }}
+                                    onBroll={plan ? () => { const id = viewing; setViewing(null); brollFor(id); } : undefined} />}
       {approvingKf && <ApproveKeyframes dir={project.dir} pending={pendingKf} onClose={() => setApprovingKf(false)}
                                         onDone={() => { setApprovingKf(false); refreshPendingKf(); reloadBoard(); onReload(); }} />}
       {autopilot && <Autopilot project={project} onClose={() => setAutopilot(false)} onReload={onReload} />}
@@ -864,7 +876,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                   onExport={() => { setCardsOpen(false); setExporting(true); }}
                                   onOpenShot={(id) => { setCardsOpen(false); setSel({ kind: "shot", id }); setInspector(true); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {upscaling && <UpscaleSheet dir={project.dir} req={upscaling} onClose={() => setUpscaling(null)} onChanged={() => { reloadBoard(); onReload(); mediaChanged(); }} />}
-      {brollOpen && <BrollSheet dir={project.dir} duration={map?.duration ?? 0} time={time} onClose={() => setBrollOpen(false)} onSeek={seek} onQueued={mergeJobs} jobs={jobs} />}
+      {brollOpen && <BrollSheet dir={project.dir} duration={map?.duration ?? 0} time={time} onClose={() => { setBrollOpen(false); setBrollOver(null); }} onSeek={seek} onQueued={mergeJobs} jobs={jobs} over={brollOver} />}
       {dreviewOpen && <DirectorsReviewSheet dir={project.dir} onClose={() => setDreviewOpen(false)} onSelectShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                             onOpenSuggestions={() => { setDreviewOpen(false); setAgentOpen(true); }} />}
       {versionsOpen && <VersionsSheet dir={project.dir} playhead={time} onClose={() => setVersionsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
@@ -959,7 +971,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
           plan && { id: "production", label: "Production run", hint: "The supervised production: what is left to make, the money reserved, and the one batch waiting for your answer (nothing is queued or charged here)", run: () => setProdOpen(true) },
           plan && { id: "shot-cards", label: "Shot cards", hint: "One card per shot: the lyric, what we see and its picture, with the models and the two buttons that make it", run: () => setCardsOpen(true) },
-          plan && { id: "broll", label: "B-roll", hint: "Cutaway shots laid over the film: direct a shot, make it like any other, then place, move, trim and split it on the song (free: nothing is rendered here)", run: () => setBrollOpen(true) },
+          plan && { id: "broll", label: "B-roll", hint: "Cutaway shots laid over the film: direct a shot, make it like any other, then place, move, trim and split it on the song (free: nothing is rendered here)", run: () => { setBrollOver(null); setBrollOpen(true); } },
           plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
           plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
           plan && { id: "model-plans", label: "Model plans: Economy, Balanced, Premium", hint: "The right model for each shot, three ways, with what each costs; nothing is spent", run: () => setAdvisorOpen(true) },
@@ -1146,7 +1158,8 @@ function Storyboard({ shot, scene, job, hidden }: { shot: Shot; scene?: Scene; j
 
 // ---------------- inspector ----------------
 
-function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, renderPanel, lookLabel, onLook, onOpenLibrary, onLibraryChanged }: {
+function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, renderPanel, lookLabel, onLook, onOpenLibrary, onLibraryChanged, onBroll }: {
+  onBroll?: (id: string) => void;
   sel: Selection; shots: Shot[]; scenes: Scene[]; map: SongMap | null; plan: Plan | null; director: boolean;
   project: LoadedProject; onClose: () => void; renderPanel: (s: Shot) => ShotTabs; lookLabel: string; onLook: () => void;
   onOpenLibrary: () => void; onLibraryChanged: () => void;
@@ -1154,7 +1167,7 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
   if (sel?.kind === "shot") {
     const s = shots.find((x) => x.id === sel.id);
     if (s) return <ShotInspector shot={s} scene={scenes.find((c) => c.number === s.scene)} director={director} onClose={onClose} project={project}
-                                 tabs={renderPanel(s)} lookLabel={lookLabel} onLook={onLook} />;
+                                 tabs={renderPanel(s)} lookLabel={lookLabel} onLook={onLook} onBroll={onBroll} />;
   }
   if (sel?.kind === "section" && map) {
     const sec = map.sections[sel.index];
@@ -1222,8 +1235,8 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 const TAB_KEY = "pf-inspector-tab";
 const storedTab = (): Tab => { try { const t = localStorage.getItem(TAB_KEY); return TABS.some((x) => x.id === t) ? (t as Tab) : "keyframe"; } catch { return "keyframe"; } };
 
-export function ShotInspector({ shot: s, scene, director, onClose, tabs, project, lookLabel, onLook }: {
-  shot: Shot; scene?: Scene; director: boolean; onClose: () => void; tabs: ShotTabs; project: LoadedProject; lookLabel?: string; onLook?: () => void;
+export function ShotInspector({ shot: s, scene, director, onClose, tabs, project, lookLabel, onLook, onBroll }: {
+  shot: Shot; scene?: Scene; director: boolean; onClose: () => void; tabs: ShotTabs; project: LoadedProject; lookLabel?: string; onLook?: () => void; onBroll?: (id: string) => void;
 }) {
   const [tab, setTabState] = useState<Tab>(storedTab);
   const [dockEl, setDockEl] = useState<HTMLElement | null>(null);
@@ -1253,6 +1266,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
         <div hidden={tab !== "shot"}>
           <div className="insp-section" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <StateChip shot={s} />
+            {onBroll && <button className="btn small" onClick={() => onBroll(s.id)} title="Lay a cutaway video or picture over this shot (free: nothing is rendered)">Add B-roll over this shot</button>}
           </div>
           {tabs.keyframeStyleChanged && <div className="flag"><I.Alert size={14} /><span>This shot's look changed after its keyframe was made. <button className="link" onClick={() => setTab("keyframe")}>Make a new keyframe</button> so the look applies (the price is shown first).</span></div>}
           {tabs.styleChanged && !tabs.keyframeStyleChanged && <div className="flag"><I.Alert size={14} /><span>The video's look changed after this shot was made. Nothing is re-rendered for you: <button className="link" onClick={() => setTab("video")}>make a new take</button> (the price is shown first) or leave it.</span></div>}

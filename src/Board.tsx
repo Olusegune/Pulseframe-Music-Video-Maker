@@ -124,8 +124,8 @@ function HoverPreview({ dir, shot, x, top, thumb }: { dir: string; shot: BoardSh
 // ---------------------------------------------------------------- shot viewer
 
 /** Every version of a shot, side by side with the one in use. Approve, lock, retry; references for this shot. */
-export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerate }: {
-  dir: string; shot: BoardShot; library: Library; onClose: () => void; onChanged: () => void; onRegenerate: () => void;
+export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerate, onBroll }: {
+  dir: string; shot: BoardShot; library: Library; onClose: () => void; onChanged: () => void; onRegenerate: () => void; onBroll?: () => void;
 }) {
   const takes = shot.versions.filter((v) => v.kind !== "image");
   const [pick, setPick] = useState<string | null>(shot.approved ?? takes.filter((v) => v.state === "ready").slice(-1)[0]?.id ?? takes.slice(-1)[0]?.id ?? null);
@@ -154,6 +154,7 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
           <h2 className="num">Shot {shot.id}</h2><StatusChip s={shot.status} />
           <span className="dim num">{fmtTime(shot.start)} → {fmtTime(shot.end)} · {(shot.end - shot.start).toFixed(1)}s</span>
           <div style={{ flex: 1 }} />
+          {onBroll && <button className="btn small" onClick={onBroll} title="Lay a cutaway video or picture over this shot (free: nothing is rendered)">Add B-roll over this shot</button>}
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button>
         </div>
         <div className="vs-body">

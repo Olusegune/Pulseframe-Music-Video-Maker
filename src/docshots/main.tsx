@@ -142,7 +142,7 @@ mockIPC((cmd, a) => {
     }
     case "timeline": return { tracks: [{ id: "T1", name: "Main", role: "main", order: 0, visible: true, locked: false }, { id: "T2", name: "Rain and glass", role: "broll", order: 1, visible: true, locked: false, audio: { mute: true } },
         { id: "T3", name: "Overlay", role: "broll", order: 2, visible: true, locked: false, solo: false, audio: { mute: false } }], can_undo: true, revision: 7,
-      sources: [{ id: "B01-01", name: "Rain on a window", seconds: 4, used: true }, { id: "B02-01", name: "A moth at a streetlight", seconds: 3, used: true }, { id: "B03-01", name: "Empty platform at dawn", seconds: 5, used: false }],
+      sources: [{ id: "B01-01", name: "Rain on a window", seconds: 4, used: true, file: "s1.png" }, { id: "B02-01", name: "A moth at a streetlight", seconds: 3, used: true, file: "s1g.png" }, { id: "B03-01", name: "Empty platform at dawn", seconds: 5, used: false, file: "s2.png" }],
       clips: [{ id: "C0001", track: "T2", source: "B01-01", at_s: 22, seconds: 4, name_of_source: "Rain on a window", take: "ready", source_missing: false, opacity: 1, scale: 1, fade_in: 6, fade_out: 6 },
         { id: "C0002", track: "T3", source: "B02-01", at_s: 25.5, seconds: 3, name_of_source: "A moth at a streetlight", take: "none", source_missing: false, opacity: 0.7, scale: 0.6, fade_in: 0, fade_out: 12 }] };
     case "autonomy": {

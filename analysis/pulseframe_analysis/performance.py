@@ -155,7 +155,8 @@ def drift_for(project: dict, shot: dict) -> dict | None:
 def get(d: str) -> dict:
     p = _read(os.path.join(d, "project.json"), {})
     dance = {str(k): v for k, v in (p.get("dance_shots") or {}).items() if v in ("on", "off")}
-    return {"profiles": [{"id": k, "label": v["label"], "blurb": v["blurb"]} for k, v in PROFILES.items()], **settings(p), "dance": dance}
+    from .energy import choice
+    return {"profiles": [{"id": k, "label": v["label"], "blurb": v["blurb"]} for k, v in PROFILES.items()], **settings(p), "dance": dance, "music_energy": choice(p)}
 
 
 @writes
@@ -179,6 +180,11 @@ def set_(d: str, data: dict) -> dict:
     p = _read(path, {})
     if cur.get("scenes") or cur.get("characters") or cur.get("shots") or "default" in data or p.get("performance"):
         p["performance"] = cur
+    if "music_energy" in data:               # how much the performers follow the song's energy (energy.py)
+        from .energy import CHOICES
+        if data["music_energy"] not in CHOICES:
+            raise SystemExit("Choose automatic, maximum or off.")
+        p["music_energy"] = data["music_energy"]
     # dance direction per shot ("on" always, "off" never, "auto" = the shot's own text decides). Kept apart from the acting profile: choosing it must not switch acting on for the project.
     if "dance" in data:
         dance = dict(p.get("dance_shots") or {})

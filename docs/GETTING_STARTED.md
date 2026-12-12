@@ -1649,8 +1649,12 @@ Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the se
 
 Open **B-roll** (press Ctrl+Shift+P and type B-roll). A B-roll *shot* is directed and made like any other shot (its pictures, takes, approvals and prices work as they always do; making one shows the price first). A *clip* only says where on the song that shot plays, over the main film.
 
+- **From a shot:** press **Add B-roll** under the player, or **Add B-roll over this shot** on the shot. The sheet then places whatever you choose over that shot.
+- **Use one you already have:** **Your cutaways** lists every cutaway with a video or picture, videos first, placed or not. Play it there, find it by name, see where it already is on the song, and press **Put on the film at** the time shown.
 - **Add a cutaway:** type what it shows (and how many seconds) and press **Add at** the playhead time. The shot is made and placed in one step; nothing is rendered or charged.
 - **Move and trim by dragging:** drag a block along its track, drag either end to trim. Everything snaps to a quarter second. With a block selected, the arrow keys nudge it (Shift for a second) and Delete takes it off the film. Click an empty place on a track to move the playhead there. **+** and **−** zoom the timeline in on the selected clip.
+- **On the player:** cutaways show over their shot as you scrub and play. The colour grade shows in **Preview** and in the export.
+- **Colour:** cutaways get the film's colour grade like any shot (Colour Studio can also grade one of them). Untick **Use the film's colour grade** on a block that should keep its own colours, such as a black title card.
 - **Look:** select a block for sliders: opacity, size, fade in, fade out. Also split at the playhead, use it again (one picture serves both), make an independent copy (a new shot with the same direction and no takes), lock, take off the film. Undo goes back one edit at a time.
 - **Safe by design:** removing a clip never removes the shot, its takes or its approvals. A new take never replaces an approved one. A clip with no take yet is drawn hatched and the film shows a card there and stays on the timeline. The song is never cut or muted.
 - **Changing the shot's direction** changes every clip that uses it; changing a clip changes only that clip.
@@ -1740,3 +1744,11 @@ The original is always kept, and **Undo the last upscale** brings it back.
 - **Choose the model** for the cutaway pictures, and again for the videos. It applies to what you send from this sheet and leaves the project's own choice alone.
 - **Choose the shape.** **Shape** makes that batch 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16 instead of the film's own shape. A cutaway whose shape differs from the film is fitted into the film's frame at export.
 - **Say how it moves.** **How it moves** adds your camera and motion words to the video request.
+
+## 47. Performances that follow the music
+
+When PULSEFRAME makes a video of a performer, it adds a short direction built from your song: the tempo, how loud that part is and the feeling in the words. The chorus moves more than the quiet intro, and the face changes with the lyrics.
+
+- A shot, scene or character set to **Restrained**, or a shot whose description asks for stillness, stays calm.
+- On the **Performance** screen, **Energy from the music** can follow the song, be at maximum in every shot, or be off.
+- It changes only new renders. Videos you already made stay as they are.

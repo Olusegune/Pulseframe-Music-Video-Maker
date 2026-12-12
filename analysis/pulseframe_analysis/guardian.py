@@ -86,6 +86,8 @@ def check(d: str) -> dict:
             for c in timeline.state(d)["clips"]:
                 if c["source_missing"]:
                     findings.append(_finding("error", "broll_source_missing", f"B-roll clip {c['id']} at {_sec(c['at_s'])}: its shot {c['source']} no longer exists.", c["source"], "Remove the clip."))
+                elif c["take"] == "none" and timeline._picture_for(d, c["source"]):
+                    findings.append(_finding("warn", "broll_still", f"B-roll clip {c['id']} ({c['name_of_source'] or c['source']}) at {_sec(c['at_s'])}: no video yet, so the film shows its picture as a slow-moving still.", c["source"], "Make its video for real movement, or leave it as a still."))
                 elif c["take"] != "ready":
                     findings.append(_finding("warn", "broll_no_take", f"B-roll clip {c['id']} ({c['name_of_source'] or c['source']}) at {_sec(c['at_s'])}: no finished take, so the film shows a storyboard card there.", c["source"], "Make the B-roll shot, or remove the clip."))
         except SystemExit as e:                                  # an unreadable timeline is reported, never guessed at

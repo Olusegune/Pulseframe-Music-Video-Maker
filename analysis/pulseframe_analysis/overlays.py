@@ -315,10 +315,22 @@ def render_image(d: str, o: dict, W: int, H: int):
     return _with_shadow(im) if o.get("shadow", True) else im
 
 
+def _file_stamp(d: str, o: dict) -> list:
+    """Size and time of the picture an overlay shows, so replacing the file under the same name makes a new cached picture instead of the old one."""
+    f = o.get("file")
+    if not f or o.get("kind") not in ("image", "svg"):
+        return []
+    try:
+        st = os.stat(os.path.join(d, f) if not os.path.isabs(f) else f)
+        return [st.st_size, int(st.st_mtime)]
+    except (OSError, TypeError):
+        return []
+
+
 def render_png(d: str, o: dict, W: int, H: int) -> tuple[str, tuple[int, int]]:
     """The overlay's picture on disk (cached by what it is made from) and its size."""
     from . import fonts
-    key = _sha1(json.dumps([RENDER_REV, o.get("kind"), o.get("text"), o.get("file"), o.get("size"), o.get("width"), o.get("color"), o.get("color2"), bool(o.get("cover")), W, H,
+    key = _sha1(json.dumps([RENDER_REV, o.get("kind"), o.get("text"), o.get("file"), _file_stamp(d, o), o.get("size"), o.get("width"), o.get("color"), o.get("color2"), bool(o.get("cover")), W, H,
                                    [o.get(k) for k in ("shape", "icon", "height", "stroke", "stroke_w", "opacity", "rotation", "radius", "filled", "scale", "angle", "gradient", "shadow")],
                                    fonts.signature(d, o.get("font")) if o.get("kind", "text") == "text" else ""],
                                   sort_keys=True).encode()).hexdigest()[:14]

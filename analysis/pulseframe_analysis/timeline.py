@@ -444,7 +444,7 @@ def remove_track(d: str, tid: str) -> dict:
 def set_clip(d: str, cid: str, **kw) -> dict:
     """How one clip looks: opacity 0..1, scale 0.1..2 (1 = fills the frame), x and y (fraction of the frame, 0 = centred), fade_in / fade_out in seconds, track (move to another B-roll track).
     A fade needs room: the two fades together cannot be longer than the clip."""
-    bad = [k for k in kw if k not in ("opacity", "scale", "x", "y", "fade_in", "fade_out", "track", "name")]
+    bad = [k for k in kw if k not in ("opacity", "scale", "x", "y", "fade_in", "fade_out", "track", "name", "graded")]
     if bad:
         raise SystemExit(f"These cannot be set on a clip: {', '.join(bad)}.")
     with locked(d):
@@ -453,7 +453,9 @@ def set_clip(d: str, cid: str, **kw) -> dict:
         c = _clip(t, cid)
         _refuse_if_locked(t, c)
         for k, v in kw.items():
-            if k in LIMITS:
+            if k == "graded":                              # off: this clip keeps its own colours (a black title card, say)
+                c[k] = bool(v)
+            elif k in LIMITS:
                 lo, hi = LIMITS[k]
                 try:
                     v = float(v)
@@ -491,6 +493,28 @@ def _take_for(d: str, sid: str):
     return chosen_take(d, sid, name, jobs, shot_state(d))
 
 
+def _picture_for(d: str, sid: str) -> str | None:
+    """The picture made for a cutaway that has no video yet: the one chosen for it, else the newest that passed (or was never) checked."""
+    from .render import _load_plan
+    from .safe import inside
+    name, _ = _load_plan(d)
+
+    def there(rel: str) -> str | None:
+        path = inside(d, rel) if rel else None
+        return path if path and os.path.isfile(path) else None
+
+    chosen = ((_read(_p(d, "keyframes.json"), {}) or {}).get(name) or {}).get(sid) or ""
+    if chosen.startswith("project:") and there(chosen[len("project:"):]):
+        return there(chosen[len("project:"):])
+    jobs = (_read(_p(d, "jobs.json"), {"jobs": []}) or {}).get("jobs", [])
+    made = [j for j in jobs if j.get("shot_id") == sid and j.get("plan") == name and j.get("kind") == "image" and j.get("state") == "ready"
+            and not j.get("rejected") and j.get("frame", "start") != "end" and there(j.get("output"))]
+    if not made:
+        return None
+    best = max(made, key=lambda j: ({True: 2, None: 1, False: 0}[(j.get("still_check") or {}).get("ok")], j.get("created") or 0))
+    return there(best["output"])
+
+
 def state(d: str) -> dict:
     """Everything the screen and the agent need: tracks, clips with their source and take status, and the sources no clip uses."""
     from .safe import inside
@@ -503,7 +527,13 @@ def state(d: str) -> dict:
         clips.append({**c, "at_s": c["at"] / FPS, "seconds": _length(c) / FPS, "name_of_source": srcs.get(c["source"], {}).get("name", ""),
                       "take": ("ready" if path and os.path.exists(path) else "missing") if take else "none", "source_missing": c["source"] not in srcs})
     used = {c["source"] for c in t["clips"]}
-    return {"tracks": t["tracks"], "clips": clips, "sources": [{"id": s["id"], "name": s.get("name", ""), "seconds": s["duration_seconds"], "used": s["id"] in used} for s in srcs.values()],
+
+    def file_of(sid: str) -> str | None:                        # the take this shot would play (video or still), so the screen can show it even before it is placed
+        take = _take_for(d, sid)
+        rel = take.get("output") if take else None
+        path = inside(d, rel) if rel else None
+        return rel if path and os.path.exists(path) else None
+    return {"tracks": t["tracks"], "clips": clips, "sources": [{"id": s["id"], "name": s.get("name", ""), "seconds": s["duration_seconds"], "used": s["id"] in used, "file": file_of(s["id"])} for s in srcs.values()],
             "revision": t.get("revision", 0), "can_undo": bool(t.get("undo")), "timebase": t.get("timebase", TIMEBASE)}
 
 
@@ -527,9 +557,14 @@ def resolve(d: str) -> list[dict]:
         path = inside(d, take["output"]) if take and take.get("output") else None
         ok = bool(path and os.path.exists(path))
         kind = ("image" if take.get("media_kind") == "image" else "video") if ok else "slate"
+        motion = take.get("motion") if ok and kind == "image" else None
+        if not ok and not take:                        # no video yet, but it has a picture: show the picture, gently moving, instead of a card of words
+            path = _picture_for(d, c["source"])
+            if path:
+                ok, kind, motion = True, "image", "zoom_in"
         out.append({"clip": c["id"], "track": c["track"], "order": order[c["track"]], "source": c["source"], "at": int(c["at"]), "len": _length(c), "file": path if ok else None, "kind": kind,
                     "src_in": int(c["src_in"]), "opacity": float(c.get("opacity", 1.0)), "scale": float(c.get("scale", 1.0)), "x": float(c.get("x", 0.0)), "y": float(c.get("y", 0.0)),
-                    "fade_in": int(c.get("fade_in", 0)), "fade_out": int(c.get("fade_out", 0)), "motion": take.get("motion") if ok and kind == "image" else None, "covered": False,
+                    "fade_in": int(c.get("fade_in", 0)), "fade_out": int(c.get("fade_out", 0)), "motion": motion, "covered": False, "graded": c.get("graded", True) is not False,
                     "_opaque": _opaque_full(c)})
     for lo in out:                                     # covered: one higher opaque full-frame clip spans the whole of it
         lo["covered"] = any(hi["order"] > lo["order"] and hi["_opaque"] and hi["at"] <= lo["at"] and hi["at"] + hi["len"] >= lo["at"] + lo["len"] for hi in out)
@@ -562,15 +597,25 @@ def composition(d: str) -> dict:
 ONE_PASS = 24           # clips composited in one pass over the film; more than that are laid in further passes, in the same bottom-to-top order
 
 
+def _colours(d: str, seg: dict) -> str:
+    """The film's colours for one cutaway, the same text the main shots get: its colour match, then the film's grade and its own. "" when nothing is graded or the clip keeps its own colours."""
+    from . import colormatch, grading
+    if seg["kind"] == "slate" or not seg.get("graded", True):
+        return ""
+    return ",".join(x for x in (colormatch.filter_for(d, seg["source"]), grading.filter_for(d, seg["source"])) if x)
+
+
 def _piece(d: str, seg: dict, w: int, h: int, out: str) -> None:
     from . import export
     fill = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps={FPS},format=yuv420p"
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"]
     n = seg["len"]
+    look = _colours(d, seg)
+    look = f",{look}" if look else ""
     if seg["kind"] == "video":
-        export._run(["-ss", f"{seg['src_in'] / FPS:.4f}", "-i", seg["file"], "-vf", fill + ",tpad=stop_mode=clone:stop=-1", "-frames:v", str(n), *enc, out])
+        export._run(["-ss", f"{seg['src_in'] / FPS:.4f}", "-i", seg["file"], "-vf", fill + look + ",tpad=stop_mode=clone:stop=-1", "-frames:v", str(n), *enc, out])
     elif seg["kind"] == "image":
-        export._run(["-loop", "1", "-framerate", str(FPS), "-i", seg["file"], "-vf", export.ken_burns(seg.get("motion"), n, w, h, None), "-frames:v", str(n), *enc, out])
+        export._run(["-loop", "1", "-framerate", str(FPS), "-i", seg["file"], "-vf", export.ken_burns(seg.get("motion"), n, w, h, None) + look, "-frames:v", str(n), *enc, out])
     else:
         img = out + ".png"
         shot = source(d, seg["source"]) or {"id": seg["source"], "beats": []}
