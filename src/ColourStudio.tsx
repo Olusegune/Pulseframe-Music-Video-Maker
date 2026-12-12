@@ -99,7 +99,7 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
             {(["film", "scene", "shot"] as Scope[]).map((s) => <button key={s} className={`chip ${scope === s ? "on" : ""}`} aria-pressed={scope === s} onClick={() => setScope(s)}>{s === "film" ? "Whole film" : s === "scene" ? "One scene" : "One shot"}</button>)}
           </div>
           {scope === "scene" && <select className="text-input" aria-label="Scene" value={scene} onChange={(e) => setScene(e.target.value)}>{scenes.map(([n, h]) => <option key={n} value={n}>{`Scene ${n}${h ? `: ${h.toLowerCase()}` : ""}`}</option>)}</select>}
-          {scope === "shot" && <select className="text-input" aria-label="Shot" value={shot} onChange={(e) => setShot(e.target.value)}>{st.shots.map((s) => <option key={s.id} value={s.id}>{s.id}</option>)}</select>}
+          {scope === "shot" && <select className="text-input" aria-label="Shot" value={shot} onChange={(e) => setShot(e.target.value)}>{st.shots.map((s) => <option key={s.id} value={s.id}>{s.scene == null && s.heading ? `${s.id} · ${s.heading}` : s.id}</option>)}</select>}
           <span className="dim cst-order">The film's grade goes on first, then the scene's, then the shot's.</span>
         </div>
 

@@ -2,6 +2,7 @@
 
 ## 1.115.0 (2026-12-12) preview build
 
+- **Cutaways are colour graded.** The film's grade now goes on B-roll too (it used to stop at the main shots). Each clip has **Use the film's colour grade**, and Colour Studio can grade one cutaway.
 - **B-roll is easier to find.** **Add B-roll** under the player and **Add B-roll over this shot** on a shot open the B-roll sheet already aimed at that shot.
 - **Every cutaway is listed, videos first.** A rendered video that is not on the film yet now appears, can be played there, found by name, and shows where it already sits on the song.
 - **The picked video model is remembered** for each project.

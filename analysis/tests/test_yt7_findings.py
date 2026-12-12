@@ -75,3 +75,16 @@ def test_timeline_state_says_which_file_a_cutaway_has(tmp_path, monkeypatch):
     monkeypatch.setattr(timeline, "_take_for", lambda _d, sid: {"output": "generations/B08-01.mp4"} if sid == "B08-01" else None)
     files = {s["id"]: s["file"] for s in timeline.state(d)["sources"]}
     assert files == {"B08-01": "generations/B08-01.mp4", "B09-01": None}
+
+
+def test_cutaways_get_the_film_grade_unless_the_clip_keeps_its_own_colours(tmp_path):
+    """The film's grade used to stop at the main shots: B-roll was laid over afterwards, ungraded."""
+    from pulseframe_analysis import grading, timeline
+
+    d = str(tmp_path)
+    seg = {"kind": "video", "source": "B01-01", "graded": True}
+    assert timeline._colours(d, seg) == ""                          # nothing graded: nothing added
+    grading.set_grade(d, "film", None, {"saturation": 0.2, "contrast": 0.1})
+    assert timeline._colours(d, seg) == grading.filter_for(d, "B01-01") != ""
+    assert timeline._colours(d, {**seg, "graded": False}) == ""     # a black title card stays black
+    assert timeline._colours(d, {**seg, "kind": "slate"}) == ""

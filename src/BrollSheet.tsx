@@ -10,7 +10,7 @@ import "./simple.css";
 import "./broll.css";
 
 type Clip = { id: string; track: string; source: string; at_s: number; seconds: number; name_of_source: string; take: "ready" | "missing" | "none"; locked?: boolean; source_missing: boolean;
-  opacity?: number; scale?: number; fade_in?: number; fade_out?: number };
+  opacity?: number; scale?: number; fade_in?: number; fade_out?: number; graded?: boolean };
 type Source = { id: string; name: string; seconds: number; used: boolean; file?: string | null };
 type Track = { id: string; name: string; role: string; order: number; visible?: boolean; solo?: boolean; locked?: boolean; audio?: { mute?: boolean } };
 type State = { tracks: Track[]; clips: Clip[]; sources: Source[]; can_undo: boolean };
@@ -253,6 +253,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
                 onPointerUp={() => commitLook(k)} onKeyUp={() => commitLook(k)} onBlur={() => commitLook(k)} />
               <output>{k.startsWith("fade") ? `${val(k).toFixed(2)}s` : val(k).toFixed(2)}</output></label>)}
         </div>
+        <label className="br-pick"><input type="checkbox" checked={clip.graded !== false} disabled={clip.locked} onChange={(e) => void act("set_clip", { clip: clip.id, graded: e.target.checked }, e.target.checked ? "It gets the film's colour grade." : "It keeps its own colours.")} /> Use the film's colour grade</label>
         <div className="br-actions">
           <button className="btn small" onClick={() => act("split", { clip: clip.id, at: clamp(here, clip.at_s + 0.25, clip.at_s + clip.seconds - 0.25) }, "Split in two at the playhead.")}>Split at playhead</button>
           <button className="btn small ghost" onClick={() => act("duplicate", { clip: clip.id, at: clamp(clip.at_s + clip.seconds + 0.5, 0, dur - clip.seconds) }, "Another clip of the same shot (one picture serves both).")}>Use it again</button>
