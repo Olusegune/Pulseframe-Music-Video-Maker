@@ -32,6 +32,6 @@ describe("B-roll sheet with the real price sheet", () => {
   it("puts a picture's shot on the film at the playhead straight from the gallery", async () => {
     const job = { id: "j1", shot_id: "B01-01", kind: "image", state: "ready", output: "generations/B01-01.png", created: 5 };
     render(<BrollSheet dir="d" duration={60} time={10} onClose={() => {}} jobs={[job as never]} />);
-    expect(await screen.findByRole("button", { name: /Use again at/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Put on the film at/ })).toBeTruthy();
   });
 });

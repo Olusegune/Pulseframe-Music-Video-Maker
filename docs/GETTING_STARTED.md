@@ -1649,6 +1649,8 @@ Say what you want in your own words: *Direct it like Ryan Coogler*, *Make the se
 
 Open **B-roll** (press Ctrl+Shift+P and type B-roll). A B-roll *shot* is directed and made like any other shot (its pictures, takes, approvals and prices work as they always do; making one shows the price first). A *clip* only says where on the song that shot plays, over the main film.
 
+- **From a shot:** press **Add B-roll** under the player, or **Add B-roll over this shot** on the shot. The sheet then places whatever you choose over that shot.
+- **Use one you already have:** **Your cutaways** lists every cutaway with a video or picture, videos first, placed or not. Play it there, find it by name, see where it already is on the song, and press **Put on the film at** the time shown.
 - **Add a cutaway:** type what it shows (and how many seconds) and press **Add at** the playhead time. The shot is made and placed in one step; nothing is rendered or charged.
 - **Move and trim by dragging:** drag a block along its track, drag either end to trim. Everything snaps to a quarter second. With a block selected, the arrow keys nudge it (Shift for a second) and Delete takes it off the film. Click an empty place on a track to move the playhead there. **+** and **−** zoom the timeline in on the selected clip.
 - **Look:** select a block for sliders: opacity, size, fade in, fade out. Also split at the playhead, use it again (one picture serves both), make an independent copy (a new shot with the same direction and no takes), lock, take off the film. Undo goes back one edit at a time.

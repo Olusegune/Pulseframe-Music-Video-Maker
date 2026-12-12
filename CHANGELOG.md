@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.115.0 (2026-12-12) preview build
+
+- **B-roll is easier to find.** **Add B-roll** under the player and **Add B-roll over this shot** on a shot open the B-roll sheet already aimed at that shot.
+- **Every cutaway is listed, videos first.** A rendered video that is not on the film yet now appears, can be played there, found by name, and shows where it already sits on the song.
+- **The picked video model is remembered** for each project.
+- **Export report:** a planned title cover is no longer flagged as a black or frozen picture, and shots whose lip-sync timing could not be checked say why.
+- **Fixed:** replacing a title picture file now updates the film.
+
 ## 1.114.0 (2026-12-10) preview build
 
 - **Performances follow the music.** A short line built from the song (tempo, how loud the section is, the words being sung) now goes with every video of a performer, so they move and emote with the track. It is never dropped when a model has a short prompt limit. Shots set to Restrained or asking for stillness are left calm. Not yet judged on a real render.

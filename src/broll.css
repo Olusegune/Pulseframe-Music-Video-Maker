@@ -53,3 +53,11 @@
 .br-motion { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--mist); min-width: 260px; flex: 1; }
 .br-shape { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
 .br-shape select { background: var(--ink-2, #14181d); color: inherit; border: 1px solid var(--line, #333); border-radius: 6px; padding: 4px 6px; }
+.br-pic video { display: block; width: 100%; aspect-ratio: 21 / 9; object-fit: cover; background: #0d0f14; }
+.br-gallery-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.br-find { background: var(--ink-2, #14181d); color: inherit; border: 1px solid var(--line, #333); border-radius: 8px; padding: 6px 10px; min-width: 200px; }
+.br-kind { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line, #444); color: var(--mist); }
+.br-kind.video { border-color: rgba(245, 165, 36, .7); color: #f5a524; }
+.br-at { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.br-over { padding: 10px 14px; border-radius: 12px; background: rgba(245, 165, 36, .12); border: 1px solid rgba(245, 165, 36, .4); margin: 0; }
+.br > .br-note, .br > .error-text { position: sticky; top: 0; z-index: 3; background: var(--ink-2, #14181d); padding: 8px 12px; border-radius: 8px; }

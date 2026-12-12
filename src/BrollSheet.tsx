@@ -11,12 +11,15 @@ import "./broll.css";
 
 type Clip = { id: string; track: string; source: string; at_s: number; seconds: number; name_of_source: string; take: "ready" | "missing" | "none"; locked?: boolean; source_missing: boolean;
   opacity?: number; scale?: number; fade_in?: number; fade_out?: number };
-type Source = { id: string; name: string; seconds: number; used: boolean };
+type Source = { id: string; name: string; seconds: number; used: boolean; file?: string | null };
 type Track = { id: string; name: string; role: string; order: number; visible?: boolean; solo?: boolean; locked?: boolean; audio?: { mute?: boolean } };
 type State = { tracks: Track[]; clips: Clip[]; sources: Source[]; can_undo: boolean };
 type Drag = { id: string; mode: "move" | "head" | "tail"; x0: number; at: number; len: number; width: number };
 
 const FPS = 24;
+const VIDEO = /\.(mp4|mov|webm|mkv|m4v)$/i;
+/** The shot the sheet was opened from: cutaways land over it. */
+export type OverShot = { id: string; start: number; end: number };
 const SHAPES = ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
 
 /** The frame shape of what is made from this sheet; the film keeps its own. */
@@ -35,8 +38,9 @@ const TAKE: Record<Clip["take"], string> = { ready: "Has a take", missing: "Its 
  * B-roll: cutaway shots over your film. The timeline is the whole interface: drag a block to move it, drag its edges to trim, click an empty place to jump there. A shot is directed and made like any
  * shot (you see the price first); a clip only says where on the song it plays. Nothing here renders or charges, and the song always plays on.
  */
-export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected = null, zoom0 = 1, imagePin: pinProp = null, onQueued, jobs = [] }: { dir: string; duration: number; time?: number; onClose: () => void; onSeek?: (t: number) => void; selected?: string | null; zoom0?: number;
-  imagePin?: { provider: string; model: string } | null; onQueued?: (jobs: Job[]) => void; jobs?: Job[] }) {
+export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected = null, zoom0 = 1, imagePin: pinProp = null, onQueued, jobs = [], over = null }: { dir: string; duration: number; time?: number; onClose: () => void; onSeek?: (t: number) => void; selected?: string | null; zoom0?: number;
+  imagePin?: { provider: string; model: string } | null; onQueued?: (jobs: Job[]) => void; jobs?: Job[]; over?: OverShot | null }) {
+  const [find, setFind] = useState("");
   const [st, setSt] = useState<State | null>(null);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
@@ -76,12 +80,14 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
 
   const broll = useMemo(() => (st?.tracks ?? []).filter((t) => t.role === "broll").sort((a, b) => b.order - a.order), [st]);
   const clip = st?.clips.find((c) => c.id === sel) ?? null;
-  const here = clamp(snap(time), 0, Math.max(0, dur - 1));
+  // Opened from a shot, a cutaway lands over that shot: at the playhead while it is inside the shot, else where the shot starts
+  const here = clamp(snap(over && (time < over.start || time >= over.end) ? Math.ceil(over.start / SNAP) * SNAP : time), 0, Math.max(0, dur - 1));
   const target = broll.find((t) => !t.locked) ?? broll[0];
+  const fit = (want: number) => Math.min(want, dur - here, over ? Math.max(0.5, over.end - here) : Infinity);
+  const freeTrack = (len: number) => (broll.find((t) => !t.locked && !(st?.clips ?? []).some((c) => c.track === t.id && c.at_s < here + len - 0.02 && c.at_s + c.seconds > here + 0.02)) ?? target)?.id;
   const picOf = (src: string) => jobs.filter((j) => j.shot_id === src && j.kind === "image" && j.state !== "dismissed").sort((a, b) => (b.created ?? 0) - (a.created ?? 0))[0];
   const needPicture = [...new Set((st?.clips ?? []).filter((c) => c.take !== "ready" && !c.source_missing).map((c) => c.source))].filter((id) => { const j = picOf(id); return !j || j.state === "failed" && !j.output; });
   const recheck = async (j: Job) => { setErr(""); try { const done = await api.resolveJob(dir, j.id, "recheck"); onQueued?.([done]); setNote("Asked the service for the finished picture again. No charge."); } catch (e) { setErr(errorText(e)); } };
-  const pics = [...new Set((st?.clips ?? []).map((c) => c.source))].map((id) => ({ id, job: picOf(id), name: (st?.sources ?? []).find((x) => x.id === id)?.name ?? id })).filter((x) => x.job);
   const makePictures = async () => {
     if (!imagePin) return;
     setConfirm(false); setErr(""); setNote("");
@@ -100,7 +106,14 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
       onQueued?.(out); setNote(`Sent ${picked.length} video${picked.length === 1 ? "" : "s"} to ${videoPin.provider}. They take a few minutes; the Studio's queue shows progress.`); setPicked([]);
     } catch (e) { setErr(errorText(e)); }
   };
-  const unplaced = (st?.sources ?? []).filter((s) => !s.used);
+  // every cutaway that has something to look at, placed or not: videos first
+  const gallery = (st?.sources ?? []).map((src) => ({ src, job: picOf(src.id), video: !!src.file && VIDEO.test(src.file), at: (st?.clips ?? []).filter((c) => c.source === src.id) }))
+    .filter((x) => x.job || x.src.file)
+    .sort((a, b) => Number(b.video) - Number(a.video) || (a.src.name || a.src.id).localeCompare(b.src.name || b.src.id));
+  const found = gallery.filter((x) => `${x.src.name} ${x.src.id}`.toLowerCase().includes(find.trim().toLowerCase()));
+  const videos = gallery.filter((x) => x.video).length;
+  const unplaced = (st?.sources ?? []).filter((s) => !s.used && !gallery.some((g) => g.src.id === s.id));
+  const place = (src: Source) => act("place", { source: src.id, at: here, seconds: fit(src.seconds), track: freeTrack(fit(src.seconds)) }, `Placed at ${fmt(here)}.`);
 
   // ---- quick add: describe it, it lands at the playhead
   const quickAdd = async () => {
@@ -110,7 +123,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
     try {
       const made = await api.timeline<{ source: string }>(dir, "add_source", { name: desc.trim().slice(0, 40), description: desc, seconds: len });
       try {
-        const placed = await api.timeline<{ clip: string }>(dir, "place", { source: made.source, at: here, seconds: Math.min(len, dur - here), track: target.id });
+        const placed = await api.timeline<{ clip: string }>(dir, "place", { source: made.source, at: here, seconds: fit(len), track: freeTrack(fit(len)) });
         setSel(placed.clip);
         setNote(`Added at ${fmt(here)}. Make its picture in the Studio when you are ready; until then the film shows a card there.`);
       } catch (e) { setErr(`${errorText(e)} The shot was added; place it from "Not placed yet" below.`); }
@@ -130,7 +143,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
       const len = clamp(Number(secs) || 4, 0.5, 30);
       const made = await api.timeline<{ source: string }>(dir, "add_source", { name, description: desc.trim() || name, seconds: len });
       await api.media(dir, "import", { shot: made.source, path });
-      const placed = await api.timeline<{ clip: string }>(dir, "place", { source: made.source, at: here, seconds: Math.min(len, dur - here), track: target.id });
+      const placed = await api.timeline<{ clip: string }>(dir, "place", { source: made.source, at: here, seconds: fit(len), track: freeTrack(fit(len)) });
       setSel(placed.clip); setDesc("");
       setNote(`Your file is on the film at ${fmt(here)}. Nothing was sent anywhere.`);
       window.dispatchEvent(new Event("pf-media-changed"));
@@ -204,7 +217,8 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   return (
     <Sheet onDismiss={onClose} label="B-roll" className="editpass broll br">
       <h2>B-roll</h2>
-      <p className="sub">Cutaways over your film. Describe one below and it lands at the playhead; drag it into place. The song always plays on, and taking a clip off never deletes its shot.</p>
+      <p className="sub">Cutaways over your film. Put one you already have on the song from the list below, or describe a new one. The song always plays on, and taking a clip off never deletes its shot.</p>
+      {over && <p className="br-over" role="status">Adding over shot <b>{over.id}</b> ({fmt(over.start)} to {fmt(over.end)}). Whatever you place now starts at <b>{fmt(here)}</b>.</p>}
       {err && <div className="error-text" role="alert">{err}</div>}
       {note && <p className="br-note" role="status">{note}</p>}
 
@@ -255,15 +269,24 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         <span className="dim">{imagePin ? `One picture each with ${imagePin.model}. You see the price before anything is sent.` : "Choose a picture model first."}</span>
         <button className="btn primary" disabled={!imagePin} onClick={() => setConfirm(true)}>Make the {needPicture.length} picture{needPicture.length === 1 ? "" : "s"}…</button>
       </section>}
-      {!!pics.length && <section aria-label="Cutaway pictures" className="br-gallery">
-        <h3>Pictures</h3>
-        <div className="br-pics-grid">{pics.map(({ id, job, name }) => (
-          <figure key={id} className="br-pic">
-            {job!.output && (job!.state === "ready" || job!.state === "failed") ? <img src={api.mediaUrl(`${dir}/${job!.output}`)} alt={`Picture for ${name}`} loading="lazy" /> : <div className="br-ph" aria-hidden="true">{job!.state}</div>}
-            <figcaption>{job!.state === "ready" && <label className="br-pick"><input type="checkbox" checked={picked.includes(id)} onChange={(e) => setPicked((cur) => e.target.checked ? [...cur, id] : cur.filter((x) => x !== id))} aria-label={`Make a video of ${name}`} /> Make a video</label>}<b>{name}</b> <span className="dim">{job!.state === "ready" ? "ready" : job!.state === "failed" && job!.output ? "made, not yet confirmed" : job!.state}</span>
-              {job!.state === "failed" && job!.output && job!.provider_job_id && <button className="btn small" onClick={() => void recheck(job!)}>Check again (no charge)</button>}
-              {(() => { const src = (st?.sources ?? []).find((s) => s.id === id); return src && <button className="btn small br-put" disabled={!target} onClick={() => act("place", { source: id, at: here, seconds: Math.min(src.seconds, dur - here), track: target?.id }, `Placed at ${fmt(here)}.`)}>{src.used ? "Use again at" : "Place at"} {fmt(here)}</button>; })()}</figcaption>
-          </figure>))}</div>
+      {!!gallery.length && <section aria-label="Your cutaways" className="br-gallery">
+        <div className="br-gallery-head">
+          <h3>Your cutaways <span className="dim">{videos} video{videos === 1 ? "" : "s"}, {gallery.length - videos} picture{gallery.length - videos === 1 ? "" : "s"}</span></h3>
+          <input type="search" className="br-find" aria-label="Find a cutaway" placeholder="Find by name" value={find} onChange={(e) => setFind(e.target.value)} />
+        </div>
+        {!found.length && <p className="dim">Nothing is called that.</p>}
+        <div className="br-pics-grid">{found.map(({ src, job, video, at }) => { const name = src.name || src.id; const still = src.file && !video ? src.file : job?.output && (job.state === "ready" || job.state === "failed") ? job.output : null; return (
+          <figure key={src.id} className="br-pic">
+            {video ? <video src={api.mediaUrl(`${dir}/${src.file}`)} aria-label={`Video of ${name}`} controls muted playsInline preload="metadata" />
+              : still ? <img src={api.mediaUrl(`${dir}/${still}`)} alt={`Picture for ${name}`} /> : <div className="br-ph" aria-hidden="true">{job?.state}</div>}
+            <figcaption>
+              <span><span className={`br-kind ${video ? "video" : ""}`}>{video ? "Video" : "Picture"}</span> <b>{name}</b>{job && job.state !== "ready" && <span className="dim"> {job.state === "failed" && job.output ? "made, not yet confirmed" : job.state}</span>}</span>
+              {at.length ? <span className="br-at">On the film at {at.map((c) => <button key={c.id} className="link num" onClick={() => { setSel(c.id); onSeek?.(c.at_s); }}>{fmt(c.at_s)}</button>)}</span> : <span className="dim">Not on the film yet</span>}
+              <button className="btn small primary br-put" disabled={!target} onClick={() => void place(src)}>Put on the film at {fmt(here)}</button>
+              {job?.state === "ready" && <label className="br-pick"><input type="checkbox" checked={picked.includes(src.id)} onChange={(e) => setPicked((cur) => e.target.checked ? [...cur, src.id] : cur.filter((x) => x !== src.id))} aria-label={`Make a video of ${name}`} /> {video ? "Make a new video" : "Make a video"}</label>}
+              {job?.state === "failed" && job.output && job.provider_job_id && <button className="btn small" onClick={() => void recheck(job)}>Check again (no charge)</button>}
+            </figcaption>
+          </figure>); })}</div>
       </section>}
       {!!picked.length && <div className="br-pics" role="group" aria-label="Make videos">
         <b>{picked.length} video{picked.length === 1 ? "" : "s"} chosen ({paidSeconds} s billed).</b>
@@ -281,7 +304,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
       {!!unplaced.length && <section aria-label="Not placed yet" className="br-unplaced">
         <h3>Not placed yet</h3>
         {unplaced.map((s) => <div key={s.id} className="br-chip"><span><b>{s.name || s.id}</b> <span className="dim">{s.seconds}s</span></span>
-          <button className="btn small" disabled={!target} onClick={() => act("place", { source: s.id, at: here, seconds: Math.min(s.seconds, dur - here), track: target?.id }, `Placed at ${fmt(here)}.`)}>Place at {fmt(here)}</button></div>)}
+          <button className="btn small" disabled={!target} onClick={() => void place(s)}>Place at {fmt(here)}</button></div>)}
       </section>}
 
       <div className="sheet-actions">

@@ -525,7 +525,13 @@ def state(d: str) -> dict:
         clips.append({**c, "at_s": c["at"] / FPS, "seconds": _length(c) / FPS, "name_of_source": srcs.get(c["source"], {}).get("name", ""),
                       "take": ("ready" if path and os.path.exists(path) else "missing") if take else "none", "source_missing": c["source"] not in srcs})
     used = {c["source"] for c in t["clips"]}
-    return {"tracks": t["tracks"], "clips": clips, "sources": [{"id": s["id"], "name": s.get("name", ""), "seconds": s["duration_seconds"], "used": s["id"] in used} for s in srcs.values()],
+
+    def file_of(sid: str) -> str | None:                        # the take this shot would play (video or still), so the screen can show it even before it is placed
+        take = _take_for(d, sid)
+        rel = take.get("output") if take else None
+        path = inside(d, rel) if rel else None
+        return rel if path and os.path.exists(path) else None
+    return {"tracks": t["tracks"], "clips": clips, "sources": [{"id": s["id"], "name": s.get("name", ""), "seconds": s["duration_seconds"], "used": s["id"] in used, "file": file_of(s["id"])} for s in srcs.values()],
             "revision": t.get("revision", 0), "can_undo": bool(t.get("undo")), "timebase": t.get("timebase", TIMEBASE)}
 
 

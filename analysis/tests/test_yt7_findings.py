@@ -61,3 +61,17 @@ def test_a_shot_that_is_not_treated_as_singing_says_why(tmp_path):
     assert "marked as not singing" in L.why_not_singing(d, {"id": "S1", "start": 0, "end": 3, "performers": ["Vocalist"]})
     assert "no performer" in L.why_not_singing(d, {"id": "S2", "start": 0, "end": 3, "performers": []})
     assert "no lyric line" in L.why_not_singing(d, {"id": "S3", "start": 10, "end": 13, "performers": ["Vocalist"]})
+
+
+def test_timeline_state_says_which_file_a_cutaway_has(tmp_path, monkeypatch):
+    """A rendered cutaway that is not on the film yet can still be shown and played: state() names its take file."""
+    from pulseframe_analysis import timeline
+
+    d = str(tmp_path)
+    (tmp_path / "generations").mkdir()
+    (tmp_path / "generations" / "B08-01.mp4").write_bytes(b"x")
+    monkeypatch.setattr(timeline, "source_shots", lambda _d: [{"id": "B08-01", "name": "Faces", "duration_seconds": 5}, {"id": "B09-01", "name": "Rain", "duration_seconds": 4}])
+    monkeypatch.setattr(timeline, "load", lambda _d: {"tracks": [], "clips": []})
+    monkeypatch.setattr(timeline, "_take_for", lambda _d, sid: {"output": "generations/B08-01.mp4"} if sid == "B08-01" else None)
+    files = {s["id"]: s["file"] for s in timeline.state(d)["sources"]}
+    assert files == {"B08-01": "generations/B08-01.mp4", "B09-01": None}
