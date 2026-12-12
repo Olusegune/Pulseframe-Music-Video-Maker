@@ -4,7 +4,7 @@ import { reviewSummary } from "./reviewSwap";
 import { Sheet } from "./Sheet";
 import { LookCheck } from "./LookCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { savePick, usablePick } from "./modelPick";
+import { pickedModel, savePick, usablePick } from "./modelPick";
 import { Takes } from "./Takes";
 import { Fold } from "./Fold";
 import { ModelCompare } from "./ModelCompare";
@@ -88,12 +88,13 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   useEffect(() => {
     if (director) return;
     if (advised?.provider === provider) { setModel(advised.model); return; }
-    if (remembered?.provider === provider) { setModel(remembered.model); return; }
+    const kept = pickedModel(dir, provider);
+    if (kept) { setModel(kept); return; }
     const m = premium ? PREMIUM_MODEL[provider] : undefined;
     if (m) setModel(m);
     else if (route?.video.provider === provider && route.video.model) setModel(route.video.model);
     else setModel(AUTO_MODEL[provider] ?? "");
-  }, [director, premium, provider, route?.video.provider, route?.video.model, advised, remembered]);
+  }, [director, premium, provider, route?.video.provider, route?.video.model, advised, dir]);
   const [measured, setMeasured] = useState<{ confident: boolean; suggest: number; note: string } | "busy" | null>(null);
   const [nudge, setNudge] = useState(0);        // lip-sync: seconds the mouth is moved against the song when the film is exported
   useEffect(() => { let live = true; api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id }).then((r) => { if (live) setNudge(r.seconds); }).catch(() => {}); return () => { live = false; }; }, [dir, shot.id]);

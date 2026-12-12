@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { readPick, savePick, usablePick } from "../modelPick";
+import { pickedModel, readPick, savePick, usablePick } from "../modelPick";
 
 describe("the video model a person picked", () => {
   beforeEach(() => localStorage.clear());
@@ -18,6 +18,12 @@ describe("the video model a person picked", () => {
     savePick("/p/a", "fal", "fal-ai/x");
     expect(usablePick("/p/a", (p) => p === "kie")).toBeNull();
     expect(usablePick("/p/a", (p) => p === "fal")).toEqual({ provider: "fal", model: "fal-ai/x" });
+  });
+  it("gives the latest pick for that service, not one read earlier", () => {
+    savePick("/p/a", "kie", "first/model");
+    savePick("/p/a", "kie", "second/model");
+    expect(pickedModel("/p/a", "kie")).toBe("second/model");
+    expect(pickedModel("/p/a", "fal")).toBeNull();
   });
   it("ignores a damaged entry", () => {
     localStorage.setItem("pf-video-pick:/p/a", "{not json");

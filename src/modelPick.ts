@@ -18,6 +18,12 @@ export function savePick(dir: string, provider: string, model: string): void {
   } catch { /* not kept */ }
 }
 
+/** The model last picked for this service, read at the moment of asking: a copy taken when the screen opened would put an earlier pick back. */
+export function pickedModel(dir: string, provider: string): string | null {
+  const p = readPick(dir);
+  return p?.provider === provider ? p.model : null;
+}
+
 /** The remembered pick, only when its provider still has a key. */
 export function usablePick(dir: string, has: (provider: string) => boolean): Pick | null {
   const p = readPick(dir);

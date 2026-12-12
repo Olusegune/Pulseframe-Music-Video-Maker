@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.117.2 (2026-12-12) preview build
+
+- **The Video tab keeps your latest model choice.** It could go back to the one you had picked earlier.
+
 ## 1.117.1 (2026-12-12) preview build
 
 - **No more doubled lettering in the main player.** A text layer or cutaway changed outside the window stayed on screen as it was before. The player now reads them again when you come back to the window.
