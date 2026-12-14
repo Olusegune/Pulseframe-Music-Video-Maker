@@ -229,8 +229,6 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [frameAt, setFrameAt] = useState<number | null>(null);        // the moment a frame is inserted at, when it was opened from the timeline
   const [upscaling, setUpscaling] = useState<UpscaleRequest | null>(null);
   useEffect(() => { const on = (e: Event) => setUpscaling((e as CustomEvent<UpscaleRequest>).detail); window.addEventListener("pf-open-upscale", on); return () => window.removeEventListener("pf-open-upscale", on); }, []);
-  const barRef = useRef<HTMLElement | null>(null);
-  const narrowWindow = useNarrow(1320);
   const [layersOpen, setLayersOpen] = useState(false);
   useEffect(() => { if (layersOpen) setInspector(true); }, [layersOpen]);   // the panel lives in the inspector column, so open it
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -572,8 +570,6 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     }).catch(() => { if (live) setLookFound(null); }), 1500);
     return () => { live = false; clearTimeout(t); };
   }, [project.dir, plan, kfCount]);
-  const folded = useBarFold(barRef, [director, !!night?.active, Object.keys(pendingKf).length, shots.length, !!plan, project.directed, keys.fal, keys.kie, inspector, toRender.length, assistOpen, assistOver]);
-  const narrowBar = narrowWindow || folded;
   const goldenIn = {
     hasSong: !!map, shots, keyframes: keyframes[planName] ?? {}, videoReady: new Set([...takes.entries()].filter(([, j]) => j.state === "ready").map(([id]) => id)),
     pending: Object.keys(pendingKf).length, exported: false,
@@ -673,7 +669,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       </nav>
 
       <main className="center">
-        <header className="topbar" ref={barRef}>
+        <header className="topbar">
           <div>
             <div className="title">{project.project.title}</div>
             {map && <div className="meta num">{Math.round(map.bpm)} BPM · {fmtTime(map.duration)} · {shots.length} shots
@@ -787,7 +783,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         </div>
       </main>
 
-      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector" style={inspector ? { width: narrowBar ? Math.min(inspW, Math.max(300, Math.round(window.innerWidth * 0.31) - 38)) : inspW } : undefined}>
+      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector" style={inspector ? { width: inspectorWidth(inspW) } : undefined}>
         {inspector && <div className="insp-resize" onPointerDown={dragInspector} title="Drag to resize" role="separator" aria-orientation="vertical" />}
         {layersOpen && <LayersPanel docked dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
         <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
@@ -1309,28 +1305,10 @@ const Meter = ({ v }: { v: number }) => <span className="meter" aria-label={`${v
 // ---------------- timeline ----------------
 
 /**
- * Whether the top bar has run out of room, measured rather than guessed: the bar's buttons change with the project (an Overnight chip, "Approve 1 keyframes", Director Mode's extras), so a fixed
- * window width cannot say. When the buttons overflow, fold the secondary ones into a menu; unfold again once the bar is wide enough for what it needed. `deps` are what can change the buttons.
+ * The inspector's width: what it was dragged to, but never more than about a third of the window. It comes from the window alone, never from whether the top bar is folded: folding
+ * changes the bar's room, so a panel that narrowed with it made the two take turns for ever (the screen flickered on windows of about 1320 to 1500 px).
  */
-function useBarFold(ref: React.RefObject<HTMLElement | null>, deps: unknown[]): boolean {
-  const [fold, setFold] = useState(false);
-  const need = useRef(0);                                              // how wide the bar needed to be when it was last unfolded and full
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const check = () => {
-      if (el.clientWidth < 100) return;                                  // hidden or not laid out yet: nothing to measure
-      if (!fold && el.scrollWidth > el.clientWidth + 1) { need.current = el.scrollWidth; setFold(true); }
-      else if (fold && el.clientWidth >= need.current + 8) setFold(false);
-    };
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    window.addEventListener("resize", check);                          // also on the window's own resize: a hidden or throttled view may not report the bar's size
-    return () => { ro.disconnect(); window.removeEventListener("resize", check); };
-  }, [ref, fold, ...deps]);                                            // eslint-disable-line react-hooks/exhaustive-deps
-  return fold;
-}
+export const inspectorWidth = (chosen: number) => `min(${chosen}px, max(300px, calc(31vw - 38px)))`;
 
 /** True while the window is narrower than `px`: the Studio folds its secondary buttons into a menu then, instead of letting the top bar run under the inspector. */
 function useNarrow(px: number): boolean {

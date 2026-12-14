@@ -1761,3 +1761,19 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .file-section { display: contents; }
 @media (max-width: 2099px) { .studio .topbar .file-wrap.folds { display: none; } }
 @media (min-width: 2100px) { .file-section { display: none; } }
+
+/* a small window: the player bar stays inside the picture's column instead of running over the rail and under the inspector */
+.viewer-wrap { min-width: 0; container-type: inline-size; }
+.transport { max-width: 100%; box-sizing: border-box; }
+.transport > * { flex-shrink: 0; white-space: nowrap; }
+.transport .scrub, .transport .volume { flex: 1 1 auto; min-width: 0; }
+.transport .scrub { min-width: 40px; }
+.transport .volume { flex: 0 1 auto; }
+.transport .volume input[type=range] { min-width: 0; flex: 0 1 96px; }
+@container (max-width: 760px) {
+  .transport { gap: 6px; }
+  .transport .time { min-width: 0; }
+  .transport .volume input[type=range] { flex-basis: 56px; width: 56px; }
+}
+@container (max-width: 560px) { .transport .volume input[type=range] { display: none; } }
+.viewer .frame-info span { white-space: nowrap; }
