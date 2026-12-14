@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.118.2 (2026-12-14) preview build
+
+- **A project that lost its main file can be restored.** If `project.json` is gone (a copy that stopped part way), opening the project now offers to put the missing data files back from its own backups. Nothing that is there is overwritten, and renders that were waiting are not sent.
+
 ## 1.118.1 (2026-12-14) preview build
 
 - **Worlds can carry characters.** Tick the characters to keep when you save a world; using it elsewhere adds them (existing same-name characters are left as they are).

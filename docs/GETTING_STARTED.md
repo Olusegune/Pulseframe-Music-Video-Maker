@@ -651,6 +651,7 @@ Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve**
 - Each project is a folder in *Documents\PULSEFRAME* with a **.pulseframe** file inside. Double-click that file to open the project.
 - **File → Save As…** makes a full copy (with media and takes) anywhere you choose.
 - A **.pulse** file is the whole project in one file, for moving it to another computer. It keeps every version, pinned picture and view. A font installed on your computer, or a picture kept elsewhere, is not inside it; you are told which after saving.
+- If a project folder has lost its `project.json` (usually a copy that stopped part way), open it as usual: PULSEFRAME offers to put the missing data files back from the project's own backups. Pictures and videos are not in those backups, so copy them across from the original if they are missing.
 - **File → Open Project…** (`Ctrl+O`) opens any `.pulseframe` file. Recent projects appear on the Home screen.
 
 ---

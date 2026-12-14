@@ -484,6 +484,7 @@ export const api = {
   backups: <T = unknown>(dir: string, action: "backup" | "backups" | "restore", name: string | null = null) => invoke<T>("backups", { dir, action, name }),
   packProject: (dir: string, dest: string) => invoke<{ path: string; files: number; bytes: number; outside?: { what: string; name: string }[] }>("pack_project", { dir, dest }),
   openPulse: (path: string) => invoke<string>("open_pulse", { path }),
+  recoverProject: (path: string, apply: boolean) => invoke<{ available?: boolean; at?: number; files?: number; recovered?: number }>("recover_project", { path, apply }),
   listProjects: () => invoke<ProjectSummary[]>("list_projects"),
   recents: (action: "remove" | "clear" | "restore", dir: string | null = null) => invoke<{ hidden: number }>("recents", { action, dir }),
   hiddenCount: () => invoke<number>("hidden_count"),
