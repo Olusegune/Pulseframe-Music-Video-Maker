@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { offerRecovery } from "./recover";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText, type LoadedProject } from "./api";
 import { Home } from "./Home";
@@ -69,7 +70,11 @@ export default function App() {
         dir = await api.openPulse(dir);
         setToast("");
       }
-      const p = await api.loadProject(dir);
+      // A folder that lost its project file (a copy that stopped part way) is offered its backup before the open is given up.
+      const p = await api.loadProject(dir).catch(async (e) => {
+        if (await offerRecovery(dir)) return api.loadProject(dir);
+        throw e;
+      });
       // Setup not finished: resume the wizard where it was left (never forced on finished projects).
       if (p.project.onboarding && p.project.onboarding.stage !== "done") { setView({ name: "wizard", dir: p.dir }); return; }
       // A project that was never analysed (or was interrupted) resumes at the listening step.

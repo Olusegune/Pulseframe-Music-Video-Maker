@@ -9,6 +9,7 @@ inside it (an installed font, a picture elsewhere on the computer) cannot travel
   python -m pulseframe_analysis.packer pack <project_dir> <dest.pulse>
   python -m pulseframe_analysis.packer unpack <file.pulse> <projects_root>
   python -m pulseframe_analysis.packer backup|backups|restore <project_dir> [name]
+  python -m pulseframe_analysis.packer missing|recover <folder>      (a project folder that has lost project.json)
 
 Backups are automatic snapshots of the project's decisions (plan, shots, keyframe choices, approvals, library, Bible):
 the small .json files, not the media. Media is never deleted, so a snapshot is enough to go back to any earlier state.
@@ -411,9 +412,66 @@ def _restore(d: str, name: str) -> dict:
     return {"restored": name, "files": len(files), "undo": before["latest"]}
 
 
+def _recovery_source(d: str) -> tuple[str, dict, list[str]] | None:
+    """The newest readable backup that holds project.json, with its file list. Only plain state-file names are accepted."""
+    for b in backups(d):
+        files = b.get("files")
+        if not (isinstance(files, list) and "project.json" in files and all(
+                isinstance(f, str) and f == os.path.basename(f) and ":" not in f and "\\" not in f and f.endswith((".json", ".md")) for f in files)):
+            continue
+        path = os.path.join(d, "backups", b["name"])
+        try:
+            with zipfile.ZipFile(path) as z:
+                json.loads(z.read("project.json").decode("utf-8-sig"))
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile, zlib.error):
+            continue
+        return path, b, files
+    return None
+
+
+def missing(d: str) -> dict:
+    """Whether a folder that lost its project.json can get it back from its own backups. Changes nothing."""
+    if os.path.exists(os.path.join(d, "project.json")):
+        return {"available": False}
+    found = _recovery_source(d)
+    if not found:
+        return {"available": False}
+    _, meta, files = found
+    return {"available": True, "at": meta.get("at", 0), "files": sum(1 for f in files if not os.path.exists(os.path.join(d, f)))}
+
+
+def recover(d: str) -> dict:
+    """Put back the data files a folder has lost, from its newest good backup. A file that is there is never overwritten."""
+    with locked(d, check=False):
+        if os.path.exists(os.path.join(d, "project.json")):
+            raise SystemExit("This project is not missing its project file. Nothing was changed.")
+        found = _recovery_source(d)
+        if not found:
+            raise SystemExit("There is no usable backup in this folder. Nothing was changed.")
+        path, meta, files = found
+        put: list[str] = []
+        with zipfile.ZipFile(path) as z:
+            # project.json goes last: until it is there the folder is not a project, so a stop part way can simply be run again
+            for f in sorted(files, key=lambda f: f == "project.json"):
+                target = os.path.join(d, f)
+                if os.path.exists(target):
+                    continue
+                try:
+                    data = z.read(f)
+                except (KeyError, zipfile.BadZipFile, zlib.error):
+                    continue
+                with open(target, "xb") as out:
+                    out.write(data)
+                put.append(f)
+        _stop_spending(d)                     # nothing that was waiting to be sent when the backup was made is sent now
+    return {"recovered": len(put), "at": meta.get("at", 0)}
+
+
 def main(argv: list[str]) -> int:
     try:
-        if argv[0] in ("backup", "backups", "restore"):
+        if argv[0] in ("missing", "recover"):
+            res = missing(argv[1]) if argv[0] == "missing" else recover(argv[1])
+        elif argv[0] in ("backup", "backups", "restore"):
             res = backup(argv[1], argv[2] if len(argv) > 2 else "auto") if argv[0] == "backup" else                 {"backups": backups(argv[1])} if argv[0] == "backups" else restore(argv[1], argv[2])
         else:
             res = pack(argv[1], argv[2]) if argv[0] == "pack" else unpack(argv[1], argv[2])

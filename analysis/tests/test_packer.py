@@ -82,3 +82,32 @@ def test_backups_keep_the_newest_20_and_stay_out_of_pulse_files(tmp_path):
     out = P.pack(str(d), str(tmp_path / "x.pulse"))
     import zipfile
     assert not any("backups/" in n for n in zipfile.ZipFile(out["path"]).namelist())
+
+
+def test_a_lost_project_file_comes_back_from_a_backup_without_overwriting(tmp_path):
+    d = tmp_path / "proj"
+    d.mkdir()
+    (d / "project.json").write_text('{"title": "A"}')
+    (d / "shots.json").write_text('{"old": true}')
+    (d / "jobs.json").write_text(json.dumps({"schema_version": 1, "jobs": [{"id": "j1", "state": "queued"}]}))
+    packer.backup(str(d))
+    assert packer.missing(str(d)) == {"available": False}
+    with pytest.raises(SystemExit, match="not missing"):
+        packer.recover(str(d))
+    (d / "project.json").unlink()
+    (d / "jobs.json").unlink()
+    (d / "shots.json").write_text('{"newer": true}')
+    found = packer.missing(str(d))
+    assert found["available"] and found["files"] == 2 and not (d / "project.json").exists()
+    assert packer.recover(str(d))["recovered"] == 2
+    assert json.loads((d / "project.json").read_text())["title"] == "A"
+    assert json.loads((d / "shots.json").read_text()) == {"newer": True}               # what was there is kept
+    assert json.loads((d / "jobs.json").read_text())["jobs"][0]["state"] == "dismissed"   # nothing waiting is sent
+
+
+def test_no_backup_means_no_recovery(tmp_path):
+    (tmp_path / "backups").mkdir()
+    (tmp_path / "backups" / "20260101-000000-000.zip").write_text("not a zip")
+    assert packer.missing(str(tmp_path)) == {"available": False}
+    with pytest.raises(SystemExit, match="no usable backup"):
+        packer.recover(str(tmp_path))
