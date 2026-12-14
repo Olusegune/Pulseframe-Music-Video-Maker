@@ -4,9 +4,10 @@ import inspect
 import json
 import pkgutil
 
-import anthropic
-import httpx2
 import pytest
+
+anthropic = pytest.importorskip("anthropic", reason="needs the anthropic package (analysis/requirements-engine.txt)")
+httpx2 = pytest.importorskip("httpx2")
 
 import pulseframe_analysis
 from pulseframe_analysis import claude, llm
