@@ -221,18 +221,40 @@ jobs:
           if [ -n "$UPDATE_KEY" ]; then
             echo "UPDATER_ARGS=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_ENV"
           fi
-      - uses: tauri-apps/tauri-action@v0
+      - name: Apple code signing (only on macOS, only when the certificate imports cleanly; otherwise build unsigned)
+        if: matrix.os == 'macos-latest'
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # Optional code signing: add these repository secrets when you have the certificates.
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # Empty secrets must not be exported at all: an empty APPLE_CERTIFICATE still makes
+          # the bundler try to import a certificate and fail the whole build.
+          if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$APPLE_CERTIFICATE_PASSWORD" ]; then
+            echo "::notice::No Apple certificate secrets, building the macOS app unsigned."
+            exit 0
+          fi
+          p12="$RUNNER_TEMP/check.p12"; kc="$RUNNER_TEMP/check.keychain-db"
+          if echo "$APPLE_CERTIFICATE" | base64 --decode > "$p12" 2>/dev/null \
+             && security create-keychain -p tmp "$kc" \
+             && security import "$p12" -k "$kc" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1; then
+            echo "::notice::Apple certificate imports cleanly, signing the macOS app."
+            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              if [ -n "${!v}" ]; then echo "$v=${!v}" >> "$GITHUB_ENV"; fi
+            done
+          else
+            echo "::warning::The APPLE_CERTIFICATE secret could not be imported (needs a base64 .p12 and its password). Building the macOS app unsigned."
+          fi
+          rm -f "$p12"; security delete-keychain "$kc" 2>/dev/null || true
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'build-__VERSION__' }}
           releaseName: "PULSEFRAME __VERSION__"
