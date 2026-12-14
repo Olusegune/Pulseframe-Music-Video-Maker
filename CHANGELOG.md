@@ -2,7 +2,7 @@
 
 ## 1.118.0 (2026-12-13) preview build
 
-- **A File menu inside the window.** The File, View and Help bar could go missing, leaving no visible way to save. It is fixed, and File also sits next to Actions.
+- **A File menu inside the window.** The File, View and Help bar could go missing, leaving no visible way to save. It is fixed. File also sits next to Actions on wide windows, and at the end of the Actions menu on smaller ones.
 - **Lip-sync uploads no longer hang.** A large take is shrunk for the upload, progress is shown, and a stalled upload stops with a reason instead of waiting for ever.
 - **An export appears only when it is finished.** The file used to show under its name before cutaways and titles were added.
 - **Hidden shots are pointed out.** When a cutaway or title covers most of a shot, you can show the whole take with one click (free).

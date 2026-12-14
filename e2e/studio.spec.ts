@@ -68,6 +68,18 @@ test.describe("the Studio's top bar", () => {
     await expect(page.getByRole("dialog", { name: "Confirm render" })).toHaveCount(0);
   });
 
+  test("saving is in reach at every width: a File button when wide, inside Actions when not", async ({ page }) => {
+    await page.setViewportSize({ width: 2560, height: 1000 });
+    await openStudio(page);
+    await page.locator(".topbar").getByRole("button", { name: "File" }).click();
+    await expect(page.getByRole("menuitem", { name: /^Save Ctrl/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator(".topbar").getByRole("button", { name: "File" })).toBeHidden();
+    await page.getByRole("button", { name: /^Actions/ }).click();
+    await expect(page.getByRole("menuitem", { name: /^Save Ctrl/ })).toHaveCount(1);
+  });
+
   test("never runs over its width, even in the narrowest supported window", async ({ page }) => {
     await page.setViewportSize({ width: 1100, height: 700 });
     await openStudio(page);

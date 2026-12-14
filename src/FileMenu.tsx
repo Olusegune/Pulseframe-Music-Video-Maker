@@ -15,7 +15,15 @@ export const FILE_ITEMS: [string, string, string][] = [
 
 export const fileCommand = (id: string) => window.dispatchEvent(new CustomEvent("pf-file", { detail: id }));
 
-export function FileMenu() {
+const items = () => FILE_ITEMS.map(([id, label, keys]) => <button key={id} role="menuitem" onClick={() => fileCommand(id)}><b>{label}</b>{keys && <span><kbd>{keys}</kbd></span>}</button>);
+
+/** The same items inside the Actions menu, for windows too narrow for a button of their own (styles.css shows one or the other). */
+export function FileSection() {
+  return <div className="file-section" role="presentation"><div className="menu-h" role="presentation">File</div>{items()}</div>;
+}
+
+/** `folds`: an Actions menu is there to hold the items when the bar has no room. */
+export function FileMenu({ folds = false }: { folds?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -26,10 +34,10 @@ export function FileMenu() {
     return () => { window.removeEventListener("mousedown", away); window.removeEventListener("keydown", away); };
   }, [open]);
   return (
-    <div className="menu-wrap" ref={wrap}>
+    <div className={`menu-wrap file-wrap${folds ? " folds" : ""}`} ref={wrap}>
       <button className="btn ghost" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label="File" title="File: save, open and copy your project">File</button>
       {open && <div className="menu glass tb-actions" role="menu" aria-label="File" onClick={() => setOpen(false)}>
-        {FILE_ITEMS.map(([id, label, keys]) => <button key={id} role="menuitem" onClick={() => fileCommand(id)}><b>{label}</b>{keys && <span><kbd>{keys}</kbd></span>}</button>)}
+        {items()}
         <p className="dim" role="presentation">Your work is saved to the project folder as you go. Save adds a restore point.</p>
       </div>}
     </div>

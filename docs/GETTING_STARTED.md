@@ -647,7 +647,7 @@ Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve**
 ## 9. Files and saving
 
 - PULSEFRAME **saves as you work**. **File → Save** (`Ctrl+S`) confirms it.
-- **File** is in the menu bar and also in the Studio's top bar, next to **Actions**: save, save a copy, save as one file, restore a backup, show the folder.
+- **File** is in the menu bar and also in the Studio: its own button next to **Actions** on a wide window, at the end of the **Actions** menu on a smaller one: save, save a copy, save as one file, restore a backup, show the folder.
 - Each project is a folder in *Documents\PULSEFRAME* with a **.pulseframe** file inside. Double-click that file to open the project.
 - **File → Save As…** makes a full copy (with media and takes) anywhere you choose.
 - A **.pulse** file is the whole project in one file, for moving it to another computer. It keeps every version, pinned picture and view. A font installed on your computer, or a picture kept elsewhere, is not inside it; you are told which after saving.
