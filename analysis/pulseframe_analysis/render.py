@@ -22,17 +22,20 @@ import os
 import platform
 import re
 import sys
+import threading
 import time
 import uuid
 
 import requests
 
+from . import upload as uploads
 from .jsoncache import read_only
 
 UA = {"User-Agent": "PULSEFRAME/0.1"}
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".pulseframe", "manifests")
 ACTIVE = ("queued", "submitting", "submitted")
 CLAIM_S = 600       # a renderer that took a waiting job holds it this long; after that another may take it (the first has stopped)
+SILENT_S = 60       # ... or this long once it has started its heartbeat (every few seconds while it prepares) and the heartbeat has stopped
 
 # Auto routing (Simple Mode): reference-to-video models keep characters consistent.
 AUTO = {
@@ -83,9 +86,13 @@ def http_get(url: str, *, params=None, headers=None, timeout: int = 30, attempts
     return r
 
 
+_EMIT = threading.Lock()      # the upload heartbeat (upload.py) speaks from its own thread
+
+
 def emit(**kw) -> None:
     try:
-        print(json.dumps(kw, ensure_ascii=False), flush=True)
+        with _EMIT:
+            print(json.dumps(kw, ensure_ascii=False), flush=True)
     except (OSError, ValueError):
         # The app that started this renderer has gone (closed or updated), so nobody can hear us. Stop quietly:
         # nothing is marked failed, and in-flight renders are picked up again the next time the app starts.
@@ -1129,6 +1136,11 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if shot.get("wardrobe") and not only:
         blocks.append((6, f"Wardrobe: {shot['wardrobe'].rstrip('.')}."))
     blocks.append((9, f"Look: {look['prompt']}"))
+    if "duration" in roles:                                  # a video take: it should also MOVE like the look (stop motion is stepped, anime holds, 3D flows)
+        from .performance_craft import motion_rule
+        moves = motion_rule(look["id"])
+        if moves:
+            blocks.append((8, moves))
     from . import stylebible
     bible_line = stylebible.bible_line(project)
     if bible_line:
@@ -1360,12 +1372,12 @@ class Fal:
         return {"state": "done", "url": url} if url else {"state": "failed", "error": "No video in the result."}
 
 
-def _upload_name(path: str, raw: bytes) -> str:
+def _upload_name(path: str, raw: bytes = b"", digest: str | None = None) -> str:
     """The name a file gets at Kie, which becomes its link. No spaces (some models cannot fetch such a link), and the content's fingerprint,
     because a second file under the same name (every rough animation is video.mp4) replaces the first."""
     stem, ext = os.path.splitext(os.path.basename(path))
     stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._") or "file"
-    return f"{stem[:60]}_{hashlib.sha256(raw).hexdigest()[:12]}{ext.lower()}"
+    return f"{stem[:60]}_{(digest or hashlib.sha256(raw).hexdigest())[:12]}{re.sub(r'[^A-Za-z0-9.]+', '', ext).lower()}"
 
 
 def _fal_app(model: str) -> str:
@@ -1383,16 +1395,34 @@ class Kie:
             raise SystemExit("Add your Kie.ai key in Settings to render with Kie.")
         self.h = {**UA, "Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
 
+    FILES = "https://kieai.redpandaai.co/api"
+
     def upload(self, path: str) -> str:
         mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
-        with open(path, "rb") as f:
-            raw = f.read()
-        data = f"data:{mime};base64," + base64.b64encode(raw).decode()
-        r = requests.post("https://kieai.redpandaai.co/api/file-base64-upload", headers=self.h, timeout=120,
-                          json={"base64Data": data, "uploadPath": "pulseframe", "fileName": _upload_name(path, raw)})
+        if os.path.getsize(path) <= uploads.STREAM_FROM:
+            with open(path, "rb") as f:
+                raw = f.read()
+            data = f"data:{mime};base64," + base64.b64encode(raw).decode()
+            r = requests.post(f"{self.FILES}/file-base64-upload", headers=self.h, timeout=120,
+                              json={"base64Data": data, "uploadPath": "pulseframe", "fileName": _upload_name(path, raw)})
+        else:                                   # large files (videos): streamed, so a slow line is not a failure and progress shows
+            digest = hashlib.sha256()
+            with open(path, "rb") as f:
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    digest.update(block)
+            name = _upload_name(path, digest=digest.hexdigest())
+            body = uploads.MultipartFile(path, {"uploadPath": "pulseframe", "fileName": name}, name, mime)
+            try:
+                r = requests.post(f"{self.FILES}/file-stream-upload", headers={**self.h, "Content-Type": body.content_type}, data=body,
+                                  timeout=(uploads.IDLE_S, uploads.REPLY_S), allow_redirects=False)
+            finally:
+                body.close()
         _raise(r)
         j = r.json()
-        d = j.get("data", j)
+        code = j.get("code")
+        if isinstance(code, int) and code != 200:     # Kie answers HTTP 200 and puts the refusal in the body
+            raise ProviderError(str(j.get("msg") or f"upload refused ({code})"), code)
+        d = j.get("data") or j
         url = d.get("downloadUrl") or d.get("fileUrl") or d.get("url")
         if not url:
             raise RuntimeError(f"Kie upload returned no URL: {str(j)[:200]}")
@@ -1646,6 +1676,7 @@ ERROR_KINDS = {
     "service": "The provider had an internal error.",
     "download": "The render finished but the file couldn't be downloaded.",
     "missing_input": "This model needs an input PULSEFRAME can't supply automatically.",
+    "upload": "A file couldn't be uploaded to the provider (nothing is charged for this).",
     "expired_input": "A reference image had expired at the provider (nothing is charged for this). Retry: it is uploaded again.",
 }
 
@@ -1825,7 +1856,7 @@ class _FileLock:
                 self.fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
                 os.write(self.fd, str(os.getpid()).encode())
                 return self
-            except FileExistsError:
+            except (FileExistsError, PermissionError):     # PermissionError: Windows, while another holder's lock file is being removed
                 try:  # a lock left by a crashed process
                     if time.time() - os.path.getmtime(self.path) > 30:
                         os.remove(self.path)
@@ -1927,7 +1958,7 @@ class Store:
                 emit(event="job", job=job)
                 return False
             c = dj.get("claimed") or {}
-            if c.get("pid") not in (None, os.getpid()) and time.time() - c.get("t", 0) < CLAIM_S:
+            if c.get("pid") not in (None, os.getpid()) and time.time() - c.get("t", 0) < (SILENT_S if dj.get("sending") else CLAIM_S):
                 job["claimed"] = c
                 return False
             dj["claimed"] = job["claimed"] = {"pid": os.getpid(), "t": int(time.time())}
@@ -1952,6 +1983,49 @@ class Store:
         if changed:
             emit(event="job", job=job)
         return changed
+
+    def _ours(self, dj: dict) -> bool:
+        """Still waiting, and not taken by another renderer."""
+        return dj.get("state") == "queued" and (dj.get("claimed") or {}).get("pid") in (None, os.getpid())
+
+    def heartbeat(self, job_id: str, sending: dict | None) -> bool:
+        """While a waiting job is prepared: renew the claim and write what is happening. False when it must not be sent any more.
+        Touches only the file, never this process's copies, so it is safe from the heartbeat thread."""
+        with _FileLock(self.path):
+            disk = read_jobs(self.path)
+            dj = next((x for x in disk["jobs"] if x["id"] == job_id), None)
+            if dj is None:
+                return True
+            if not self._ours(dj):
+                return False
+            if sending is None and not dj.get("sending"):
+                return True
+            dj["sending"] = sending
+            if sending:
+                dj["claimed"] = {"pid": os.getpid(), "t": int(time.time())}
+            _write(self.path, disk)
+        emit(event="job", job=dj)
+        return True
+
+    def begin_send(self, job: dict, **kw) -> None:
+        """Record the intent to send, only if the job is still waiting and ours, checked and written under one lock: a render cancelled
+        while its files were uploading must never be sent."""
+        kw = {**kw, "state": "submitting", "sending": None, "updated": int(time.time())}
+        with _FileLock(self.path):
+            disk = read_jobs(self.path)
+            dj = next((x for x in disk["jobs"] if x["id"] == job["id"]), None)
+            if dj is not None:
+                if not self._ours(dj):
+                    raise uploads.Stopped()
+                dj.update(kw)
+                _write(self.path, disk)
+                job.clear()
+                job.update(dj)
+            else:
+                job.update(kw)
+        if dj is None:
+            self._merge_save(job, kw)
+        emit(event="job", job=job)
 
     def update(self, job: dict, **kw) -> None:
         kw = {**kw, "updated": int(time.time())}
@@ -2101,7 +2175,9 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
             hit = None   # the provider already removed it: upload again rather than send a dead link
         if not hit or time.time() - hit["at"] > ttl:
             emit(event="progress", stage=f"uploading {os.path.basename(f['path'])}")
-            hit = {"url": provider.upload(f["path"]), "at": int(time.time())}
+            uploads.stage("uploading", os.path.basename(f["path"]))
+            url = uploads.with_retries(provider.upload, f["path"], say=lambda text: emit(event="progress", stage=text))
+            hit = {"url": url, "at": int(time.time())}
             cache[key] = hit
             os.makedirs(os.path.dirname(cache_path), exist_ok=True)
             _write(cache_path, cache)
@@ -2473,19 +2549,27 @@ def run(d: str, poll_every: float = 6.0) -> None:
                 if any(j["state"] == "queued" for j in store.jobs):
                     emit(event="progress", stage="paused: " + ", ".join(sorted(paused)) + " needs a top-up; the rest stay queued")
                 break
+            taken = False
             for j in active:
                 try:
                     p = prov(j["provider"])
                     if j["state"] == "queued":
                         if not store.claim(j):
+                            taken = True      # another renderer has it: look again later, not in a tight loop
                             continue
-                        _submit(d, store, project, p, j)
+                        with uploads.Preparing(lambda info, job_id=j["id"]: store.heartbeat(job_id, info), lock):
+                            _submit(d, store, project, p, j)
                     elif j["state"] == "submitted":
                         _check(d, store, p, j)
                 except SystemExit as e:  # missing key, unknown model, ...
                     msg = str(e)
                     kind = "auth" if "key" in msg.lower() else "unavailable" if "not found" in msg.lower() or "schema" in msg.lower() else "invalid"
                     store.update(j, state="failed", error=msg, error_kind=kind)
+                except uploads.Stopped:      # cancelled (or taken over) while it was being made ready: not sent
+                    emit(event="progress", stage=f"{j.get('shot_id') or 'picture'}: not sent")
+                    store.refresh()
+                except uploads.UploadFailed as e:
+                    store.update(j, state="failed", error=str(e), error_kind="upload")
                 except ProviderError as e:
                     if j["state"] == "submitting":
                         if e.status == 429:  # rate-limited = not accepted: safe to send again later
@@ -2534,7 +2618,7 @@ def run(d: str, poll_every: float = 6.0) -> None:
                     after_failure(d, store, j)
                 except Exception as e:
                     emit(event="progress", stage=f"cheaper retry skipped: {e}")
-            if any(j["state"] == "submitted" for j in store.jobs):
+            if taken or any(j["state"] == "submitted" for j in store.jobs):
                 time.sleep(poll_every)
     finally:
         if os.path.exists(lock):
@@ -2561,7 +2645,7 @@ def _submit_asset(d: str, store: Store, p, j: dict) -> None:
         est = estimate_payload(j["provider"], j["model"], man, payload)
     except Exception:
         est = {"usd": None}
-    store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"))   # intent first, then the billable call
+    store.begin_send(j, payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"))   # intent first, then the billable call
     emit(event="progress", stage=f"sending {j.get('asset_name') or 'picture'} to {j['provider']}")
     sub = p.submit(j["model"], payload)
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
@@ -2582,7 +2666,7 @@ def _submit_motion(d: str, store: Store, project: dict, p, j: dict) -> None:
         est = estimate_payload(j["provider"], j["model"], man, payload)
     except Exception:
         est = {"usd": None}
-    store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=None)
+    store.begin_send(j, payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=None)
     emit(event="progress", stage=f"sending {j['shot_id']} to {j['provider']}")
     sub = p.submit(j["model"], payload)
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
@@ -2669,6 +2753,9 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         if not src or not src.get("output"):
             raise SystemExit("The take this lip-sync was based on is gone.")
         payload = compile_lipsync(d, man, shot, src, j.get("overrides"))
+        video = man["roles"]["src_video"]
+        if payload.get(video) == PROJECT_MEDIA + src["output"]:     # a take bigger than the model uses is sent as a smaller copy
+            payload[video] = PROJECT_MEDIA + uploads.lipsync_video(d, man["model"], src["output"])
     else:
         sung, said = _voice(d, shot, plan, man, p, bool(start_ref)) if j.get("kind", "video") == "video" else (None, None)
         if j.get("kind", "video") == "video":
@@ -2703,7 +2790,7 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     except Exception:
         est = {"usd": None}
     kf_used = approved_keyframe(d, j["plan"], j["shot_id"]) if j.get("kind", "video") == "video" and not j.get("refs_only") else None
-    store.update(j, state="submitting", payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=kf_used)
+    store.begin_send(j, payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=kf_used)
     emit(event="progress", stage=f"sending {j['shot_id']} to {j['provider']}")
     sub = p.submit(j["model"], payload)
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
@@ -3549,7 +3636,7 @@ def resolve(d: str, job_id: str, action: str) -> dict:
     if not j:
         raise SystemExit("That render job no longer exists.")
     if action == "retry" and j["state"] in ("failed", "uncertain"):
-        store.update(j, state="queued", error=None, provider_job_id=None)
+        store.update(j, state="queued", error=None, provider_job_id=None, claimed=None, sending=None)     # the renderer that failed it has finished with it
     elif action == "recheck" and j["state"] in ("failed", "uncertain") and j.get("provider_job_id"):
         # the provider already has this render: ask it again for the result (never sends or pays twice)
         store.update(j, state="submitted", error=None, error_kind=None)

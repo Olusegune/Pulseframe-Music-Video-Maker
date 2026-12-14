@@ -166,3 +166,26 @@ describe("a render that takes a while says how long, and compares like with like
     expect(html).toContain("You can leave this screen");
   });
 });
+
+describe("a render whose files are still going up says so", () => {
+  const now = Math.floor(Date.now() / 1000);
+  const up = (over: Partial<NonNullable<Job["sending"]>> = {}, at = NOW) => job("u", { created: at - 900, updated: at - 1, sending: { stage: "uploading", name: "take.mp4", pct: 43, since: at - 30, t: at - 2, ...over } });
+  it("shows the upload, how far it is and for how long, instead of waiting", () => {
+    expect(rowFor(up(), [], NOW)).toMatchObject({ phase: "sending", label: "Uploading to the provider · 43%", fraction: 0.43, elapsed: 30 });
+    expect(rowFor(up({ stage: "shrinking", pct: null }), [], NOW)).toMatchObject({ label: "Making a smaller copy to send", fraction: null });
+    const q = queueSummary([up()], NOW);
+    expect(queueSentence(q)).toMatch(/^1 uploading/);
+    expect(stalledFor(q, NOW)).toBeNull();
+  });
+  it("goes back to waiting, and says nothing has been sent, once the heartbeat stops", () => {
+    const q = queueSummary([up({ t: NOW - 120 })], NOW);
+    expect(q.rows[0].phase).toBe("waiting");
+    expect(stalledFor(q, NOW)).toBe(900);
+  });
+  it("can still be cancelled while uploading", () => {
+    const html = renderToStaticMarkup(<RenderQueueSheet dir="d" jobs={[up({}, now)]} shots={[]} onJob={() => {}} onShow={() => {}} onReview={() => {}} onClose={() => {}} />);
+    expect(html).toContain("Uploading to the provider");
+    expect(html).toContain("Cancel (not sent yet, nothing billed)");
+    expect(html).not.toContain("Start rendering");
+  });
+});

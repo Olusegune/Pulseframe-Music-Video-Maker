@@ -90,6 +90,10 @@ def check(d: str) -> dict:
                     findings.append(_finding("warn", "broll_still", f"B-roll clip {c['id']} ({c['name_of_source'] or c['source']}) at {_sec(c['at_s'])}: no video yet, so the film shows its picture as a slow-moving still.", c["source"], "Make its video for real movement, or leave it as a still."))
                 elif c["take"] != "ready":
                     findings.append(_finding("warn", "broll_no_take", f"B-roll clip {c['id']} ({c['name_of_source'] or c['source']}) at {_sec(c['at_s'])}: no finished take, so the film shows a storyboard card there.", c["source"], "Make the B-roll shot, or remove the clip."))
+            for sid, v in timeline.shot_view(d, [{"id": r["shot"], "start": r["start"], "end": r["end"]} for r in rows if r["take"] and r["take"]["kind"] != "image"]).items():
+                if v["mostly_hidden"] and not any(c.get("shows") == sid for c in timeline.load(d)["clips"]):
+                    findings.append(_finding("warn", "shot_hidden", f"{sid}: only {_sec(v['seen_s'])} of this {_sec(v['shot_s'])} shot is seen; cutaways or titles cover the rest, so its movement can be missed.",
+                                             sid, "Open the shot's Video tab and press Show the whole take."))
         except SystemExit as e:                                  # an unreadable timeline is reported, never guessed at
             findings.append(_finding("error", "timeline_unreadable", str(e)))
     return {"level": worst(findings), "plan": plan_name, "findings": findings, "summary": s, "rows": rows}

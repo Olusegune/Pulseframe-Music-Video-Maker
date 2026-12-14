@@ -108,7 +108,7 @@ function Row({ row, name, dir, now, onShow, onChanged, onError }: { row: QueueRo
       {j.retried_as && <div className="dim q-note">Retried on another model.</div>}
       <div className="q-actions">
         {j.shot_id && <button className="btn ghost small" onClick={() => onShow(j.shot_id)}>Show {name}</button>}
-        {row.phase === "waiting" && <button className="btn ghost small" onClick={() => act("cancel")}>Cancel (not sent yet, nothing billed)</button>}
+        {j.state === "queued" && <button className="btn ghost small" onClick={() => act("cancel")}>Cancel (not sent yet, nothing billed)</button>}
         {row.phase === "failed" && <CheaperRetry dir={dir} job={j} onJobs={(js) => js.forEach(onChanged)} />}
         {(row.phase === "failed" || row.phase === "check") && <>
           <button className="btn small" onClick={() => act("retry")}>Try again</button>

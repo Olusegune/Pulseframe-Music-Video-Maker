@@ -493,6 +493,8 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         label = ("".join(c for c in tag if c.isalnum() or c in " -_").strip() + " ") if tag else ""
         out_path = os.path.join(d, "exports", "previews", f"preview {label}{win[0]:.1f}-{win[1]:.1f} s {stamp}.mp4")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    # The film is built under a working name and takes its real name only when the cutaways and the text are in it: a file with the film's name is always the whole film.
+    final_path, out_path = out_path, out_path + ".making.mp4"
     song = os.path.join(d, project.get("song", "song.wav"))
     sound = {}
     from . import shotsound   # the song plus any of the shots' own sound the person has switched on (a native-dialogue scene: only the shots' own sound)
@@ -520,10 +522,14 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         _run(["-ss", f"{win[0] - base / FPS:.4f}", "-i", out_path, "-t", f"{win[1] - win[0]:.3f}", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p",
               "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", cut])
         replace_keeping_damaged(cut, out_path)
+        replace_keeping_damaged(out_path, final_path)
+        out_path = final_path
         emit(event="progress", stage="done", progress=1.0)
         return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS, "duration": win[1] - win[0], "window": list(win), "shots": 0, "rendered": 0, "draft": True,
                 "loudness": measure_loudness(out_path),
                 "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": None, "preview": True, **({"overlay_error": ov["error"]} if ov.get("error") else {})}
+    replace_keeping_damaged(out_path, final_path)
+    out_path = final_path
     srt = captions.write_srt(d, out_path)
     loud = measure_loudness(out_path)
     emit(event="progress", stage="checking the film", progress=0.985)
@@ -570,6 +576,22 @@ def _validate(d: str, out_path: str, duration: float, w: int, h: int, items: lis
         return {"status": "warn", "checks": [], "summary": f"The film was made, but the export validator could not run: {type(e).__name__}: {e}"}
 
 
+PHONE_LONG = 1280          # the phone copy's longer side, in pixels
+
+
+def phone_copy(path: str) -> str:
+    """A small copy of a finished film to download or send on a phone, written beside it as '<name> - phone.mp4'. Nothing is replaced."""
+    stem = os.path.splitext(path)[0] + " - phone"
+    out, n = stem + ".mp4", 2
+    while os.path.exists(out):
+        out, n = f"{stem} ({n}).mp4", n + 1
+    scale = f"scale='if(gte(iw,ih),min({PHONE_LONG},iw),-2)':'if(gte(iw,ih),-2,min({PHONE_LONG},ih))'"
+    _run(["-i", path, "-vf", scale, "-c:v", "libx264", "-preset", "medium", "-crf", "26", "-maxrate", "1200k", "-bufsize", "2400k", "-pix_fmt", "yuv420p",
+          "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out + ".making.mp4"])
+    os.replace(out + ".making.mp4", out)
+    return out
+
+
 def measure_loudness(path: str) -> dict | None:
     """How loud the finished film sounds: integrated loudness (LUFS, the unit streaming sites level to), loudness range (LU) and true peak (dBFS).
     None when the film has no sound or it is silent."""
@@ -601,6 +623,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--preset", choices=list(PRESETS), default="youtube")
     p.add_argument("--window", help="start,end in seconds: export only that part (a preview)")
     p.add_argument("--size", help="a size of your own, width x height, instead of a preset")
+    p.add_argument("--phone", action="store_true", help="also write a small copy of the film for phones")
     p.add_argument("--force", action="store_true", help="export even if the Export Guardian finds a problem that would stop it")
     p.add_argument("--folder", help="the folder the film is written to (full path); by default <project>/exports")
     p.add_argument("--name", help="the file's name, without .mp4; by default '<title> - <format> - <date and time>'")
@@ -609,7 +632,15 @@ def main(argv: list[str]) -> int:
         win = tuple(float(x) for x in a.window.split(",")) if a.window else None
         if win and len(win) != 2:
             raise SystemExit("Give the preview as start,end in seconds.")
-        emit(event="result", data=build(a.project, "preview" if win and a.preset == "youtube" else a.preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name))
+        result = build(a.project, "preview" if win and a.preset == "youtube" else a.preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name)
+        if a.phone and not win:
+            emit(event="progress", stage="making the phone copy", progress=0.99)
+            try:
+                result["phone"] = phone_copy(result["path"])
+                result["phone_bytes"] = os.path.getsize(result["phone"])
+            except Exception as e:                             # noqa: BLE001  (the film itself is made: a failed small copy does not undo that)
+                result["phone_error"] = f"{type(e).__name__}: {e}"
+        emit(event="result", data=result)
     except SystemExit as e:
         emit(event="error", message=str(e))
         return 1

@@ -36,6 +36,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const [sending, setSending] = useState("");
   const [stems, setStemsState] = useState(() => readFlag("pf-editor-stems", true));       // the sound as separate tracks: music, vocals, dialogue
   const setStems = (v: boolean) => { setStemsState(v); writeFlag("pf-editor-stems", v); };
+  const [phone, setPhoneState] = useState(() => readFlag("pf-export-phone", false));     // also a small copy for phones
+  const setPhone = (v: boolean) => { setPhoneState(v); writeFlag("pf-export-phone", v); };
   const [sum, setSum] = useState<null | { video: number; still: number; none: number; stale: number; major: number; minor: number }>(null);
   useEffect(() => {   // before exporting: what's in the cut, and what's still open
     Promise.all([api.golden<{ video: string[]; still: string[]; none: string[]; stale: string[] }>(dir, "status"),
@@ -60,7 +62,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const run = async () => {
     setPkg(null); setError(""); setResult(null); setProgress({ stage: "starting", p: 0 });
     try {
-      setResult(await api.exportProject(dir, preset === CUSTOM ? "youtube" : preset, { size: preset === CUSTOM ? `${size?.w}x${size?.h}` : undefined, force: goAnyway, folder, name: fileName }));
+      setResult(await api.exportProject(dir, preset === CUSTOM ? "youtube" : preset, { size: preset === CUSTOM ? `${size?.w}x${size?.h}` : undefined, force: goAnyway, folder, name: fileName, phone }));
       refreshCheck();
     } catch (e) { setError(errorText(e)); }
     finally { setProgress(null); }
@@ -130,6 +132,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
           preset={preset === CUSTOM ? null : PRESETS.find((p) => p.id === preset) ?? null} size={preset === CUSTOM ? size : null}
           folder={folder} onFolder={setFolder} name={fileName} onName={setFileName} />}
 
+        {!progress && !result && <label className="sp-check exp-phone"><input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} /> Also make a small copy for phones (easy to download or send)</label>}
+
         {progress && (
           <div style={{ marginTop: 18 }}>
             <div className="dim">{progress.stage === "assembling" ? `Assembling ${progress.detail ?? ""}` : cap(progress.stage)}</div>
@@ -140,6 +144,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
           <div className="export-done">
             <div className="status-ok"><I.Check size={16} /> Exported {result.draft ? "draft " : ""}— {result.width}×{result.height}, {result.fps} fps, {fmtTime(result.duration)}</div>
             <div className="dim" style={{ wordBreak: "break-all", marginTop: 6 }}>{result.path}</div>
+            {result.phone && <div className="dim" style={{ wordBreak: "break-all" }}>Phone copy ({Math.max(1, Math.round((result.phone_bytes ?? 0) / 1e6))} MB): {result.phone}</div>}
+            {result.phone_error && <div className="error-text">The phone copy wasn't made: {result.phone_error} The film itself is fine.</div>}
             {result.validation ? <ValidationResult v={result.validation} /> : result.guardian && <GuardResult g={result.guardian} />}
             {result.loudness && <div className="dim" title="Integrated loudness of the whole film in LUFS, its loudness range in LU, and its highest peak">
               Loudness {result.loudness.lufs} LUFS{result.loudness.true_peak_db != null ? `, peak ${result.loudness.true_peak_db} dB` : ""}.

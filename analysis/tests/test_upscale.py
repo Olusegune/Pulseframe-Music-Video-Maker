@@ -254,3 +254,13 @@ def test_the_engine_and_the_app_agree_on_the_action_names():
     lib = open(os.path.join(os.path.dirname(__file__), "..", "..", "src-tauri", "src", "lib.rs"), encoding="utf-8").read()
     assert "pulseframe_analysis.upscale" in lib and '"tools", "status", "resume", "revert", "run", "quote"' in lib
     assert 'choices=["tools", "status", "resume", "revert", "run", "quote"]' in open(U.__file__, encoding="utf-8").read()
+
+
+def test_video_list_prices_are_known_before_paying():
+    info = {"duration": 5.0, "w": 1464, "h": 628, "fps": 24.0}
+    assert U.list_price("kie-topaz-video", info, 2)["usd"] == 0.2
+    assert U.list_price("fal-topaz-video", info, 2)["usd"] == 0.4          # 1256 lines: the above-1080p rate
+    assert U.list_price("fal-topaz-video", {**info, "h": 360}, 2)["usd"] == 0.05
+    assert U.list_price("fal-seedvr-video", info, 2) is None
+    assert U.list_price("kie-topaz-video", {"duration": 0}, 2) is None
+

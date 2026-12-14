@@ -1,7 +1,9 @@
 """The Style Bible: written into every prompt, a scene may be played in its own look, references give identity and not rendering style, and changing look never touches what was made."""
 import json
+import pytest
 
 from pulseframe_analysis import render as R, stylebible as SB
+from pulseframe_analysis import grading
 from tests.test_lipsync_mode import SEEDANCE, preview
 
 
@@ -77,3 +79,22 @@ def test_the_shot_look_reaches_the_prompt_and_is_set_and_cleared(tmp_path, monke
         raise AssertionError("accepted an unknown look")
     except SystemExit:
         pass
+
+
+def test_a_world_saved_from_one_video_gives_another_its_look_and_colours(tmp_path, monkeypatch):
+    monkeypatch.setenv("PULSEFRAME_WORLDS_FILE", str(tmp_path / "worlds.json"))
+    a, b = tmp_path / "a", tmp_path / "b"
+    for d in (a, b):
+        d.mkdir()
+    (a / "project.json").write_text(json.dumps({"look": {"style": "claymation", "bible": {"palette": "warm ochre"}}}), encoding="utf-8")
+    (b / "project.json").write_text(json.dumps({"look": {"style": "anime", "shots": {"S01-01": "anime"}}}), encoding="utf-8")
+    grading.set_grade(str(a), "film", None, {"saturation": 1.2})
+    wid = SB.save_world(str(a), "Clay town")["worlds"][0]["id"]
+    SB.use_world(str(b), wid)
+    look = json.loads((b / "project.json").read_text(encoding="utf-8"))["look"]
+    assert look["style"] == "claymation" and look["bible"]["palette"] == "warm ochre" and look["shots"] == {"S01-01": "anime"}
+    assert grading.load(str(b))["grades"]["film"] == grading.load(str(a))["grades"]["film"]
+    assert SB.delete_world(str(b), wid)["worlds"] == []
+    with pytest.raises(SystemExit):
+        SB.save_world(str(a), "  ")
+

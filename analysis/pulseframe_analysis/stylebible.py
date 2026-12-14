@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+import uuid
 from .projectlock import writes
 from .projectlock import replace_keeping_damaged
 
@@ -177,16 +178,116 @@ def impact(d: str, style: str | None = None) -> dict:
     return {"style": want, "keyframes": len(other["image"]), "takes": len(other["video"]), "shots": shots}
 
 
+# ---------------------------------------------------------------- worlds: one look carried from video to video
+
+MAX_WORLDS, MAX_WORLD_FILE = 50, 512 * 1024
+
+
+def _worlds_file() -> str:
+    """The person's own list of worlds, shared by all their videos (not part of any one project)."""
+    own = os.environ.get("PULSEFRAME_WORLDS_FILE")
+    if own:
+        return own
+    base = os.environ.get("APPDATA")
+    return os.path.join(base, "PULSEFRAME", "worlds.json") if base else os.path.join(os.path.expanduser("~"), ".pulseframe", "worlds.json")
+
+
+def _clean_world(w) -> dict | None:
+    """A saved world made safe to use: a known style, short texts, a grade inside its limits. Anything else is dropped."""
+    from . import grading, render
+    if not isinstance(w, dict) or not isinstance(w.get("id"), str) or w.get("style") not in render.styles():
+        return None
+    text = lambda v, n=1500: v.strip()[:n] if isinstance(v, str) else ""          # noqa: E731
+    bible = w.get("bible") if isinstance(w.get("bible"), dict) else {}
+    grade = grading.clean_grade(w.get("grade"))
+    grade.pop("lut", None)                                                        # a LUT file belongs to the project it was imported into
+    return {"id": w["id"][:20], "name": text(w.get("name"), 60) or "World", "style": w["style"], "prompt": text(w.get("prompt")), "notes": text(w.get("notes")),
+            "avoid": w["avoid"][:600] if isinstance(w.get("avoid"), str) else None, "bible": {k: text(bible.get(k), MAX_FIELD) for k in FIELDS if text(bible.get(k), MAX_FIELD)}, "grade": grade}
+
+
+def _load_worlds() -> list[dict]:
+    path = _worlds_file()
+    try:
+        if os.path.getsize(path) > MAX_WORLD_FILE:
+            return []
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return [w for w in (_clean_world(x) for x in (data if isinstance(data, list) else [])) if w]
+
+
+def _save_worlds(items: list[dict]) -> None:
+    path = _worlds_file()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + f".{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=1, ensure_ascii=False)
+    replace_keeping_damaged(tmp, path)
+
+
+def worlds(d: str) -> dict:
+    from . import render
+    lib = render.styles()
+    return {"worlds": [{"id": w["id"], "name": w["name"], "style": lib[w["style"]].get("name", w["style"])} for w in _load_worlds()]}
+
+
+def save_world(d: str, name: str) -> dict:
+    """Keep this video's look, rules and film-wide colour grade under a name. Saving a name again replaces that world."""
+    from . import grading
+    name = " ".join(str(name or "").split())[:60]
+    if not name:
+        raise SystemExit("Give the world a name.")
+    look = _project(d).get("look")
+    look = look if isinstance(look, dict) else {"style": "auto"}
+    items = [w for w in _load_worlds() if w["name"].lower() != name.lower()]
+    if len(items) >= MAX_WORLDS:
+        raise SystemExit("That is as many worlds as can be kept. Delete one first.")
+    new = _clean_world({"id": uuid.uuid4().hex[:12], "name": name, "style": look.get("style", "auto"), "prompt": look.get("prompt"), "notes": look.get("notes"), "avoid": look.get("avoid"),
+                        "bible": look.get("bible"), "grade": grading.load(d)["grades"]["film"]})
+    if not new:
+        raise SystemExit("Choose an art style from the list first, then save it as a world.")
+    _save_worlds([*items, new])
+    return worlds(d)
+
+
+def delete_world(d: str, wid: str) -> dict:
+    _save_worlds([w for w in _load_worlds() if w["id"] != wid])
+    return worlds(d)
+
+
+@writes
+def use_world(d: str, wid: str) -> dict:
+    """Give this video a saved world: its style, rules and film grade. Scenes and shots you gave their own look keep it; pictures already made stay as they are."""
+    from . import grading
+    w = next((x for x in _load_worlds() if x["id"] == wid), None)
+    if not w:
+        raise SystemExit("That world isn't there any more.")
+    project = _project(d)
+    old = project.get("look") if isinstance(project.get("look"), dict) else {}
+    look = {k: old[k] for k in ("scenes", "shots") if k in old}
+    look.update({k: w[k] for k in ("style", "prompt", "notes", "bible") if w[k]})
+    if w["avoid"] is not None:
+        look["avoid"] = w["avoid"]
+    project["look"] = look
+    _write(d, project)
+    if w["grade"]:
+        grading.set_grade(d, "film", None, w["grade"])
+    return read(d)
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-stylebible")
-    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "set_shot", "impact"])
+    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     try:
         x = json.loads(a.data)
         res = {"read": lambda: read(a.project), "set_bible": lambda: set_bible(a.project, x), "set_scene": lambda: set_scene(a.project, int(x["scene"]), x.get("style")),
-               "set_shot": lambda: set_shot(a.project, x["shot"], x.get("style")), "impact": lambda: impact(a.project, x.get("style"))}[a.action]()
+               "set_shot": lambda: set_shot(a.project, x["shot"], x.get("style")), "impact": lambda: impact(a.project, x.get("style")),
+               "worlds": lambda: worlds(a.project), "save_world": lambda: save_world(a.project, x.get("name")), "use_world": lambda: use_world(a.project, str(x.get("id"))),
+               "delete_world": lambda: delete_world(a.project, str(x.get("id")))}[a.action]()
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:

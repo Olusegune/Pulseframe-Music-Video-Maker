@@ -380,15 +380,10 @@ fn splash_state() -> Value {
     Value::Object(out)
 }
 
-/// The window is dark (tauri.conf.json says so) but on Windows the menu bar under the title bar was drawn white. Ask for the dark theme explicitly, then take the menu off and
-/// put it back so the system paints it again. Whether this is enough has to be looked at in the real window: the page preview has no native menu.
+/// The window is dark (tauri.conf.json says so) but on Windows the menu bar under the title bar was drawn white. Ask for the dark theme explicitly.
+/// The menu is no longer taken off and put back to repaint it: done while the window was still hidden, that could leave the window with no menu bar at all.
 fn dark_chrome(w: &tauri::WebviewWindow) {
     let _ = w.set_theme(Some(tauri::Theme::Dark));
-    #[cfg(windows)]
-    {
-        let _ = w.hide_menu();
-        let _ = w.show_menu();
-    }
 }
 
 /// Called by the UI after its first paint: keep the splash for its minimum (or until the person closes it), then close it and reveal the fully drawn main window.
@@ -403,6 +398,8 @@ async fn app_ready(app: AppHandle) {
         dark_chrome(&main);
         let _ = main.show();
         let _ = main.set_focus();
+        #[cfg(windows)]
+        let _ = main.show_menu();      // once the window is up: the File, View and Help bar must be there
     }
     if let Some(splash) = app.get_webview_window("splashscreen") {
         let _ = splash.close();
@@ -2374,7 +2371,7 @@ async fn director_style(app: AppHandle, dir: String, action: String, data: Value
 /// Art direction (pulseframe_analysis.stylebible): read | set_bible | set_scene | set_shot | impact. Free and local. Writes only the look's rules in project.json; no picture or take is touched.
 #[tauri::command]
 async fn stylebible(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 5] = ["read", "set_bible", "set_scene", "set_shot", "impact"];
+    const ACTIONS: [&str; 9] = ["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -2438,7 +2435,7 @@ async fn edit_pass(app: AppHandle, dir: String, action: String, data: Value) -> 
 /// sent, and no key is held. A clip is only a place on the song for a shot; editing it never changes the shot, its takes or its approvals.
 #[tauri::command]
 async fn timeline(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 17] = ["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo", "add_track", "set_track", "reorder", "remove_track", "set_clip", "composition"];
+    const ACTIONS: [&str; 19] = ["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo", "add_track", "set_track", "reorder", "remove_track", "set_clip", "composition", "seen", "show_whole"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }
@@ -3147,7 +3144,7 @@ async fn undo_command(app: AppHandle, dir: String, id: String) -> Result<Value, 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]   // the command's arguments are the frontend's call signature
 async fn export_project(app: AppHandle, dir: String, preset: String, window: Option<Vec<f64>>, size: Option<String>, force: Option<bool>,
-                        folder: Option<String>, name: Option<String>) -> Result<Value, String> {
+                        folder: Option<String>, name: Option<String>, phone: Option<bool>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
     if let Some(sz) = &size {      // width x height, digits only: the engine checks the range
         if sz.len() > 12 || !sz.chars().all(|c| c.is_ascii_digit() || c == 'x' || c == 'X') {
@@ -3164,6 +3161,9 @@ async fn export_project(app: AppHandle, dir: String, preset: String, window: Opt
         }
         if force.unwrap_or(false) {
             args.push("--force".into());
+        }
+        if phone.unwrap_or(false) {
+            args.push("--phone".into());
         }
         if let Some(w) = window.filter(|w| w.len() == 2 && w.iter().all(|x| x.is_finite())) {   // a preview: only that part of the film
             args.push("--window".into());

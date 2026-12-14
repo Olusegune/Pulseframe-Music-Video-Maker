@@ -72,12 +72,13 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
     setErr(""); setDone(null);
     let price = chosen.provider === "google" ? "Google bills it: about $0.05 at 2K, $0.11 at 4K, $0.34 at 8K."
       : chosen.provider === "topaz" ? "Topaz takes it from your Topaz credits; bigger pictures cost more."
-      : `${chosen.provider === "kie" ? "Kie.ai bills it in credits" : "fal.ai bills it"}; the price is shown on your provider's dashboard, not here.`;
-    if (chosen.id === "topaz-video") {
-      setBusy("Asking Topaz for the price…");
+      : `${chosen.provider === "kie" ? "Kie.ai bills it in credits" : "fal.ai bills it"}; this upscaler publishes no price, so check your provider's dashboard.`;
+    if (req.kind === "take" && chosen.provider !== "google") {
+      setBusy("Working out the price…");
       try {
-        const q = await api.upscale<{ credits: number[] | null }>(dir, "quote", choice);
+        const q = await api.upscale<{ credits: number[] | null; usd?: number; basis?: string }>(dir, "quote", choice);
         if (q.credits?.length) price = `Topaz's price for this take: ${q.credits[0]} Topaz credits.`;
+        else if (q.usd !== undefined) price = `About $${q.usd.toFixed(2)}: ${q.basis}.`;
       } catch (e) { setErr(errorText(e)); setBusy(""); return; }
       setBusy("");
     }
@@ -85,9 +86,14 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
     setBusy("Sending…");
     try {
       const r = await api.upscale<UpscaleRun>(dir, "run", choice);
-      if (r.state === "failed") setErr(r.error ?? "The upscale failed."); else { setDone(r); onChanged(); }
+      if (r.state === "failed") setErr((r.error ?? "The upscale failed.") + otherRoute(chosen)); else { setDone(r); onChanged(); }
       load();
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
+  };
+  /** When Kie fails, the same job is often fine on fal: say so, if a fal upscaler is ready. */
+  const otherRoute = (t: UpscaleTool) => {
+    const alt = t.provider === "kie" ? tools.find((x) => x.provider === "fal" && x.ready) : undefined;
+    return alt ? ` You can try ${alt.label} instead: it is billed by fal.ai.` : "";
   };
   const undo = async () => {
     setBusy("Undoing…"); setErr("");

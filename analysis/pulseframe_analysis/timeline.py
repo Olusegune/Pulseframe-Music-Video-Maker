@@ -573,6 +573,84 @@ def resolve(d: str) -> list[dict]:
     return out
 
 
+HIDDEN_MIN_S = 2.0              # a shot is "mostly hidden" when cutaways or titles cover at least this much of it, and more than half of it
+
+
+def shot_view(d: str, shots: list[dict]) -> dict:
+    """For main shots ({id, start, end} in seconds): how much of each the film really shows. Cutaways and title cards that fill the frame hide what is under them;
+    their fades do not count as hiding. {id: {shot_s, seen_s, first_s, mostly_hidden}}. Partly covered is normal; this is for noticing a shot that nobody can see."""
+    layers = []
+    if os.path.exists(_p(d, "timeline.json")):
+        layers = [(c["at"] + c["fade_in"], c["at"] + c["len"] - c["fade_out"]) for c in resolve(d)
+                  if c["opacity"] >= 0.999 and c["scale"] >= 0.999 and not c["x"] and not c["y"]]
+    out = {}
+    for sh in shots:
+        a, b = _frames(sh["start"]), _frames(sh["end"])
+        seen = [True] * max(0, b - a)
+        for x, y in layers:
+            for f in range(max(a, x), min(b, y)):
+                seen[f - a] = False
+        n, total = sum(seen), len(seen)
+        out[sh["id"]] = {"shot_s": total / FPS, "seen_s": n / FPS, "first_s": (a + seen.index(True)) / FPS if n else None,
+                         "mostly_hidden": bool(n) and (total - n) >= HIDDEN_MIN_S * FPS and n * 2 < total}
+    return out
+
+
+def _main_shot(d: str, shot: str) -> dict:
+    from .render import _load_plan, _shot
+    sh = _shot(_load_plan(d)[1], check_id(shot))[0]
+    if sh.get("broll"):
+        raise SystemExit("That is a cutaway already.")
+    return sh
+
+
+def seen(d: str, shot: str) -> dict:
+    """What the film shows of one main shot, and whether its whole take can be shown (see show_whole)."""
+    from .fit import lip_synced, media_seconds
+    from .safe import inside
+    sh = _main_shot(d, shot)
+    view = shot_view(d, [sh])[sh["id"]]
+    take = _take_for(d, sh["id"])
+    path = inside(d, take["output"]) if take and take.get("output") else None
+    video = bool(path and os.path.isfile(path) and take.get("media_kind") != "image")
+    return {**view, "take_s": round(media_seconds(path, d), 3) if video else 0.0, "lip_synced": lip_synced(d, sh)}
+
+
+def show_whole(d: str, shot: str) -> dict:
+    """Play a shot's whole take, at normal speed, from the first moment the shot can be seen: a cutaway of the same file laid there, running on into what follows.
+    The shot, its take and the timing of everything else are untouched; removing the clip (or Undo) puts the film back."""
+    if any(c.get("shows") == shot for c in load(d)["clips"]):
+        raise SystemExit("The whole take of this shot is already on the timeline as a cutaway.")
+    info = seen(d, shot)
+    if info["lip_synced"]:
+        raise SystemExit("Someone sings on screen in this shot, so starting its take later would put the mouth out of time.")
+    if info["take_s"] <= 0:
+        raise SystemExit("This shot has no video take to show.")
+    if info["first_s"] is None:
+        raise SystemExit("A cutaway covers this whole shot. Move or remove that cutaway first.")
+    from .library import approve
+    from .media import import_media
+    from .safe import inside
+    at = _frames(info["first_s"])
+    n = min(int(info["take_s"] * FPS), _duration_frames(d) - at, 30 * FPS)
+    _check_span(d, at, at + n)
+    source = inside(d, _take_for(d, shot)["output"])
+    sid = add_source(d, f"{shot} in full", f"The whole take of {shot}", round(min(30.0, max(0.5, n / FPS)), 3))["source"]
+    approve(d, sid, import_media(d, sid, source)["id"])
+    free = None
+    for tr in sorted((t for t in load(d)["tracks"] if t["role"] == "broll" and t.get("visible", True) and not t.get("locked")), key=lambda t: t["order"]):
+        if not any(c["track"] == tr["id"] and int(c["at"]) < at + n and _end(c) > at for c in load(d)["clips"]):
+            free = tr["id"]
+            break
+    free = free or add_track(d, "Whole takes")["track"]
+    clip = place(d, sid, at / FPS, n / FPS, free)["clip"]
+    with locked(d):
+        t = load(d)
+        _clip(t, clip)["shows"] = shot
+        _write(_p(d, "timeline.json"), t)
+    return {"clip": clip, "at_s": at / FPS, "seconds": n / FPS}
+
+
 def sounding(d: str) -> list[dict]:
     """B-roll clips whose own sound is on (their track is not muted), whether or not the picture is shown: hiding a picture never silences it."""
     t = load(d)
@@ -745,12 +823,16 @@ def run(d: str, action: str, x: dict) -> dict:
         return set_clip(d, str(x.get("clip")), **{k: v for k, v in x.items() if k != "clip"})
     if action == "composition":
         return composition(d)
+    if action == "seen":
+        return seen(d, str(x.get("shot")))
+    if action == "show_whole":
+        return show_whole(d, str(x.get("shot")))
     raise SystemExit("Unknown action.")
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-timeline")
-    ap.add_argument("action", choices=["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo", "add_track", "set_track", "reorder", "remove_track", "set_clip", "composition"])
+    ap.add_argument("action", choices=["state", "add_source", "place", "move", "trim", "split", "remove", "duplicate", "copy", "lock", "undo", "add_track", "set_track", "reorder", "remove_track", "set_clip", "composition", "seen", "show_whole"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)

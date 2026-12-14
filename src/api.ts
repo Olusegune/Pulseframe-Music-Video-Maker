@@ -55,6 +55,8 @@ export type Job = {
   id: string; shot_id: string; plan: string; provider: "fal" | "kie" | "google"; model: string; state: JobState; kind?: "video" | "image" | "lipsync" | "asset"; source_job?: string | null;
   overrides: Record<string, unknown>; payload?: Record<string, unknown>; provider_job_id: string | null;
   output: string | null; error: string | null; cost: number | null; cost_unit?: string | null;
+  /** While a waiting job is prepared: what the renderer is doing with it. `t` is its last heartbeat (seconds). */
+  sending?: { stage: "preparing" | "shrinking" | "uploading"; name?: string | null; pct?: number | null; since: number; t: number } | null;
   created: number; updated: number; attempts: number; shot_start: number; shot_end: number; look?: string;
   fix_notes?: string[]; review?: Review; error_kind?: string;
   extend_of?: string; extension_part?: string; end_frame?: string | null; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string; retry_note?: string; retried_as?: string | null; retry_of?: string; auto_retried?: boolean;
@@ -187,7 +189,7 @@ export type ValidationReport = { status: "pass" | "warn" | "fail"; summary: stri
 export type ExportResult = {
   path: string; preset: string; width: number; height: number; fps: number; duration: number;
   shots: number; rendered: number; draft: boolean; loudness?: { lufs: number; range_lu: number | null; true_peak_db: number | null } | null; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string;
-  guardian?: GuardReport; validation?: ValidationReport };
+  guardian?: GuardReport; validation?: ValidationReport; phone?: string; phone_bytes?: number; phone_error?: string };
 
 /** The sound layers of one shot: the song under it and the take's own sound (whole, or split into voices and effects). Nothing here renders again. */
 export type SoundLayer = { id: "song" | "all" | "voice" | "other"; label: string; on: boolean; gain: number | null; removed: boolean; effective_gain?: number; auto?: boolean; note?: string };
@@ -519,8 +521,8 @@ export const api = {
   },
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
-  exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean; folder?: string | null; name?: string } = {}) =>
-    invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false, folder: opts.folder ?? null, name: opts.name?.trim() || null }),
+  exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean; folder?: string | null; name?: string; phone?: boolean } = {}) =>
+    invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false, folder: opts.folder ?? null, name: opts.name?.trim() || null, phone: opts.phone ?? false }),
   /** `spendToken` (from `confirmSpend`) is needed to apply an agent's request to render; the shell checks it against the request's own shots and provider. */
   agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string, spendToken?: string | null) => invoke<T>("agent", { dir, action, id: id ?? null, spendToken: spendToken ?? null }),
   moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan" | "sheet" | "add_ref" | "remove_ref" | "clear_unfit", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),
@@ -540,7 +542,8 @@ export const api = {
   watchLast: (dir: string) => invoke<WatchResult>("watch_film", { dir, action: "last", data: {} }),
   watchClear: (dir: string) => invoke<WatchResult>("watch_film", { dir, action: "clear", data: {} }),
   lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),
-  stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "set_shot" | "impact", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
+  stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "set_shot" | "impact" | "use_world", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
+  worlds: (dir: string, action: "worlds" | "save_world" | "delete_world", data: Record<string, unknown> = {}) => invoke<{ worlds: { id: string; name: string; style: string }[] }>("stylebible", { dir, action, data }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
   advisor: (dir: string, action: "advise" | "apply" | "shot" | "recommend", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
   direction: <T = { project: { profile: string }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
@@ -548,7 +551,7 @@ export const api = {
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
   editPass: <T = unknown>(dir: string, action: "styles" | "plan" | "apply" | "undo", data: Record<string, unknown> = {}) => invoke<T>("edit_pass", { dir, action, data }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
-  timeline: <T = unknown>(dir: string, action: "state" | "add_source" | "place" | "move" | "trim" | "split" | "remove" | "duplicate" | "copy" | "lock" | "undo" | "add_track" | "set_track" | "reorder" | "remove_track" | "set_clip" | "composition", data: Record<string, unknown> = {}) => invoke<T>("timeline", { dir, action, data }),
+  timeline: <T = unknown>(dir: string, action: "state" | "add_source" | "place" | "move" | "trim" | "split" | "remove" | "duplicate" | "copy" | "lock" | "undo" | "add_track" | "set_track" | "reorder" | "remove_track" | "set_clip" | "composition" | "seen" | "show_whole", data: Record<string, unknown> = {}) => invoke<T>("timeline", { dir, action, data }),
   productionLedger: <T = unknown>(dir: string, action: "status" | "get" | "set" | "sign" | "release" | "resolve" | "reconcile", data: Record<string, unknown> = {}) => invoke<T>("production_ledger", { dir, action, data }),
   productionRun: <T = unknown>(dir: string, action: "status" | "plan" | "propose" | "decline" | "record_queued" | "observe" | "pause" | "resume" | "stop", data: Record<string, unknown> = {}) => invoke<T>("production_run", { dir, action, data }),
   autonomy: <T = unknown>(dir: string, action: "status" | "authorize" | "halt" | "step", data: Record<string, unknown> = {}) => invoke<T>("autonomy", { dir, action, data }),

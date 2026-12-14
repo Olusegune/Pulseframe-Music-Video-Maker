@@ -111,7 +111,7 @@ export default function App() {
   // Standard File menu (native menu bar + shortcuts).
   const current = view.name === "studio" ? view.project : null;
   useEffect(() => {
-    const un = api.onMenu(async (id) => {
+    const onFile = async (id: string) => {
       try {
         switch (id) {
           case "new": newProject(); break;
@@ -146,8 +146,11 @@ export default function App() {
           default: window.dispatchEvent(new CustomEvent("pf-menu", { detail: id })); // studio-level items
         }
       } catch (e) { setError(errorText(e)); }
-    });
-    return () => { un.then((f) => f()); };
+    };
+    const un = api.onMenu(onFile);
+    const inWindow = (e: Event) => void onFile((e as CustomEvent<string>).detail);    // the File menu drawn in the window (FileMenu.tsx)
+    window.addEventListener("pf-file", inWindow);
+    return () => { window.removeEventListener("pf-file", inWindow); un.then((f) => f()); };
   }, [current, chooseProject, openProject, say, newProject]);
 
   return (

@@ -43,6 +43,9 @@ TOOLS = [
 TOPAZ_JOB = {"topaz-image": "upscale", "topaz-sharpen": "sharpen", "topaz-denoise": "denoise", "topaz-video": "video"}
 SAME_SIZE = ("sharpen", "denoise")
 SMOOTH_FPS = 60
+# Video upscalers that publish a price per second, in US dollars (read 2026-12-13). The others do not say beforehand.
+KIE_TOPAZ_VIDEO_USD = {2: 0.04, 4: 0.07}                        # per second of the take sent
+FAL_TOPAZ_VIDEO_USD = ((720, 0.01), (1080, 0.02), (99999, 0.08))  # per second, by the height of the result; twice that at 60 frames a second
 KEY_ENV = {"kie": "KIE_KEY", "fal": "FAL_KEY", "google": "GEMINI_API_KEY", "topaz": "TOPAZ_KEY"}
 FACTORS = (2, 4)
 POLL_S = 4.0
@@ -175,13 +178,32 @@ def _video_info(path: str) -> dict:
     return probe(path)
 
 
+def list_price(tool_id: str, info: dict, factor: int) -> dict | None:
+    """About what a video upscale will cost, from the provider's list price, or None when it publishes none."""
+    secs = float(info.get("duration") or 0)
+    if secs <= 0:
+        return None
+    if tool_id == "kie-topaz-video":
+        rate = KIE_TOPAZ_VIDEO_USD[factor]
+        return {"usd": round(rate * secs, 2), "basis": f"${rate}/s x {secs:.1f}s (Kie's list price)"}
+    if tool_id == "fal-topaz-video":
+        height = min(int(info.get("w") or 0), int(info.get("h") or 0)) * factor
+        if height <= 0:
+            return None
+        rate = next(r for top, r in FAL_TOPAZ_VIDEO_USD if height <= top) * (2 if float(info.get("fps") or 24) > 45 else 1)
+        return {"usd": round(rate * secs, 2), "basis": f"${rate}/s x {secs:.1f}s for a {height}-line result (fal's list price)"}
+    return None
+
+
 def quote(d: str, tool_id: str, job: str | None = None, factor: int = 2, model: str | None = None, smooth: bool = False, provider=None) -> dict:
-    """What Topaz would charge for this video, in its credits. Free to ask; nothing is sent to be processed. Other upscalers don't say beforehand."""
+    """What a video upscale would cost: Topaz's own figure in its credits, or a list price in dollars. Free to ask; nothing is sent to be processed."""
     t = tool(tool_id)
-    if TOPAZ_JOB.get(t["id"]) != "video":
+    factor = int(factor) if str(factor).isdigit() and int(factor) in FACTORS else 2
+    if t["media"] != "video":
         return {"credits": None}
     path = _local(d, _take(d, job)["output"])
-    factor = int(factor) if str(factor).isdigit() and int(factor) in FACTORS else 2
+    if TOPAZ_JOB.get(t["id"]) != "video":
+        return {"credits": None, **(list_price(t["id"], _video_info(path), factor) or {})}
     p = provider or _client("topaz")
     try:
         q = p.quote_video(path, _video_info(path), factor, model, SMOOTH_FPS if smooth else None)

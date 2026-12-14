@@ -328,6 +328,34 @@ def style_rule(d: str, shot: dict) -> str | None:
     return STYLE_RULES.get(k) if k else None
 
 
+# ---------------------------------------------------------------- how things move in each look
+
+_SMOOTH_3D = "Movement: fluid, weighty animation close to motion capture, with anticipation, follow-through on hair and cloth, and no slow motion unless asked for."
+_DRAWN = "Movement: drawn animation on twos, strong key poses with quick spacing between them and held frames; no smooth 3D or live-action motion."
+_STOPPED = "Movement: stop motion, stepped at about 12 poses a second with small jumps between poses and a slight flicker of the handmade surface; never smooth or fluid."
+MOTION = {
+    "stylized_3d": _SMOOTH_3D,
+    "anime": "Movement: anime timing, held poses and moving holds, short fast bursts on threes and twos, drifting hair and cloth; no motion-capture smoothness.",
+    "stopmotion": _STOPPED,
+    "2d": _DRAWN,
+}
+MOTION_OF_LOOK = {                                                       # looks whose movement is their own
+    "rubber-hose": "Movement: 1930s rubber-hose animation, bouncing in time with the beat, limbs bending like hoses, looping and elastic.",
+    "limited": "Movement: limited animation, mostly held poses with only mouths, eyes and one gesture moving, then a clean snap to the next pose.",
+    "pixel-art": "Movement: pixel-art sprite animation, few frames per action, whole-pixel steps and looping cycles; no smooth blending.",
+    "cutout": _STOPPED, "silhouette": _DRAWN,
+    "motion-graphics": "Movement: motion graphics, shapes that ease in, slide and snap to the beat; flat layers, no character-style acting.",
+    "paint-on-glass": "Movement: paint-on-glass animation, the picture smearing and reforming as it moves, soft and flowing, stepped.",
+    "sand": "Movement: sand animation, forms gathering and scattering as if moved by hand, stepped.",
+    "cinematic-storybook-25d": "Movement: gentle storybook animation, layered parallax with soft, unhurried character movement.",
+}
+
+
+def motion_rule(look_id: str) -> str | None:
+    """How a video take in this look should move; None for live action, photoreal and a look that follows the reference pictures."""
+    return MOTION_OF_LOOK.get(look_id) or MOTION.get(LOOK_OF.get(look_id))
+
+
 # ---------------------------------------------------------------- the settings, as they change the beats
 
 def played(beat: dict, knobs: dict) -> dict:

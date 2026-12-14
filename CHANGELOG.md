@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.118.0 (2026-12-13) preview build
+
+- **A File menu inside the window.** The File, View and Help bar could go missing, leaving no visible way to save. It is fixed. File also sits next to Actions on wide windows, and at the end of the Actions menu on smaller ones.
+- **Lip-sync uploads no longer hang.** A large take is shrunk for the upload, progress is shown, and a stalled upload stops with a reason instead of waiting for ever.
+- **An export appears only when it is finished.** The file used to show under its name before cutaways and titles were added.
+- **Hidden shots are pointed out.** When a cutaway or title covers most of a shot, you can show the whole take with one click (free).
+- **Upscaling shows the list price** before you pay, and suggests fal.ai when Kie fails.
+- **A phone copy** can be made with any export.
+- **Movement matches the art style** (3D, anime, stop-motion, hand-drawn and others).
+- **Worlds.** Save a film's style, rules, palette and colour grade, and use them in the next video.
+
 ## 1.117.3 (2026-12-12) preview build
 
 - **Cutaways now go to your editor.** Send to DaVinci Resolve, Premiere Pro and After Effects left out every B-roll cutaway, title and end cards among them. They now sit above the shots, where the film shows them.

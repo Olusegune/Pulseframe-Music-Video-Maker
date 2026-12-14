@@ -1,3 +1,4 @@
+import { FileMenu, FileSection } from "./FileMenu";
 import { SHORTCUTS, GROUPS, find as findShortcut, isTypingKey } from "./shortcuts";
 import { ChangedPictures } from "./ChangedPictures";
 import { Sheet } from "./Sheet";
@@ -684,6 +685,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
           <QueueChip q={queue} onOpen={() => setQueueOpen(true)} />
           <RouteChip dir={project.dir} onOpen={() => setRouteOpen(true)} sig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
+          <FileMenu folds={!!plan} />
           {plan && <div className="menu-wrap" ref={actionsRef}>
             <button className="btn ghost" onClick={() => setMediaMenu((v) => !v)} aria-expanded={mediaMenu} aria-haspopup="menu" title="Everything else you can do with this film">Actions ▾</button>
             {mediaMenu && <div className="menu glass tb-actions" role="menu" onClick={() => setMediaMenu(false)}>
@@ -724,6 +726,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                 <b>Render overnight on ComfyUI</b><span>{!night?.ready ? "Needs ComfyUI with a video workflow (Settings → This computer → Find ComfyUI)."
                   : (night as { keyframes_from?: string }).keyframes_from === "comfyui" ? "Keyframes, videos and the final cut on your own computer, while you sleep. Free."
                   : "Hybrid: keyframes on Kie (price shown first), videos free on ComfyUI, then the final cut."}</span></button>
+              <FileSection />
             </div>}
           </div>}
           {plan && <button className="btn ghost cmd-btn" onClick={() => setCommanding(true)} title="Tell the Director what to change, in plain words (Ctrl+K)">Ask the Director <kbd>Ctrl K</kbd></button>}
