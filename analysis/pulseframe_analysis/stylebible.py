@@ -181,6 +181,38 @@ def impact(d: str, style: str | None = None) -> dict:
 # ---------------------------------------------------------------- worlds: one look carried from video to video
 
 MAX_WORLDS, MAX_WORLD_FILE = 50, 512 * 1024
+MAX_WORLD_CHARACTERS, MAX_CHARACTER_PICTURES, MAX_PICTURE_BYTES = 12, 4, 8 * 1024 * 1024
+PICTURE_EXT = (".png", ".jpg", ".jpeg", ".webp")
+
+
+def _worlds_dir() -> str:
+    """Where a world keeps its characters' pictures: one folder per world, beside worlds.json."""
+    return os.path.join(os.path.dirname(_worlds_file()), "worlds")
+
+
+def _world_folder(wid: str) -> str | None:
+    """The folder of one world's pictures, only if the id is a plain one (never a path)."""
+    from .safe import ID
+    if not isinstance(wid, str) or not ID.match(wid) or ".." in wid:
+        return None
+    return os.path.join(_worlds_dir(), wid)
+
+
+def _clean_character(c) -> dict | None:
+    """A character kept in a world made safe to use: a name, short texts, and picture file names that are plain names inside the world's own folder."""
+    from .safe import file_part
+    if not isinstance(c, dict):
+        return None
+    name = " ".join(str(c.get("name") or "").split())[:80]
+    if not name:
+        return None
+    text = lambda v, n: v.strip()[:n] if isinstance(v, str) else ""                # noqa: E731
+    files = [f for f in (c.get("files") if isinstance(c.get("files"), list) else []) if isinstance(f, str) and f == file_part(f, 80) and f.lower().endswith(PICTURE_EXT)]
+    out = {"name": name, "notes": text(c.get("notes"), 1500), "prompt": text(c.get("prompt"), 1300), "files": files[:MAX_CHARACTER_PICTURES]}
+    shape = c.get("proportions")
+    if isinstance(shape, dict) and isinstance(shape.get("profile"), dict) and isinstance(shape.get("words"), str) and len(json.dumps(shape["profile"])) <= 20000:
+        out["proportions"] = {"profile": shape["profile"], "words": " ".join(shape["words"].split())[:400]}
+    return out
 
 
 def _worlds_file() -> str:
@@ -201,8 +233,10 @@ def _clean_world(w) -> dict | None:
     bible = w.get("bible") if isinstance(w.get("bible"), dict) else {}
     grade = grading.clean_grade(w.get("grade"))
     grade.pop("lut", None)                                                        # a LUT file belongs to the project it was imported into
+    people = [c for c in (_clean_character(x) for x in (w.get("characters") if isinstance(w.get("characters"), list) else [])) if c][:MAX_WORLD_CHARACTERS]
     return {"id": w["id"][:20], "name": text(w.get("name"), 60) or "World", "style": w["style"], "prompt": text(w.get("prompt")), "notes": text(w.get("notes")),
-            "avoid": w["avoid"][:600] if isinstance(w.get("avoid"), str) else None, "bible": {k: text(bible.get(k), MAX_FIELD) for k in FIELDS if text(bible.get(k), MAX_FIELD)}, "grade": grade}
+            "avoid": w["avoid"][:600] if isinstance(w.get("avoid"), str) else None, "bible": {k: text(bible.get(k), MAX_FIELD) for k in FIELDS if text(bible.get(k), MAX_FIELD)}, "grade": grade,
+            "characters": people}
 
 
 def _load_worlds() -> list[dict]:
@@ -229,11 +263,42 @@ def _save_worlds(items: list[dict]) -> None:
 def worlds(d: str) -> dict:
     from . import render
     lib = render.styles()
-    return {"worlds": [{"id": w["id"], "name": w["name"], "style": lib[w["style"]].get("name", w["style"])} for w in _load_worlds()]}
+    return {"worlds": [{"id": w["id"], "name": w["name"], "style": lib[w["style"]].get("name", w["style"]), "characters": [c["name"] for c in w["characters"]]} for w in _load_worlds()]}
 
 
-def save_world(d: str, name: str) -> dict:
-    """Keep this video's look, rules and film-wide colour grade under a name. Saving a name again replaces that world."""
+def project_characters(d: str) -> list[dict]:
+    """The people this video could bring into a world: its own characters (not cast-sheet entries), with how many pictures each has."""
+    from . import library
+    _, lib = library.load(d)
+    return [{"id": i["id"], "name": i["name"], "pictures": len(i.get("files") or [])} for i in lib.get("items") or [] if i.get("kind") == "character" and not i.get("sheet")]
+
+
+def _keep_characters(d: str, folder: str, ids: list) -> list[dict]:
+    """Copy the chosen characters (their words, proportions and up to four pictures each) into the world's own folder. Pictures that are missing, too big or not pictures are left out."""
+    import shutil
+    from . import library
+    from .safe import file_part, inside
+    _, lib = library.load(d)
+    chosen = [i for i in lib.get("items") or [] if i.get("kind") == "character" and not i.get("sheet") and i.get("id") in ids][:MAX_WORLD_CHARACTERS]
+    kept = []
+    for n, it in enumerate(chosen, 1):
+        names = []
+        for k, rel in enumerate((it.get("files") or [])[:MAX_CHARACTER_PICTURES], 1):
+            src = inside(d, rel)
+            ext = os.path.splitext(str(rel))[1].lower()
+            if not src or not os.path.isfile(src) or ext not in PICTURE_EXT or os.path.getsize(src) > MAX_PICTURE_BYTES:
+                continue
+            os.makedirs(folder, exist_ok=True)
+            name = f"{n:02d}_{file_part(it['name'], 30)}_{k}{ext}"
+            shutil.copyfile(src, os.path.join(folder, name))
+            names.append(name)
+        kept.append({"name": it["name"], "notes": it.get("notes"), "prompt": it.get("prompt"), "files": names, "proportions": it.get("proportions")})
+    return kept
+
+
+def save_world(d: str, name: str, character_ids=None) -> dict:
+    """Keep this video's look, rules and film-wide colour grade under a name, and, if asked, the characters you pick (their words, proportions and pictures).
+    Saving a name again replaces that world."""
     from . import grading
     name = " ".join(str(name or "").split())[:60]
     if not name:
@@ -241,19 +306,70 @@ def save_world(d: str, name: str) -> dict:
     look = _project(d).get("look")
     look = look if isinstance(look, dict) else {"style": "auto"}
     items = [w for w in _load_worlds() if w["name"].lower() != name.lower()]
+    replaced = [w for w in _load_worlds() if w["name"].lower() == name.lower()]
     if len(items) >= MAX_WORLDS:
         raise SystemExit("That is as many worlds as can be kept. Delete one first.")
-    new = _clean_world({"id": uuid.uuid4().hex[:12], "name": name, "style": look.get("style", "auto"), "prompt": look.get("prompt"), "notes": look.get("notes"), "avoid": look.get("avoid"),
-                        "bible": look.get("bible"), "grade": grading.load(d)["grades"]["film"]})
-    if not new:
-        raise SystemExit("Choose an art style from the list first, then save it as a world.")
-    _save_worlds([*items, new])
+    wid = uuid.uuid4().hex[:12]
+    ids = [str(x) for x in character_ids] if isinstance(character_ids, list) else []
+    folder = _world_folder(wid)
+    try:
+        people = _keep_characters(d, folder, ids) if ids and folder else []
+        new = _clean_world({"id": wid, "name": name, "style": look.get("style", "auto"), "prompt": look.get("prompt"), "notes": look.get("notes"), "avoid": look.get("avoid"),
+                            "bible": look.get("bible"), "grade": grading.load(d)["grades"]["film"], "characters": people})
+        if not new:
+            raise SystemExit("Choose an art style from the list first, then save it as a world.")
+        _save_worlds([*items, new])
+    except BaseException:
+        _remove_folder(folder)                                     # nothing half-kept if saving stopped
+        raise
+    for w in replaced:
+        _remove_folder(_world_folder(w["id"]))
     return worlds(d)
+
+
+def _remove_folder(folder: str | None) -> None:
+    import shutil
+    base = os.path.realpath(_worlds_dir())
+    if folder and os.path.isdir(folder) and os.path.realpath(folder).startswith(base + os.sep):
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def delete_world(d: str, wid: str) -> dict:
     _save_worlds([w for w in _load_worlds() if w["id"] != wid])
+    _remove_folder(_world_folder(wid))
     return worlds(d)
+
+
+def _bring_characters(d: str, w: dict) -> dict:
+    """Add a world's characters to this video. A character this video already has (same name) is left exactly as it is; nothing is replaced."""
+    import shutil
+    from . import library
+    from .safe import inside
+    folder = _world_folder(w["id"])
+    added, skipped = [], []
+    for c in w.get("characters") or []:
+        _, lib = library.load(d)
+        if any(i.get("kind") == "character" and not i.get("sheet") and str(i.get("name", "")).lower() == c["name"].lower() for i in lib.get("items") or []):
+            skipped.append(c["name"])
+            continue
+        rels = []
+        for f in c["files"]:
+            src = os.path.join(folder, f) if folder else ""
+            if not (src and os.path.isfile(src) and os.path.realpath(src).startswith(os.path.realpath(folder) + os.sep)):
+                continue
+            rel = f"assets/refs/world_{uuid.uuid4().hex[:8]}_{f}"
+            dst = inside(d, rel)
+            if dst:
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copyfile(src, dst)
+                rels.append(rel)
+        item = {"kind": "character", "name": c["name"], "files": rels, "notes": c["notes"] or None, "prompt": c["prompt"] or None}
+        lib = library.upsert(d, item)
+        new = next((i for i in lib["items"] if i["kind"] == "character" and i["name"].lower() == c["name"].lower() and not i.get("sheet")), None)
+        if new and c.get("proportions"):
+            library.set_proportions(d, new["id"], c["proportions"]["profile"], c["proportions"]["words"])
+        added.append(c["name"])
+    return {"added": added, "skipped": skipped}
 
 
 @writes
@@ -273,20 +389,21 @@ def use_world(d: str, wid: str) -> dict:
     _write(d, project)
     if w["grade"]:
         grading.set_grade(d, "film", None, w["grade"])
-    return read(d)
+    got = _bring_characters(d, w) if w.get("characters") else {"added": [], "skipped": []}
+    return {**read(d), "characters_added": got["added"], "characters_skipped": got["skipped"]}
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-stylebible")
-    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world"])
+    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world", "project_characters"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     try:
         x = json.loads(a.data)
-        res = {"read": lambda: read(a.project), "set_bible": lambda: set_bible(a.project, x), "set_scene": lambda: set_scene(a.project, int(x["scene"]), x.get("style")),
+        res = {"read": lambda: read(a.project), "project_characters": lambda: {"characters": project_characters(a.project)}, "set_bible": lambda: set_bible(a.project, x), "set_scene": lambda: set_scene(a.project, int(x["scene"]), x.get("style")),
                "set_shot": lambda: set_shot(a.project, x["shot"], x.get("style")), "impact": lambda: impact(a.project, x.get("style")),
-               "worlds": lambda: worlds(a.project), "save_world": lambda: save_world(a.project, x.get("name")), "use_world": lambda: use_world(a.project, str(x.get("id"))),
+               "worlds": lambda: worlds(a.project), "save_world": lambda: save_world(a.project, x.get("name"), x.get("characters")), "use_world": lambda: use_world(a.project, str(x.get("id"))),
                "delete_world": lambda: delete_world(a.project, str(x.get("id")))}[a.action]()
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0

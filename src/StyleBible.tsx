@@ -28,13 +28,16 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState(false);
-  const [worlds, setWorlds] = useState<{ id: string; name: string; style: string }[]>([]);
+  const [worlds, setWorlds] = useState<{ id: string; name: string; style: string; characters?: string[] }[]>([]);
+  const [people, setPeople] = useState<{ id: string; name: string; pictures: number }[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
   const [world, setWorld] = useState("");
   const [worldName, setWorldName] = useState("");
   const [worldSaid, setWorldSaid] = useState("");
   useEffect(() => { Promise.resolve(api.worlds(dir, "worlds")).then((x) => setWorlds(x?.worlds ?? [])).catch(() => {}); }, [dir]);
-  const keepWorld = () => { setErr(""); api.worlds(dir, "save_world", { name: worldName }).then((x) => { setWorlds(x.worlds); setWorldSaid(`Saved “${worldName.trim()}”. Use it in any other video.`); setWorldName(""); }).catch((e) => setErr(errorText(e))); };
-  const useWorld = () => { setErr(""); api.stylebible(dir, "use_world", { id: world }).then((x) => { setR(x); setDraft(x.bible); setWorldSaid("This video now has that world's style, rules and colours. Pictures already made are unchanged."); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
+  useEffect(() => { Promise.resolve(api.worldPeople(dir)).then((x) => setPeople(x?.characters ?? [])).catch(() => {}); }, [dir]);
+  const keepWorld = () => { setErr(""); api.worlds(dir, "save_world", { name: worldName, characters: picked }).then((x) => { setWorlds(x.worlds); setWorldSaid(`Saved “${worldName.trim()}”${picked.length ? ` with ${picked.length} character${picked.length === 1 ? "" : "s"}` : ""}. Use it in any other video.`); setWorldName(""); }).catch((e) => setErr(errorText(e))); };
+  const useWorld = () => { setErr(""); api.stylebible(dir, "use_world", { id: world }).then((x) => { setR(x); setDraft(x.bible); const added = x.characters_added ?? [], kept = x.characters_skipped ?? []; setWorldSaid(`This video now has that world's style, rules and colours. Pictures already made are unchanged.${added.length ? ` Added: ${added.join(", ")}.` : ""}${kept.length ? ` Already here, left as they are: ${kept.join(", ")}.` : ""}`); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   const dropWorld = () => { setErr(""); api.worlds(dir, "delete_world", { id: world }).then((x) => { setWorlds(x.worlds); setWorld(""); setWorldSaid("Deleted."); }).catch((e) => setErr(errorText(e))); };
   const load = useCallback(() => { api.stylebible(dir, "read").then((x) => { setR(x); setDraft(x.bible); }).catch((e) => setErr(errorText(e))); }, [dir]);
   useEffect(load, [load]);
@@ -66,7 +69,10 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
                 </select></li>)}
             </ul></details>}
           <details className="set-card"><summary>Keep your videos in one world</summary>
-            <p className="dim sb-line">A world is this video's art style, the rules above and its film-wide colour grade. Save it, then use it in your other videos.</p>
+            <p className="dim sb-line">A world is this video's art style, the rules above and its film-wide colour grade, and any characters you tick. Save it, then use it in your other videos.</p>
+            {people.length > 0 && <fieldset className="sb-people"><legend className="dim">Characters to keep in this world</legend>
+              {people.map((c) => <label key={c.id} className="check"><input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} /> {c.name} <span className="dim">({c.pictures} picture{c.pictures === 1 ? "" : "s"})</span></label>)}
+            </fieldset>}
             <div className="sb-world">
               <input className="text-input" aria-label="Name of this world" placeholder="Name this world" maxLength={60} value={worldName} onChange={(e) => setWorldName(e.target.value)} />
               <button className="btn" onClick={keepWorld} disabled={!worldName.trim() || dirty} title={dirty ? "Save the rules first" : "Keep this video's look for other videos"}>Save this world</button>
@@ -74,7 +80,7 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
             {worlds.length > 0 && <div className="sb-world">
               <select aria-label="Saved worlds" value={world} onChange={(e) => setWorld(e.target.value)}>
                 <option value="">Choose a saved world</option>
-                {worlds.map((w) => <option key={w.id} value={w.id}>{w.name} · {w.style}</option>)}
+                {worlds.map((w) => <option key={w.id} value={w.id}>{w.name} · {w.style}{w.characters?.length ? ` · ${w.characters.length} character${w.characters.length === 1 ? "" : "s"}` : ""}</option>)}
               </select>
               <button className="btn" onClick={useWorld} disabled={!world}>Use in this video</button>
               <button className="link" onClick={dropWorld} disabled={!world}>Delete</button>

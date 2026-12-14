@@ -642,7 +642,7 @@ Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve**
 
 **Shots you hardly see.** If a cutaway or title covers most of a shot, the shot's panel says how much is seen and offers **Show the whole take** (free). For a sung shot it tells you what to move instead, because the mouth must stay in time.
 
-**One world across videos.** In **Art style**, open **Keep your videos in one world** to save the style, world rules, palette and film colour grade, then use them in your next video. Characters and pictures you already have are not changed.
+**One world across videos.** In **Art style**, open **Keep your videos in one world** to save the style, world rules, palette and film colour grade, then use them in your next video. Tick **Characters to keep in this world** to carry people too: their description, body and face proportions and up to four pictures each. Using the world adds them to the other video's library; a character with the same name that video already has is left exactly as it is, and the message says which were added and which were left. Characters and pictures a video already has are never changed or replaced.
 
 ## 9. Files and saving
 
