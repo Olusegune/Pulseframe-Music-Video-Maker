@@ -20,7 +20,6 @@ describe("layout regressions", () => {
     const rule = stylesCss.slice(stylesCss.indexOf("@media (max-width: 1320px) {\n  .inspector"));
     expect(rule).toContain(".inspector { width: 340px; }");
     expect(rule).toContain(".topbar > div:first-child { display: none; }");
-    expect(studio).toContain("useNarrow(1320)");
     expect(studio).toContain(">Actions ▾<");
   });
 
@@ -29,11 +28,9 @@ describe("layout regressions", () => {
     expect(studio).toContain("CARD_MIN");
   });
 
-  it("the top bar folds when its buttons really overflow (measured, on resize and on window resize), not at one fixed width", () => {
-    expect(studio).toContain("function useBarFold(");
-    expect(studio).toContain("el.scrollWidth > el.clientWidth + 1");
-    expect(studio).toContain('window.addEventListener("resize", check)');
-    expect(studio).toContain("const narrowBar = narrowWindow || folded;");
+  it("the inspector's width comes from the window alone, so it can never take turns with the top bar and flicker", () => {
+    expect(studio).toContain("max(300px, calc(31vw - 38px))");
+    expect(studio).not.toContain("useBarFold");
   });
 
   it("the full-screen view hides the test-shot note along with the rest of the chrome", () => {

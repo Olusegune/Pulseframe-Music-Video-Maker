@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.118.3 (2026-12-14) preview build
+
+- **No more flickering on smaller windows.** With a right panel dragged wider than usual, some window sizes made the screen redraw without stopping.
+- **The player bar stays in place** on a small window instead of running over the side bar.
+
 ## 1.118.2 (2026-12-14) preview build
 
 - **A project that lost its main file can be restored.** If `project.json` is gone (a copy that stopped part way), opening the project now offers to put the missing data files back from its own backups. Nothing that is there is overwritten, and renders that were waiting are not sent.
