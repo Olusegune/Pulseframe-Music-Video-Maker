@@ -7,7 +7,7 @@ import time
 import pytest
 from PIL import Image
 
-from pulseframe_analysis import export, media, timeline
+from pulseframe_analysis import export, guardian, media, timeline
 
 pytestmark = pytest.mark.integration
 
@@ -272,3 +272,29 @@ def test_a_provider_error_that_is_a_list_is_reported_not_crashed_on():
         text = "[]"
         def json(self): return [{"error": {"message": "API key not valid"}}]
     assert render._err_text(R()).startswith("400:")
+
+
+def test_a_shot_hidden_by_a_cutaway_is_reported_and_its_whole_take_can_be_shown(proj):
+    shot = json.load(open(os.path.join(proj, "production.json")))["scenes"][0]["shots"][0]
+    length = shot["end"] - shot["start"]
+    cover = _with_source(proj)
+    assert not timeline.seen(proj, shot["id"])["mostly_hidden"]
+    timeline.place(proj, cover, shot["start"], length * 0.75)
+    view = timeline.seen(proj, shot["id"])
+    assert view["seen_s"] == pytest.approx(length * 0.25, abs=0.1)
+    if length * 0.75 >= timeline.HIDDEN_MIN_S:
+        assert view["mostly_hidden"] and "shot_hidden" in [f["code"] for f in guardian.check(proj)["findings"]]
+    done = timeline.show_whole(proj, shot["id"])
+    assert done["at_s"] == pytest.approx(view["first_s"]) and done["seconds"] > view["seen_s"]
+    assert "shot_hidden" not in [f["code"] for f in guardian.check(proj)["findings"]]
+    with pytest.raises(SystemExit, match="already"):
+        timeline.show_whole(proj, shot["id"])
+
+
+def test_the_phone_copy_is_small_and_never_replaces_a_file(tmp_path):
+    film = tmp_path / "Film.mp4"
+    _clip(film, "navy", 2)
+    first, second = export.phone_copy(str(film)), export.phone_copy(str(film))
+    assert first.endswith("Film - phone.mp4") and second.endswith("Film - phone (2).mp4") and os.path.getsize(first) > 0
+    assert not list(tmp_path.glob("*.making.mp4"))
+

@@ -1,7 +1,7 @@
 {
-  "version": "1.117.3",
-  "date": "12 Dec 2026",
+  "version": "1.118.0",
+  "date": "13 Dec 2026",
   "notes": [
-    "Cutaways, title and end cards now come through when you send a film to DaVinci Resolve, Premiere Pro or After Effects. Preview build."
+    "A File menu inside the window, lip-sync uploads that no longer hang, finished-only exports, a phone copy, upscale prices before paying, motion that matches the art style and saved worlds. Preview build."
   ]
 }

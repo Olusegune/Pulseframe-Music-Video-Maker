@@ -36,6 +36,7 @@ Each is a concrete situation, what must happen, and how that is checked. "Target
 |---|---|---|---|
 | Q1 | The person presses *Render* | the price and its source are shown first; nothing is sent until they confirm; a blank-prompt or locked shot is never sent | REQ-02 (`test_acceptance.py`), `analysis/tests/test_routing.py`, `analysis/tests/test_render_queue.py` |
 | Q2 | The app or computer stops while a job is being sent | on reopening, the job is marked *may have been submitted* and the person is asked; nothing is sent again by itself | `analysis/tests/test_render.py`, `analysis/tests/test_render_claim.py` |
+| Q2b | A large video is slow or fails to upload before its render is sent | it is streamed with progress shown in the queue, tried three times, then fails saying nothing was charged; a render cancelled meanwhile is never sent | `analysis/tests/test_upload.py` |
 | Q3 | The project is in Local First mode, or over its budget | the batch is refused with a plain sentence and nothing is sent or charged | `analysis/tests/test_routing.py` |
 | Q4 | A write is interrupted | the previous file is intact; there is never a half-written plan | the write-then-rename helper; `analysis/tests/test_projectlock.py` for concurrent writers |
 | Q5 | A new render finishes for a shot the person already chose a take for | it is kept as another version; the chosen take is unchanged | REQ-03 |

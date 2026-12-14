@@ -5,6 +5,7 @@ import { Sheet } from "./Sheet";
 import { LookCheck } from "./LookCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pickedModel, savePick, usablePick } from "./modelPick";
+import { ShotSeen } from "./ShotSeen";
 import { Takes } from "./Takes";
 import { Fold } from "./Fold";
 import { ModelCompare } from "./ModelCompare";
@@ -220,6 +221,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
         ? <div className="note ok"><I.Check size={14} /> Starts from your approved keyframe.</div>
         : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
             {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
+      <ShotSeen dir={dir} shotId={shot.id} take={approvedTake} onChanged={() => onTakeChosen?.()} />
       <Takes dir={dir} shotId={shot.id} takes={history.filter((j) => j.state === "ready" && j.output)} approved={approvedTake} onUse={() => onTakeChosen?.()}
              onLipSync={keys[provider as keyof KeyStatus] && (keys.fal || keys.kie) ? setLipFor : undefined} />
       {!(singing || vocalHeard >= 0.5) && <SingChoice performer={null} value={singSetting} onChange={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}

@@ -1505,6 +1505,7 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
   .inspector { width: 340px; }
   .topbar > div:first-child { display: none; }
   .topbar { gap: 8px; padding: 0 14px; }
+  .studio .topbar { gap: 5px; }
   .topbar .btn.hero { padding-left: 14px; padding-right: 14px; }
   .topbar .mode-toggle button { padding-left: 10px; padding-right: 10px; }
 }
@@ -1753,3 +1754,5 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .inspector-head .t { white-space: nowrap; flex: none; }
 .style-chip { margin-left: auto; margin-right: 6px; flex: 0 1 auto; min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; border: 1px solid var(--line-strong); background: none; color: var(--frost); font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; }
 .style-chip:hover { border-color: var(--gold); }
+.sb-world { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+.sb-world .text-input, .sb-world select { flex: 1; min-width: 200px; }

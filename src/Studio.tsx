@@ -1,3 +1,4 @@
+import { FileMenu } from "./FileMenu";
 import { SHORTCUTS, GROUPS, find as findShortcut, isTypingKey } from "./shortcuts";
 import { ChangedPictures } from "./ChangedPictures";
 import { Sheet } from "./Sheet";
@@ -684,6 +685,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
             <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
           <QueueChip q={queue} onOpen={() => setQueueOpen(true)} />
           <RouteChip dir={project.dir} onOpen={() => setRouteOpen(true)} sig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
+          <FileMenu />
           {plan && <div className="menu-wrap" ref={actionsRef}>
             <button className="btn ghost" onClick={() => setMediaMenu((v) => !v)} aria-expanded={mediaMenu} aria-haspopup="menu" title="Everything else you can do with this film">Actions ▾</button>
             {mediaMenu && <div className="menu glass tb-actions" role="menu" onClick={() => setMediaMenu(false)}>

@@ -638,9 +638,16 @@ Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve**
 
 ---
 
+**Small copy for phones.** Tick **Also make a small copy for phones** in Export to get a second, smaller file beside the film that is easy to download or send.
+
+**Shots you hardly see.** If a cutaway or title covers most of a shot, the shot's panel says how much is seen and offers **Show the whole take** (free). For a sung shot it tells you what to move instead, because the mouth must stay in time.
+
+**One world across videos.** In **Art style**, open **Keep your videos in one world** to save the style, world rules, palette and film colour grade, then use them in your next video. Characters and pictures you already have are not changed.
+
 ## 9. Files and saving
 
 - PULSEFRAME **saves as you work**. **File → Save** (`Ctrl+S`) confirms it.
+- **File** is in the menu bar and also in the Studio's top bar, next to **Actions**: save, save a copy, save as one file, restore a backup, show the folder.
 - Each project is a folder in *Documents\PULSEFRAME* with a **.pulseframe** file inside. Double-click that file to open the project.
 - **File → Save As…** makes a full copy (with media and takes) anywhere you choose.
 - A **.pulse** file is the whole project in one file, for moving it to another computer. It keeps every version, pinned picture and view. A font installed on your computer, or a picture kept elsewhere, is not inside it; you are told which after saving.

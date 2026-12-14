@@ -37,7 +37,18 @@ const PHASE_WORDS: Record<Phase, string> = { waiting: "Waiting its turn", sendin
 
 const DETAIL_WORDS: Record<string, string> = { waiting: "in the provider's queue", generating: "being generated", queuing: "in the provider's queue", processing: "being generated" };
 
+/** A waiting job the renderer is working on right now: its heartbeat is recent. */
+export const HEARTBEAT_S = 30;
+const SENDING_WORDS = { preparing: "Preparing to send", shrinking: "Making a smaller copy to send", uploading: "Uploading to the provider" };
+export const beingSent = (j: Job, now: number) => (j.state === "queued" && j.sending && now - j.sending.t <= HEARTBEAT_S ? j.sending : null);
+
 export function rowFor(j: Job, jobs: Job[], now: number): QueueRow {
+  const busy = beingSent(j, now);
+  if (busy) {
+    const pct = busy.stage === "uploading" && typeof busy.pct === "number" ? busy.pct : null;
+    return { job: j, phase: "sending", elapsed: Math.max(0, now - busy.since), fraction: pct == null ? null : pct / 100, etaS: null,
+      label: pct == null ? SENDING_WORDS[busy.stage] : `${SENDING_WORDS[busy.stage]} · ${pct}%` };
+  }
   const phase = phaseOf(j);
   const started = phase === "rendering" || phase === "sending" ? (j.submitted ?? j.updated) : null;
   const elapsed = started ? Math.max(0, now - started) : null;
@@ -101,7 +112,10 @@ export function fmtDuration(s: number): string {
 export function queueSentence(q: QueueSummary): string {
   if (!q.active) return "";
   const parts = [];
-  if (q.rendering + q.sending) parts.push(`${q.rendering + q.sending} rendering`);
+  const uploading = q.rows.filter((r) => r.phase === "sending" && r.job.state === "queued").length;      // not sent yet: still going up
+  const making = q.rendering + q.sending - uploading;
+  if (making) parts.push(`${making} rendering`);
+  if (uploading) parts.push(`${uploading} uploading`);
   if (q.waiting) parts.push(`${q.waiting} waiting`);
   return parts.join(" · ") + (q.etaS != null && q.etaS > 0 ? ` · about ${fmtDuration(q.etaS)} left` : "");
 }
