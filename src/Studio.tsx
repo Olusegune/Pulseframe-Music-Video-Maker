@@ -190,6 +190,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [cmdResult, setCmdResult] = useState<CommandResult | null>(null);
   const [keyframes, setKeyframes] = useState<Record<string, Record<string, string>>>(project.keyframes ?? {});
   const [look, setLook] = useState(normalizeLook(project.project.look));
+  // A world used from the Art style sheet changes the look on disk; follow the project when it is reloaded.
+  const projectLook = JSON.stringify(project.project.look ?? null);
+  useEffect(() => { setLook(normalizeLook(project.project.look)); }, [projectLook]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [viewing, setViewing] = useState<string | null>(null);
   // right after a production is built, "Make the pictures" opens the Library on the picture maker (once)
   const openMake = useMemo(() => { try { const k = `pf-open-refgen:${project.dir}`; const on = localStorage.getItem(k) === "1"; if (on) localStorage.removeItem(k); return on; } catch { return false; } }, [project.dir]);
