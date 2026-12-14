@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// Screenshots only overwrite the committed docs/img files when UPDATE_DOCSHOTS=1; otherwise they go to test-results/.
+const shotDir = process.env.UPDATE_DOCSHOTS ? "docs/img" : "test-results/docshots";
+
 for (const width of [1440, 720]) {
   test(`asset results support original-file review at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -19,13 +22,13 @@ for (const width of [1440, 720]) {
     await expect(image).toHaveAttribute("src", /s1\.png$/);
     await expect.poll(async () => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(viewer).toContainText(/\d+ × \d+ px/);
-    await page.screenshot({ path: `docs/img/asset-generation-review-${width}.png` });
+    await page.screenshot({ path: `${shotDir}/asset-generation-review-${width}.png` });
     await viewer.getByRole("button", { name: "Actual pixels" }).click();
     await expect(viewer.locator(".asset-picture-canvas")).toHaveClass(/actual/);
     await page.keyboard.press("Escape");
     await expect(viewer).not.toBeVisible();
     await expect(page.getByRole("button", { name: "Inspect full size: Result for Sege" })).toBeFocused();
     await page.locator(".as-create-image").scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `docs/img/asset-generation-settings-${width}.png` });
+    await page.screenshot({ path: `${shotDir}/asset-generation-settings-${width}.png` });
   });
 }

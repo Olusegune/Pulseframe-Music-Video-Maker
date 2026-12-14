@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.118.1 (2026-12-14) preview build
+
+- **Worlds can carry characters.** Tick the characters to keep when you save a world; using it elsewhere adds them (existing same-name characters are left as they are).
+- **Quieter tests and updates.** Claude-brain tests skip without `anthropic`, the asset-generation test no longer rewrites `docs/img` unless asked, Dependabot groups minor and patch updates.
+
 ## 1.118.0 (2026-12-13) preview build
 
 - **A File menu inside the window.** The File, View and Help bar could go missing, leaving no visible way to save. It is fixed. File also sits next to Actions on wide windows, and at the end of the Actions menu on smaller ones.
