@@ -1,3 +1,7 @@
+## Next (not yet versioned)
+
+- **Notification centre.** An Alerts button on the left rail (with a count) and "Notifications" in the command palette open one list of what needs you: failed renders (with the first reason), shots the review wants you to look at, keyframes that failed their check, shots with plan notes, what the free look check found, and keyframes waiting for approval. Each line says what and where, and its button opens the place that deals with it. It is built from what the Studio already knows, so it makes no new calls and changes nothing by itself. The existing warning dots and banners are unchanged.
+
 # Changelog
 
 ## 1.119.0 (2026-12-15) preview build
