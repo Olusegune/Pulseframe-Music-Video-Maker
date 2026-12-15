@@ -4,20 +4,50 @@ import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "./api";
 import * as I from "./icons";
 import { paletteBand, swatch } from "./colorWords";
+import { directionArtUrl } from "./directionArt";
+import "./directionlibrary.css";
 
-type Direction = { id: string; name: string; region: string; origin: string; tags: string[]; genres: string[]; bpm: [number, number];
+export type Direction = { id: string; name: string; region: string; origin: string; tags: string[]; genres: string[]; bpm: [number, number];
   energy: string; summary: string; camera: string; light: string; palette: string[]; editing: string; movement: string; design: string;
   look: string; acting: string; avoid?: string; respect?: string; custom?: boolean };
 type Match = { id: string; score: number; why: string[] };
+export type Filters = { mood: string; genre: string; style: string; energy: string };
 
+export const PAGE = 8;
 const PARTS = [
   { id: "brief", label: "Brief for the three directions and the treatment" },
   { id: "bible", label: "Production Bible (world, palette, never show)" },
   { id: "look", label: "Look" },
   { id: "acting", label: "Acting profile" },
 ];
+const ENERGY: Record<string, string> = { low: "Low", mid: "Mid", high: "High" };
+export const energyName = (e: string) => ENERGY[e] ?? e;
 
-/** Worldwide creative-direction library: browse, match to the song, apply to the project, or save your own. */
+/** Narrow the directions by mood, genre, visual style and energy. "" means any. Pure. */
+export function filterDirections(list: Direction[], f: Filters): Direction[] {
+  return list.filter((d) => (!f.mood || d.tags.includes(f.mood)) && (!f.genre || d.genres.includes(f.genre)) && (!f.style || d.look === f.style) && (!f.energy || d.energy === f.energy));
+}
+/** The pages a list of this size needs, and the slice of one page (1-based, kept inside the range). Pure. */
+export function pageOf<T>(list: T[], page: number, size = PAGE): { items: T[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const p = Math.min(Math.max(1, page), pages);
+  return { items: list.slice((p - 1) * size, p * size), page: p, pages };
+}
+export const countText = (n: number) => `${n} direction${n === 1 ? "" : "s"} found`;
+
+/** A direction's picture when it has one, or its palette as colour blocks with its icon. */
+function Pic({ d, className, big }: { d: Direction; className: string; big?: boolean }) {
+  const url = directionArtUrl(d.id, d.custom);
+  const [bad, setBad] = useState(false);
+  return (
+    <span className={className} style={url && !bad ? undefined : { background: paletteBand(d.palette) }} data-art={url && !bad ? "picture" : "palette"}>
+      {url && !bad && <img src={url} alt="" loading="lazy" draggable={false} onError={() => setBad(true)} />}
+      {(!url || bad) && <Badge icon={directionGlyph(d.name, d.origin, d.summary)} size={big ? 26 : 20} />}
+    </span>
+  );
+}
+
+/** Worldwide creative-direction library: browse as pictures or a list, filter, match to the song, apply to the project, or save your own. */
 export function DirectionLibrarySheet({ dir, onClose, onApplied }: { dir: string; onClose: () => void; onApplied: () => void }) {
   const [all, setAll] = useState<Direction[]>([]);
   const [current, setCurrent] = useState<string | null>(null);
@@ -25,6 +55,9 @@ export function DirectionLibrarySheet({ dir, onClose, onApplied }: { dir: string
   const [song, setSong] = useState<{ bpm: number; energy: string; moods: string[] } | null>(null);
   const [region, setRegion] = useState("Best for this song");
   const [q, setQ] = useState("");
+  const [f, setF] = useState<Filters>({ mood: "", genre: "", style: "", energy: "" });
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [page, setPage] = useState(1);
   const [sel, setSel] = useState<string | null>(null);
   const [parts, setParts] = useState<string[]>(PARTS.map((p) => p.id));
   const [overwrite, setOverwrite] = useState(false);
@@ -37,11 +70,16 @@ export function DirectionLibrarySheet({ dir, onClose, onApplied }: { dir: string
   };
   useEffect(load, [dir]); // eslint-disable-line react-hooks/exhaustive-deps
   const regions = useMemo(() => ["Best for this song", "All", ...[...new Set(all.map((d) => d.region))]], [all]);
+  const opts = useMemo(() => ({
+    mood: [...new Set(all.flatMap((d) => d.tags))].sort(), genre: [...new Set(all.flatMap((d) => d.genres))].sort(),
+    style: [...new Set(all.map((d) => d.look).filter(Boolean))].sort(), energy: ["low", "mid", "high"].filter((e) => all.some((d) => d.energy === e)),
+  }), [all]);
   const why = new Map(matches.map((m) => [m.id, m]));
-  const shown = (region === "Best for this song" ? matches.map((m) => all.find((d) => d.id === m.id)!).filter(Boolean)
-    : all.filter((d) => region === "All" || d.region === region))
-    .filter((d) => !q || `${d.name} ${d.origin} ${d.tags.join(" ")} ${d.genres.join(" ")} ${d.summary}`.toLowerCase().includes(q.toLowerCase()));
+  const inRegion = region === "Best for this song" ? matches.map((m) => all.find((d) => d.id === m.id)!).filter(Boolean) : all.filter((d) => region === "All" || d.region === region);
+  const found = filterDirections(inRegion.filter((d) => !q || `${d.name} ${d.origin} ${d.tags.join(" ")} ${d.genres.join(" ")} ${d.summary}`.toLowerCase().includes(q.toLowerCase())), f);
+  const pg = pageOf(found, page);
   const d = all.find((x) => x.id === sel);
+  const change = (fn: () => void) => { fn(); setPage(1); };
   const apply = async () => {
     if (!d) return;
     setErr(""); setMsg("");
@@ -50,63 +88,96 @@ export function DirectionLibrarySheet({ dir, onClose, onApplied }: { dir: string
       setCurrent(d.id); setMsg(`${r.name} applied: ${r.changed.join(", ") || "nothing new to change (your own settings were kept)"}.`); onApplied();
     } catch (e) { setErr(errorText(e)); }
   };
+  const keep = async () => {
+    if (!d) return;
+    setErr(""); setMsg("");
+    try {
+      await api.directionLibrary("save", null, { name: `${d.name} (mine)`, origin: d.origin, summary: d.summary, camera: d.camera, light: d.light, palette: d.palette, editing: d.editing,
+        movement: d.movement, design: d.design, avoid: d.avoid ?? "", tags: d.tags, energy: d.energy, look: d.look, acting: d.acting, bpm: d.bpm });
+      setMsg(`A copy of ${d.name} is in My directions. Change it there any time.`); load();
+    } catch (e) { setErr(errorText(e)); }
+  };
+  const brief: [string, React.ReactNode, string][] = d ? [["Camera", <I.Camera size={14} key="c" />, d.camera], ["Lighting", <I.Light size={14} key="l" />, d.light],
+    ["Editing", <I.Scissors size={14} key="e" />, d.editing], ["Movement", <I.Move size={14} key="m" />, d.movement], ["Design", <I.Layers size={14} key="d" />, d.design]].map(([k, ic, v]) => [k as string, ic as React.ReactNode, v as string]) : [];
   return (
-    <Sheet onDismiss={onClose} label="Direction library" className="dl-sheet">
-        <div className="vs-head"><h2>Direction library</h2><div style={{ flex: 1 }} />
-          <button className="btn ghost small" onClick={() => { setMaking(true); setSel(null); }}>Save my own…</button>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        <p className="sub">Visual traditions from cinema and music video around the world, each a working brief for camera, light, palette, editing and design. Apply one and it guides the whole video. Free.</p>
-        {song && <p className="dl-song"><I.Wave size={13} /> This song: {song.bpm} BPM, {song.energy} energy{song.moods.length ? `, ${song.moods.slice(0, 3).join(", ").toLowerCase()}` : ""}</p>}
-        <div className="dl-filters">
-          <div className="dl-regions" role="tablist" aria-label="Where it comes from">{regions.map((r) => <button key={r} role="tab" aria-selected={region === r} className={region === r ? "on" : ""} onClick={() => setRegion(r)}>{r}</button>)}</div>
-          <input className="text-input dl-search" type="search" placeholder="Search: mood, genre, country…" aria-label="Search directions" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-        {err && <div className="error-text">{err}</div>}
-        {msg && <div className="dl-msg"><I.Check size={14} /> {msg}</div>}
-        <div className="dl-body">
-          <div className="dl-grid">{shown.map((x) => (
-            <button key={x.id} className={`dl-card ${sel === x.id ? "on" : ""}`} onClick={() => { setSel(x.id); setMaking(false); }} aria-pressed={sel === x.id}>
-              <span className="dl-band" style={{ background: paletteBand(x.palette) }}>
-                <Badge icon={directionGlyph(x.name, x.origin, x.summary)} size={20} />
-                {current === x.id && <span className="dl-flag use">In use</span>}
-                {current !== x.id && why.get(x.id)?.why.length ? <span className="dl-flag fit" title={why.get(x.id)!.why.join(" · ")}>Fits your song</span> : null}
-              </span>
-              <span className="dl-body-text">
+    <Sheet onDismiss={onClose} label="Direction library" className="dl-sheet dlx">
+      <div className="dlx-head">
+        <span className="dlx-mark" aria-hidden="true"><I.Clapper size={30} /></span>
+        <div><h2>Direction Library</h2><p className="sub">Cinematic directions from film and music video traditions around the world. Each preset gives you a director's brief for camera, light, palette, editing and design. Free.</p></div>
+        <div style={{ flex: 1 }} />
+        <button className="btn ghost small" onClick={() => { setMaking(true); setSel(null); }}>Save my own…</button>
+        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button>
+      </div>
+      <div className="dlx-songrow">
+        {song && <span className="dl-song"><I.Wave size={13} /> This song: {song.bpm} BPM · {song.energy} energy{song.moods.length ? ` · ${song.moods.slice(0, 3).join(" · ").toLowerCase()}` : ""}</span>}
+        {matches.length > 0 && <button className="btn small dlx-match" onClick={() => change(() => setRegion("Best for this song"))}><I.Sparkle size={14} /> Match directions to my song</button>}
+        <div style={{ flex: 1 }} />
+        <input className="text-input dl-search" type="search" placeholder="Search directions, mood, genre…" aria-label="Search directions" value={q} onChange={(e) => change(() => setQ(e.target.value))} />
+      </div>
+      <div className="dl-regions dlx-regions" role="tablist" aria-label="Where it comes from">{regions.map((r) => <button key={r} role="tab" aria-selected={region === r} className={region === r ? "on" : ""} onClick={() => change(() => setRegion(r))}>{r}</button>)}</div>
+      <div className="dlx-filters">
+        <span className="dim">Filter by</span>
+        <select aria-label="Mood" value={f.mood} onChange={(e) => change(() => setF({ ...f, mood: e.target.value }))}><option value="">Mood</option>{opts.mood.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+        <select aria-label="Genre" value={f.genre} onChange={(e) => change(() => setF({ ...f, genre: e.target.value }))}><option value="">Genre</option>{opts.genre.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+        <select aria-label="Visual style" value={f.style} onChange={(e) => change(() => setF({ ...f, style: e.target.value }))}><option value="">Visual style</option>{opts.style.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+        <select aria-label="Energy" value={f.energy} onChange={(e) => change(() => setF({ ...f, energy: e.target.value }))}><option value="">Energy</option>{opts.energy.map((m) => <option key={m} value={m}>{energyName(m)}</option>)}</select>
+        <div style={{ flex: 1 }} />
+        <div className="dlx-view" role="radiogroup" aria-label="View">
+          {(["grid", "list"] as const).map((v) => <button key={v} role="radio" aria-checked={view === v} className={view === v ? "on" : ""} onClick={() => setView(v)}>{v === "grid" ? "Grid" : "List"}</button>)}</div>
+      </div>
+      {err && <div className="error-text" role="alert">{err}</div>}
+      {msg && <div className="dl-msg" role="status"><I.Check size={14} /> {msg}</div>}
+      <div className="dlx-body">
+        <div className="dlx-main">
+          <div className={`dlx-grid ${view}`}>{pg.items.map((x) => (
+            <button key={x.id} className={`dlx-card ${sel === x.id ? "on" : ""}`} onClick={() => { setSel(x.id); setMaking(false); }} aria-pressed={sel === x.id}>
+              <Pic d={x} className="dlx-pic" />
+              {current === x.id ? <span className="dl-flag use">In use</span> : why.get(x.id)?.why.length ? <span className="dl-flag fit" title={why.get(x.id)!.why.join(" · ")}>Fits your song</span> : null}
+              <span className="dlx-text">
                 <b>{x.name}</b>
                 <span className="dl-origin">{x.origin}</span>
                 <span className="dl-sum">{x.summary}</span>
+                <span className="dlx-chips" aria-label="Palette">{x.palette.slice(0, 5).map((c) => <i key={c} style={{ background: swatch(c) }} title={c} />)}</span>
               </span>
             </button>))}
-            {shown.length === 0 && <p className="dim">No directions match.</p>}</div>
-          <div className="dl-detail">
-            {making ? <SaveOwn onSaved={() => { setMaking(false); load(); setRegion("My directions"); }} /> : !d ? <div className="dl-empty"><span className="dl-empty-art" aria-hidden="true"><i /><i /><i /><i /></span><b>Pick a direction</b><span className="dim">Its camera, light, palette, editing and design appear here, ready to apply.</span></div> : <>
-              <div className="dl-hero" style={{ background: paletteBand(d.palette) }} aria-hidden="true" />
-              <h3>{d.name}</h3><div className="dim">{d.origin} · {d.region}</div>
-              <p className="dl-lead">{d.summary}</p>
-              <div className="dl-swatches" aria-label="Palette">{d.palette.map((c) => <span key={c} className="dl-sw"><i style={{ background: swatch(c) }} />{c}</span>)}</div>
-              <dl className="dl-kv">
-                <dt>Camera</dt><dd>{d.camera}</dd><dt>Light</dt><dd>{d.light}</dd>
-                <dt>Editing</dt><dd>{d.editing}</dd><dt>Movement</dt><dd>{d.movement}</dd><dt>Design</dt><dd>{d.design}</dd>
-              </dl>
-              <details className="dl-more"><summary>Suits, look and acting</summary>
-                <dl className="dl-kv">
-                  <dt>Suits</dt><dd>{d.genres.join(", ") || "any"} · {d.bpm[0]}–{d.bpm[1]} BPM · {d.energy} energy</dd>
-                  <dt>Look · acting</dt><dd>{d.look || "—"} · {d.acting || "—"}</dd>
-                  {d.avoid && <><dt>Avoid</dt><dd>{d.avoid}</dd></>}
-                </dl></details>
-              {d.respect && <div className="dl-respect"><I.Alert size={13} /> {d.respect}</div>}
-              <details className="dl-more"><summary>What to apply <span className="dim">{parts.length} of {PARTS.length}</span></summary>
-                <div className="dl-parts">{PARTS.map((p) => <label key={p.id}><input type="checkbox" checked={parts.includes(p.id)}
-                  onChange={(e) => setParts((s) => e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id))} /> {p.label}</label>)}
-                  <label><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Replace my own look, acting and bible entries too</label></div></details>
-              <p className="dim dl-then">Then press “Show me three directions”: the AI builds on this brief.</p>
-              <div className="dl-apply-bar">
-                {d.custom && <button className="btn ghost" onClick={() => api.directionLibrary("delete", null, { id: d.id }).then(() => { setSel(null); load(); })}>Delete</button>}
-                <button className="btn primary" onClick={apply} disabled={!parts.length}>Use this direction</button></div>
-            </>}
+            {found.length === 0 && <p className="dim">No directions match.</p>}</div>
+          <div className="dlx-foot">
+            <span className="dim" role="status">{countText(found.length)}</span>
+            {pg.pages > 1 && <nav className="dlx-pages" aria-label="Pages">
+              <button aria-label="Previous page" disabled={pg.page <= 1} onClick={() => setPage(pg.page - 1)}><I.ArrowLeft size={14} /></button>
+              {Array.from({ length: pg.pages }, (_, i) => i + 1).map((n) => <button key={n} aria-label={`Page ${n}`} aria-current={n === pg.page ? "page" : undefined} className={n === pg.page ? "on" : ""} onClick={() => setPage(n)}>{n}</button>)}
+              <button aria-label="Next page" disabled={pg.page >= pg.pages} onClick={() => setPage(pg.page + 1)}><I.ArrowRight size={14} /></button></nav>}
           </div>
         </div>
-      </Sheet>
+        <aside className="dl-detail dlx-detail" aria-label="Direction details">
+          {making ? <SaveOwn onSaved={() => { setMaking(false); load(); setRegion("My directions"); }} /> : !d ? <div className="dl-empty"><span className="dl-empty-art" aria-hidden="true"><i /><i /><i /><i /></span><b>Pick a direction</b><span className="dim">Its camera, light, palette, editing and design appear here, and you can use it for your video.</span></div> : <>
+            <Pic d={d} className="dlx-hero" big />
+            <h3>{d.name}</h3><div className="dim">{d.origin} · {d.region}</div>
+            <p className="dl-lead">{d.summary}</p>
+            <section className="dlx-brief" aria-label="Director's brief"><h4><I.Clapper size={15} /> Director's brief</h4>
+              <dl>{brief.map(([k, ic, v]) => <div key={k}><dt>{ic}{k}</dt><dd>{v}</dd></div>)}</dl></section>
+            <h4 className="dlx-h">Colour palette</h4>
+            <div className="dlx-pal" role="list" aria-label="Palette">{d.palette.map((c) => <span key={c} role="listitem" title={c} style={{ background: swatch(c) }}><em>{c}</em></span>)}</div>
+            <details className="dl-more"><summary>Suits, look and acting</summary>
+              <dl className="dl-kv">
+                <dt>Suits</dt><dd>{d.genres.join(", ") || "any"} · {d.bpm[0]}–{d.bpm[1]} BPM · {d.energy} energy</dd>
+                <dt>Look · acting</dt><dd>{d.look || "—"} · {d.acting || "—"}</dd>
+                {d.avoid && <><dt>Avoid</dt><dd>{d.avoid}</dd></>}
+              </dl></details>
+            {d.respect && <div className="dl-respect"><I.Alert size={13} /> {d.respect}</div>}
+            <details className="dl-more"><summary>What to apply <span className="dim">{parts.length} of {PARTS.length}</span></summary>
+              <div className="dl-parts">{PARTS.map((p) => <label key={p.id}><input type="checkbox" checked={parts.includes(p.id)}
+                onChange={(e) => setParts((s) => e.target.checked ? [...s, p.id] : s.filter((x) => x !== p.id))} /> {p.label}</label>)}
+                <label><input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} /> Replace my own look, acting and bible entries too</label></div></details>
+            <p className="dim dl-then">Then press “Show me three directions”: the AI builds on this brief.</p>
+            <div className="dl-apply-bar">
+              {d.custom ? <button className="btn ghost" onClick={() => api.directionLibrary("delete", null, { id: d.id }).then(() => { setSel(null); load(); })}>Delete</button>
+                : <button className="btn ghost" onClick={keep}>Save to my library</button>}
+              <button className="btn primary" onClick={apply} disabled={!parts.length}>Apply this direction</button></div>
+          </>}
+        </aside>
+      </div>
+    </Sheet>
   );
 }
 

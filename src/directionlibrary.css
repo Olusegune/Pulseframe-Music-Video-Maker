@@ -1,0 +1,61 @@
+/* Direction Library: pictures (or palettes), filters, pages and a director's-brief panel. Decoration never reaches a model. */
+.sheet.dl-sheet.dlx { width: min(1360px, calc(100vw - 32px)); height: min(92vh, 940px); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; padding: var(--sp-5); }
+.dlx-head { display: flex; align-items: center; gap: var(--sp-4); }
+.dlx-head h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+.dlx-head .sub { margin: 2px 0 0; max-width: 78ch; font-size: 13px; }
+.dlx-mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; color: var(--gold, #e8b64a); background: rgba(232, 182, 74, 0.1); box-shadow: 0 0 0 1px rgba(232, 182, 74, 0.25) inset; }
+.dlx-songrow { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin: var(--sp-3) 0 var(--sp-2); }
+.dlx-songrow .dl-song { margin: 0; }
+.dlx-match { border-color: rgba(232, 182, 74, 0.5); color: var(--gold, #e8b64a); }
+.dlx > .dlx-head, .dlx > .dlx-songrow, .dlx > .dlx-regions, .dlx > .dlx-filters { flex: none; height: auto; }
+.dlx-regions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 0 0 var(--sp-3); border-bottom: 1px solid var(--hairline); }
+.dlx-filters { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.dlx-filters select { width: auto; min-width: 0; padding: 6px 28px 6px 10px; font-size: 12.5px; }
+.dlx-view { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
+.dlx-view button { background: none; border: 0; padding: 6px 14px; font: inherit; font-size: 12.5px; color: var(--mist); cursor: pointer; }
+.dlx-view button.on { background: rgba(232, 182, 74, 0.16); color: var(--frost); }
+.dlx-body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--sp-4); min-height: 0; flex: 1; overflow: hidden; }
+.dlx-main { display: flex; flex-direction: column; min-height: 0; }
+.dlx-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: var(--sp-3); align-content: start; padding: 2px 4px 2px 2px; }
+.dlx-grid.grid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
+.dlx-grid.list { grid-template-columns: 1fr; }
+.dlx-card { position: relative; display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; border-radius: var(--r-card); border: 1px solid var(--hairline); background: var(--surface); color: inherit; cursor: pointer; font: inherit; }
+.dlx-card:hover { background: var(--surface-hover); }
+.dlx-card.on { border-color: var(--gold, #e8b64a); box-shadow: 0 0 0 1px var(--gold, #e8b64a) inset; }
+.dlx-card:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.dlx-pic { position: relative; display: flex; align-items: flex-end; aspect-ratio: 16 / 8; overflow: hidden; padding: 10px; }
+.dlx-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dlx-pic .glyph-badge { position: relative; background: rgba(10, 12, 16, 0.58); color: #fff; backdrop-filter: blur(6px); }
+.dlx-card .dl-flag { position: absolute; top: 8px; right: 8px; }
+.dlx-text { display: flex; flex-direction: column; gap: 3px; padding: var(--sp-3); }
+.dlx-text b { font-size: 15px; font-weight: 650; }
+.dlx-chips { display: flex; gap: 4px; margin-top: var(--sp-2); }
+.dlx-chips i { flex: 1; height: 12px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset; }
+.dlx-grid.list .dlx-card { flex-direction: row; align-items: stretch; }
+.dlx-grid.list .dlx-pic { width: 150px; flex: none; aspect-ratio: auto; }
+.dlx-grid.list .dlx-chips { max-width: 220px; }
+.dlx-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding-top: var(--sp-3); }
+.dlx-pages { display: flex; gap: 6px; }
+.dlx-pages button { min-width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line-strong); background: none; color: var(--frost); font: inherit; font-size: 12.5px; cursor: pointer; }
+.dlx-pages button.on { background: var(--gold, #e8b64a); border-color: var(--gold, #e8b64a); color: #1a1405; font-weight: 700; }
+.dlx-pages button:disabled { opacity: 0.4; cursor: default; }
+.dlx-detail { overflow-y: auto; min-height: 0; padding-bottom: 0; }
+.dlx-detail .dl-apply-bar { position: sticky; bottom: 0; flex-wrap: nowrap; background: #151a21; border-top: 1px solid var(--hairline); margin-top: var(--sp-3); padding: var(--sp-3) 0 var(--sp-2); z-index: 1; }
+.dlx-detail .dl-apply-bar .btn { white-space: nowrap; }
+.dlx-hero { display: flex; align-items: flex-end; position: relative; height: 150px; border-radius: 12px; overflow: hidden; margin-bottom: var(--sp-4); padding: 10px; }
+.dlx-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dlx-brief { border: 1px solid var(--hairline); border-radius: 12px; padding: var(--sp-3) var(--sp-4); margin: var(--sp-3) 0; background: rgba(255, 255, 255, 0.02); }
+.dlx-brief h4, .dlx-h { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--sp-2); font-size: 13px; font-weight: 650; color: var(--frost); }
+.dlx-brief dl { margin: 0; display: grid; gap: var(--sp-3); }
+.dlx-brief dl > div { display: grid; grid-template-columns: 92px 1fr; gap: var(--sp-3); font-size: 12.5px; line-height: 1.5; }
+.dlx-brief dt { display: flex; align-items: flex-start; gap: 6px; color: var(--text-quiet); }
+.dlx-brief dd { margin: 0; color: var(--mist); }
+.dlx-pal { display: flex; border-radius: 10px; overflow: hidden; height: 34px; margin-bottom: var(--sp-3); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset; }
+.dlx-pal span { flex: 1; position: relative; }
+.dlx-pal em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 10.5px; color: transparent; }
+.dlx-pal span:hover em { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); }
+@media (max-width: 1040px) {
+  .dlx-body { display: block; overflow-y: auto; }
+  .dlx-grid { overflow: visible; }
+  .dlx-detail { margin-top: var(--sp-4); }
+}

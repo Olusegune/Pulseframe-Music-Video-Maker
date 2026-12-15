@@ -1,5 +1,9 @@
 # Changelog
 
+## Next (not yet versioned)
+
+- **Direction Library redesign.** The library is now a picture-led workspace: region tabs, filters for mood, genre, visual style and energy, grid or list, eight to a page with page buttons, a live count, and a panel with the director's brief (camera, lighting, editing, movement, design) and the colour palette. Each direction shows its palette as colour blocks until its picture is added. Apply this direction does what Use this direction did, and Save to my library keeps an editable copy of a built-in direction. Nothing about how directions are matched, applied or saved has changed.
+
 ## 1.119.0 (2026-12-15) preview build
 
 - **Import a finished video.** A music video that is already made can be brought in and edited. PULSEFRAME finds where the shots change (hard cuts, dissolves, dips to black), lets you untick a cut that is not one or add one it missed, and makes a project with one shot for each. The video is kept whole, nothing is cut or re-encoded, and a check proves every frame of it is in the project exactly once. Titles, effects and the colour grade of a finished video are part of its picture and stay. Free.
