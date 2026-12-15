@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.120.3 (2026-12-15) preview build
+
+- **Bronze sculpture pictures for the 88 moves that only had a simple mannequin.** Every move except the four ceremonial ones now has a bronze illustration, all marked Illustrative. They are drafts no dancer has checked, never sent to any model, and not a movement reference. Some are cropped from larger sheets (358 px) and shown at 384 px, so they are slightly soft. The picture tags are a little larger.
+
+## 1.120.2 (2026-12-15) preview build
+
+- **Filter the Dance Studio moves** by energy (gentle, medium, lively, high energy) and by whether they suit one dancer or a group. The filters only change the list and the count; they never change which traditions the design uses.
+
+## 1.120.1 (2026-12-15) preview build
+
+- **Sharper move pictures** in the Dance Studio (the supplied 384 px files), and an at-a-glance list (BPM, energy, solo or group, counts) for the selected move.
+
+## 1.120.0 (2026-12-15) preview build
+
+- **A new Dance Studio.** The traditions are picture cards (all 16), the moves show as a grid or a list with search, and the move you pick opens beside them with how it starts, moves and ends, the tradition's background and any reference clips you attached. The design controls stay at the bottom. The design itself is unchanged: still free, local and instant.
+- **A picture for each of the 100 moves**, marked Illustrative or Pose study. They are drafts no dancer has checked, they are never sent to any model, and the four ceremonial moves have none. A move you add or correct never wears a built-in picture.
+- **Motion studies** for three moves (Shaku Shaku, Shoulder sway, Disco point): short silent loops that play only when you ask, only for the selected move, and stay off if your system asks for reduced motion. They are not timed to your song.
+- A slow older search answer can no longer replace a newer one.
+
 ## 1.119.0 (2026-12-15) preview build
 
 - **Import a finished video.** A music video that is already made can be brought in and edited. PULSEFRAME finds where the shots change (hard cuts, dissolves, dips to black), lets you untick a cut that is not one or add one it missed, and makes a project with one shot for each. The video is kept whole, nothing is cut or re-encoded, and a check proves every frame of it is in the project exactly once. Titles, effects and the colour grade of a finished video are part of its picture and stay. Free.
