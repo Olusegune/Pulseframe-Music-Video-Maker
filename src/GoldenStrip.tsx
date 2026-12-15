@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { readFlag, writeFlag } from "./panelState";
 import * as I from "./icons";
 
 export type GoldenInput = {
@@ -31,8 +32,31 @@ export function goldenSteps(g: GoldenInput): { steps: Step[]; next: Step | null 
   return { steps, next: steps[firstOpen] ?? null };
 }
 
-export function GoldenStrip({ input, onGo, onTour, extra }: { input: GoldenInput; onGo: (step: string) => void; onTour?: () => void; extra?: React.ReactNode }) {
+/** The calm line: where the production is and what comes next, in words. Pure. */
+export function stageLine(steps: Pick<Step, "label" | "done" | "of" | "state">[], next: Pick<Step, "label"> | null): { stage: string; next: string } {
+  const cur = steps.find((s) => s.state === "current");
+  return { stage: cur ? `${cur.label}${cur.of > 1 ? ` ${cur.done}/${cur.of}` : ""}` : "Finished", next: next ? next.label : "" };
+}
+
+/** `calm`: show one line (the stage and the next step) and keep the six steps one click away; the choice is remembered. Without it the whole strip shows, as before. */
+export function GoldenStrip({ input, onGo, onTour, extra, calm }: { input: GoldenInput; onGo: (step: string) => void; onTour?: () => void; extra?: React.ReactNode; calm?: boolean }) {
   const { steps, next } = useMemo(() => goldenSteps(input), [input]);
+  const [open, setOpen] = useState(() => readFlag("pf-stage-open", false));
+  const toggle = () => { setOpen((v) => { writeFlag("pf-stage-open", !v); return !v; }); };
+  if (calm && !open) {
+    const line = stageLine(steps, next);
+    return (
+      <nav className="golden calm" aria-label="Where you are in the production">
+        <button className="g-stage" onClick={toggle} aria-expanded={false} title="Show every step of the production">
+          <span className="g-dot" aria-hidden="true" /> <span>Stage</span> <b className="num">{line.stage}</b> <I.Chevron size={12} /></button>
+        <div className="g-side">
+          {extra}
+          {onTour && <button className="g-help" onClick={onTour} title="Show the welcome tour" aria-label="Show the welcome tour">?</button>}
+          {next && <button className="g-nextbtn" onClick={() => onGo(next.id)} title={next.note}><I.Rocket size={13} /> Next: <b>{next.label.toLowerCase()}</b></button>}
+        </div>
+      </nav>
+    );
+  }
   return (
     <nav className="golden" aria-label="Where you are in the production">
       <ol>
@@ -47,6 +71,7 @@ export function GoldenStrip({ input, onGo, onTour, extra }: { input: GoldenInput
           </li>))}
       </ol>
       <div className="g-side">
+        {calm && <button className="g-help" onClick={toggle} aria-expanded title="Show one line instead of every step" aria-label="Hide the steps">−</button>}
         {extra}
         {onTour && <button className="g-help" onClick={onTour} title="Show the welcome tour" aria-label="Show the welcome tour">?</button>}
         {next && <span className="g-next"><I.Rocket size={13} /> Next: <b>{next.label.toLowerCase()}</b></span>}
