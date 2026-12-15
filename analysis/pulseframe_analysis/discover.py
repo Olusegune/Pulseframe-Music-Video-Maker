@@ -33,8 +33,13 @@ INTEREST = [
     ("hailuo", r"hailuo|minimax", "Hailuo"),
     ("seedance-light", r"seedance.*(mini|fast|lite)", "Seedance (light)"),
     ("kling-turbo", r"kling.*turbo", "Kling Turbo"),
+    ("kling", r"kling", "Kling"),                         # after the turbo line: the full models, which are not cheap but are where the newest versions appear (4.0, 4.5)
+    ("magi", r"\bmagi", "Magi"),
     ("happyhorse", r"happyhorse", "HappyHorse"),
 ]
+# the premium families: listed as "flagship", with a notice when one is a newer version than the one PULSEFRAME uses for that family
+FLAGSHIP = {"kling": "kling", "magi": None}              # discover family -> router family whose model is the version to beat (None: no built-in one)
+NOT_A_GENERATOR = re.compile(r"ai-avatar|lipsync|lip-sync|elements|motion-control|effects|video-to-video|/extend|upscale|remove", re.I)   # same brand, other jobs
 CHEAP_USD = 0.40            # per 5-second shot: at or under this is called cheap
 TEXT_ONLY = re.compile(r"text-to-video|/t2v|\bt2v\b", re.I)         # cannot start from a keyframe
 LOCAL_FAMILIES = re.compile(r"wan|ltx|hunyuan|cogvideo|mochi|skyreels|framepack", re.I)
@@ -46,6 +51,21 @@ def family_of(model: str, title: str = "") -> tuple[str, str] | None:
         if re.search(rx, text):
             return key, label
     return None
+
+
+def version_of(model: str) -> tuple[int, int] | None:
+    """The version a model id carries, as (major, minor): kling/v4.5-preview -> (4, 5), v3 -> (3, 0), kling-2.6 -> (2, 6). None when it has none (o1, o3, names without a number). Pure."""
+    m = re.search(r"(?:/v|-v|/|kling-|magi-)(\d+)(?:[.\-_](\d+))?(?=[/\-]|$)", model or "")
+    return (int(m.group(1)), int(m.group(2) or 0)) if m else None
+
+
+def newer_than_builtin(family: str, provider: str, model: str) -> bool:
+    """Is this model a later version than the one PULSEFRAME uses for the same family on this provider? Only for the families in FLAGSHIP that have one. Pure apart from reading the router."""
+    from .router import FAMILIES
+    fam = FLAGSHIP.get(family)
+    base = FAMILIES.get(fam, {}).get(provider) if fam else None
+    a, b = version_of(model), version_of(base) if base else None
+    return bool(a and b and a > b)
 
 
 def _known() -> set[str]:
@@ -67,15 +87,16 @@ def cloud(refresh: bool = False, providers: tuple[str, ...] = ("kie", "fal")) ->
             continue
         for it in items:
             fam = family_of(it["model"], it.get("title", ""))
-            if not fam or TEXT_ONLY.search(it["model"]):
+            if not fam or TEXT_ONLY.search(it["model"]) or (fam[0] in FLAGSHIP and NOT_A_GENERATOR.search(it["model"])):
                 continue
             try:
                 price = shot_price(p, it["model"])
             except Exception:                               # noqa: BLE001
                 price = None
             rows.append({"provider": p, "model": it["model"], "title": it.get("title") or it["model"], "family": fam[0], "label": fam[1], "new": bool(it.get("fresh")),
-                         "known": it["model"] in known, "price_usd": price, "cheap": price is not None and price <= CHEAP_USD})
-    rows.sort(key=lambda r: (not r["new"], r["price_usd"] is None, r["price_usd"] or 0, r["title"]))
+                         "known": it["model"] in known, "price_usd": price, "cheap": price is not None and price <= CHEAP_USD,
+                         "flagship": fam[0] in FLAGSHIP, "newer": newer_than_builtin(fam[0], p, it["model"])})
+    rows.sort(key=lambda r: (not (r["new"] or r["newer"]), r["price_usd"] is None, r["price_usd"] or 0, r["title"]))
     return rows, notes
 
 
@@ -101,7 +122,7 @@ def local() -> dict:
 
 def scan(refresh: bool = False) -> dict:
     rows, notes = cloud(refresh)
-    return {"cloud": rows, "local": local(), "notes": notes, "new": sum(1 for r in rows if r["new"]), "cheap": sum(1 for r in rows if r["cheap"]), "checked": int(time.time()), "cheap_usd": CHEAP_USD}
+    return {"cloud": rows, "local": local(), "notes": notes, "new": sum(1 for r in rows if r["new"]), "newer": sum(1 for r in rows if r["newer"]), "cheap": sum(1 for r in rows if r["cheap"]), "checked": int(time.time()), "cheap_usd": CHEAP_USD}
 
 
 def in_catalog(provider: str, model: str, kind: str = "video") -> bool:
