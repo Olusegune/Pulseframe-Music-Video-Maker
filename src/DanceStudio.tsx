@@ -29,6 +29,13 @@ export function countLine(shown: number, traditions: Pick<DanceTradition, "moves
   return shown === total ? `${total} moves in ${traditions.length} traditions` : `${shown} of ${total} moves shown · ${traditions.length} traditions`;
 }
 
+export type EnergyPick = "" | "gentle" | "medium" | "lively" | "high energy";
+export type UsePick = "" | "solo" | "group";
+/** Narrow the listed moves by how much energy they have and by whether they suit one dancer or a group. A "solo or group" move suits both. Pure. */
+export function filterMoves<T extends Pick<DanceMove, "energy" | "mode">>(moves: T[], f: { energy: EnergyPick; use: UsePick }): T[] {
+  return moves.filter((m) => (!f.energy || energyLabel(m.energy) === f.energy) && (!f.use || m.mode === "both" || m.mode === f.use));
+}
+
 /** Whether a reference file plays as a clip (the others are pictures). Pure. */
 export const isClip = (file: string): boolean => /\.(mp4|mov|m4v|webm)$/i.test(file);
 
@@ -48,6 +55,8 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<DancePlanResult | null>(null);
   const [err, setErr] = useState("");
+  const [energy, setEnergy] = useState<EnergyPick>("");
+  const [use, setUse] = useState<UsePick>("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sel, setSel] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -67,6 +76,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
   useEffect(() => { const t = setTimeout(load, query ? 200 : 0); return () => clearTimeout(t); }, [load, query]);
 
   const names = useMemo(() => Object.fromEntries((found?.traditions ?? []).map((t) => [t.id, t.name])), [found]);
+  const shown = useMemo(() => filterMoves(found?.moves ?? [], { energy, use }), [found, energy, use]);
   const current = useMemo(() => (found?.moves ?? []).find((m) => m.id === sel) ?? null, [found, sel]);
   const tradOf = (id: string) => found?.traditions.find((t) => t.id === id);
 
@@ -103,7 +113,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
   return (
     <Sheet onDismiss={onClose} label="Dance Studio" className="ds-sheet">
       <header className="ds-top-bar">
-        <div className="ds-titles"><h2>Dance Studio</h2><p className="sub">{countLine(found?.moves.length ?? 0, found?.traditions ?? [])}. Pick where the dance comes from, then design it for your song</p></div>
+        <div className="ds-titles"><h2>Dance Studio</h2><p className="sub">{countLine(shown.length, found?.traditions ?? [])}. Pick where the dance comes from, then design it for your song</p></div>
         <div className="ds-search"><I.Search size={16} /><input type="search" placeholder="Search a move or a feeling (shuffle, hips, spin)…" aria-label="Search moves" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
         <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
       </header>
@@ -142,6 +152,12 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
             </div>)}
           <div className="ds-bar">
             <div className="ds-showing" aria-live="polite">{trad ? <>Showing <b>{shortName(trad, names[trad] ?? trad)[0]}</b> <button className="link" onClick={() => setTrad("")}>show all traditions</button></> : "All traditions"}</div>
+            <select aria-label="Energy" value={energy} onChange={(e) => setEnergy(e.target.value as EnergyPick)}>
+              <option value="">All energy</option><option value="gentle">Gentle</option><option value="medium">Medium</option><option value="lively">Lively</option><option value="high energy">High energy</option>
+            </select>
+            <select aria-label="Use" value={use} onChange={(e) => setUse(e.target.value as UsePick)}>
+              <option value="">Solo or group</option><option value="solo">Suits one dancer</option><option value="group">Suits a group</option>
+            </select>
             <label className="ds-check"><input type="checkbox" checked={showRestricted} onChange={(e) => setShowRestricted(e.target.checked)} /> Show ceremonial moves</label>
             <div className="seg" role="radiogroup" aria-label="How to show the moves">
               <button role="radio" aria-checked={view === "grid"} className={view === "grid" ? "on" : ""} onClick={() => setView("grid")}>Grid</button>
@@ -151,7 +167,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
           {trad && found && <p className="dim ds-hint">{tradOf(trad)?.feel}. {tradOf(trad)?.note}</p>}
 
           <div className={`ds-list ${view}`}>
-            {(found?.moves ?? []).map((m) => (
+            {shown.map((m) => (
               <article key={m.id} className={`ds-move ${m.restricted ? "restricted" : ""} ${sel === m.id ? "on" : ""}`}>
                 <button className="ds-move-main" aria-pressed={sel === m.id} onClick={() => { setSel(m.id); setAdding(false); }} aria-label={`${m.name}. ${names[m.tradition] ?? m.tradition}. ${moveMeta(m)}`}>
                   <span className="ds-thumb" title={moveArtUrl(m.id, m.custom) ? "A draft illustration. No dancer has checked it." : "An illustration of the tradition, not of this move"}>{thumb(m)}{(artLabel(m.id, m.custom) ?? (!m.custom && artUrl(m.tradition) ? "Tradition art" : null)) && <span className="ds-tag">{artLabel(m.id, m.custom) ?? "Tradition art"}</span>}</span>
@@ -160,7 +176,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
                 <div className="ds-btns">{sigBtn(m)}</div>
                 {m.restricted && <p className="ds-warn" role="note">Ceremonial or sacred. Reference only.</p>}
               </article>))}
-            {found && found.moves.length === 0 && <p className="dim">No moves match. Try fewer words, or add your own.</p>}
+            {found && shown.length === 0 && <p className="dim">No moves match. Try fewer words or filters, or add your own.</p>}
           </div>
         </section>
 

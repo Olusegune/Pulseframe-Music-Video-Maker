@@ -6,7 +6,7 @@ import { DANCE_ART } from "../../danceArt";
 const IDS = [...DANCE_ART];
 const traditions = IDS.map((id, i) => ({ id, name: `Tradition ${id}`, region: "r", bpm: [80, 120], feel: `Feel of ${id}`, note: `Note on ${id}`, moves: 3 + (i % 3) }));
 const mv = (id: string, tradition: string, over: Record<string, unknown> = {}) => ({ id, name: id.replace(/-/g, " "), tradition, bpm: [95, 118], energy: 7, counts: "8", start_pose: "Start pose text", motion: `Motion of ${id}`, end_pose: "End pose text", note: "", tags: [], confidence: "known", restricted: false, mode: "both", ...over });
-const library = [mv("shaku-shaku", "afrobeats"), mv("gwara-gwara", "amapiano-sa"), mv("future-move", "latin"), mv("bata-step", "nigerian-traditional", { restricted: true }), mv("my-spin", "afrobeats", { custom: true, confidence: "yours" })];
+const library = [mv("shaku-shaku", "afrobeats", { energy: 7, mode: "both" }), mv("gwara-gwara", "amapiano-sa", { energy: 2, mode: "solo" }), mv("future-move", "latin"), mv("bata-step", "nigerian-traditional", { restricted: true }), mv("my-spin", "afrobeats", { custom: true, confidence: "yours" })];
 let refs: Record<string, { file: string; note: string; added: number }[]> = {};
 let failPlan = 0;
 const moves = vi.fn(async (_dir: string, action: string, data: Record<string, unknown> = {}) => {
@@ -206,6 +206,22 @@ describe("Dance Studio", () => {
     expect(video.hasAttribute("autoplay")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /Remove moves_refs/ }));
     await waitFor(() => expect(screen.queryByLabelText(/Reference clip shaku/)).toBeNull());
+  });
+  it("narrows the list by energy and by who it suits, shows how many are left, and leaves the design's picks alone", async () => {
+    await view();
+    fireEvent.change(screen.getByRole("combobox", { name: "Energy" }), { target: { value: "gentle" } });
+    expect(screen.getByText("gwara gwara")).toBeTruthy();
+    expect(screen.queryByText("shaku shaku")).toBeNull();
+    expect(screen.getByText(/1 of 63 moves shown/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Use" }), { target: { value: "group" } });
+    expect(await screen.findByText(/No moves match/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Energy" }), { target: { value: "" } });
+    expect(screen.getByText("shaku shaku")).toBeTruthy();   // a solo-or-group move suits a group
+    expect(screen.queryByText("gwara gwara")).toBeNull();   // a solo-only move does not
+    expect(screen.getByRole("button", { name: /Auto/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Design the dance for my song" }));
+    await waitFor(() => expect(planCalls()).toHaveLength(1));
+    expect(planCalls()[0]![2]).toEqual({ traditions: [], seed: 1, signature: "", pose_to_pose: true, scope: "story" });   // filters only change the list, never the design
   });
   it("switches between the grid and the list without losing the selection", async () => {
     await view();

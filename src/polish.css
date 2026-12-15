@@ -1392,7 +1392,8 @@ button.ds-auto { border: 1px solid rgba(244, 247, 250, 0.1); }
 .ds-sub { font-size: 11px; opacity: 0.62; line-height: 1.25; min-height: 1.25em; }
 .ds-browse { margin: 0 var(--sp-2) var(--sp-2); padding: 5px 6px; border: 1px solid rgba(244, 247, 250, 0.1); border-radius: 8px; background: transparent; color: rgba(244, 247, 250, 0.7); font-size: 11px; cursor: pointer; }
 .ds-browse[aria-pressed="true"] { border-color: rgba(100, 183, 255, 0.6); color: #64b7ff; }
-.ds-bar { display: flex; align-items: center; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.ds-bar select { width: auto; min-width: 0; padding: 6px 28px 6px 10px; font-size: 12.5px; }
+.ds-bar { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .ds-showing { flex: 1; min-width: 160px; font-size: 13px; }
 .ds-check { display: flex; align-items: center; gap: var(--sp-2); font-size: 13px; }
 .ds-list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: var(--sp-3); }
