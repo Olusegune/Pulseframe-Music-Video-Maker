@@ -36,13 +36,14 @@ export function pageOf<T>(list: T[], page: number, size = PAGE): { items: T[]; p
 export const countText = (n: number) => `${n} direction${n === 1 ? "" : "s"} found`;
 
 /** A direction's picture when it has one, or its palette as colour blocks with its icon. */
-function Pic({ d, className, big }: { d: Direction; className: string; big?: boolean }) {
+function Pic({ d, className, big, caption }: { d: Direction; className: string; big?: boolean; caption?: boolean }) {
   const url = directionArtUrl(d.id, d.custom);
   const [bad, setBad] = useState(false);
   return (
     <span className={className} style={url && !bad ? undefined : { background: paletteBand(d.palette) }} data-art={url && !bad ? "picture" : "palette"}>
       {url && !bad && <img src={url} alt="" loading="lazy" draggable={false} onError={() => setBad(true)} />}
       {(!url || bad) && <Badge icon={directionGlyph(d.name, d.origin, d.summary)} size={big ? 26 : 20} />}
+      {caption && url && !bad && <span className="dlx-cap">Illustrative concept, not a depiction or a reference</span>}
     </span>
   );
 }
@@ -151,7 +152,7 @@ export function DirectionLibrarySheet({ dir, onClose, onApplied }: { dir: string
         </div>
         <aside className="dl-detail dlx-detail" aria-label="Direction details">
           {making ? <SaveOwn onSaved={() => { setMaking(false); load(); setRegion("My directions"); }} /> : !d ? <div className="dl-empty"><span className="dl-empty-art" aria-hidden="true"><i /><i /><i /><i /></span><b>Pick a direction</b><span className="dim">Its camera, light, palette, editing and design appear here, and you can use it for your video.</span></div> : <>
-            <Pic d={d} className="dlx-hero" big />
+            <Pic d={d} className="dlx-hero" big caption />
             <h3>{d.name}</h3><div className="dim">{d.origin} · {d.region}</div>
             <p className="dl-lead">{d.summary}</p>
             <section className="dlx-brief" aria-label="Director's brief"><h4><I.Clapper size={15} /> Director's brief</h4>

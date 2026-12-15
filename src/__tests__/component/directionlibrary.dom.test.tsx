@@ -9,8 +9,9 @@ const many = Array.from({ length: 11 }, (_, i) => dir(`africa-${String(i + 1).pa
 const library = [...many, dir("paris-noir", { region: "Europe", tags: ["dark", "romantic"], genres: ["jazz"], energy: "low", look: "painterly", respect: "Show a real, modern city." }),
   dir("seoul-pop", { region: "Asia", tags: ["energetic"], genres: ["k-pop"], energy: "high" })];
 let custom: ReturnType<typeof dir>[] = [];
+let extra: ReturnType<typeof dir>[] = [];
 const directionLibrary = vi.fn(async (action: string, _dir: string | null, data: Record<string, unknown> = {}) => {
-  if (action === "list") return { directions: [...library, ...custom], current: "seoul-pop" };
+  if (action === "list") return { directions: [...library, ...extra, ...custom], current: "seoul-pop" };
   if (action === "match") return { matches: [{ id: "paris-noir", score: 9, why: ["mood"] }, { id: "africa-01", score: 4, why: [] }], song: { bpm: 92, energy: "mid", moods: ["Dreamlike"] } };
   if (action === "apply") return { name: String(data.id), changed: ["look"] };
   if (action === "save") { custom = [...custom, dir(`my-${String(data.name).toLowerCase().replace(/[^a-z]+/g, "-")}`, { name: String(data.name), region: "My directions", custom: true })]; return { saved: "x" }; }
@@ -19,7 +20,7 @@ const directionLibrary = vi.fn(async (action: string, _dir: string | null, data:
 });
 vi.mock("../../api", () => ({ api: { directionLibrary, mock: false }, errorText: (e: unknown) => (e instanceof Error ? e.message : String(e)) }));
 const { DirectionLibrarySheet, filterDirections, pageOf, countText } = await import("../../DirectionLibrary");
-afterEach(() => { cleanup(); directionLibrary.mockClear(); custom = []; });
+afterEach(() => { cleanup(); directionLibrary.mockClear(); custom = []; extra = []; });
 const view = async (onApplied = vi.fn()) => { render(<DirectionLibrarySheet dir="/p" onClose={() => {}} onApplied={onApplied} />); await screen.findByText("paris noir"); return onApplied; };
 const names = () => [...document.querySelectorAll(".dlx-card b")].map((b) => b.textContent);
 
@@ -129,5 +130,25 @@ describe("Direction Library", () => {
     await view();
     fireEvent.click(screen.getByRole("button", { name: /Save my own/ }));
     expect(screen.getByText("Save my own direction")).toBeTruthy();
+  });
+  it("shows a picture for a built-in direction that has one, in its card and large in the panel, and a palette for one held back, your own or one without art", async () => {
+    extra = [dir("lagos-nights", { name: "Lagos Nights" }), dir("aboriginal-country", { name: "Country and Sky", palette: ["ochre", "indigo"] }), dir("brand-new-direction", { name: "Brand new" })];
+    await view();
+    fireEvent.click(screen.getByRole("tab", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
+    const lagos = screen.getByRole("button", { name: /Lagos Nights/ });
+    expect(lagos.querySelector(".dlx-pic")?.getAttribute("data-art")).toBe("picture");
+    expect(lagos.querySelector("img")?.getAttribute("src")).toMatch(/direction-library\/presets\/lagos-nights\.webp$/);
+    expect(lagos.querySelector("img")?.getAttribute("loading")).toBe("lazy");
+    for (const n of [/Country and Sky/, /Brand new/]) expect(screen.getByRole("button", { name: n }).querySelector(".dlx-pic")?.getAttribute("data-art")).toBe("palette");
+    fireEvent.click(lagos);
+    const panel = screen.getByRole("complementary", { name: "Direction details" });
+    expect(panel.querySelector(".dlx-hero img")?.getAttribute("src")).toMatch(/lagos-nights\.webp$/);
+    expect(within(panel).getByText(/Illustrative concept, not a depiction or a reference/)).toBeTruthy();
+    fireEvent.error(panel.querySelector(".dlx-hero img") as HTMLElement);       // a missing file falls back to the palette
+    expect(panel.querySelector(".dlx-hero")?.getAttribute("data-art")).toBe("palette");
+    fireEvent.click(screen.getByRole("button", { name: /Country and Sky/ }));
+    expect(panel.querySelector(".dlx-hero")?.getAttribute("data-art")).toBe("palette");
+    expect(directionLibrary.mock.calls.some((c) => c[0] === "apply")).toBe(false);   // choosing a card never applies it
   });
 });

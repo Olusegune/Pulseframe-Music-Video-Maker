@@ -2,7 +2,7 @@
 
 ## Next (not yet versioned)
 
-- **Direction Library redesign.** The library is now a picture-led workspace: region tabs, filters for mood, genre, visual style and energy, grid or list, eight to a page with page buttons, a live count, and a panel with the director's brief (camera, lighting, editing, movement, design) and the colour palette. Each direction shows its palette as colour blocks until its picture is added. Apply this direction does what Use this direction did, and Save to my library keeps an editable copy of a built-in direction. Nothing about how directions are matched, applied or saved has changed.
+- **Direction Library redesign.** The library is now a picture-led workspace: region tabs, filters for mood, genre, visual style and energy, grid or list, eight to a page with page buttons, a live count, and a panel with the director's brief (camera, lighting, editing, movement, design) and the colour palette. Each direction shows a 16:9 cinematic picture (30 of the 31 built-in directions; Country and Sky is held back until a cultural review, and your own directions show their palette), a slim palette strip, and a larger picture in the panel, marked as an illustrative concept, never a reference. Apply this direction does what Use this direction did, and Save to my library keeps an editable copy of a built-in direction. Nothing about how directions are matched, applied or saved has changed.
 
 ## 1.119.0 (2026-12-15) preview build
 
