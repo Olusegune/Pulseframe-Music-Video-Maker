@@ -26,7 +26,7 @@ describe("Dance Studio pictures", () => {
   });
   it("labels a picture honestly, and never gives one to a move you added or corrected", () => {
     expect(artLabel("shaku-shaku")).toBe("Illustrative");
-    expect(artLabel("kpanlogo")).toBe("Pose study");
+    expect(artLabel("kpanlogo")).toBe("Illustrative");
     expect(artLabel("bata-step")).toBeNull();            // ceremonial: no picture
     expect(moveArtUrl("bata-step")).toBeNull();
     expect(moveArtUrl("shaku-shaku")).toMatch(/dance-studio\/moves\/shaku-shaku\.webp$/);
@@ -41,5 +41,9 @@ describe("Dance Studio pictures", () => {
     expect(previewUrl("zanku")).toBeNull();
     expect(previewUrl("disco-point", true)).toBeNull();
     for (const id of PREVIEWS) expect(MOVE_ART[id], id).toBeTruthy();
+  });
+  it("every move picture is a bronze sculpture, none is left as a mannequin pose study, and the ceremonial four still have none", () => {
+    expect(Object.values(MOVE_ART).every((k) => k === "concept")).toBe(true);
+    for (const id of ["bata-step", "indlamu", "adowa", "adumu"]) expect(Object.prototype.hasOwnProperty.call(MOVE_ART, id)).toBe(false);
   });
 });

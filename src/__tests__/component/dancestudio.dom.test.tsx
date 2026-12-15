@@ -116,7 +116,7 @@ describe("Dance Studio", () => {
   it("labels the picture of a move that has its own art, and falls back to an honestly labelled tradition picture for one that has none", async () => {
     await view();
     const own = screen.getByText("gwara gwara").closest("article") as HTMLElement;
-    expect(within(own).getByText("Pose study")).toBeTruthy();
+    expect(within(own).getByText("Illustrative")).toBeTruthy();
     expect(own.querySelector("img")?.getAttribute("src")).toMatch(/dance-studio\/moves\/gwara-gwara\.webp$/);
     const none = screen.getByText("future move").closest("article") as HTMLElement;
     expect(within(none).getByText("Tradition art")).toBeTruthy();

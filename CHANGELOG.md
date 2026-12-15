@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.120.3 (2026-12-15) preview build
+
+- **Bronze sculpture pictures for the 88 moves that only had a simple mannequin.** Every move except the four ceremonial ones now has a bronze illustration, all marked Illustrative. They are drafts no dancer has checked, never sent to any model, and not a movement reference. Some are cropped from larger sheets (358 px) and shown at 384 px, so they are slightly soft. The picture tags are a little larger.
+
 ## 1.120.2 (2026-12-15) preview build
 
 - **Filter the Dance Studio moves** by energy (gentle, medium, lively, high energy) and by whether they suit one dancer or a group. The filters only change the list and the count; they never change which traditions the design uses.
