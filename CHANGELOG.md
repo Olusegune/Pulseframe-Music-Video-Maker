@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.120.2 (2026-12-15) preview build
+
+- **Filter the Dance Studio moves** by energy (gentle, medium, lively, high energy) and by whether they suit one dancer or a group. The filters only change the list and the count; they never change which traditions the design uses.
+
 ## 1.120.1 (2026-12-15) preview build
 
 - **Sharper move pictures** in the Dance Studio (the supplied 384 px files), and an at-a-glance list (BPM, energy, solo or group, counts) for the selected move.
