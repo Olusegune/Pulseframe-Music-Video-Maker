@@ -5,6 +5,7 @@ import { api, errorText, type ChatStep, type ChatTurn, type ChatWho } from "./ap
 import { historyFor, stepLine } from "./chatView";
 import { SuggestionCard, useSuggestions } from "./Suggestions";
 import { EditPassSheet } from "./EditPassSheet";
+import { DirectorsCutSheet } from "./DirectorsCutSheet";
 import * as I from "./icons";
 import "./directorchat.css";
 
@@ -38,6 +39,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
   const [files, setFiles] = useState<Attached[]>([]);
   const [over, setOver] = useState(false);
   const [edit, setEdit] = useState<{ style?: string; scene?: number; proposal?: string } | null>(null);
+  const [cutOpen, setCutOpen] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const asked = useRef(false);
   const end = useRef<HTMLDivElement>(null);
@@ -161,12 +163,14 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
         <div className="chat-buttons">
           <button className="btn ghost small" type="button" onClick={() => setEdit({})} disabled={busy}>Edit my film…</button>
+          <button className="btn ghost small" type="button" onClick={() => setCutOpen(true)} disabled={busy} title="An edit of the whole film from the footage it has, kept beside the original. Free.">Director's Cut…</button>
           <button className="btn ghost small" type="button" onClick={pick} disabled={busy || files.length >= MAX_FILES} title="Add a picture (PNG, JPG, WebP) or a text file (TXT, MD, LRC), or drop one on this panel. Nothing is sent until you press Send.">Add file</button>
           <button className="btn primary" type="submit" disabled={busy || !loaded || text.trim().length < 2}>Send</button>
         </div>
       </form>
       <p className="dim chat-note">{recipientLine(who)}{files.length > 0 ? ` ${files.length === 1 ? "The file" : `The ${files.length} files`} (text, or a small copy of a picture) ${files.length === 1 ? "goes" : "go"} with it.` : ""} It can mistake things, so read what it says it did.</p>
       <label className="ly-check chat-mode"><input type="checkbox" checked={direct && !mustAsk} disabled={mustAsk} onChange={(e) => setDirect(e.target.checked)} /> {files.length > 0 ? "With a file attached, every change waits for your Apply" : fileRead ? "A file was read here, so changes wait for your Apply (Clear conversation to change that)" : "Make changes straight away (each is one undo step; renders are never started from here)"}</label>
+      {cutOpen && <DirectorsCutSheet dir={dir} onClose={() => { setCutOpen(false); sug.load(); }} onChanged={onChanged} />}
       {edit && <EditPassSheet dir={dir} style={edit.style} scene={edit.scene} proposal={edit.proposal} onClose={() => { setEdit(null); sug.load(); }} onChanged={onChanged} />}
     </aside>
   );

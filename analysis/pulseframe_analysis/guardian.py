@@ -26,6 +26,8 @@ LEVELS = {"info": 0, "warn": 1, "error": 2}
 SAMPLE_FPS = 8                     # how finely the film's pictures and the takes' pictures are compared (a 0.125 s step)
 MATCH_TOLERANCE_S = 0.6            # a shot may show a part of its take this far from the planned one before it is called wrong
 EDGE_S = 0.5                       # the first and last half second of a shot may be fading or dissolving, so they are not compared
+LONG_TAKE_S = 45.0                  # a take longer than this is read only near where the plan says the shot comes from
+LONG_TAKE_SLACK_S = 4.0             # how far either side of that the check looks (a shot more than this far out is still found wrong)
 MIN_BLACK_S, MIN_FREEZE_S = 0.4, 1.5
 
 
@@ -162,7 +164,12 @@ def match_shot(film: str, film_start: float, slot_s: float, take_path: str, plan
     gh = max(8, round(gw * h / w))
     fit_to_film = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"    # the same crop the film made, so both are the same part of the picture
     a = _grey(film, film_start + lo, hi - lo, gw, gh, SAMPLE_FPS)
-    b = _grey(take_path, 0.0, 0.0, gw, gh, SAMPLE_FPS, fit_to_film)
+    # a short take is read whole; a long one (a finished video that every shot reads a part of) only around where the plan says the shot comes from, or each shot would decode the whole file
+    ss, span = 0.0, 0.0
+    if _info(take_path)["duration"] > LONG_TAKE_S:
+        ss = max(0.0, float(plan["in_s"]) - LONG_TAKE_SLACK_S)
+        span = slot_s * float(plan["speed"]) + 2 * LONG_TAKE_SLACK_S
+    b = _grey(take_path, ss, span, gw, gh, SAMPLE_FPS, fit_to_film)
     if len(a) < 2 or len(b) < 2 or b.std(axis=0).mean() < 2.0 or a.std(axis=0).mean() < 2.0:
         return None
     c = _corr(a, b)
@@ -171,7 +178,7 @@ def match_shot(film: str, film_start: float, slot_s: float, take_path: str, plan
     for i, j in enumerate(best):
         t_film = lo + i / SAMPLE_FPS
         expected = plan["in_s"] + t_film * plan["speed"]
-        deltas.append(j / SAMPLE_FPS - expected)
+        deltas.append(ss + j / SAMPLE_FPS - expected)
     mid = float(np.median(deltas))
     exp_mid = plan["in_s"] + ((lo + hi) / 2) * plan["speed"]
     return {"expected": round(exp_mid, 2), "found": round(exp_mid + mid, 2), "delta": round(mid, 2)}

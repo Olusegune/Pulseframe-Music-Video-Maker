@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.119.0 (2026-12-15) preview build
+
+- **Import a finished video.** A music video that is already made can be brought in and edited. PULSEFRAME finds where the shots change (hard cuts, dissolves, dips to black), lets you untick a cut that is not one or add one it missed, and makes a project with one shot for each. The video is kept whole, nothing is cut or re-encoded, and a check proves every frame of it is in the project exactly once. Titles, effects and the colour grade of a finished video are part of its picture and stay. Free.
+- **Create Director's Cut.** An edit of the whole film from the footage it already has, in a style (sleek, kinetic, cinematic or minimal). The film as it is now is kept first as "Before Director's Cut", the result is kept as a second version, and one press puts the original back. The song and the length never change. What the Director's Review noticed is shown, and its fixes wait in Suggestions. A film brought in as a video keeps its cuts and gets transitions and colour.
+- **Talk to the film.** The chat can plan and ask for a Director's Cut (you press Apply), and `missing_shots` lists shots with no take with a price quote; filling them still shows the price and waits for your yes.
+- **Send to Premiere Pro, DaVinci Resolve or After Effects from the File menu**, any time, using the newest exported film. The editors now open each shot on the part of its take the film shows (its take window), not at the start of the take.
+- **On-screen text and pictures can no longer take an export down.** A damaged, huge or missing picture is left out and named, and the other layers are still drawn. A very long word fits the frame instead of running off it.
+- **Faster film check for long takes**, and the last frame of a take read to its very end is no longer held.
+
 ## 1.118.3 (2026-12-14) preview build
 
 - **No more flickering on smaller windows.** With a right panel dragged wider than usual, some window sizes made the screen redraw without stopping.

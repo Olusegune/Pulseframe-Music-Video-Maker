@@ -8,6 +8,7 @@ export const FILE_ITEMS: [string, string, string][] = [
   ["save_as", "Save as a copy…", "Ctrl+Shift+S"],
   ["save_pulse", "Save as one file (.pulse)…", ""],
   ["backups", "Restore from backup…", ""],
+  ["send_editor", "Send to Premiere, Resolve or After Effects…", ""],
   ["reveal", "Show the project folder", ""],
   ["settings", "Settings…", "Ctrl+,"],
   ["close", "Close project", "Ctrl+W"],

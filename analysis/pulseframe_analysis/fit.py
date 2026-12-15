@@ -188,6 +188,18 @@ def effective_fit(saved, shot: dict | None = None, project: dict | None = None, 
 
 
 def _probe_seconds(path: str) -> float:
+    """How long a media file runs. Read to the microsecond (ffmpeg's own banner rounds down to a hundredth, which is a third of a frame at 24 fps and would shift the last frame of a take read to its very end)."""
+    try:
+        import av
+        with av.open(path) as c:
+            if c.duration:
+                return round(float(c.duration) / 1_000_000, 6)
+    except Exception:
+        pass
+    return _probe_seconds_banner(path)
+
+
+def _probe_seconds_banner(path: str) -> float:
     from .export import ffmpeg
     err = subprocess.run([ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True, creationflags=NO_WINDOW).stderr
     m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", err)
