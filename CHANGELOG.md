@@ -1,3 +1,7 @@
+## Next (not yet versioned)
+
+- **Scene direction redesign.** The scene list searches and filters by how a scene is played, and shows a picture beside each scene when the project already has a keyframe for it (nothing is generated). The chosen scene has a header with its time span and arrows to the previous and next scene, meters with icons, five approach cards with room for a picture (an icon until the pictures are added), and a footer with the song's tempo, the scene's section and the mood. The engine reading now also returns the song and each scene's section. Your choices, saving and "Use these in the acting" work as before.
+
 # Changelog
 
 ## Next (not yet versioned)

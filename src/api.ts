@@ -156,7 +156,7 @@ export type AdvisorRead = { generated_at: string; budget_usd: number | null; ret
   models_used: Record<string, number>; unmet: { shot: string; needs: string[]; why: string }[]; reused: number; keys_missing: string[]; notes: string[]; over_budget: boolean;
   shots: { shot: string; scene: number; kinds: string[]; model: AdvisorModel | null; usd: number; reused: boolean; unmet: string[]; why: string }[] }> };
 export type SceneReading = { scene: number; heading: string; start: number; end: number; mode: string; auto_mode: string; overridden: boolean; dominant: string; secondary: string; motivation: string; subtext: string;
-  tension: number; vulnerability: number; energy: number; dance: boolean | null; intensity: number; why: string[] };
+  tension: number; vulnerability: number; energy: number; dance: boolean | null; intensity: number; why: string[]; section?: string };
 export type DanceRef = { file: string; note: string; added: number };
 export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
 export type DancePlanResult = { signature: { id: string; name: string }; shots: number; skipped?: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
@@ -550,7 +550,7 @@ export const api = {
   worldPeople: (dir: string) => invoke<{ characters: { id: string; name: string; pictures: number }[] }>("stylebible", { dir, action: "project_characters", data: {} }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
   advisor: (dir: string, action: "advise" | "apply" | "shot" | "recommend", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
-  direction: <T = { project: { profile: string }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
+  direction: <T = { project: { profile: string }; song?: { bpm: number; moods: string[] }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
   checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
   directorsCut: <T = unknown>(dir: string, action: "plan" | "make" | "put_back" | "status", data: Record<string, unknown> = {}) => invoke<T>("directors_cut", { dir, action, data }),
