@@ -211,15 +211,35 @@ mockIPC((cmd, a) => {
       { index: 3, section: "Bridge", text: "Yes, we know!", start: 41.0, end: 43.5, singers: [], mode: "", guess: { mode: "spoken", steady: 0.42, sure: true } },
       { index: 4, section: "Bridge", text: "Mama knows best", start: 43.5, end: 46.0, singers: [], mode: "", guess: { mode: "spoken", steady: 0.66, sure: false } }] };
     case "moves": {
-      const tr = [["afrobeats", "Afrobeats (Nigeria and Ghana)", "West Africa", [95, 118], "4/4 with swung, syncopated percussion", "Social dances born at parties and in videos.", 10], ["amapiano-sa", "Amapiano, gqom and South African street", "Southern Africa", [108, 130], "Log-drum bass and shakers", "Urban South African styles.", 8],
-        ["neo-soul", "Neo-soul and R&B", "United States and beyond", [60, 100], "Slow to mid tempo, behind the beat", "Small, controlled movement reads as confidence.", 12], ["latin", "Latin social dances and reggaeton", "Latin America and Spain", [80, 190], "Clave-based and dembow", "Partner traditions.", 7]]
-        .map(([id, name, region, bpm, feel, note, moves]) => ({ id, name, region, bpm, feel, note, moves }));
-      const mv = [["shaku-shaku", "Shaku Shaku", "afrobeats", [95, 118], 7, "known", "Quick alternating foot shuffles and small hops with soft knees, the arms bent and swinging side to side, bouncing on every beat."],
+      const T: [string, string, string, number[], string, string, number][] = [
+        ["afrobeats", "Afrobeats (Nigeria and Ghana)", "West Africa", [95, 118], "4/4 with swung, syncopated percussion", "Social dances born at parties and in videos.", 10],
+        ["nigerian-traditional", "Nigerian traditional and cultural", "Nigeria", [90, 130], "Drum-led, call and response", "Rooted in community and ceremony.", 6],
+        ["amapiano-sa", "Amapiano, gqom and South African street", "Southern Africa", [108, 130], "Log-drum bass and shakers", "Urban South African styles.", 8],
+        ["west-africa-social", "West African social and coastal", "West Africa", [90, 125], "Highlife and palm-wine guitar", "Party and street dances.", 6],
+        ["central-africa", "Central African: rumba, soukous, kuduro, kizomba", "Central Africa", [90, 140], "Rumba rhythm and sebene", "Hips lead, partners close.", 6],
+        ["east-africa", "East African", "East Africa", [90, 130], "Taarab, benga and bongo flava", "Shoulders and footwork.", 2],
+        ["neo-soul", "Neo-soul and R&B", "United States and beyond", [60, 100], "Slow to mid tempo, behind the beat", "Small, controlled movement reads as confidence.", 12],
+        ["hip-hop", "Hip-hop and street", "United States", [80, 110], "Boom-bap and trap", "Grounded bounce and attitude.", 8],
+        ["dancehall-caribbean", "Dancehall, soca and Caribbean", "Caribbean", [90, 170], "Riddim and soca", "Waist and knees lead.", 7],
+        ["latin", "Latin social dances and reggaeton", "Latin America and Spain", [80, 190], "Clave-based and dembow", "Partner traditions.", 7],
+        ["south-asian", "South Asian: bhangra, garba, Bollywood and classical", "South Asia", [80, 160], "Dhol and tabla", "Expressive hands and footwork.", 7],
+        ["k-pop", "K-pop and idol choreography", "South Korea", [90, 150], "Sharp, synchronised group hits", "Precision and formation.", 5],
+        ["jazz-contemporary", "Jazz, contemporary and ballet-based", "Worldwide", [60, 140], "Lyrical and theatrical", "Extension and line.", 6],
+        ["swing-funk-disco", "Swing, funk, soul and disco", "United States", [100, 135], "Groove and four-on-the-floor", "Joyful, rhythmic.", 6],
+        ["house-club", "House and club", "United States and Europe", [118, 130], "Four-on-the-floor", "Footwork on the floor.", 4],
+        ["middle-east", "Middle Eastern and North African", "MENA", [80, 130], "Darbuka and oud", "Hips, hands and shimmies.", 4]];
+      const tr = T.map(([id, name, region, bpm, feel, note, moves]) => ({ id, name, region, bpm, feel, note, moves }));
+      const base: [string, string, string, number[], number, string, string][] = [
+        ["shaku-shaku", "Shaku Shaku", "afrobeats", [95, 118], 7, "known", "Quick alternating foot shuffles and small hops with soft knees, the arms bent and swinging side to side, bouncing on every beat."],
         ["gwara-gwara", "Gwara Gwara", "amapiano-sa", [108, 128], 8, "known", "The arms swing in big alternating arcs across the body while the knees dip and the feet step and twist."],
         ["neo-shoulder-sway", "Shoulder sway", "neo-soul", [60, 100], 3, "known", "The shoulders sway slowly from side to side as the weight transfers from foot to foot."],
         ["azonto", "Azonto", "afrobeats", [100, 125], 7, "known", "Hands act out everyday things in time with the beat while the hips sway and the feet shuffle."],
-        ["vosho", "Vosho", "amapiano-sa", [108, 118], 6, "draft", "A bounce with the knees while the hips circle and the hands slide from the knees to the thighs."]]
-        .map(([id, name, tradition, bpm, energy, confidence, motion]) => ({ id, name, tradition, bpm, energy, confidence, motion, counts: "8", start_pose: "Standing tall, feet under the shoulders", end_pose: "Weight on one foot, one hand pointing forward", note: "", tags: [], restricted: false, mode: "both" }));
+        ["vosho", "Vosho", "amapiano-sa", [108, 118], 6, "draft", "A bounce with the knees while the hips circle and the hands slide from the knees to the thighs."]];
+      const more: [string, string, string, number[], number, string, string][] = T.filter((t) => !base.some((b) => b[2] === t[0])).map((t) => [`${t[0]}-sample`, `${t[1].split(/[ (,:]/)[0]} groove`, t[0], t[3], 5, "known", "A steady two-step with soft knees while the arms answer the rhythm."]);
+      const all = [...base, ...more, ["bata-step", "Bata step", "nigerian-traditional", [90, 120], 5, "known", "A ceremonial step kept for reference."]] as typeof base;
+      const d = ((x as unknown as { data?: { query?: string; tradition?: string; restricted?: boolean } }).data) ?? {};
+      const mv = all.map(([id, name, tradition, bpm, energy, confidence, motion]) => ({ id, name, tradition, bpm, energy, confidence, motion, counts: "8", start_pose: "Standing tall, feet under the shoulders", end_pose: "Weight on one foot, one hand pointing forward", note: "", tags: [], restricted: id === "bata-step", mode: "both" }))
+        .filter((m) => (!d.tradition || m.tradition === d.tradition) && (d.restricted || !m.restricted) && (!d.query || `${m.name} ${m.motion}`.toLowerCase().includes(d.query.toLowerCase())));
       if (x.action === "sheet") return { path: "dance_sheet.md", file: "dance_sheet.md", shots: 62, moves: 118 };
       return x.action === "plan" ? { plan: {}, signature: { id: "shaku-shaku", name: "Shaku Shaku" }, shots: 62, end_poses: 41, moves_used: 14, seconds_per_8_count: 4.44 } : { moves: mv, traditions: tr, refs: { "shaku-shaku": [{ file: "moves_refs/shaku-shaku-1.mp4", note: "from my teacher", added: 1 }] } };
     }
