@@ -1,3 +1,7 @@
+## Next (not yet versioned)
+
+- **Timeline density.** A new menu beside Fit chooses what the timeline shows: Compact (song sections, music, shots), Standard (adds lyrics, spoken lines and transitions) or Professional (every track, including overlays; the default, so nothing you have disappears). Single tracks can be switched on or off from the same menu and the choice is remembered for each project. Compact is still Ctrl+Shift+J. Maximize gives the timeline most of the window until you restore it. The zoom buttons zoom around the playhead. The timeline's scroll area can now be reached and scrolled with the keyboard. Hiding a track only hides its row; the shots are always shown and nothing is deleted.
+
 # Changelog
 
 ## 1.119.0 (2026-12-15) preview build
