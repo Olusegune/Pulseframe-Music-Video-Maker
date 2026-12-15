@@ -2,6 +2,7 @@
 
 ## Next (not yet versioned)
 
+- **Direction Library redesign.** The library is now a picture-led workspace: region tabs, filters for mood, genre, visual style and energy, grid or list, eight to a page with page buttons, a live count, and a panel with the director's brief (camera, lighting, editing, movement, design) and the colour palette. Each direction shows a 16:9 cinematic picture (30 of the 31 built-in directions; Country and Sky is held back until a cultural review, and your own directions show their palette), a slim palette strip, and a larger picture in the panel, marked as an illustrative concept, never a reference. Apply this direction does what Use this direction did, and Save to my library keeps an editable copy of a built-in direction. Nothing about how directions are matched, applied or saved has changed.
 - **New and cheap models now also finds the newest Kling and Magi.** When fal.ai or Kie.ai list a later Kling than the one PULSEFRAME uses (for example Kling 4.0 or 4.5 Preview) or a Magi model, it appears in the list with a Newer version and a Flagship tag, new ones first. Choosing one only sets it as the project's video model; it renders nothing, the price is shown before any render, and PULSEFRAME's built-in Kling is never switched for you. Kling avatar, lip-sync and effects models and text-only models are left out. Magi is not built in because it has no real test render yet.
 ## 1.120.3 (2026-12-15) preview build
 
