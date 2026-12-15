@@ -1,3 +1,7 @@
+## Next (not yet versioned)
+
+- **Calmer Studio.** The nine-step progress row is one line (the stage and the next step); click it for every step, and it remembers your choice. Ask the Director is a quiet icon in the top bar (Ctrl+K and the Actions menu still open it). The Materials list folds away when nothing is missing. When nothing is playing and no shot is under the playhead, the viewer shows the selected shot's keyframe or still, labelled as a preview, instead of black; a playing film is never replaced. Nothing was removed.
+
 # Changelog
 
 ## 1.119.0 (2026-12-15) preview build
