@@ -58,6 +58,21 @@ it("shows one scene at a time and saves a chosen approach", async () => {
   expect(fake.called("direction")[1].args).toMatchObject({ action: "set", data: { scene: 2, mode: "full" } });
 });
 
+it("searches scenes, steps with the arrows and shows the song line and a scene picture", async () => {
+  const scene = (n: number, heading: string) => ({ scene: n, heading, start: 0, end: 5, section: "Verse 1", mode: "restrained", auto_mode: "restrained", overridden: false, dominant: "joy", secondary: "", motivation: "", subtext: "",
+    tension: 1, vulnerability: 2, energy: 3, dance: false, intensity: 1, why: [`Reason ${n}.`] });
+  fake.on("direction", () => ({ project: { profile: "natural" }, song: { bpm: 92, moods: ["tender"] }, scenes: [scene(1, "LIGHT"), scene(2, "STRETCH")] }));
+  const { container } = render(<DirectionSheet dir="/p" stills={{ 2: "keyframes/s2.png" }} onClose={() => {}} />);
+  expect(await screen.findByText(/Song: 92 BPM/)).toHaveTextContent("Section: Verse 1");
+  expect(container.querySelectorAll(".drx-thumb")).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Next scene" }));
+  expect(screen.getByText("Reason 2.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Next scene" })).toBeDisabled();
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search scenes" }), "light");
+  expect(screen.queryByRole("button", { name: /STRETCH/ })).not.toBeInTheDocument();
+  expect(fake.called("direction").filter((c) => c.args?.action === "set")).toHaveLength(0);
+});
+
 it("shows one next thing at a time, closes it for this project, and brings it back when what it says changes", async () => {
   const next = (title: string, key = "/p") => <WhatsNext projectKey={key} look={{ title, more: 1 }} tip={{ text: "Say who sings.", label: "Open Voices" }} />;
   const view = render(next("Heavy grain"));
