@@ -1,5 +1,9 @@
 # Changelog
 
+## Next (not yet versioned)
+
+- **New and cheap models now also finds the newest Kling and Magi.** When fal.ai or Kie.ai list a later Kling than the one PULSEFRAME uses (for example Kling 4.0 or 4.5 Preview) or a Magi model, it appears in the list with a Newer version and a Flagship tag, new ones first. Choosing one only sets it as the project's video model; it renders nothing, the price is shown before any render, and PULSEFRAME's built-in Kling is never switched for you. Kling avatar, lip-sync and effects models and text-only models are left out. Magi is not built in because it has no real test render yet.
+
 ## 1.119.0 (2026-12-15) preview build
 
 - **Import a finished video.** A music video that is already made can be brought in and edited. PULSEFRAME finds where the shots change (hard cuts, dissolves, dips to black), lets you untick a cut that is not one or add one it missed, and makes a project with one shot for each. The video is kept whole, nothing is cut or re-encoded, and a check proves every frame of it is in the project exactly once. Titles, effects and the colour grade of a finished video are part of its picture and stay. Free.
