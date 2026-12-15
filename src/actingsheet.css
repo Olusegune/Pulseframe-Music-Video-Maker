@@ -1,0 +1,36 @@
+/* Acting: picture cards for the five profiles, tabs for overrides, emotional arc and signature gestures. Decoration never reaches a model. */
+.sheet.perf-sheet.pfx { width: min(1240px, calc(100vw - 32px)); max-width: none; height: min(92vh, 920px); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; padding: var(--sp-5); gap: var(--sp-3); }
+.pfx-head { display: flex; align-items: center; gap: var(--sp-4); flex: none; flex-wrap: wrap; }
+.pfx-head h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+.pfx-head .sub { margin: 2px 0 0; max-width: 72ch; font-size: 13px; }
+.pfx-mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; color: var(--gold, #e8b64a); background: rgba(232, 182, 74, 0.1); box-shadow: 0 0 0 1px rgba(232, 182, 74, 0.25) inset; }
+.pfx-energy { display: flex; align-items: center; gap: var(--sp-2); font-size: 13px; color: var(--mist); }
+.pfx-energy select { width: auto; }
+.pfx-body { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.pfx-body .perf-h { display: flex; align-items: center; gap: 6px; }
+.pfx-cards { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--sp-3); }
+.pfx-cards .pfx-card { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; height: auto; text-align: left; align-items: stretch; }
+.pfx-pic { position: relative; flex: none; display: grid; place-items: center; aspect-ratio: 16 / 9; width: 100%; background: linear-gradient(135deg, rgba(232, 182, 74, 0.08), rgba(255, 255, 255, 0.03)); color: var(--mist); }
+.pfx-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pfx-tick { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gold, #e8b64a); color: #1a1405; }
+.pfx-text { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-3); flex: 1; }
+.pfx-text > span:last-child { font-size: 12.5px; color: var(--mist); line-height: 1.4; }
+.pfx-chosen { font-style: normal; font-weight: 500; color: var(--gold, #e8b64a); font-size: 12px; }
+.pfx-card.on { border-color: var(--signal, #64b7ff); box-shadow: 0 0 0 1px var(--signal, #64b7ff) inset; }
+.pfx-tabs { display: flex; gap: var(--sp-1); border-bottom: 1px solid var(--hairline); margin: var(--sp-4) 0 var(--sp-3); }
+.pfx-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--sp-2) var(--sp-3); color: var(--mist); font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.pfx-tabs button[aria-selected="true"] { color: var(--frost); border-bottom-color: var(--gold, #e8b64a); }
+.pfx-tabs button:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; border-radius: 6px; }
+.pfx-count { font-size: 11.5px; padding: 0 7px; border-radius: 9px; background: rgba(232, 182, 74, 0.18); color: var(--gold, #e8b64a); }
+.pfx-panel[hidden] { display: none; }
+.pfx-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--sp-5); }
+.pfx-row { display: grid; grid-template-columns: minmax(70px, 0.7fr) minmax(210px, 1.4fr) auto 28px; align-items: center; gap: var(--sp-2); padding: 5px 0; border-bottom: 1px solid var(--hairline); }
+.pfx-row.own .pfx-who { color: var(--frost); font-weight: 600; }
+.pfx-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pfx-tag { font-size: 11.5px; color: var(--text-quiet, #8b95a3); white-space: nowrap; min-width: 6.2em; }
+.pfx-tag.own { color: var(--gold, #e8b64a); font-weight: 600; }
+.pfx-foot { display: flex; align-items: center; gap: var(--sp-3); flex: none; flex-wrap: wrap; border-top: 1px solid var(--hairline); padding-top: var(--sp-3); font-size: 12.5px; }
+.pfx-foot .dim { max-width: 95ch; line-height: 1.5; }
+.pfx-foot .dim svg { vertical-align: -1px; margin: 0 2px; }
+@media (prefers-reduced-motion: no-preference) { .pfx-card { transition: border-color 160ms ease; } }
+@media (max-width: 900px) { .pfx-grid { grid-template-columns: minmax(0, 1fr); } .pfx-row { grid-template-columns: minmax(0, 1fr) minmax(130px, 1fr) 28px; } .pfx-tag { display: none; } }

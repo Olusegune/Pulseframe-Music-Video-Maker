@@ -182,7 +182,7 @@ mockIPC((cmd, a) => {
       bible: { proportions: "Big heads, small hands", palette: "Warm ochre, deep indigo", lighting: "", materials: "Thumbprints in the clay", animation: "Stepped on twos", notes: "" },
       scenes: [{ scene: 1, heading: "THE FLAT", style: null }, { scene: 6, heading: "THE MEMORY", style: "live-action" }], shots: {}, precedence: ["What you wrote or locked in the shot", "The shot's own look", "The scene's own look", "The project look and Style Bible", "Reference pictures (identity only in a stylised look)", "The model's defaults"],
       line: "", impact: { style: "claymation", keyframes: 3, takes: 1, shots: ["S01-01", "S01-02", "S02-01"] } };
-    case "direction": return { project: { profile: "restrained" }, scenes: [
+    case "direction": return { project: { profile: "restrained" }, song: { bpm: 92, moods: ["tender", "dreamlike"] }, scenes: [
       { scene: 2, heading: "THE BAND", start: 12, end: 36, mode: "restrained", auto_mode: "restrained", overridden: false, dominant: "tension", secondary: "longing", motivation: "", subtext: "Sege does not look at the door.", tension: 7, vulnerability: 3, energy: 4.3, dance: false, intensity: 1, why: ["The scene is built from quiet story moments (6 of them)."] },
       { scene: 6, heading: "I NO WAN BREAK, I WAN MEND", start: 116.9, end: 142.8, mode: "restrained", auto_mode: "restrained", overridden: false, dominant: "tenderness", secondary: "tension", motivation: "He needs the boy to come to him.", subtext: "Sege does not force contact.", tension: 6, vulnerability: 8, energy: 9, dance: false, intensity: 1, why: ["The screenplay asks for restraint (hold on the embrace, slowly pushes in, no flashy)."] },
       { scene: 8, heading: "LEARNING TO STAY", start: 170.8, end: 196.7, mode: "expressive", auto_mode: "restrained", overridden: true, dominant: "hope", secondary: "fear", motivation: "", subtext: "", tension: 4, vulnerability: 5, energy: 9, dance: null, intensity: 6, why: ["You chose expressive movement for this scene.", "The scene is built from quiet story moments (3 of them)."] }] };
@@ -196,11 +196,12 @@ mockIPC((cmd, a) => {
       : x.action === "finish" ? { shots: 62, keyframes: 8, modes: { cheapest: { usd: 9.4, free: false, approx: false, label: "Hailuo", reason: "" }, balanced: { usd: 21.7, free: false, approx: false, label: "Kling", reason: "" },
         premium: { usd: 64.2, free: false, approx: false, label: "Seedance 2", reason: "" }, hybrid: { usd: 0.4, free: false, approx: false, label: "ComfyUI", reason: "" }, local: { usd: 0, free: true, approx: false, label: "ComfyUI", reason: "" } } }
       : { ok: true, steps: [{ step: "Listen to the voices", ok: true, note: "Listened to 38 lines. Suggestions are in Voices; nothing was changed." }, { step: "Design the dance", ok: true, note: "Designed 24 shots with 14 moves; Shaku Shaku is the chorus move." }, { step: "Check the video", ok: true, note: "1 to fix, 3 worth a look, 3 for your information." }] };
-    case "discover": return { new: 2, cheap: 4, checked: 1760000000, cheap_usd: 0.4, notes: [],
+    case "discover": return { new: 3, newer: 1, cheap: 4, checked: 1760000000, cheap_usd: 0.4, notes: [],
       local: { reachable: true, installed: [{ file: "wan2.2_ti2v_5B_fp16.safetensors", family: "Wan", ready: true }, { file: "ltx-video-2b-v0.9.5.safetensors", family: "LTX", ready: false }],
         advice: "These are installed in your ComfyUI. The ones marked ready already work in PULSEFRAME: video renders free on this computer. For the others, add a workflow for them under Settings, ComfyUI." },
       cloud: [{ provider: "kie", model: "wan/3-5-video", title: "Wan 3.5 Image to Video", family: "wan", label: "Wan", new: true, known: false, price_usd: 0.31, cheap: true },
         { provider: "fal", model: "fal-ai/ltx-2.5/image-to-video", title: "LTX 2.5 Image to Video", family: "ltx", label: "LTX", new: true, known: false, price_usd: null, cheap: false },
+        { provider: "fal", model: "kling/v4.5-preview/image-to-video", title: "Kling 4.5 Preview Image to Video", family: "kling", label: "Kling", new: true, known: false, price_usd: null, cheap: false, flagship: true, newer: true },
         { provider: "kie", model: "hailuo/2-3-image-to-video-standard", title: "Hailuo 2.3 Standard", family: "hailuo", label: "Hailuo", new: false, known: true, price_usd: 0.15, cheap: true },
         { provider: "kie", model: "wan/3-0-video", title: "Wan 3.0 Video", family: "wan", label: "Wan", new: false, known: true, price_usd: 0.35, cheap: true }] };
     case "singers": if (x.action === "peaks") return { source: "voice", audio: "stems/htdemucs/song/vocals.wav", bars: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i), Array.from({ length: 40 }, (_, k) => Math.round(30 + 55 * Math.abs(Math.sin((k + i * 3) / 4.2)) * (0.6 + 0.4 * Math.sin(k / 9))))])) };
@@ -211,15 +212,35 @@ mockIPC((cmd, a) => {
       { index: 3, section: "Bridge", text: "Yes, we know!", start: 41.0, end: 43.5, singers: [], mode: "", guess: { mode: "spoken", steady: 0.42, sure: true } },
       { index: 4, section: "Bridge", text: "Mama knows best", start: 43.5, end: 46.0, singers: [], mode: "", guess: { mode: "spoken", steady: 0.66, sure: false } }] };
     case "moves": {
-      const tr = [["afrobeats", "Afrobeats (Nigeria and Ghana)", "West Africa", [95, 118], "4/4 with swung, syncopated percussion", "Social dances born at parties and in videos.", 10], ["amapiano-sa", "Amapiano, gqom and South African street", "Southern Africa", [108, 130], "Log-drum bass and shakers", "Urban South African styles.", 8],
-        ["neo-soul", "Neo-soul and R&B", "United States and beyond", [60, 100], "Slow to mid tempo, behind the beat", "Small, controlled movement reads as confidence.", 12], ["latin", "Latin social dances and reggaeton", "Latin America and Spain", [80, 190], "Clave-based and dembow", "Partner traditions.", 7]]
-        .map(([id, name, region, bpm, feel, note, moves]) => ({ id, name, region, bpm, feel, note, moves }));
-      const mv = [["shaku-shaku", "Shaku Shaku", "afrobeats", [95, 118], 7, "known", "Quick alternating foot shuffles and small hops with soft knees, the arms bent and swinging side to side, bouncing on every beat."],
+      const T: [string, string, string, number[], string, string, number][] = [
+        ["afrobeats", "Afrobeats (Nigeria and Ghana)", "West Africa", [95, 118], "4/4 with swung, syncopated percussion", "Social dances born at parties and in videos.", 10],
+        ["nigerian-traditional", "Nigerian traditional and cultural", "Nigeria", [90, 130], "Drum-led, call and response", "Rooted in community and ceremony.", 6],
+        ["amapiano-sa", "Amapiano, gqom and South African street", "Southern Africa", [108, 130], "Log-drum bass and shakers", "Urban South African styles.", 8],
+        ["west-africa-social", "West African social and coastal", "West Africa", [90, 125], "Highlife and palm-wine guitar", "Party and street dances.", 6],
+        ["central-africa", "Central African: rumba, soukous, kuduro, kizomba", "Central Africa", [90, 140], "Rumba rhythm and sebene", "Hips lead, partners close.", 6],
+        ["east-africa", "East African", "East Africa", [90, 130], "Taarab, benga and bongo flava", "Shoulders and footwork.", 2],
+        ["neo-soul", "Neo-soul and R&B", "United States and beyond", [60, 100], "Slow to mid tempo, behind the beat", "Small, controlled movement reads as confidence.", 12],
+        ["hip-hop", "Hip-hop and street", "United States", [80, 110], "Boom-bap and trap", "Grounded bounce and attitude.", 8],
+        ["dancehall-caribbean", "Dancehall, soca and Caribbean", "Caribbean", [90, 170], "Riddim and soca", "Waist and knees lead.", 7],
+        ["latin", "Latin social dances and reggaeton", "Latin America and Spain", [80, 190], "Clave-based and dembow", "Partner traditions.", 7],
+        ["south-asian", "South Asian: bhangra, garba, Bollywood and classical", "South Asia", [80, 160], "Dhol and tabla", "Expressive hands and footwork.", 7],
+        ["k-pop", "K-pop and idol choreography", "South Korea", [90, 150], "Sharp, synchronised group hits", "Precision and formation.", 5],
+        ["jazz-contemporary", "Jazz, contemporary and ballet-based", "Worldwide", [60, 140], "Lyrical and theatrical", "Extension and line.", 6],
+        ["swing-funk-disco", "Swing, funk, soul and disco", "United States", [100, 135], "Groove and four-on-the-floor", "Joyful, rhythmic.", 6],
+        ["house-club", "House and club", "United States and Europe", [118, 130], "Four-on-the-floor", "Footwork on the floor.", 4],
+        ["middle-east", "Middle Eastern and North African", "MENA", [80, 130], "Darbuka and oud", "Hips, hands and shimmies.", 4]];
+      const tr = T.map(([id, name, region, bpm, feel, note, moves]) => ({ id, name, region, bpm, feel, note, moves }));
+      const base: [string, string, string, number[], number, string, string][] = [
+        ["shaku-shaku", "Shaku Shaku", "afrobeats", [95, 118], 7, "known", "Quick alternating foot shuffles and small hops with soft knees, the arms bent and swinging side to side, bouncing on every beat."],
         ["gwara-gwara", "Gwara Gwara", "amapiano-sa", [108, 128], 8, "known", "The arms swing in big alternating arcs across the body while the knees dip and the feet step and twist."],
         ["neo-shoulder-sway", "Shoulder sway", "neo-soul", [60, 100], 3, "known", "The shoulders sway slowly from side to side as the weight transfers from foot to foot."],
         ["azonto", "Azonto", "afrobeats", [100, 125], 7, "known", "Hands act out everyday things in time with the beat while the hips sway and the feet shuffle."],
-        ["vosho", "Vosho", "amapiano-sa", [108, 118], 6, "draft", "A bounce with the knees while the hips circle and the hands slide from the knees to the thighs."]]
-        .map(([id, name, tradition, bpm, energy, confidence, motion]) => ({ id, name, tradition, bpm, energy, confidence, motion, counts: "8", start_pose: "Standing tall, feet under the shoulders", end_pose: "Weight on one foot, one hand pointing forward", note: "", tags: [], restricted: false, mode: "both" }));
+        ["vosho", "Vosho", "amapiano-sa", [108, 118], 6, "draft", "A bounce with the knees while the hips circle and the hands slide from the knees to the thighs."]];
+      const more: [string, string, string, number[], number, string, string][] = T.filter((t) => !base.some((b) => b[2] === t[0])).map((t) => [`${t[0]}-sample`, `${t[1].split(/[ (,:]/)[0]} groove`, t[0], t[3], 5, "known", "A steady two-step with soft knees while the arms answer the rhythm."]);
+      const all = [...base, ...more, ["bata-step", "Bata step", "nigerian-traditional", [90, 120], 5, "known", "A ceremonial step kept for reference."]] as typeof base;
+      const d = ((x as unknown as { data?: { query?: string; tradition?: string; restricted?: boolean } }).data) ?? {};
+      const mv = all.map(([id, name, tradition, bpm, energy, confidence, motion]) => ({ id, name, tradition, bpm, energy, confidence, motion, counts: "8", start_pose: "Standing tall, feet under the shoulders", end_pose: "Weight on one foot, one hand pointing forward", note: "", tags: [], restricted: id === "bata-step", mode: "both" }))
+        .filter((m) => (!d.tradition || m.tradition === d.tradition) && (d.restricted || !m.restricted) && (!d.query || `${m.name} ${m.motion}`.toLowerCase().includes(d.query.toLowerCase())));
       if (x.action === "sheet") return { path: "dance_sheet.md", file: "dance_sheet.md", shots: 62, moves: 118 };
       return x.action === "plan" ? { plan: {}, signature: { id: "shaku-shaku", name: "Shaku Shaku" }, shots: 62, end_poses: 41, moves_used: 14, seconds_per_8_count: 4.44 } : { moves: mv, traditions: tr, refs: { "shaku-shaku": [{ file: "moves_refs/shaku-shaku-1.mp4", note: "from my teacher", added: 1 }] } };
     }
