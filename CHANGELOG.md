@@ -1,3 +1,7 @@
+## Next (not yet versioned)
+
+- **Workspaces.** A new menu in the top bar (and the command palette) arranges the panels in one click: Studio (balanced), Cinema (inspector away, timeline low), Editing (side panels away, full timeline) and Director (inspector open, Director Mode). You can save your own layouts by name (up to eight). A workspace only opens and closes panels; the project is the same in every one, and only Director changes the mode. The inspector now stays open or away between sessions. The menu icon steps aside on narrow windows and beside the docked assistant so the top bar still fits.
+
 # Changelog
 
 ## 1.119.0 (2026-12-15) preview build
