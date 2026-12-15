@@ -24,7 +24,8 @@ describe("layout regressions", () => {
   });
 
   it("the timeline never takes more than about 60% of the window, so the player keeps its room, and never so short that shot pictures are slivers", () => {
-    expect(studio).toContain("Math.min(height, Math.round(window.innerHeight * 0.6))");
+    expect(studio).toContain("window.innerHeight * (maxed ? 0.8 : 0.6)");   // 60% of the window, 80% only when the person maximized the timeline
+    expect(studio).toContain("Math.min(maxed ? cap : height, cap)");
     expect(studio).toContain("CARD_MIN");
   });
 
