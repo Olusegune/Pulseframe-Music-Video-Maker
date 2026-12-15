@@ -88,3 +88,45 @@ def test_scan_counts_what_it_found(fake, monkeypatch):
     monkeypatch.setattr(D, "local", lambda: {"reachable": False, "installed": [], "advice": ""})
     s = D.scan()
     assert s["new"] == 2 and s["cheap"] >= 2 and s["cheap_usd"] == D.CHEAP_USD and len(s["cloud"]) == 4
+
+
+FLAG_FAL = [{"provider": "fal", "model": "kling/v4.5-preview/image-to-video", "title": "Kling 4.5 Preview Image to Video", "category": "video", "fresh": True},
+            {"provider": "fal", "model": "kling/v4/image-to-video", "title": "Kling 4.0 Image to Video", "category": "video", "fresh": False},
+            {"provider": "fal", "model": "fal-ai/kling-video/v3/pro/image-to-video", "title": "Kling v3 Pro", "category": "video"},
+            {"provider": "fal", "model": "fal-ai/kling-video/ai-avatar/v2/pro", "title": "Kling AI Avatar v2 Pro", "category": "video", "fresh": True},
+            {"provider": "fal", "model": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video", "title": "Kling 2.5 turbo", "category": "video"},
+            {"provider": "fal", "model": "sand-ai/magi-2/image-to-video", "title": "Magi 2 Image to Video", "category": "video", "fresh": True},
+            {"provider": "fal", "model": "sand-ai/magi-2/text-to-video", "title": "Magi 2 Text to Video", "category": "video", "fresh": True}]
+
+
+def test_a_model_id_gives_its_version():
+    assert D.version_of("kling/v4.5-preview/image-to-video") == (4, 5) and D.version_of("kling/v4/flash/image-to-video") == (4, 0)
+    assert D.version_of("fal-ai/kling-video/v3/turbo/pro/image-to-video") == (3, 0) and D.version_of("kling-2.6/image-to-video") == (2, 6)
+    assert D.version_of("fal-ai/kling-video/o3/pro/image-to-video") is None and D.version_of("") is None
+
+
+def test_newer_kling_and_magi_are_found_and_a_newer_kling_is_marked_but_never_made_the_default(monkeypatch):
+    monkeypatch.setattr(render, "catalog", lambda p, kind="video", refresh=False: {"fal": FLAG_FAL, "kie": []}[p])
+    monkeypatch.setattr(routing, "shot_price", lambda p, m: None)
+    rows, notes = D.cloud()
+    by = {r["model"]: r for r in rows}
+    assert "fal-ai/kling-video/ai-avatar/v2/pro" not in by                         # same brand, a different job
+    assert "sand-ai/magi-2/text-to-video" not in by                                 # cannot start from a keyframe
+    assert by["kling/v4.5-preview/image-to-video"]["newer"] and by["kling/v4.5-preview/image-to-video"]["flagship"] and not by["kling/v4.5-preview/image-to-video"]["known"]
+    assert by["kling/v4/image-to-video"]["newer"]
+    assert not by["fal-ai/kling-video/v3/pro/image-to-video"]["newer"]              # the version PULSEFRAME already uses on fal is v3
+    assert not by["fal-ai/kling-video/v2.5-turbo/pro/image-to-video"]["newer"]
+    assert by["sand-ai/magi-2/image-to-video"]["flagship"] and not by["sand-ai/magi-2/image-to-video"]["newer"] and by["sand-ai/magi-2/image-to-video"]["new"]
+    assert rows[0]["model"] == "kling/v4.5-preview/image-to-video" or rows[0]["newer"] or rows[0]["new"]    # new and newer ones lead
+    assert all(r["price_usd"] is None for r in rows) and notes == []                # no price known: the price is shown before any render
+    from pulseframe_analysis import router
+    assert router.FAMILIES["kling"]["fal"] == "fal-ai/kling-video/v3/turbo/pro/image-to-video"   # finding a newer model never changes what a render uses
+    assert "magi" not in router.FAMILIES
+
+
+def test_scan_counts_the_newer_ones(monkeypatch):
+    monkeypatch.setattr(render, "catalog", lambda p, kind="video", refresh=False: {"fal": FLAG_FAL, "kie": []}[p])
+    monkeypatch.setattr(routing, "shot_price", lambda p, m: None)
+    monkeypatch.setattr(D, "local", lambda: {"reachable": False, "installed": [], "advice": ""})
+    assert D.scan()["newer"] == 2
+

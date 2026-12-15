@@ -15,7 +15,8 @@ describe("New and cheap models wording", () => {
   });
   it("summarises what was found", () => {
     expect(discoverySummary({ new: 0, cheap: 0, cloud: [] })).toContain("No Wan");
-    expect(discoverySummary({ new: 2, cheap: 3, cloud: new Array(5).fill({}) })).toBe("5 budget and open-weight video models found: 2 new since the last look, 3 at or under the cheap line.");
+    expect(discoverySummary({ new: 2, cheap: 3, cloud: new Array(5).fill({}) })).toBe("5 budget, open-weight and flagship video models found: 2 new since the last look, 3 at or under the cheap line.");
+    expect(discoverySummary({ new: 1, newer: 2, cheap: 0, cloud: new Array(3).fill({}) })).toContain("2 newer than the version PULSEFRAME uses");
   });
 });
 
