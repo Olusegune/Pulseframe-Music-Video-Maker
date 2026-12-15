@@ -121,3 +121,10 @@ def test_the_command_line(proj, capsys):
     assert len(json.loads(capsys.readouterr().out)["data"]["scenes"]) == 5
     assert D.main(["set", proj, "--data", json.dumps({"scene": 2, "mode": "expressive"})]) == 0 and json.loads(capsys.readouterr().out)["data"]["scenes"][1]["mode"] == "expressive"
     assert D.main(["set", proj, "--data", json.dumps({"scene": 2, "mode": "bad"})]) == 1
+
+
+def test_the_reading_names_the_song_and_the_section_of_each_scene(proj):
+    r = D.read_scenes(proj)
+    assert r["song"]["bpm"] == 100 and isinstance(r["song"]["moods"], list)
+    assert all(isinstance(x["section"], str) for x in r["scenes"])
+    assert D.read_scenes(os.path.join(proj, "nowhere"))["song"] == {"bpm": 0, "moods": []}

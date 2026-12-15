@@ -63,6 +63,7 @@ export function MaterialsPanel({ project, hasPlan, onChanged, onOpenLibrary }: {
   const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const [openMat, setOpenMat] = useState<boolean | null>(null);   // open while something is missing, closed when all is in place, until you choose
   const load = () => api.library<Library>(project.dir, "library").then((l) => {
     setLib(l);
     api.thumbs(project.dir, l.items.map((i) => i.files[0]).filter(Boolean)).then(setThumbs).catch(() => {});
@@ -96,8 +97,8 @@ export function MaterialsPanel({ project, hasPlan, onChanged, onOpenLibrary }: {
   const shown = (lib?.items ?? []).filter((i) => i.kind !== "audio" && i.files[0]);
 
   return (
-    <div className="insp-section">
-      <h4>Materials {missing ? <span className="mat-need recommended">{missing} to add</span> : null}</h4>
+    <details className="insp-section mat-fold" open={openMat ?? missing > 0} onToggle={(e) => setOpenMat(e.currentTarget.open)}>
+      <summary><h4>Materials {missing ? <span className="mat-need recommended">{missing} to add</span> : <span className="dim"> all in place</span>}</h4></summary>
       <MaterialsChecklist items={items} compact />
       {shown.length > 0 && <Fold id="matpics" title="Reference pictures" hint={`${shown.length}`} defaultOpen>
       <div className="ref-grid">
@@ -121,6 +122,6 @@ export function MaterialsPanel({ project, hasPlan, onChanged, onOpenLibrary }: {
       </div>
       <details className="mat-tips"><summary>Tips for best results</summary><ul>{TIPS.map((t) => <li key={t}>{t}</li>)}</ul></details>
       {error && <div className="error-text">{error}</div>}
-    </div>
+    </details>
   );
 }

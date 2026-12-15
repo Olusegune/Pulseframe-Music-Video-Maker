@@ -41,6 +41,7 @@ import { DirectorsReviewSheet } from "./DirectorsReview";
 import { SoundLanesSheet } from "./SoundLanes";
 import { CastBoardSheet } from "./CastBoard";
 import { readFlag, writeFlag } from "./panelState";
+import { idlePreview } from "./idlePreview";
 import { attentionStarts, COMPACT_HEIGHT, HEIGHT_MAX, HEIGHT_MIN, PPS_MAX, PPS_MIN, readLayout, stepAttention, writeLayout } from "./timelineView";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
 import { batchOutcome } from "./queueMath";
@@ -339,6 +340,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     try { await api.setLook(project.dir, l); setLook(l); } catch (e) { setError(errorText(e)); }
   };
   const planName = project.directed ? "directed" : "production";
+  // a picture for each scene in Scene direction: the first keyframe the project already has for one of its shots (nothing is made or paid for)
+  const sceneStills = useMemo(() => { const k = keyframes[planName] ?? {}; const out: Record<number, string> = {}; for (const sc of scenes) { const f = sc.shots.map((x) => k[x.id]).find(Boolean); if (f) out[sc.number] = f; } return out; }, [keyframes, planName, scenes]);
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const latest = useMemo(() => latestJobs(jobs, planName), [jobs, planName]);
   // Review judges the newest finished take of each shot (a newer failed attempt doesn't hide it).
@@ -526,6 +529,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
   const shown = pinned && sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
+  const idle = plan ? idlePreview(shots, boardShot, sel?.kind === "shot" ? sel.id : null, playing, !!shown) : null;
   // the player's caption follows your edits (Export > Lyric captions): changed wording, hidden lines
   const [capLines, setCapLines] = useState<{ text: string; start: number; end: number; hidden: boolean }[]>([]);
   useEffect(() => {
@@ -728,13 +732,13 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <FileSection />
             </div>}
           </div>}
-          {plan && <button className="btn ghost cmd-btn" onClick={() => setCommanding(true)} title="Tell the Director what to change, in plain words (Ctrl+K)">Ask the Director <kbd>Ctrl K</kbd></button>}
+          {plan && <button className="icon-btn cmd-btn" onClick={() => setCommanding(true)} title="Ask the Director: tell it what to change, in plain words (Ctrl+K)" aria-label="Ask the Director"><I.Sparkle size={18} /></button>}
           {primary && <button className="btn hero" onClick={runPrimary} disabled={primary.id === "direct" && !!job} title={primary.title} data-primary={primary.id}>{primary.label}</button>}
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep}
+        {plan && <GoldenStrip calm onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep}
           extra={!director && <button className="btn small sm-open" onClick={() => setCardsOpen(true)} title="One card per shot. Say what we see, make the pictures, then the video"><I.Wand size={14} /> Shot cards</button>} />}
         {!assistOpen && whatsNext}
 
@@ -755,6 +759,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               shown && boardShot.get(shown.id)?.keyframe ? <img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.keyframe}`)} /> : null}
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
                                  hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
+              idle ? <><img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${idle.src}`)} /><span className="viewer-idle" role="note">Preview: {idle.id} {idle.what}, not playing</span></> :
               <div className="empty">{plan ? "Press play to preview the song map" : "Add a script or press Direct My Video to plan shots"}</div>}
             {plan && <PlayerBroll dir={project.dir} time={time} playing={playing} stamp={`${brollOpen}:${jobs.length}:${histTick}`} />}
             <PlayerOverlays dir={project.dir} time={time} beat={beatGrid(map)} accents={map?.accents} selected={layersOpen ? layerSel : null} onSelect={layersOpen ? setLayerSel : undefined} />
@@ -888,7 +893,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {styleOpen && <StyleBibleSheet dir={project.dir} onClose={() => setStyleOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onPickLook={() => { setStyleOpen(false); setLookOpen(true); }} />}
       {presetsOpen && <PresetLibrarySheet dir={project.dir} onClose={() => setPresetsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {pdOpen && <PerformanceDirectorSheet dir={project.dir} songPath={project.song_path} onClose={() => setPdOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
-      {directionOpen && <DirectionSheet dir={project.dir} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {directionOpen && <DirectionSheet dir={project.dir} stills={sceneStills} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {integrityOpen && <IntegritySheet dir={project.dir} onClose={() => setIntegrityOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); setIntegrityOpen(false); }} />}
       {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
