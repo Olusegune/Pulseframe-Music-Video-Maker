@@ -186,7 +186,12 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
                 : <div className="ds-play"><button className="btn small" aria-pressed={playing} onClick={() => setPlaying(!playing)}>{playing ? "Stop the motion study" : "Play a motion study"}</button><span className="dim">An approximate silent loop, not a verified routine and not timed to your song.</span></div>)}
               <h3 className="ds-h2">{current.name}</h3>
               <p className="dim ds-meta">{names[current.tradition] ?? current.tradition}</p>
-              <p className="ds-facts"><span>{current.bpm[0]}–{current.bpm[1]} BPM</span><span>{energyLabel(current.energy)}</span><span>{current.mode === "both" ? "solo or group" : current.mode}</span><span>{current.counts} counts</span></p>
+              <dl className="ds-stats" aria-label="At a glance">
+                <div><dt>BPM</dt><dd>{current.bpm[0]}–{current.bpm[1]}</dd></div>
+                <div><dt>Energy</dt><dd>{energyLabel(current.energy)}</dd></div>
+                <div><dt>Use</dt><dd>{current.mode === "both" ? "Solo or group" : current.mode === "solo" ? "Solo" : "Group"}</dd></div>
+                <div><dt>Counts</dt><dd>{current.counts}</dd></div>
+              </dl>
               {current.confidence !== "known" && <p className="dim ds-hint">{current.confidence === "draft" ? "Draft description: correct it if you know better." : "Added by you."}</p>}
               {current.restricted && <p className="ds-warn" role="note">Ceremonial or sacred. Shown for reference only. Use it only with the permission and guidance of people of that tradition. It is never chosen for a design.</p>}
               <dl className="ds-steps">
