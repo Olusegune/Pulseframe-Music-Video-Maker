@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.120.1 (2026-12-15) preview build
+
+- **Sharper move pictures** in the Dance Studio (the supplied 384 px files), and an at-a-glance list (BPM, energy, solo or group, counts) for the selected move.
+
 ## 1.120.0 (2026-12-15) preview build
 
 - **A new Dance Studio.** The traditions are picture cards (all 16), the moves show as a grid or a list with search, and the move you pick opens beside them with how it starts, moves and ends, the tradition's background and any reference clips you attached. The design controls stay at the bottom. The design itself is unchanged: still free, local and instant.
