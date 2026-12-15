@@ -23,7 +23,7 @@ import textwrap
 from .projectlock import replace_keeping_damaged
 
 FPS = 24
-ENCODING = 2        # raise when how the parts are encoded changes, so parts made earlier are made again (2: all parts carry the same colour labels)
+ENCODING = 3        # raise when how the parts are encoded changes, so parts made earlier are made again (2: all parts carry the same colour labels; 3: a take window starts on its own frame, and the last frame of a take is not held)
 PRESETS = {
     "youtube": {"label": "YouTube 16:9", "w": 1920, "h": 1080},
     "youtube4k": {"label": "YouTube 4K 16:9", "w": 3840, "h": 2160},
