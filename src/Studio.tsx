@@ -340,6 +340,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     try { await api.setLook(project.dir, l); setLook(l); } catch (e) { setError(errorText(e)); }
   };
   const planName = project.directed ? "directed" : "production";
+  // a picture for each scene in Scene direction: the first keyframe the project already has for one of its shots (nothing is made or paid for)
+  const sceneStills = useMemo(() => { const k = keyframes[planName] ?? {}; const out: Record<number, string> = {}; for (const sc of scenes) { const f = sc.shots.map((x) => k[x.id]).find(Boolean); if (f) out[sc.number] = f; } return out; }, [keyframes, planName, scenes]);
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const latest = useMemo(() => latestJobs(jobs, planName), [jobs, planName]);
   // Review judges the newest finished take of each shot (a newer failed attempt doesn't hide it).
@@ -891,7 +893,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {styleOpen && <StyleBibleSheet dir={project.dir} onClose={() => setStyleOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onPickLook={() => { setStyleOpen(false); setLookOpen(true); }} />}
       {presetsOpen && <PresetLibrarySheet dir={project.dir} onClose={() => setPresetsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {pdOpen && <PerformanceDirectorSheet dir={project.dir} songPath={project.song_path} onClose={() => setPdOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
-      {directionOpen && <DirectionSheet dir={project.dir} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {directionOpen && <DirectionSheet dir={project.dir} stills={sceneStills} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {integrityOpen && <IntegritySheet dir={project.dir} onClose={() => setIntegrityOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); setIntegrityOpen(false); }} />}
       {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
