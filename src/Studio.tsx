@@ -730,7 +730,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <FileSection />
             </div>}
           </div>}
-          {plan && <button className="icon-btn" onClick={() => setCommanding(true)} title="Ask the Director: tell it what to change, in plain words (Ctrl+K)" aria-label="Ask the Director"><I.Sparkle size={18} /></button>}
+          {plan && <button className="icon-btn cmd-btn" onClick={() => setCommanding(true)} title="Ask the Director: tell it what to change, in plain words (Ctrl+K)" aria-label="Ask the Director"><I.Sparkle size={18} /></button>}
           {primary && <button className="btn hero" onClick={runPrimary} disabled={primary.id === "direct" && !!job} title={primary.title} data-primary={primary.id}>{primary.label}</button>}
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
