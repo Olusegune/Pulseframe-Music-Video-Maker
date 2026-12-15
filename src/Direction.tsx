@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type SceneReading } from "./api";
 import * as I from "./icons";
@@ -44,9 +44,18 @@ export function DirectionSheet({ dir, onClose, onChanged, stills }: { dir: strin
   const [only, setOnly] = useState("");
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
+  const seq = useRef(0);
   const load = useCallback(() => { api.direction(dir, "read").then(setR).catch((e) => setErr(errorText(e))); }, [dir]);
   useEffect(load, [load]);
-  const set = (scene: number, mode: string | null) => { setErr(""); api.direction(dir, "set", { scene, mode }).then((x) => { setR(x); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
+  const set = (scene: number, mode: string | null) => { setErr(""); const mine = ++seq.current; api.direction(dir, "set", { scene, mode }).then((x) => { if (mine === seq.current) setR(x); onChanged?.(); }).catch((e) => { if (mine === seq.current) setErr(errorText(e)); }); };
+  /** arrow keys move through the five approaches like a radio group; the choice is made as the focus lands, as the mouse does */
+  const arrow = (e: React.KeyboardEvent, i: number, scene: number, auto: string) => {
+    const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!d) return; e.preventDefault();
+    const to = MODES[(i + d + MODES.length) % MODES.length][0];
+    set(scene, to === auto ? null : to);
+    (e.currentTarget.parentElement?.querySelectorAll<HTMLElement>("[role=radio]")[(i + d + MODES.length) % MODES.length])?.focus();
+  };
   const apply = () => { setErr(""); setNote(""); api.direction<{ applied: Record<string, string>; kept: number[] }>(dir, "apply").then((x) => { setNote(`The acting of ${Object.keys(x.applied).length} scenes now follows their mode.${x.kept.length ? ` ${x.kept.length} where you chose an acting profile ${x.kept.length === 1 ? "was" : "were"} left alone.` : ""}`); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   const scenes = r?.scenes ?? [];
   const s = scenes.find((x) => x.scene === picked) ?? scenes[0];
@@ -80,7 +89,8 @@ export function DirectionSheet({ dir, onClose, onChanged, stills }: { dir: strin
             {shown.map((x) => { const u = still(x.scene); return (
               <button key={x.scene} aria-current={x.scene === s.scene} onClick={() => setPicked(x.scene)}>
                 <span className="num">{String(x.scene).padStart(2, "0")}</span>
-                {u ? <img className="drx-thumb" src={u} alt="" loading="lazy" draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} /> : null}
+                {u ? <img className="drx-thumb" src={u} alt="" loading="lazy" draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                  : modeArtUrl(x.mode) ? <img className="drx-thumb ill" src={modeArtUrl(x.mode)!} alt="" title="Illustrative picture of this approach, not a picture of the scene" loading="lazy" draggable={false} /> : null}
                 <span className="drx-name"><b>{x.heading}</b><small>{name(x.mode)}</small></span>
                 <span className={`as-badge ${x.overridden ? "ok" : "gold"}`}>{x.overridden ? "Yours" : "Suggested"}</span></button>); })}
             {shown.length === 0 && <p className="dim">No scenes match.</p>}
@@ -102,10 +112,10 @@ export function DirectionSheet({ dir, onClose, onChanged, stills }: { dir: strin
           <div className="dr-meters">{meter(<I.Mask size={14} />, "Tension", s.tension, 10)}{meter(<G.Heart size={14} />, "Vulnerability", s.vulnerability, 10)}{meter(<I.Wave size={14} />, "Music energy", s.energy, 9)}</div>
           <b>Performance approach</b>
           <div className="dr-modes drx-modes" role="radiogroup" aria-label={`How scene ${s.scene} is played`}>
-            {MODES.map(([id, label, hint]) => { const art = modeArtUrl(id); const Ic = MODE_ICON[id]; return (
-              <button key={id} role="radio" aria-checked={s.mode === id} onClick={() => set(s.scene, id === s.auto_mode ? null : id)}>
-                <span className="drx-mpic" data-art={art ? "picture" : "icon"}>{art ? <img src={art} alt="" loading="lazy" draggable={false} /> : <Ic size={22} />}{s.mode === id && <i className="drx-tick"><I.Check size={13} /></i>}</span>
-                <span className="drx-mtext"><b>{label}{id === s.auto_mode ? " (suggested)" : ""}</b><small>{hint}</small></span></button>); })}
+            {MODES.map(([id, label, hint], i) => { const art = modeArtUrl(id); const Ic = MODE_ICON[id]; return (
+              <button key={id} role="radio" aria-checked={s.mode === id} tabIndex={s.mode === id ? 0 : -1} onKeyDown={(e) => arrow(e, i, s.scene, s.auto_mode)} onClick={() => set(s.scene, id === s.auto_mode ? null : id)}>
+                <span className="drx-mpic" data-art={art ? "picture" : "icon"}>{art ? <img src={art} alt="" loading="lazy" draggable={false} /> : <Ic size={22} />}{art && <em className="drx-ill">Illustrative</em>}{s.mode === id && <i className="drx-tick"><I.Check size={13} /></i>}</span>
+                <span className="drx-mtext"><b>{label}{id === s.auto_mode ? " (suggested)" : ""}{s.mode === id && s.overridden ? " (your choice)" : ""}</b><small>{hint}</small></span></button>); })}
           </div>
           <p className="dim drx-dance"><I.Info size={14} /> {s.dance === false ? "No dancing in this scene." : s.dance ? "Dancing is allowed." : "Dancing only where a shot asks for it."} Lively music alone does not make people dance.</p>
         </section>

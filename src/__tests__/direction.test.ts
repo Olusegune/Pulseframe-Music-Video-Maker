@@ -57,8 +57,13 @@ describe("scene direction screen helpers", () => {
     expect(songLine({ bpm: 92, moods: ["tender", "dreamlike"] }, "Verse 1")).toBe("Song: 92 BPM  ·  Section: Verse 1  ·  Mood: Tender, Dreamlike");
     expect(songLine(undefined, undefined)).toBe("");
   });
-  it("has a picture only for a mode that lists one", () => {
-    expect(modeArtUrl("full")).toBeNull();
+  it("has a picture for each of the five approaches, by exact id, and none for anything else", () => {
+    expect([...MODE_ART]).toEqual(MODES.map((m) => m[0]));
     for (const m of MODE_ART) expect(modeArtUrl(m)).toContain(`scene-direction/${m}.webp`);
+    expect(modeArtUrl("Full choreography")).toBeNull();
+  });
+  it("lists exactly the pictures that are bundled", () => {
+    const files = Object.keys(import.meta.glob("/public/scene-direction/*.webp")).map((f) => f.split("/").pop()!.replace(".webp", "")).sort();
+    expect(files).toEqual([...MODE_ART].sort());
   });
 });
