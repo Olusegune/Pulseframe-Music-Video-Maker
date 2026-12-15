@@ -6,7 +6,7 @@ import { DANCE_ART } from "../../danceArt";
 const IDS = [...DANCE_ART];
 const traditions = IDS.map((id, i) => ({ id, name: `Tradition ${id}`, region: "r", bpm: [80, 120], feel: `Feel of ${id}`, note: `Note on ${id}`, moves: 3 + (i % 3) }));
 const mv = (id: string, tradition: string, over: Record<string, unknown> = {}) => ({ id, name: id.replace(/-/g, " "), tradition, bpm: [95, 118], energy: 7, counts: "8", start_pose: "Start pose text", motion: `Motion of ${id}`, end_pose: "End pose text", note: "", tags: [], confidence: "known", restricted: false, mode: "both", ...over });
-const library = [mv("shaku-shaku", "afrobeats"), mv("gwara-gwara", "amapiano-sa"), mv("bata-step", "nigerian-traditional", { restricted: true }), mv("my-spin", "afrobeats", { custom: true, confidence: "yours" })];
+const library = [mv("shaku-shaku", "afrobeats"), mv("gwara-gwara", "amapiano-sa"), mv("future-move", "latin"), mv("bata-step", "nigerian-traditional", { restricted: true }), mv("my-spin", "afrobeats", { custom: true, confidence: "yours" })];
 let refs: Record<string, { file: string; note: string; added: number }[]> = {};
 let failPlan = 0;
 const moves = vi.fn(async (_dir: string, action: string, data: Record<string, unknown> = {}) => {
@@ -38,7 +38,7 @@ describe("Dance Studio", () => {
       const card = within(rail).getByRole("button", { name: `${t.name}, ${t.moves} moves` });
       expect(card.querySelector("img")?.getAttribute("src")).toMatch(new RegExp(`dance-studio/traditions/${t.id}\\.webp$`));
     }
-    expect(screen.getByText(/3 of 63 moves shown · 16 traditions/)).toBeTruthy();   // 63 = sum of the library's own counts; the ceremonial one is hidden
+    expect(screen.getByText(/4 of 63 moves shown · 16 traditions/)).toBeTruthy();   // 63 = sum of the library's own counts; the ceremonial one is hidden
   });
   it("falls back to a plain tile for a tradition with no picture, and when a picture fails to load", async () => {
     traditions.push({ id: "brand-new", name: "Brand new", region: "r", bpm: [80, 120], feel: "f", note: "n", moves: 1 });
@@ -110,8 +110,47 @@ describe("Dance Studio", () => {
     expect(within(panel).getByText("Motion of shaku-shaku")).toBeTruthy();
     expect(within(panel).getByText("End pose text")).toBeTruthy();
     expect(within(panel).getByText(/Feel of afrobeats/)).toBeTruthy();
-    expect(within(panel).getByText("Illustration of the tradition, not of this move")).toBeTruthy();
+    expect(within(panel).getByText(/Illustrative: a draft, not verified movement/)).toBeTruthy();
     expect(main.getAttribute("aria-pressed")).toBe("true");
+  });
+  it("labels the picture of a move that has its own art, and falls back to an honestly labelled tradition picture for one that has none", async () => {
+    await view();
+    const own = screen.getByText("gwara gwara").closest("article") as HTMLElement;
+    expect(within(own).getByText("Pose study")).toBeTruthy();
+    expect(own.querySelector("img")?.getAttribute("src")).toMatch(/dance-studio\/moves\/gwara-gwara\.webp$/);
+    const none = screen.getByText("future move").closest("article") as HTMLElement;
+    expect(within(none).getByText("Tradition art")).toBeTruthy();
+    expect(none.querySelector("img")?.getAttribute("src")).toMatch(/dance-studio\/traditions\/latin\.webp$/);
+    fireEvent.click(within(none).getByRole("button", { name: /future move/ }));
+    expect(screen.getByText("Illustration of the tradition, not of this move")).toBeTruthy();
+  });
+  it("offers a motion study only for a move that has one, plays it only when asked, and stops it when the selection changes", async () => {
+    await view();
+    const pick = (n: string) => fireEvent.click(within(screen.getByText(n).closest("article") as HTMLElement).getByRole("button", { name: new RegExp(n) }));
+    pick("gwara gwara");
+    expect(screen.queryByRole("button", { name: /motion study/ })).toBeNull();     // no preview, no play button
+    pick("shaku shaku");
+    const panel = screen.getByRole("complementary", { name: "Move details" });
+    expect(panel.querySelector('img[src$=".gif"]')).toBeNull();                      // nothing animates until asked
+    fireEvent.click(screen.getByRole("button", { name: "Play a motion study" }));
+    expect(panel.querySelector('img[src$="shaku-shaku.gif"]')).toBeTruthy();
+    expect(screen.getByText(/not a verified routine and not timed to your song/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop the motion study" }));
+    expect(panel.querySelector('img[src$=".gif"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Play a motion study" }));
+    pick("gwara gwara");
+    expect(panel.querySelector('img[src$=".gif"]')).toBeNull();                      // selecting another move stopped it
+    pick("shaku shaku");
+    expect(panel.querySelector('img[src$=".gif"]')).toBeNull();
+  });
+  it("keeps the motion study off when the system asks for reduced motion", async () => {
+    const had = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) as unknown as MediaQueryList);
+    await view();
+    fireEvent.click(within(screen.getByText("shaku shaku").closest("article") as HTMLElement).getByRole("button", { name: /shaku shaku/ }));
+    expect(screen.queryByRole("button", { name: "Play a motion study" })).toBeNull();
+    expect(screen.getByText(/asks for reduced motion/)).toBeTruthy();
+    window.matchMedia = had;
   });
   it("never shows a built-in picture on a move you added or corrected", async () => {
     await view();

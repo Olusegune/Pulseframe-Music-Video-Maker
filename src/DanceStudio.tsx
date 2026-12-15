@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { artUrl, moveArtUrl, shortName } from "./danceArt";
+import { artLabel, artUrl, moveArtUrl, previewUrl, shortName } from "./danceArt";
 import { Sheet } from "./Sheet";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type DanceMove, type DancePlanResult, type DanceRef, type DanceTradition } from "./api";
@@ -53,6 +53,9 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
   const [adding, setAdding] = useState(false);
   const [sheet, setSheet] = useState("");
   const [draft, setDraft] = useState({ name: "", motion: "", start_pose: "", end_pose: "", energy: 5 });
+  const [playing, setPlaying] = useState(false);   // a motion study plays only when asked, only for the selected move, and stops when the selection changes
+  const calm = typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => { setPlaying(false); }, [sel, adding]);
   const ask = useRef(0);
 
   const load = useCallback(() => {
@@ -151,7 +154,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
             {(found?.moves ?? []).map((m) => (
               <article key={m.id} className={`ds-move ${m.restricted ? "restricted" : ""} ${sel === m.id ? "on" : ""}`}>
                 <button className="ds-move-main" aria-pressed={sel === m.id} onClick={() => { setSel(m.id); setAdding(false); }} aria-label={`${m.name}. ${names[m.tradition] ?? m.tradition}. ${moveMeta(m)}`}>
-                  <span className="ds-thumb" title={moveArtUrl(m.id, m.custom) ? undefined : "An illustration of the tradition, not of this move"}>{thumb(m)}{!moveArtUrl(m.id, m.custom) && !m.custom && artUrl(m.tradition) && <span className="ds-tag">Tradition art</span>}</span>
+                  <span className="ds-thumb" title={moveArtUrl(m.id, m.custom) ? "A draft illustration. No dancer has checked it." : "An illustration of the tradition, not of this move"}>{thumb(m)}{(artLabel(m.id, m.custom) ?? (!m.custom && artUrl(m.tradition) ? "Tradition art" : null)) && <span className="ds-tag">{artLabel(m.id, m.custom) ?? "Tradition art"}</span>}</span>
                   <span className="ds-title"><b>{m.name}</b><span className="dim ds-meta">{names[m.tradition] ?? m.tradition}</span><span className="dim ds-meta">{moveMeta(m)}</span></span>
                 </button>
                 <div className="ds-btns">{sigBtn(m)}</div>
@@ -175,8 +178,12 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
             </section>
           ) : current ? (
             <div className="ds-detail">
-              <div className="ds-detail-pic">{(() => { const own = moveArtUrl(current.id, current.custom); const art = own ?? (current.custom ? null : artUrl(current.tradition));
-                return art ? <><img src={art} alt="" draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} />{!own && <span className="ds-cap">Illustration of the tradition, not of this move</span>}</> : <span className="ds-blank" aria-hidden="true">{current.name.slice(0, 1)}</span>; })()}</div>
+              <div className="ds-detail-pic">{(() => { const own = moveArtUrl(current.id, current.custom); const art = own ?? (current.custom ? null : artUrl(current.tradition)); const clip = previewUrl(current.id, current.custom);
+                if (playing && clip && !calm) return <img src={clip} alt={`Motion study of ${current.name}`} draggable={false} />;
+                return art ? <><img src={art} alt="" draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} /><span className="ds-cap">{own ? `${artLabel(current.id) ?? "Illustrative"}: a draft, not verified movement` : "Illustration of the tradition, not of this move"}</span></> : <span className="ds-blank" aria-hidden="true">{current.name.slice(0, 1)}</span>; })()}</div>
+              {previewUrl(current.id, current.custom) && (calm
+                ? <p className="dim ds-hint">A short motion study exists, but your system asks for reduced motion, so it stays off.</p>
+                : <div className="ds-play"><button className="btn small" aria-pressed={playing} onClick={() => setPlaying(!playing)}>{playing ? "Stop the motion study" : "Play a motion study"}</button><span className="dim">An approximate silent loop, not a verified routine and not timed to your song.</span></div>)}
               <h3 className="ds-h2">{current.name}</h3>
               <p className="dim ds-meta">{names[current.tradition] ?? current.tradition}</p>
               <p className="ds-facts"><span>{current.bpm[0]}–{current.bpm[1]} BPM</span><span>{energyLabel(current.energy)}</span><span>{current.mode === "both" ? "solo or group" : current.mode}</span><span>{current.counts} counts</span></p>
