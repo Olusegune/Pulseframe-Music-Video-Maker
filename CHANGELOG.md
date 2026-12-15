@@ -1,3 +1,7 @@
+## Next (not yet versioned)
+
+- **Acting redesign.** Each of the five acting styles is a picture card with its size meter (Restrained 1, Natural 2, Expressive 3, Dramatic 4, Energetic 5), and no card shows as chosen until you pick one. Overrides, Emotional arc and Signature gestures are tabs; the arc and gestures are read when first opened and keep unsaved edits while you switch. Each character and scene row says Inherited or Your override, with a one-click reset, and Saved appears only after the engine confirms. Music energy (Automatic, Maximum, Off), the priority order and the engine are unchanged. The pictures are illustrative only and never reach a model.
+
 # Changelog
 
 ## 1.119.0 (2026-12-15) preview build
