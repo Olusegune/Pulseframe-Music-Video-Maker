@@ -196,11 +196,12 @@ mockIPC((cmd, a) => {
       : x.action === "finish" ? { shots: 62, keyframes: 8, modes: { cheapest: { usd: 9.4, free: false, approx: false, label: "Hailuo", reason: "" }, balanced: { usd: 21.7, free: false, approx: false, label: "Kling", reason: "" },
         premium: { usd: 64.2, free: false, approx: false, label: "Seedance 2", reason: "" }, hybrid: { usd: 0.4, free: false, approx: false, label: "ComfyUI", reason: "" }, local: { usd: 0, free: true, approx: false, label: "ComfyUI", reason: "" } } }
       : { ok: true, steps: [{ step: "Listen to the voices", ok: true, note: "Listened to 38 lines. Suggestions are in Voices; nothing was changed." }, { step: "Design the dance", ok: true, note: "Designed 24 shots with 14 moves; Shaku Shaku is the chorus move." }, { step: "Check the video", ok: true, note: "1 to fix, 3 worth a look, 3 for your information." }] };
-    case "discover": return { new: 2, cheap: 4, checked: 1760000000, cheap_usd: 0.4, notes: [],
+    case "discover": return { new: 3, newer: 1, cheap: 4, checked: 1760000000, cheap_usd: 0.4, notes: [],
       local: { reachable: true, installed: [{ file: "wan2.2_ti2v_5B_fp16.safetensors", family: "Wan", ready: true }, { file: "ltx-video-2b-v0.9.5.safetensors", family: "LTX", ready: false }],
         advice: "These are installed in your ComfyUI. The ones marked ready already work in PULSEFRAME: video renders free on this computer. For the others, add a workflow for them under Settings, ComfyUI." },
       cloud: [{ provider: "kie", model: "wan/3-5-video", title: "Wan 3.5 Image to Video", family: "wan", label: "Wan", new: true, known: false, price_usd: 0.31, cheap: true },
         { provider: "fal", model: "fal-ai/ltx-2.5/image-to-video", title: "LTX 2.5 Image to Video", family: "ltx", label: "LTX", new: true, known: false, price_usd: null, cheap: false },
+        { provider: "fal", model: "kling/v4.5-preview/image-to-video", title: "Kling 4.5 Preview Image to Video", family: "kling", label: "Kling", new: true, known: false, price_usd: null, cheap: false, flagship: true, newer: true },
         { provider: "kie", model: "hailuo/2-3-image-to-video-standard", title: "Hailuo 2.3 Standard", family: "hailuo", label: "Hailuo", new: false, known: true, price_usd: 0.15, cheap: true },
         { provider: "kie", model: "wan/3-0-video", title: "Wan 3.0 Video", family: "wan", label: "Wan", new: false, known: true, price_usd: 0.35, cheap: true }] };
     case "singers": if (x.action === "peaks") return { source: "voice", audio: "stems/htdemucs/song/vocals.wav", bars: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i), Array.from({ length: 40 }, (_, k) => Math.round(30 + 55 * Math.abs(Math.sin((k + i * 3) / 4.2)) * (0.6 + 0.4 * Math.sin(k / 9))))])) };

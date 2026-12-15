@@ -1,5 +1,8 @@
 # Changelog
 
+## Next (not yet versioned)
+
+- **New and cheap models now also finds the newest Kling and Magi.** When fal.ai or Kie.ai list a later Kling than the one PULSEFRAME uses (for example Kling 4.0 or 4.5 Preview) or a Magi model, it appears in the list with a Newer version and a Flagship tag, new ones first. Choosing one only sets it as the project's video model; it renders nothing, the price is shown before any render, and PULSEFRAME's built-in Kling is never switched for you. Kling avatar, lip-sync and effects models and text-only models are left out. Magi is not built in because it has no real test render yet.
 ## 1.120.3 (2026-12-15) preview build
 
 - **Bronze sculpture pictures for the 88 moves that only had a simple mannequin.** Every move except the four ceremonial ones now has a bronze illustration, all marked Illustrative. They are drafts no dancer has checked, never sent to any model, and not a movement reference. Some are cropped from larger sheets (358 px) and shown at 384 px, so they are slightly soft. The picture tags are a little larger.
