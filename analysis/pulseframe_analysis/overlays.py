@@ -234,6 +234,35 @@ def _with_shadow(img):
     return Image.alpha_composite(offset, canvas)
 
 
+MAX_PICTURE_PIXELS = 64_000_000     # a picture bigger than this (8000 x 8000) is refused: it would fill the memory of the computer to draw one layer
+
+
+def label(o: dict) -> str:
+    """What to call a layer when saying something went wrong with it: its name, its text, its file, or its kind."""
+    for k in ("name", "text"):
+        if str(o.get(k) or "").strip():
+            return f"\"{' '.join(str(o[k]).split())[:40]}\""
+    if o.get("file"):
+        return f"\"{os.path.basename(str(o['file']))[:60]}\""
+    return f"the {o.get('kind') or 'text'} layer"
+
+
+def _open_picture(path: str, o: dict):
+    """A picture file as RGBA, or a plain sentence about why the layer cannot be drawn (a damaged, huge or unreadable file never reaches the export as a crash)."""
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            if im.width * im.height > MAX_PICTURE_PIXELS:
+                raise SystemExit(f"The picture for {label(o)} is too big to draw ({im.width} x {im.height}). Use one under 8000 x 8000.")
+            return im.convert("RGBA")
+    except SystemExit:
+        raise
+    except Image.DecompressionBombError:
+        raise SystemExit(f"The picture for {label(o)} is too big to draw. Use one under 8000 x 8000.")
+    except Exception:                                  # noqa: BLE001  a damaged file, an unknown format: all the same to the person
+        raise SystemExit(f"The picture for {label(o)} can't be read. It may be damaged; choose it again.")
+
+
 def render_image(d: str, o: dict, W: int, H: int):
     """The overlay as a transparent picture sized for a W x H frame."""
     from PIL import Image, ImageDraw
@@ -284,11 +313,14 @@ def render_image(d: str, o: dict, W: int, H: int):
         im = _tight(layer)
         if o.get("rotation"):
             im = _tight(im.rotate(-float(o["rotation"]), resample=Image.BICUBIC, expand=True))
+        if im.width > W * 0.96 or im.height > H * 0.96:           # one very long word cannot be wrapped: it is made smaller to fit the picture instead of running off both sides
+            k = min(W * 0.96 / im.width, H * 0.96 / im.height)
+            im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
         return _with_shadow(im) if o.get("shadow", True) else im
     else:
         path = os.path.join(d, o.get("file", ""))
         if not (os.path.isfile(path) and _inside(d, path)):
-            raise SystemExit(f"The picture for \"{o.get('text') or o.get('id')}\" is missing.")
+            raise SystemExit(f"The picture for {label(o)} is missing.")
         if path.lower().endswith(".svg"):
             from .svg_text import Unsupported, to_png
             tmp = os.path.join(d, "cache", "overlays", f"svg-{_sha1((path + str(os.path.getmtime(path))).encode()).hexdigest()[:12]}.png")
@@ -298,9 +330,9 @@ def render_image(d: str, o: dict, W: int, H: int):
                     to_png(path, tmp, transparent=True)
             except Unsupported as e:
                 raise SystemExit(f"\"{os.path.basename(path)}\" can't be drawn ({e}). Use a PNG, or a sign made only of text.")
-            im = _tight(Image.open(tmp).convert("RGBA"))
+            im = _tight(_open_picture(tmp, o))
         else:
-            im = Image.open(path).convert("RGBA")
+            im = _open_picture(path, o)
         if o.get("cover"):                      # a backdrop: scaled to fill the whole frame, the overflow cropped
             k = max(W / im.width, H / im.height)
             im = im.resize((max(W, round(im.width * k)), max(H, round(im.height * k))), Image.LANCZOS)
@@ -611,6 +643,21 @@ def _pass(d: str, video: str, out: str, first_frame: int | None, frames: int | N
     return None
 
 
+def _drawable(d: str, layers: list[dict], W: int, H: int) -> tuple[list[dict], list[dict]]:
+    """The layers whose pictures can be made, and [{id, name, why}] for the ones that cannot."""
+    ok, skipped = [], []
+    for o in layers:
+        try:
+            if o.get("kind", "text") not in ("fill",):
+                render_png(d, o, W, H)
+            ok.append(o)
+        except SystemExit as e:
+            skipped.append({"id": o.get("id"), "name": label(o), "why": str(e)})
+        except Exception as e:                           # noqa: BLE001  anything else a picture library can raise
+            skipped.append({"id": o.get("id"), "name": label(o), "why": f"It could not be drawn ({type(e).__name__})."})
+    return ok, skipped
+
+
 def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | None = None, origin: float = 0.0) -> dict:
     """Draw the lyric captions (one stream) and every enabled, placed overlay onto the finished video (re-encoded once; the sound is
     copied). With many layers the film is drawn in time slices, each holding only the layers that are up during it, and the slices are joined without
@@ -620,6 +667,7 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
     from .export import ffmpeg
     video = os.path.abspath(video)                      # the commands below run in another folder
     placed = [o for o in resolve(d) if o.get("enabled", True) and o["placed"]]
+    placed, skipped = _drawable(d, placed, W, H)        # a layer that cannot be drawn is left out and named; the others are still drawn
     if duration is None:
         sm_now = _read(os.path.join(d, "songmap.json"), {})
         duration = _seconds(sm_now.get("duration") if isinstance(sm_now, dict) else None)
@@ -633,7 +681,7 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
         except SystemExit as e:
             return {"count": 0, "captions": 0, "error": str(e)}
     if not placed and not cap:
-        return {"count": 0, "captions": 0}
+        return {"count": 0, "captions": 0, **({"skipped": skipped} if skipped else {})}
     beat = beat_grid(d)
     if beat and origin:
         beat = (beat[0], beat[1] - origin)
@@ -670,9 +718,9 @@ def burn(d: str, video: str, W: int, H: int, fps: int = 24, duration: float | No
                 if r.returncode or not os.path.exists(tmp):
                     err = (r.stderr or "")[-200:] or "ffmpeg stopped"
         if err:
-            return {"count": 0, "captions": 0, "error": "Drawing the text failed: " + err}
+            return {"count": 0, "captions": 0, "error": "Drawing the text failed: " + err, **({"skipped": skipped} if skipped else {})}
         os.replace(tmp, video)
-        return {"count": len(placed), "captions": 1 if cap else 0}
+        return {"count": len(placed), "captions": 1 if cap else 0, **({"skipped": skipped} if skipped else {})}
     except SystemExit as e:
         return {"count": 0, "captions": 0, "error": str(e)}
     finally:

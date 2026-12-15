@@ -14,6 +14,7 @@ const Studio = lazy(() => import("./Studio").then((m) => ({ default: m.Studio })
 const Settings = lazy(() => import("./Settings").then((m) => ({ default: m.Settings })));
 const HelpSheet = lazy(() => import("./Help").then((m) => ({ default: m.HelpSheet })));
 const ShowView = lazy(() => import("./ShowView").then((m) => ({ default: m.ShowView })));
+const SendToEditor = lazy(() => import("./SendToEditor").then((m) => ({ default: m.SendToEditor })));
 const BackupsSheet = lazy(() => import("./Backups").then((m) => ({ default: m.BackupsSheet })));
 const ProducerImport = lazy(() => import("./ProducerImport").then((m) => ({ default: m.ProducerImport })));
 const Produce = lazy(() => import("./Produce").then((m) => ({ default: m.Produce })));
@@ -47,6 +48,7 @@ export default function App() {
   const [toast, setToast] = useState("");
   const [help, setHelp] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [sending, setSending] = useState(false);
   const [importPath, setImportPath] = useState<string | null>(null);
   const [engine, setEngine] = useState<{ ready: boolean; gpu: boolean } | null>(null);
   // Each finished step of opening is reported, for the splash's progress bar.
@@ -146,6 +148,7 @@ export default function App() {
             break;
           }
           case "backups": if (current) setRestoring(true); else say("Open a project first."); break;
+          case "send_editor": if (current) setSending(true); else say("Open a project first."); break;
           case "reveal": if (current) await revealItemInDir(current.doc ?? current.dir); break;
           case "close": setView({ name: "home" }); break;
           default: window.dispatchEvent(new CustomEvent("pf-menu", { detail: id })); // studio-level items
@@ -192,6 +195,7 @@ export default function App() {
       {settings && <Settings onClose={() => setSettings(false)} onHelp={() => { setSettings(false); setHelp(true); }} />}
       {help && <HelpSheet onClose={() => setHelp(false)} />}
       {importPath && <ProducerImport initial={importPath} onClose={() => setImportPath(null)} onOpen={(d) => { setImportPath(null); openProject(d); }} />}
+      {sending && current && <SendToEditor dir={current.dir} onClose={() => setSending(false)} onExport={() => { setSending(false); window.dispatchEvent(new CustomEvent("pf-menu", { detail: "export" })); }} />}
       {restoring && current && <BackupsSheet dir={current.dir} onClose={() => setRestoring(false)}
                                              onRestored={() => { setRestoring(false); openProject(current.dir); say("Restored. The state before is kept as a backup."); }} />}
       {error && <div className="toast glass" role="alert"><div className="t" style={{ color: "var(--error)" }}>Could not open</div>

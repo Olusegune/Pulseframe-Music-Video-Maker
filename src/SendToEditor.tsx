@@ -1,0 +1,49 @@
+import { useState } from "react";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { Sheet } from "./Sheet";
+import { api, errorText, type EditorPackage } from "./api";
+
+type Target = "premiere" | "resolve" | "aftereffects";
+export const EDITORS: { id: Target; name: string; how: string }[] = [
+  { id: "premiere", name: "Adobe Premiere Pro", how: "One import file: a bin with the finished film and every shot as a timeline." },
+  { id: "resolve", name: "DaVinci Resolve", how: "One import file: a media pool with the finished film and every shot as a timeline." },
+  { id: "aftereffects", name: "Adobe After Effects", how: "A folder with a script that builds the composition: shots, sound tracks and markers." },
+];
+
+/**
+ * Send the film to another editor, from the File menu, at any time. It uses the newest film exported from this project; when there is none yet it says so and offers to make one first.
+ * Free and local: the editors themselves are never started and nothing is sent anywhere.
+ */
+export function SendToEditor({ dir, onClose, onExport }: { dir: string; onClose: () => void; onExport?: () => void }) {
+  const [sending, setSending] = useState<Target | "">("");
+  const [stems, setStems] = useState(false);
+  const [pkg, setPkg] = useState<EditorPackage | null>(null);
+  const [err, setErr] = useState("");
+  const noFilm = /Export the film first/i.test(err);
+  const send = async (t: Target) => {
+    setErr(""); setPkg(null); setSending(t);
+    try { const r = await api.editorExport(dir, t, undefined, stems); setPkg(r); await revealItemInDir(r.path).catch(() => {}); }
+    catch (e) { setErr(errorText(e)); } finally { setSending(""); }
+  };
+  return (
+    <Sheet onDismiss={sending ? undefined : onClose} label="Send to an editor" className="sendeditor" style={{ width: "min(640px, calc(100vw - 48px))" }}>
+      <h2>Send to an editor</h2>
+      <p className="sub">Keep editing in another program. This writes files into the project's exports folder; it never starts the editor, and nothing is sent anywhere. Your media is used where it is: keep it in place, or relink.</p>
+      <label className="sp-check"><input type="checkbox" checked={stems} onChange={(e) => setStems(e.target.checked)} /> Separate audio tracks (music, vocals, each speaker)</label>
+      <ul className="se-list" aria-label="Editors">
+        {EDITORS.map((e) => <li key={e.id}><div><b>{e.name}</b><span className="dim"> {e.how}</span></div>
+          <button className="btn primary" disabled={!!sending} onClick={() => send(e.id)}>{sending === e.id ? "Preparing…" : `Send to ${e.name.replace("Adobe ", "")}`}</button></li>)}
+      </ul>
+      {err && <div className="error-text" role="alert">{err}</div>}
+      {noFilm && onExport && <div className="sheet-actions"><button className="btn" onClick={onExport}>Export the film…</button></div>}
+      {pkg && <div className="editor-done" role="status">
+        <div className="status-ok">{pkg.target === "aftereffects" ? "Script and lists for" : "Import file for"} {pkg.app} {pkg.target === "aftereffects" ? "are" : "is"} ready.</div>
+        <div className="dim">{pkg.steps}</div>
+        <div className="dim">{pkg.shot_clips} shot{pkg.shot_clips === 1 ? "" : "s"}{pkg.cutaway_clips ? ` and ${pkg.cutaway_clips} cutaway${pkg.cutaway_clips === 1 ? "" : "s"}` : ""} from {pkg.film}.
+          {pkg.missing.length > 0 ? ` ${pkg.missing.length} shot${pkg.missing.length === 1 ? " has" : "s have"} no take yet and ${pkg.missing.length === 1 ? "is" : "are"} left out.` : ""}</div>
+        <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? "Show the script" : "Show the import file"}</button>
+      </div>}
+      <div className="sheet-actions"><button className="btn ghost" onClick={onClose} disabled={!!sending}>Close</button></div>
+    </Sheet>
+  );
+}

@@ -179,7 +179,7 @@ def test_nothing_is_changed_when_there_is_no_text_or_it_cannot_be_drawn(tmp_path
     items.append({"id": "bad", "kind": "image", "file": "assets/gone.png", "text": "gone", "start": 1, "end": 2, "enabled": True})
     O._save(d, items)
     r = O.burn(d, video, 320, 180)
-    assert r["count"] == 0 and "is missing" in r["error"] and open(video, "rb").read() == before         # the film is never lost
+    assert r["count"] == 0 and not r.get("error") and [x["id"] for x in r["skipped"]] == ["bad"] and "is missing" in r["skipped"][0]["why"] and open(video, "rb").read() == before    # named, left out, and the film is never lost
 
 
 def test_the_real_export_draws_the_text_and_reports_it(tmp_path):

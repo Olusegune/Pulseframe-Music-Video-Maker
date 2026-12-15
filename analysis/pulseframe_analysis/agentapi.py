@@ -59,7 +59,7 @@ HTTP_EXCLUDED = ("export_film",)   # over HTTP: a film takes minutes and a lot o
 TOOLS: dict[str, dict] = {}
 # Tools that use a picture the filmmaker gave the assistant in the app. Only the chat offers them (not an outside program), and they only ever suggest.
 PICTURE_TOOLS = ("picture_for_asset", "new_asset_from_picture", "picture_for_shot")
-ALWAYS_PROPOSE = PICTURE_TOOLS + ("edit_my_film", "propose_agreement_terms")          # these never act at once, in any mode: the filmmaker reviews and applies
+ALWAYS_PROPOSE = PICTURE_TOOLS + ("edit_my_film", "directors_cut", "propose_agreement_terms")          # these never act at once, in any mode: the filmmaker reviews and applies
 
 
 class ToolError(Exception):
@@ -367,6 +367,31 @@ def _edit_my_film(d: str, a: dict) -> dict:
     return editpass.apply(d, made["id"])
 
 
+@tool("directors_cut", "Ask for a Director's Cut: the whole film edited in a style from the footage it already has (cuts on the music, transitions that fit its sections, colour matched), kept beside the original "
+      "so one press puts the original back. Only a suggestion: the filmmaker reviews and presses Apply. The song and the length never change. Free. Look with plan_edit first.",
+      {"style": _STYLE, "reason": {"type": "string", "maxLength": 400}}, ["style", "reason"], tier="write")
+def _directors_cut(d: str, a: dict) -> dict:
+    """Runs only when the filmmaker applies the suggestion."""
+    from . import directorscut
+    r = directorscut.make(d, a["style"])
+    return {"applied": r["applied"], "skipped": r["skipped"], "kept_as": ["Before Director's Cut", "Director's Cut"], "suggestions_filed": r["suggestions"]}
+
+
+@tool("missing_shots", "The shots that have no take yet, how long each is, and what filling them all would cost on a service (a quote only: nothing is rendered or spent). To fill them, ask for render_shots, which shows the price and "
+      "waits for the filmmaker's Apply. A film brought in as a finished video has none.", {"provider": {"type": "string", "enum": PROVIDERS}}, [])
+def _missing_shots(d: str, a: dict) -> dict:
+    from . import fit, render
+    rows = [r for r in fit.analyze(d)["rows"] if not r.get("take")]
+    out = {"missing": [{"shot": r["shot"], "scene": r["scene"], "seconds": r["slot_s"]} for r in rows[:MAX_SHOTS]], "count": len(rows), "seconds": round(sum(r["slot_s"] for r in rows), 1), "quote": None}
+    if rows:
+        try:
+            e = render.estimate(d, [r["shot"] for r in rows[:MAX_SHOTS]], a.get("provider", "kie"), None, "video")
+            out["quote"] = {"provider": a.get("provider", "kie"), "total_usd": round(float(e.get("total", e.get("total_usd", 0.0)) or 0.0), 2), "note": "A quote. Nothing has been sent or charged."}
+        except Exception as e:                                   # noqa: BLE001  an unpriced model or a missing plan is not a reason to hide the list
+            out["quote"] = {"provider": a.get("provider", "kie"), "total_usd": None, "note": f"No price could be worked out ({type(e).__name__})."}
+    return out
+
+
 def says(d: str, p: dict) -> str | None:
     """What a picture suggestion would do, in words made from the suggestion itself every time it is shown (never stored words, which could say something else)."""
     name, a = p.get("tool"), p.get("args") if isinstance(p.get("args"), dict) else {}
@@ -379,6 +404,8 @@ def says(d: str, p: dict) -> str | None:
     if name == "edit_my_film":
         part = f" (scene {a['scene']})" if isinstance(a.get("scene"), int) else ""
         return f"Edit the film{part} in a {str(a.get('style'))[:20]} style: review the changes, keep the ones you like"
+    if name == "directors_cut":
+        return f"Create a Director's Cut in a {str(a.get('style'))[:20]} style, kept beside the original film"
     if name == "picture_for_shot":
         return f"Use this picture as the {'end' if a.get('as') == 'end' else 'start'} picture of {str(a.get('shot'))[:32]}"
     return None

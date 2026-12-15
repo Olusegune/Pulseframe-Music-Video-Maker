@@ -127,6 +127,22 @@ def _section_of(sections: list[dict], t: float) -> int | None:
     return len(sections) - 1 if sections and t >= sections[-1]["end"] else None
 
 
+def _imported_frames(d: str) -> dict[str, str]:
+    """For a project made from a finished video: each shot -> how the video enters it ("cut", "dissolve" or "dip" as found when it was imported). Empty for every other project."""
+    rec = _read(os.path.join(d, "import.json"))
+    if not isinstance(rec, dict):
+        return {}
+    kinds = {int(c["frame"]): str(c.get("kind", "cut")) for c in rec.get("cuts") or [] if isinstance(c, dict) and "frame" in c}
+    doc = _read(os.path.join(d, "production.json"), {}) or {}
+    out: dict[str, str] = {}
+    for sc in doc.get("scenes", []):
+        for sh in sc.get("shots", []):
+            fr = sh.get("imported_frames")
+            if isinstance(fr, list) and len(fr) == 2:
+                out[sh["id"]] = kinds.get(int(fr[0]), "cut")
+    return out
+
+
 def plan(d: str, style: str = "sleek", scope=None) -> dict:
     """The plan for this film in this style. Reads only; changes nothing."""
     from . import editing, fit, pacing
@@ -167,6 +183,9 @@ def plan(d: str, style: str = "sleek", scope=None) -> dict:
     def locked_(sid: str) -> bool:
         return bool(state.get(sid, {}).get("locked"))
 
+    imported = _imported_frames(d)       # a video brought in as one finished recording: its picture and its sound are one thing, so a cut is not moved and a cut that already holds a dissolve gets no second one
+    baked = {sid for sid, kind in imported.items() if kind in ("dissolve", "dip")}
+
     items: list[dict] = []
     needs: list[dict] = []
     starts = [float(sh["start"]) for sh, _ in rows]
@@ -177,6 +196,8 @@ def plan(d: str, style: str = "sleek", scope=None) -> dict:
         (a, _), (b, _) = rows[i], rows[i + 1]
         at = float(b["start"])
         if abs(float(a["end"]) - at) > 0.02 or locked_(a["id"]) or locked_(b["id"]) or not in_scope([a["id"], b["id"]]):
+            continue
+        if a["id"] in imported or b["id"] in imported:
             continue
         marks = [t for k in st["marks"] for t in pts[k]]
         if not marks:
@@ -268,7 +289,7 @@ def plan(d: str, style: str = "sleek", scope=None) -> dict:
                 wanted[sh["id"]] = ("whip_left" if whips % 2 else "whip_right", st["accent"][1], "A loud accent lands exactly here.")
     for sid, (kind, secs, why) in wanted.items():
         i, sh, _ = by_id[sid]
-        if i == 0 or locked_(sid) or not in_scope([sid]):
+        if i == 0 or locked_(sid) or not in_scope([sid]) or sid in baked:
             continue
         now = str(state.get(sid, {}).get("transition") or "cut")
         if now != "cut":                                         # the filmmaker's own choice stays

@@ -9,6 +9,7 @@ import * as I from "./icons";
 import { isProducerPackage } from "./paths";
 import { ProducerImport } from "./ProducerImport";
 import { SongMaker } from "./SongMaker";
+import { VideoImport } from "./VideoImport";
 import { ask } from "./ask";
 import { UpdatePill } from "./Updates";
 import { projectStatus, relativeDay } from "./homeInfo";
@@ -48,6 +49,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
   const [hint, setHint] = useState("");
   const [importing, setImporting] = useState(false);
   const [making, setMaking] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [waiting, setWaiting] = useState<string[]>(() => readPending());       // presets chosen before a song: applied once to the next project
   const [names, setNames] = useState<Record<string, string>>({});
@@ -150,6 +152,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
         <div className="home-secondary">
           <button className="btn ghost chip-btn" data-c="blue" onClick={onChooseProject}><I.Folder size={15} /> Open Project</button>
           <button className="btn ghost chip-btn" data-c="violet" onClick={() => setImporting(true)} title="A package from PULSEFRAME Producer (ZIP, folder or manifest)"><I.Cube size={15} /> Import production package</button>
+          <button className="btn ghost chip-btn" data-c="blue" onClick={() => setVideoOpen(true)} title="Bring in a finished music video: PULSEFRAME finds its shots and makes a project you can edit. Free."><I.Film size={15} /> Import a finished video</button>
           <button className="btn ghost chip-btn" data-c="pink" onClick={() => setMaking(true)} title="Optional: compose a song with ElevenLabs Music, from your lyrics or a description"><I.Wave size={15} /> Make a song</button>
           <button className="btn ghost chip-btn" data-c="teal" onClick={() => setNewShow("")} title="A musical or multi-song production: numbers and spoken scenes with one cast"><I.Mask size={15} /> New show</button>
         </div>
@@ -167,6 +170,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
           onUse={async (s) => { try { const d = await api.createProject(s.path, s.title, s.lyrics.trim() || null, null, null); setMaking(false); onOpen(d); }
                                 catch (x) { setHint(errorText(x)); setMaking(false); } }} />}
         {presetsOpen && <PresetLibrarySheet dir={null} initialStack={waiting} onClose={() => setPresetsOpen(false)} onUse={(s) => { writePending(s); setWaiting(s); setPresetsOpen(false); }} />}
+        {videoOpen && <VideoImport onClose={() => setVideoOpen(false)} onOpen={(d) => { setVideoOpen(false); onOpen(d); }} />}
         {importing && <ProducerImport onClose={() => setImporting(false)} onOpen={(d) => { setImporting(false); onOpen(d); }} />}
 
       {(others.length > 0 || hiddenN > 0) && (

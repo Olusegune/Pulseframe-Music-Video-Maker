@@ -6,7 +6,7 @@ PULSEFRAME can be driven by an AI agent through the same engine the app uses. Th
 
 | Tier | What it is | Tools |
 |---|---|---|
-| `read` | looks, changes nothing | `project_summary`, `list_shots`, `get_take_windows`, `export_check`, `suggest_take_windows`, `pacing_report`, `review_cut`, `scene_direction`, `render_integrity`, `model_plans`, `keyframe_status`, `instruments_plan`, `art_style`, `shot_prompt`, `list_proposals` |
+| `read` | looks, changes nothing | `project_summary`, `list_shots`, `get_take_windows`, `export_check`, `suggest_take_windows`, `pacing_report`, `review_cut`, `scene_direction`, `render_integrity`, `model_plans`, `keyframe_status`, `instruments_plan`, `art_style`, `shot_prompt`, `missing_shots`, `list_proposals` |
 | `local` | free and harmless | `export_film` (makes a film file; the Export Guardian and the export validator check it, and the result comes back with the validator's status and each check), `undo_my_changes` |
 | `write` | changes the project's settings | `set_take_window`, `clear_take_window`, `approve_take`, `set_transition`, `focus_on_beat` |
 | `spend` | would cost money | `render_shots` (and `estimate_render`, a `read` tool that only prices) |
@@ -71,6 +71,10 @@ python -m pulseframe_analysis.agentapi proposals <project>
 python -m pulseframe_analysis.agentapi apply <project> <id>
 python -m pulseframe_analysis.agentapi reject <project> <id>
 ```
+
+## Director's Cut and missing shots
+
+`directors_cut` (a `write` tool that is **always only a suggestion**, in every mode: you press Apply in PULSEFRAME) edits the whole film in a style from the footage it already has, keeps the film as it was as the version "Before Director's Cut", and never changes the song or the length. `missing_shots` (`read`) lists the shots that have no take with a price quote and spends nothing; filling them is `render_shots`, which still shows its price and waits for your Apply. See `docs/DIRECTORS_CUT.md`.
 
 ## Take windows without an agent
 

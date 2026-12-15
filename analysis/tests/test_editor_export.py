@@ -166,3 +166,26 @@ def test_the_cutaways_come_through_above_the_shots(project):
 def _clip_id(d, source):
     from pulseframe_analysis import timeline as T
     return next(c["id"] for c in T.load(d)["clips"] if c["source"] == source)
+
+
+def test_a_shot_opens_in_the_editor_on_the_part_of_its_take_the_film_shows(tmp_path):
+    """A film that shows a window of one long take (as a video brought in from a finished film does) must open in the editor on the same window, not at the take's start."""
+    d = tmp_path / "windowed"
+    (d / "generations").mkdir(parents=True)
+    shots = [{"id": "S01-01", "start": 0.0, "end": 1.0, "beats": ["a"], "performers": []}, {"id": "S01-02", "start": 1.0, "end": 2.0, "beats": ["b"], "performers": []}]
+    json.dump({"scenes": [{"number": 1, "heading": "INT.", "shots": shots}]}, open(d / "production.json", "w"))
+    json.dump({"title": "Windowed", "song": "song.wav"}, open(d / "project.json", "w"))
+    json.dump({"duration": 2.0, "sections": []}, open(d / "songmap.json", "w"))
+    t = np.linspace(0, 2, 88200, endpoint=False)
+    sf.write(str(d / "song.wav"), (0.3 * np.sin(2 * np.pi * 220 * t)).astype(np.float32), 44100)
+    _clip(str(d / "generations" / "long.mp4"), 4.0, False, "blue")
+    json.dump({"jobs": [{"id": f"j{i}", "shot_id": f"S01-0{i}", "plan": "production", "state": "ready", "output": "generations/long.mp4", "created": 1, "kind": "video", "provider": "imported"} for i in (1, 2)]},
+              open(d / "jobs.json", "w"))
+    json.dump({"S01-01": {"approved": "j1", "fit": {"mode": "window", "in_s": 2.0}}, "S01-02": {"approved": "j2", "fit": {"mode": "tail"}}}, open(d / "shots.json", "w"))
+    E.build(str(d), "square")
+    root = ET.parse(X.package(str(d), "premiere")["path"]).getroot()
+    clips = list(root.iter("sequence"))[1].findall("media/video/track/clipitem")
+    assert [(c.find("start").text, c.find("end").text, c.find("in").text) for c in clips] == [("0", "24", "48"), ("24", "48", "72")]      # 2 s in; then the last second of the 4 s take
+    ae = X.package(str(d), "aftereffects")
+    jsx = open(ae["path"], encoding="utf-8").read()
+    assert '"offset": 2.0' in jsx and '"offset": 3.0' in jsx

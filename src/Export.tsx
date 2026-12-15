@@ -152,6 +152,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
               {result.loudness.lufs > -11 ? " Louder than most streaming sites play (about -14 LUFS), so they will turn it down." : result.loudness.lufs < -20 ? " Quiet next to most films (streaming sites play at about -14 LUFS)." : " Close to what streaming sites play (about -14 LUFS)."}</div>}
             {!!result.captions && <div className="dim">Lyric captions drawn{result.subtitles ? <>; subtitles file written: <span style={{ wordBreak: "break-all" }}>{result.subtitles}</span></> : "."}</div>}
             {!!result.overlays && <div className="dim">{result.overlays} on-screen text{result.overlays === 1 ? "" : "s"} drawn.</div>}
+            {!!result.overlay_skipped?.length && <div className="error-text" role="alert">{result.overlay_skipped.length === 1 ? "One on-screen layer was left out" : `${result.overlay_skipped.length} on-screen layers were left out`}: {result.overlay_skipped.slice(0, 4).map((x) => `${x.name} (${x.why})`).join(" ")} The rest are in the film.</div>}
             {result.overlay_error && <div className="error-text">On-screen text wasn't added: {result.overlay_error} The film itself is fine.</div>}
             <div className="editor-send">
               <span className="dim">Edit it further:</span>

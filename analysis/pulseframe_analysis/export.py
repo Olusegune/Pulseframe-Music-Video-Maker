@@ -357,7 +357,8 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     transition_len = {sh["id"]: state.get(sh["id"], {}).get("transition_s") for sh, _ in shots}
     shot_segs = [s for s in segments if s[0] == "shot"]
     next_of = {a[1]["id"]: b[1]["id"] for a, b in zip(shot_segs, shot_segs[1:])}
-    vf_fill = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps={FPS},format=yuv420p")
+    # the frame rate is set first: after a scale, ffmpeg drops the very last frame of a take that is read to its end and holds the one before instead
+    vf_fill = (f"fps={FPS},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,format=yuv420p")
     # every part is labelled the same way (HD colour, studio range): parts labelled differently made players and ffmpeg re-set themselves where one met the next
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"]
     parts, rendered = [], 0
@@ -432,7 +433,8 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
             if treated:
                 loop = []
             hold = "" if own_clip and not treated else ",tpad=stop_mode=clone:stop=-1"   # a take shorter than its shot holds its last frame
-            seek = ["-ss", f"{tplan['in_s']:.4f}"] if tplan and tplan["in_s"] else []          # the take window: where in the take the shot starts
+            # the take window: where in the take the shot starts. Half a frame early, so the frame that is meant is the first one read however the time is rounded (12.6667 s is later than frame 304 of 24 fps and would start on 305)
+            seek = ["-ss", f"{max(0.0, tplan['in_s'] - 0.5 / FPS):.4f}"] if tplan and tplan["in_s"] else []
             slot_s = frames / FPS
             # the part of the take that is read, in the take's own time: all the slot, less a freeze at the end (which holds the last picture instead). Needed to reverse, and to freeze.
             played = max(1 / FPS, slot_s - (fz["seconds"] if fz.get("where") == "end" else 0.0) - (fz["seconds"] if fz.get("where") == "start" else 0.0)) * speed
@@ -527,7 +529,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         emit(event="progress", stage="done", progress=1.0)
         return {"path": out_path, "preset": preset["label"], "width": w, "height": h, "fps": FPS, "duration": win[1] - win[0], "window": list(win), "shots": 0, "rendered": 0, "draft": True,
                 "loudness": measure_loudness(out_path),
-                "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": None, "preview": True, **({"overlay_error": ov["error"]} if ov.get("error") else {})}
+                "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": None, "preview": True, **({"overlay_error": ov["error"]} if ov.get("error") else {}), **({"overlay_skipped": ov["skipped"]} if ov.get("skipped") else {})}
     replace_keeping_damaged(out_path, final_path)
     out_path = final_path
     srt = captions.write_srt(d, out_path)
@@ -542,7 +544,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
             **({"native_sound": sound["with_sound"], "native_silent": sound["silent"]} if sound and native else {}),
             **({"shot_sound": sound["with_sound"], "sound_layers": sound["layers"]} if sound and not native else {}),
             "overlays": ov.get("count", 0), "captions": ov.get("captions", 0), "subtitles": srt,
-            **({"overlay_error": ov["error"]} if ov.get("error") else {})}
+            **({"overlay_error": ov["error"]} if ov.get("error") else {}), **({"overlay_skipped": ov["skipped"]} if ov.get("skipped") else {})}
 
 
 def _guard(d: str, out_path: str, duration: float, w: int, h: int, items: list[dict], planned_black: list, native: bool) -> dict:

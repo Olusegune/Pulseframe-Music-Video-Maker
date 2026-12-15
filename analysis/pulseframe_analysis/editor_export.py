@@ -263,15 +263,28 @@ def _takes(d: str) -> tuple[list[dict], list[str]]:
             jobs = json.load(f)["jobs"]
     except (OSError, ValueError, KeyError):
         return [], []
+    from . import fit as fitmod
     from .library import chosen_take, shot_state
     state = shot_state(d)
+    try:
+        with open(os.path.join(d, "project.json"), encoding="utf-8") as f:
+            project = json.load(f)
+    except (OSError, ValueError):
+        project = {}
     shots = sorted((sh for sc in plan.get("scenes", []) for sh in sc.get("shots", [])), key=lambda s: s["start"])
     out, missing = [], []
     for sh in shots:
         t = chosen_take(d, sh["id"], plan_name, jobs, state)
         p = os.path.join(d, t["output"]) if t else None
         if t and p and t.get("media_kind") != "image" and os.path.isfile(p):
-            out.append({"id": sh["id"], "start": float(sh["start"]), "end": float(sh["end"]), "path": p})
+            src_in = 0.0                                   # the part of the take the film shows (its window), so the editor opens each shot on the same picture as the film
+            if t.get("provider") != "own":
+                try:
+                    pl = fitmod.plan(float(sh["end"]) - float(sh["start"]), fitmod.media_seconds(p, d), fitmod.effective_fit(state.get(sh["id"], {}).get("fit"), sh, project, d)[0])
+                    src_in = max(0.0, float(pl["in_s"]))
+                except Exception:                          # noqa: BLE001  a take that cannot be measured is placed from its start, as before
+                    src_in = 0.0
+            out.append({"id": sh["id"], "start": float(sh["start"]), "end": float(sh["end"]), "path": p, "src_in": round(src_in, 4)})
         else:
             missing.append(sh["id"])
     return out[:MAX_CLIPS], missing
@@ -392,8 +405,8 @@ def package_ae(d: str, film: str | None = None) -> dict:
         if not ti["video"] or ti["duration"] <= 0 or tk["start"] >= fi["duration"]:
             missing.append(tk["id"])
             continue
-        shots.append({"id": tk["id"], "start": round(tk["start"], 3), "length": round(max(0.04, min(tk["end"] - tk["start"], ti["duration"], fi["duration"] - tk["start"])), 3),
-                      "path": tk["path"].replace("\\", "/")})
+        shots.append({"id": tk["id"], "start": round(tk["start"], 3), "length": round(max(0.04, min(tk["end"] - tk["start"], ti["duration"] - tk["src_in"], fi["duration"] - tk["start"])), 3),
+                      "offset": tk["src_in"], "path": tk["path"].replace("\\", "/")})
     cuts, no_picture = _cutaways(d, fi["duration"], fi["fps"])
     missing += no_picture
     n_shots = len(shots)
@@ -479,10 +492,10 @@ def package(d: str, target: str, film: str | None = None, stems: bool = False) -
             if not ti["video"] or ti["duration"] <= 0:
                 missing.append(t["id"])
                 continue
-            length = max(0.04, min(t["end"] - t["start"], ti["duration"], fi["duration"] - t["start"]))
+            length = max(0.04, min(t["end"] - t["start"], ti["duration"] - t["src_in"], fi["duration"] - t["start"]))
             if t["start"] >= fi["duration"]:
                 continue
-            _clip(vt2, ids, n, f"{t['id']} - {os.path.basename(t['path'])}", t["path"], ti, fps, t["start"], length, "video")
+            _clip(vt2, ids, n, f"{t['id']} - {os.path.basename(t['path'])}", t["path"], ti, fps, t["start"], length, "video", src_in=t["src_in"])
             edl_takes.append({"name": f"{t['id']} - {os.path.basename(t['path'])}", "start": t["start"], "length": length})
             clips += 1
         mixes = [s for s in stem_files if s["kind"] == "mix"]

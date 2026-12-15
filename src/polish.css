@@ -724,8 +724,8 @@ figure.fr-duo-col figcaption { display: flex; flex-wrap: wrap; align-items: cent
 .kb-view { display: inline-flex; border: 1px solid rgba(244, 247, 250, 0.16); border-radius: 8px; overflow: hidden; }
 .kb-view button { padding: 4px 10px; background: transparent; border: 0; color: inherit; font-size: 12.5px; }
 .kb-view button.on { background: rgba(244, 247, 250, 0.14); }
-.kb-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-3); max-height: 52vh; overflow-y: auto; }
-.kb-card { border: 1px solid rgba(244, 247, 250, 0.1); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+.kb-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-3); max-height: 52vh; overflow-y: auto; grid-auto-rows: max-content; align-content: start; }
+.kb-card { min-height: min-content; border: 1px solid rgba(244, 247, 250, 0.1); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
 .kb-card.approved, .kb-card.locked { border-color: rgba(80, 200, 120, 0.55); }
 .kb-card.failed { border-color: rgba(229, 72, 77, 0.6); }
 .kb-img { position: relative; aspect-ratio: 16 / 9; background: rgba(244, 247, 250, 0.06); border: 0; padding: 0; display: grid; place-items: center; cursor: zoom-in; }

@@ -188,7 +188,7 @@ export type ValidationReport = { status: "pass" | "warn" | "fail"; summary: stri
 
 export type ExportResult = {
   path: string; preset: string; width: number; height: number; fps: number; duration: number;
-  shots: number; rendered: number; draft: boolean; loudness?: { lufs: number; range_lu: number | null; true_peak_db: number | null } | null; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string;
+  shots: number; rendered: number; draft: boolean; loudness?: { lufs: number; range_lu: number | null; true_peak_db: number | null } | null; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string; overlay_skipped?: { id: string | null; name: string; why: string }[];
   guardian?: GuardReport; validation?: ValidationReport; phone?: string; phone_bytes?: number; phone_error?: string };
 
 /** The sound layers of one shot: the song under it and the take's own sound (whole, or split into voices and effects). Nothing here renders again. */
@@ -484,6 +484,8 @@ export const api = {
   backups: <T = unknown>(dir: string, action: "backup" | "backups" | "restore", name: string | null = null) => invoke<T>("backups", { dir, action, name }),
   packProject: (dir: string, dest: string) => invoke<{ path: string; files: number; bytes: number; outside?: { what: string; name: string }[] }>("pack_project", { dir, dest }),
   openPulse: (path: string) => invoke<string>("open_pulse", { path }),
+  importVideo: <T = unknown>(action: "inspect" | "scan", path: string) => invoke<T>("import_video", { action, path }),
+  importVideoMake: <T = unknown>(path: string, title: string, cuts: number[], convert: boolean) => invoke<T>("import_video_make", { path, title, cuts, convert }),
   recoverProject: (path: string, apply: boolean) => invoke<{ available?: boolean; at?: number; files?: number; recovered?: number }>("recover_project", { path, apply }),
   listProjects: () => invoke<ProjectSummary[]>("list_projects"),
   recents: (action: "remove" | "clear" | "restore", dir: string | null = null) => invoke<{ hidden: number }>("recents", { action, dir }),
@@ -551,6 +553,7 @@ export const api = {
   direction: <T = { project: { profile: string }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
   checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
+  directorsCut: <T = unknown>(dir: string, action: "plan" | "make" | "put_back" | "status", data: Record<string, unknown> = {}) => invoke<T>("directors_cut", { dir, action, data }),
   editPass: <T = unknown>(dir: string, action: "styles" | "plan" | "apply" | "undo", data: Record<string, unknown> = {}) => invoke<T>("edit_pass", { dir, action, data }),
   pacing: <T = PacingReport>(dir: string, action: "report" | "focus", data: Record<string, unknown> = {}) => invoke<T>("pacing", { dir, action, data }),
   timeline: <T = unknown>(dir: string, action: "state" | "add_source" | "place" | "move" | "trim" | "split" | "remove" | "duplicate" | "copy" | "lock" | "undo" | "add_track" | "set_track" | "reorder" | "remove_track" | "set_clip" | "composition" | "seen" | "show_whole", data: Record<string, unknown> = {}) => invoke<T>("timeline", { dir, action, data }),

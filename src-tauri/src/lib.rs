@@ -769,6 +769,15 @@ fn remember(app: &AppHandle, dir: &Path) {
     }
 }
 
+/// Take a project folder off the Recent list (used when a project that was only just made is thrown away again).
+fn forget(app: &AppHandle, dir: &Path) {
+    let Some(p) = recent_path(app) else { return };
+    let mut list: Vec<String> = read_json(&p).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+    let s = dir.to_string_lossy().to_string();
+    list.retain(|x| x != &s);
+    let _ = write_json(&p, &json!(list));
+}
+
 /// Read a user-chosen text file (lyrics). Only reachable via the native file picker in the UI.
 #[tauri::command]
 fn read_text(path: String) -> Result<String, String> {
@@ -2431,6 +2440,19 @@ async fn edit_pass(app: AppHandle, dir: String, action: String, data: Value) -> 
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "edit_pass", &args, &[])).await.map_err(err)?
 }
 
+/// Create Director's Cut (pulseframe_analysis.directorscut): the edit pass in a chosen style, kept beside the original as two versions, with a way back. Free and local: nothing is sent anywhere
+/// or charged, and no take, picture or the song is changed.
+#[tauri::command]
+async fn directors_cut(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["plan", "make", "put_back", "status"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.directorscut".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "directors_cut", &args, &[])).await.map_err(err)?
+}
+
 /// B-roll clips (pulseframe_analysis.timeline): state | add_source | place | move | trim | split | remove | duplicate | copy | lock | undo. Free and local: nothing is rendered, charged or
 /// sent, and no key is held. A clip is only a place on the song for a shot; editing it never changes the shot, its takes or its approvals.
 #[tauri::command]
@@ -2806,6 +2828,60 @@ async fn recover_project(app: AppHandle, path: String, apply: bool) -> Result<Va
     let action = if apply { "recover" } else { "missing" };
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.packer".into(), action.into(), dir.to_string_lossy().to_string()];
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "backup", &args, &[])).await.map_err(err)?
+}
+
+/// Import a finished video (pulseframe_analysis.videoimport): read it (`inspect`) or find where its shots change (`scan`). Nothing is changed and nothing is sent anywhere.
+#[tauri::command]
+async fn import_video(app: AppHandle, action: String, path: String) -> Result<Value, String> {
+    if !["inspect", "scan"].contains(&action.as_str()) {
+        return Err("Unknown import action.".into());
+    }
+    if !Path::new(&path).is_file() {
+        return Err("That video can't be found.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app, "videoimport", &["-m".into(), "pulseframe_analysis.videoimport".into(), action, path], &[])
+    }).await.map_err(err)?
+}
+
+/// Make a new project from a finished video and the cuts the person accepted: the soundtrack becomes the song, the song is analysed, and every shot becomes a take that reads its own frames
+/// of the one video. The new folder is removed again if any step fails. Free: no generation is queued.
+#[tauri::command]
+async fn import_video_make(app: AppHandle, path: String, title: String, cuts: Vec<i64>, convert: Option<bool>) -> Result<Value, String> {
+    if !Path::new(&path).is_file() {
+        return Err("That video can't be found.".into());
+    }
+    let title = if title.trim().is_empty() { "Imported video".to_string() } else { title.trim().to_string() };
+    let wav = std::env::temp_dir().join(format!("pulseframe-import-{}.wav", std::process::id()));
+    let (app1, path1, wav1) = (app.clone(), path.clone(), wav.to_string_lossy().to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        run_engine_result(&app1, "videoimport", &["-m".into(), "pulseframe_analysis.videoimport".into(), "audio".into(), path1, wav1], &[])
+    }).await.map_err(err)??;
+    let made = create_project(app.clone(), wav.to_string_lossy().to_string(), title, None, None, None);
+    let _ = fs::remove_file(&wav);
+    let dir = made?;
+    let outcome = async {
+        update_project(Path::new(&dir), json!({"source_song": path.clone(), "imported_video_source": path.clone()}))?;
+        analyze_project(app.clone(), dir.clone()).await?;
+        let (app2, dir2, path2) = (app.clone(), dir.clone(), path.clone());
+        let data = json!({"cuts": cuts, "convert": convert}).to_string();
+        let built = tauri::async_runtime::spawn_blocking(move || {
+            run_engine_result(&app2, "videoimport", &["-m".into(), "pulseframe_analysis.videoimport".into(), "build".into(), dir2, path2, "--data".into(), data], &[])
+        }).await.map_err(err)??;
+        let (app3, dir3) = (app.clone(), dir.clone());
+        let proof = tauri::async_runtime::spawn_blocking(move || {
+            run_engine_result(&app3, "videoimport", &["-m".into(), "pulseframe_analysis.videoimport".into(), "verify".into(), dir3], &[])
+        }).await.map_err(err)??;
+        Ok::<Value, String>(json!({"dir": dir.clone(), "built": built, "proof": proof}))
+    }.await;
+    if outcome.is_err() {
+        // the folder this command just made, and nothing else: only ever inside the projects folder
+        if projects_root(&app).map(|r| Path::new(&dir).starts_with(&r) && Path::new(&dir) != r).unwrap_or(false) {
+            let _ = fs::remove_dir_all(&dir);
+        }
+        forget(&app, Path::new(&dir));
+    }
+    outcome
 }
 
 /// Open a .pulse file: unpack it into the projects folder under a new name and return that project folder.
@@ -3248,6 +3324,7 @@ pub fn run() {
                 .item(&item("save_as", "Save As…", Some("CmdOrCtrl+Shift+S"))?)
                 .item(&item("save_pulse", "Save as One File (.pulse)…", None)?)
                 .item(&item("backups", "Restore from Backup…", None)?)
+                .item(&item("send_editor", "Send to Premiere, Resolve or After Effects…", None)?)
                 .separator()
                 .item(&item("export", "Export…", Some("CmdOrCtrl+E"))?)
                 .item(&item("reveal", "Show in Explorer", None)?)
@@ -3328,7 +3405,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, recover_project, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
+            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, open_pulse, recover_project, import_video, import_video_make, directors_cut, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
