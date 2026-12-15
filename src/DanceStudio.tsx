@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { artUrl, shortName } from "./danceArt";
 import { Sheet } from "./Sheet";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type DanceMove, type DancePlanResult, type DanceRef, type DanceTradition } from "./api";
@@ -68,7 +69,8 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
 
   return (
     <Sheet onDismiss={onClose} label="Dance Studio" className="ds-sheet">
-        <div className="rv-head">
+        <div className="rv-head ds-head">
+          <img className="ds-hero" src="/art/dance/hip-hop.webp" alt="" draggable={false} />
           <div><h2>Dance Studio</h2><p className="sub">{found ? `${found.moves.length} moves shown` : "Loading the Move Library…"} · pick where the dance comes from, then design it for your song.</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>
@@ -81,9 +83,16 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
           </div>)}
         <section className="ds-design" aria-label="Design the dance for this song">
           <h3 className="perf-h">1. Where should the dance come from?</h3>
-          <div className="ds-chips" role="group" aria-label="Traditions to use">
-            {(found?.traditions ?? []).map((t) => (
-              <button key={t.id} className={`chip ${picked.includes(t.id) ? "on" : ""}`} aria-pressed={picked.includes(t.id)} onClick={() => toggle(t.id)} title={t.feel}>{t.name} <span className="dim">{t.moves}</span></button>))}
+          <div className="ds-trads" role="group" aria-label="Traditions to use">
+            {(found?.traditions ?? []).map((t) => {
+              const on = picked.includes(t.id); const [a, b] = shortName(t.id, t.name); const art = artUrl(t.id);
+              return (
+                <button key={t.id} className={`ds-trad ${on ? "on" : ""}`} aria-pressed={on} aria-label={`${t.name}, ${t.moves} moves`} onClick={() => toggle(t.id)} title={`${t.name}. ${t.feel}`}>
+                  <span className="ds-pic">{art ? <img src={art} alt="" loading="lazy" draggable={false} /> : <span className="ds-blank" aria-hidden="true">{a.slice(0, 1)}</span>}</span>
+                  {on && <span className="ds-tick" aria-hidden="true"><I.Check size={14} /></span>}
+                  <span className="ds-name">{a}</span><span className="ds-sub">{b}</span>
+                </button>);
+            })}
           </div>
           <p className="dim ds-hint">{picked.length ? `Using ${picked.length} ${picked.length === 1 ? "tradition" : "traditions"}.` : "Nothing chosen: moves from every tradition that fits the song's tempo."}</p>
           <div className="seg" role="radiogroup" aria-label="Where should it dance">
@@ -115,7 +124,8 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
           {(found?.moves ?? []).map((m) => (
             <article key={m.id} className={`ds-move ${m.restricted ? "restricted" : ""}`}>
               <div className="ds-top">
-                <div><b>{m.name}</b><div className="dim ds-meta">{names[m.tradition] ?? m.tradition} · {moveMeta(m)}</div></div>
+                <span className="ds-thumb" aria-hidden="true">{artUrl(m.tradition) ? <img src={artUrl(m.tradition) as string} alt="" loading="lazy" draggable={false} /> : <span className="ds-blank">{(names[m.tradition] ?? m.name).slice(0, 1)}</span>}</span>
+                <div className="ds-title"><b>{m.name}</b><div className="dim ds-meta">{names[m.tradition] ?? m.tradition} · {moveMeta(m)}</div></div>
                 <div className="ds-btns">
                   {!m.restricted && <button className={`btn small ${signature === m.id ? "primary" : ""}`} aria-pressed={signature === m.id} onClick={() => setSignature(signature === m.id ? "" : m.id)}>{signature === m.id ? "Signature" : "Make signature"}</button>}
                   <button className="btn small" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>{open === m.id ? "Less" : "Details"}</button>
