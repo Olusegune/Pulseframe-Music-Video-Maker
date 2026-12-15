@@ -1,3 +1,7 @@
+## Next (not yet versioned)
+
+- **The inspector says where you are.** A line at the top of the inspector shows Project › Scene › Shot (or Project › Section for a song section). "Project" takes you back to the project page, and arrows step to the previous or next shot (with "4/23"), so you can go through the film without going back to the timeline. Nothing else in the inspector moved. Not included: a separate inspector for a cast member or a media asset (those still open their own sheets).
+
 # Changelog
 
 ## 1.119.0 (2026-12-15) preview build
