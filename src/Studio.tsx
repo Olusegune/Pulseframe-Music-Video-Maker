@@ -43,6 +43,7 @@ import { CastBoardSheet } from "./CastBoard";
 import { readFlag, writeFlag } from "./panelState";
 import { neighbours, sectionTrail, shotTrail, type Crumb } from "./inspectorContext";
 import { NoticeCentre } from "./NoticeCentre";
+import { addMessage, type Logged } from "./messageLog";
 import { collectNotices, noticeSummary, type NoticeGo } from "./notices";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 import { WORKSPACES, WORKSPACE_IDS, activeWorkspace, timelineState, type Layout } from "./workspaces";
@@ -166,6 +167,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [agentOpen, setAgentOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
+  const [earlier, setEarlier] = useState<Logged[]>([]);          // messages shown as toasts, kept after they are dismissed
   const [watchOpen, setWatchOpen] = useState(false);
   const [danceOpen, setDanceOpen] = useState(false);
   const [prepareFirst, setPrepareFirst] = useState(false);
@@ -589,6 +591,10 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     pendingKeyframes: Object.keys(pendingKf).length, look: lookFound,
   }), [shots, latest, boardShot, pendingKf, lookFound]);
   const noticeInfo = noticeSummary(notices);
+  // keep what the toasts said, so pressing OK never loses a message
+  useEffect(() => { if (error) setEarlier((l) => addMessage(l, { title: "Direction stopped", text: error, level: "error" })); }, [error]);
+  useEffect(() => { if (songError) setEarlier((l) => addMessage(l, { title: "Can't play", text: songError, level: "error" })); }, [songError]);
+  useEffect(() => { if (mediaNote) setEarlier((l) => addMessage(l, { title: "Your media", text: mediaNote, level: "info" })); }, [mediaNote]);
   const goNotice = (go: NoticeGo) => {
     setNoticesOpen(false);
     if (go === "queue") setQueueOpen(true);
@@ -933,7 +939,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
       {watchOpen && <WatchFilmSheet dir={project.dir} onClose={() => setWatchOpen(false)} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {picturesOpen && <ChangedPictures dir={project.dir} onClose={() => setPicturesOpen(false)} onChanged={reloadBoard} />}
-      {noticesOpen && <NoticeCentre notices={notices} onClose={() => setNoticesOpen(false)} onGo={goNotice} />}
+      {noticesOpen && <NoticeCentre notices={notices} earlier={earlier} onClear={() => setEarlier([])} onClose={() => setNoticesOpen(false)} onGo={goNotice} />}
       {checkOpen && <CheckupSheet dir={project.dir} prepareFirst={prepareFirst} onClose={() => { setCheckOpen(false); setPrepareFirst(false); }}
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);

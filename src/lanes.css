@@ -82,3 +82,7 @@
 .tl-density-menu button[aria-checked="true"] b { color: var(--gold, #e8b45c); }
 .tl-density-menu button small { color: var(--mist); font-size: 11.5px; }
 .tl-density-menu button[role="menuitemcheckbox"] { flex-direction: row; align-items: center; font-size: 12.5px; }
+.nc-earlier { margin-top: var(--sp-4); }
+.nc-earlier-head { display: flex; align-items: center; justify-content: space-between; }
+.nc-earlier-head h4 { margin: 0; }
+.nc-when { font-size: 11.5px; white-space: nowrap; }

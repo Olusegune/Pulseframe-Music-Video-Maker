@@ -27,5 +27,15 @@ it("lists each notice with a button that goes where it says, and changes nothing
 
 it("says so when nothing needs you", () => {
   render(<NoticeCentre notices={[]} onGo={() => {}} onClose={() => {}} />);
-  expect(screen.getByRole("status")).toHaveTextContent("Nothing needs you.");
+  expect(screen.getByRole("status")).toHaveTextContent("Nothing needs you right now.");
+});
+
+it("keeps dismissed messages under Earlier and can clear them", async () => {
+  const clear = vi.fn();
+  render(<NoticeCentre notices={[]} earlier={[{ id: 1, title: "Direction stopped", text: "The provider was busy.", level: "error", at: Date.now() }]} onGo={() => {}} onClear={clear} onClose={() => {}} />);
+  const sec = screen.getByRole("region", { name: "Earlier messages" });
+  expect(sec).toHaveTextContent("Direction stopped");
+  expect(sec).toHaveTextContent("The provider was busy.");
+  await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(clear).toHaveBeenCalled();
 });
