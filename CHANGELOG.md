@@ -1,6 +1,6 @@
 # Changelog
 
-## Next (not yet versioned)
+## 1.123.0 (2026-12-15) preview build
 
 - **Messages are kept.** The notification centre has an "Earlier" list (newest first, up to twenty, this session only, with Clear) of what the pop-up messages said: a direction that stopped, a song that could not play, a note about your media. Pressing OK on a pop-up no longer loses it. The pop-ups themselves are unchanged. Not included: the warnings inside the inspector (shot notes, look changes) stay where they are, next to the shot they are about.
 - **A calmer command palette.** With nothing typed, the palette (Ctrl+Shift+P) is grouped by what the commands are for (Ask and direct, Make and render, Check and review, Story and cast, Edit and finish, View and layout, App), and the ones you used last come first under "Recent". Once you type, it is one list ranked by match, each row tagged with its group. Every command is still there and nothing was renamed; a command that is not in a group is shown with App rather than hidden.

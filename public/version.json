@@ -1,5 +1,5 @@
 {
-  "version": "1.120.3",
+  "version": "1.123.0",
   "date": "14 Dec 2026",
   "notes": [
     "Fixes a screen that flickered on smaller windows, and keeps the player bar inside its column. Preview build."
