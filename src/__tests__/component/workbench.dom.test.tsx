@@ -58,6 +58,22 @@ it("shows one scene at a time and saves a chosen approach", async () => {
   expect(fake.called("direction")[1].args).toMatchObject({ action: "set", data: { scene: 2, mode: "full" } });
 });
 
+it("searches scenes, steps with the arrows and shows the song line and a scene picture", async () => {
+  const scene = (n: number, heading: string) => ({ scene: n, heading, start: 0, end: 5, section: "Verse 1", mode: "restrained", auto_mode: "restrained", overridden: false, dominant: "joy", secondary: "", motivation: "", subtext: "",
+    tension: 1, vulnerability: 2, energy: 3, dance: false, intensity: 1, why: [`Reason ${n}.`] });
+  fake.on("direction", () => ({ project: { profile: "natural" }, song: { bpm: 92, moods: ["tender"] }, scenes: [scene(1, "LIGHT"), scene(2, "STRETCH")] }));
+  const { container } = render(<DirectionSheet dir="/p" stills={{ 2: "keyframes/s2.png" }} onClose={() => {}} />);
+  expect(await screen.findByText(/Song: 92 BPM/)).toHaveTextContent("Section: Verse 1");
+  expect(container.querySelectorAll(".drx-thumb")).toHaveLength(2);
+  expect(container.querySelectorAll(".drx-thumb.ill")).toHaveLength(1);   // the scene with no keyframe shows the approach picture, labelled illustrative
+  await userEvent.click(screen.getByRole("button", { name: "Next scene" }));
+  expect(screen.getByText("Reason 2.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Next scene" })).toBeDisabled();
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search scenes" }), "light");
+  expect(screen.queryByRole("button", { name: /STRETCH/ })).not.toBeInTheDocument();
+  expect(fake.called("direction").filter((c) => c.args?.action === "set")).toHaveLength(0);
+});
+
 it("shows one next thing at a time, closes it for this project, and brings it back when what it says changes", async () => {
   const next = (title: string, key = "/p") => <WhatsNext projectKey={key} look={{ title, more: 1 }} tip={{ text: "Say who sings.", label: "Open Voices" }} />;
   const view = render(next("Heavy grain"));
@@ -73,4 +89,18 @@ it("shows one next thing at a time, closes it for this project, and brings it ba
   expect(screen.getByText("Yellow cast")).toBeInTheDocument();
   again.rerender(next("Heavy grain", "/other"));
   expect(screen.getByText("Heavy grain")).toBeInTheDocument();
+});
+
+it("moves through the five approaches with the arrow keys, saves each, and keeps only the latest answer on screen", async () => {
+  const scene = (mode: string) => ({ scene: 1, heading: "LIGHT", start: 0, end: 5, mode, auto_mode: "restrained", overridden: mode !== "restrained", dominant: "joy", secondary: "", motivation: "", subtext: "",
+    tension: 1, vulnerability: 2, energy: 3, dance: false, intensity: 1, why: ["Reason 1."] });
+  fake.on("direction", (a) => ({ project: { profile: "natural" }, scenes: [scene(String((a?.data as { mode?: string } | undefined)?.mode ?? "restrained")) ] }));
+  render(<DirectionSheet dir="/p" onClose={() => {}} />);
+  const auto = await screen.findByRole("radio", { name: /Restrained/ });
+  auto.focus();
+  await userEvent.keyboard("{ArrowRight}");
+  const sets = fake.called("direction").filter((c) => c.args?.action === "set");
+  expect(sets[0].args).toMatchObject({ data: { scene: 1, mode: "expressive" } });
+  expect(await screen.findByRole("radio", { name: /Expressive movement/ })).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByText(/\(your choice\)/)).toBeInTheDocument();
 });

@@ -52,3 +52,24 @@
 .nc-body .dim { font-size: 12.5px; overflow-wrap: anywhere; }
 .nc-clear { display: flex; align-items: center; gap: 8px; color: var(--success, #66c995); }
 .rail-badge.nc-error { background: var(--danger, #e5645a); }
+/* workspaces menu */
+.ws-wrap { position: relative; }
+.ws-menu { position: absolute; top: 40px; right: 0; z-index: 40; min-width: 290px; padding: 6px; }
+.ws-menu > button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; }
+.ws-menu > button span { color: var(--mist); font-size: 11.5px; }
+.ws-menu > button[aria-checked="true"] b { color: var(--gold, #e8b45c); }
+.ws-saved { display: flex; align-items: center; }
+.ws-saved > button:first-child { flex: 1; text-align: left; }
+.ws-save { display: flex; gap: 6px; padding: 4px 6px; }
+.ws-save input { flex: 1; min-width: 0; }
+.ws-note { padding: 4px 8px 2px; font-size: 11.5px; margin: 0; }
+/* the top bar must still fit: the workspace icon gives way on a narrow window and beside the docked assistant (the command palette has every workspace) */
+@media (max-width: 1320px) { .topbar .ws-wrap { display: none; } }
+.studio.assisted .topbar .ws-wrap { display: none; }
+/* timeline density: Compact, Standard, Professional, and single tracks */
+.tl-density { position: relative; }
+.tl-density-menu { min-width: 260px; top: auto; bottom: calc(100% + 4px); }
+.tl-density-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; width: 100%; }
+.tl-density-menu button[aria-checked="true"] b { color: var(--gold, #e8b45c); }
+.tl-density-menu button small { color: var(--mist); font-size: 11.5px; }
+.tl-density-menu button[role="menuitemcheckbox"] { flex-direction: row; align-items: center; font-size: 12.5px; }

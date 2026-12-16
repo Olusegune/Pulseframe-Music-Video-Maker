@@ -86,7 +86,7 @@ def _emotions(text: str, mood: str = "") -> list[tuple[str, int]]:
 
 
 def read_scenes(d: str) -> dict:
-    """{project: {profile}, scenes: [{scene, heading, start, end, mode, auto_mode, overridden, dominant, secondary, motivation, subtext, tension, vulnerability, energy, dance, intensity, why[]}]}"""
+    """{project: {profile}, song: {bpm, moods}, scenes: [{scene, heading, start, end, section, mode, auto_mode, overridden, dominant, secondary, motivation, subtext, tension, vulnerability, energy, dance, intensity, why[]}]}"""
     from .choreo import numbered_sections
     from .dance_plan import _energy
     from .onboarding import dance_override
@@ -146,11 +146,12 @@ def read_scenes(d: str) -> dict:
             why.insert(0, f"You chose {MODE_LABEL[mode].lower()} for this scene.")
         subtext = next((m.group(0).strip() for m in SUBTEXT.finditer(text)), "")
         motive = next((m.group(0).strip() for m in MOTIVE.finditer(text)), "")
-        out.append({"scene": sc.get("number"), "heading": sc.get("heading"), "start": round(a, 2), "end": round(b, 2), "mode": mode, "auto_mode": auto_mode, "overridden": mode != auto_mode,
+        out.append({"scene": sc.get("number"), "heading": sc.get("heading"), "start": round(a, 2), "end": round(b, 2), "section": str(over_secs[0].get("name") or "") if over_secs else "", "mode": mode, "auto_mode": auto_mode, "overridden": mode != auto_mode,
                     "dominant": emo[0][0] if emo else "", "secondary": emo[1][0] if len(emo) > 1 else "", "motivation": motive[:240], "subtext": subtext[:240],
                     "tension": _scale(sum(v for k, v in emo if k in ("fear", "tension", "anger"))), "vulnerability": _scale(sum(v for k, v in emo if k in ("grief", "shame", "tenderness", "fear"))),
                     "energy": round(energy, 1), "dance": MODE_DANCE[mode], "intensity": INTENSITY[mode], "why": why})
-    return {"project": {"profile": profile}, "scenes": out, "made": int(time.time())}
+    return {"project": {"profile": profile}, "song": {"bpm": round(float(sm.get("bpm") or 0)), "moods": sorted({str(s.get("mood") or "").strip().lower() for s in sm.get("sections") or [] if str(s.get("mood") or "").strip()})},
+            "scenes": out, "made": int(time.time())}
 
 
 @writes

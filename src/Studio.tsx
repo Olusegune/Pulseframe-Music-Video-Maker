@@ -43,6 +43,9 @@ import { CastBoardSheet } from "./CastBoard";
 import { readFlag, writeFlag } from "./panelState";
 import { NoticeCentre } from "./NoticeCentre";
 import { collectNotices, noticeSummary, type NoticeGo } from "./notices";
+import { WorkspaceMenu } from "./WorkspaceMenu";
+import { WORKSPACES, WORKSPACE_IDS, activeWorkspace, timelineState, type Layout } from "./workspaces";
+import { idlePreview } from "./idlePreview";
 import { attentionStarts, COMPACT_HEIGHT, HEIGHT_MAX, HEIGHT_MIN, PPS_MAX, PPS_MIN, readLayout, stepAttention, writeLayout } from "./timelineView";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
 import { batchOutcome } from "./queueMath";
@@ -69,6 +72,7 @@ import { InsertFrameSheet } from "./InsertFrame";
 import { LayersPanel } from "./Layers";
 import { LayerStrip } from "./LayerStrip";
 import { LayerLanes, LANE_H } from "./LayerLanes";
+import { ALL_TRACKS, DENSITY_NOTE, PRESETS, TRACKS, densityOf, stack, toggleTrack, type Density, type TrackId } from "./timelineTracks";
 import { BrollSheet, type OverShot } from "./BrollSheet";
 import { SimpleBoard } from "./SimpleBoard";
 import { ProductionSheet } from "./ProductionSheet";
@@ -134,7 +138,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     try { const k = `pf-open-director:${project.dir}`; const v = localStorage.getItem(k); localStorage.removeItem(k); return v === "1" || readFlag("pf-director", false); } catch { return false; }
   });
   const setDirector = (v: boolean) => { setDirectorState(v); writeFlag("pf-director", v); };
-  const [inspector, setInspector] = useState(true);
+  const [inspector, setInspectorState] = useState(() => readFlag("pf-inspector", true));     // the inspector open or away, remembered like the timeline
+  const setInspector = (v: boolean | ((x: boolean) => boolean)) => setInspectorState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-inspector", n); return n; });
   const [timelineOpen, setTimelineOpenState] = useState(() => readFlag("pf-timeline", true));     // the timeline can be put away to give the video the room; remembered
   const setTimelineOpen = (v: boolean | ((x: boolean) => boolean)) => setTimelineOpenState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-timeline", n); return n; });
   const needsRef = useRef<ReadonlySet<string>>(new Set());                                  // the shots that need a look, for the key handler
@@ -255,6 +260,13 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     if (inspector || assistOpen) { panelsWere.current = { inspector, assist: assistOpen }; setInspector(false); showAssist(false); }
     else { setInspector(panelsWere.current.inspector || !panelsWere.current.assist); showAssist(panelsWere.current.assist); }
   };
+  // workspaces: a named arrangement of the panels above; choosing one only opens and closes panels (and, for Director, sets the mode)
+  const layoutNow: Layout & { director: boolean } = { inspector, assistant: assistOpen, timeline: timelineState(timelineOpen, tlCompact), director };
+  const applyLayout = (l: Layout) => {
+    setInspector(l.inspector); showAssist(l.assistant);
+    if (l.timeline === "hidden") setTimelineOpen(false); else { setTimelineOpen(true); setTlCompact(l.timeline === "compact"); }
+    if (l.director !== undefined) setDirector(l.director);
+  };
   const sidePanels = useRef(toggleSidePanels);
   sidePanels.current = toggleSidePanels;
   const [filmOpen, setFilmOpen] = useState(false);
@@ -342,6 +354,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     try { await api.setLook(project.dir, l); setLook(l); } catch (e) { setError(errorText(e)); }
   };
   const planName = project.directed ? "directed" : "production";
+  // a picture for each scene in Scene direction: the first keyframe the project already has for one of its shots (nothing is made or paid for)
+  const sceneStills = useMemo(() => { const k = keyframes[planName] ?? {}; const out: Record<number, string> = {}; for (const sc of scenes) { const f = sc.shots.map((x) => k[x.id]).find(Boolean); if (f) out[sc.number] = f; } return out; }, [keyframes, planName, scenes]);
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const latest = useMemo(() => latestJobs(jobs, planName), [jobs, planName]);
   // Review judges the newest finished take of each shot (a newer failed attempt doesn't hide it).
@@ -529,6 +543,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
   const current = shots.find((s) => time >= s.start && time < s.end) ?? null;
   const shown = pinned && sel?.kind === "shot" ? shots.find((s) => s.id === sel.id) ?? current : current;
+  const idle = plan ? idlePreview(shots, boardShot, sel?.kind === "shot" ? sel.id : null, playing, !!shown) : null;
   // the player's caption follows your edits (Export > Lyric captions): changed wording, hidden lines
   const [capLines, setCapLines] = useState<{ text: string; start: number; end: number; hidden: boolean }[]>([]);
   useEffect(() => {
@@ -749,13 +764,14 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <FileSection />
             </div>}
           </div>}
-          {plan && <button className="btn ghost cmd-btn" onClick={() => setCommanding(true)} title="Tell the Director what to change, in plain words (Ctrl+K)">Ask the Director <kbd>Ctrl K</kbd></button>}
+          {plan && <button className="icon-btn cmd-btn" onClick={() => setCommanding(true)} title="Ask the Director: tell it what to change, in plain words (Ctrl+K)" aria-label="Ask the Director"><I.Sparkle size={18} /></button>}
           {primary && <button className="btn hero" onClick={runPrimary} disabled={primary.id === "direct" && !!job} title={primary.title} data-primary={primary.id}>{primary.label}</button>}
+          <WorkspaceMenu active={activeWorkspace(layoutNow)} current={layoutNow} onApply={applyLayout} />
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
         </header>
-        {plan && <GoldenStrip onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep}
+        {plan && <GoldenStrip calm onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep}
           extra={!director && <button className="btn small sm-open" onClick={() => setCardsOpen(true)} title="One card per shot. Say what we see, make the pictures, then the video"><I.Wand size={14} /> Shot cards</button>} />}
         {!assistOpen && whatsNext}
 
@@ -776,6 +792,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               shown && boardShot.get(shown.id)?.keyframe ? <img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.keyframe}`)} /> : null}
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
                                  hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
+              idle ? <><img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${idle.src}`)} /><span className="viewer-idle" role="note">Preview: {idle.id} {idle.what}, not playing</span></> :
               <div className="empty">{plan ? "Press play to preview the song map" : "Add a script or press Direct My Video to plan shots"}</div>}
             {plan && <PlayerBroll dir={project.dir} time={time} playing={playing} stamp={`${brollOpen}:${jobs.length}:${histTick}`} />}
             <PlayerOverlays dir={project.dir} time={time} beat={beatGrid(map)} accents={map?.accents} selected={layersOpen ? layerSel : null} onSelect={layersOpen ? setLayerSel : undefined} />
@@ -909,7 +926,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {styleOpen && <StyleBibleSheet dir={project.dir} onClose={() => setStyleOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onPickLook={() => { setStyleOpen(false); setLookOpen(true); }} />}
       {presetsOpen && <PresetLibrarySheet dir={project.dir} onClose={() => setPresetsOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {pdOpen && <PerformanceDirectorSheet dir={project.dir} songPath={project.song_path} onClose={() => setPdOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
-      {directionOpen && <DirectionSheet dir={project.dir} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
+      {directionOpen && <DirectionSheet dir={project.dir} stills={sceneStills} onClose={() => setDirectionOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {integrityOpen && <IntegritySheet dir={project.dir} onClose={() => setIntegrityOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); setIntegrityOpen(false); }} />}
       {voicesOpen && <VoicesSheet dir={project.dir} onClose={() => setVoicesOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
@@ -1026,6 +1043,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           { id: "play", label: playing ? "Pause" : "Play", keys: "Space", run: toggle },
           { id: "mute", label: muted ? "Unmute the player" : "Mute the player", keys: "M", run: () => setMuted((m) => !m) },
           { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
+          ...WORKSPACE_IDS.map((id) => ({ id: `workspace-${id}`, label: `Workspace: ${WORKSPACES[id].label}`, hint: WORKSPACES[id].note, run: () => applyLayout(WORKSPACES[id].layout) })),
           { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
           { id: "wide", label: inspector || assistOpen ? "Hide both side panels" : "Bring the side panels back", keys: "\\", run: toggleSidePanels },
           { id: "timeline", label: timelineOpen ? "Hide the timeline" : "Show the timeline", keys: "Ctrl+J", run: () => setTimelineOpen((v) => !v) },
@@ -1379,11 +1397,26 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
     const s = scroll.current;
     const next = Math.max(6, Math.min(maxPps, Math.round(pps * f)));
     if (next === pps) return;
-    const ax = anchorPx ?? (s ? s.clientWidth / 2 : 0);
+    const inView = s ? time * pps - s.scrollLeft : -1;                       // the buttons zoom around the playhead when it is in view, else the middle
+    const ax = anchorPx ?? (s && inView >= 0 && inView <= s.clientWidth ? inView : s ? s.clientWidth / 2 : 0);
     const t = ((s?.scrollLeft ?? 0) + ax) / pps;
     setPps(next);
     requestAnimationFrame(() => { if (s) s.scrollLeft = Math.max(0, t * next - ax); });
   };
+  // which tracks show: every one by default; the presets (Compact, Standard, Professional) and single tracks are remembered for this project. Compact (the button and Ctrl+Shift+J) shows the Compact set.
+  const [tracks, setTracksState] = useState<TrackId[]>(() => readLayout(dir).tracks ?? [...ALL_TRACKS]);
+  const [densityMenu, setDensityMenu] = useState(false);
+  const [maxed, setMaxed] = useState(false);                                           // the timeline takes most of the window, until you put it back
+  const densityRef = useRef<HTMLDivElement>(null);
+  useDismiss(densityRef, densityMenu, () => setDensityMenu(false));
+  const setTracks = (t: TrackId[]) => { setTracksState(t); writeLayout(dir, { tracks: t }); };
+  const show: readonly TrackId[] = compact ? PRESETS.compact : tracks;
+  const density = densityOf(show);
+  const chooseDensity = (d: Exclude<Density, "custom">) => {
+    if (d === "compact") { if (!compact) onCompact(); return; }
+    setTracks([...PRESETS[d]]); if (compact) onCompact();
+  };
+  const flipTrack = (id: TrackId) => { const next = toggleTrack(show, id); if (next.length === 0) return; setTracks(next); if (compact) onCompact(); };
   const [sized, setSized] = useState(() => !!readLayout(dir).sized);                 // a height the person chose is kept, however short
   const [fullHeight, setHeight] = useState(() => { const l = readLayout(dir); return l.height && (l.sized || l.height >= TL_MIN_SAVED) ? l.height : defaultTimelineHeight(); });
   const height = compact ? COMPACT_HEIGHT : fullHeight;
@@ -1482,12 +1515,16 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
   };
 
   if (!map) return <section className="timeline"><div className="tl-head">No song map yet.</div></section>;
-  const reserve = 28 + Math.min(Math.max(1, laneN), 3) * LANE_H + 18;      // the transition row and up to three layer lanes fit without scrolling; more lanes scroll
-  const shown = Math.max(Math.min(height, Math.round(window.innerHeight * 0.6)), compact || sized ? 0 : 34 + 136 + reserve + CARD_MIN);      // unless the person chose a height, never so short that the shot pictures are slivers
-  const cardH = Math.max(compact || sized ? 40 : CARD_MIN, shown - 34 - 136 - reserve);
+  const on = new Set(show);
+  const topH = stack(show, 0, 0, 0).topH;                                 // the rows above the layer lanes
+  const reserve = (on.has("transitions") ? 28 : 0) + (on.has("overlays") ? Math.min(Math.max(1, laneN), 3) * LANE_H + 18 : 0);      // the transition row and up to three layer lanes fit without scrolling; more lanes scroll
+  const cap = Math.round(window.innerHeight * (maxed ? 0.8 : 0.6));
+  const shown = Math.max(Math.min(maxed ? cap : height, cap), compact || sized ? 0 : 34 + topH + 18 + reserve + CARD_MIN);      // unless the person chose a height, never so short that the shot pictures are slivers
+  const cardH = Math.max(compact || sized ? 40 : CARD_MIN, shown - 34 - topH - 18 - reserve);
   // top to bottom: sections, waveform, lyrics, the layer lanes (overlay tracks sit above the video, as in an editor), the shots, the transition handles
   const spokenH = spokenN ? spokenN * SPOKEN_ROW_H + 6 : 0;                         // one row per speaker, under the lyrics
-  const laneTop = 118 + spokenH, lanesH = Math.max(1, laneN) * LANE_H + 10, shotsTop = laneTop + lanesH, transTop = shotsTop + cardH + 6;
+  const st = stack(show, spokenH, Math.max(1, laneN) * LANE_H + 10, cardH);
+  const laneTop = st.overlays, shotsTop = st.shots, transTop = st.transitions;
   return (
     <section className="timeline" aria-label="Timeline" style={{ height: shown, ["--card-h" as string]: `${cardH}px` }}>
       <div className="tl-resize" onPointerDown={drag} title="Drag to resize" />
@@ -1515,32 +1552,41 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
           <button className="icon-btn" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">−</button>
           <button className="btn ghost small" onClick={() => { const s = scroll.current; if (s && dur) setPps(Math.floor(s.clientWidth / dur)); }}>Fit</button>
           <button className="icon-btn" onClick={() => zoom(1.5)} aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">+</button>
-          <button className={`btn ghost small ${compact ? "on" : ""}`} onClick={onCompact} aria-pressed={compact} title="Compact timeline: just the song map and the shots (Ctrl+Shift+J)">Compact</button>
+          <div className="tl-density" ref={densityRef}>
+            <button className="btn ghost small" onClick={() => setDensityMenu((v) => !v)} aria-expanded={densityMenu} aria-haspopup="menu" title="Which tracks the timeline shows (Compact: Ctrl+Shift+J)">{density === "custom" ? "Custom" : density[0].toUpperCase() + density.slice(1)} ▾</button>
+            {densityMenu && <div className="tl-add-menu tl-density-menu" role="menu" aria-label="Timeline density">
+              {(Object.keys(PRESETS) as Exclude<Density, "custom">[]).map((d) => <button key={d} role="menuitemradio" aria-checked={density === d} onClick={() => { chooseDensity(d); setDensityMenu(false); }}>
+                <b>{d[0].toUpperCase() + d.slice(1)}</b><small>{DENSITY_NOTE[d]}</small></button>)}
+              <div className="menu-h" role="presentation">Tracks</div>
+              {TRACKS.map(([id, name]) => <button key={id} role="menuitemcheckbox" aria-checked={show.includes(id)} onClick={() => flipTrack(id)}>{show.includes(id) ? "✓ " : "\u2003"}{name}</button>)}
+            </div>}
+          </div>
+          <button className={`btn ghost small ${maxed ? "on" : ""}`} onClick={() => setMaxed((v) => !v)} aria-pressed={maxed} title={maxed ? "Put the timeline back" : "Give the timeline most of the window"}>{maxed ? "Restore" : "Maximize"}</button>
         </div>
       </div>
-      <div className="tl-scroll" ref={scroll} onScroll={(e) => setLeft((e.currentTarget as HTMLElement).scrollLeft)}>
-        <div className="tl-inner" style={{ width: inner, height: Math.max(transTop + 28, 0) }} onClick={clickSeek}>
-          <div className="tl-sections">
+      <div className="tl-scroll" ref={scroll} tabIndex={0} role="region" aria-label="Timeline tracks (arrow keys scroll)" onScroll={(e) => setLeft((e.currentTarget as HTMLElement).scrollLeft)}>
+        <div className="tl-inner" style={{ width: inner, height: Math.max(st.shotsH, 0) }} onClick={clickSeek}>
+          {on.has("sections") && <div className="tl-sections" style={{ top: st.sections }}>
             {map.sections.map((s, i) => (
               <div key={i} className="tl-section" style={{ left: x(s.start), width: x(s.end - s.start) - 2 }}
                    onClick={(e) => { e.stopPropagation(); onSelect({ kind: "section", index: i }); onSeek(s.start); }}>
                 {(s.group && s.group.length > 2 ? s.group : s.label).toUpperCase()}</div>
             ))}
-          </div>
-          <canvas className="tl-wave" ref={wave} onPointerDown={scrub} title="Drag to scrub" />
-          <div className="tl-lyrics">
+          </div>}
+          <canvas className="tl-wave" ref={wave} onPointerDown={scrub} title="Drag to scrub" style={{ top: st.music, display: on.has("music") ? undefined : "none" }} />
+          {on.has("lyrics") && <div className="tl-lyrics" style={{ top: st.lyrics }}>
             {map.lyrics.filter((l) => l.start != null && x(l.end ?? l.start!) >= left - 200 && x(l.start!) <= left + width + 200).map((l, i) => (
               <div key={i} className="tl-lyric" title={l.text} style={{ left: x(l.start!), width: Math.max(18, x((l.end ?? l.start!) - l.start!)) }}>{l.text}</div>
             ))}
-          </div>
-          <SpokenLanes dir={dir} pps={pps} top={118} onCount={setSpokenN} onOpen={() => onSpoken?.()} onSeek={onSeek} />
+          </div>}
+          {on.has("spoken") && <SpokenLanes dir={dir} pps={pps} top={st.spoken} onCount={setSpokenN} onOpen={() => onSpoken?.()} onSeek={onSeek} />}
           <div className="tl-shots" style={{ top: shotsTop }}>
             <StoryCards dir={dir} shots={board} pps={pps} view={[left, left + width]} selected={sel?.kind === "shot" ? sel.id : null}
                         thumbs={thumbs} want={want} onOpen={onOpen} onSelect={(id) => onSelect({ kind: "shot", id })} />
           </div>
-          <TransitionHandles dir={dir} shots={board} pps={pps} top={transTop} onChanged={onBoardChanged} />
-          <LayerLanes dir={dir} pps={pps} duration={dur} selected={layerSel} onSelect={onLayerSelect} top={laneTop} onCount={setLaneN} time={time} onSeek={onSeek}
-                      snap={snapPoints({ downbeats: map.downbeats, lyrics: map.lyrics, shots: board, playhead: time })} />
+          {on.has("transitions") && <TransitionHandles dir={dir} shots={board} pps={pps} top={transTop} onChanged={onBoardChanged} />}
+          {on.has("overlays") && <LayerLanes dir={dir} pps={pps} duration={dur} selected={layerSel} onSelect={onLayerSelect} top={laneTop} onCount={setLaneN} time={time} onSeek={onSeek}
+                      snap={snapPoints({ downbeats: map.downbeats, lyrics: map.lyrics, shots: board, playhead: time })} />}
           <div className="playhead" style={{ left: x(time) }} />
         </div>
       </div>

@@ -9,10 +9,10 @@ export function priceText(m: Pick<FoundModel, "price_usd">): string {
 }
 
 /** The line at the top. Pure. */
-export function discoverySummary(d: Pick<Discovery, "new" | "cheap" | "cloud">): string {
+export function discoverySummary(d: Pick<Discovery, "new" | "cheap" | "cloud"> & { newer?: number }): string {
   if (!d.cloud.length) return "No Wan, LTX or similar models were found in the providers' lists yet.";
-  const bits = [d.new ? `${d.new} new since the last look` : "", d.cheap ? `${d.cheap} at or under the cheap line` : ""].filter(Boolean);
-  return `${d.cloud.length} budget and open-weight video models found${bits.length ? ": " + bits.join(", ") : ""}.`;
+  const bits = [d.new ? `${d.new} new since the last look` : "", d.newer ? `${d.newer} newer than the version PULSEFRAME uses` : "", d.cheap ? `${d.cheap} at or under the cheap line` : ""].filter(Boolean);
+  return `${d.cloud.length} budget, open-weight and flagship video models found${bits.length ? ": " + bits.join(", ") : ""}.`;
 }
 
 /** New and cheap models: the providers' own lists searched for the families that are cheap to run (Wan, LTX, Hunyuan, Hailuo, Vidu, PixVerse and others), the new ones first, with real prices.
@@ -39,7 +39,7 @@ export function NewModelsSheet({ dir, onClose, onChanged }: { dir: string; onClo
           <div><h2>New and cheap models</h2><p className="sub" role="status">{busy ? "Looking…" : d ? discoverySummary(d) : ""}</p></div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
         </div>
-        <p className="dim">Cheap, free and open models come first. PULSEFRAME reads Kie.ai's and fal.ai's own model lists and finds Wan, LTX and similar families as they appear. Looking costs nothing and sends nothing to be made.</p>
+        <p className="dim">Cheap, free and open models come first. PULSEFRAME reads Kie.ai's and fal.ai's own model lists and finds Wan, LTX and similar families as they appear, and newer versions of Kling and Magi. Choosing one only makes it this project's video model: nothing is made, and the price is shown before any render. Looking costs nothing and sends nothing to be made.</p>
         {err && <div className="error-text" role="alert">{err}</div>}
         {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
 
@@ -56,7 +56,7 @@ export function NewModelsSheet({ dir, onClose, onChanged }: { dir: string; onClo
             <div key={`${m.provider}:${m.model}`} className="nm-row">
               <div><b>{m.title}</b>
                 <div className="dim">{m.provider === "kie" ? "Kie.ai" : "fal.ai"} · {m.label} · {priceText(m)}</div>
-                <div className="nm-tags">{m.new && <span className="brain-cost cost-low-cost">New</span>}{m.cheap && <span className="brain-cost cost-free">Cheap</span>}{!m.known && <span className="brain-cost cost-paid">Not yet proven here</span>}</div></div>
+                <div className="nm-tags">{m.new && <span className="brain-cost cost-low-cost">New</span>}{m.newer && <span className="brain-cost cost-low-cost">Newer version</span>}{m.flagship && <span className="brain-cost cost-paid">Flagship: check the price</span>}{m.cheap && <span className="brain-cost cost-free">Cheap</span>}{!m.known && <span className="brain-cost cost-paid">Not yet proven here</span>}</div></div>
               <button className="btn small" onClick={() => use(m)}>Use for this project</button>
             </div>))}
           {d && d.cloud.length === 0 && <p className="dim">Nothing found. Press Look for new models, or add a Kie.ai or fal.ai key in Settings.</p>}
