@@ -41,6 +41,8 @@ import { DirectorsReviewSheet } from "./DirectorsReview";
 import { SoundLanesSheet } from "./SoundLanes";
 import { CastBoardSheet } from "./CastBoard";
 import { readFlag, writeFlag } from "./panelState";
+import { WorkspaceMenu } from "./WorkspaceMenu";
+import { WORKSPACES, WORKSPACE_IDS, activeWorkspace, timelineState, type Layout } from "./workspaces";
 import { idlePreview } from "./idlePreview";
 import { attentionStarts, COMPACT_HEIGHT, HEIGHT_MAX, HEIGHT_MIN, PPS_MAX, PPS_MIN, readLayout, stepAttention, writeLayout } from "./timelineView";
 import { QueueChip, RenderQueueSheet, useQueue } from "./RenderQueue";
@@ -134,7 +136,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     try { const k = `pf-open-director:${project.dir}`; const v = localStorage.getItem(k); localStorage.removeItem(k); return v === "1" || readFlag("pf-director", false); } catch { return false; }
   });
   const setDirector = (v: boolean) => { setDirectorState(v); writeFlag("pf-director", v); };
-  const [inspector, setInspector] = useState(true);
+  const [inspector, setInspectorState] = useState(() => readFlag("pf-inspector", true));     // the inspector open or away, remembered like the timeline
+  const setInspector = (v: boolean | ((x: boolean) => boolean)) => setInspectorState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-inspector", n); return n; });
   const [timelineOpen, setTimelineOpenState] = useState(() => readFlag("pf-timeline", true));     // the timeline can be put away to give the video the room; remembered
   const setTimelineOpen = (v: boolean | ((x: boolean) => boolean)) => setTimelineOpenState((cur) => { const n = typeof v === "function" ? v(cur) : v; writeFlag("pf-timeline", n); return n; });
   const needsRef = useRef<ReadonlySet<string>>(new Set());                                  // the shots that need a look, for the key handler
@@ -253,6 +256,13 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const toggleSidePanels = () => {
     if (inspector || assistOpen) { panelsWere.current = { inspector, assist: assistOpen }; setInspector(false); showAssist(false); }
     else { setInspector(panelsWere.current.inspector || !panelsWere.current.assist); showAssist(panelsWere.current.assist); }
+  };
+  // workspaces: a named arrangement of the panels above; choosing one only opens and closes panels (and, for Director, sets the mode)
+  const layoutNow: Layout & { director: boolean } = { inspector, assistant: assistOpen, timeline: timelineState(timelineOpen, tlCompact), director };
+  const applyLayout = (l: Layout) => {
+    setInspector(l.inspector); showAssist(l.assistant);
+    if (l.timeline === "hidden") setTimelineOpen(false); else { setTimelineOpen(true); setTlCompact(l.timeline === "compact"); }
+    if (l.director !== undefined) setDirector(l.director);
   };
   const sidePanels = useRef(toggleSidePanels);
   sidePanels.current = toggleSidePanels;
@@ -735,6 +745,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           </div>}
           {plan && <button className="icon-btn cmd-btn" onClick={() => setCommanding(true)} title="Ask the Director: tell it what to change, in plain words (Ctrl+K)" aria-label="Ask the Director"><I.Sparkle size={18} /></button>}
           {primary && <button className="btn hero" onClick={runPrimary} disabled={primary.id === "direct" && !!job} title={primary.title} data-primary={primary.id}>{primary.label}</button>}
+          <WorkspaceMenu active={activeWorkspace(layoutNow)} current={layoutNow} onApply={applyLayout} />
           <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
           <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
           <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
@@ -1009,6 +1020,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           { id: "play", label: playing ? "Pause" : "Play", keys: "Space", run: toggle },
           { id: "mute", label: muted ? "Unmute the player" : "Mute the player", keys: "M", run: () => setMuted((m) => !m) },
           { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
+          ...WORKSPACE_IDS.map((id) => ({ id: `workspace-${id}`, label: `Workspace: ${WORKSPACES[id].label}`, hint: WORKSPACES[id].note, run: () => applyLayout(WORKSPACES[id].layout) })),
           { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
           { id: "wide", label: inspector || assistOpen ? "Hide both side panels" : "Bring the side panels back", keys: "\\", run: toggleSidePanels },
           { id: "timeline", label: timelineOpen ? "Hide the timeline" : "Show the timeline", keys: "Ctrl+J", run: () => setTimelineOpen((v) => !v) },
