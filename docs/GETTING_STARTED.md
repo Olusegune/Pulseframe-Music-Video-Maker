@@ -50,7 +50,9 @@ Once you have projects, Home opens with **Continue where you left off**: your la
 
 The **Dance** button on the left rail (or *Dance Studio* in the command palette) holds the Move Library: 104 dances and steps from 16 traditions around the world (Afrobeats, amapiano, neo-soul, highlife-style West African, Central and East African, hip-hop, dancehall, Latin, bhangra and other South Asian, K-pop, jazz, swing and funk, house, Middle Eastern). Each move gives its tempo, its energy, what the body does and the poses it starts and ends in.
 
-1. **Where should the dance come from?** Choose one or more traditions, or none for everything that fits the song's tempo. Optionally press **Make signature** on a move to choose the chorus move yourself.
+The Dance Studio has three parts: the traditions on the left (each with a picture), the moves in the middle (as a grid or a list, with search), and the selected move on the right (how it starts, moves and ends, and any reference clips you attached). The pictures are illustrations of whole traditions, not of single moves, and are never sent to any model. The design controls stay at the bottom.
+
+1. **Where should the dance come from?** Choose one or more traditions, or none for everything that fits the song's tempo. **Browse** under a tradition only filters the list; the tick is what the design uses. Optionally press **Make signature** on a move to choose the chorus move yourself.
 2. **Design the dance for my song.** It is free and instant and calls no AI. It plans every shot from the song's tempo, sections and energy: one signature move in every chorus, gentler moves in verses, a phrase of moves in a long shot, the group's shape and whether they move in unison, mirrored or as a canon. **Try different moves** gives another version. The plan goes into every dance shot's prompt.
 3. **Pose to pose** (on by default) also sets each move's last pose as the shot's end picture, unless the shot already has one. Open the shot's Start and End frames to see and edit it.
 

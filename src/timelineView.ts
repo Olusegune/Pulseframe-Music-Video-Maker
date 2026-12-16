@@ -3,7 +3,9 @@
 type Store = Pick<Storage, "getItem" | "setItem">;
 const local = (): Store | null => { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; } };
 
-export type TlLayout = { pps?: number; height?: number; compact?: boolean; sized?: boolean };   // sized: the person dragged the height themselves, so it is kept however short
+import { cleanTracks, type TrackId } from "./timelineTracks";
+
+export type TlLayout = { pps?: number; height?: number; compact?: boolean; sized?: boolean; tracks?: TrackId[] };   // sized: the person dragged the height themselves, so it is kept however short
 
 export const PPS_MIN = 6;
 export const PPS_MAX = 400;
@@ -29,6 +31,8 @@ export function readLayout(dir: string, store: Store | null = local()): TlLayout
   if (height !== undefined) out.height = height;
   if (o.compact === true) out.compact = true;
   if (o.sized === true) out.sized = true;
+  const tracks = cleanTracks(o.tracks);
+  if (tracks && tracks.length > 0) out.tracks = tracks;
   return out;
 }
 

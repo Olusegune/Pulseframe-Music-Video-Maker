@@ -130,8 +130,8 @@ export type VoiceLine = { index: number; section: string; text: string; start: n
 export type LinePeaks = { source: "voice" | "song"; audio: string; bars: Record<string, number[]> };
 export type VoiceGroups = { separable: boolean; semitones: number; groups: { id: number; hz: number; lines: number }[] };
 export type VoiceList = { lines: VoiceLine[]; cast: string[]; modes: string[]; tagged: number; has_vocals: boolean; changed?: number; guessed?: number; voices?: VoiceGroups };
-export type FoundModel = { provider: "kie" | "fal"; model: string; title: string; family: string; label: string; new: boolean; known: boolean; price_usd: number | null; cheap: boolean };
-export type Discovery = { cloud: FoundModel[]; local: { reachable: boolean; installed: { file: string; family: string; ready: boolean }[]; advice: string }; notes: string[]; new: number; cheap: number; checked: number; cheap_usd: number };
+export type FoundModel = { provider: "kie" | "fal"; model: string; title: string; family: string; label: string; new: boolean; known: boolean; price_usd: number | null; cheap: boolean; flagship?: boolean; newer?: boolean };
+export type Discovery = { cloud: FoundModel[]; local: { reachable: boolean; installed: { file: string; family: string; ready: boolean }[]; advice: string }; notes: string[]; new: number; newer?: number; cheap: number; checked: number; cheap_usd: number };
 export type LipMeasure = { shot: string; r: number | null; confident: boolean; lag_s: number | null; suggest: number; note: string };
 export type GuideTip = { id: "voices" | "dance" | "check"; open: string; label: string; text: string };
 export type FinishMode = { usd: number | null; free: boolean; approx: boolean; label: string; reason: string };
@@ -156,7 +156,7 @@ export type AdvisorRead = { generated_at: string; budget_usd: number | null; ret
   models_used: Record<string, number>; unmet: { shot: string; needs: string[]; why: string }[]; reused: number; keys_missing: string[]; notes: string[]; over_budget: boolean;
   shots: { shot: string; scene: number; kinds: string[]; model: AdvisorModel | null; usd: number; reused: boolean; unmet: string[]; why: string }[] }> };
 export type SceneReading = { scene: number; heading: string; start: number; end: number; mode: string; auto_mode: string; overridden: boolean; dominant: string; secondary: string; motivation: string; subtext: string;
-  tension: number; vulnerability: number; energy: number; dance: boolean | null; intensity: number; why: string[] };
+  tension: number; vulnerability: number; energy: number; dance: boolean | null; intensity: number; why: string[]; section?: string };
 export type DanceRef = { file: string; note: string; added: number };
 export type SongPreset = { id: string; name: string; style: string; avoid: string; prompt: string; bpm: number };
 export type DancePlanResult = { signature: { id: string; name: string }; shots: number; skipped?: number; end_poses: number; moves_used: number; seconds_per_8_count: number };
@@ -550,7 +550,7 @@ export const api = {
   worldPeople: (dir: string) => invoke<{ characters: { id: string; name: string; pictures: number }[] }>("stylebible", { dir, action: "project_characters", data: {} }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
   advisor: (dir: string, action: "advise" | "apply" | "shot" | "recommend", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
-  direction: <T = { project: { profile: string }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
+  direction: <T = { project: { profile: string }; song?: { bpm: number; moods: string[] }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
   checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),
   directorsCut: <T = unknown>(dir: string, action: "plan" | "make" | "put_back" | "status", data: Record<string, unknown> = {}) => invoke<T>("directors_cut", { dir, action, data }),

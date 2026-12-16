@@ -1,8 +1,37 @@
 ## Next (not yet versioned)
 
 - **The inspector says where you are.** A line at the top of the inspector shows Project › Scene › Shot (or Project › Section for a song section). "Project" takes you back to the project page, and arrows step to the previous or next shot (with "4/23"), so you can go through the film without going back to the timeline. Nothing else in the inspector moved. Not included: a separate inspector for a cast member or a media asset (those still open their own sheets).
+- **Notification centre.** An Alerts button on the left rail (with a count) and "Notifications" in the command palette open one list of what needs you: failed renders (with the first reason), shots the review wants you to look at, keyframes that failed their check, shots with plan notes, what the free look check found, and keyframes waiting for approval. Each line says what and where, and its button opens the place that deals with it. It is built from what the Studio already knows, so it makes no new calls and changes nothing by itself. The existing warning dots and banners are unchanged.
+- **Workspaces.** A new menu in the top bar (and the command palette) arranges the panels in one click: Studio (balanced), Cinema (inspector away, timeline low), Editing (side panels away, full timeline) and Director (inspector open, Director Mode). You can save your own layouts by name (up to eight). A workspace only opens and closes panels; the project is the same in every one, and only Director changes the mode. The inspector now stays open or away between sessions. The menu icon steps aside on narrow windows and beside the docked assistant so the top bar still fits.
+- **Timeline density.** A new menu beside Fit chooses what the timeline shows: Compact (song sections, music, shots), Standard (adds lyrics, spoken lines and transitions) or Professional (every track, including overlays; the default, so nothing you have disappears). Single tracks can be switched on or off from the same menu and the choice is remembered for each project. Compact is still Ctrl+Shift+J. Maximize gives the timeline most of the window until you restore it. The zoom buttons zoom around the playhead. The timeline's scroll area can now be reached and scrolled with the keyboard. Hiding a track only hides its row; the shots are always shown and nothing is deleted.
+- **Acting redesign.** Each of the five acting styles is a picture card with its size meter (Restrained 1, Natural 2, Expressive 3, Dramatic 4, Energetic 5), and no card shows as chosen until you pick one. Overrides, Emotional arc and Signature gestures are tabs; the arc and gestures are read when first opened and keep unsaved edits while you switch. Each character and scene row says Inherited or Your override, with a one-click reset, and Saved appears only after the engine confirms. Music energy (Automatic, Maximum, Off), the priority order and the engine are unchanged. The pictures are illustrative only and never reach a model.
+- **Calmer Studio.** The nine-step progress row is one line (the stage and the next step); click it for every step, and it remembers your choice. Ask the Director is a quiet icon in the top bar (Ctrl+K and the Actions menu still open it). The Materials list folds away when nothing is missing. When nothing is playing and no shot is under the playhead, the viewer shows the selected shot's keyframe or still, labelled as a preview, instead of black; a playing film is never replaced. Nothing was removed.
+- **Scene direction redesign.** The scene list searches and filters by how a scene is played, and shows a picture beside each scene when the project already has a keyframe for it (nothing is generated). The chosen scene has a header with its time span and arrows to the previous and next scene, meters with icons, five approach cards with room for a picture (an icon until the pictures are added), and a footer with the song's tempo, the scene's section and the mood. The engine reading now also returns the song and each scene's section. Your choices, saving and "Use these in the acting" work as before.
 
 # Changelog
+
+## Next (not yet versioned)
+
+- **Direction Library redesign.** The library is now a picture-led workspace: region tabs, filters for mood, genre, visual style and energy, grid or list, eight to a page with page buttons, a live count, and a panel with the director's brief (camera, lighting, editing, movement, design) and the colour palette. Each direction shows a 16:9 cinematic picture (30 of the 31 built-in directions; Country and Sky is held back until a cultural review, and your own directions show their palette), a slim palette strip, and a larger picture in the panel, marked as an illustrative concept, never a reference. Apply this direction does what Use this direction did, and Save to my library keeps an editable copy of a built-in direction. Nothing about how directions are matched, applied or saved has changed.
+- **New and cheap models now also finds the newest Kling and Magi.** When fal.ai or Kie.ai list a later Kling than the one PULSEFRAME uses (for example Kling 4.0 or 4.5 Preview) or a Magi model, it appears in the list with a Newer version and a Flagship tag, new ones first. Choosing one only sets it as the project's video model; it renders nothing, the price is shown before any render, and PULSEFRAME's built-in Kling is never switched for you. Kling avatar, lip-sync and effects models and text-only models are left out. Magi is not built in because it has no real test render yet.
+## 1.120.3 (2026-12-15) preview build
+
+- **Bronze sculpture pictures for the 88 moves that only had a simple mannequin.** Every move except the four ceremonial ones now has a bronze illustration, all marked Illustrative. They are drafts no dancer has checked, never sent to any model, and not a movement reference. Some are cropped from larger sheets (358 px) and shown at 384 px, so they are slightly soft. The picture tags are a little larger.
+
+## 1.120.2 (2026-12-15) preview build
+
+- **Filter the Dance Studio moves** by energy (gentle, medium, lively, high energy) and by whether they suit one dancer or a group. The filters only change the list and the count; they never change which traditions the design uses.
+
+## 1.120.1 (2026-12-15) preview build
+
+- **Sharper move pictures** in the Dance Studio (the supplied 384 px files), and an at-a-glance list (BPM, energy, solo or group, counts) for the selected move.
+
+## 1.120.0 (2026-12-15) preview build
+
+- **A new Dance Studio.** The traditions are picture cards (all 16), the moves show as a grid or a list with search, and the move you pick opens beside them with how it starts, moves and ends, the tradition's background and any reference clips you attached. The design controls stay at the bottom. The design itself is unchanged: still free, local and instant.
+- **A picture for each of the 100 moves**, marked Illustrative or Pose study. They are drafts no dancer has checked, they are never sent to any model, and the four ceremonial moves have none. A move you add or correct never wears a built-in picture.
+- **Motion studies** for three moves (Shaku Shaku, Shoulder sway, Disco point): short silent loops that play only when you ask, only for the selected move, and stay off if your system asks for reduced motion. They are not timed to your song.
+- A slow older search answer can no longer replace a newer one.
 
 ## 1.119.0 (2026-12-15) preview build
 
