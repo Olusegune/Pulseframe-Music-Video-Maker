@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import * as I from "./icons";
 import "./palette.css";
+import { arrange, groupOf, readRecent, remember, writeRecent } from "./paletteGroups";
 
 export type Command = { id: string; label: string; hint?: string; keys?: string; run: () => void };
 export type ShotRef = { id: string; start: number };
@@ -27,15 +28,20 @@ export function Palette({ commands, shots, onShot, onClose }: { commands: Comman
   const [at, setAt] = useState(0);
   const box = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const [recent] = useState(readRecent);
   const hit = useMemo(() => filterPalette(q, commands, shots), [q, commands, shots]);
-  const rows = useMemo(() => [
-    ...hit.commands.map((c) => ({ key: c.id, label: c.label, hint: c.hint, keys: c.keys, run: c.run })),
-    ...hit.shots.map((s) => ({ key: `shot-${s.id}`, label: `Go to shot ${s.id}`, hint: undefined, keys: undefined, run: () => onShot(s.id) })),
-  ], [hit, onShot]);
+  type Row = { key: string; label: string; hint?: string; keys?: string; run: () => void; group?: string; head?: string };
+  const searching = q.trim().length > 0;
+  const rows = useMemo<Row[]>(() => {
+    const cmdRow = (c: Command, head?: string): Row => ({ key: c.id, label: c.label, hint: c.hint, keys: c.keys, run: c.run, group: searching ? groupOf(c.id) : undefined, head });
+    const shotRows: Row[] = hit.shots.map((s) => ({ key: `shot-${s.id}`, label: `Go to shot ${s.id}`, run: () => onShot(s.id) }));
+    if (searching) return [...hit.commands.map((c) => cmdRow(c)), ...shotRows];
+    return [...arrange(commands, recent).flatMap((sec) => sec.commands.map((c, i) => cmdRow(c, i === 0 ? sec.title : undefined))), ...shotRows];
+  }, [hit, onShot, commands, recent, searching]);
   useEffect(() => { box.current?.focus(); }, []);
   useEffect(() => { setAt(0); }, [q]);
-  useEffect(() => { list.current?.children[at]?.scrollIntoView({ block: "nearest" }); }, [at]);
-  const go = (i: number) => { const r = rows[i]; if (!r) return; onClose(); window.setTimeout(r.run, 0); };
+  useEffect(() => { list.current?.querySelector(`[id="pl-${rows[at]?.key}"]`)?.scrollIntoView({ block: "nearest" }); }, [at]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (i: number) => { const r = rows[i]; if (!r) return; if (!r.key.startsWith("shot-")) writeRecent(remember(recent, r.key)); onClose(); window.setTimeout(r.run, 0); };
   const key = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); onClose(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); setAt((a) => Math.min(rows.length - 1, a + 1)); }
@@ -50,11 +56,15 @@ export function Palette({ commands, shots, onShot, onClose }: { commands: Comman
                  role="combobox" aria-expanded="true" aria-controls="pl-list" aria-activedescendant={rows[at] ? `pl-${rows[at].key}` : undefined} /></div>
         <ul id="pl-list" className="pl-list" role="listbox" ref={list}>
           {rows.map((r, i) => (
-            <li key={r.key} id={`pl-${r.key}`} role="option" aria-selected={i === at} className={i === at ? "on" : ""} onMouseMove={() => setAt(i)} onClick={() => go(i)}>
-              <span className="pl-label">{r.label}</span>
-              {r.hint && <span className="pl-hint">{r.hint}</span>}
-              {r.keys && <kbd>{r.keys}</kbd>}
-            </li>))}
+            <Fragment key={r.key}>
+              {r.head && <li role="presentation" className="pl-head">{r.head}</li>}
+              <li id={`pl-${r.key}`} role="option" aria-selected={i === at} className={i === at ? "on" : ""} onMouseMove={() => setAt(i)} onClick={() => go(i)}>
+                <span className="pl-label">{r.label}</span>
+                {r.hint && <span className="pl-hint">{r.hint}</span>}
+                {r.group && <span className="pl-group">{r.group}</span>}
+                {r.keys && <kbd>{r.keys}</kbd>}
+              </li>
+            </Fragment>))}
           {!rows.length && <li className="pl-none" role="option" aria-selected="false">Nothing matches “{q}”.</li>}
         </ul>
         <div className="pl-foot"><kbd>↑</kbd><kbd>↓</kbd> choose <kbd>Enter</kbd> do it <kbd>Esc</kbd> close</div>
