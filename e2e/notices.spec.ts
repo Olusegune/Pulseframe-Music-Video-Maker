@@ -8,7 +8,7 @@ test("the Alerts button opens one list of what needs you, and every notice has a
   await expect(dlg).toBeVisible();
   const buttons = dlg.locator(".nc-item .btn");
   const n = await buttons.count();
-  if (n === 0) await expect(dlg.getByRole("status")).toHaveText(/Nothing needs you/);
+  if (n === 0) await expect(dlg.getByRole("status")).toHaveText(/Nothing needs you right now/);
   else for (let i = 0; i < n; i++) await expect(buttons.nth(i)).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(dlg).toHaveCount(0);
