@@ -41,6 +41,8 @@ import { DirectorsReviewSheet } from "./DirectorsReview";
 import { SoundLanesSheet } from "./SoundLanes";
 import { CastBoardSheet } from "./CastBoard";
 import { readFlag, writeFlag } from "./panelState";
+import { NoticeCentre } from "./NoticeCentre";
+import { collectNotices, noticeSummary, type NoticeGo } from "./notices";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 import { WORKSPACES, WORKSPACE_IDS, activeWorkspace, timelineState, type Layout } from "./workspaces";
 import { idlePreview } from "./idlePreview";
@@ -162,6 +164,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [lightOpen, setLightOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
   const [watchOpen, setWatchOpen] = useState(false);
   const [danceOpen, setDanceOpen] = useState(false);
   const [prepareFirst, setPrepareFirst] = useState(false);
@@ -576,6 +579,23 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   // the free look check, run again when the keyframes change, so the strip can say what is wrong before any video is paid for
   const kfCount = Object.keys(keyframes[planName] ?? {}).length;
   const [lookFound, setLookFound] = useState<{ title: string; more: number } | null>(null);
+  // the notification centre: failed renders, shots to look at, keyframes waiting and the look check, from what is already known (no calls)
+  const notices = useMemo(() => collectNotices({
+    failed: shots.filter((x) => latest.get(x.id)?.state === "failed").map((x) => ({ shot: x.id, error: latest.get(x.id)?.error ?? null })),
+    attention: shots.filter((x) => needsAttention(latest.get(x.id))).map((x) => x.id),
+    keyframeFail: shots.filter((x) => boardShot.get(x.id)?.keyframe_check === "fail").map((x) => x.id),
+    flagged: shots.filter((x) => (x.flags?.length ?? 0) > 0).map((x) => x.id),
+    pendingKeyframes: Object.keys(pendingKf).length, look: lookFound,
+  }), [shots, latest, boardShot, pendingKf, lookFound]);
+  const noticeInfo = noticeSummary(notices);
+  const goNotice = (go: NoticeGo) => {
+    setNoticesOpen(false);
+    if (go === "queue") setQueueOpen(true);
+    else if (go === "review") setReviewing(true);
+    else if (go === "approve") setApprovingKf(true);
+    else if (go === "look") { setSelectAll(true); setSelecting(true); }
+    else if (go.startsWith("shot:")) { setSel({ kind: "shot", id: go.slice(5) }); setInspector(true); }
+  };
   useEffect(() => {
     if (!plan || !kfCount) { setLookFound(null); return; }
     let live = true;
@@ -678,6 +698,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                title={moreTools ? "Put the specialist tools away" : "Planning, cast, shot and finishing tools. Director Mode shows them always."}><span>{moreTools ? "Less" : "More"}</span><I.Chevron size={10} /></button>}
         </div>
         {plan && <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} />}
+        {plan && <RailBtn icon={<I.Alert />} label="Alerts" onClick={() => setNoticesOpen(true)} badge={noticeInfo.count} />}
         {plan && <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />}
         {plan && <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} />}
         <RailBtn icon={<I.Gear />} label="Settings" onClick={onSettings} />
@@ -911,6 +932,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {danceOpen && <DanceStudio dir={project.dir} onClose={() => setDanceOpen(false)} onDesigned={() => { reloadBoard(); onReload(); }} />}
       {watchOpen && <WatchFilmSheet dir={project.dir} onClose={() => setWatchOpen(false)} onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {picturesOpen && <ChangedPictures dir={project.dir} onClose={() => setPicturesOpen(false)} onChanged={reloadBoard} />}
+      {noticesOpen && <NoticeCentre notices={notices} onClose={() => setNoticesOpen(false)} onGo={goNotice} />}
       {checkOpen && <CheckupSheet dir={project.dir} prepareFirst={prepareFirst} onClose={() => { setCheckOpen(false); setPrepareFirst(false); }}
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
@@ -986,6 +1008,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },
           plan && { id: "pictures", label: "Changed pictures", hint: "Shots still holding an earlier picture of a character, set or prop (free)", run: () => setPicturesOpen(true) },
           plan && { id: "review", label: "Review", run: () => setReviewing(true) },
+          plan && { id: "notices", label: noticeInfo.count ? `Notifications (${noticeInfo.count})` : "Notifications", hint: "Failed renders, shots to look at and keyframes waiting, in one list", run: () => setNoticesOpen(true) },
           plan && { id: "cast", label: "Cast board", hint: "Who wears what, scene by scene, and where it drifts or changes", run: () => setCastOpen(true) },
           plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
           plan && { id: "production", label: "Production run", hint: "The supervised production: what is left to make, the money reserved, and the one batch waiting for your answer (nothing is queued or charged here)", run: () => setProdOpen(true) },
