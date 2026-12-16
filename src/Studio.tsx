@@ -41,6 +41,7 @@ import { DirectorsReviewSheet } from "./DirectorsReview";
 import { SoundLanesSheet } from "./SoundLanes";
 import { CastBoardSheet } from "./CastBoard";
 import { readFlag, writeFlag } from "./panelState";
+import { neighbours, sectionTrail, shotTrail, type Crumb } from "./inspectorContext";
 import { NoticeCentre } from "./NoticeCentre";
 import { collectNotices, noticeSummary, type NoticeGo } from "./notices";
 import { WorkspaceMenu } from "./WorkspaceMenu";
@@ -826,7 +827,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         {layersOpen && <LayersPanel docked dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
         <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
         <Inspector key={histTick} sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
-                   onClose={() => setSel(null)} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
+                   onClose={() => setSel(null)} onSelect={setSel} lookLabel={lookName(styles, look)} onLook={() => setLookOpen(true)}
                    onBroll={plan ? brollFor : undefined}
                    onOpenLibrary={() => setLibraryOpen(true)} onLibraryChanged={reloadBoard}
                    renderPanel={(s: Shot): ShotTabs => {
@@ -1201,8 +1202,8 @@ function Storyboard({ shot, scene, job, hidden }: { shot: Shot; scene?: Scene; j
 
 // ---------------- inspector ----------------
 
-function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, renderPanel, lookLabel, onLook, onOpenLibrary, onLibraryChanged, onBroll }: {
-  onBroll?: (id: string) => void;
+function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, onSelect, renderPanel, lookLabel, onLook, onOpenLibrary, onLibraryChanged, onBroll }: {
+  onBroll?: (id: string) => void; onSelect?: (s: Selection) => void;
   sel: Selection; shots: Shot[]; scenes: Scene[]; map: SongMap | null; plan: Plan | null; director: boolean;
   project: LoadedProject; onClose: () => void; renderPanel: (s: Shot) => ShotTabs; lookLabel: string; onLook: () => void;
   onOpenLibrary: () => void; onLibraryChanged: () => void;
@@ -1210,13 +1211,15 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
   if (sel?.kind === "shot") {
     const s = shots.find((x) => x.id === sel.id);
     if (s) return <ShotInspector shot={s} scene={scenes.find((c) => c.number === s.scene)} director={director} onClose={onClose} project={project}
-                                 tabs={renderPanel(s)} lookLabel={lookLabel} onLook={onLook} onBroll={onBroll} />;
+                                 tabs={renderPanel(s)} lookLabel={lookLabel} onLook={onLook} onBroll={onBroll}
+                                 context={onSelect ? { trail: shotTrail(s, scenes.find((c) => c.number === s.scene)), near: neighbours(shots, s.id), onSelect } : undefined} />;
   }
   if (sel?.kind === "section" && map) {
     const sec = map.sections[sel.index];
     const lines = map.lyrics.filter((l) => l.start != null && l.start >= sec.start && l.start < sec.end);
     return (
       <>
+        {onSelect && <ContextBar trail={sectionTrail(map, sel.index)} onSelect={onSelect} />}
         <div className="inspector-head"><span className="t">{sec.group || sec.label}</span>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
         <div className="inspector-body">
@@ -1278,7 +1281,22 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 const TAB_KEY = "pf-inspector-tab";
 const storedTab = (): Tab => { try { const t = localStorage.getItem(TAB_KEY); return TABS.some((x) => x.id === t) ? (t as Tab) : "keyframe"; } catch { return "keyframe"; } };
 
-export function ShotInspector({ shot: s, scene, director, onClose, tabs, project, lookLabel, onLook, onBroll }: {
+/** The line above the inspector that says where you are (Project › Scene › Shot), takes you back to the project page, and steps to the shot before or after. */
+export function ContextBar({ trail, near, onSelect }: { trail: Crumb[]; near?: { prev: string | null; next: string | null; at: number; of: number }; onSelect: (s: Selection) => void }) {
+  return (
+    <nav className="ctx-bar" aria-label="Selection location">
+      <ol>{trail.map((c, i) => <li key={i} aria-current={i === trail.length - 1 ? "location" : undefined}>
+        {c.go ? <button className="link" onClick={() => onSelect(null)} title="Back to the project page">{c.label}</button> : <span>{c.label}</span>}</li>)}</ol>
+      {near && <span className="ctx-step">
+        <button className="icon-btn" disabled={!near.prev} onClick={() => near.prev && onSelect({ kind: "shot", id: near.prev })} aria-label="Previous shot" title="Previous shot"><I.ArrowLeft size={14} /></button>
+        <span className="num" aria-label={`Shot ${near.at} of ${near.of}`}>{near.at}/{near.of}</span>
+        <button className="icon-btn" disabled={!near.next} onClick={() => near.next && onSelect({ kind: "shot", id: near.next })} aria-label="Next shot" title="Next shot"><I.ArrowRight size={14} /></button></span>}
+    </nav>
+  );
+}
+
+export function ShotInspector({ shot: s, scene, director, onClose, tabs, project, lookLabel, onLook, onBroll, context }: {
+  context?: { trail: Crumb[]; near: { prev: string | null; next: string | null; at: number; of: number }; onSelect: (s: Selection) => void };
   shot: Shot; scene?: Scene; director: boolean; onClose: () => void; tabs: ShotTabs; project: LoadedProject; lookLabel?: string; onLook?: () => void; onBroll?: (id: string) => void;
 }) {
   const [tab, setTabState] = useState<Tab>(storedTab);
@@ -1293,6 +1311,7 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
     <><span className="k">{k}</span><span className="v">{v}</span></>);
   return (
     <DockCtx.Provider value={{ el: dockEl, tab }}>
+      {context && <ContextBar trail={context.trail} near={context.near} onSelect={context.onSelect} />}
       <div className="inspector-head"><span className="t num">Shot {s.id}</span>
         {lookLabel && onLook && <button className="chip style-chip" onClick={onLook} title="The video's look. Click to choose another; shots already made are not re-rendered">Look: {lookLabel}</button>}
         <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
