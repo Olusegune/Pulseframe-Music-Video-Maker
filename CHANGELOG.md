@@ -1,5 +1,10 @@
 # Changelog
 
+## Next (not yet versioned)
+
+- **The editor buttons stay after an export.** Open Export again and "Your last film" is at the top, with Show in folder and Send to Premiere Pro, DaVinci Resolve or After Effects. The command palette (Ctrl+K) has the same "Send to…" action.
+- **A film saved to your own folder can be sent to an editor.** Before, only films in the project's exports folder were accepted.
+
 ## 1.123.0 (2026-12-15) preview build
 
 - **Messages are kept.** The notification centre has an "Earlier" list (newest first, up to twenty, this session only, with Clear) of what the pop-up messages said: a direction that stopped, a song that could not play, a note about your media. Pressing OK on a pop-up no longer loses it. The pop-ups themselves are unchanged. Not included: the warnings inside the inspector (shot notes, look changes) stay where they are, next to the shot they are about.

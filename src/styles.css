@@ -820,6 +820,7 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 
 /* send to an editor */
 .editor-send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.exp-last { margin: 0 0 14px; }
 .editor-done { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 
 /* camera and lighting picker */

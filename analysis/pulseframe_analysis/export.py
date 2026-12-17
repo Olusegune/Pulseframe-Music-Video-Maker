@@ -539,6 +539,9 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     validation = _validate(d, out_path, duration, w, h, verify_items, planned_black, ledger, report, bool(sound))
     emit(event="progress", stage="done", progress=1.0)
     shot_count = sum(1 for s in segments if s[0] == "shot")
+    if not win:
+        from .editor_export import record_film
+        record_film(d, out_path)
     return {"path": out_path, "guardian": report, "validation": validation, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
             "duration": duration, "shots": shot_count, "rendered": rendered, "draft": rendered < shot_count, "loudness": loud,
             **({"native_sound": sound["with_sound"], "native_silent": sound["silent"]} if sound and native else {}),

@@ -1005,6 +1005,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && board && { id: "select", label: "Select & review", hint: "Choose shots, approve keyframes, pay for video where it is right", run: () => setSelecting(true) },
           plan && { id: "preview", label: "Preview the next seconds", hint: "A small quick version with layers and sound", run: () => { if (playing) toggle(); setPreviewOpen(true); } },
           plan && { id: "export", label: "Export the film", keys: "Ctrl+E", run: () => setExporting(true) },
+          plan && { id: "send_editor", label: "Send to Premiere, Resolve or After Effects", hint: "Keep editing the exported film in another program", run: () => window.dispatchEvent(new CustomEvent("pf-file", { detail: "send_editor" })) },
           plan && { id: "layers", label: layersOpen ? "Close the Layers panel" : "Open the Layers panel", hint: "Text, pictures, shapes drawn over the film", keys: "Y", run: () => setLayersOpen((v) => !v) },
           plan && { id: "colour", label: "Colour match", hint: "Even out brightness and colour between shots", run: () => setColourOpen(true) },
           plan && { id: "clean", label: "Clean up unused videos and pictures", run: () => setCleanOpen(true) },
