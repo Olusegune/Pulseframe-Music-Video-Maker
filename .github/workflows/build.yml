@@ -24,8 +24,8 @@ jobs:
     name: Checks (TypeScript, Rust, Python)
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx tsc --noEmit
@@ -45,7 +45,7 @@ jobs:
         with: { tool: cargo-audit }
       - name: Rust packages (a known vulnerability fails the build; maintenance notices do not)
         run: cargo audit --file src-tauri/Cargo.lock
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: python -m compileall -q analysis/pulseframe_analysis
 
@@ -53,14 +53,14 @@ jobs:
     name: Browser tests (behaviour and accessibility)
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Playwright (the real screens, with sample data; axe checks WCAG 2.1 A and AA)
         run: npx playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
@@ -74,11 +74,11 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci && npx vite build
       - name: cargo build (errors published as annotations)
@@ -110,8 +110,8 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - name: Install PyTorch (CPU on Windows; default wheels on macOS)
         shell: bash
@@ -127,7 +127,7 @@ jobs:
       # No provider keys are needed. A provisioning failure fails this job;
       # the integration tests are never silently skipped or allowed internet access.
       - name: Cache audio-separation test weights
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/torch/hub/checkpoints
           key: demucs-htdemucs-torch2.6-${{ runner.os }}-v1
@@ -192,8 +192,8 @@ jobs:
     env:
       WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - name: Import the Windows code-signing certificate (only when the WINDOWS_CERTIFICATE secret exists)
         if: matrix.os == 'windows-latest' && env.WINDOWS_CERTIFICATE != ''
