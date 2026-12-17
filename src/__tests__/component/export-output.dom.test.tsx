@@ -90,6 +90,6 @@ describe("Export: the film made before", () => {
     for (const name of ["Send to Premiere Pro", "Send to DaVinci Resolve", "Send to After Effects"]) expect(within(card).getByRole("button", { name })).toBeEnabled();
     await userEvent.click(within(card).getByRole("button", { name: "Send to DaVinci Resolve" }));
     expect(await within(card).findByText(/Import file for DaVinci Resolve is ready/)).toBeInTheDocument();
-    expect(fake.called("editor_export").at(-1)!.args).toMatchObject({ action: "package", data: { target: "resolve", film: "D:\\Videos\\final.mp4" } });
+    expect(fake.called("editor_export").slice(-1)[0].args).toMatchObject({ action: "package", data: { target: "resolve", film: "D:\\Videos\\final.mp4" } });
   });
 });
