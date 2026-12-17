@@ -119,7 +119,7 @@ def test_without_a_separated_vocal_the_slice_is_the_whole_song(tmp_path):
         w.setframerate(22050)
         w.writeframes(b"\0\0" * 22050 * 8)
     p = R.song_slice(d, shot, 1.2, vocals_only=True)
-    assert os.path.exists(p) and p.endswith("_mix.mp3")                                    # nothing to isolate: the song itself, so it still works
+    assert os.path.exists(p) and "_mix" in os.path.basename(p) and p.endswith(".mp3")   # nothing to isolate: the song itself (cut to the lyric lines), so it still works
 
 
 # ---------------------------------------------------------------- what the screen is told
