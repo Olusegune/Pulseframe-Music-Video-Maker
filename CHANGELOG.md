@@ -1,6 +1,6 @@
 # Changelog
 
-## Next (not yet versioned)
+## 1.124.0 (2026-12-17) preview build
 
 - **Picture detail.** A 1K / 2K / 4K switch where keyframes are made, with the price beside it, "Use for every picture", and "Remake sharper". Nano Banana Pro now defaults to 2K, which costs the same as 1K.
 - **4K is no longer asked for behind your back.** Picture models that offer 1K, 2K and 4K as a "resolution" were always sent 4K, whatever the Quality setting.
