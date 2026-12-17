@@ -2349,8 +2349,40 @@ def _lipsync_provider() -> str | None:
     return "fal" if os.environ.get("FAL_KEY") else "kie" if os.environ.get("KIE_KEY") else None
 
 
+LINE_PAD_S = 0.3   # lyric times are good to a few tenths of a second: the sound opens a little early and closes a little late
+
+
+def timed_lines(d: str) -> list[tuple[float, float]]:
+    """The start and end of every lyric line that has usable times, in song seconds."""
+    lines: list[tuple[float, float]] = []
+    for line in (_read(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics") or []:
+        try:
+            a, b = float(line["start"]), float(line["end"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if math.isfinite(a) and math.isfinite(b) and b > a:   # a project from elsewhere may hold anything; these go into an ffmpeg filter
+            lines.append((a, b))
+    return lines
+
+
+def sung_spans(d: str, start: float, seconds: float) -> list[tuple[float, float]]:
+    """When the lyric lines are sung inside this piece of the song, in seconds from its start. Empty when no line is known there."""
+    spans: list[tuple[float, float]] = []
+    for a, b in timed_lines(d):
+        a, b = max(0.0, a - LINE_PAD_S - start), min(seconds, b + LINE_PAD_S - start)
+        if b <= a:
+            continue
+        if spans and a <= spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], b))
+        else:
+            spans.append((a, b))
+    return spans
+
+
 def song_slice(d: str, shot: dict, seconds: float, vocals_only: bool = False) -> str:
-    """The exact piece of the song under this shot as a small mp3 (full mix, or the isolated vocal)."""
+    """The exact piece of the song under this shot as a small mp3 (full mix, or the isolated vocal). The vocal one is for lip sync: it is silent
+    outside the lyric lines, so a mouth does not follow a choir or an instrument between them. A piece with no line in it is silent throughout, as
+    long as the song has timed lines at all; a song with none is sent as it is."""
     import subprocess
     from .export import NO_WINDOW, ffmpeg
     project = _read(os.path.join(d, "project.json"), {})
@@ -2359,10 +2391,19 @@ def song_slice(d: str, shot: dict, seconds: float, vocals_only: bool = False) ->
     os.makedirs(out_dir, exist_ok=True)
     tag = "vox" if src != os.path.join(d, project.get("song", "song.wav")) else "mix"
     from .safe import file_part
+    spans = sung_spans(d, shot["start"], seconds) if vocals_only else []
+    quiet: list[str] = []
+    if vocals_only and not spans and timed_lines(d):
+        quiet = ["-af", "volume=0"]
+        tag += "-silent"
+    elif spans and spans != [(0.0, seconds)]:
+        heard = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in spans)
+        quiet = ["-af", f"volume=0:enable='not({heard})'"]
+        tag += "-" + _sha1(heard.encode()).hexdigest()[:8]     # corrected lyric times make a new file, never the old one
     out = os.path.join(out_dir, f"{file_part(shot['id'])}_{shot['start']:.3f}_{seconds:.2f}_{tag}.mp3")
     if not os.path.exists(out):
         subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{shot['start']:.3f}", "-t", f"{seconds:.3f}",
-                        "-i", src, "-ac", "2", "-b:a", "192k", out], check=True, creationflags=NO_WINDOW)
+                        "-i", src, *quiet, "-ac", "2", "-b:a", "192k", out], check=True, creationflags=NO_WINDOW)
     return out
 
 
@@ -2895,7 +2936,7 @@ def approved_keyframe(d: str, plan_name: str, shot_id: str) -> str | None:
 
 
 # Prompt limits some providers enforce but don't publish in their schema (bytes, with a little headroom).
-PROMPT_LIMITS = {"pixverse": 2000, "vidu": 1500}
+PROMPT_LIMITS = {"pixverse": 2000, "vidu": 1500, "kling": 2500}   # used when a model's own description states no limit
 
 
 def known_prompt_limit(model: str) -> int:
@@ -3498,9 +3539,11 @@ def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | No
            "basis": "The price of this lip-sync model is not published; check the provider before you go on."}
     if provider == "fal":
         price = _fal_price(model) or {}
-        if str(price.get("unit", "")).startswith("second") and price.get("unit_price"):
-            usd = round(float(price["unit_price"]) * sum(lengths), 2)
-            out.update(usd=usd, usd_known=usd, unknown=0, basis=f"${float(price['unit_price'])}/second × {sum(lengths):.1f} s")
+        unit = str(price.get("unit", ""))
+        per = 1 if unit.startswith("second") else 60 if unit.startswith("minute") else 0     # fal bills some of these by the minute
+        if per and price.get("unit_price"):
+            usd = round(float(price["unit_price"]) * sum(lengths) / per, 2)
+            out.update(usd=usd, usd_known=usd, unknown=0, basis=f"${float(price['unit_price'])}/{'second' if per == 1 else 'minute'} × {sum(lengths):.1f} s")
     elif provider == "kie":
         jobs = Store(d).jobs
         rate = KIE_LIPSYNC_PER_S.get(model)
@@ -3520,7 +3563,25 @@ def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | No
         else:
             out["basis"] = (f"{name} has not been used on this computer yet, so there is no price to show. "
                             f"It is billed in Kie credits for {sum(lengths):.1f} s of video; the amount is recorded after it runs.")
+    notes = lipsync_notes(d, [_shot(plan, sid)[0] for sid in shot_ids], shot_ids)
+    if notes:
+        out["lip_notes"] = notes
     return _with_kie_balance(out)
+
+
+def lipsync_notes(d: str, shots: list[dict], shot_ids: list[str]) -> list[str]:
+    """What to know before paying for lip sync: a shot the mouth will get silence for, and a song whose voice was never separated."""
+    if not timed_lines(d):
+        silent: list[str] = []
+    else:
+        silent = [sid for sid, s in zip(shot_ids, shots) if not sung_spans(d, s["start"], s["end"] - s["start"])]
+    notes = []
+    if silent:
+        who = ", ".join(silent[:4]) + ("…" if len(silent) > 4 else "")
+        notes.append(f"No lyric line falls under {who}, so lip sync gets silence there and the mouth has nothing to follow. Leave {'it' if len(silent) == 1 else 'them'} out unless someone does sing.")
+    if len(silent) < len(shot_ids) and not _vocal_stem(d):
+        notes.append("This song has no separate voice track, so instruments under the words reach lip sync too.")
+    return notes
 
 
 def never_hears_the_song(d: str, project: dict, plan: dict, shot: dict, man: dict, lip_prov: str | None) -> bool:

@@ -217,3 +217,11 @@ describe("singing shots on a model that cannot hear", () => {
     expect(await screen.findByText(/S03-02 has someone singing/)).toBeInTheDocument();
   });
 });
+
+describe("what the lip-sync price sheet warns about", () => {
+  it("shows each note the engine sends", async () => {
+    fake.on("render_estimate", () => ({ provider: "fal", model: "m", shots: 1, usd: 1, usd_known: 1, unknown: 0, basis: "per minute", lip_notes: ["This song has no separate voice track."] }));
+    render(<ConfirmRender count={1} seconds={0} provider="fal" model="Lip sync" kind="lipsync" dir="/p" shots={["S04-04"]} modelId="m" onCancel={() => {}} onConfirm={() => {}} />);
+    expect(await screen.findByText("This song has no separate voice track.")).toBeInTheDocument();
+  });
+});

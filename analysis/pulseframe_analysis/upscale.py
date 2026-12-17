@@ -178,6 +178,16 @@ def _video_info(path: str) -> dict:
     return probe(path)
 
 
+TOPAZ_MAX_SIDE = 4096   # Topaz turns down a video bigger than this, after the file has been sent
+
+
+def _check_size(info: dict, factor: int) -> None:
+    w, h = info.get("w") or 0, info.get("h") or 0
+    if max(w, h) * factor > TOPAZ_MAX_SIDE:
+        raise SystemExit(f"This take is {w}×{h}. At {factor}× it would be {w * factor}×{h * factor}, and Topaz stops at {TOPAZ_MAX_SIDE} on the long side. "
+                         "Upscale a smaller take of this shot instead.")
+
+
 def list_price(tool_id: str, info: dict, factor: int) -> dict | None:
     """About what a video upscale will cost, from the provider's list price, or None when it publishes none."""
     secs = float(info.get("duration") or 0)
@@ -204,6 +214,8 @@ def quote(d: str, tool_id: str, job: str | None = None, factor: int = 2, model: 
     path = _local(d, _take(d, job)["output"])
     if TOPAZ_JOB.get(t["id"]) != "video":
         return {"credits": None, **(list_price(t["id"], _video_info(path), factor) or {})}
+    info = _video_info(path)
+    _check_size(info, factor)
     p = provider or _client("topaz")
     try:
         q = p.quote_video(path, _video_info(path), factor, model, SMOOTH_FPS if smooth else None)
@@ -240,6 +252,7 @@ def start(d: str, tool_id: str, kind: str, shot: str | None = None, job: str | N
     payload: dict = {}
     if topaz_job == "video":
         info = _video_info(src_path)
+        _check_size(info, factor)
     elif direct:
         from PIL import Image
         with Image.open(src_path) as im:

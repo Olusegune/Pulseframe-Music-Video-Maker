@@ -66,6 +66,7 @@ export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standa
 export type LastFilm = { path: string; name: string; made_at: number };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
   unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number; unheard_shots?: string[];
+  lip_notes?: string[];
   native_shots?: number; native_note?: string; rough_note?: string; native_blocked?: string[]; native_crowded?: string[];
   paid_s?: number; used_s?: number; wasted_s?: number; wasted_pct?: number; wasted_usd?: number; waste_note?: string; longer_than_shot_count?: number };
 export type ReviewIssue = { kind: string; severity: "minor" | "major"; detail: string; fix: string; at_s?: number; constraint?: string; sure?: "high" | "medium" | "low" };
