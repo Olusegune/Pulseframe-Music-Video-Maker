@@ -942,6 +942,9 @@ def approve(d: str, shot_id: str, job_id: str | None) -> dict:
         if not j or j["state"] != "ready" or j["shot_id"] != shot_id or j.get("kind", "video") == "image":
             raise SystemExit("Only a finished video take of this shot can be approved.")
         pin_from_job(d, shot_id, j)
+        new_footage = j.get("kind") == "lipsync" or j.get("provider") == "own"
+        if new_footage and shot_state(d).get(shot_id, {}).get("approved") != job_id:
+            set_shot(d, shot_id, fit=None)      # the window was cut from the old take; a lip-synced or brought-in take starts at the shot's start
     return set_shot(d, shot_id, approved=job_id, approved_at=int(time.time()))
 
 
