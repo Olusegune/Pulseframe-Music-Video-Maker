@@ -153,7 +153,7 @@ def _corr(a, b):
     return (a / np.maximum(na, 1e-6)) @ (b / np.maximum(nb, 1e-6)).T
 
 
-def match_shot(film: str, film_start: float, slot_s: float, take_path: str, plan: dict, w: int, h: int) -> dict | None:
+def match_shot(film: str, film_start: float, slot_s: float, take_path: str, plan: dict, w: int, h: int, hidden: list | None = None) -> dict | None:
     """Where in its take a shot of the finished film really comes from, against where the plan says. None when it can't be told (a nearly still picture, or a very short shot).
     {"expected": s, "found": s, "delta": s}: seconds into the take, for the middle of the shot."""
     import numpy as np
@@ -177,11 +177,35 @@ def match_shot(film: str, film_start: float, slot_s: float, take_path: str, plan
     deltas = []
     for i, j in enumerate(best):
         t_film = lo + i / SAMPLE_FPS
+        if any(x <= film_start + t_film < y for x, y in hidden or []):     # a cutaway or card is on top here: the film is not showing this shot
+            continue
         expected = plan["in_s"] + t_film * plan["speed"]
         deltas.append(ss + j / SAMPLE_FPS - expected)
+    if len(deltas) < 2:
+        return None
     mid = float(np.median(deltas))
     exp_mid = plan["in_s"] + ((lo + hi) / 2) * plan["speed"]
     return {"expected": round(exp_mid, 2), "found": round(exp_mid + mid, 2), "delta": round(mid, 2)}
+
+
+def hidden_spans(d: str) -> list[tuple[float, float]]:
+    """Film seconds where something the person placed fills the frame over the shots: a cutaway (its fades included) or a covering title card or picture."""
+    spans: list[tuple[float, float]] = []
+    try:
+        from . import timeline
+        if os.path.exists(os.path.join(d, "timeline.json")):
+            spans = [(c["at"] / timeline.FPS, (c["at"] + c["len"]) / timeline.FPS) for c in timeline.resolve(d)
+                     if c["opacity"] >= 0.5 and c["scale"] >= 0.999 and not c["x"] and not c["y"]]
+    except (Exception, SystemExit):      # an unreadable timeline only means nothing is skipped
+        spans = []
+    try:
+        with open(os.path.join(d, "overlays.json"), encoding="utf-8-sig") as fh:
+            items = (json.load(fh) or {}).get("overlays", [])
+        spans += [(float(o["start"]), float(o["end"])) for o in items
+                  if isinstance(o, dict) and o.get("cover") and o.get("enabled", True) and o.get("kind") in ("fill", "image", "video")]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass
+    return spans
 
 
 def verify(d: str, film: str, duration: float, fps: int, w: int, h: int, shots: list[dict], planned_black: list[tuple[float, float]] | None = None,
@@ -207,12 +231,13 @@ def verify(d: str, film: str, duration: float, fps: int, w: int, h: int, shots: 
         if not any(a >= x - 0.3 and b <= y + 0.3 for x, y in static):
             findings.append(_finding("warn", "frozen_picture", f"The picture stands still from {a:.1f} s to {b:.1f} s.", fix="A held last frame? Choose a take window or a longer take.", start=a, end=b))
     checked = wrong = 0
+    hidden = hidden_spans(d)
     for i, s in enumerate(shots):
         if progress:
             progress(i / max(1, len(shots)), s["shot"])
         if not s.get("take_path") or not s.get("plan"):
             continue
-        m = match_shot(film, s["film_start"], s["slot_s"], s["take_path"], s["plan"], w, h)
+        m = match_shot(film, s["film_start"], s["slot_s"], s["take_path"], s["plan"], w, h, hidden)
         if m is None:
             continue
         checked += 1
