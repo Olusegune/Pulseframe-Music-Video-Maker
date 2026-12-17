@@ -22,7 +22,7 @@ export const aspectCss = (a?: string | null): string => { const m = String(a ?? 
 export const PROJECT_EVENT = "pf-project-settings";
 
 /** Save an aspect or quality choice for the whole project and tell every open panel. */
-export async function saveFrame(dir: string, key: "aspect_ratio" | "quality", value: string): Promise<void> {
+export async function saveFrame(dir: string, key: "aspect_ratio" | "quality" | "picture_size", value: string): Promise<void> {
   await api.setProjectSettings(dir, { [key]: value });
   window.dispatchEvent(new CustomEvent(PROJECT_EVENT, { detail: { [key]: value } }));
 }

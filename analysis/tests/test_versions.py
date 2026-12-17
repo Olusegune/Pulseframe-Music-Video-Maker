@@ -131,3 +131,12 @@ def test_the_command_line(tmp_path):
     assert run("diff", d, "--data", json.dumps({"a": vid}))["data"]["same"] is True
     assert run("restore", d, "--data", json.dumps({"id": "nonsense"}))["event"] == "error"
     assert run("remove", d, "--data", json.dumps({"id": vid}))["data"]["removed"] == vid
+
+
+def test_versions_saved_in_the_same_clock_step_still_list_newest_first(tmp_path, monkeypatch):
+    monkeypatch.setattr(versions.time, "time_ns", lambda: 1_797_000_000_000_000_000)
+    monkeypatch.setattr(versions.time, "time", lambda: 1_797_000_000.0)
+    d = _project(tmp_path)
+    for name in ("first", "second", "third"):
+        versions.save(d, name)
+    assert [i["name"] for i in versions.list_versions(d)["versions"]] == ["third", "second", "first"]

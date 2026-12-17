@@ -2,6 +2,10 @@
 
 ## Next (not yet versioned)
 
+- **Picture detail.** A 1K / 2K / 4K switch where keyframes are made, with the price beside it, "Use for every picture", and "Remake sharper". Nano Banana Pro now defaults to 2K, which costs the same as 1K.
+- **4K is no longer asked for behind your back.** Picture models that offer 1K, 2K and 4K as a "resolution" were always sent 4K, whatever the Quality setting.
+- **The keyframe price follows your settings.** Before, changing a setting beside the button did not change the price shown.
+- **Saved versions list in order** even when two are saved within a few thousandths of a second.
 - **The editor buttons stay after an export.** Open Export again and "Your last film" is at the top, with Show in folder and Send to Premiere Pro, DaVinci Resolve or After Effects. The command palette (Ctrl+K) has the same "Send to…" action.
 - **A film saved to your own folder can be sent to an editor.** Before, only films in the project's exports folder were accepted.
 - **Lip sync hears the words, not the music around them.** The audio sent for lip sync is silent outside the lyric lines, so mouths no longer follow a choir or instruments between lines; a shot with no line in it gets silence (a song with no timed lyrics is sent as it is). The price sheet says which shots get silence, and warns when the song has no separate voice track, because then instruments under the words still reach the mouth.

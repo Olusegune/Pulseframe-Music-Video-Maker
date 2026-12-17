@@ -614,9 +614,13 @@ def build_payload(d: str, p, j: dict, man: dict) -> dict:
         payload[f["name"]] = urls if f["type"] == "array" else urls[0]
     if j.get("asset_aspect") and "aspect_ratio" in roles:
         payload[roles["aspect_ratio"]] = j["asset_aspect"]
-    # a sheet holds several views: at the smallest size each one is a thumbnail
-    if j.get("asset_sheet") and not j.get("asset_draft") and any(f["name"] == "resolution" and "2K" in (f.get("enum") or []) for f in man["inputs"]):
-        payload["resolution"] = "2K"
+    detail = R.picture_size_field(man)
+    if detail:     # a sheet holds several views: at the smallest size each one is a thumbnail. A draft stays small
+        size = "1K" if j.get("asset_draft") else R.picture_size(project, man)
+        if j.get("asset_sheet") and not j.get("asset_draft") and size == "1K" and "2K" in detail["enum"]:
+            size = "2K"
+        if size in detail["enum"]:
+            payload[detail["name"]] = size
     if j.get("asset_size_shape"):
         payload["size"] = R.flex_size(j["asset_size_shape"], project.get("quality", "standard"))
     if j.get("asset_draft") and any(f["name"] == "quality" and "low" in (f.get("enum") or []) for f in man["inputs"]):
