@@ -889,6 +889,37 @@ def acting_direction(shot: dict, plan: dict, play: str | None = None) -> str:
     return " ".join(lines)
 
 
+PICTURE_SIZES = ("1K", "2K", "4K")
+# Google's list price per picture (ai.google.dev pricing, read 2026-12-17); NANO_BANANA_3 has its own table
+GOOGLE_PICTURE_USD = {"gemini-3-pro-image": {"1K": 0.134, "2K": 0.134, "4K": 0.24},
+                      "gemini-3.1-flash-image": {"1K": 0.067, "2K": 0.101, "4K": 0.151}}
+
+
+def picture_size_field(man: dict) -> dict | None:
+    """The setting of a picture model that takes 1K / 2K / 4K, or None."""
+    if "video" in str(man.get("category", "")):
+        return None
+    for f in man.get("inputs", []):
+        if f["name"] in ("image_size", "resolution") and any(str(o) in PICTURE_SIZES for o in f.get("enum") or []):
+            return f
+    return None
+
+
+def picture_size(project: dict, man: dict) -> str | None:
+    """The size to ask for: the project's choice, else 2K where the provider charges the same for it as for 1K (Nano Banana Pro), else 1K.
+    A model without that size gets the nearest one below it."""
+    f = picture_size_field(man)
+    if not f:
+        return None
+    want = project.get("picture_size")
+    if want not in PICTURE_SIZES:
+        model = str(man.get("model", ""))
+        want = "2K" if "gemini-3-pro-image" in model or "nano-banana-pro" in model else "1K"
+    have = [s for s in PICTURE_SIZES if s in f["enum"]]
+    below = [s for s in have if PICTURE_SIZES.index(s) <= PICTURE_SIZES.index(want)]
+    return below[-1] if below else have[0]
+
+
 def _pick_quality(field: dict, tier: str):
     """Map a project quality tier onto the model's own resolution options."""
     opts = field.get("enum") or []
@@ -1320,6 +1351,9 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
             payload["size"] = min(dims)[1]
     if "resolution" in roles:
         payload[roles["resolution"]] = _pick_quality(fields[roles["resolution"]], project.get("quality", "standard"))
+    detail = picture_size_field(man)      # pictures: their own setting. The video quality above cannot read "1K"/"2K" and always took 4K
+    if detail:
+        payload[detail["name"]] = picture_size(project, man)
     if project.get("quality") == "max" and "bitrate_mode" in fields and "high" in (fields["bitrate_mode"].get("enum") or []):
         payload["bitrate_mode"] = "high"
     hands = ANAT.hands_guard(shot, any(r.get("kind") == "prop" for r in image_refs))
@@ -3397,6 +3431,10 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
         size = str(payload.get("image_size") or "1K")
         if size in NANO_BANANA_3_USD:
             return {"usd": NANO_BANANA_3_USD[size], "basis": f"Google's list price for one {size} picture; reference pictures and thinking add a little"}
+    if provider == "google" and model in GOOGLE_PICTURE_USD:
+        size = str(payload.get("image_size") or "1K")
+        if size in GOOGLE_PICTURE_USD[model]:
+            return {"usd": GOOGLE_PICTURE_USD[model][size], "basis": f"Google's list price for one {size} picture; reference pictures add a little"}
     if provider == "google":
         return {"usd": None, "basis": "Google bills per second of video / per image; see your Google AI Studio usage."}
     from . import seedream_pro
@@ -3425,6 +3463,8 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
         if not per:
             return {"usd": None, "basis": f"Billed per {unit}."}
         return {"usd": round(tokens / per * unit_price, 3), "basis": f"≈{tokens / 1000:.0f}k tokens × ${unit_price}/{per:,} tokens"}
+    if "image" in unit and "nano-banana-pro" in model and str(payload.get("resolution")) == "4K":     # fal charges 4K at double
+        return {"usd": round(unit_price * 2, 3), "basis": f"${unit_price} per image, doubled for 4K"}
     if any(u in unit for u in ("video", "request", "generation", "image")):
         return {"usd": round(unit_price, 3), "basis": f"${unit_price} per {unit}"}
     if "megapixel" in unit:   # stills: about one megapixel; video: every frame counts

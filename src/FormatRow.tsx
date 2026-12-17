@@ -4,16 +4,23 @@ import { ASPECTS, QUALITY, sentShape, shapeDiffers } from "./frame";
 import { Pill } from "./Dock";
 import * as I from "./icons";
 
+const DETAIL_WORD: Record<string, string> = { "1K": "Standard", "2K": "Sharp", "4K": "Sharpest" };
+export const sizesOf = (f: ManifestInput) => (f.enum ?? []).map(String).filter((o) => o in DETAIL_WORD);
+/** The setting of a picture model that takes 1K / 2K / 4K. */
+export const detailField = (m: Manifest | null) => m?.inputs.find((f) => (f.name === "image_size" || f.name === "resolution") && sizesOf(f).length > 0);
+
 /**
  * The few choices that decide how a picture or clip comes out (shape, resolution, detail, length), right beside the button that makes
  * it, so nothing has to be scrolled to. Shape and resolution are the project's; the rest belong to the chosen model and start on Auto.
  */
 export function FormatRow({ manifest, auto, pins, setPins, frame, quality, onFrame, kind }: {
   manifest: Manifest | null; auto: Record<string, unknown>; pins: Record<string, unknown>; setPins: (p: Record<string, unknown>) => void;
-  frame: string; quality: string; onFrame: (key: "aspect_ratio" | "quality", value: string) => void; kind: "image" | "video";
+  frame: string; quality: string; onFrame: (key: "aspect_ratio" | "quality" | "picture_size", value: string) => void; kind: "image" | "video";
 }) {
   const roleOf = useMemo(() => Object.fromEntries(Object.entries(manifest?.roles ?? {}).map(([r, f]) => [f, r])), [manifest]);
+  const detail = kind === "image" ? detailField(manifest) : undefined;     // 1K / 2K / 4K gets its own switch
   const own = (manifest?.inputs ?? []).filter((f: ManifestInput) => {
+    if (f.name === detail?.name) return false;
     const r = roleOf[f.name];
     if (kind === "image" && r === "duration") return false;
     return (r === "duration" || r === "resolution" || f.name === "quality") && (f.enum?.length || f.type === "integer" || f.type === "number");
@@ -37,6 +44,19 @@ export function FormatRow({ manifest, auto, pins, setPins, frame, quality, onFra
         <select value={quality} onChange={(e) => onFrame("quality", e.target.value)} aria-label="Quality for the whole project">
           {QUALITY.map(([v, l]) => <option key={v} value={v}>{l.split(" · ")[0]}{l.includes("·") ? ` · ${l.split(" · ")[1].replace("best the model offers", "best")}` : ""}</option>)}
         </select></label>
+      {detail && (() => {
+        const now = String(pins[detail.name] ?? auto[detail.name] ?? detail.default ?? "");
+        return (
+          <div className={`fmt-f fmt-detail ${detail.name in pins ? "pinned" : ""}`}><span>Picture detail</span>
+            <div className="seg" role="group" aria-label="Picture detail">
+              {sizesOf(detail).map((o) => <button type="button" key={o} className={o === now ? "on" : ""} aria-pressed={o === now} title={DETAIL_WORD[o]}
+                                                onClick={() => setPins({ ...pins, [detail.name]: o })}>{o}</button>)}
+            </div>
+            {detail.name in pins && <button type="button" className="link" onClick={() => {
+              const next = { ...pins }; delete next[detail.name]; setPins(next); onFrame("picture_size", now);
+            }}>Use {now} for every picture</button>}
+          </div>);
+      })()}
       {own.map((f) => {
         const pinned = f.name in pins;
         const shown = pinned ? pins[f.name] : auto[f.name] ?? f.default;

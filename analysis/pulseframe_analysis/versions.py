@@ -92,7 +92,9 @@ def _title(d: str) -> str:
 
 def _make(d: str, name: str, auto: bool) -> dict:
     vid = uuid.uuid4().hex[:10]
-    v = {"id": vid, "name": (name or "Version").strip()[:MAX_NAME], "at": int(time.time()), "ns": time.time_ns(), "auto": bool(auto), "files": _snapshot_files(d)}
+    # Windows' clock moves in steps of about 15 ms: two versions saved inside one step must still list newest first
+    ns = max(time.time_ns(), max((x["ns"] for x in _entries(d)), default=0) + 1)
+    v = {"id": vid, "name": (name or "Version").strip()[:MAX_NAME], "at": int(time.time()), "ns": ns, "auto": bool(auto), "files": _snapshot_files(d)}
     _write_text(_path(d, vid), json.dumps(v, ensure_ascii=False))
     _prune(d)
     return {k: v[k] for k in ("id", "name", "at", "auto")}

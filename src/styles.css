@@ -934,6 +934,10 @@ button.link { background: none; border: 0; color: var(--signal); cursor: pointer
 /* ---- the quick format row ---- */
 .fmt-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 9px; margin-top: 4px; align-items: end; }
 .fmt-row .pill { grid-column: 1 / -1; justify-self: start; }
+.fmt-detail .seg { margin-bottom: 0; height: 34px; padding: 2px; }
+.fmt-detail .seg button { padding: 0 6px; }
+.fmt-detail .seg button.on { box-shadow: 0 0 0 1px var(--line-strong) inset; }
+.fmt-detail .link { align-self: flex-start; font-size: 11px; }
 .fmt-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 11px; color: var(--smoke); }
 .fmt-f > span { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; letter-spacing: 0.02em; }
 .fmt-f select, .fmt-f input { width: 100%; min-width: 0; height: 34px; padding: 0 9px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--carbon); color: var(--frost);

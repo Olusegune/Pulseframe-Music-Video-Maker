@@ -2928,6 +2928,10 @@ fn set_project_settings(dir: String, settings: Value) -> Result<(), String> {
     if let Some(l) = settings["lip_sync"].as_str() {
         patch.insert("lip_sync".into(), json!(match l { "off" => "off", "closeups" => "closeups", _ => "auto" }));
     }
+    // the size pictures are made at; "auto" leaves it to the model (2K where that costs the same as 1K)
+    if let Some(s) = settings["picture_size"].as_str() {
+        patch.insert("picture_size".into(), json!(match s { "1K" => "1K", "2K" => "2K", "4K" => "4K", _ => "auto" }));
+    }
     if let Some(k) = settings["keyframe_remake"].as_str() {
         patch.insert("keyframe_remake".into(), json!(if k == "off" { "off" } else { "auto" }));
     }

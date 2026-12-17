@@ -6,7 +6,7 @@ import { ModelPicker } from "./ModelPicker";
 import { openUpscale } from "./UpscaleSheet";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, PROVIDER_NAME } from "./Render";
 import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
-import { FormatRow } from "./FormatRow";
+import { detailField, FormatRow, sizesOf } from "./FormatRow";
 import { saveFrame, sentShape } from "./frame";
 import * as I from "./icons";
 import { HandFix } from "./HandFix";
@@ -58,6 +58,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
 
   useEffect(() => { setCatalogError(""); if (director) api.renderCatalog(provider, "image").then(setCatalog).catch((e) => { setCatalog([]); setCatalogError(errorText(e)); }); }, [director, provider]);
   // What would be asked of the model (free; nothing is uploaded), so the shape and the choices can be shown beside the button.
+  const [saved, setSaved] = useState(0);                      // a new project default: ask again what would be sent and what it costs
   const [settled, setSettled] = useState(pins);
   useEffect(() => { const t = setTimeout(() => setSettled(pins), 400); return () => clearTimeout(t); }, [pins]);
   useEffect(() => {
@@ -66,8 +67,8 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
       .then((r) => { if (live) { setManifest(r.manifest); setAuto(r.payload); } })
       .catch(() => { if (live) { setManifest(null); setAuto({}); } });
     return () => { live = false; };
-  }, [dir, shot.id, provider, model, settled, frame, quality]);
-  const est = useEstimate(dir, [shot.id], provider, model, "image", [frame, quality]);
+  }, [dir, shot.id, provider, model, settled, frame, quality, saved]);
+  const est = useEstimate(dir, [shot.id], provider, model, "image", [frame, quality, saved], pins);
 
   const make = async () => {
     setConfirm(false); setError("");
@@ -81,6 +82,9 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const price = priceLabel(est);
   const again = fix.trim() ? "Fix and remake" : null;
   const modelName = manifest?.title ?? model.split("/").slice(-1)[0];
+  const detail = detailField(manifest);
+  const sharpest = detail ? sizesOf(detail).slice(-1)[0] : "";
+  const madeAt = String((detail && shownJob?.payload?.[detail.name]) ?? "1K");
 
   return (
     <div className="kf-panel">
@@ -100,6 +104,8 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
           <div className="kf-hero-actions">
             <span className="dim num kf-meta">{shownJob!.model.split("/").slice(-2).join("/")}</span>
             {inUse && approved && <button className="link" onClick={() => setFixHand(true)} title="Redraw only a hand, and leave the rest of the picture alone">Fix a hand…</button>}
+            {detail && !busy && hasKey && madeAt < sharpest && <button className="link" onClick={() => { setPins({ ...pins, [detail.name]: sharpest }); setConfirm(true); }}
+                title="Make this shot's picture again at the biggest size. It is a new picture, and you see the price first">Remake sharper ({sharpest})…</button>}
             {inUse && <button className="link" onClick={() => approve(null)}>Stop using this keyframe</button>}
             {inUse && <button className="btn small kf-upscale" onClick={() => openUpscale({ kind: "keyframe", shot: shot.id })} title="Make this keyframe sharper and larger (Topaz, Recraft…)"><I.Sparkle size={14} /> Upscale…</button>}
           </div>
@@ -145,7 +151,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
           <div className="set-line"><I.Sparkle size={14} /> <span>{PROVIDER_NAME[provider]} · {modelName} <span className="dim">(change it in Director Mode)</span></span></div>
         )}
         <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="image"
-                   onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
+                   onFrame={(k, v) => saveFrame(dir, k, v).then(() => setSaved((n) => n + 1)).catch((e) => setError(errorText(e)))} />
       </div>
 
       {approved && <button type="button" className="btn ghost small" onClick={() => setNb3(true)}><I.Wand size={14} /> Nano Banana 3 tools…</button>}
@@ -193,7 +199,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
       )}
       {fixHand && approved && <HandFix dir={dir} shot={shot.id} image={approved.replace(/^project:/, "")} onClose={() => setFixHand(false)} />}
       {confirm && <ConfirmRender count={1} seconds={0} provider={provider} model={model} kind="image"
-                                 onCancel={() => setConfirm(false)} onConfirm={make} dir={dir} shots={[shot.id]} modelId={model} />}
+                                 onCancel={() => setConfirm(false)} onConfirm={make} dir={dir} shots={[shot.id]} modelId={model} overrides={pins} />}
     </div>
   );
 }
