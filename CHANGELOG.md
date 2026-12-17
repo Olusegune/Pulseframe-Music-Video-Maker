@@ -1,6 +1,6 @@
 # Changelog
 
-## Next (not yet versioned)
+## 1.125.0 (2026-12-17) preview build
 
 - **A much smaller .pulse file.** Save as one file now asks: "Only what the film uses" (the takes in the film, every picture and sound, your settings) or "Everything". It shows both sizes first. On a real project: 2.4 GB instead of 6.4 GB, with the same take in every shot.
 - **The export check no longer raises false alarms under cutaways.** It was comparing a shot with whatever cutaway or title card was on top of it.

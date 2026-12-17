@@ -1,7 +1,7 @@
 {
-  "version": "1.124.0",
+  "version": "1.125.0",
   "date": "17 Dec 2026",
   "notes": [
-    "Pictures in 1K, 2K or 4K, with the price shown. The editor buttons stay after an export, and lip sync hears the words rather than the music around them. Preview build."
+    "Much smaller .pulse files for moving a project to another computer, fewer false alarms in the export check, and the Export button stays in view. Preview build."
   ]
 }
