@@ -62,7 +62,17 @@ const videoPoster = (sel) => `{ const c = document.createElement("canvas"); c.wi
   g.fillStyle = "#b9bec7"; for (const [x, s] of [[470, 1], [800, 0.8]]) { g.beginPath(); g.arc(x, 540 - 300 * s, 44 * s, 0, 7); g.fill(); g.fillRect(x - 55 * s, 540 - 250 * s, 110 * s, 250 * s); }
   const v = document.querySelector(${JSON.stringify(sel)}); v.removeAttribute("src"); v.load(); v.poster = c.toDataURL(); v.style.visibility = "visible"; } ${wait(800)}`;
 
+// answer a few engine questions the plain preview cannot: a .pulse's size, the last film, a picture model with 1K/2K/4K
+const stubNew = `{ const ti = window.__TAURI_INTERNALS__; const orig = ti.invoke.bind(ti); ti.invoke = async (c, a, o) => {
+  if (c === "pack_size") return { full: 6.44e9, slim: 2.46e9, spare_takes: 154, films: 1.36e9 };
+  if (c === "editor_export" && a.action === "last") return { path: "C:/Films/Exit Plan - Cinema.mp4", name: "Exit Plan - Cinema.mp4", made_at: Math.floor(Date.now() / 1000) - 3600 };
+  if (c === "render_preview" && a.kind === "image") return { manifest: { provider: "fal", model: "fal-ai/nano-banana-pro", title: "Nano Banana Pro", roles: {}, inputs: [{ name: "resolution", type: "string", enum: ["1K", "2K", "4K"], default: "1K" }] }, payload: { resolution: "2K", aspect_ratio: "21:9" }, references: [] };
+  return orig(c, a, o); }; }`;
+
 export const SHOTS = {
+  "save-pulse": { steps: `${openStudio} ${stubNew} window.dispatchEvent(new CustomEvent("pf-file", { detail: "save_pulse" })); ${wait(1500)}`, clip: ".sheet", alt: "Save as one file: only what the film uses, or everything, with both sizes" },
+  "picture-detail": { steps: `${openStudio} ${stubNew} ${pickShot("01-04")} ${tab("Keyframe")} ${wait(1500)} document.querySelector(".fmt-detail").scrollIntoView({ block: "center" }); ${wait(500)}`, clip: ".inspector", alt: "Picture detail: 1K, 2K or 4K beside the keyframe settings" },
+  "last-film": { steps: `${openStudio} ${stubNew} ${rail("Export")} ${wait(1500)}`, clip: ".sheet", alt: "Export: your last film, with the buttons that send it to an editor" },
   "reference-pack": { steps: `${openStudio} ${rail("Assets")} ${tab("Reference pack")} ${wait(1200)} ${standIn} ${scrollTo(".pack h4")} document.querySelector(".pack").scrollIntoView({ block: "start" }); ${wait(500)}`, alt: "The Reference pack tab: choosing and approving the master picture" },
   "use-in-shots": { steps: `${openStudio} ${usePack} ${rail("Assets")} ${tab("Reference pack")} ${wait(1200)} ${standIn} ${scrollTo(".pack-use")}`, clip: ".pack-use", alt: "Use in shots: the identity, face and full-length pictures shots will be given" },
   "reference-pack-sheets": { steps: `${openStudio} ${approvedPack} ${rail("Assets")} ${tab("Reference pack")} ${wait(1200)}  document.querySelector(".pack").scrollIntoView({ block: "start" }); ${wait(500)}`, alt: "The five sheets with their panels" },

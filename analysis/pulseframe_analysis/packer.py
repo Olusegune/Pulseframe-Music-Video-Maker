@@ -32,7 +32,7 @@ from .projectlock import locked, writes
 FORMAT = 1
 SKIP_DIRS = {"cache", "thumbnails", "__pycache__", "backups"}
 KEEP_BACKUPS = 20
-SKIP_FILES = re.compile(r"(\.tmp|\.lock|\.part\.mp4|\.tmp\.mp4)$", re.I)
+SKIP_FILES = re.compile(r"(\.tmp|\.lock|\.part\.mp4|\.tmp\.mp4|\.making\.mp4)$", re.I)
 STORED = {".mp4", ".mov", ".webm", ".m4v", ".png", ".jpg", ".jpeg", ".webp", ".mp3", ".m4a", ".flac", ".zip", ".pdf"}
 
 
@@ -76,6 +76,73 @@ def _files(d: str, nested: list | None = None):
         for f in files:
             if not SKIP_FILES.search(f) and not (f.startswith("chat.json") and os.path.relpath(root, d) == "agent") and os.path.relpath(root, d).replace(os.sep, "/") not in ("agent/pictures", "agent/passes"):      # the conversation with the assistant stays here
                 yield os.path.join(root, f)
+
+
+VIDEO_EXT = (".mp4", ".mov", ".webm", ".m4v")
+HISTORY = re.compile(r"^(jobs|undo|upscales)\.json$|^jobs[.-]|\.before[-.]", re.I)     # records of what was once made: naming a take there does not mean the film needs it
+
+
+def spare_takes(d: str) -> dict[str, str]:
+    """Video takes the film does not use, {project-relative path: job id or ""}. A take is kept when it is the one its shot would use (the approved
+    one, else the newest), or when any current project file names it by path or by id. When the records cannot be read, nothing is spare."""
+    from .library import chosen_take, shot_state
+    try:
+        with open(os.path.join(d, "jobs.json"), encoding="utf-8") as f:
+            jobs = json.load(f)["jobs"]
+        state = shot_state(d)
+        keep = {t["output"] for sid, plan in {(j["shot_id"], j["plan"]) for j in jobs if j.get("shot_id") and j.get("plan")}
+                if (t := chosen_take(d, sid, plan, jobs, state))}
+        named = []
+        for f in _files(d):
+            if f.endswith(".json") and not HISTORY.search(os.path.basename(f)):
+                with open(f, encoding="utf-8", errors="ignore") as h:
+                    named.append(h.read())
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    text = "\n".join(named)
+    ids = {j["output"].replace("\\", "/"): str(j.get("id") or "") for j in jobs if isinstance(j.get("output"), str)}
+    keep = {k.replace("\\", "/") for k in keep}
+    spare = {}
+    for f in _files(d):
+        rel = os.path.relpath(f, d).replace(os.sep, "/")
+        if not rel.startswith("generations/") or not rel.lower().endswith(VIDEO_EXT) or rel in keep:
+            continue
+        job = ids.get(rel, "")
+        if os.path.basename(rel) in text or (job and f'"{job}"' in text):
+            continue
+        spare[rel] = job
+    return spare
+
+
+def _left_behind(d: str, rel: str, spare: dict) -> bool:
+    """In the smaller copy: the spare takes, and the finished films (export again on the other computer)."""
+    return rel in spare or rel.startswith("exports/")
+
+
+def measure(d: str) -> dict:
+    """How big each kind of .pulse would be, before making one."""
+    spare = spare_takes(d)
+    full = slim = films = 0
+    for f in _files(d):
+        rel = os.path.relpath(f, d).replace(os.sep, "/")
+        try:
+            size = os.path.getsize(f)
+        except OSError:
+            continue
+        full += size
+        films += size if rel.startswith("exports/") else 0
+        slim += 0 if _left_behind(d, rel, spare) else size
+    return {"full": full, "slim": slim, "spare_takes": len(spare), "films": films}
+
+
+def _without_spares(path: str, spare: dict) -> str:
+    """jobs.json for the smaller copy: takes that are not in it are put away, so the other computer does not show them as missing."""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    for j in data.get("jobs", []):
+        if str(j.get("output") or "").replace("\\", "/") in spare:
+            j.update(state="dismissed", error="This take was left out of the smaller copy. It is still in the project it was saved from.")
+    return json.dumps(data, indent=1, ensure_ascii=False)
 
 
 ORIGINS = ("source_song", "producer_package")          # where something was imported from: nothing reads these paths back
@@ -131,7 +198,7 @@ def _without_origins(path: str) -> str | None:
     return json.dumps({**project, **changed}, indent=2, ensure_ascii=False) if changed else None
 
 
-def pack(d: str, dest: str) -> dict:
+def pack(d: str, dest: str, slim: bool = False) -> dict:
     if not os.path.exists(os.path.join(d, "project.json")):
         raise SystemExit("That isn't a PULSEFRAME project.")
     if not dest.lower().endswith(".pulse"):
@@ -140,8 +207,9 @@ def pack(d: str, dest: str) -> dict:
     excluded = {os.path.normcase(os.path.realpath(p)) for p in (dest, dest + ".part")}
     left_out: list[str] = []
     files, sizes = [], {}
+    spare = spare_takes(d) if slim else {}
     for f in _files(d, left_out):
-        if os.path.normcase(os.path.realpath(f)) in excluded:
+        if os.path.normcase(os.path.realpath(f)) in excluded or (slim and _left_behind(d, os.path.relpath(f, d).replace(os.sep, "/"), spare)):
             continue
         try:
             sizes[f] = os.path.getsize(f)
@@ -156,7 +224,7 @@ def pack(d: str, dest: str) -> dict:
         for f in files:
             rel = os.path.relpath(f, d).replace(os.sep, "/")
             comp = zipfile.ZIP_STORED if os.path.splitext(f)[1].lower() in STORED else zipfile.ZIP_DEFLATED
-            clean = _without_origins(f) if rel == "project.json" else None
+            clean = _without_origins(f) if rel == "project.json" else _without_spares(f, spare) if rel == "jobs.json" and spare else None
             if clean is None:
                 z.write(f, "project/" + rel, compress_type=comp)
             else:
@@ -164,7 +232,7 @@ def pack(d: str, dest: str) -> dict:
             done += sizes[f]
             emit(event="progress", stage="packing", progress=round(done / total, 3))
     os.replace(tmp, dest)
-    return {"path": dest, "files": len(files), "bytes": os.path.getsize(dest), "title": title, "left_out": left_out, "outside": outside(d)}
+    return {"path": dest, "files": len(files), "bytes": os.path.getsize(dest), "title": title, "slim": slim, "spare_takes": len(spare), "left_out": left_out, "outside": outside(d)}
 
 
 def _park(jobs: list) -> bool:
@@ -473,8 +541,12 @@ def main(argv: list[str]) -> int:
             res = missing(argv[1]) if argv[0] == "missing" else recover(argv[1])
         elif argv[0] in ("backup", "backups", "restore"):
             res = backup(argv[1], argv[2] if len(argv) > 2 else "auto") if argv[0] == "backup" else                 {"backups": backups(argv[1])} if argv[0] == "backups" else restore(argv[1], argv[2])
+        elif argv[0] == "measure":
+            res = measure(argv[1])
+        elif argv[0] == "pack":
+            res = pack(argv[1], argv[2], "--slim" in argv[3:])
         else:
-            res = pack(argv[1], argv[2]) if argv[0] == "pack" else unpack(argv[1], argv[2])
+            res = unpack(argv[1], argv[2])
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:
