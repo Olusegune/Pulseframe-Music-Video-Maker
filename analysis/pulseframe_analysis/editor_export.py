@@ -239,10 +239,41 @@ def write_captions(d: str, path: str) -> int:
     return len(cues)
 
 
+def _recorded(d: str) -> list[str]:
+    """The films this project has exported, wherever they were saved (exports/films.json)."""
+    try:
+        with open(os.path.join(d, "exports", "films.json"), encoding="utf-8") as f:
+            return [p for p in json.load(f)["films"] if isinstance(p, str) and os.path.isabs(p)]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def record_film(d: str, path: str) -> None:
+    """Remember a finished film, so it can be handed to an editor later even when it was saved outside the project."""
+    path = os.path.abspath(path)
+    films = [p for p in _recorded(d) if p != path][-49:] + [path]
+    os.makedirs(os.path.join(d, "exports"), exist_ok=True)
+    with open(os.path.join(d, "exports", "films.json"), "w", encoding="utf-8") as f:
+        json.dump({"films": films}, f, indent=1)
+
+
 def latest_film(d: str) -> str | None:
     base = os.path.join(d, "exports")
-    films = [os.path.join(base, f) for f in os.listdir(base) if f.lower().endswith(FILM_EXT) and not f.endswith((".part.mp4", ".overlay.mp4"))] if os.path.isdir(base) else []
+    films = [os.path.join(base, f) for f in os.listdir(base) if f.lower().endswith(FILM_EXT) and not f.endswith((".part.mp4", ".overlay.mp4", ".making.mp4"))] if os.path.isdir(base) else []
+    films += [p for p in _recorded(d) if p.lower().endswith(FILM_EXT) and os.path.isfile(p)]
     return max(films, key=os.path.getmtime) if films else None
+
+
+def last_film(d: str) -> dict | None:
+    """The newest finished film, as the Export window shows it."""
+    path = latest_film(d)
+    return {"path": path, "name": os.path.basename(path), "made_at": int(os.path.getmtime(path))} if path else None
+
+
+def _ours(d: str, film: str) -> bool:
+    """A film from this project: in its exports folder, or one it wrote somewhere else."""
+    same = os.path.normcase(os.path.abspath(film))
+    return film.lower().endswith(FILM_EXT) and (_inside(os.path.join(d, "exports"), film) or any(os.path.normcase(p) == same for p in _recorded(d)))
 
 
 def _inside(base: str, path: str) -> bool:
@@ -382,7 +413,7 @@ def package_ae(d: str, film: str | None = None) -> dict:
     exports = os.path.join(d, "exports")
     if not film or not os.path.isfile(film):
         raise SystemExit("Export the film first (Export, on the left), then send it to your editor.")
-    if not film.lower().endswith(FILM_EXT) or not _inside(exports, film):
+    if not _ours(d, film):
         raise SystemExit("Choose a film from this project's exports.")
     fi = probe(film)
     if not fi["video"] or fi["duration"] <= 0:
@@ -443,7 +474,7 @@ def package(d: str, target: str, film: str | None = None, stems: bool = False) -
     if not film or not os.path.isfile(film):
         raise SystemExit("Export the film first (Export, on the left), then send it to your editor.")
     exports = os.path.join(d, "exports")
-    if not film.lower().endswith(FILM_EXT) or not _inside(exports, film):
+    if not _ours(d, film):
         raise SystemExit("Choose a film from this project's exports.")
     fi = probe(film)
     if not fi["video"] or fi["duration"] <= 0:
@@ -537,13 +568,13 @@ def package(d: str, target: str, film: str | None = None, stems: bool = False) -
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-editor-export")
-    ap.add_argument("action", choices=["package"])
+    ap.add_argument("action", choices=["package", "last"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     x = json.loads(a.data)
     try:
-        res = package(a.project, x.get("target", ""), x.get("film"), bool(x.get("stems")))
+        res = last_film(a.project) if a.action == "last" else package(a.project, x.get("target", ""), x.get("film"), bool(x.get("stems")))
         print(json.dumps({"event": "result", "data": res}), flush=True)
         return 0
     except SystemExit as e:

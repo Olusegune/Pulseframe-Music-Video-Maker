@@ -2,6 +2,8 @@
 
 ## Next (not yet versioned)
 
+- **The editor buttons stay after an export.** Open Export again and "Your last film" is at the top, with Show in folder and Send to Premiere Pro, DaVinci Resolve or After Effects. The command palette (Ctrl+K) has the same "Send to…" action.
+- **A film saved to your own folder can be sent to an editor.** Before, only films in the project's exports folder were accepted.
 - **Lip sync hears the words, not the music around them.** The audio sent for lip sync is silent outside the lyric lines, so mouths no longer follow a choir or instruments between lines; a shot with no line in it gets silence (a song with no timed lyrics is sent as it is). The price sheet says which shots get silence, and warns when the song has no separate voice track, because then instruments under the words still reach the mouth.
 - **A take's trim window stays with its own footage.** Approving a new lip-synced or brought-in take clears the window, so it starts at the shot's start.
 - **fal lip sync shows a price** when fal bills by the minute.

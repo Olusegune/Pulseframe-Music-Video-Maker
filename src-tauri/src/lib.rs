@@ -2591,7 +2591,7 @@ async fn lighting(app: AppHandle, dir: String, action: String, data: Value) -> R
 /// touches the editors themselves.
 #[tauri::command]
 async fn editor_export(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 1] = ["package"];
+    const ACTIONS: [&str; 2] = ["package", "last"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

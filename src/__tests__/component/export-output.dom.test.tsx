@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { useState } from "react";
@@ -12,7 +12,8 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) })
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: dialogOpen }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: reveal, openUrl: vi.fn() }));
 
-import { OutputDetails } from "../../Export";
+import { ExportSheet, OutputDetails } from "../../Export";
+import { fake } from "./backend";
 
 const PRESET = { label: "YouTube", w: 1920, h: 1080 };
 
@@ -75,5 +76,20 @@ describe("Export: where the film goes and what it is called", () => {
     await waitFor(() => expect(reveal).toHaveBeenCalledTimes(2));
     expect(reveal.mock.calls[0][0]).toBe("C:\\Users\\you\\Film.pulseframe\\exports");
     expect(reveal.mock.calls[1][0]).toBe("C:\\Users\\you\\Film.pulseframe");
+  });
+});
+
+describe("Export: the film made before", () => {
+  it("still offers the editors after the window has been closed and opened again", async () => {
+    fake.reset();
+    fake.on("editor_export", (a) => a?.action === "last" ? { path: "D:\\Videos\\final.mp4", name: "final.mp4", made_at: 1797000000 }
+      : { target: "resolve", app: "DaVinci Resolve", path: "D:\\x.xml", steps: "Import it.", shot_clips: 2, cutaway_clips: 0, sequences: 2, missing: [], film: "final.mp4" });
+    render(<ExportSheet dir="/p" shots={2} rendered={2} onClose={() => {}} />);
+    const card = await screen.findByRole("region", { name: "Your last film" });
+    expect(card).toHaveTextContent("final.mp4");
+    for (const name of ["Send to Premiere Pro", "Send to DaVinci Resolve", "Send to After Effects"]) expect(within(card).getByRole("button", { name })).toBeEnabled();
+    await userEvent.click(within(card).getByRole("button", { name: "Send to DaVinci Resolve" }));
+    expect(await within(card).findByText(/Import file for DaVinci Resolve is ready/)).toBeInTheDocument();
+    expect(fake.called("editor_export").slice(-1)[0].args).toMatchObject({ action: "package", data: { target: "resolve", film: "D:\\Videos\\final.mp4" } });
   });
 });

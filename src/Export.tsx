@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { api, errorText, fmtTime, type EditorPackage, type ExportResult, type GuardCheck, type GuardFinding, type ValidationReport } from "./api";
+import { api, errorText, fmtTime, type EditorPackage, type LastFilm, type ExportResult, type GuardCheck, type GuardFinding, type ValidationReport } from "./api";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { EXPORT_FPS, EXPORT_PRESETS, cleanFileName, estimateSizeMB, exportFileName, parseSize, presetForAspect, sizeText } from "./exportPresets";
 import { TakeWindowPanel } from "./TakeWindow";
@@ -33,6 +33,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const [fileName, setFileName] = useState("");                                    // empty: the engine's own name
   const setFolder = (f: string | null) => { setFolderState(f); rememberFolder(dir, f); };
   const [pkg, setPkg] = useState<EditorPackage | null>(null);
+  const [last, setLast] = useState<LastFilm | null>(null);                             // the film made before, so its buttons are still here next time
+  useEffect(() => { Promise.resolve(api.lastFilm(dir)).then((f) => setLast(f?.path ? f : null)).catch(() => {}); }, [dir]);
   const [sending, setSending] = useState("");
   const [stems, setStemsState] = useState(() => readFlag("pf-editor-stems", true));       // the sound as separate tracks: music, vocals, dialogue
   const setStems = (v: boolean) => { setStemsState(v); writeFlag("pf-editor-stems", v); };
@@ -54,9 +56,10 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   }, []);
 
   const toEditor = async (target: "premiere" | "resolve" | "aftereffects") => {
-    if (!result) return;
+    const film = result?.path ?? last?.path;
+    if (!film) return;
     setError(""); setSending(target);
-    try { const r = await api.editorExport(dir, target, result.path, stems); setPkg(r); await revealItemInDir(r.path).catch(() => {}); }
+    try { const r = await api.editorExport(dir, target, film, stems); setPkg(r); await revealItemInDir(r.path).catch(() => {}); }
     catch (e) { setError(errorText(e)); } finally { setSending(""); }
   };
   const run = async () => {
@@ -67,6 +70,31 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
     } catch (e) { setError(errorText(e)); }
     finally { setProgress(null); }
   };
+
+  const handoff = (<>
+    <div className="editor-send">
+      <span className="dim">Edit it further:</span>
+      <label className="sp-check" title="Music, the singer, and every speaker's dialogue as their own audio tracks, so you can balance them yourself. The exported film's own mix is included, switched off.">
+        <input type="checkbox" checked={stems} onChange={(e) => setStems(e.target.checked)} /> separate audio tracks</label>
+      <button className="btn sm" disabled={!!sending} onClick={() => toEditor("premiere")} title="Writes one import file: a bin with this film and its shots as timelines">
+        {sending === "premiere" ? "Preparing…" : "Send to Premiere Pro"}</button>
+      <button className="btn sm" disabled={!!sending} onClick={() => toEditor("resolve")} title="Writes one import file: a media pool with this film and its shots as timelines">
+        {sending === "resolve" ? "Preparing…" : "Send to DaVinci Resolve"}</button>
+      <button className="btn sm" disabled={!!sending} onClick={() => toEditor("aftereffects")} title="After Effects cannot read the import file: this writes a folder with a script that builds the composition">
+        {sending === "aftereffects" ? "Preparing…" : "Send to After Effects"}</button>
+    </div>
+    {pkg && <div className="editor-done">
+      <div className="status-ok"><I.Check size={16} /> {pkg.target === "aftereffects" ? "Script and lists for" : "Import file for"} {pkg.app} {pkg.target === "aftereffects" ? "are" : "is"} ready</div>
+      <div className="dim">{pkg.steps}</div>
+      <div className="dim">{pkg.target === "aftereffects" ? `One composition with ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} and the audio tracks` : pkg.sequences === 2 ? `Two timelines: the finished film, and ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} laid out to re-edit` : "One timeline: the finished film"}{pkg.cutaway_clips ? `, with ${pkg.cutaway_clips} cutaway${pkg.cutaway_clips === 1 ? "" : "s"} on top` : ""}.
+        {pkg.missing.length > 0 ? ` ${pkg.missing.length} shot${pkg.missing.length === 1 ? " has" : "s have"} no take yet and ${pkg.missing.length === 1 ? "is" : "are"} left out of the shots timeline.` : ""}
+        {" "}The files are used where they are: keep them in place, or relink in {pkg.app} if you move them.</div>
+      {!!pkg.stems?.length && <div className="dim">Audio tracks: {pkg.stems.map((s) => s.name.replace(/\.wav$/, "")).join(", ")}.</div>}
+      {!!pkg.markers && <div className="dim">{pkg.markers} marker{pkg.markers === 1 ? "" : "s"} for the song's sections and the spoken lines.</div>}
+      {(pkg.captions || pkg.edl) && <div className="dim">Also written: {[pkg.captions && "captions (.srt)", pkg.edl && "the cuts (.edl)"].filter(Boolean).join(" and ")}.</div>}
+      <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? "Show the script" : "Show the import file"}</button>
+    </div>}
+  </>);
 
   const size = parseSize(customSize);
   const withTake = check?.summary.with_take ?? rendered;       // a shot counts when it has a take the film can use, not when its latest job happened to succeed
@@ -83,6 +111,12 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
           </div>
           {!progress && <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>}
         </div>
+
+        {last && !result && !progress && <section className="export-done exp-last" aria-label="Your last film">
+          <div><b>Your last film</b> <span className="dim">made {new Date(last.made_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span></div>
+          <div className="dim" style={{ wordBreak: "break-all" }}>{last.name} <button className="link" onClick={() => revealItemInDir(last.path)}>Show in folder</button></div>
+          {handoff}
+        </section>}
 
         {sum && !result && <div className={`exp-sum ${sum.major || sum.none || sum.stale ? "warn" : "ok"}`}>
           <div className="exp-counts"><span><b>{sum.video}</b> video</span><span><b>{sum.still}</b> moving stills</span>
@@ -154,28 +188,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
             {!!result.overlays && <div className="dim">{result.overlays} on-screen text{result.overlays === 1 ? "" : "s"} drawn.</div>}
             {!!result.overlay_skipped?.length && <div className="error-text" role="alert">{result.overlay_skipped.length === 1 ? "One on-screen layer was left out" : `${result.overlay_skipped.length} on-screen layers were left out`}: {result.overlay_skipped.slice(0, 4).map((x) => `${x.name} (${x.why})`).join(" ")} The rest are in the film.</div>}
             {result.overlay_error && <div className="error-text">On-screen text wasn't added: {result.overlay_error} The film itself is fine.</div>}
-            <div className="editor-send">
-              <span className="dim">Edit it further:</span>
-              <label className="sp-check" title="Music, the singer, and every speaker's dialogue as their own audio tracks, so you can balance them yourself. The exported film's own mix is included, switched off.">
-                <input type="checkbox" checked={stems} onChange={(e) => setStems(e.target.checked)} /> separate audio tracks</label>
-              <button className="btn sm" disabled={!!sending} onClick={() => toEditor("premiere")} title="Writes one import file: a bin with this film and its shots as timelines">
-                {sending === "premiere" ? "Preparing…" : "Send to Premiere Pro"}</button>
-              <button className="btn sm" disabled={!!sending} onClick={() => toEditor("resolve")} title="Writes one import file: a media pool with this film and its shots as timelines">
-                {sending === "resolve" ? "Preparing…" : "Send to DaVinci Resolve"}</button>
-              <button className="btn sm" disabled={!!sending} onClick={() => toEditor("aftereffects")} title="After Effects cannot read the import file: this writes a folder with a script that builds the composition">
-                {sending === "aftereffects" ? "Preparing…" : "Send to After Effects"}</button>
-            </div>
-            {pkg && <div className="editor-done">
-              <div className="status-ok"><I.Check size={16} /> {pkg.target === "aftereffects" ? "Script and lists for" : "Import file for"} {pkg.app} {pkg.target === "aftereffects" ? "are" : "is"} ready</div>
-              <div className="dim">{pkg.steps}</div>
-              <div className="dim">{pkg.target === "aftereffects" ? `One composition with ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} and the audio tracks` : pkg.sequences === 2 ? `Two timelines: the finished film, and ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} laid out to re-edit` : "One timeline: the finished film"}{pkg.cutaway_clips ? `, with ${pkg.cutaway_clips} cutaway${pkg.cutaway_clips === 1 ? "" : "s"} on top` : ""}.
-                {pkg.missing.length > 0 ? ` ${pkg.missing.length} shot${pkg.missing.length === 1 ? " has" : "s have"} no take yet and ${pkg.missing.length === 1 ? "is" : "are"} left out of the shots timeline.` : ""}
-                {" "}The files are used where they are: keep them in place, or relink in {pkg.app} if you move them.</div>
-              {!!pkg.stems?.length && <div className="dim">Audio tracks: {pkg.stems.map((s) => s.name.replace(/\.wav$/, "")).join(", ")}.</div>}
-              {!!pkg.markers && <div className="dim">{pkg.markers} marker{pkg.markers === 1 ? "" : "s"} for the song's sections and the spoken lines.</div>}
-              {(pkg.captions || pkg.edl) && <div className="dim">Also written: {[pkg.captions && "captions (.srt)", pkg.edl && "the cuts (.edl)"].filter(Boolean).join(" and ")}.</div>}
-              <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? "Show the script" : "Show the import file"}</button>
-            </div>}
+            {handoff}
           </div>
         )}
         {error && <div className="error-text">{error}</div>}

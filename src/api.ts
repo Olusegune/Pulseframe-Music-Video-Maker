@@ -63,6 +63,7 @@ export type Job = {
   still_check?: { ok: boolean | null; problems?: { kind: string; severity?: "minor" | "major"; detail: string }[]; fix?: string; error?: string; model?: string };
 };
 export type ProjectSettings = { aspect_ratio: string; quality: "draft" | "standard" | "high" | "max"; lip_sync: "auto" | "closeups" | "off"; lip_sync_mode: "first_frame" | "audio_first" | "auto"; vocalist: "onscreen" | "offscreen"; sing_shot: { id: string; value: "auto" | "on" | "off" | "silent" }; title: string; keyframe_remake: "auto" | "off" };
+export type LastFilm = { path: string; name: string; made_at: number };
 export type Estimate = { provider: string; model: string; shots: number; usd: number | null; usd_known: number;
   unknown: number; basis: string; kie_credits?: number; kie_credits_est?: number; kie_usd_est?: number; lipsync_shots?: number; unheard_shots?: string[];
   lip_notes?: string[];
@@ -368,6 +369,7 @@ export const api = {
   camera: <T = ShotCamera>(dir: string, action: "vocab" | "get" | "set" | "reset" | "suggest" | "suggest_apply", data: Record<string, unknown> = {}) => invoke<T>("camera", { dir, action, data }),
   editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve" | "aftereffects", film?: string, stems = false) =>
     invoke<T>("editor_export", { dir, action: "package", data: { target, film, stems } }),
+  lastFilm: (dir: string) => invoke<LastFilm | null>("editor_export", { dir, action: "last", data: {} }),
   spoken: <T = SpokenRead>(dir: string, action: "read" | "set_lines" | "set_voice" | "set_recording" | "clear_recording" | "estimate" | "generate" | "preview" | "eleven_voices", data: Record<string, unknown> = {}) =>
     invoke<T>("spoken", { dir, action, data }),
   fonts: <T = FontList>(dir: string, action: "list" | "add", data: Record<string, unknown> = {}) => invoke<T>("fonts", { dir, action, data }),
