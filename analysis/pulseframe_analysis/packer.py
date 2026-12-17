@@ -32,7 +32,7 @@ from .projectlock import locked, writes
 FORMAT = 1
 SKIP_DIRS = {"cache", "thumbnails", "__pycache__", "backups"}
 KEEP_BACKUPS = 20
-SKIP_FILES = re.compile(r"(\.tmp|\.lock|\.part\.mp4|\.tmp\.mp4)$", re.I)
+SKIP_FILES = re.compile(r"(\.tmp|\.lock|\.part\.mp4|\.tmp\.mp4|\.making\.mp4)$", re.I)
 STORED = {".mp4", ".mov", ".webm", ".m4v", ".png", ".jpg", ".jpeg", ".webp", ".mp3", ".m4a", ".flac", ".zip", ".pdf"}
 
 

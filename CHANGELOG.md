@@ -3,6 +3,9 @@
 ## Next (not yet versioned)
 
 - **A much smaller .pulse file.** Save as one file now asks: "Only what the film uses" (the takes in the film, every picture and sound, your settings) or "Everything". It shows both sizes first. On a real project: 2.4 GB instead of 6.4 GB, with the same take in every shot.
+- **Export keeps its button in view**, however long the list of shapes.
+- **Settings puts fal.ai first** and says plainly that Kie.ai is cheaper but fails more often.
+- The guide gains pictures and steps for moving a project to another computer, picture detail, and sending to an editor.
 
 ## 1.124.0 (2026-12-17) preview build
 

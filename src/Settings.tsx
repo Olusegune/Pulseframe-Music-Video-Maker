@@ -9,11 +9,11 @@ import { savedScale, setScale, UI_SCALES } from "./uiScale";
 import { Check, Close } from "./icons";
 
 const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
-  { id: "kie", name: "Kie.ai", purpose: "Video, images and upscaling · the first choice: most models, lowest prices" },
+  { id: "fal", name: "fal.ai", purpose: "Video, images and upscaling · dependable: a good first key" },
+  { id: "kie", name: "Kie.ai", purpose: "Video, images and upscaling · lowest prices, but jobs fail or stall more often" },
   { id: "anthropic", name: "Claude", purpose: "Anthropic's Claude plans, directs, chats and reviews your takes (pick it under AI brain)" },
   { id: "openai", name: "OpenAI", purpose: "Director Engine: treatment, shot planning and direction" },
   { id: "openrouter", name: "OpenRouter", purpose: "One key for hundreds of cheaper AI models for planning, directing and reviews (pick it under AI brain)" },
-  { id: "fal", name: "fal.ai", purpose: "Video, images and upscaling" },
   { id: "google", name: "Google Gemini", purpose: "Veo video and Nano Banana images, direct from Google; also an AI brain choice (paid per use)" },
   { id: "elevenlabs", name: "ElevenLabs", purpose: "Voices for spoken scenes, and songs from Eleven Music" },
   { id: "topaz", name: "Topaz Labs", purpose: "Upscaling with your own Topaz credits (Kie and fal can do it without this)" },
@@ -139,12 +139,12 @@ export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
 
 /** The keys, in the order a beginner needs them: something to make pictures and video, something to plan the film, then the optional extras. */
 export const KEY_GROUPS: { title: string; note: string; ids: (keyof KeyStatus)[] }[] = [
-  { title: "To make pictures and video", note: "at least one", ids: ["kie", "fal", "google"] },
+  { title: "To make pictures and video", note: "at least one", ids: ["fal", "kie", "google"] },
   { title: "To plan and direct your film", note: "at least one, unless a free AI runs on this computer", ids: ["anthropic", "openai", "openrouter"] },
   { title: "Optional", note: "voices, songs and your own Topaz upscaling", ids: ["elevenlabs", "topaz"] },
 ];
 
-export const KEY_GUIDE = "Most people need two keys: one to make the pictures and video (Kie.ai is the usual first choice) and one for the AI that plans the film (OpenRouter costs little; Claude and OpenAI cost more and plan best). "
+export const KEY_GUIDE = "Most people need two keys: one to make the pictures and video (fal.ai is the dependable first choice; Kie.ai is cheaper) and one for the AI that plans the film (OpenRouter costs little; Claude and OpenAI cost more and plan best). "
   + "A single Google Gemini key can do both. ElevenLabs is only for voices and songs. If you run ComfyUI and a free AI on this computer you need none (see the AI brain and This computer tabs). "
   + "Nothing is charged without showing you the price first.";
 

@@ -193,7 +193,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
         )}
         {error && <div className="error-text">{error}</div>}
 
-        <div className="sheet-actions">
+        <div className="sheet-actions exp-actions">
           {result && <button className="btn" onClick={() => revealItemInDir(result.path)}>Show in folder</button>}
           <button className="btn primary" onClick={run} disabled={!!progress || (preset === CUSTOM && !size) || (blocked.length > 0 && !goAnyway)}>{progress ? "Exporting…" : result ? "Export again" : "Export video"}</button>
         </div>

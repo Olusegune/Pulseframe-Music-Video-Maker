@@ -305,6 +305,12 @@ Tips: one character per image (face and full body, plain background); **no text,
 
 ## 5. Render
 
+### Picture detail: 1K, 2K or 4K
+
+![Picture detail: 1K, 2K or 4K beside the keyframe settings](img/picture-detail.png)
+
+Where the picture model offers it, **Picture detail** sits with the keyframe settings. 2K is the default on the Pro picture model; 4K costs more. The price on the button follows your choice, and **Use … for every picture** sets it for the whole project.
+
 The recommended loop for each shot:
 
 1. **Keyframe first.** Select a shot, open the **Keyframe** tab and click the amber **Make keyframe** button (the price is on it). You get a still of the shot in a few seconds for a few cents. Choose **Another** if it's not right. If something is wrong (a floating hand, an extra finger, the wrong outfit), type it into **See something wrong?** under the picture (or tap a quick fix, or open the picture and press **Fix something…**) and press **Fix and remake**: the next keyframe is told to correct it. **What the model is told** shows the exact prompt and the pictures it is shown, so you can see why something happened. When it is right, click **Use this keyframe**, then **Next: render the video**.
@@ -630,6 +636,10 @@ Image and video models can't spell, so a title, a sign or a chart that must read
 
 ### Send to Premiere Pro or DaVinci Resolve
 
+![Export: your last film, with the buttons that send it to an editor](img/last-film.png)
+
+The buttons stay after you close Export: open **Export** again and they are under **Your last film**, or press `Ctrl+K` and choose **Send to Premiere, Resolve or After Effects**.
+
 Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve** (on the Export sheet, under the result) writes an import file into `exports/<title> - editor/` and shows it in its folder.
 
 - **In Premiere Pro:** *File > Import*, choose the `.xml`. A bin named after your film appears in the Project panel.
@@ -652,9 +662,23 @@ Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve**
 - **File** is in the menu bar and also in the Studio: its own button next to **Actions** on a wide window, at the end of the **Actions** menu on a smaller one: save, save a copy, save as one file, restore a backup, show the folder.
 - Each project is a folder in *Documents\PULSEFRAME* with a **.pulseframe** file inside. Double-click that file to open the project.
 - **File → Save As…** makes a full copy (with media and takes) anywhere you choose.
-- A **.pulse** file is the whole project in one file, for moving it to another computer. It keeps every version, pinned picture and view. A font installed on your computer, or a picture kept elsewhere, is not inside it; you are told which after saving.
+- A **.pulse** file is a project in one file, for moving it to another computer or keeping a copy. See **Move a project to another computer** below.
 - If a project folder has lost its `project.json` (usually a copy that stopped part way), open it as usual: PULSEFRAME offers to put the missing data files back from the project's own backups. Pictures and videos are not in those backups, so copy them across from the original if they are missing.
 - **File → Open Project…** (`Ctrl+O`) opens any `.pulseframe` file. Recent projects appear on the Home screen.
+
+### Move a project to another computer
+
+![Save as one file: only what the film uses, or everything, with both sizes](img/save-pulse.png)
+
+1. On the old computer, choose **File → Save as one file (.pulse)…**. PULSEFRAME measures both choices and shows their sizes.
+   - **Only what the film uses** (chosen for you): the takes in your film, every picture and sound, and your settings. Spare takes and finished films are left out. On one real project this was 2.4 GB instead of 6.4 GB.
+   - **Everything**: every take and version you ever made, and every exported film.
+2. Copy the `.pulse` file across on a USB drive, or through a cloud drive.
+3. On the new computer, install PULSEFRAME, then open the file (**File → Open Project…**). It unpacks under a new name, so it never overwrites anything.
+4. Add your API keys again under **Settings → Accounts**. Keys are never inside a project or a `.pulse` file.
+5. Read the message shown after saving: an installed font, or a picture kept outside the project folder, does not travel.
+
+Nothing waiting to render is sent by itself on the new computer. The project on the old computer is not changed.
 
 ---
 
