@@ -2352,16 +2352,23 @@ def _lipsync_provider() -> str | None:
 LINE_PAD_S = 0.3   # lyric times are good to a few tenths of a second: the sound opens a little early and closes a little late
 
 
-def sung_spans(d: str, start: float, seconds: float) -> list[tuple[float, float]]:
-    """When the lyric lines are sung inside this piece of the song, in seconds from its start. Empty when no line is known there."""
-    spans: list[tuple[float, float]] = []
+def timed_lines(d: str) -> list[tuple[float, float]]:
+    """The start and end of every lyric line that has usable times, in song seconds."""
+    lines: list[tuple[float, float]] = []
     for line in (_read(os.path.join(d, "songmap.json"), {}) or {}).get("lyrics") or []:
         try:
             a, b = float(line["start"]), float(line["end"])
         except (KeyError, TypeError, ValueError):
             continue
-        if not (math.isfinite(a) and math.isfinite(b)):   # a project from elsewhere may hold anything; these go into an ffmpeg filter
-            continue
+        if math.isfinite(a) and math.isfinite(b) and b > a:   # a project from elsewhere may hold anything; these go into an ffmpeg filter
+            lines.append((a, b))
+    return lines
+
+
+def sung_spans(d: str, start: float, seconds: float) -> list[tuple[float, float]]:
+    """When the lyric lines are sung inside this piece of the song, in seconds from its start. Empty when no line is known there."""
+    spans: list[tuple[float, float]] = []
+    for a, b in timed_lines(d):
         a, b = max(0.0, a - LINE_PAD_S - start), min(seconds, b + LINE_PAD_S - start)
         if b <= a:
             continue
@@ -2374,7 +2381,8 @@ def sung_spans(d: str, start: float, seconds: float) -> list[tuple[float, float]
 
 def song_slice(d: str, shot: dict, seconds: float, vocals_only: bool = False) -> str:
     """The exact piece of the song under this shot as a small mp3 (full mix, or the isolated vocal). The vocal one is for lip sync: it is silent
-    outside the lyric lines, so a mouth does not follow a choir or an instrument between them."""
+    outside the lyric lines, so a mouth does not follow a choir or an instrument between them. A piece with no line in it is silent throughout, as
+    long as the song has timed lines at all; a song with none is sent as it is."""
     import subprocess
     from .export import NO_WINDOW, ffmpeg
     project = _read(os.path.join(d, "project.json"), {})
@@ -2385,7 +2393,10 @@ def song_slice(d: str, shot: dict, seconds: float, vocals_only: bool = False) ->
     from .safe import file_part
     spans = sung_spans(d, shot["start"], seconds) if vocals_only else []
     quiet: list[str] = []
-    if spans and spans != [(0.0, seconds)]:
+    if vocals_only and not spans and timed_lines(d):
+        quiet = ["-af", "volume=0"]
+        tag += "-silent"
+    elif spans and spans != [(0.0, seconds)]:
         heard = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in spans)
         quiet = ["-af", f"volume=0:enable='not({heard})'"]
         tag += "-" + _sha1(heard.encode()).hexdigest()[:8]     # corrected lyric times make a new file, never the old one
@@ -3552,7 +3563,25 @@ def lipsync_estimate(d: str, shot_ids: list[str], provider: str, model: str | No
         else:
             out["basis"] = (f"{name} has not been used on this computer yet, so there is no price to show. "
                             f"It is billed in Kie credits for {sum(lengths):.1f} s of video; the amount is recorded after it runs.")
+    notes = lipsync_notes(d, [_shot(plan, sid)[0] for sid in shot_ids], shot_ids)
+    if notes:
+        out["lip_notes"] = notes
     return _with_kie_balance(out)
+
+
+def lipsync_notes(d: str, shots: list[dict], shot_ids: list[str]) -> list[str]:
+    """What to know before paying for lip sync: a shot the mouth will get silence for, and a song whose voice was never separated."""
+    if not timed_lines(d):
+        silent: list[str] = []
+    else:
+        silent = [sid for sid, s in zip(shot_ids, shots) if not sung_spans(d, s["start"], s["end"] - s["start"])]
+    notes = []
+    if silent:
+        who = ", ".join(silent[:4]) + ("…" if len(silent) > 4 else "")
+        notes.append(f"No lyric line falls under {who}, so lip sync gets silence there and the mouth has nothing to follow. Leave {'it' if len(silent) == 1 else 'them'} out unless someone does sing.")
+    if len(silent) < len(shot_ids) and not _vocal_stem(d):
+        notes.append("This song has no separate voice track, so instruments under the words reach lip sync too.")
+    return notes
 
 
 def never_hears_the_song(d: str, project: dict, plan: dict, shot: dict, man: dict, lip_prov: str | None) -> bool:
