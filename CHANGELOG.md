@@ -1,5 +1,13 @@
 # Changelog
 
+## Next (not yet versioned)
+
+- **Lip sync hears the words, not the music around them.** The audio sent for lip sync is silent outside the lyric lines, so mouths no longer follow a choir or instruments between lines; a shot with no line in it gets silence (a song with no timed lyrics is sent as it is). The price sheet says which shots get silence, and warns when the song has no separate voice track, because then instruments under the words still reach the mouth.
+- **A take's trim window stays with its own footage.** Approving a new lip-synced or brought-in take clears the window, so it starts at the shot's start.
+- **fal lip sync shows a price** when fal bills by the minute.
+- **Long Kling prompts** are held to 2500 characters when the model states no limit.
+- **Too-big Topaz upscales** are refused before anything is uploaded (4096 on the long side).
+
 ## 1.123.0 (2026-12-15) preview build
 
 - **Messages are kept.** The notification centre has an "Earlier" list (newest first, up to twenty, this session only, with Clear) of what the pop-up messages said: a direction that stopped, a song that could not play, a note about your media. Pressing OK on a pop-up no longer loses it. The pop-ups themselves are unchanged. Not included: the warnings inside the inspector (shot notes, look changes) stay where they are, next to the shot they are about.
