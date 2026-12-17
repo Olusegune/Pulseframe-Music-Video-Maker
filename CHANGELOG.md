@@ -1,5 +1,9 @@
 # Changelog
 
+## Next (not yet versioned)
+
+- **A much smaller .pulse file.** Save as one file now asks: "Only what the film uses" (the takes in the film, every picture and sound, your settings) or "Everything". It shows both sizes first. On a real project: 2.4 GB instead of 6.4 GB, with the same take in every shot.
+
 ## 1.124.0 (2026-12-17) preview build
 
 - **Picture detail.** A 1K / 2K / 4K switch where keyframes are made, with the price beside it, "Use for every picture", and "Remake sharper". Nano Banana Pro now defaults to 2K, which costs the same as 1K.

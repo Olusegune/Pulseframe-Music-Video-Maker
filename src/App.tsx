@@ -14,6 +14,7 @@ const Studio = lazy(() => import("./Studio").then((m) => ({ default: m.Studio })
 const Settings = lazy(() => import("./Settings").then((m) => ({ default: m.Settings })));
 const HelpSheet = lazy(() => import("./Help").then((m) => ({ default: m.HelpSheet })));
 const ShowView = lazy(() => import("./ShowView").then((m) => ({ default: m.ShowView })));
+const PulseSheet = lazy(() => import("./PulseSheet").then((m) => ({ default: m.PulseSheet })));
 const SendToEditor = lazy(() => import("./SendToEditor").then((m) => ({ default: m.SendToEditor })));
 const BackupsSheet = lazy(() => import("./Backups").then((m) => ({ default: m.BackupsSheet })));
 const ProducerImport = lazy(() => import("./ProducerImport").then((m) => ({ default: m.ProducerImport })));
@@ -49,6 +50,7 @@ export default function App() {
   const [help, setHelp] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [sending, setSending] = useState(false);
+  const [packing, setPacking] = useState(false);
   const [importPath, setImportPath] = useState<string | null>(null);
   const [engine, setEngine] = useState<{ ready: boolean; gpu: boolean } | null>(null);
   // Each finished step of opening is reported, for the splash's progress bar.
@@ -117,6 +119,18 @@ export default function App() {
 
   // Standard File menu (native menu bar + shortcuts).
   const current = view.name === "studio" ? view.project : null;
+  const savePulse = async (slim: boolean) => {
+    if (!current) return;
+    try {
+      const dest = await saveDialog({ defaultPath: `${current.project.title}.pulse`, filters: [{ name: "PULSEFRAME project in one file", extensions: ["pulse"] }] });
+      if (!dest) return;
+      setToast("Packing the project into one file…");
+      const r = await api.packProject(current.dir, dest, slim);
+      say(`Saved ${r.files} files as one .pulse (${(r.bytes / 1e6).toFixed(0)} MB)${notCarried(r.outside)}`, r.outside?.length ? 15000 : 1800);
+      await revealItemInDir(r.path).catch(() => {});
+    } catch (e) { setError(errorText(e)); }
+  };
+
   useEffect(() => {
     const onFile = async (id: string) => {
       try {
@@ -136,17 +150,7 @@ export default function App() {
             if (dest) { const dir = await api.saveProjectAs(current.dir, dest); await openProject(dir); say("Saved a copy"); }
             break;
           }
-          case "save_pulse": {
-            if (!current) { say("Open a project first."); break; }
-            const dest = await saveDialog({ defaultPath: `${current.project.title}.pulse`, filters: [{ name: "PULSEFRAME project in one file", extensions: ["pulse"] }] });
-            if (dest) {
-              setToast("Packing the project into one file…");
-              const r = await api.packProject(current.dir, dest);
-              say(`Saved ${r.files} files as one .pulse (${(r.bytes / 1e6).toFixed(0)} MB)${notCarried(r.outside)}`, r.outside?.length ? 15000 : 1800);
-              await revealItemInDir(r.path).catch(() => {});
-            }
-            break;
-          }
+          case "save_pulse": if (current) setPacking(true); else say("Open a project first."); break;
           case "backups": if (current) setRestoring(true); else say("Open a project first."); break;
           case "send_editor": if (current) setSending(true); else say("Open a project first."); break;
           case "reveal": if (current) await revealItemInDir(current.doc ?? current.dir); break;
@@ -196,6 +200,7 @@ export default function App() {
       {help && <HelpSheet onClose={() => setHelp(false)} />}
       {importPath && <ProducerImport initial={importPath} onClose={() => setImportPath(null)} onOpen={(d) => { setImportPath(null); openProject(d); }} />}
       {sending && current && <SendToEditor dir={current.dir} onClose={() => setSending(false)} onExport={() => { setSending(false); window.dispatchEvent(new CustomEvent("pf-menu", { detail: "export" })); }} />}
+      {packing && current && <PulseSheet dir={current.dir} onClose={() => setPacking(false)} onSave={(slim) => { setPacking(false); void savePulse(slim); }} />}
       {restoring && current && <BackupsSheet dir={current.dir} onClose={() => setRestoring(false)}
                                              onRestored={() => { setRestoring(false); openProject(current.dir); say("Restored. The state before is kept as a backup."); }} />}
       {error && <div className="toast glass" role="alert"><div className="t" style={{ color: "var(--error)" }}>Could not open</div>

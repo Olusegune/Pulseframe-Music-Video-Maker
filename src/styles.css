@@ -1800,3 +1800,7 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .mat-fold > summary::after { content: "+"; color: var(--text-quiet, #8b95a3); }
 .mat-fold[open] > summary::after { content: "\2212"; }
 .mat-fold > summary:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 6px; }
+.pulse-choice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-top: 8px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.pulse-choice.on { border-color: var(--line-strong); background: var(--carbon); }
+.pulse-choice > span { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.pulse-choice .dim { flex-basis: 100%; font-size: 12px; }
