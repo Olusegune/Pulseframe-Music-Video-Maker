@@ -575,7 +575,7 @@ def mix_track(d: str, items: list[dict], duration: float, song_path: str | None,
     peak = float(np.max(np.abs(track))) if total else 0.0
     if peak > 0.95:
         track *= 0.95 / peak
-    sf.write(out, track, RATE, subtype="PCM_16")
+    sf.write(out, track, RATE, subtype="PCM_24")      # 24-bit: the mix is the source of the film's sound and of a Master file, so it keeps the headroom
     return {"path": out, "with_sound": used, "silent": silent, "layers": layers, "spoken": len(spoken)}
 
 

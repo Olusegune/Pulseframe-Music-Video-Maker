@@ -1806,3 +1806,11 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .pulse-choice .dim { flex-basis: 100%; font-size: 12px; }
 /* Export: the button stays in reach however long the list of shapes is */
 .exp-actions { position: sticky; bottom: -28px; z-index: 2; margin: 8px -28px -28px; padding: 14px 28px; background: var(--carbon); border-top: 1px solid var(--line); box-shadow: 0 16px 0 var(--carbon); }
+
+/* Export: quality, sound and where it is going */
+.exp-deliver { display: grid; gap: 8px; }
+.exp-deliver select { max-width: 360px; }
+.deliver-q { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.deliver-q .preset { text-align: left; }
+.deliver-est { margin: 0; font-size: 12.5px; color: var(--text-dim, inherit); }
+.deliver-fit { display: grid; gap: 4px; }
