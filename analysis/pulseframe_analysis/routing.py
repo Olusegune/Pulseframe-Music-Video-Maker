@@ -273,6 +273,11 @@ def consistency(d: str) -> dict:
     return {"image_models": used, "mixed": len(used) > 1, "pinned": pinned, "advice": ONE_MODEL_ADVICE if len(used) > 1 and not pinned else ""}
 
 
+def _lock_status(d: str, project: dict) -> dict:
+    from . import modellock
+    return modellock.status(d, project)
+
+
 def status(d: str) -> dict:
     from .budget import spent
     project = _read(os.path.join(d, "project.json"), {})
@@ -286,12 +291,21 @@ def status(d: str) -> dict:
         brain = {"provider": "openai"}
     return {**s, "modes": [{"id": k, **v} for k, v in MODES.items()], "spent_usd": used,
             "remaining_usd": round(s["budget_usd"] - used, 2) if s["budget_usd"] else None, "online": net,
-            "video": pick(project, "video"), "image": pick(project, "image"),
+            "video": pick(project, "video"), "image": pick(project, "image"), "lock": _lock_status(d, project),
             "pins": (project.get("routing") or {}).get("pins") or {}, "consistency": consistency(d), "auto_retry": bool((project.get("routing") or {}).get("auto_retry")),
             "brain": {"provider": brain["provider"], "local": brain["provider"] in ("ollama", "lmstudio")},
             "works_offline": ["Moving stills and your own media", "Transitions, camera moves, acting micro-motion",
                               "Continuity rules", "Export"] + (["The AI brain (local model)"] if brain["provider"] in ("ollama", "lmstudio") else [])
             + (["ComfyUI renders"] if _comfy_flow("video") or _comfy_flow("image") else [])}
+
+
+def known_model(kind: str, provider, model) -> bool:
+    """Is this a model PULSEFRAME lists, or the provider's own catalogue lists, for this kind?"""
+    from .router import FAMILIES
+    if any(f.get(provider) == model and f.get("kind") == kind for f in FAMILIES.values()):
+        return True
+    from .discover import in_catalog           # a model the provider itself lists (found by "New and cheap models") may be used too
+    return provider in ("kie", "fal") and bool(in_catalog(provider, str(model), kind))
 
 
 def set_(d: str, data: dict) -> dict:
@@ -317,6 +331,9 @@ def set_(d: str, data: dict) -> dict:
                     raise SystemExit("That model isn't in PULSEFRAME's list or the provider's own list for this kind.")
             pins[x["kind"]] = {"provider": x["provider"], "model": x["model"]}
         r["pins"] = pins
+    if any(k in data for k in ("image_policy", "image_override", "image_allow")):    # the picture-model lock (modellock.py)
+        from . import modellock
+        modellock.apply(r, data, known_model)
     if "auto_retry" in data:   # retry failed videos on a cheaper proven model without asking (retrycheap.py)
         if data["auto_retry"]:
             r["auto_retry"] = True
@@ -345,7 +362,7 @@ def set_(d: str, data: dict) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-routing")
-    ap.add_argument("action", choices=["status", "set", "pick", "models"])
+    ap.add_argument("action", choices=["status", "set", "pick", "models", "history"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -355,6 +372,9 @@ def main(argv: list[str]) -> int:
             res = status(a.project)
         elif a.action == "set":
             res = set_(a.project, x)
+        elif a.action == "history":
+            from .modelhistory import history
+            res = history(a.project, x.get("shot"), x.get("kind"), int(x.get("limit", 300)))
         elif a.action == "models":
             from .modelblurbs import ONE_MODEL_ADVICE
             res = {"video": models("video"), "image": models("image"), "advice": ONE_MODEL_ADVICE}

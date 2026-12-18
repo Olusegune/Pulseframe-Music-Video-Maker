@@ -540,6 +540,8 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
     if cap_usd is not None and est.get("usd") is not None and est["usd"] > cap_usd + 1e-9:
         raise SystemExit(f"This would cost about ${est['usd']:.2f}, which is over your limit of ${cap_usd:.2f}. Nothing was sent.")
     _guard(d, provider, est.get("usd"))
+    from . import modellock      # the picture-model lock covers asset sheets too (an asset can be given its own model on purpose)
+    lock_rec = {r["id"]: r for r in modellock.check(d, _project(d), None, [c["id"] for c in chosen], provider, model, "asset")}
     store = R.Store(d)
     made = []
     look_now = R.resolve_look(_project(d))["id"]
@@ -568,6 +570,8 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
                 job["asset_sheet"] = True
             if size_shape:
                 job["asset_size_shape"] = size_shape
+        job["origin"] = "assets"
+        job["lock"] = {"policy": lock_rec[c["id"]]["policy"], "why": lock_rec[c["id"]]["why"]}
         store.jobs.append(job)
         made.append(job)
     store.save()

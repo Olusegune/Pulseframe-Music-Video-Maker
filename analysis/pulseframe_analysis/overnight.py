@@ -195,7 +195,8 @@ def cloud_routes(d: str) -> tuple[dict, dict]:
     p = _read(os.path.join(d, "project.json"), {}) or {}
     if settings(p)["mode"] == "local":
         raise SystemExit("Local First is on, so nothing is sent to paid cloud services. Switch this project to Balanced or Premium (Plan & budget) to make the film on the cloud.")
-    img, vid = pick(p, "image"), pick(p, "video")
+    from . import modellock      # the mode's picture model, held to the project's picture-model lock before it is asked for
+    img, vid = modellock.honour(d, p, pick(p, "image")), pick(p, "video")
     for kind, r in (("keyframes", img), ("videos", vid)):
         if not r.get("provider") or r["provider"] == "comfyui":
             raise SystemExit(r.get("reason") or f"There is no cloud model to make the {kind} with. Add a fal.ai or Kie.ai key in Settings.")

@@ -2491,6 +2491,11 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
         raise SystemExit(f"{man.get('title') or model} makes a lip-synced version of a take that already exists, so it can't {'render a shot as video' if kind == 'video' else 'make a keyframe'}. Choose {'a video' if kind == 'video' else 'an image'} model.")
     from .routing import guard   # Local First refuses paid cloud work; a project budget refuses a batch that won't fit
     guard(d, shot_ids, provider, man["model"], kind)
+    lock_records: dict[str, dict] = {}
+    if kind == "image":          # the picture-model lock: a picture request for a model the project is not locked to is refused before anything is queued (modellock.py)
+        from . import modellock
+        lock_records = {r["id"]: r for r in modellock.check(d, project, plan, shot_ids, provider, man["model"], "image")}
+    origin = sys._getframe(1).f_globals.get("__name__", "").rsplit(".", 1)[-1] or "app"      # which part of the app asked (overnight, retrycheap, supervisor...), for the history
     store = Store(d)
     made = []
     overrides = dict(overrides or {})
@@ -2570,6 +2575,12 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
         if kind in ("video", "image"):                    # what this job is given is settled now, not when it is sent
             from . import library
             extra["refs_used"] = library.record_refs(d, library.load(d)[1], shot, (scene or {}).get("number"))
+        extra["origin"] = origin                          # the history says which part of the app asked for this, and whether it changed the model for this shot
+        if sid in lock_records:
+            extra["lock"] = {"policy": lock_records[sid]["policy"], "why": lock_records[sid]["why"]}
+        before = [x for x in store.jobs if x["shot_id"] == sid and x.get("kind", "video") == kind and x.get("frame", "start") == frame_kind and x.get("provider")]
+        if before and (before[-1]["provider"], before[-1]["model"]) != (provider, model_id):
+            extra["model_change"] = {"from": {"provider": before[-1]["provider"], "model": before[-1]["model"]}}
         if frame_kind == "end":
             extra["frame"] = "end"
         if hand_fix:
