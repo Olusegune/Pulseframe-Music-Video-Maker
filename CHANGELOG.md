@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.127.0 (2026-12-18) preview build
+
+- **Picture look lock.** In Plan & budget, a new fold keeps every picture (keyframes, hand fixes, asset sheets) on ONE model, so a character is drawn the same way throughout. **Locked** (the default) holds to the model you pinned, or else the one that has made most of the project's pictures; **Controlled flexibility** adds models you list; **Adaptive** allows any. A request for another model is refused before it is sent or charged, and says how to allow it. You can allow another model for one shot, scene or asset; those exceptions are listed and can be stopped. Overnight and other background runs follow the lock too. It only refuses: it never switches a model or spends money by itself. Video models are not affected.
+- **Generation history.** Under the lock: every request in order, with the model, which part of the app asked (you, overnight, a cheaper retry, the Supervisor...), whether it changed model from the shot's last request, and a warning when the same shot and model were made twice within minutes (a possible double charge). Projects from earlier versions show "not recorded" for who asked.
+
 ## 1.126.0 (2026-12-18) preview build
 
 - **Quality, sound and where it is going.** Export has a new fold with four qualities: **Small**, **Medium**, **Large** (the film as it was made, not encoded again) and **Master** (ProRes 422 HQ with 24-bit lossless sound, in a .mov). It writes the extra file beside the film and never replaces anything. Nothing changes unless you choose one.

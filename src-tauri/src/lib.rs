@@ -1506,7 +1506,7 @@ async fn dance(app: AppHandle, dir: String, action: String) -> Result<Value, Str
 /// Routing modes and the project budget (pulseframe_analysis.routing).
 #[tauri::command]
 async fn routing(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
-    if !["status", "set", "pick", "models"].contains(&action.as_str()) {
+    if !["status", "set", "pick", "models", "history"].contains(&action.as_str()) {
         return Err("Unknown routing action.".into());
     }
     let d = project_dir(&dir)?.to_string_lossy().to_string();

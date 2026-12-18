@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type EngineEvent, type FinishEstimate } from "./api";
 import * as I from "./icons";
 import { ask } from "./ask";
+import { PictureLock, type PictureLockStatus } from "./PictureLock";
 
 export type Pick = { provider: string | null; model?: string; label?: string; free: boolean; mode: string; reason?: string; verified?: boolean; price_usd?: number | null; pinned?: boolean };
 type ModelRow = { label: string; provider: string; model: string; price_usd: number | null; verified: boolean; strength?: string; consider?: string; watch?: string };
@@ -12,6 +13,7 @@ export type RouteStatus = { mode: "cheapest" | "hybrid" | "local" | "balanced" |
   remaining_usd: number | null; online: boolean; modes: { id: string; label: string; blurb: string }[];
   video: Pick; image: Pick; brain: { provider: string; local: boolean }; works_offline: string[];
   auto_retry?: boolean;
+  lock?: PictureLockStatus;
   consistency?: { image_models: { provider: string; model: string; label: string; count: number }[]; mixed: boolean; pinned: boolean; advice: string } };
 
 const cache = new Map<string, RouteStatus>();
@@ -68,6 +70,7 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
         <div className="wiz-row"><button className="btn" onClick={() => setNewOpen(true)}>New and cheap models…</button><span className="dim">Finds the latest Wan, LTX and other cheap or free models as they appear.</span></div>
         {newOpen && <NewModelsSheet dir={dir} onClose={() => setNewOpen(false)} onChanged={reloadRoute} />}
         <ModelPicker dir={dir} route={route} onChanged={reloadRoute} />
+        {route.lock && <PictureLock dir={dir} lock={route.lock} onChanged={reloadRoute} />}
         <AutoRetry dir={dir} route={route} onChanged={reloadRoute} />
         <h3 className="perf-h">Project budget</h3>
         <div className="wiz-row route-budget">
