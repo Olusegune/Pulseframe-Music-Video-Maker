@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.130.0 (2026-12-18) preview build
+
+- **OpenTimelineIO.** Under **Edit it further**, **Timeline files (OTIO)** writes the film as OpenTimelineIO, an open published format: one file for the finished film and one for the shots in place, with the sound tracks and the song's markers. Each file is read back after it is written, and the result is shown.
+- **Portable package.** **Portable package** copies the media into a new folder with the timelines (paths relative to it), the cuts (.edl), captions, markers and a manifest with the size and SHA-256 of every file. It says how much it will copy and waits for a click, never overwrites a folder, and checks the copy. The folder can be moved to another computer.
+- **A check that reads files back.** Finds missing media, a clip longer than its source, overlapping clips, mixed frame rates, a damaged copy. It also reads the Final Cut XML the app already writes.
+- **Tried for real in DaVinci Resolve 21.2.1 Studio:** both OTIO files and the portable folder imported with the right cut points (36 and 24 frames at 24 fps), sound, media online after the original files were gone, and the markers in the right place with their colours. Resolve silently refuses a `file://` address on Windows, so the files use plain paths. Not tried in Premiere Pro (not installed here) or After Effects (its program file could not be found here); see `docs/EDITOR_BRIDGE.md`.
+
 ## 1.129.0 (2026-12-18) preview build
 
 - **Video Director.** In **Model plans**, a new fold judges every shot against what its video model is documented to take: the longest take, how many reference pictures, an end picture, your film's shape. It names what the model in use would leave out (for example the three reference pictures a model that takes none would not see), says which connected model fits better, and shows the price with where the figure comes from. It only advises: your model is never switched, and nothing is rendered or charged.

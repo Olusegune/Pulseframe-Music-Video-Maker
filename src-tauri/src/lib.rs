@@ -2586,6 +2586,19 @@ async fn lighting(app: AppHandle, dir: String, action: String, data: Value) -> R
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "lighting", &args, &[])).await.map_err(err)?
 }
 
+/// Editor bridge (pulseframe_analysis.editor_bridge): otio | estimate | portable | validate. Writes OpenTimelineIO files or a portable package (media copied, relative paths, a manifest) into the
+/// project's exports folder, and reads files back to check them. Free and local; `portable` never overwrites a folder, and `validate` only reads files inside the project's exports folder.
+#[tauri::command]
+async fn editor_bridge(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
+    const ACTIONS: [&str; 4] = ["otio", "estimate", "portable", "validate"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.editor_bridge".into(), action, d, "--data".into(), data.to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "editor_bridge", &args, &[])).await.map_err(err)?
+}
+
 /// Send the exported film to Premiere Pro or DaVinci Resolve (pulseframe_analysis.editor_export): package. Writes one Final Cut Pro XML
 /// import file (a bin with the finished film and the shots as timelines) into the project's exports folder. Free and local; it never
 /// touches the editors themselves.
@@ -3451,7 +3464,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            watch_film, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, pack_size, open_pulse, recover_project, import_video, import_video_make, directors_cut, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
+            watch_film, editor_bridge, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, pack_size, open_pulse, recover_project, import_video, import_video_make, directors_cut, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
