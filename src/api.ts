@@ -557,7 +557,7 @@ export const api = {
   worlds: (dir: string, action: "worlds" | "save_world" | "delete_world", data: Record<string, unknown> = {}) => invoke<{ worlds: { id: string; name: string; style: string; characters?: string[] }[] }>("stylebible", { dir, action, data }),
   worldPeople: (dir: string) => invoke<{ characters: { id: string; name: string; pictures: number }[] }>("stylebible", { dir, action: "project_characters", data: {} }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
-  advisor: (dir: string, action: "advise" | "apply" | "shot" | "recommend", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
+  advisor: (dir: string, action: "advise" | "apply" | "shot" | "recommend" | "direct" | "director_shot", data: Record<string, unknown> = {}) => invoke<unknown>("advisor", { dir, action, data }),
   direction: <T = { project: { profile: string }; song?: { bpm: number; moods: string[] }; scenes: SceneReading[] }>(dir: string, action: "read" | "set" | "apply", data: Record<string, unknown> = {}) => invoke<T>("direction", { dir, action, data }),
   checkup: (dir: string) => invoke<Checkup>("checkup", { dir }),
   agentConnect: (dir: string) => invoke<AgentConnect>("agent_connect", { dir }),

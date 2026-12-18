@@ -281,6 +281,15 @@ const mockShotLooks: Record<string, string> = {};
       case "keyframe_check": return { checked: 6, total: 6, ok: false, faces_compared: false, cast: { name: "yellow", amount: 0.09 }, findings: [
         { id: "cast", level: "fix", title: "The whole film leans yellow", shots: ["S01-01", "S01-02", "S01-03"], fix: "neutralise", applied: false, reroll: ["S01-01", "S01-02", "S01-03"], reroll_note: "neutral white balance",
           advice: "Nearly every picture has the same yellow tint, so the video will too. Neutralise it when you export (free; your pictures are not changed), or make the stills again with the clean-image wording, which asks the model for true whites." }] };
+      case "advisor": {
+        if (a.action === "direct") return { aspect: "21:9", flagged: 2, caps_checked: ["2026-12-18"], shots: [
+          { shot: "S02-03", scene: 2, kinds: ["close-up"], seconds: 6, best: { label: "Seedance 2", provider: "kie", model: "bytedance/seedance-2" }, current: { label: "HappyHorse 1.1", provider: "fal", model: "alibaba/happy-horse/v1.1/image-to-video" }, changes_model: true, current_hard: [], current_soft: ["takes no reference pictures: 3 would be left out (Sege, Amara, Bar set); the start picture has to carry the look"], options: 4 },
+          { shot: "S05-01", scene: 5, kinds: ["transformation"], seconds: 5, best: { label: "Kling 3.0", provider: "kie", model: "kling-3.0/video" }, current: { label: "HappyHorse 1.1", provider: "fal", model: "alibaba/happy-horse/v1.1/image-to-video" }, changes_model: true, current_hard: ["takes no end picture"], current_soft: [], options: 3 }],
+          not_connected: [{ label: "Muse Video 2", provider: "meta", note: "Not connected in this app: it needs its own key (kept in Settings, never in chat) and its own request path. Nothing here can render with it yet." }, { label: "RunningHub", provider: "runninghub", note: "A hosting platform, not one model; its video request fields were not read." }] };
+        if (a.action === "advise") return { generated_at: "2026-12-18 10:00", budget_usd: null, retry_rate: { economy: 0.4, standard: 0.25, premium: 0.15 }, basis: { charged: "what this model really cost here before", listed: "the provider's published price" }, plans: {
+          balanced: { label: "Balanced", video_usd: 14.5, keyframe_usd: 3.2, retries_usd: 3.4, total_usd: 21.1, per_scene: {}, image_model: { label: "Nano Banana", provider: "kie", model: "google/nano-banana-edit", price_usd: 0.04, price_basis: "charged" }, models_used: { "Kling": 18 }, unmet: [], reused: 4, keys_missing: [], notes: [], over_budget: false, shots: [] } } };
+        return null;
+      }
       case "stylebible": {
         if (a.action === "dna") return { look: { id: "claymation", name: "Claymation", words: "" }, bible: { filled: ["palette", "lighting"], empty: ["proportions", "materials", "animation", "notes"], text: {} },
           other_looks: { scenes: 1, shots: 0 }, model: { policy: "locked", baseline: "Nano Banana on kie" },

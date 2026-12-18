@@ -63,13 +63,13 @@ def price_info(provider: str, model: str) -> dict:
     return {"usd": usd, "basis": "listed"}
 
 
-def registry(kind: str, providers: list[str] | None = None) -> list[dict]:
+def registry(kind: str, providers: list[str] | None = None, include_preview: bool = False) -> list[dict]:
     """What each known model of this kind can do, with its price and where the price comes from."""
     from .router import FAMILIES, VERIFIED, available
     from .modelinfo import sees_pictures
     out = []
     for fam, f in FAMILIES.items():
-        if f.get("kind") != kind:
+        if f.get("kind") != kind or (f.get("preview") and not include_preview):          # a provider preview is never picked by a plan: the Video Director offers it, you choose it
             continue
         for p in ("kie", "fal", "google", "openai"):
             m = f.get(p)
@@ -342,15 +342,17 @@ def for_shot(d: str, shot_id: str) -> dict | None:
 
 
 def main(argv: list[str]) -> int:
+    from . import videodirector
     ap = argparse.ArgumentParser(prog="pulseframe-advisor")
-    ap.add_argument("action", choices=["advise", "apply", "shot", "recommend"])
+    ap.add_argument("action", choices=["advise", "apply", "shot", "recommend", "direct", "director_shot"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
     try:
         x = json.loads(a.data)
         res = {"advise": lambda: advise(a.project), "apply": lambda: apply(a.project, str(x.get("plan") or "")), "shot": lambda: for_shot(a.project, str(x.get("shot") or "")),
-               "recommend": lambda: recommend(a.project, str(x.get("shot") or ""), [str(p) for p in x.get("providers") or []])}[a.action]()
+               "recommend": lambda: recommend(a.project, str(x.get("shot") or ""), [str(p) for p in x.get("providers") or []]),
+               "direct": lambda: videodirector.direct(a.project), "director_shot": lambda: videodirector.recommend(a.project, str(x.get("shot") or ""))}[a.action]()
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:

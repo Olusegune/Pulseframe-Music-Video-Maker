@@ -112,7 +112,7 @@ def test_newer_kling_and_magi_are_found_and_a_newer_kling_is_marked_but_never_ma
     by = {r["model"]: r for r in rows}
     assert "fal-ai/kling-video/ai-avatar/v2/pro" not in by                         # same brand, a different job
     assert "sand-ai/magi-2/text-to-video" not in by                                 # cannot start from a keyframe
-    assert by["kling/v4.5-preview/image-to-video"]["newer"] and by["kling/v4.5-preview/image-to-video"]["flagship"] and not by["kling/v4.5-preview/image-to-video"]["known"]
+    assert by["kling/v4.5-preview/image-to-video"]["newer"] and by["kling/v4.5-preview/image-to-video"]["flagship"] and by["kling/v4.5-preview/image-to-video"]["known"]   # since 1.129.0 it is a known preview family (kling-45), still never the default
     assert by["kling/v4/image-to-video"]["newer"]
     assert not by["fal-ai/kling-video/v3/pro/image-to-video"]["newer"]              # the version PULSEFRAME already uses on fal is v3
     assert not by["fal-ai/kling-video/v2.5-turbo/pro/image-to-video"]["newer"]

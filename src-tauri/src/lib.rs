@@ -2402,10 +2402,10 @@ async fn instruments(app: AppHandle, dir: String, action: String, data: Value) -
     tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "instruments", &args, &[])).await.map_err(err)?
 }
 
-/// Model plans (pulseframe_analysis.advisor): advise | apply | shot. `advise` is free and local; `apply` writes only the project's two model pins and advisor.json. Nothing is rendered or spent.
+/// Model plans (pulseframe_analysis.advisor): advise | apply | shot | recommend, and the Video Director (`direct`, `director_shot`: free, read-only). `advise` is free and local; `apply` writes only the project's two model pins and advisor.json. Nothing is rendered or spent.
 #[tauri::command]
 async fn advisor(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 4] = ["advise", "apply", "shot", "recommend"];
+    const ACTIONS: [&str; 6] = ["advise", "apply", "shot", "recommend", "direct", "director_shot"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

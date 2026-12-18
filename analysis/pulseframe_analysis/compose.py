@@ -628,7 +628,7 @@ def _takes_end(provider: str, model: str) -> bool:
 
 # Kie models documented to take a first and a last frame (docs/END_FRAMES.md), for models whose schema is not saved on this computer yet.
 KNOWN_END = {"bytedance/seedance-2", "bytedance/seedance-2-fast", "bytedance/seedance-2-mini", "bytedance/seedance-2-5", "kling-3.0/video", "kling/kling-3-0", "hailuo/02-image-to-video-standard",
-             "hailuo/02-image-to-video-pro", "kling/v2-1-pro", "kling/v2-5-turbo-image-to-video-pro", "wan/3-0-video", "minimax-h3/image-to-video"}
+             "hailuo/02-image-to-video-pro", "kling/v2-1-pro", "kling/v2-5-turbo-image-to-video-pro", "wan/3-0-video", "minimax-h3/image-to-video", "kling-4.5-preview/image-to-video"}
 
 
 def queue_motion(d: str, shot_id: str, provider: str, model: str) -> list[dict]:

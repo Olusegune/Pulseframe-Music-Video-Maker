@@ -33,6 +33,8 @@ BLURBS: dict[str, dict[str, str]] = {
                  "consider": "For shots that must land on an end frame, shots with sung or spoken lines, and the best motion.", "watch": "Costs more per shot."},
     "kling": {"strength": "Kling 3.0 takes a start and an end picture, and Kling 2.6 can speak lines.",
               "consider": "As an alternative look to Seedance, and for shots built on a start and an end picture.", "watch": "Which Kling you get depends on the provider."},
+    "kling-45": {"strength": "Up to 45 seconds in one take with its own sound, from a start picture and an optional end picture.",
+                 "consider": "To try a long take or a very different motion on one shot.", "watch": "A provider preview: it can change or disappear, takes no reference pictures, and no plan picks it for you."},
     "veo": {"strength": "Makes its own sound and speech along with the picture.",
             "consider": "For scenes where people speak or sing, and film-like shots.", "watch": "Priced as a premium model."},
     "hailuo": {"strength": "A moderate price. Its Hailuo 02 version is proven in PULSEFRAME to land on an end picture.",
