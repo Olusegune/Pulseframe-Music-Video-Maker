@@ -521,6 +521,12 @@ Under the formats, **Export** says what it will make before you press the button
 
 ![Export: the formats and what each is for, and below them where the film will be saved, what it will be called, how long it is and roughly how big](img/export-output.png)
 
+### Visual DNA
+
+Open **Art style**: the fold **Visual DNA** at the top gathers what makes the film look like itself, read from what the project already holds, not a second set of settings. It lists the look and style rules, the picture model, the people and whether their reference pictures were drawn in the film's look, wardrobe, props and places, and how many keyframes have been measured against the look. Each line that is not yet set says the next step. It opens by itself when something needs a look. The **Supervisor** then lists three kinds of drift, found without any AI call or charge: a keyframe that scores under the look's threshold, an approved keyframe made with another picture model from the rest of the film, and a person who is in shots but has no reference picture. They only flag. You accept or ignore each; a fix is a normal request with the price shown first.
+
+![Art style with Visual DNA: what is set, what is missing, and who and what the film is made of](img/visual-dna.png)
+
 ### Picture look lock and generation history
 
 Two picture models draw the same character differently. Open **Plan & budget** and the fold **Picture look lock**: **Locked** (the default) makes every picture of the project (keyframes, hand fixes, asset sheets) with one model, the one you pinned under *Keyframe models*, or else the one that has made most of the project's pictures. A request for another model is refused before anything is sent or charged, with the way to allow it. **Controlled flexibility** also allows models you list. **Adaptive** allows any, and the history still records each change. To use a different model for one shot, scene or asset, choose it under *Allow another model for*; the exception is listed and can be stopped. Overnight runs and other background work follow the lock too, and it never switches a model or spends money by itself. Video models are not locked. Under the lock, **Generation history** lists every request: the model, who asked (you, an overnight run, a cheaper retry, the Supervisor), whether it changed model from the shot's last request, and any shot made twice on the same model within minutes (a possible double charge). Projects from before this version show "not recorded" for who asked.

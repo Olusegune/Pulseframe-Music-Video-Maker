@@ -282,6 +282,14 @@ const mockShotLooks: Record<string, string> = {};
         { id: "cast", level: "fix", title: "The whole film leans yellow", shots: ["S01-01", "S01-02", "S01-03"], fix: "neutralise", applied: false, reroll: ["S01-01", "S01-02", "S01-03"], reroll_note: "neutral white balance",
           advice: "Nearly every picture has the same yellow tint, so the video will too. Neutralise it when you export (free; your pictures are not changed), or make the stills again with the clean-image wording, which asks the model for true whites." }] };
       case "stylebible": {
+        if (a.action === "dna") return { look: { id: "claymation", name: "Claymation", words: "" }, bible: { filled: ["palette", "lighting"], empty: ["proportions", "materials", "animation", "notes"], text: {} },
+          other_looks: { scenes: 1, shots: 0 }, model: { policy: "locked", baseline: "Nano Banana on kie" },
+          people: [{ id: "sege", name: "Sege", pictures: 3, in_shots: true, look: "match" }, { id: "amara", name: "Amara", pictures: 2, in_shots: true, look: "other" }], unnamed_people: ["marcus"],
+          things: { wardrobe: 2, prop: 1, set: 3 }, style: { anchors: 3, scored: 18, drifting: ["S01-04", "S02-02"], drifting_count: 2, threshold: 7 },
+          checklist: [{ id: "look", label: "Look: Claymation", state: "set", hint: "" }, { id: "bible", label: "Style rules (proportions, palette, lighting, materials, animation)", state: "partial", hint: "Fill in the Style Bible below: palette and lighting matter most." },
+            { id: "identity", label: "A reference picture for every person who is in a shot", state: "missing", hint: "No reference picture yet for marcus." },
+            { id: "people_look", label: "Reference pictures drawn in the film's look", state: "partial", hint: "Not made in this look: Amara." }, { id: "model", label: "One picture model", state: "set", hint: "" },
+            { id: "anchors", label: "Anchor frames that show the look", state: "set", hint: "" }, { id: "drift", label: "Keyframes measured against the look", state: "partial", hint: "2 keyframe(s) score under 7." }] };
         if (a.action === "set_shot") { const d = a.data as { shot: string; style: string | null }; if (d.style) mockShotLooks[d.shot] = d.style; else delete mockShotLooks[d.shot]; }
         return { style: { id: "auto", name: "Auto", prompt: "" }, styles: [{ id: "auto", name: "Auto", group: "", description: "" }, { id: "claymation", name: "Claymation", group: "", description: "" }, { id: "anime", name: "Anime", group: "", description: "" }],
           bible: {}, scenes: [], shots: { ...mockShotLooks }, precedence: [], line: "", impact: { style: "auto", keyframes: 0, takes: 0, shots: [] } };

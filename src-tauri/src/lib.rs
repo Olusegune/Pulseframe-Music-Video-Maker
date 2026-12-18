@@ -2380,7 +2380,7 @@ async fn director_style(app: AppHandle, dir: String, action: String, data: Value
 /// Art direction (pulseframe_analysis.stylebible): read | set_bible | set_scene | set_shot | impact. Free and local. Writes only the look's rules in project.json; no picture or take is touched.
 #[tauri::command]
 async fn stylebible(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 10] = ["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world", "project_characters"];
+    const ACTIONS: [&str; 11] = ["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world", "project_characters", "dna"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

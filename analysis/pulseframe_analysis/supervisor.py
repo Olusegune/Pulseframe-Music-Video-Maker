@@ -164,6 +164,15 @@ def collect(d: str) -> list[dict]:
                     ["accept", "ignore", "fix", "regenerate"] if i["kind"] not in ("blocking", "first frame") else ["accept", "ignore"])
     except Exception:
         pass
+    # 4c. the film's visual DNA (visualdna.py): free checks of what is already on disk. They only flag; accept or ignore, or ask for a fix through the normal queue.
+    try:
+        from . import visualdna
+        for f in visualdna.findings(d):
+            if state.get(f["shot"], {}).get("locked"):
+                continue
+            add(f["shot"], "visual DNA", f["severity"], f["title"], f["detail"], f["fix"], f["kind"], f["basis"], f["actions"])
+    except Exception:
+        pass
     # 4a. the acting (performance_review.py): only for a project that uses the Performance Director. Its fixes are edits to the direction, not renders, so they can be accepted or ignored.
     try:
         from . import performance_review

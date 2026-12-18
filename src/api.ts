@@ -552,6 +552,8 @@ export const api = {
   watchClear: (dir: string) => invoke<WatchResult>("watch_film", { dir, action: "clear", data: {} }),
   lookcheck: (dir: string, action: "status" | "strength", data: Record<string, unknown> = {}) => invoke<LookCheck>("lookcheck", { dir, action, data }),
   stylebible: (dir: string, action: "read" | "set_bible" | "set_scene" | "set_shot" | "impact" | "use_world", data: Record<string, unknown> = {}) => invoke<StyleBibleRead>("stylebible", { dir, action, data }),
+  /** The film's Visual DNA (free, local, read-only). */
+  visualDna: (dir: string) => invoke<unknown>("stylebible", { dir, action: "dna", data: {} }),
   worlds: (dir: string, action: "worlds" | "save_world" | "delete_world", data: Record<string, unknown> = {}) => invoke<{ worlds: { id: string; name: string; style: string; characters?: string[] }[] }>("stylebible", { dir, action, data }),
   worldPeople: (dir: string) => invoke<{ characters: { id: string; name: string; pictures: number }[] }>("stylebible", { dir, action: "project_characters", data: {} }),
   instruments: (dir: string, action: "read" | "set" | "apply" | "clear" | "listen" | "insert_add" | "insert_reject" | "insert_undo" | "insert_remove", data: Record<string, unknown> = {}) => invoke<InstrumentsRead>("instruments", { dir, action, data }),
