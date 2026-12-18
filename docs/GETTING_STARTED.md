@@ -1190,6 +1190,10 @@ Tools (upscalers, background removal, segment maps) are no longer in the keyfram
 
 ![Upscale a keyframe: choose the tool and 2× or 4×](img/upscale.png)
 
+**Which shots need it?** On the **Export** sheet, the fold **Enhancement advice** looks at the whole film when you press **Look at the shots**: it measures three frames of each shot's take (or its keyframe if there is no take yet) and lists the shots that are smaller than the export size you pick, or much softer or grainier than the film's own median shot. A painted look that is soft everywhere is not flagged, because shots are compared with their neighbours, not with a fixed number. Each line names the tool (only ones you have a key for), the factor and the published price, and **Choose how…** opens the upscale window below, which shows the price and waits for your click. The advice sends nothing and costs nothing, and the answer can be that nothing needs it.
+
+![Export: Enhancement advice lists the shots that are small or soft](img/enhance-advice.png)
+
 **Upscale.** On a shot's approved keyframe (**Upscale…** under the picture) or a finished take (**Upscale…** in its Takes panel). Topaz (pictures and video) and Recraft Crisp on Kie.ai; Topaz, Clarity, SeedVR and Recraft on fal.ai. Pick 2× or 4×. A keyframe upscale becomes the keyframe for the shot (takes made from the old one are not marked out of date, since it is the same picture); a take upscale is added as a new take and used in the film. The original is kept and **Undo the last upscale** brings it back. Your provider bills it: the price is on its dashboard. Every run is written to the project the moment the provider accepts it, so closing the app never loses a paid run. Magnific has its own account and API and is not connected; Clarity on fal is the closest in spirit.
 
 ![OpenRouter as the AI brain, with prices](img/openrouter.png)

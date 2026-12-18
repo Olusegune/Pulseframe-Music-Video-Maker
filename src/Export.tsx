@@ -1,3 +1,4 @@
+import { EnhanceAdvice } from "./EnhanceAdvice";
 import { EditorBridge } from "./EditorBridge";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
@@ -175,6 +176,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
           preset={preset === CUSTOM ? null : PRESETS.find((p) => p.id === preset) ?? null} size={preset === CUSTOM ? size : null}
           folder={folder} onFolder={setFolder} name={fileName} onName={setFileName} />}
 
+        {!progress && !result && <EnhanceAdvice dir={dir} />}
         {!progress && !result && <Fold id="export-delivery" title="Quality, sound and where it is going" hint={quality ? `${QUALITIES.find((q) => q.id === quality)!.label}${sound ? ` · ${SOUNDS.find((s) => s.id === sound)!.label}` : ""}` : "the film as made"}>
           <div className="exp-deliver">
             <label className="dim" htmlFor="deliver-platform">Made for</label>

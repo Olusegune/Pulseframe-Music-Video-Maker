@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.131.0 (2026-12-18) preview build
+
+- **Enhancement advice.** On the Export sheet, **Enhancement advice** looks at each shot's take (or keyframe) on a click and says which would gain from a larger, sharper or cleaner copy: smaller than the export size, much softer than the film's median shot, or much grainier. Sharpness and noise are measured on three frames of each take and compared with the film's own median, so a painted look that is soft on purpose is not flagged as a whole. A film with fewer than four shots measured gets only the size check, and the answer can be that nothing needs it.
+- It names the tool (only among those you have a key for), the factor, and the published price where the provider publishes one; it adds them up and counts the rest as priced when you start. It sends nothing, costs nothing, is given no keys, and hands each shot to the existing upscale sheet, which shows the price and waits for your click.
+- It also checks that the original of every earlier upscale is still there, so **undo** is known to work. Upscales were already added beside the original rather than over it.
+
 ## 1.130.0 (2026-12-18) preview build
 
 - **OpenTimelineIO.** Under **Edit it further**, **Timeline files (OTIO)** writes the film as OpenTimelineIO, an open published format: one file for the finished film and one for the shots in place, with the sound tracks and the song's markers. Each file is read back after it is written, and the result is shown.
