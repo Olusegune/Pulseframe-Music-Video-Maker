@@ -352,7 +352,8 @@ def main(argv: list[str]) -> int:
         x = json.loads(a.data)
         res = {"advise": lambda: advise(a.project), "apply": lambda: apply(a.project, str(x.get("plan") or "")), "shot": lambda: for_shot(a.project, str(x.get("shot") or "")),
                "recommend": lambda: recommend(a.project, str(x.get("shot") or ""), [str(p) for p in x.get("providers") or []]),
-               "direct": lambda: videodirector.direct(a.project), "director_shot": lambda: videodirector.recommend(a.project, str(x.get("shot") or ""))}[a.action]()
+               "direct": lambda: videodirector.direct(a.project, [str(p) for p in x.get("providers") or []] or None),
+               "director_shot": lambda: videodirector.recommend(a.project, str(x.get("shot") or ""), [str(p) for p in x.get("providers") or []] or None)}[a.action]()
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:

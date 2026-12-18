@@ -48,7 +48,10 @@ def _ffmpeg() -> str:
 
 def probe(path: str) -> dict:
     """What an editor needs to know about a media file: duration (s), frame rate, size and whether it has sound."""
-    err = subprocess.run([_ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True, creationflags=NO_WINDOW).stderr
+    try:
+        err = subprocess.run([_ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True, creationflags=NO_WINDOW, timeout=60).stderr
+    except subprocess.TimeoutExpired:                          # a damaged file that makes ffmpeg hang is reported as having no video, not waited on
+        err = ""
     dur = re.search(r"Duration: (\d+):(\d+):([\d.]+)", err)
     vid = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", err)
     fps = re.search(r"([\d.]+) fps", err)

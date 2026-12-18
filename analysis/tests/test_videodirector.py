@@ -123,3 +123,17 @@ def test_plans_never_pick_a_preview_model_on_their_own():
     assert any(m["family"] == "kling-45" for m in advisor.registry("video", ["fal", "kie"], include_preview=True))
     cheapest = routing._cheapest("video")                                      # only proven (really rendered) models can be the cheapest default
     assert cheapest is None or "4.5-preview" not in cheapest["model"]
+
+
+# ---- review fix (1.131.1): the engine is given no keys, so the caller says which providers are connected ----
+def test_the_connected_providers_come_from_the_caller_not_the_environment(monkeypatch):
+    for k in ("KIE_API_KEY", "FAL_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    rows = V.candidates(["kie"])
+    assert any(r["key"] for r in rows) and all(r["key"] == (r["provider"] == "kie") for r in rows)
+    assert not any(r["key"] for r in V.candidates([]))
+
+
+def test_the_model_in_use_is_read_from_the_project_pin():
+    proj = {"routing": {"pins": {"video": {"provider": "kie", "model": "kling-4.5-preview/image-to-video"}}}}
+    assert V._current(proj)["provider"] == "kie" and V._current({}) == {}

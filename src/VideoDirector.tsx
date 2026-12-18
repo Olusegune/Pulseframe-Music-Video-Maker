@@ -8,6 +8,9 @@ export type Direct = { aspect: string; shots: DirectShot[]; flagged: number; cap
 type Row = { label: string; provider: string; model: string; preview: boolean; key: boolean; documented: boolean; usd: number | null; price_basis: string; hard: string[]; soft: string[]; unknown: string[]; current: boolean; fits: boolean };
 type ShotRead = { shot: string; models: Row[]; best: Mod | null; changes_model: boolean; not_connected: { label: string; usd: number | null; price_basis: string; would_help: string[]; why_not: string }[] };
 
+/** The providers you have a key for. The engine is given no keys, so the app says which ones exist. */
+const connected = (): Promise<string[]> => Promise.resolve().then(() => api.keyStatus()).then((k) => (["kie", "fal", "google"] as const).filter((p) => k?.[p])).catch(() => []);
+
 const name = (m: Mod | null) => (m ? `${m.label} (${m.provider})` : "no model chosen");
 const PRICE: Record<string, string> = { charged: "charged before", listed: "published price", seeded: "starting figure", assumed: "assumed (no price known)", documented: "documented by the provider" };
 const usd = (n: number | null | undefined): string => (n === null || n === undefined ? "no price known" : `$${n.toFixed(2)}`);
@@ -15,7 +18,7 @@ const usd = (n: number | null | undefined): string => (n === null || n === undef
 function ShotDetail({ dir, shot }: { dir: string; shot: string }) {
   const [r, setR] = useState<ShotRead | null>(null);
   const [err, setErr] = useState("");
-  useEffect(() => { Promise.resolve(api.advisor(dir, "director_shot", { shot })).then((x) => setR(x as ShotRead)).catch((e) => setErr(errorText(e))); }, [dir, shot]);
+  useEffect(() => { connected().then((providers) => api.advisor(dir, "director_shot", { shot, providers })).then((x) => setR(x as ShotRead)).catch((e) => setErr(errorText(e))); }, [dir, shot]);
   if (err) return <p className="error-text" role="alert">{err}</p>;
   if (!r) return <p className="dim">Reading {shot}…</p>;
   return (
@@ -43,7 +46,7 @@ function ShotDetail({ dir, shot }: { dir: string; shot: string }) {
 export function VideoDirector({ dir }: { dir: string }) {
   const [d, setD] = useState<Direct | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  useEffect(() => { Promise.resolve(api.advisor(dir, "direct")).then((x) => setD((x as Direct) ?? null)).catch(() => {}); }, [dir]);
+  useEffect(() => { connected().then((providers) => api.advisor(dir, "direct", { providers })).then((x) => setD((x as Direct) ?? null)).catch(() => {}); }, [dir]);
   if (!d || !Array.isArray(d.shots)) return null;
   const flagged = d.shots.filter((s) => s.current_hard.length || s.current_soft.length);
   return (
