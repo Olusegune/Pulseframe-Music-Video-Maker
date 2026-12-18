@@ -1826,3 +1826,12 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .plock-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .plock-table th, .plock-table td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line, #2a2f3a); }
 .plock-table tr.changed td { background: rgba(255, 190, 80, 0.08); }
+
+/* Visual DNA */
+.vdna { display: grid; gap: 8px; }
+.vdna-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.vdna-partial span:first-child { color: var(--warn, #e0a030); }
+.vdna-missing span:first-child { color: var(--text-dim, #8a93a3); }
+.vdna-facts { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; }
+.vdna-facts dt { color: var(--text-dim, #8a93a3); }
+.vdna-facts dd { margin: 0; }

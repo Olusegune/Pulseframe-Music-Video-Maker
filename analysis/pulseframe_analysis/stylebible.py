@@ -395,7 +395,7 @@ def use_world(d: str, wid: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-stylebible")
-    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world", "project_characters"])
+    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world", "project_characters", "dna"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -404,7 +404,7 @@ def main(argv: list[str]) -> int:
         res = {"read": lambda: read(a.project), "project_characters": lambda: {"characters": project_characters(a.project)}, "set_bible": lambda: set_bible(a.project, x), "set_scene": lambda: set_scene(a.project, int(x["scene"]), x.get("style")),
                "set_shot": lambda: set_shot(a.project, x["shot"], x.get("style")), "impact": lambda: impact(a.project, x.get("style")),
                "worlds": lambda: worlds(a.project), "save_world": lambda: save_world(a.project, x.get("name"), x.get("characters")), "use_world": lambda: use_world(a.project, str(x.get("id"))),
-               "delete_world": lambda: delete_world(a.project, str(x.get("id")))}[a.action]()
+               "delete_world": lambda: delete_world(a.project, str(x.get("id"))), "dna": lambda: __import__("pulseframe_analysis.visualdna", fromlist=["x"]).profile(a.project)}[a.action]()
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:

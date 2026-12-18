@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.128.0 (2026-12-18) preview build
+
+- **Visual DNA.** At the top of **Art style**, a new fold gathers what makes the film look like itself, read from what the project already holds: the look and style rules, the picture model, the people and their reference pictures (and whether those were drawn in the film's look), wardrobe, props and places, and the measured keyframe scores. It lists what is set and what is missing, each with the next step. It opens by itself when something needs a look, and changes nothing.
+- **Drift findings in the Supervisor.** Three free checks, read from what is already on disk (no AI calls, nothing sent): a keyframe whose style score is under the threshold (with a fix on request), an approved keyframe made with a different picture model from the film's, and a person in shots who has no reference picture. They only flag: you accept or ignore, and a fix is a normal queued request with the price shown and the picture-model lock applied. A shot you allowed another model for is shown as a note, not a problem.
+
 ## 1.127.0 (2026-12-18) preview build
 
 - **Picture look lock.** In Plan & budget, a new fold keeps every picture (keyframes, hand fixes, asset sheets) on ONE model, so a character is drawn the same way throughout. **Locked** (the default) holds to the model you pinned, or else the one that has made most of the project's pictures; **Controlled flexibility** adds models you list; **Adaptive** allows any. A request for another model is refused before it is sent or charged, and says how to allow it. You can allow another model for one shot, scene or asset; those exceptions are listed and can be stopped. Overnight and other background runs follow the lock too. It only refuses: it never switches a model or spends money by itself. Video models are not affected.

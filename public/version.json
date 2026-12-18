@@ -1,7 +1,7 @@
 {
-  "version": "1.127.0",
+  "version": "1.128.0",
   "date": "18 Dec 2026",
   "notes": [
-    "A picture look lock keeps every picture on one model, with exceptions you choose, and a generation history shows which model made what and who asked. Preview build."
+    "Visual DNA: one place that shows what makes your film look like itself, and Supervisor findings for keyframes that drift, use another picture model, or feature a person with no reference picture. Preview build."
   ]
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type StyleBibleRead } from "./api";
 import * as I from "./icons";
+import { VisualDna } from "./VisualDna";
 
 export const FIELD_HELP: [string, string, string][] = [
   ["proportions", "Proportions", "e.g. big heads, small hands, long limbs"],
@@ -52,6 +53,7 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
         </div>
         {err && <div className="error-text" role="alert">{err}</div>}
         {r && <>
+          <VisualDna dir={dir} />
           <div className="sb-now"><div><b>{r.style.name}</b><div className="dim sb-line">{r.style.prompt}</div></div>
             {onPickLook && <button className="btn" onClick={onPickLook}>Choose another style…</button>}</div>
           <p className="dim sb-line" role="status">{impactLine(r.impact, r.style.name)}</p>
