@@ -98,3 +98,10 @@ def test_the_xml_the_app_already_writes_validates_too(project):
     r = X.package(d, "resolve", film)
     v = B.validate(r["path"])
     assert v["ok"], v
+
+
+def test_xml_with_entity_declarations_is_refused_not_expanded(tmp_path):
+    p = tmp_path / "evil.xml"
+    p.write_text('<?xml version="1.0"?><!DOCTYPE xmeml [<!ENTITY a "aaaa">]><xmeml>&a;</xmeml>', encoding="utf-8")
+    v = B.validate(str(p))
+    assert not v["ok"] and "entity" in v["problems"][0]

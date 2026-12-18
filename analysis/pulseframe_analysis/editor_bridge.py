@@ -357,7 +357,11 @@ def validate_xmeml(path: str) -> dict:
     """Read a Final Cut Pro XML back: media present, in/out inside each file, no overlap on a track."""
     problems, clips = [], 0
     try:
-        root = ET.parse(path).getroot()
+        with open(path, "rb") as f:
+            raw = f.read(64 << 20)
+        if b"<!ENTITY" in raw:                              # the XML this app writes has a bare DOCTYPE and no entities: anything else is refused, not expanded
+            return {"file": os.path.basename(path), "ok": False, "clips": 0, "problems": ["contains entity declarations, which this app never writes"]}
+        root = ET.fromstring(raw)  # nosec B314 - read-only, size-capped, entity declarations refused above, and only files inside this project's exports folder reach it
     except (OSError, ET.ParseError) as e:
         return {"file": os.path.basename(path), "ok": False, "clips": 0, "problems": [f"cannot be read: {e}"]}
     files = {}
