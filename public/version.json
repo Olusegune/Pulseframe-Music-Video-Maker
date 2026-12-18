@@ -1,7 +1,7 @@
 {
-  "version": "1.130.0",
+  "version": "1.131.0",
   "date": "18 Dec 2026",
   "notes": [
-    "Editor bridge: open timeline files (OTIO) and a portable package for DaVinci Resolve and others, each read back and checked after it is written. Imported for real in DaVinci Resolve 21; not tested in Premiere Pro or After Effects. Preview build."
+    "Enhancement advice: on the Export sheet, a free check of every shot that says which are smaller than the export size or much softer or grainier than the rest, and which tool would fix each at its published price. It only advises; every upscale is added beside the original, can be undone, and shows its price first. Preview build."
   ]
 }

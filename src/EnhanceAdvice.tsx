@@ -1,0 +1,57 @@
+import { useState } from "react";
+import { api, errorText, type UpscaleTool } from "./api";
+import { Fold } from "./Fold";
+import { openUpscale } from "./UpscaleSheet";
+
+type Finding = { shot: string; kind: "take" | "keyframe"; job: string | null; size: [number, number]; problems: string[]; why: string; factor: number;
+  tool: { id: string; label: string; provider: string } | null; usd: number | null; basis: string | null; needs_key: boolean };
+export type Advice = { target: [number, number]; measured: number; findings: Finding[]; total_usd: number; unpriced: number; originals: { kept: number; missing: string[] }; compared: boolean; note: string };
+
+const SIZES = ["1280x720", "1920x1080", "3840x2160"];
+
+/** What it says about one shot, in words. Pure. */
+export function findingLine(f: Finding): string {
+  const what = f.problems.join(" and ");
+  const how = f.tool ? `${f.tool.label}${f.problems.includes("small") ? ` at ${f.factor}×` : ""}` : "an upscaler whose key you have not added";
+  return `${f.shot} (${f.size[0]}×${f.size[1]} ${f.kind === "take" ? "take" : "keyframe"}) is ${what}: ${how}${f.usd !== null ? `, about $${f.usd.toFixed(2)}` : ", the price is shown when you start"}.`;
+}
+
+/**
+ * Enhancement advice for the whole film: which shots are smaller than the export size, or much softer or grainier than the rest, and which tool would fix each, with its published price. It
+ * measures on a click, advises only, and hands each shot to the existing upscale sheet, which shows the price and waits for a click. The original is kept and can be put back.
+ */
+export function EnhanceAdvice({ dir }: { dir: string }) {
+  const [size, setSize] = useState("1920x1080");
+  const [a, setA] = useState<Advice | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const look = async () => {
+    setErr(""); setBusy(true);
+    try {
+      const tools = (await api.upscale<{ tools: UpscaleTool[] }>(dir, "tools", {})).tools ?? [];
+      setA(await api.enhanceAdvice<Advice>(dir, { size, ready: tools.filter((t) => t.ready).map((t) => t.id) }));
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Fold id="enhance-advice" title="Enhancement advice" hint={a ? (a.findings.length ? `${a.findings.length} to look at` : "nothing needs it") : "optional"}>
+      <div className="enh">
+        <p className="dim">Looks at each shot's take (or keyframe) and says which would gain from a larger, sharper or cleaner copy, compared with the export size and with the rest of the film. It sends nothing and costs nothing; every upscale is added beside the original and can be undone.</p>
+        <div className="enh-row">
+          <label>Export size <select className="text-input" aria-label="Export size" value={size} onChange={(e) => setSize(e.target.value)}>{SIZES.map((s) => <option key={s} value={s}>{s.replace("x", "×")}</option>)}</select></label>
+          <button className="btn sm" disabled={busy} onClick={look}>{busy ? "Looking…" : "Look at the shots"}</button>
+        </div>
+        {err && <div className="error-text" role="alert">{err}</div>}
+        {a && <>
+          <p className="dim">{a.measured} shot{a.measured === 1 ? "" : "s"} measured. {a.note}</p>
+          <ul className="enh-list">
+            {a.findings.map((f) => (
+              <li key={f.shot}><span>{findingLine(f)}</span>
+                <button className="link" onClick={() => openUpscale({ kind: f.kind, shot: f.shot, ...(f.job ? { job: f.job } : {}) })}>Choose how…</button></li>))}
+          </ul>
+          {a.findings.length > 0 && <p className="dim">{a.total_usd > 0 ? `Published prices add up to about $${a.total_usd.toFixed(2)}${a.unpriced ? `, with ${a.unpriced} more priced when you start` : ""}.` : "No published price for these: each is priced when you start."}</p>}
+          <p className="dim">{a.originals.kept} earlier upscale{a.originals.kept === 1 ? "" : "s"} can be undone{a.originals.missing.length ? `; the original of ${a.originals.missing.join(", ")} is no longer there` : ""}.</p>
+        </>}
+      </div>
+    </Fold>
+  );
+}
