@@ -17,17 +17,19 @@ const direct = {
 
 describe("the Video Director", () => {
   it("names what the model in use leaves out, offers a better fit without switching, and lists what is not connected", async () => {
+    vi.spyOn(api, "keyStatus").mockResolvedValue({ kie: true, fal: false, google: true } as never);
     const run = vi.spyOn(api, "advisor").mockResolvedValue(direct as never);
     render(<VideoDirector dir="C:/film" />);
     expect(await screen.findByText(/would be left out \(Sege, Amara\)/)).toBeTruthy();
     expect(screen.getByText(/Your model stays until you change it/)).toBeTruthy();
     expect(screen.getByText("Muse Video 2")).toBeTruthy();
     expect(screen.queryByText("S01-02")).toBeNull();                       // a shot with nothing left out is not listed
-    expect(run).toHaveBeenCalledWith("C:/film", "direct");
+    expect(run).toHaveBeenCalledWith("C:/film", "direct", { providers: ["kie", "google"] });   // the engine has no keys: the app says which providers are connected
     expect(run).toHaveBeenCalledTimes(1);                                  // read once; nothing is written or applied
   });
 
   it("compares the models for one shot, marking a preview, a missing key and a shot a model cannot do", async () => {
+    vi.spyOn(api, "keyStatus").mockResolvedValue({ kie: true } as never);
     const run = vi.spyOn(api, "advisor").mockImplementation(((_d: string, action: string) => Promise.resolve(action === "direct" ? direct : {
       shot: "S01-01", best: null, changes_model: false, not_connected: [{ label: "Muse Video 2", usd: 0.48, price_basis: "documented", would_help: ["takes all 2 of this shot's reference pictures"], why_not: "Needs its own key." }],
       models: [
@@ -41,7 +43,7 @@ describe("the Video Director", () => {
     expect(screen.getByText(/Cannot do this shot: takes no end picture/)).toBeTruthy();
     expect(screen.getByText(/No provider documentation recorded/)).toBeTruthy();
     expect(screen.getByText(/Muse Video 2 is not connected, so it cannot be used yet/)).toBeTruthy();
-    expect(run).toHaveBeenCalledWith("C:/film", "director_shot", { shot: "S01-01" });
+    expect(run).toHaveBeenCalledWith("C:/film", "director_shot", { shot: "S01-01", providers: ["kie"] });
   });
 
   it("says plainly when nothing is left out, and shows nothing when the engine has no answer", async () => {

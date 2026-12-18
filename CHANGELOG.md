@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.131.1 (2026-12-18)
+
+Fixes from a read-only security review of 1.128.0 to 1.131.0 (no high or critical findings).
+
+- **Video Director:** it now gets the providers you have keys for from the app, because the engine is given no keys, so it can name a better-fitting model again. The model in use is read from the project's pin; with Auto it says no model is pinned.
+- **Checking editor files:** XML that is not plain UTF-8 (for example UTF-16) is refused before parsing, so the entity-declaration check cannot be skipped; entity declarations are refused in any letter case; a package manifest that points outside its folder is reported, not followed; an .otio over 64 MB is refused unread.
+- **Limits:** the media probe times out after 60 seconds; the enhancement advice stops after four minutes and says how many shots were left.
+- **Spreadsheet safety:** marker names in the package's `markers.csv` that start with = + - or @ are written as text, so Excel does not run them as formulas.
+
 ## 1.131.0 (2026-12-18) preview build
 
 - **Enhancement advice.** On the Export sheet, **Enhancement advice** looks at each shot's take (or keyframe) on a click and says which would gain from a larger, sharper or cleaner copy: smaller than the export size, much softer than the film's median shot, or much grainier. Sharpness and noise are measured on three frames of each take and compared with the film's own median, so a painted look that is soft on purpose is not flagged as a whole. A film with fewer than four shots measured gets only the size check, and the answer can be that nothing needs it.

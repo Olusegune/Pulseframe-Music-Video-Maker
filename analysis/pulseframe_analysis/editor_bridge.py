@@ -270,7 +270,7 @@ def portable(d: str, film: str | None = None, stems: bool = False, dest: str | N
     with open(os.path.join(tmp, "markers.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
         w.writerow(["time_s", "name", "kind"])
-        w.writerows([[k["t"], k["name"], k["kind"]] for k in m["markers"]])
+        w.writerows([[k["t"], _csv_safe(k["name"]), _csv_safe(k["kind"])] for k in m["markers"]])
     manifest = {"made_by": "PULSEFRAME editor bridge", "fps": m["fps"], "size": [m["w"], m["h"]], "duration_s": round(m["duration"], 3), "timelines": otios, "missing_shots": m["missing"], "media": entries}
     _write_json(os.path.join(tmp, "manifest.json"), manifest)
     with open(os.path.join(tmp, "README.txt"), "w", encoding="utf-8") as f:
@@ -307,11 +307,24 @@ def _resolve(url: str, base: str) -> str:
     return os.path.normpath(os.path.join(base, urllib.parse.unquote(url)))
 
 
+def _csv_safe(v):
+    """A spreadsheet treats a cell that starts with = + - @ (or a tab or return) as a formula: a section label or spoken line must not become one."""
+    s = str(v)
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+
+MAX_OTIO = 64 << 20                                         # bytes read from an .otio when checking it: this app's own are a few hundred KB
+
+
 def validate_otio(path: str) -> dict:
     """Read an .otio back and list what an editor would trip on."""
     problems, clips, media = [], 0, set()
     try:
-        doc = json.load(open(path, encoding="utf-8"))
+        with open(path, "rb") as fh:
+            raw = fh.read(MAX_OTIO + 1)
+        if len(raw) > MAX_OTIO:
+            return {"file": os.path.basename(path), "ok": False, "clips": 0, "problems": ["too large to be a timeline this app wrote"]}
+        doc = json.loads(raw.decode("utf-8"))
     except (OSError, ValueError) as e:
         return {"file": os.path.basename(path), "ok": False, "clips": 0, "problems": [f"cannot be read: {e}"]}
     if doc.get("OTIO_SCHEMA", "").split(".")[0] != "Timeline":
@@ -359,7 +372,11 @@ def validate_xmeml(path: str) -> dict:
     try:
         with open(path, "rb") as f:
             raw = f.read(64 << 20)
-        if b"<!ENTITY" in raw:                              # the XML this app writes has a bare DOCTYPE and no entities: anything else is refused, not expanded
+        if raw[:3] == b"\xef\xbb\xbf":
+            raw = raw[3:]
+        if not raw.lstrip()[:1] == b"<" or raw[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in raw[:64]:
+            return {"file": os.path.basename(path), "ok": False, "clips": 0, "problems": ["not plain UTF-8 XML, which is all this app writes"]}
+        if b"<!ENTITY" in raw.upper():                              # the XML this app writes has a bare DOCTYPE and no entities: anything else is refused, not expanded
             return {"file": os.path.basename(path), "ok": False, "clips": 0, "problems": ["contains entity declarations, which this app never writes"]}
         root = ET.fromstring(raw)  # nosec B314 - read-only, size-capped, entity declarations refused above, and only files inside this project's exports folder reach it
     except (OSError, ET.ParseError) as e:
@@ -412,12 +429,17 @@ def validate(path: str) -> dict:
         except (OSError, ValueError):
             return {"file": os.path.basename(path), "ok": False, "problems": ["manifest.json is missing or damaged"]}
         for e in man.get("media", []):
-            f = os.path.join(path, e["file"])
-            if not os.path.isfile(f):
+            f = os.path.join(path, str(e.get("file", "")))
+            if not X._inside(path, f):
+                problems.append(f"{e.get('file')} points outside the package")
+            elif not os.path.isfile(f):
                 problems.append(f"{e['file']} is missing")
             elif os.path.getsize(f) != e["bytes"] or _sha256(f) != e["sha256"]:
                 problems.append(f"{e['file']} does not match the manifest (damaged or changed)")
         for t in man.get("timelines", []):
+            if not X._inside(path, os.path.join(path, str(t))):
+                problems.append(f"{t} points outside the package")
+                continue
             r = validate_otio(os.path.join(path, t))
             results.append(r)
             problems += [f"{t}: {p}" for p in r["problems"]]

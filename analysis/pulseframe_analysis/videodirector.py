@@ -122,20 +122,34 @@ def _usd(model: dict, cap: dict | None, seconds: float) -> tuple[float | None, s
 
 
 def candidates(providers: list[str] | None = None) -> list[dict]:
+    """The models of the providers the caller has a key for. The engine is given no keys, so `providers` (from the app's own key status) is what says a key exists."""
     from . import advisor
-    return advisor.registry("video", providers, include_preview=True)
+    rows = advisor.registry("video", providers, include_preview=True)
+    if providers is not None:
+        for r in rows:
+            r["key"] = r["provider"] in providers
+    return rows
+
+
+def _current(project: dict) -> dict:
+    """The video model this project is set to render with (its pin), or {} when it follows Auto. Read from the project: no key lookup."""
+    from .router import FAMILIES
+    pin = ((project.get("routing") or {}).get("pins") or {}).get("video") or {}
+    if not pin.get("provider") or not pin.get("model"):
+        return {}
+    fam = next((f for f in FAMILIES.values() if f.get(pin["provider"]) == pin["model"]), {})
+    return {"provider": pin["provider"], "model": pin["model"], "label": fam.get("label") or str(pin["model"]).split("/")[-1]}
 
 
 def recommend(d: str, shot_id: str, providers: list[str] | None = None) -> dict:
     """Every connected model, judged for this one shot, best fit first; plus the models the app cannot call yet that would fit better. Free; changes nothing."""
-    from . import routing
     project = _read(os.path.join(d, "project.json"), {}) or {}
     plan = _plan_doc(d)
     shot, scene = _find_shot(plan, shot_id)
     if not shot:
         return {"shot": shot_id, "models": [], "not_connected": [], "note": "That shot is not in the plan."}
     needs = needs_of(d, shot, scene, plan, project)
-    cur = routing.pick(project, "video")
+    cur = _current(project)
     rows = []
     for m in candidates(providers):
         cap = caps_for(m["provider"], m["model"])

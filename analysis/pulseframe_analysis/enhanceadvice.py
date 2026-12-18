@@ -22,12 +22,14 @@ import math
 import os
 import subprocess
 import sys
+import time
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 SOFT_RATIO = 0.45           # sharper than this share of the film's median sharpness is fine
 NOISY_RATIO = 2.2           # grainier than this many times the film's median noise is flagged
 NOISE_FLOOR = 1.5           # and at least this many 8-bit levels of noise: a clean film's "twice as noisy" is still clean
-MIN_SHOTS = 4               # fewer than this and the median means nothing
+MIN_SHOTS = 4
+TIME_BUDGET = 240.0                                         # seconds spent measuring in one look; a very long film is stopped there and the note says how many were left               # fewer than this and the median means nothing
 SAMPLES = (0.2, 0.5, 0.8)   # where in a take the frames are taken
 WIDTH = 640
 
@@ -189,7 +191,11 @@ def advise(d: str, size: str | None = None, ready: list[str] | None = None) -> d
     target = _parse_size(size)
     units = _units(d)
     rows = []
-    for u in units[:400]:
+    t0, left = time.monotonic(), 0
+    for i, u in enumerate(units):
+        if time.monotonic() - t0 > TIME_BUDGET:
+            left = len(units) - i
+            break
         m = measure(u["path"], u["kind"] == "take")
         if m:
             rows.append({**u, **m})
@@ -215,7 +221,8 @@ def advise(d: str, size: str | None = None, ready: list[str] | None = None) -> d
     return {"target": list(target), "measured": len(rows), "findings": findings, "total_usd": round(total, 2), "unpriced": unpriced, "originals": originals(d), "medians": fl["median"],
             "compared": fl["median"]["sharp"] is not None,
             "note": ("Nothing here needs enhancing." if not findings else "This only advises. An upscale is added beside the original and can be undone; each one shows its price and waits for your click.")
-                    + ("" if fl["median"]["sharp"] is not None else " With fewer than four shots measured, only the size is checked.")}
+                    + ("" if fl["median"]["sharp"] is not None else " With fewer than four shots measured, only the size is checked.")
+                    + (f" Stopped after {int(TIME_BUDGET)} seconds: {left} more shot{'s' if left != 1 else ''} not looked at; look again to continue from a quieter moment." if left else "")}
 
 
 def main(argv: list[str]) -> int:

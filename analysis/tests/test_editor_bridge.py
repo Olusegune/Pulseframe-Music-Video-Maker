@@ -105,3 +105,38 @@ def test_xml_with_entity_declarations_is_refused_not_expanded(tmp_path):
     p.write_text('<?xml version="1.0"?><!DOCTYPE xmeml [<!ENTITY a "aaaa">]><xmeml>&a;</xmeml>', encoding="utf-8")
     v = B.validate(str(p))
     assert not v["ok"] and "entity" in v["problems"][0]
+
+
+# ---- review fixes (1.131.1) ----
+def test_a_utf16_xml_with_entities_is_refused_not_parsed(tmp_path):
+    p = tmp_path / "x.xml"
+    p.write_bytes('<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><xmeml><sequence/></xmeml>'.encode("utf-16"))
+    r = B.validate(str(p))
+    assert not r["ok"] and "UTF-8" in r["problems"][0]
+
+
+def test_entity_declarations_are_refused_whatever_the_letter_case(tmp_path):
+    p = tmp_path / "x.xml"
+    p.write_text('<?xml version="1.0"?><!DOCTYPE x [<!entity a "aaaa">]><xmeml/>', encoding="utf-8")
+    assert not B.validate(str(p))["ok"] and "entity" in B.validate(str(p))["problems"][0]
+
+
+def test_a_manifest_cannot_point_outside_its_package(tmp_path):
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    outside = tmp_path / "secret.bin"
+    outside.write_bytes(b"x")
+    json.dump({"media": [{"file": "../secret.bin", "bytes": 1, "sha256": "0"}, {"file": str(outside), "bytes": 1, "sha256": "0"}], "timelines": ["../secret.bin"]}, open(pkg / "manifest.json", "w"))
+    r = B.validate(str(pkg))
+    assert not r["ok"] and sum("outside the package" in p for p in r["problems"]) == 3
+
+
+def test_an_oversized_otio_is_refused_before_it_is_read_whole(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "MAX_OTIO", 10)
+    p = tmp_path / "big.otio"
+    p.write_text('{"OTIO_SCHEMA": "Timeline.1", "padding": "' + "x" * 100 + '"}', encoding="utf-8")
+    assert "too large" in B.validate_otio(str(p))["problems"][0]
+
+
+def test_a_marker_that_starts_like_a_formula_is_written_as_text():
+    assert B._csv_safe("=HYPERLINK(1)") == "'=HYPERLINK(1)" and B._csv_safe("+1") == "'+1" and B._csv_safe("@x") == "'@x" and B._csv_safe("Verse 1") == "Verse 1"
