@@ -191,7 +191,8 @@ export type ValidationReport = { status: "pass" | "warn" | "fail"; summary: stri
 export type ExportResult = {
   path: string; preset: string; width: number; height: number; fps: number; duration: number;
   shots: number; rendered: number; draft: boolean; loudness?: { lufs: number; range_lu: number | null; true_peak_db: number | null } | null; overlays?: number; captions?: number; subtitles?: string | null; overlay_error?: string; overlay_skipped?: { id: string | null; name: string; why: string }[];
-  guardian?: GuardReport; validation?: ValidationReport; phone?: string; phone_bytes?: number; phone_error?: string };
+  guardian?: GuardReport; validation?: ValidationReport; phone?: string; phone_bytes?: number; phone_error?: string;
+  delivery?: { path: string; quality: string; same_as_film: boolean; audio: string; audio_from?: string; container: string; bytes?: number; info: { video: string | null; audio: string | null; audio_hz: number | null; w: number | null; h: number | null; bytes: number } }; delivery_error?: string };
 
 /** The sound layers of one shot: the song under it and the take's own sound (whole, or split into voices and effects). Nothing here renders again. */
 export type SoundLayer = { id: "song" | "all" | "voice" | "other"; label: string; on: boolean; gain: number | null; removed: boolean; effective_gain?: number; auto?: boolean; note?: string };
@@ -528,8 +529,9 @@ export const api = {
   },
   onRenderIdle: (fn: (e: { dir: string; error: string | null }) => void): Promise<UnlistenFn> =>
     listen<{ dir: string; error: string | null }>("render-idle", (e) => fn(e.payload)),
-  exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean; folder?: string | null; name?: string; phone?: boolean } = {}) =>
-    invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false, folder: opts.folder ?? null, name: opts.name?.trim() || null, phone: opts.phone ?? false }),
+  exportProject: (dir: string, preset: string, opts: { size?: string; force?: boolean; folder?: string | null; name?: string; phone?: boolean; quality?: string | null; audio?: string | null; fit?: string; focus?: number } = {}) =>
+    invoke<ExportResult>("export_project", { dir, preset, window: null, size: opts.size ?? null, force: opts.force ?? false, folder: opts.folder ?? null, name: opts.name?.trim() || null, phone: opts.phone ?? false,
+      quality: opts.quality ?? null, audio: opts.audio ?? null, fit: opts.fit ?? null, focus: opts.focus ?? null }),
   /** `spendToken` (from `confirmSpend`) is needed to apply an agent's request to render; the shell checks it against the request's own shots and provider. */
   agent: <T = unknown>(dir: string, action: "proposals" | "apply" | "reject", id?: string, spendToken?: string | null) => invoke<T>("agent", { dir, action, id: id ?? null, spendToken: spendToken ?? null }),
   moves: <T = unknown>(dir: string | null, action: "traditions" | "search" | "add" | "remove" | "plan" | "sheet" | "add_ref" | "remove_ref" | "clear_unfit", data: Record<string, unknown> = {}) => invoke<T>("moves", { dir, action, data }),

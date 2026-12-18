@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.126.0 (2026-12-18) preview build
+
+- **Quality, sound and where it is going.** Export has a new fold with four qualities: **Small**, **Medium**, **Large** (the film as it was made, not encoded again) and **Master** (ProRes 422 HQ with 24-bit lossless sound, in a .mov). It writes the extra file beside the film and never replaces anything. Nothing changes unless you choose one.
+- **Your music is protected.** The sound is its own choice (AAC 128, 192, 256, 320 or lossless) and never depends on the picture's size or quality. Compressed copies are made from the soundtrack itself, not from the film's AAC. Nothing levels, compresses or limits the music. The soundtrack mix is now saved at 24 bits.
+- **Made for.** Pick YouTube, Shorts, TikTok, Reels, Instagram feed, Facebook, cinematic widescreen, presentation or professional post: it sets the frame shape and quality, and says to check the site's current rules.
+- **Crop or keep the whole picture.** For a shape that is not your film's own, choose to crop (and slide the crop left or right) or keep the whole picture over a blurred copy.
+- The sheet shows what the file will be (codec, sound, container, size, a rough weight) before you press Export, and what was really made after.
+- A written audit and roadmap for the wider upgrade is in `docs/UPGRADE_AUDIT.md`.
+
 ## 1.125.0 (2026-12-17) preview build
 
 - **A much smaller .pulse file.** Save as one file now asks: "Only what the film uses" (the takes in the film, every picture and sound, your settings) or "Everything". It shows both sizes first. On a real project: 2.4 GB instead of 6.4 GB, with the same take in every shot.

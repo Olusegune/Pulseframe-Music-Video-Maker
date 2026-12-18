@@ -3258,8 +3258,10 @@ async fn undo_command(app: AppHandle, dir: String, id: String) -> Result<Value, 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]   // the command's arguments are the frontend's call signature
 async fn export_project(app: AppHandle, dir: String, preset: String, window: Option<Vec<f64>>, size: Option<String>, force: Option<bool>,
-                        folder: Option<String>, name: Option<String>, phone: Option<bool>) -> Result<Value, String> {
+                        folder: Option<String>, name: Option<String>, phone: Option<bool>,
+                        quality: Option<String>, audio: Option<String>, fit: Option<String>, focus: Option<f64>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
+    let delivery = delivery_args(quality.as_deref(), audio.as_deref(), fit.as_deref(), focus)?;
     if let Some(sz) = &size {      // width x height, digits only: the engine checks the range
         if sz.len() > 12 || !sz.chars().all(|c| c.is_ascii_digit() || c == 'x' || c == 'X') {
             return Err("Give the size as width x height, for example 1920x1080.".into());
@@ -3269,6 +3271,7 @@ async fn export_project(app: AppHandle, dir: String, preset: String, window: Opt
     tauri::async_runtime::spawn_blocking(move || {
         let mut args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.export".into(), dir, "--preset".into(), preset];
         args.extend(target);
+        args.extend(delivery);
         if let Some(sz) = size {
             args.push("--size".into());
             args.push(sz);
@@ -3285,6 +3288,32 @@ async fn export_project(app: AppHandle, dir: String, preset: String, window: Opt
         }
         run_engine_result(&app, "export", &args, &[])
     }).await.map_err(err)?
+}
+
+/// The delivery choices of an export (quality, sound, how a take is fitted to the frame) as engine arguments. Each is checked against a fixed list here, so nothing but a known word reaches the engine.
+fn delivery_args(quality: Option<&str>, audio: Option<&str>, fit: Option<&str>, focus: Option<f64>) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut pick = |flag: &str, v: Option<&str>, allowed: &[&str], what: &str| -> Result<(), String> {
+        if let Some(v) = v.map(str::trim).filter(|v| !v.is_empty()) {
+            if !allowed.contains(&v) {
+                return Err(format!("Choose {what} from the list."));
+            }
+            out.push(flag.into());
+            out.push(v.into());
+        }
+        Ok(())
+    };
+    pick("--quality", quality, &["small", "medium", "large", "master"], "a quality")?;
+    pick("--audio", audio, &["aac128", "aac192", "aac256", "aac320", "pcm24"], "a sound quality")?;
+    pick("--fit", fit, &["fill", "blur"], "how to fit the picture")?;
+    if let Some(f) = focus {
+        if !f.is_finite() || !(0.0..=1.0).contains(&f) {
+            return Err("The crop position must be between 0 and 1.".into());
+        }
+        out.push("--focus".into());
+        out.push(format!("{f:.3}"));
+    }
+    Ok(out)
 }
 
 /// The folder and file name the person chose for an export, as engine arguments. Empty or missing values mean "the default". The folder must be a full path with no control
@@ -3826,5 +3855,25 @@ mod damaged_files {
         fs::write(&p, "{}").unwrap();
         assert!(write_json(&p, &serde_json::json!({"name": "ok"})).is_ok());
         fs::remove_dir_all(&d).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod delivery_args_tests {
+    use super::delivery_args;
+
+    #[test]
+    fn known_words_pass_and_nothing_else() {
+        let a = delivery_args(Some("master"), Some("pcm24"), Some("blur"), Some(0.25)).unwrap();
+        assert_eq!(a, ["--quality", "master", "--audio", "pcm24", "--fit", "blur", "--focus", "0.250"]);
+        assert!(delivery_args(None, None, None, None).unwrap().is_empty());
+        assert!(delivery_args(Some(""), Some(" "), None, None).unwrap().is_empty());
+        for bad in [Some("huge"), Some("--force"), Some("small; calc")] {
+            assert!(delivery_args(bad, None, None, None).is_err());
+        }
+        assert!(delivery_args(None, Some("mp3"), None, None).is_err());
+        assert!(delivery_args(None, None, Some("stretch"), None).is_err());
+        assert!(delivery_args(None, None, None, Some(1.5)).is_err());
+        assert!(delivery_args(None, None, None, Some(f64::NAN)).is_err());
     }
 }

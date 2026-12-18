@@ -9,6 +9,8 @@ import { PacingPanel } from "./Pacing";
 import { CaptionsPanel } from "./Captions";
 import { OverlaysPanel } from "./Overlays";
 import { readFlag, writeFlag } from "./panelState";
+import { Fold } from "./Fold";
+import { PLATFORMS, QUALITIES, SOUNDS, deliveryEstimate, platformPreset, type Fit, type Quality, type SoundId } from "./deliverProfiles";
 import * as I from "./icons";
 
 const PRESETS = EXPORT_PRESETS;
@@ -40,6 +42,11 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const setStems = (v: boolean) => { setStemsState(v); writeFlag("pf-editor-stems", v); };
   const [phone, setPhoneState] = useState(() => readFlag("pf-export-phone", false));     // also a small copy for phones
   const setPhone = (v: boolean) => { setPhoneState(v); writeFlag("pf-export-phone", v); };
+  const [quality, setQuality] = useState<Quality | "">("");                              // empty: the film as it is made, no extra file
+  const [sound, setSound] = useState<SoundId | "">("");                                 // empty: the quality's own sound
+  const [fit, setFit] = useState<Fit>("fill");
+  const [focus, setFocus] = useState(0.5);
+  const [platformId, setPlatformId] = useState("");
   const [sum, setSum] = useState<null | { video: number; still: number; none: number; stale: number; major: number; minor: number }>(null);
   useEffect(() => {   // before exporting: what's in the cut, and what's still open
     Promise.all([api.golden<{ video: string[]; still: string[]; none: string[]; stale: string[] }>(dir, "status"),
@@ -65,7 +72,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const run = async () => {
     setPkg(null); setError(""); setResult(null); setProgress({ stage: "starting", p: 0 });
     try {
-      setResult(await api.exportProject(dir, preset === CUSTOM ? "youtube" : preset, { size: preset === CUSTOM ? `${size?.w}x${size?.h}` : undefined, force: goAnyway, folder, name: fileName, phone }));
+      setResult(await api.exportProject(dir, preset === CUSTOM ? "youtube" : preset, { size: preset === CUSTOM ? `${size?.w}x${size?.h}` : undefined, force: goAnyway, folder, name: fileName, phone, quality: quality || null, audio: sound || null, fit, focus }));
       refreshCheck();
     } catch (e) { setError(errorText(e)); }
     finally { setProgress(null); }
@@ -166,6 +173,43 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
           preset={preset === CUSTOM ? null : PRESETS.find((p) => p.id === preset) ?? null} size={preset === CUSTOM ? size : null}
           folder={folder} onFolder={setFolder} name={fileName} onName={setFileName} />}
 
+        {!progress && !result && <Fold id="export-delivery" title="Quality, sound and where it is going" hint={quality ? `${QUALITIES.find((q) => q.id === quality)!.label}${sound ? ` · ${SOUNDS.find((s) => s.id === sound)!.label}` : ""}` : "the film as made"}>
+          <div className="exp-deliver">
+            <label className="dim" htmlFor="deliver-platform">Made for</label>
+            <select id="deliver-platform" className="text-input" value={platformId} onChange={(e) => {
+              const id = e.target.value; setPlatformId(id);
+              const p = PLATFORMS.find((x) => x.id === id);
+              if (p) { setPreset(platformPreset(p.preset, natural)); setQuality(p.quality); }
+            }}>
+              <option value="">Choose a place (optional)</option>
+              {PLATFORMS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+            {platformId && <p className="dim">{PLATFORMS.find((p) => p.id === platformId)!.note} These are common settings, not a promise: check the site's current upload rules.</p>}
+            <div className="deliver-q" role="radiogroup" aria-label="Quality">
+              {[{ id: "", label: "As made", use: "The film as it is, with no extra file" }, ...QUALITIES].map((q) => (
+                <button key={q.id} role="radio" aria-checked={quality === q.id} className={`preset ${quality === q.id ? "on" : ""}`} onClick={() => setQuality(q.id as Quality | "")}>
+                  <span className="pl">{q.label}</span><span className="pu">{q.use}</span>
+                </button>))}
+            </div>
+            {quality && <>
+              <label className="dim" htmlFor="deliver-sound">Sound</label>
+              <select id="deliver-sound" className="text-input" value={sound} onChange={(e) => setSound(e.target.value as SoundId | "")}>
+                <option value="">The quality's own ({SOUNDS.find((s) => s.id === QUALITIES.find((q) => q.id === quality)!.audio)!.label})</option>
+                {SOUNDS.map((s) => <option key={s.id} value={s.id}>{s.label}{s.needsMov ? " (in a .mov file)" : ""}</option>)}
+              </select>
+              <p className="dim">Your music is never levelled, compressed or limited, and the sound's quality does not change with the picture's. It is made from the soundtrack itself, not from a copy of a copy.</p>
+              {size || preset !== CUSTOM ? (() => { const dim = preset === CUSTOM ? size! : PRESETS.find((p) => p.id === preset)!; const e = deliveryEstimate(dim.w, dim.h, duration ?? 0, quality, sound || undefined);
+                return <p className="deliver-est">{e.video} · {e.sound} · .{e.container} · {dim.w}×{dim.h} at 24 frames a second{duration ? ` · ${sizeText({ low: e.low, high: e.high })} (a rough guess)` : ""}</p>; })() : null}
+            </>}
+            {preset !== natural && <div className="deliver-fit" role="radiogroup" aria-label="When the shape is different">
+              <span className="dim">Shots are framed for {projectAspect ?? "16:9"}. For this shape:</span>
+              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "fill"} onChange={() => setFit("fill")} /> Crop to fill the frame</label>
+              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "blur"} onChange={() => setFit("blur")} /> Keep the whole picture over a blurred copy</label>
+              {fit === "fill" && <label className="sp-check">Crop sits <input type="range" min={0} max={1} step={0.05} value={focus} onChange={(e) => setFocus(parseFloat(e.target.value))} aria-label="Where the crop sits, left to right" /> {focus < 0.4 ? "left" : focus > 0.6 ? "right" : "centre"}</label>}
+            </div>}
+          </div>
+        </Fold>}
+
         {!progress && !result && <label className="sp-check exp-phone"><input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} /> Also make a small copy for phones (easy to download or send)</label>}
 
         {progress && (
@@ -178,6 +222,9 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
           <div className="export-done">
             <div className="status-ok"><I.Check size={16} /> Exported {result.draft ? "draft " : ""}— {result.width}×{result.height}, {result.fps} fps, {fmtTime(result.duration)}</div>
             <div className="dim" style={{ wordBreak: "break-all", marginTop: 6 }}>{result.path}</div>
+            {result.delivery && <div className="dim" style={{ wordBreak: "break-all" }}>{result.delivery.quality} file{result.delivery.same_as_film ? " (the film itself, not encoded again)" : ""}: {result.delivery.path}<br />
+              {result.delivery.info.video} · {result.delivery.audio}{result.delivery.audio_from ? `, from ${result.delivery.audio_from}` : ""}{result.delivery.info.audio_hz ? ` · ${result.delivery.info.audio_hz / 1000} kHz` : ""} · {Math.max(1, Math.round(result.delivery.info.bytes / 1e6))} MB</div>}
+            {result.delivery_error && <div className="error-text">The {quality} file wasn't made: {result.delivery_error} The film itself is fine.</div>}
             {result.phone && <div className="dim" style={{ wordBreak: "break-all" }}>Phone copy ({Math.max(1, Math.round((result.phone_bytes ?? 0) / 1e6))} MB): {result.phone}</div>}
             {result.phone_error && <div className="error-text">The phone copy wasn't made: {result.phone_error} The film itself is fine.</div>}
             {result.validation ? <ValidationResult v={result.validation} /> : result.guardian && <GuardResult g={result.guardian} />}

@@ -521,6 +521,12 @@ Under the formats, **Export** says what it will make before you press the button
 
 ![Export: the formats and what each is for, and below them where the film will be saved, what it will be called, how long it is and roughly how big](img/export-output.png)
 
+### Quality, sound and where it is going
+
+Open the fold **Quality, sound and where it is going** (closed by default; leave it alone and the export is exactly as before). **Made for** sets the frame and quality for a place (YouTube, Shorts, TikTok, Reels, Instagram feed, Facebook, cinematic widescreen, presentation, professional post). Its notes are common settings, not a promise: check the site's current upload rules. The four qualities each write one extra file beside the film and never replace one: **Small** (H.264, light), **Medium** (H.264, high quality), **Large** (the film as it was made, not encoded again) and **Master** (ProRes 422 HQ with 24-bit lossless sound, in a `.mov`, for editing and keeping). **Sound** is its own choice (AAC 128, 192, 256, 320 or lossless) and does not change with the picture. Your music is never levelled, compressed or limited; compressed copies are made from the soundtrack itself. Lossless sound goes in a `.mov`. For a shape that is not your film's own, choose **Crop to fill the frame** (the slider moves the crop left or right) or **Keep the whole picture over a blurred copy**. The sheet says what the file will be and roughly how big (a guess) before you press Export, and what was made afterwards. The frame rate stays at 24.
+
+![Export: the quality choices, the sound, and what the file will be before you press Export](img/export-deliver.png)
+
 ### Which part of a take a shot shows
 
 A video model makes a clip of a fixed length (often 4 seconds or more), and a shot in your film may last only 1.5 or 2 seconds. The film can only show the shot's length, so something has to decide *which part of the clip* that is. By default each shot shows its take **from the start**; whatever comes after is left out.

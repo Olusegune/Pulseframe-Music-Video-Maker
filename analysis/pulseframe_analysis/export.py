@@ -290,10 +290,11 @@ def hold_small_gaps(shots: list, duration: float) -> list:
 
 
 def build(d: str, preset_key: str, window: tuple[float, float] | None = None, size: tuple[int, int] | None = None, force: bool = False, tag: str = "",
-          folder: str | None = None, name: str | None = None) -> dict:
+          folder: str | None = None, name: str | None = None, fit: str = "fill", focus: float = 0.5) -> dict:
     """The film. `window` (seconds, start and end): only that part, drawn with its layers, captions and the sound for it (a preview).
     `size` (width, height): a size of your own instead of a preset. `force`: export even when the Export Guardian finds something that should stop it.
-    `tag`: a word put in a preview's file name (two previews made in the same minute, such as the two cuts of a comparison, then keep their own files)."""
+    `tag`: a word put in a preview's file name (two previews made in the same minute, such as the two cuts of a comparison, then keep their own files).
+    `fit` and `focus`: how a take that is not the frame's shape is shaped to it (deliver.reframe_filter): cropped to fill, the crop placed sideways by `focus`, or kept whole over a blurred copy of itself."""
     preset = {"label": f"Custom {size[0]}x{size[1]}", "w": size[0], "h": size[1]} if size else PRESETS[preset_key]
     if size:
         preset_key = f"custom_{size[0]}x{size[1]}"
@@ -358,7 +359,8 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     shot_segs = [s for s in segments if s[0] == "shot"]
     next_of = {a[1]["id"]: b[1]["id"] for a, b in zip(shot_segs, shot_segs[1:])}
     # the frame rate is set first: after a scale, ffmpeg drops the very last frame of a take that is read to its end and holds the one before instead
-    vf_fill = (f"fps={FPS},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,format=yuv420p")
+    from . import deliver
+    vf_fill = f"fps={FPS}," + deliver.reframe_filter(w, h, fit, focus) + ",format=yuv420p"
     # every part is labelled the same way (HD colour, studio range): parts labelled differently made players and ffmpeg re-set themselves where one met the next
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-an"]
     parts, rendered = [], 0
@@ -392,7 +394,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         grade = ",".join(x for x in (grade, creative) if x)
         from . import editing
         edit = editing.recipe_for(d, sh["id"]) if sh else {}                # a shot's free treatment (reverse, freeze), applied here and never to the take
-        key = _sha1(json.dumps([ENCODING, grade, edit, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
+        key = _sha1(json.dumps([ENCODING, vf_fill, grade, edit, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
                                        sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
@@ -542,7 +544,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     if not win:
         from .editor_export import record_film
         record_film(d, out_path)
-    return {"path": out_path, "guardian": report, "validation": validation, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
+    return {"path": out_path, "audio_source": song, "guardian": report, "validation": validation, "preset": preset["label"], "width": w, "height": h, "fps": FPS,
             "duration": duration, "shots": shot_count, "rendered": rendered, "draft": rendered < shot_count, "loudness": loud,
             **({"native_sound": sound["with_sound"], "native_silent": sound["silent"]} if sound and native else {}),
             **({"shot_sound": sound["with_sound"], "sound_layers": sound["layers"]} if sound and not native else {}),
@@ -622,6 +624,11 @@ def _check_frames(path: str, want: int) -> None:
         raise RuntimeError(f"Segment has {got} frames, expected {want}.")
 
 
+def deliver_qualities() -> list[str]:
+    from . import deliver
+    return list(deliver.profiles()["qualities"])
+
+
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="pulseframe-export")
     p.add_argument("project")
@@ -629,6 +636,11 @@ def main(argv: list[str]) -> int:
     p.add_argument("--window", help="start,end in seconds: export only that part (a preview)")
     p.add_argument("--size", help="a size of your own, width x height, instead of a preset")
     p.add_argument("--phone", action="store_true", help="also write a small copy of the film for phones")
+    p.add_argument("--quality", choices=list(deliver_qualities()), help="the delivery quality: small, medium, large (the film as made) or master (ProRes with lossless sound)")
+    p.add_argument("--audio", help="the sound quality of the delivery file: aac128, aac192, aac256, aac320 or pcm24 (its own choice, whatever the picture's quality)")
+    p.add_argument("--platform", help="a platform's profile (youtube, tiktok, reels...): its frame shape and quality, unless you give them")
+    p.add_argument("--fit", choices=["fill", "blur"], default="fill", help="fill: crop to the frame; blur: keep the whole picture over a blurred copy")
+    p.add_argument("--focus", type=float, default=0.5, help="where a crop sits sideways, 0 (left) to 1 (right)")
     p.add_argument("--force", action="store_true", help="export even if the Export Guardian finds a problem that would stop it")
     p.add_argument("--folder", help="the folder the film is written to (full path); by default <project>/exports")
     p.add_argument("--name", help="the file's name, without .mp4; by default '<title> - <format> - <date and time>'")
@@ -637,7 +649,19 @@ def main(argv: list[str]) -> int:
         win = tuple(float(x) for x in a.window.split(",")) if a.window else None
         if win and len(win) != 2:
             raise SystemExit("Give the preview as start,end in seconds.")
-        result = build(a.project, "preview" if win and a.preset == "youtube" else a.preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name)
+        from . import deliver
+        quality, preset = a.quality, a.preset
+        if a.platform:
+            prof = deliver.platform(a.platform, preset_for((_read(os.path.join(a.project, "project.json"), {}) or {}).get("aspect_ratio")))
+            quality = quality or prof["quality"]
+            preset = prof["preset"] if "--preset" not in argv else preset
+        result = build(a.project, "preview" if win and preset == "youtube" else preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name, fit=a.fit, focus=a.focus)
+        if quality and not win:
+            emit(event="progress", stage="making the delivery file", progress=0.99)
+            try:
+                result["delivery"] = deliver.make(result["path"], result.get("audio_source"), quality, a.audio, result["duration"])
+            except Exception as e:                             # noqa: BLE001  (the film itself is made: a failed delivery file does not undo that)
+                result["delivery_error"] = f"{type(e).__name__}: {e}"
         if a.phone and not win:
             emit(event="progress", stage="making the phone copy", progress=0.99)
             try:
