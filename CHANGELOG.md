@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.129.0 (2026-12-18) preview build
+
+- **Video Director.** In **Model plans**, a new fold judges every shot against what its video model is documented to take: the longest take, how many reference pictures, an end picture, your film's shape. It names what the model in use would leave out (for example the three reference pictures a model that takes none would not see), says which connected model fits better, and shows the price with where the figure comes from. It only advises: your model is never switched, and nothing is rendered or charged.
+- **What providers document.** `analysis/pulseframe_analysis/video_capabilities.json` holds what each provider's own pages say, with the page and the date it was read. Nothing in it counts as proven: a model is marked verified only by a real render.
+- **Kling 4.5 Preview** is added on fal and Kie, marked as a provider preview. It shows in the model picker but no plan ever chooses it for you. It takes a first and a last picture and takes no reference pictures. It has not been rendered here yet.
+- **Not connected, and said so.** Meta's Muse Video 2 (up to 20 reference pictures, 21:9 natively, continuing a clip) and RunningHub are listed apart with what they would do better. They need their own key in Settings and their own request path, which this version does not add, so nothing can render with them.
+- HappyHorse 1.1 on fal was read against fal's page (3 to 15 seconds, a first picture only, no reference pictures). A Kie page for it could not be found.
+
 ## 1.128.0 (2026-12-18) preview build
 
 - **Visual DNA.** At the top of **Art style**, a new fold gathers what makes the film look like itself, read from what the project already holds: the look and style rules, the picture model, the people and their reference pictures (and whether those were drawn in the film's look), wardrobe, props and places, and the measured keyframe scores. It lists what is set and what is missing, each with the next step. It opens by itself when something needs a look, and changes nothing.

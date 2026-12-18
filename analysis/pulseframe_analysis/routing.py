@@ -249,7 +249,7 @@ def models(kind: str) -> list[dict]:
             m = fam.get(p)
             if m and available(p):
                 out.append({"label": fam["label"], "provider": p, "model": m, "price_usd": shot_price(p, m),
-                            "verified": bool(VERIFIED.get((p, m))), "family": key, **blurb(key),
+                            "verified": bool(VERIFIED.get((p, m))), "preview": bool(fam.get("preview")), "family": key, **blurb(key),
                             "sees_references": sees_pictures(m, kind) if kind == "image" else None})
     out.sort(key=lambda x: (x["price_usd"] is None, x["price_usd"] or 0, not x["verified"]))
     return out

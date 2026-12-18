@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type AdvisorRead } from "./api";
 import * as I from "./icons";
+import { VideoDirector } from "./VideoDirector";
 
 export const BASIS_NAME: Record<string, string> = { charged: "charged before", listed: "published price", seeded: "starting figure", assumed: "assumed (no price known)" };
 
@@ -53,6 +54,7 @@ export function AdvisorSheet({ dir, onClose, onChanged }: { dir: string; onClose
               </section>))}
           </div>
           <p className="dim ad-line">Generated {a.generated_at}. Prices: {Object.entries(a.basis).map(([k, v]) => `${k} = ${v}`).join("; ")}. Remakes are an assumption ({Object.entries(a.retry_rate).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(", ")}).</p>
+          <VideoDirector dir={dir} />
         </>}
         <div className="rv-foot"><div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>Close</button></div>
       </Sheet>

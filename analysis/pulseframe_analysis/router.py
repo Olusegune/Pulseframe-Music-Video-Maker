@@ -18,6 +18,8 @@ FAMILIES: dict[str, dict] = {
                "kie": "hailuo/2-3-image-to-video-standard"},
     "wan": {"label": "Wan 3.0", "kind": "video", "fal": "alibaba/wan-3.0/image-to-video", "kie": "wan/3-0-video"},
     "ltx": {"label": "LTX 2.3", "kind": "video", "fal": "fal-ai/ltx-2.3/image-to-video"},
+    # a provider preview, docs-checked (video_capabilities.json), never rendered here: shown in the picker, never chosen by a plan on its own
+    "kling-45": {"label": "Kling 4.5 Preview", "kind": "video", "preview": True, "fal": "kling/v4.5-preview/image-to-video", "kie": "kling-4.5-preview/image-to-video"},
     "gpt-image": {"label": "GPT Image 2.5 Flare", "kind": "image", "openai": "gpt-image-2.5-flare",
                   "fal": "openai/gpt-image-2.5/flare/edit", "kie": "gpt/gpt-image-2-5-flare-image-to-image"},
     "gpt-image-sunburst": {"label": "GPT Image 2.5 Sunburst", "kind": "image", "openai": "gpt-image-2.5-sunburst",
@@ -40,6 +42,7 @@ FAMILIES: dict[str, dict] = {
 }
 ALIASES = {
     "seedance": "seedance", "bytedance": "seedance", "kling": "kling", "veo": "veo", "google veo": "veo",
+    "kling 4.5": "kling-45", "kling 4.5 preview": "kling-45",
     "hailuo": "hailuo", "minimax": "hailuo", "wan": "wan", "ltx": "ltx", "lightricks": "ltx",
     "gpt image": "gpt-image", "gpt-image": "gpt-image", "openai image": "gpt-image", "flare": "gpt-image",
     "sunburst": "gpt-image-sunburst", "gpt image sunburst": "gpt-image-sunburst",

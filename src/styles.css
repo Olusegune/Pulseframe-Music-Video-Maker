@@ -1835,3 +1835,10 @@ select option, select optgroup { background: #12171e; color: var(--frost); }
 .vdna-facts { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; }
 .vdna-facts dt { color: var(--text-dim, #8a93a3); }
 .vdna-facts dd { margin: 0; }
+
+.vdir { display: grid; gap: 10px; }
+.vdir h4 { margin: 6px 0 0; font-size: 13px; }
+.vdir-shots, .vdir-nc, .vdir-detail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.vdir-shots > li { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.vdir-detail li { display: grid; gap: 2px; padding: 6px 0; border-top: 1px dashed var(--line, rgba(255,255,255,.08)); }
+.vdir-detail li.no > b { opacity: .7; }
