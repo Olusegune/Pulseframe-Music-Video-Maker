@@ -1,3 +1,4 @@
+import { EditorBridge } from "./EditorBridge";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -90,6 +91,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
       <button className="btn sm" disabled={!!sending} onClick={() => toEditor("aftereffects")} title="After Effects cannot read the import file: this writes a folder with a script that builds the composition">
         {sending === "aftereffects" ? "Preparing…" : "Send to After Effects"}</button>
     </div>
+    <EditorBridge dir={dir} film={result?.path ?? last?.path} stems={stems} />
     {pkg && <div className="editor-done">
       <div className="status-ok"><I.Check size={16} /> {pkg.target === "aftereffects" ? "Script and lists for" : "Import file for"} {pkg.app} {pkg.target === "aftereffects" ? "are" : "is"} ready</div>
       <div className="dim">{pkg.steps}</div>

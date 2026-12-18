@@ -656,6 +656,10 @@ Image and video models can't spell, so a title, a sign or a chart that must read
 - The **Studio player** shows your on-screen text where it will appear, as you play or scrub.
 - A section only exists once the song has been analysed. Until then the overlay is listed as "not placed" with the reason.
 
+### Open formats and a portable package
+
+Under **Edit it further**, **Timeline files (OTIO)** writes the film as OpenTimelineIO (an open, published format) into `exports/<title> - editor/`: one file for the finished film and one for the shots laid out in place, with the separate sound tracks if you ticked them and the song's markers. **Portable package** makes a folder you can move to another computer: it says how much it will copy and waits for you, then copies the media in, writes the timelines with paths relative to the folder, the cuts, captions, a marker list and a manifest with every file's size and SHA-256. Every file is read back after it is written and the result is shown under the buttons; a missing or damaged file is named. In DaVinci Resolve use **File > Import > Timeline** and keep **Automatically import source clips into media pool** on. What was tried in which editor is in [Editor bridge](EDITOR_BRIDGE.md).
+
 ### Send to Premiere Pro or DaVinci Resolve
 
 ![Export: your last film, with the buttons that send it to an editor](img/last-film.png)
