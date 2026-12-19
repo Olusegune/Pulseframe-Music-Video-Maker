@@ -52,6 +52,7 @@ export function AgentSheet({ dir, onClose, onChanged, onChat }: { dir: string; o
           <p><b>Where do I talk to it?</b> A connected program such as Claude is talked to in its own window, not here: type there, and what it suggests appears in this list. It cannot be handed pictures or files from there, so add those in Assets.</p>
           {onChat && <p>To type inside PULSEFRAME, use Ask the director, the panel on the right. It uses the AI brain chosen in Settings. <button className="btn small" onClick={onChat}>Open the panel</button></p>}
         </div>
+        <p className="dim"><button className="link" onClick={() => { onClose(); window.dispatchEvent(new Event("pf-open-governance")); }}>What every AI part may do, and what it has done</button></p>
         {list && !pending.length && <p className="dim">Nothing is waiting for you.</p>}
         {pending.map((p) => <SuggestionCard key={p.id} p={p} s={sug} dir={dir} />)}
         <details style={{ marginTop: 12 }}><summary className="dim">Connect an AI program (Claude, ChatGPT, …)</summary><ConnectAI dir={dir} /></details>
