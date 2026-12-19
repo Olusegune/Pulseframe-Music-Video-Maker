@@ -23,6 +23,7 @@ test.describe("dialogs", () => {
   test("Export shows where the film will go, what it is called, how long and how big", async ({ page }) => {
     await openStudio(page);
     await page.locator(".rail").getByRole("button", { name: /^Export/ }).click();
+    await page.getByRole("tab", { name: "Deliver" }).click();
     const out = page.getByRole("region", { name: "What will be made" });
     await expect(out).toBeVisible();
     await expect(out.getByRole("button", { name: "Choose…" })).toBeVisible();

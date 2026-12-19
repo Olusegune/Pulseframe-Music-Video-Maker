@@ -11,7 +11,6 @@ import { PacingPanel } from "./Pacing";
 import { CaptionsPanel } from "./Captions";
 import { OverlaysPanel } from "./Overlays";
 import { readFlag, writeFlag } from "./panelState";
-import { Fold } from "./Fold";
 import { PLATFORMS, QUALITIES, SOUNDS, deliveryEstimate, platformPreset, type Fit, type Quality, type SoundId } from "./deliverProfiles";
 import * as I from "./icons";
 
@@ -111,6 +110,25 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const draft = withTake < shots;
   const blocked = (check?.findings ?? []).filter((f) => f.level === "error");
   const summary = check?.summary;
+  type Tab = "check" | "format" | "deliver" | "hand";
+  const [tab, setTab] = useState<Tab>("format");
+  useEffect(() => { if (result) setTab("hand"); }, [result]);                          // a film was made: what to do with it is next
+  const attention = (sum ? sum.major + sum.none + sum.stale : 0) + blocked.length;
+  const tabs: { id: Tab; label: string; badge?: string }[] = [
+    { id: "check", label: "Check", badge: attention ? String(attention) : undefined },
+    { id: "format", label: "Format" },
+    { id: "deliver", label: "Deliver" },
+    { id: "hand", label: "Hand off" },
+  ];
+  const nowSize = preset === CUSTOM ? (size ? `${size.w}×${size.h}` : "custom size") : `${PRESETS.find((x) => x.id === preset)?.label ?? ""} ${PRESETS.find((x) => x.id === preset)?.sub ?? ""}`.trim();
+  const choice = `${nowSize} · ${quality ? QUALITIES.find((q) => q.id === quality)!.label : "as made"}${phone ? " · phone copy" : ""}`;
+  const moveTab = (e: React.KeyboardEvent, i: number) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length].id;
+    setTab(n); document.getElementById(`deliver-tab-${n}`)?.focus();
+  };
+
   return (
     <Sheet onDismiss={progress ? undefined : onClose} label="Export">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
@@ -122,12 +140,17 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
           {!progress && <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>}
         </div>
 
-        {last && !result && !progress && <section className="export-done exp-last" aria-label="Your last film">
-          <div><b>Your last film</b> <span className="dim">made {new Date(last.made_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span></div>
-          <div className="dim" style={{ wordBreak: "break-all" }}>{last.name} <button className="link" onClick={() => revealItemInDir(last.path)}>Show in folder</button></div>
-          {handoff}
-        </section>}
+        {!progress && blocked.length > 0 && !goAnyway && <div className="guard error" role="status">This film can't be made yet. <button className="link" onClick={() => setTab("check")}>See why</button></div>}
+        <div className="deliver-tabs" role="tablist" aria-label="Deliver your film">
+          {tabs.map((t, i) => (
+            <button key={t.id} id={`deliver-tab-${t.id}`} role="tab" aria-selected={tab === t.id} aria-controls={`deliver-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1}
+                    className={`deliver-tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)} onKeyDown={(e) => moveTab(e, i)}>
+              {t.label}{t.badge && <span className="deliver-badge" aria-label={`${t.badge} to look at`}>{t.badge}</span>}
+            </button>))}
+        </div>
+        <p className="dim deliver-choice" aria-live="polite">{choice}</p>
 
+        <div role="tabpanel" id="deliver-panel-check" aria-labelledby="deliver-tab-check" hidden={tab !== "check"}>
         {sum && !result && <div className={`exp-sum ${sum.major || sum.none || sum.stale ? "warn" : "ok"}`}>
           <div className="exp-counts"><span><b>{sum.video}</b> video</span><span><b>{sum.still}</b> moving stills</span>
             <span><b>{sum.none}</b> storyboard cards</span></div>
@@ -148,6 +171,10 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
             {summary.not_approved > 0 && <div className="dim">{summary.not_approved} shot{summary.not_approved === 1 ? " uses" : "s use"} the newest take because none was approved.</div>}
           </div>)}
         {!result && !progress && <PacingPanel dir={dir} onChanged={refreshCheck} />}
+        {!progress && !result && <EnhanceAdvice dir={dir} />}
+        </div>
+
+        <div role="tabpanel" id="deliver-panel-format" aria-labelledby="deliver-tab-format" hidden={tab !== "format"}>
         <div className="preset-grid" role="radiogroup" aria-label="Format">
           {PRESETS.map((p) => (
             <button key={p.id} role="radio" aria-checked={preset === p.id} className={`preset ${preset === p.id ? "on" : ""}`}
@@ -171,13 +198,19 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
         {!progress && <CaptionsPanel dir={dir} />}
         {!progress && <OverlaysPanel dir={dir} />}
         {preset !== natural && preset !== CUSTOM && <p className="dim" style={{ marginTop: 10 }}>Shots are framed for {projectAspect ?? "16:9"}; this format crops them to fill the frame.</p>}
+            {!progress && !result && preset !== natural && <div className="deliver-fit" role="radiogroup" aria-label="When the shape is different">
+              <span className="dim">Shots are framed for {projectAspect ?? "16:9"}. For this shape:</span>
+              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "fill"} onChange={() => setFit("fill")} /> Crop to fill the frame</label>
+              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "blur"} onChange={() => setFit("blur")} /> Keep the whole picture over a blurred copy</label>
+              {fit === "fill" && <label className="sp-check">Crop sits <input type="range" min={0} max={1} step={0.05} value={focus} onChange={(e) => setFocus(parseFloat(e.target.value))} aria-label="Where the crop sits, left to right" /> {focus < 0.4 ? "left" : focus > 0.6 ? "right" : "centre"}</label>}
+            </div>}
+        </div>
 
+        <div role="tabpanel" id="deliver-panel-deliver" aria-labelledby="deliver-tab-deliver" hidden={tab !== "deliver"}>
         {!progress && !result && <OutputDetails dir={dir} title={title} duration={duration} draft={draft}
           preset={preset === CUSTOM ? null : PRESETS.find((p) => p.id === preset) ?? null} size={preset === CUSTOM ? size : null}
           folder={folder} onFolder={setFolder} name={fileName} onName={setFileName} />}
-
-        {!progress && !result && <EnhanceAdvice dir={dir} />}
-        {!progress && !result && <Fold id="export-delivery" title="Quality, sound and where it is going" hint={quality ? `${QUALITIES.find((q) => q.id === quality)!.label}${sound ? ` · ${SOUNDS.find((s) => s.id === sound)!.label}` : ""}` : "the film as made"}>
+        {!progress && !result && <div className="exp-block"><h3 className="exp-h">Quality, sound and where it is going</h3>
           <div className="exp-deliver">
             <label className="dim" htmlFor="deliver-platform">Made for</label>
             <select id="deliver-platform" className="text-input" value={platformId} onChange={(e) => {
@@ -205,23 +238,18 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
               {size || preset !== CUSTOM ? (() => { const dim = preset === CUSTOM ? size! : PRESETS.find((p) => p.id === preset)!; const e = deliveryEstimate(dim.w, dim.h, duration ?? 0, quality, sound || undefined);
                 return <p className="deliver-est">{e.video} · {e.sound} · .{e.container} · {dim.w}×{dim.h} at 24 frames a second{duration ? ` · ${sizeText({ low: e.low, high: e.high })} (a rough guess)` : ""}</p>; })() : null}
             </>}
-            {preset !== natural && <div className="deliver-fit" role="radiogroup" aria-label="When the shape is different">
-              <span className="dim">Shots are framed for {projectAspect ?? "16:9"}. For this shape:</span>
-              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "fill"} onChange={() => setFit("fill")} /> Crop to fill the frame</label>
-              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "blur"} onChange={() => setFit("blur")} /> Keep the whole picture over a blurred copy</label>
-              {fit === "fill" && <label className="sp-check">Crop sits <input type="range" min={0} max={1} step={0.05} value={focus} onChange={(e) => setFocus(parseFloat(e.target.value))} aria-label="Where the crop sits, left to right" /> {focus < 0.4 ? "left" : focus > 0.6 ? "right" : "centre"}</label>}
-            </div>}
           </div>
-        </Fold>}
-
+        </div>}
         {!progress && !result && <label className="sp-check exp-phone"><input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} /> Also make a small copy for phones (easy to download or send)</label>}
+        </div>
 
-        {progress && (
-          <div style={{ marginTop: 18 }}>
-            <div className="dim">{progress.stage === "assembling" ? `Assembling ${progress.detail ?? ""}` : cap(progress.stage)}</div>
-            <div className="progress"><i style={{ width: `${Math.round(progress.p * 100)}%` }} /></div>
-          </div>
-        )}
+        <div role="tabpanel" id="deliver-panel-hand" aria-labelledby="deliver-tab-hand" hidden={tab !== "hand"}>
+          {!result && !last && <p className="dim">Nothing to hand off yet. Make the film first: then it can go to Premiere Pro, DaVinci Resolve, After Effects, or an open timeline or portable package.</p>}
+        {last && !result && !progress && <section className="export-done exp-last" aria-label="Your last film">
+          <div><b>Your last film</b> <span className="dim">made {new Date(last.made_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span></div>
+          <div className="dim" style={{ wordBreak: "break-all" }}>{last.name} <button className="link" onClick={() => revealItemInDir(last.path)}>Show in folder</button></div>
+          {handoff}
+        </section>}
         {result && (
           <div className="export-done">
             <div className="status-ok"><I.Check size={16} /> Exported {result.draft ? "draft " : ""}— {result.width}×{result.height}, {result.fps} fps, {fmtTime(result.duration)}</div>
@@ -242,6 +270,14 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
             {handoff}
           </div>
         )}
+        </div>
+
+        {progress && (
+          <div style={{ marginTop: 18 }}>
+            <div className="dim">{progress.stage === "assembling" ? `Assembling ${progress.detail ?? ""}` : cap(progress.stage)}</div>
+            <div className="progress"><i style={{ width: `${Math.round(progress.p * 100)}%` }} /></div>
+          </div>
+        )}
         {error && <div className="error-text">{error}</div>}
 
         <div className="sheet-actions exp-actions">
@@ -251,6 +287,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
       </Sheet>
   );
 }
+
 
 const FOLDER_KEY = (dir: string) => `pf-export-folder:${dir}`;
 const savedFolder = (dir: string): string | null => { try { return localStorage.getItem(FOLDER_KEY(dir)) || null; } catch { return null; } };
