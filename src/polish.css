@@ -1489,3 +1489,13 @@ button.ds-auto { border: 1px solid rgba(244, 247, 250, 0.1); }
 .gov-part dt { color: var(--mist); } .gov-part dd { margin: 0; }
 .gov-filter { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-2) 0; }
 .gov-table { width: 100%; border-collapse: collapse; font-size: 13px; } .gov-table th { text-align: left; color: var(--mist); font-weight: 600; } .gov-table td, .gov-table th { padding: 6px 8px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+
+/* Before / after slider (keyframe compare) */
+.cmp { position: relative; width: 100%; overflow: hidden; border-radius: 10px; background: #000; user-select: none; touch-action: pan-y; }
+.cmp-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.cmp-tag { position: absolute; top: 8px; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,0.6); color: #fff; pointer-events: none; }
+.cmp-l { left: 8px; } .cmp-r { right: 8px; }
+.cmp-bar { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.4); pointer-events: none; }
+.cmp-grip { position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,0.5); }
+.cmp-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.cmp:focus-within { outline: 2px solid var(--accent, #7aa2ff); outline-offset: 2px; }
