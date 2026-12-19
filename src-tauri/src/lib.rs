@@ -129,6 +129,7 @@ fn spend_needed(command: &str, action: &str, data: &Value) -> bool {
     match command {
         "retry_cheaper" => action == "retry",
         "hand_fix" => action == "queue",
+        "rerender" => action == "queue",
         "nb3_tools" => action == "run",
         "keyframe_set" => matches!(action, "remake_run" | "remodel_run" | "style_remake_run"),
         "supervisor" => matches!(action, "decide" | "decide_many") && matches!(data["action"].as_str(), Some("fix") | Some("regenerate")),
@@ -1665,6 +1666,37 @@ async fn hand_fix(app: AppHandle, dir: String, action: String, data: Value, spen
     let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.handfix".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "hand_fix", &args, &provider_env())).await.map_err(err)??;
+    if action == "queue" {
+        ensure_renderer(app, d);
+    }
+    Ok(res)
+}
+
+/// Rendering & Shading (pulseframe_analysis.rendering): how light and surfaces look in generated pictures. Free and local: it reads and writes the project's own settings (and its undo history),
+/// gets no provider keys and sends nothing. The words it makes reach a request only when a picture is queued, which has its own price confirmation.
+#[tauri::command]
+async fn rendering(app: AppHandle, dir: String, action: String, data: Option<Value>) -> Result<Value, String> {
+    const ACTIONS: [&str; 15] = ["registry", "get", "set", "set_level", "lock", "unlock", "undo", "redo", "reset", "save_custom", "delete_custom", "export_custom", "import_custom", "preview", "conflicts"];
+    if !ACTIONS.contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.rendering".into(), action, d, "--data".into(), data.unwrap_or_else(|| json!({})).to_string()];
+    tauri::async_runtime::spawn_blocking(move || run_engine_result(&app, "rendering", &args, &[])).await.map_err(err)?
+}
+
+/// Re-render Image for a shot's keyframe (pulseframe_analysis.rerender): plan | queue. `plan` is free and shows the price, the words and what is only approximate; `queue` is billable and needs a spend
+/// token. The new keyframes wait beside the approved one (keyframe_set swap_apply uses them, one undoable step).
+#[tauri::command]
+async fn rerender(app: AppHandle, dir: String, action: String, data: Value, spend_token: Option<String>) -> Result<Value, String> {
+    if !["plan", "queue"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    gate_spend_async(&app, "rerender", &d, &action, &data, spend_token).await?;
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.rerender".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "rerender", &args, &provider_env())).await.map_err(err)??;
     if action == "queue" {
         ensure_renderer(app, d);
     }
@@ -3476,7 +3508,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            watch_film, editor_bridge, enhance_advice, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, pack_size, open_pulse, recover_project, import_video, import_video_make, directors_cut, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
+            watch_film, rendering, rerender, editor_bridge, enhance_advice, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, pack_size, open_pulse, recover_project, import_video, import_video_make, directors_cut, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -3593,11 +3625,11 @@ mod tests {
     #[test]
     fn only_the_actions_that_can_queue_a_render_need_a_spend_token() {
         let none = json!({});
-        for (c, a) in [("retry_cheaper", "retry"), ("hand_fix", "queue"), ("nb3_tools", "run"), ("keyframe_set", "remake_run"), ("keyframe_set", "remodel_run"), ("keyframe_set", "style_remake_run"), ("compose", "queue_motion"),
+        for (c, a) in [("retry_cheaper", "retry"), ("hand_fix", "queue"), ("rerender", "queue"), ("nb3_tools", "run"), ("keyframe_set", "remake_run"), ("keyframe_set", "remodel_run"), ("keyframe_set", "style_remake_run"), ("compose", "queue_motion"),
                        ("overnight", "start"), ("budget", "reroute")] {
             assert!(spend_needed(c, a, &none), "{c} {a}");
         }
-        for (c, a) in [("retry_cheaper", "options"), ("hand_fix", "plan"), ("hand_fix", "locate"), ("nb3_tools", "use"), ("keyframe_set", "check_run"), ("keyframe_set", "swap_apply"), ("compose", "state"),
+        for (c, a) in [("retry_cheaper", "options"), ("hand_fix", "plan"), ("hand_fix", "locate"), ("rerender", "plan"), ("nb3_tools", "use"), ("keyframe_set", "check_run"), ("keyframe_set", "swap_apply"), ("compose", "state"),
                        ("compose", "prompt_set"), ("overnight", "stop"), ("overnight", "status"), ("budget", "status"), ("supervisor", "list"), ("media", "fill"), ("", "")] {
             assert!(!spend_needed(c, a, &none), "{c} {a}");
         }
@@ -3640,7 +3672,7 @@ mod tests {
             let end = rest.find("\n#[tauri::command]").or_else(|| rest.find("\r\n#[tauri::command]")).unwrap_or(rest.len());
             rest[..end].to_string()
         };
-        for (name, command) in [("retry_cheaper", "retry_cheaper"), ("hand_fix", "hand_fix"), ("nb3_tools", "nb3_tools"), ("keyframe_set", "keyframe_set"), ("supervisor", "supervisor"), ("compose", "compose"),
+        for (name, command) in [("retry_cheaper", "retry_cheaper"), ("hand_fix", "hand_fix"), ("rerender", "rerender"), ("nb3_tools", "nb3_tools"), ("keyframe_set", "keyframe_set"), ("supervisor", "supervisor"), ("compose", "compose"),
                                 ("overnight", "overnight"), ("budget", "budget")] {
             let b = body(name);
             assert!(b.contains("spend_token: Option<String>"), "{name} takes a token");

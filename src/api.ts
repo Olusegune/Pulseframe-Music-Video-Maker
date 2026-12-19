@@ -313,7 +313,7 @@ export function isTracked(command: string, action: string): boolean { return TRA
  *  (`spend_plan`), `confirm_spend` binds a token to exactly that batch, and the command runs with it. Call them only from the handler of a confirmation that showed the
  *  price (`ask`, a Sheet's Confirm, or the price beside the button); spendgate.test.ts lists the files that do. The shell has the same table (`spend_needed`) and refuses without a token. */
 export const PAID_ACTIONS: Record<string, string[]> = {
-  retry_cheaper: ["retry"], hand_fix: ["queue"], nb3_tools: ["run"], keyframe_set: ["remake_run", "remodel_run", "style_remake_run"], supervisor: ["decide", "decide_many"], compose: ["queue_motion"], overnight: ["start"], budget: ["reroute"],
+  retry_cheaper: ["retry"], hand_fix: ["queue"], rerender: ["queue"], nb3_tools: ["run"], keyframe_set: ["remake_run", "remodel_run", "style_remake_run"], supervisor: ["decide", "decide_many"], compose: ["queue_motion"], overnight: ["start"], budget: ["reroute"],
 };
 export function isPaid(command: string, action: string, data: Record<string, unknown> = {}): boolean {
   if (!PAID_ACTIONS[command]?.includes(action)) return false;
@@ -371,6 +371,9 @@ export const api = {
   editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve" | "aftereffects", film?: string, stems = false) =>
     invoke<T>("editor_export", { dir, action: "package", data: { target, film, stems } }),
   editorBridge: <T = unknown>(dir: string, action: "otio" | "estimate" | "portable" | "validate", data: Record<string, unknown> = {}) => invoke<T>("editor_bridge", { dir, action, data }),
+  rendering: <T = unknown>(dir: string, action: string, data: Record<string, unknown> = {}) => invoke<T>("rendering", { dir, action, data }),
+  rerenderPlan: <T = unknown>(dir: string, data: Record<string, unknown>) => engine<T>("rerender", dir, "plan", data),
+  rerenderQueue: <T = unknown>(dir: string, data: Record<string, unknown>) => engine<T>("rerender", dir, "queue", data),
   enhanceAdvice: <T = unknown>(dir: string, data: Record<string, unknown> = {}) => invoke<T>("enhance_advice", { dir, action: "advise", data }),
   lastFilm: (dir: string) => invoke<LastFilm | null>("editor_export", { dir, action: "last", data: {} }),
   spoken: <T = SpokenRead>(dir: string, action: "read" | "set_lines" | "set_voice" | "set_recording" | "clear_recording" | "estimate" | "generate" | "preview" | "eleven_voices", data: Record<string, unknown> = {}) =>

@@ -48,6 +48,13 @@ def plan(d: str, command: str, action: str, x: dict) -> dict:
         row = _model(d, x["shot"], x.get("provider"), x.get("model"))
         n = max(1, min(MAX_VARIANTS, int(x.get("variants") or 1)))
         return _batch([(row["provider"], "image", x["shot"])] * n)
+    if command == "rerender":
+        if action != "queue":
+            return _batch([])
+        from .handfix import MAX_VARIANTS, _model
+        row = _model(d, x["shot"], x.get("provider"), x.get("model"))
+        n = max(1, min(MAX_VARIANTS, int(x.get("variants") or 1)))
+        return _batch([(row["provider"], "image", x["shot"])] * n)
     if command == "keyframe_set":
         if action == "remake_run":
             from .keyframeset import remake_items

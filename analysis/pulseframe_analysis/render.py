@@ -1167,6 +1167,10 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     if shot.get("wardrobe") and not only:
         blocks.append((6, f"Wardrobe: {shot['wardrobe'].rstrip('.')}."))
     blocks.append((9, f"Look: {look['prompt']}"))
+    if isinstance(shot.get("_rendering"), dict) and shot["_rendering"].get("text"):          # rendering.py: light and surfaces, from the snapshot taken when this was queued
+        blocks.append((9, f"Rendering and shading: {shot['_rendering']['text']}"))
+        if shot["_rendering"].get("avoid"):                                  # a preset's own negative phrase goes only where the model has a place for it (the Avoid line or its negative prompt)
+            look = {**look, "avoid": ", ".join(x for x in (look.get("avoid"), shot["_rendering"]["avoid"]) if x)}
     if "duration" in roles:                                  # a video take: it should also MOVE like the look (stop motion is stepped, anime holds, 3D flows)
         from .performance_craft import motion_rule
         moves = motion_rule(look["id"])
@@ -2587,6 +2591,11 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             extra["hand_fix"] = hand_fix
         if swap_in:
             extra["swap_in"] = str(swap_in)[:20]
+        if kind == "image" and not hand_fix and isinstance(project.get("rendering"), dict):   # rendering.py: the treatment as it is now, kept on the job so a retry or a later change cannot alter it
+            from . import rendering
+            snap = rendering.for_shot(project, shot, scene)
+            if snap:
+                extra["rendering"] = snap
         if sid in rough:
             extra["previs"] = rough[sid]
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
@@ -2855,6 +2864,8 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         if blocked:
             raise RequestProblem("Not sent (nothing was charged). " + blocked)
         native = native_for(d, shot, man) if j.get("kind", "video") == "video" else None
+        if isinstance(j.get("rendering"), dict) and j.get("kind") == "image":
+            shot = {**shot, "_rendering": j["rendering"]}
         payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung, native, said)
         payload = fill_required(man, payload, refs)
         payload = exclusive_inputs(j["provider"], man["model"], payload, man)

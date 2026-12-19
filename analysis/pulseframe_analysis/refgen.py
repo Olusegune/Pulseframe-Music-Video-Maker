@@ -279,8 +279,21 @@ def prompt_candidates(d: str, prompts: dict) -> list[dict]:
             raise SystemExit("Choose a supported output layout. Nothing was sent.")
         if layout == "sheet":
             context += " Character reference sheet: large full-body front, side and back views plus a close face view, same recognizable character and target proportions in every view. Uncropped head and feet; clear spacing; no tiny figures or scene background."
-        out.append({"id": item_id, "name": it["name"], "kind": kind, "reason": "your description", "prompt": text + end + (" " + context if context else "") + PLAIN[kind] + NO_TEXT,
-                    "prompt_from": "your own words", "refs": refs, "owner": "", "owner_ready": True, "own": True, "shape": shape, "sheet": layout == "sheet"})
+        rr = asked.get("rerender") if isinstance(asked.get("rerender"), dict) else None
+        if rr:                                                  # Re-render Image: the same picture under another light-and-surface treatment, the current picture is the input
+            from . import rendering
+            snap = rendering.for_treatment(project, str(rr.get("preset") or ""), rr.get("strength", 100), rr.get("overrides"), kind, text, [str(x) for x in (rr.get("protected") or [])][:10])
+            if not snap:
+                raise SystemExit("That treatment adds nothing for this picture. Nothing was sent.")
+            if not refs:
+                raise SystemExit("This item has no picture to re-render. Nothing was sent.")
+            text, end = rendering.rerender_instruction(snap), ""
+            context = ""
+            refs = [{**r, "label": f"the picture to re-render: keep its people, pose, costume, camera angle, framing and setting exactly as they are"} if r is refs[0] else r for r in refs]
+            asked = {**asked, "_snap": snap, "_rr": {"preset": snap["preset"], "strength": snap["strength"], "of": main}}
+        out.append({"id": item_id, "name": it["name"], "kind": kind, "reason": "your description", "prompt": text + end + (" " + context if context else "") + ("" if asked.get("_snap") else PLAIN[kind]) + NO_TEXT,
+                    "prompt_from": "your own words", "refs": refs, "owner": "", "owner_ready": True, "own": True, "shape": shape, "sheet": layout == "sheet",
+                    **({"rendering": asked["_snap"], "rerender": asked["_rr"]} if asked.get("_snap") else {})})
     return out
 
 
@@ -436,6 +449,8 @@ def estimate(d: str, ids: list[str], provider: str, model: str, redo: list[str] 
     chosen = [cands[i] for i in ids if i in cands]
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
+    from . import rendering
+    rendering.attach_to_candidates(_project(d), chosen)                 # Rendering & Shading: part of what is confirmed, so a change after the price was shown asks again
     asked = R.manifest(provider, model)
     used: dict[str, int] = {}
     for c in chosen:                                     # a picture with nothing to look at uses the text-to-image version of the model
@@ -534,6 +549,8 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
     chosen = [cands[i] for i in dict.fromkeys(ids) if i in cands]
     if not chosen:
         raise SystemExit("Choose at least one picture to make.")
+    from . import rendering
+    rendering.attach_to_candidates(_project(d), chosen)
     est = estimate(d, [c["id"] for c in chosen], provider, model, redo, notes, restyle, views, prompts)
     if quote_signature is not None and quote_signature != est["signature"]:
         raise SystemExit("The design, inputs or price changed. Review a new estimate and confirm again. Nothing was queued.")
@@ -570,6 +587,10 @@ def queue(d: str, ids: list[str], provider: str, model: str, confirmed: bool = F
                 job["asset_sheet"] = True
             if size_shape:
                 job["asset_size_shape"] = size_shape
+        if c.get("rendering"):                                             # the treatment as it was when this was queued: a retry sends the same words
+            job["rendering"] = c["rendering"]
+        if c.get("rerender"):                                              # a re-render of an existing picture: the original, kept, is its parent
+            job["rerender"] = c["rerender"]
         job["origin"] = "assets"
         job["lock"] = {"policy": lock_rec[c["id"]]["policy"], "why": lock_rec[c["id"]]["why"]}
         store.jobs.append(job)
@@ -589,8 +610,18 @@ def build_payload(d: str, p, j: dict, man: dict) -> dict:
     look = R.resolve_look(project) if project.get("look") and not j.get("asset_keep_look") else {}   # keeping the picture's own style: the project's look stays out
     clean = CLEAN.positive(project, look)
     payload: dict = {roles.get("prompt", "prompt"): f"{j['asset_prompt']} {clean}" if clean else j["asset_prompt"]}
-    if "negative_prompt" in roles and CLEAN.negative_terms(project, look):
-        payload[roles["negative_prompt"]] = CLEAN.negative_terms(project, look)
+    snap = j.get("rendering") if isinstance(j.get("rendering"), dict) else None
+    if snap:                                                           # rendering.py: light and surfaces, from the snapshot taken at queue time
+        from . import rendering
+        payload[roles.get("prompt", "prompt")] = rendering.add_to_prompt(payload[roles.get("prompt", "prompt")], snap)
+    neg = CLEAN.negative_terms(project, look)
+    if snap and snap.get("avoid"):
+        if "negative_prompt" in roles:
+            neg = ", ".join(x for x in (neg, snap["avoid"]) if x)
+        else:
+            payload[roles.get("prompt", "prompt")] += f" Avoid: {snap['avoid']}."
+    if "negative_prompt" in roles and neg:
+        payload[roles["negative_prompt"]] = neg
     refs = []
     for r in j.get("asset_refs") or []:
         path = os.path.join(d, r["path"])
