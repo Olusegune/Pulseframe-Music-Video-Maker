@@ -371,6 +371,7 @@ export const api = {
   editorExport: <T = EditorPackage>(dir: string, target: "premiere" | "resolve" | "aftereffects", film?: string, stems = false) =>
     invoke<T>("editor_export", { dir, action: "package", data: { target, film, stems } }),
   editorBridge: <T = unknown>(dir: string, action: "otio" | "estimate" | "portable" | "validate", data: Record<string, unknown> = {}) => invoke<T>("editor_bridge", { dir, action, data }),
+  aiGovernance: <T = unknown>(dir: string, action: "registry" | "standing" | "activity", data: Record<string, unknown> = {}) => invoke<T>("ai_governance", { dir, action, data }),
   enhanceAdvice: <T = unknown>(dir: string, data: Record<string, unknown> = {}) => invoke<T>("enhance_advice", { dir, action: "advise", data }),
   lastFilm: (dir: string) => invoke<LastFilm | null>("editor_export", { dir, action: "last", data: {} }),
   spoken: <T = SpokenRead>(dir: string, action: "read" | "set_lines" | "set_voice" | "set_recording" | "clear_recording" | "estimate" | "generate" | "preview" | "eleven_voices", data: Record<string, unknown> = {}) =>

@@ -580,6 +580,18 @@ The **AI** button on the left rail (the sparkle, under Supervisor; it needs a sh
 
 An AI agent (anything that speaks the Model Context Protocol, or a script) can work on a project through `python -m pulseframe_analysis.agentapi serve <project folder>`. It sees one project, can read it, and can only **suggest** changes: they wait under **Agent suggestions** (command palette) until you press **Apply**, which is one step you can undo. It cannot spend money or delete anything. See [docs/AGENTS.md](AGENTS.md).
 
+### AI: what it may do, and what it did
+
+Press `Ctrl+Shift+P` and type **AI: what it may do** (or use the link at the top of **Agent suggestions**). One window answers three questions, for free and without changing anything:
+
+- **Where does this project stand?** Whether a production agreement is signed and how much of it is left, whether unattended batches are on, how many suggestions wait for you and when an agent was last used.
+- **What may each AI part do?** The assistant, an outside AI program, Watch my film, the Supervisor, the advisers, the supervised run, unattended batches, overnight, retries and hand fixes, and you on a screen. For each: what leaves this computer and where it goes, what it may change, whether it can spend and how, how you stay in charge, how to undo it, and where it is written down. The film itself leaves this computer in one place only: Watch my film.
+- **What did they do?** One timeline, newest first, of the assistant and outside agents, their suggestions, every picture and video that was asked for and by which part, and upscales, with the price where the provider reported one. A blank price is not zero.
+
+![AI: what each AI part may do, where this project stands and what they did](img/ai-governance.png)
+
+The table comes from `analysis/pulseframe_analysis/governance.py`. A test fails if an engine module that can queue paid work, or that talks to a provider, is added without being listed there with what it sends and how a person stays in charge.
+
 ### When a shot holds more than its time can carry
 
 A video model spreads everything in the prompt over its whole clip, and the film keeps only the shot's own length. A shot that lists three things in 2.5 seconds gets them paced across 4, and the last lands after the film has cut away (a hug and a child dissolving into light, in one short shot, is the usual case). To prevent that:

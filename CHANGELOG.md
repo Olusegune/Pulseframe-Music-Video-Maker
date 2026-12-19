@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.133.0 (2026-12-19)
+
+- **AI governance in one place.** **AI: what it may do, and what it did** (command palette, or the link at the top of Agent suggestions) shows where the project stands (agreement and room left, unattended batches, suggestions waiting, last agent call), a plain table of every AI part (what leaves this computer, what it may change, whether and how it can spend, how you stay in charge, how to undo it, where it is logged) and one timeline of what they did, with prices where the provider reported them. Free and read-only; its engine command is given no provider keys.
+- **The table is enforced.** A test fails if an engine module that can queue paid work, or that talks to a provider, is added without being listed in `governance.py`. The film leaves the computer in one place only (Watch my film), and a test pins that too.
+- No change to how anything is queued, priced or confirmed.
+
 ## 1.132.0 (2026-12-18)
 
 - **Export is now one Deliver workspace with four tabs:** Check (the cut, anything open, pacing, enhancement advice), Format (shape, captions, on-screen text, how a different shape is fitted), Deliver (where it is saved, name, quality, sound, phone copy) and Hand off (Premiere Pro, DaVinci Resolve, After Effects, open timeline files, portable package). One panel shows at a time instead of one long page; nothing was removed and every choice is kept when you change tab.

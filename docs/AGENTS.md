@@ -92,6 +92,10 @@ Nineteen tools let an agent plan and edit B-roll with the same engine the app's 
 
 Which clients were tried: only the test harness (direct tool calls) in this version. No external MCP client or built-in-brain adapter was checked with these tools, and a client that cannot call tools reliably or cannot see pictures cannot use all of them.
 
+## Seeing every AI part in one place
+
+**AI: what it may do, and what it did** (command palette) lists each AI part with what it sends, what it may change, whether it can spend and how you undo it, where the project stands, and a timeline of what each did. It reads `agent/log.jsonl`, `agent/proposals.json`, the generation history and `upscales.json` and changes none of them. The list lives in `governance.py`; a test refuses a new module that can queue paid work or reach a provider unless it is listed.
+
 ## The production agreement and the budget room
 
 Three more tools: `get_production_agreement` and `get_budget_room` (read) and `propose_agreement_terms` (always a proposal, even in apply mode). An agent **cannot sign** the agreement or reserve money: only the filmmaker signs (the Rust command `production_ledger` / `python -m pulseframe_analysis.ledger sign`), and any edit after signing makes it a draft again, so nothing is binding until it is read and signed. The ledger (`ledger.py`) reserves money before work is queued, counting what is spent, queued, sending, uncertain and held for other work, with the agreement's margin, inside the project write lock, so two callers cannot take the last dollar. An unknown price is refused, not guessed. This version only reserves: it does not queue, render or charge, and it has no screen yet.
