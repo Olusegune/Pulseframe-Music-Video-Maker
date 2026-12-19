@@ -18,6 +18,8 @@ export async function installMock() {
         issues: [{ kind: "character", severity: "major", detail: "Sege has no beard; the sheet shows a trimmed beard.", fix: "Sege has a neatly trimmed beard." },
                  { kind: "artifact", severity: "minor", detail: "Left hand has six fingers briefly.", fix: "Hands have five fingers." }],
         fixes: ["Sege has a neatly trimmed beard.", "Hands have five fingers."] } },
+    { id: "k1", shot_id: "S01-04", plan: "production", provider: "kie", model: "kie/image", state: "ready", kind: "image", overrides: {}, provider_job_id: "k1", output: "../rendering/cards/feature.webp", error: null, cost: null, created: now - 600, updated: now - 590, attempts: 1, shot_start: 6.5, shot_end: 8.5 },
+    { id: "k2", shot_id: "S01-04", plan: "production", provider: "kie", model: "kie/image", state: "ready", kind: "image", overrides: {}, provider_job_id: "k2", output: "../rendering/cards/spectral.webp", error: null, cost: null, created: now - 500, updated: now - 490, attempts: 1, shot_start: 6.5, shot_end: 8.5 },
     { id: "j8", shot_id: "S01-04", plan: "production", provider: "fal", model: preview.manifest.model, state: "ready", overrides: {}, provider_job_id: "r8", output: "y.mp4", error: null, cost: null, created: now - 30, updated: now - 10, submitted: now - 90, attempts: 1, shot_start: 6.5, shot_end: 8.5, fix_notes: ["Sege has a neatly trimmed beard."],
       review: { reviewed: true, status: "good", summary: "Sege now has his trimmed beard and the suitcase is where the script puts it.", visual: { model: "gpt-5" }, issues: [], fixes: [] } },
     { id: "j9", shot_id: "S01-07", plan: "production", provider: "fal", model: preview.manifest.model, state: "ready", overrides: {}, provider_job_id: "r9", output: "x.mp4", error: null, cost: null, created: now - 300, updated: now - 240, submitted: now - 290, attempts: 1, shot_start: 14, shot_end: 16,
@@ -281,7 +283,7 @@ const mockShotLooks: Record<string, string> = {};
       case "list_projects": return [{ dir: "mock", title: "Exit Plan", state: "analyzed", modified: Date.now() / 1000, song: "song.wav" }];
       case "load_project": return noScript
         ? { dir: "mock", project: { ...project, look: { style: "auto" } }, song_path: url("song.wav"), song_map, production: null, directed: null, jobs: [], concepts }
-        : { dir: "mock", project, song_path: url("song.wav"), song_map, production, directed: null, jobs, keyframes: { production: { "S01-04": "project:assets/kf.png" } } };
+        : { dir: "mock", project, song_path: url("song.wav"), song_map, production, directed: null, jobs, keyframes: { production: { "S01-04": "project:../rendering/cards/feature.webp" } } };
       case "key_status": return { openai: true, fal: true, kie: false, google: false };
       case "set_keyframe": return null;
       case "add_reference": case "remove_reference": return { cast: { Sege: "x.png" } };

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.135.0 (2026-12-19)
+
+- **Compare keyframe versions with a slider.** In a shot's Keyframe panel, choose a version that is not the one in use and press *Compare with the one in use*: one picture over the other with a handle to drag (arrow keys, touch and screen readers work too). Looking changes nothing and costs nothing; *Use this keyframe* is still the only way to swap. The one in use also has *Re-render in another look…*, which opens Rendering & Shading.
+
 ## 1.134.0 (2026-12-19)
 
 - **Rendering & Shading, a new category beside Art Style.** Fourteen looks for how light and surfaces appear (Feature Animation, Architectural Daylight, Cinematic Portrait, Spectral Glass, Natural Bounce, Glossy Contrast, Volumetric Epic, Soft Interior, Atmospheric Detail, Precision Studio, Stylized NPR, Clay Render, PBR Cinematic, Miniature Diorama), each with its picture and name. Open it from the command palette (*Rendering & Shading*). It is **Off** until you choose a look, and an old project asks for pictures exactly as before.

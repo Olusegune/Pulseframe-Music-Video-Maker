@@ -11,6 +11,7 @@ import { saveFrame, sentShape } from "./frame";
 import * as I from "./icons";
 import { HandFix } from "./HandFix";
 import { Nb3Tools } from "./Nb3Tools";
+import { CompareSlider } from "./CompareSlider";
 
 /**
  * Keyframe first: a still of the shot (cheap, fast) that the user approves before paying for video.
@@ -47,7 +48,8 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const busy = stills.some((j) => ACTIVE_STATES.includes(j.state));
   const [picked, setPicked] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState(false);
-  useEffect(() => { setPicked(null); setLightbox(false); setPins({}); setFix(""); }, [shot.id]);
+  const [compare, setCompare] = useState(false);
+  useEffect(() => { setPicked(null); setLightbox(false); setCompare(false); setPins({}); setFix(""); }, [shot.id]);
   // show the chosen version; otherwise the approved one; otherwise the newest finished
   const shownJob = stills.find((j) => j.id === picked)
     ?? stills.find((j) => j.output && `project:${j.output}` === approved)
@@ -55,6 +57,8 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const shownRef = shownJob?.output ? `project:${shownJob.output}` : null;
   const ready = !!shownJob?.output && shownJob.state === "ready";
   const inUse = ready && shownRef === approved;
+  const canCompare = ready && !!approved && !!shownRef && shownRef !== approved;       // a version that is not the one in use: look at it against the one in use
+  const comparing = canCompare && compare;
 
   useEffect(() => { setCatalogError(""); if (director) api.renderCatalog(provider, "image").then(setCatalog).catch((e) => { setCatalog([]); setCatalogError(errorText(e)); }); }, [director, provider]);
   // What would be asked of the model (free; nothing is uploaded), so the shape and the choices can be shown beside the button.
@@ -92,17 +96,23 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
                  hint="Step 1: make a still of this shot and approve it. The video then starts from it, so faces and wardrobe stay put." />
       {ready ? (
         <div className={`kf-hero ${inUse ? "approved" : ""}`}>
-          <button className="kf-hero-img" onClick={() => setLightbox(true)} title="Open full size" style={{ aspectRatio: aspect }}>
+          {comparing && <CompareSlider before={api.mediaUrl(`${dir}/${approved!.replace(/^project:/, "")}`)} after={api.mediaUrl(`${dir}/${shownJob!.output}`)}
+                                       beforeLabel="In use" afterLabel="This version" aspect={aspect} alt={`Keyframe for ${shot.id}`} />}
+          {!comparing && <button className="kf-hero-img" onClick={() => setLightbox(true)} title="Open full size" style={{ aspectRatio: aspect }}>
             <img src={api.mediaUrl(`${dir}/${shownJob!.output}`)} alt={`Keyframe for ${shot.id}`}
                  onError={(e) => { const el = e.currentTarget; el.replaceWith(Object.assign(document.createElement("span"),
                    { className: "img-missing", textContent: "Image file missing from the project folder" })); }} />
             {inUse && <span className="kf-badge inuse"><I.Check size={12} /> In use</span>}
             <CheckBadge job={shownJob!} />
-          </button>
+          </button>}
           {shownJob!.still_check && checkNotes(shownJob!.still_check).details.length > 0 && <div className="kf-check-detail"><I.Alert size={13} />
             <span>{checkNotes(shownJob!.still_check).state === "look" ? "Worth a look before animating: " : ""}{checkNotes(shownJob!.still_check).details.join(" ")}</span></div>}
           <div className="kf-hero-actions">
             <span className="dim num kf-meta">{shownJob!.model.split("/").slice(-2).join("/")}</span>
+            {canCompare && <button className="link" aria-pressed={compare} onClick={() => setCompare(!compare)}
+                title="Slide between the keyframe in use and this version. Nothing changes until you press Use this keyframe">{compare ? "Back to this version" : "Compare with the one in use"}</button>}
+            {inUse && approved && <button className="link" onClick={() => window.dispatchEvent(new Event("pf-open-rendering"))}
+                title="Make this keyframe again in another light-and-surface look. The price is shown first and the original stays">Re-render in another look…</button>}
             {inUse && approved && <button className="link" onClick={() => setFixHand(true)} title="Redraw only a hand, and leave the rest of the picture alone">Fix a hand…</button>}
             {detail && !busy && hasKey && madeAt < sharpest && <button className="link" onClick={() => { setPins({ ...pins, [detail.name]: sharpest }); setConfirm(true); }}
                 title="Make this shot's picture again at the biggest size. It is a new picture, and you see the price first">Remake sharper ({sharpest})…</button>}

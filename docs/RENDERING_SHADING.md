@@ -45,5 +45,5 @@ Not checked: a live generation (no real provider was called, so the **visual** r
 ## Known gaps
 
 - Looks do not yet reach stills made by the Supervisor's regenerate or the hand fix (a hand fix redraws a crop and keeps the picture's own look on purpose).
-- The Re-render screen takes a shot id from a list; it is not yet a button in the keyframe viewer with a built-in before and after slider. The new picture does appear beside the original in Keyframe tools.
+- The keyframe viewer has a before and after slider (1.135.0) and a *Re-render in another look…* link, but the link opens the Rendering & Shading sheet, where the shot is chosen from a list.
 - FilmCrafter is not done (see the completion report).

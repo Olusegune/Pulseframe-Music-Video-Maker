@@ -1261,6 +1261,10 @@ For a shot where one thing becomes another (young Sege turning into old Sege), e
 
 **Midjourney.** Midjourney has no public API of its own, so there are two routes. The first always works: make the picture in Midjourney, then drop it on a shot's start or end frame (or use *Use my image…*). The second is built in through Kie.ai's Midjourney endpoint: with a Kie.ai key, **Midjourney v7 (via Kie.ai)** appears among the keyframe models. It is built from Kie's published request and is shown as *untested* until a real render has been run on your account; try one shot first. It makes four pictures; the first is used.
 
+![Keyframe compare](img/keyframe-compare.png)
+
+**Compare keyframe versions.** In a shot's Keyframe panel, pick a version other than the one in use and press *Compare with the one in use*. Drag the handle (or use the arrow keys) to slide between the two. Nothing changes until you press *Use this keyframe*.
+
 ![Rendering and Shading](img/rendering.png)
 
 **Rendering & Shading.** How light and surfaces look, apart from the art style. Press `Ctrl+Shift+P` and type *rendering*. Fourteen looks, a strength slider, sliders for each effect, a lock to keep it the same across batches, your own saved looks, exceptions for a scene, shot or picture, and a way to re-render a keyframe in another look (the price first; the original stays). It is Off until you choose a look. Details and limits: [Rendering & Shading](RENDERING_SHADING.md).
