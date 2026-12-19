@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.132.0 (2026-12-18)
+
+- **Export is now one Deliver workspace with four tabs:** Check (the cut, anything open, pacing, enhancement advice), Format (shape, captions, on-screen text, how a different shape is fitted), Deliver (where it is saved, name, quality, sound, phone copy) and Hand off (Premiere Pro, DaVinci Resolve, After Effects, open timeline files, portable package). One panel shows at a time instead of one long page; nothing was removed and every choice is kept when you change tab.
+- A line under the tabs always says what will be made, and **Export video** stays in reach at the bottom. When a film can not be made yet, a notice above the tabs says so and links to the reason; the Check tab shows how many things need a look. When a film is made the window moves to Hand off.
+- Arrow keys move between tabs. The window is still called Export and opens from the same rail button and `Ctrl+E`.
+
 ## 1.131.1 (2026-12-18)
 
 Fixes from a read-only security review of 1.128.0 to 1.131.0 (no high or critical findings).

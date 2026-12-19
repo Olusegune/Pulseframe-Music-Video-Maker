@@ -85,6 +85,7 @@ describe("Export: the film made before", () => {
     fake.on("editor_export", (a) => a?.action === "last" ? { path: "D:\\Videos\\final.mp4", name: "final.mp4", made_at: 1797000000 }
       : { target: "resolve", app: "DaVinci Resolve", path: "D:\\x.xml", steps: "Import it.", shot_clips: 2, cutaway_clips: 0, sequences: 2, missing: [], film: "final.mp4" });
     render(<ExportSheet dir="/p" shots={2} rendered={2} onClose={() => {}} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Hand off" }));
     const card = await screen.findByRole("region", { name: "Your last film" });
     expect(card).toHaveTextContent("final.mp4");
     for (const name of ["Send to Premiere Pro", "Send to DaVinci Resolve", "Send to After Effects"]) expect(within(card).getByRole("button", { name })).toBeEnabled();

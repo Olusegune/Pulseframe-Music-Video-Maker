@@ -1449,3 +1449,13 @@ button.ds-auto { border: 1px solid rgba(244, 247, 250, 0.1); }
   .ds-top-bar { flex-wrap: wrap; } .ds-search { order: 3; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .ds-trad, .ds-move { transition: none; } }
+
+/* Export / Deliver: four tabs (Check, Format, Deliver, Hand off) with the choice always stated and Export always in reach */
+.deliver-tabs { display: flex; gap: var(--sp-4); border-bottom: 1px solid var(--hairline); margin: var(--sp-3) 0 var(--sp-2); }
+.deliver-tab { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--mist); padding: var(--sp-2) 2px; cursor: pointer; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+.deliver-tab[aria-selected="true"] { color: var(--gold); border-bottom-color: var(--gold); }
+.deliver-badge { background: var(--warning); color: #1a1205; border-radius: 999px; font-size: 11px; line-height: 1; padding: 3px 6px; font-weight: 700; }
+.deliver-choice { margin: 0 0 var(--sp-3); }
+.exp-block { margin: var(--sp-3) 0; }
+.exp-h { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mist); margin: var(--sp-3) 0 var(--sp-2); font-weight: 600; }
+[role="tabpanel"][hidden] { display: none; }

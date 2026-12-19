@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 const open = async () => {
   render(<ExportSheet dir="/p" projectAspect="16:9" shots={2} rendered={2} title="Film" duration={180} onClose={() => {}} />);
-  await userEvent.click(await screen.findByText("Quality, sound and where it is going"));
+  await userEvent.click(await screen.findByRole("tab", { name: "Deliver" }));
 };
 
 describe("Export: quality, sound and where it is going", () => {
@@ -70,9 +70,46 @@ describe("Export: quality, sound and where it is going", () => {
     await open();
     expect(screen.queryByRole("radiogroup", { name: "When the shape is different" })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Made for"), "reels");
+    await userEvent.click(screen.getByRole("tab", { name: "Format" }));         // the crop choice sits with the shape
     await userEvent.click(screen.getByRole("radio", { name: /Keep the whole picture/ }));
     await userEvent.click(screen.getByRole("button", { name: "Export video" }));
     await screen.findByText(/Exported/);
     expect(fake.called("export_project")[0].args).toMatchObject({ preset: "vertical", fit: "blur" });
+  });
+});
+
+describe("Export as a Deliver workspace", () => {
+  const show = () => render(<ExportSheet dir="/p" projectAspect="16:9" shots={2} rendered={2} title="Film" duration={180} onClose={() => {}} />);
+
+  it("has four tabs, shows one panel at a time, and always says what will be made", async () => {
+    show();
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((t) => t.textContent?.replace(/\d+$/, ""))).toEqual(["Check", "Format", "Deliver", "Hand off"]);
+    expect(screen.getByRole("tab", { name: "Format" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("radiogroup", { name: "Format" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Made for")).not.toBeVisible();                 // the Deliver panel is hidden, not shown below
+    expect(screen.getByText(/YouTube.*1920×1080 · as made/)).toBeInTheDocument();
+  });
+
+  it("keeps the choice made in one tab when another is shown, and the Export button is always there", async () => {
+    show();
+    await userEvent.click(await screen.findByRole("tab", { name: "Deliver" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Master/ }));
+    await userEvent.click(screen.getByRole("tab", { name: "Hand off" }));
+    expect(screen.getByText(/Nothing to hand off yet/)).toBeInTheDocument();
+    expect(screen.getByText(/· Master/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Export video" }));
+    await screen.findByText(/Exported/);
+    expect(fake.called("export_project")[0].args).toMatchObject({ quality: "master" });
+  });
+
+  it("moves to Hand off when the film is made, and the arrow keys move between tabs", async () => {
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Export video" }));
+    await screen.findByText(/Exported/);
+    expect(screen.getByRole("tab", { name: "Hand off" })).toHaveAttribute("aria-selected", "true");
+    screen.getByRole("tab", { name: "Hand off" }).focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("tab", { name: "Deliver" })).toHaveAttribute("aria-selected", "true");
   });
 });

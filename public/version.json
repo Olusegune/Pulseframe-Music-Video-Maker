@@ -1,7 +1,7 @@
 {
-  "version": "1.131.1",
+  "version": "1.132.0",
   "date": "18 Dec 2026",
   "notes": [
-    "Review fixes: the Video Director now knows which providers you have keys for, so it can name a better-fitting model again. Checking an editor file or package is stricter (non-UTF-8 XML, paths outside a package, oversized files), a stuck media probe times out, the enhancement advice stops after four minutes on a very long film, and song labels that look like spreadsheet formulas are written as text."
+    "Export is one Deliver workspace with four tabs: Check, Format, Deliver and Hand off. One panel at a time, a line that always says what will be made, and Export video always in reach. Nothing was removed."
   ]
 }
