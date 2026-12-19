@@ -74,7 +74,7 @@ One file of about 2,600 lines (see section 11) with these parts:
 
 ## 5.4 Level 2: the engine (`analysis/pulseframe_analysis/`)
 
-The 110 modules fall into groups. This is a map, not a list; each module's first lines say what it is for.
+The 165 or so modules fall into groups. This is a map, not a list; each module's first lines say what it is for.
 
 | Group | Modules (examples) | Purpose |
 |---|---|---|
@@ -95,5 +95,7 @@ Rules that hold across the engine: a name that comes from outside (a shot id typ
 - **UI to shell:** the commands listed in `src/api.ts`. Adding a command means adding it in `lib.rs`, registering it in the handler list at the bottom of that file, and giving it a typed function in `api.ts`.
 - **Shell to engine:** `python -m pulseframe_analysis.<module> <args>`; the modules print JSON lines (`emit(event=...)`). See 3.2.
 - **Engine to project folder:** section 8.1.
+
+**Production upgrade (1.126 to 1.135).** Each part is free to look at, and the ones that can send or spend say so in `governance.REGISTRY`. `deliver` (quality presets, platform profiles, lossless master audio, estimates, reframe; `delivery_profiles.json`), `modellock` and `modelhistory` (one picture model for the whole film, enforced at the spend gate, and one history of every picture and video asked for, with possible double charges), `visualdna` (the film's look, people and places read from what the project holds, drift findings for the Supervisor), `videodirector` and `video_capabilities.json` (what each video model is documented to take, judged shot by shot; `model_audit` checks a request against a model's own schema offline), `editor_bridge` (OpenTimelineIO and Final Cut XML, a portable package, and a reader that checks what was written), `enhanceadvice` and `upscale`/`topaz` (which shots gain from a larger copy, then a non-destructive enhanced copy), `governance` (what each AI part may do and what it did, read from the project's own records), `agent_ledger` (the agent's read-only budget tools and a proposal it can never sign), `rendering`, `rendering_presets.json` and `rerender` (light and surface looks compiled to words, and re-render of one picture; ADR-20). The screen side is `Deliver` (four tabs), `RenderingShading`, `CompareSlider` (before and after in the Keyframe panel) and the sheets for each part above.
 
 **Production tracks (1.112).** `timeline` (B-roll source shots in `broll.json`, clips and tracks in `timeline.json`, `resolve()` as the one description of the picture, and the export composite), `coverage` (brief and coverage plan), `ledger` (production agreement and atomic budget reservations), `controller` (the supervised run), `agent_timeline` and `agent_ledger` (their agent tools). Design: `docs/production-tracks/DESIGN.md`.

@@ -105,6 +105,26 @@ Run for real, not in the test suite: `python -m pulseframe_analysis.model_audit 
 
 The screen tests have no markers, so the table above is how they are classed.
 
+### The production upgrade, 1.126 to 1.135 (where each part is tested)
+
+| Part | Engine (`analysis/tests`) | Screen (`src/__tests__`, `e2e`) |
+|---|---|---|
+| Delivery and audio protection | `test_deliver` | `export-deliver.dom.test.tsx`, `export-output.dom.test.tsx`, `e2e/a11y.spec.ts` |
+| Picture model lock and generation history | `test_modellock`, `test_agent_ledger_and_history` (history order, model changes, possible double charges, filters, damaged or missing `jobs.json`) | `modelpicker.dom.test.tsx`, `modelcompare.dom.test.tsx` |
+| Visual DNA | `test_visualdna` | `proportionsart.dom.test.tsx` and the Art style browser tests |
+| Video Director and capabilities | `test_videodirector`, `test_video_models` (every model's request checked against its own schema, offline) | `modeladvice.dom.test.tsx`, `newmodels.dom.test.tsx` |
+| Editor bridge (OTIO, Final Cut XML, portable package) | `test_editor_bridge`, `test_editor_export` | `editor-bridge.dom.test.tsx`, `sendtoeditor.dom.test.tsx` |
+| Enhancement advice and upscale | `test_enhanceadvice`, `test_upscale` | `export-deliver.dom.test.tsx` |
+| AI governance | `test_governance` (the registry is checked against the code: a module that can queue paid work or reach a provider must be listed) | `governance.dom.test.tsx` |
+| Rendering and Shading, Re-render | `test_rendering` (20), `test_spendplan` | `rendering.dom.test.tsx`, an axe scan and an arrow-key test in `e2e/a11y.spec.ts` |
+| Keyframe before and after | not an engine feature | `compare.dom.test.tsx` (slider clip and keyboard value, the compare button only for a version that is not in use, nothing sent or approved by looking) |
+| Restore from backup | the backup and recovery tests (`test_audit_recovery`, `test_stab_damaged`) | `backups.dom.test.tsx` (list and empty state, a no restores nothing, a yes restores that one by name, a failed restore is shown in words) |
+| The parts together | `test_upgrade_journey.py` (below) | the browser tests |
+
+**`test_upgrade_journey.py` (integration).** On one real project folder with a real ffmpeg film and takes on disk, with sockets blocked: the model advice, visual-DNA findings and profile, generation history, standing and activity, budget, enhancement advice and the editor export's estimate all run, none of them opens a network connection, and none changes a byte of the project (after the one-time library migration that the first look at an older project performs). The editor export writes only new files and each reads back clean. An agent can read the budget and draft terms, and a draft never makes the terms binding. It also holds a regression: a job that names a provider but no model (an early version, or a damaged file) used to crash the whole generation history; it now shows with an empty model.
+
+What these do not prove: that a provider's model follows the added words (the Rendering and Shading looks are "attempted, not guaranteed", and a live look test on real models has not been run), that Premiere or After Effects open the editor files (not tried), or that the installer works on a clean computer (no automated install test yet).
+
 ### Checks outside the test suites
 
 - `python -m tests.speech_check` (in `analysis/`, Windows): measures how well the voice/effects split works on synthesized speech with effects and music at known levels, and prints the numbers quoted in the guide. `test_split_speech` guards them.

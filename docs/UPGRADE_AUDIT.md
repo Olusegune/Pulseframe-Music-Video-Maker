@@ -25,13 +25,15 @@ Why this exists: a request to turn Pulseframe into a more reliable, professional
 - Frame rate is a constant 24 across the engine; sync depends on it. Delivery does not change it. Platforms accept 24.
 - Any change to what is queued must pass the existing spend gate (`spendplan.py`, `confirm_spend`).
 
-## Roadmap
-1. **Delivery and audio protection** (this branch): quality presets, platform profiles, lossless master audio, estimates, reframe.
-2. Model policy lock and one generation history, enforced at the spend gate.
-3. Visual DNA panel over the existing look, bible and worlds; supervisor findings for identity and wardrobe drift.
-4. Capability table for video models, the new models (verified against provider documentation first), and a per-shot Video Model Director.
-5. Editor bridge: OpenTimelineIO, a portable package with all media, real import tests in the editors installed here.
-6. Enhancement advisor, before and after, and batch processing.
+## Roadmap (all built; see CHANGELOG for each version)
+1. **Delivery and audio protection**: quality presets, platform profiles, lossless master audio, estimates, reframe (1.126).
+2. Model policy lock and one generation history, enforced at the spend gate (1.127).
+3. Visual DNA panel over the existing look, bible and worlds; supervisor findings for identity and wardrobe drift (1.128).
+4. Capability table for video models, the new models (verified against provider documentation first), and a per-shot Video Model Director (1.129).
+5. Editor bridge: OpenTimelineIO, a portable package with all media (1.130). Real import tests in Premiere and After Effects are still not done.
+6. Enhancement advisor, before and after, and batch processing (1.131).
+7. One Deliver workspace (1.132) and AI governance (1.133).
+8. Rendering and Shading (1.134) and the keyframe before and after slider (1.135).
 
 ## Phase 1: decisions
 - The film is still built once at high quality (H.264, 24 fps); delivery choices are applied after that, so nothing about how shots are cut changes.

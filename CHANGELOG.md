@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.135.1 (2026-12-19)
+
+- **Fix: the generation history no longer fails on a job with no model recorded.** A job from an early version, or a damaged one, that named a provider but not a model made the whole history fail to load; it now shows with an empty model.
+- **More tests and the architecture notes.** A test that runs the free parts together on one real project (nothing sent, nothing changed), tests for the agent's budget tools and the generation history, and tests for Restore from backup. The architecture notes now describe the 1.126 to 1.135 parts and three decisions (the picture model lock, how a look is compiled and fixed when queued, and AI governance).
+
 ## 1.135.0 (2026-12-19)
 
 - **Compare keyframe versions with a slider.** In a shot's Keyframe panel, choose a version that is not the one in use and press *Compare with the one in use*: one picture over the other with a handle to drag (arrow keys, touch and screen readers work too). Looking changes nothing and costs nothing; *Use this keyframe* is still the only way to swap. The one in use also has *Re-render in another look…*, which opens Rendering & Shading.
