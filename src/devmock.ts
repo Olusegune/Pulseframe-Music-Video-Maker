@@ -160,6 +160,16 @@ const mockShotLooks: Record<string, string> = {};
         if (a.action === "set") { rsState = { ...rsState, ...(a.data ?? {}), schema: 1 }; if (a.data?.preset && !a.data?.mode) rsState.mode = "on"; }
         return rsGot();
       case "rerender": return a.action === "plan" ? { model: "Nano Banana 2", provider: "kie", variants: 1, usd_est: 0.04, words: "Matte sculpted surfaces with soft contact shadows.", avoid: "", skipped: [], conflicts: [], limits: ["Keeping the people, pose, costume, camera and setting the same is attempted, not guaranteed."] } : { queued: 1 };
+      case "ai_governance": {
+        if (a.action === "standing") return { agreement: { signed: true, room_usd: 31.4, cap_usd: 40, uncertain: 0 }, unattended: { on: false, now_allowed: false, spent_today_usd: null, daily_cap_usd: null }, proposals_waiting: 2, last_agent_call: Math.floor(Date.now() / 1000) - 5400, last_agent: "agent:claude" };
+        if (a.action === "activity") { const n = Math.floor(Date.now() / 1000); return { total: 4, recorded_usd: 1.56, note: "Prices appear only where the provider reported one; a blank price is not zero.", rows: [
+          { t: n - 600, who: "you, in the upscale window", what: "upscale take S02-03", detail: "kie-topaz-video, ready", usd: 0.32, source: "upscale" },
+          { t: n - 3600, who: "an unattended run", what: "image for S05-01", detail: "Seedream 4.5, ready", usd: 0.04, source: "generation" },
+          { t: n - 5400, who: "agent:claude", what: "proposed render_shots", detail: "pending: retake the chorus", usd: 1.2, source: "proposal" },
+          { t: n - 7200, who: "chat", what: "set_take_window", detail: "proposed", usd: null, source: "agent" }] }; }
+        const P = (id: string, label: string, spends: string, extra: Record<string, string> = {}) => ({ id, label, uses_ai: true, what: "What it does, in a sentence.", sends: "Your words go to the AI model you chose in Settings.", changes: "Suggestions wait for your Apply.", spends, spend_note: "A render is always a suggestion that shows its price.", approval: "Apply on each suggestion.", undo: "Undo my changes.", log: "agent/log.jsonl", ...extra });
+        return { parts: [P("assistant", "Assistant and Director chat", "never"), P("agent_api", "An outside AI program (MCP or local HTTP)", "price first"), P("watch_film", "Watch my film", "price first", { sends: "The film itself: a 640x360 preview clip to Google." }), P("autonomy", "Unattended batches", "inside a signed cap, pictures only")] };
+      }
       case "enhance_advice": return { target: [1920, 1080], measured: 18, compared: true, total_usd: 0.32, unpriced: 1, originals: { kept: 2, missing: [] }, note: "This only advises. An upscale is added beside the original and can be undone; each one shows its price and waits for your click.",
         findings: [
           { shot: "S02-03", kind: "take", job: "j7", size: [960, 540], problems: ["small"], why: "smaller than the export size, so it would be stretched", factor: 2, tool: { id: "kie-topaz-video", label: "Topaz · video", provider: "kie" }, usd: 0.32, basis: "$0.04/s x 8.0s (Kie's list price)", needs_key: false },

@@ -1480,3 +1480,12 @@ button.ds-auto { border: 1px solid rgba(244, 247, 250, 0.1); }
 .rs-save, .rs-addexc { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-2) 0; }
 .rs-exc { list-style: none; padding: 0; margin: 0 0 var(--sp-2); }
 .rs-custom { display: flex; gap: var(--sp-2); align-items: center; margin: 4px 0; }
+/* AI governance sheet */
+.gov-standing { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-4); border-radius: 12px; background: rgba(255,255,255,0.04); }
+.gov-standing p { margin: 4px 0; }
+.gov-part { border-bottom: 1px solid var(--hairline); padding: var(--sp-2) 0; }
+.gov-part summary { cursor: pointer; }
+.gov-part dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px var(--sp-4); margin: var(--sp-2) 0 0; }
+.gov-part dt { color: var(--mist); } .gov-part dd { margin: 0; }
+.gov-filter { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-2) 0; }
+.gov-table { width: 100%; border-collapse: collapse; font-size: 13px; } .gov-table th { text-align: left; color: var(--mist); font-weight: 600; } .gov-table td, .gov-table th { padding: 6px 8px; border-bottom: 1px solid var(--hairline); vertical-align: top; }

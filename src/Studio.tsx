@@ -25,6 +25,7 @@ import { ComposeTab } from "./Compose";
 import { LightingSheet } from "./Lighting";
 import { RenderingSheet } from "./RenderingShading";
 import { AgentSheet } from "./AgentSheet";
+import { GovernanceSheet } from "./Governance";
 import { CheckupSheet } from "./Checkup";
 import { WatchFilmSheet } from "./WatchFilm";
 import { DanceStudio } from "./DanceStudio";
@@ -168,6 +169,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [renderLookOpen, setRenderLookOpen] = useState(false);
   useEffect(() => { const h = () => setRenderLookOpen(true); window.addEventListener("pf-open-rendering", h); return () => window.removeEventListener("pf-open-rendering", h); }, []);
   const [agentOpen, setAgentOpen] = useState(false);
+  const [govOpen, setGovOpen] = useState(false);
+  useEffect(() => { const f = () => setGovOpen(true); window.addEventListener("pf-open-governance", f); return () => window.removeEventListener("pf-open-governance", f); }, []);
   const [checkOpen, setCheckOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [earlier, setEarlier] = useState<Logged[]>([]);          // messages shown as toasts, kept after they are dismissed
@@ -947,6 +950,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                                   onShot={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }}
                                   onOpen={(where) => { if (where === "integrity") setIntegrityOpen(true); else if (where === "voices") setVoicesOpen(true); else if (where === "frames") setFrameOpen(true); else if (where === "dance") setDanceOpen(true); else if (where === "export") setExporting(true); else if (where === "supervisor") setSupOpen(true); else if (where === "review") setReviewing(true);
                                     else if (where === "review_cut") setDreviewOpen(true); else if (where === "queue") setQueueOpen(true); else if (where === "keyframes") { setSelectAll(true); setSelecting(true); } else { setSel(null); setInspector(true); } }} />}
+      {govOpen && <GovernanceSheet dir={project.dir} onClose={() => setGovOpen(false)} />}
       {agentOpen && <AgentSheet dir={project.dir} onChat={() => { setAgentOpen(false); askDirector(); }} onClose={() => setAgentOpen(false)} onChanged={() => { reloadBoard(); onReload(); }} />}
       {renderLookOpen && <RenderingSheet dir={project.dir} shots={shots.map((x) => ({ id: x.id }))} onClose={() => setRenderLookOpen(false)} />}
       {lightOpen && <LightingSheet dir={project.dir} onClose={() => setLightOpen(false)} onChanged={mediaChanged}
@@ -1048,6 +1052,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           plan && { id: "checkup", label: "Check my video", hint: "Every free check in one list: the Export check, pacing, the Director's review and the Supervisor (nothing is sent or charged)", run: () => setCheckOpen(true) },
           plan && { id: "agent", label: "Agent suggestions", hint: "What an AI agent has proposed for this project (nothing changes until you apply it)", run: () => setAgentOpen(true), keys: "" },
           { id: "rendering", label: "Rendering & Shading", hint: "How light and surfaces look, beside Art Style (off by default)", run: () => setRenderLookOpen(true) },
+          plan && { id: "governance", label: "AI: what it may do, and what it did", hint: "Every AI part in one list: what it can change, what leaves this computer, whether it can spend, and what it has done here (free, read-only)", run: () => setGovOpen(true), keys: "" },
           plan && { id: "lighting", label: "Light the story", hint: "Read each shot's mood and plan the light to match (free)", run: () => setLightOpen(true) },
           { id: "assets", label: "Asset studio", hint: "Pictures, versions and where each is used", run: () => setAssetsOpen(true) },
           { id: "library", label: "Reference library", hint: "Characters, places, props", run: () => setLibraryOpen(true) },

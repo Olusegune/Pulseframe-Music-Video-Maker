@@ -9,6 +9,11 @@
 - Reaches character, outfit, prop and place pictures, reference sheets and views, and shot keyframes and stills. The treatment is written onto each job when it is queued, so a retry or a change of settings afterwards never alters what is sent. Videos start from their approved keyframe and are not given a second treatment. The preset pictures are for you to look at; they are never sent to a model.
 - **Re-render a keyframe, or an asset's picture, in another look.** The price and what is only approximate are shown first and a yes is needed. The original picture is the only picture sent, with a request to keep the people, pose, costume, camera, framing and setting. The new picture waits beside the original (nothing replaced until you use it; Revert goes back). Preservation is attempted by the model, not guaranteed. Nothing falls back to a text-only request.
 - Tests: the outgoing requests are inspected with a mocked provider (nothing sent, nothing paid). See docs/RENDERING_SHADING.md for the file map, test results and known gaps.
+## 1.133.0 (2026-12-19)
+
+- **AI governance in one place.** **AI: what it may do, and what it did** (command palette, or the link at the top of Agent suggestions) shows where the project stands (agreement and room left, unattended batches, suggestions waiting, last agent call), a plain table of every AI part (what leaves this computer, what it may change, whether and how it can spend, how you stay in charge, how to undo it, where it is logged) and one timeline of what they did, with prices where the provider reported them. Free and read-only; its engine command is given no provider keys.
+- **The table is enforced.** A test fails if an engine module that can queue paid work, or that talks to a provider, is added without being listed in `governance.py`. The film leaves the computer in one place only (Watch my film), and a test pins that too.
+- No change to how anything is queued, priced or confirmed.
 
 ## 1.132.0 (2026-12-18)
 
