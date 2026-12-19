@@ -31,10 +31,11 @@ def history(d: str, shot: str | None = None, kind: str | None = None, limit: int
     for j in jobs:
         k = j.get("kind", "video")
         key = (j.get("shot_id"), k, j.get("frame", "start"))
-        changed = key in prev and prev[key] != (j["provider"], j["model"])
-        prev[key] = (j["provider"], j["model"])
+        model = j.get("model") or ""                                  # a job from an early version, or a damaged one, may not say which model made it
+        changed = key in prev and prev[key] != (j["provider"], model)
+        prev[key] = (j["provider"], model)
         mc = j.get("model_change")
-        rows.append({"id": j["id"], "shot": j.get("shot_id"), "kind": k, "provider": j["provider"], "model": j["model"], "label": _label(j["provider"], j["model"]),
+        rows.append({"id": j["id"], "shot": j.get("shot_id"), "kind": k, "provider": j["provider"], "model": model, "label": _label(j["provider"], model),
                      "state": j.get("state"), "created": j.get("created"), "cost": j.get("cost"), "rejected": bool(j.get("rejected")), "retry_of": j.get("source_job"),
                      "origin": ORIGINS.get(j.get("origin") or "app", j.get("origin") or "the app") if j.get("origin") else "an earlier version (not recorded)",
                      "lock": (j.get("lock") or {}).get("why"), "changed_model": bool(mc) or changed,

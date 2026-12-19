@@ -118,3 +118,22 @@ To change a decision, add a new entry that supersedes it; do not edit the old on
 **Status:** accepted for review (1.112, preview; not merged).
 **Decision.** The main shots keep tiling the song exactly as before; a project without `timeline.json` is unchanged. B-roll shots are ordinary shot records kept out of the main sequence (`broll.json`), so takes, approvals, prices and consent use the existing paths; a clip is only a place on the song. One `resolve()` describes the picture and export reads nothing else. Money for supervised work is reserved in a ledger inside the project write lock, against a signed agreement, before anything is queued; the controller never queues, the app's confirmed price sheet does.
 **Consequences.** Rollback is deleting the new files. Export composites B-roll in passes of 24 clips (measured only at small sizes). 24 fps only. Autonomous paid work exists only as a guarded engine module (4c, `autonomy.py`): off by default, needs a person-approved first batch, bounded by its own limits and time, and nothing in the app can start it yet.
+
+## ADR-19: One picture model for the whole film, enforced where the money is spent
+
+**Status:** accepted (1.127).
+**Decision.** `modellock.py` holds the film's picture model (the baseline is the pinned model, else the one that has made most of the project's finished pictures) and decides, at the spend gate, whether a new picture may use a different one. The policy is Locked (the default), Controlled (the baseline plus models the person listed) or Adaptive (any model, every change still recorded); a person can also allow one other model for one shot, scene or asset, and the reason is written to the job (`lock`, `model_change`). `modelhistory.py` reads `jobs.json` and shows every job in order with who asked, and flags a repeat of the same shot and model within minutes as a possible double charge.
+**Consequences.** A character is drawn the same way in every shot unless a person says otherwise, and the history can be read by a person or an agent without changing anything. The cost is that a model change takes one deliberate click. A job from an early version may not record its model; the history shows it with an empty model instead of failing.
+
+## ADR-20: Light and surface looks are compiled to words, and the look is fixed when the job is queued
+
+**Status:** accepted (1.134).
+**Decision.** `rendering.py` turns a chosen look (14 built-in, plus the person's own) into at most 380 characters of plain words by a fixed rule: effects that do not apply to the subject are left out, the words never contradict the lighting already described, and identity is protected. The compiled look is stored on the job when it is queued (`job["rendering"]`), so changing a setting afterwards does not change a request already waiting. Videos get no second treatment. Re-render (`rerender.py`) makes one picture again through the hand-fix route with the whole picture as the area, so it needs a price and a confirmation like any other render and keeps the original.
+**Consequences.** The same inputs always produce the same words, which is testable without a provider. The honest limit is that a model may follow the words only partly ("attempted, not guaranteed"), and the real effect per model is measured by looking, not by a test. 1.135 adds a before and after slider in the Keyframe panel (`CompareSlider`) so the original and the new picture can be compared before one is used.
+
+## ADR-21: AI governance is a table that the code is tested against
+
+**Status:** accepted (1.133).
+**Decision.** `governance.REGISTRY` names every part that can spend or reach a provider (what it may do, what it sends, what it changes, whether and how it spends, how a person approves, how to undo, where it logs). Tests fail if an engine module calls `enqueue` or a network library and is not listed (`test_governance.py`), so the table cannot quietly fall behind the code. `standing` and `activity` only read the project's own records.
+**Consequences.** Adding a part that can spend means adding a line to the registry, `spendplan.py` and the shell's `spend_needed`, or a test fails. The table says what a part may do; it does not itself stop anything (the spend gate does).
+
