@@ -26,6 +26,13 @@ def test_retry_names_the_job_shot_and_kind_not_what_the_screen_claims(tmp_path):
         SP.plan(d, "retry_cheaper", "retry", {"job": "gone", "provider": "fal"})
 
 
+def test_rerender_counts_its_versions_and_plan_is_free(monkeypatch):
+    monkeypatch.setattr(HF, "_model", lambda d, shot, p=None, m=None: {"provider": "kie", "model": "m"})
+    assert SP.plan("d", "rerender", "queue", {"shot": "S1", "variants": 2})["shots"] == ["S1", "S1"]
+    assert SP.plan("d", "rerender", "queue", {"shot": "S1", "variants": 9})["shots"] == ["S1"] * HF.MAX_VARIANTS
+    assert SP.plan("d", "rerender", "plan", {"shot": "S1"})["free"] is True
+
+
 def test_hand_fix_counts_its_versions(monkeypatch):
     monkeypatch.setattr(HF, "_model", lambda d, shot, p=None, m=None: {"provider": "kie", "model": "kie/img"})
     assert SP.plan("d", "hand_fix", "queue", {"shot": "S1", "variants": 2})["shots"] == ["S1", "S1"]
@@ -88,6 +95,7 @@ ENQUEUE_CALLERS = {
     "budget.py": "reroute: spendplan budget",
     "compose.py": "queue_motion: spendplan compose",
     "handfix.py": "queue: spendplan hand_fix",
+    "rerender.py": "queue: spendplan rerender",
     "keyframeset.py": "remake_run / remodel_run: spendplan keyframe_set",
     "overnight.py": "start: spendplan overnight; advance() only queues free ComfyUI videos",
     "render.py": "queue_render: the shell redeems a token (lib.rs queue_render)",
