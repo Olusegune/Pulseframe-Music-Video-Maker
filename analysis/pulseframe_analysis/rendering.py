@@ -35,6 +35,9 @@ SCHEMA = 1
 CONTROLS = ["globalIllumination", "subsurfaceScattering", "ambientOcclusion", "caustics", "specular", "detail", "volumetrics", "bloom"]
 ADVANCED = ["roughness", "sheen", "refraction", "hair", "skinTexture", "atmosphericDepth"]
 MAX_TEXT = 380                                              # characters of rendering words added to one request
+# The closing guard. A live test (14 looks on one character) showed some looks dropping the backpack and notebook or changing the hair, so props, hair and outfit are named.
+KEEP = "Keep identity, skin tone, hairstyle, clothing colours and every prop and accessory unchanged"
+KEEP_MONO = "Keep the hairstyle, clothing and every prop and accessory unchanged"          # for a look that drops colour on purpose
 MAX_HISTORY = 50
 MAX_CUSTOM = 40
 SCOPES = {"scene": "scenes", "shot": "shots", "asset": "assets"}
@@ -238,7 +241,7 @@ def compile_text(res: dict | None, kind: str = "shot", text: str = "", performer
         if t and LIGHT_WORDS.search(text or ""):
             t += ", within the lighting already described"
         if t and (flags["skin"] or kind in ("wardrobe",)):
-            t += ". Keep identity, skin tone and clothing colours unchanged" if not res.get("drops_colour") else ""
+            t += ". " + (KEEP_MONO if res.get("drops_colour") else KEEP)
         return (t[:1].upper() + t[1:] + ".") if t else ""
     out = render(words)
     while len(out) > MAX_TEXT and len(words) > 1:

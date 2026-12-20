@@ -42,6 +42,16 @@ Mocked provider, nothing sent and nothing paid: all 14 looks resolve and compile
 
 Not checked: a live generation (no real provider was called, so the **visual** result of each look on each model has not been judged); the installed Windows build (cards and data are listed in the bundle and checked by a test, but the installer was not built or run for this change); Revert after using a re-rendered keyframe (it uses the existing swap undo, not re-tested here); cancellation and failure recovery of a re-render job beyond the existing hand-fix handling it reuses; per-model reference-strength controls (none of the current image models expose one, so none is sent).
 
+## A live test of all 14 looks (2026-12-19)
+
+One character, one picture per look, character-sheet layout, nano-banana-pro on Kie, about $0.09 each. Each job recorded its look, and the "Rendering and shading" words were in the prompt that was sent. What the pictures showed:
+
+- Looks that change the medium work clearly: **Clay Render** (unpainted clay, colour dropped as designed), **Stylized NPR** (ink outlines, 2D) and **Spectral Glass** (faint coloured fringes).
+- Feature Animation, PBR Cinematic, Precision Studio and Cinematic Portrait are good and close to each other. Architectural Daylight, Natural Bounce and Glossy Contrast were hard to tell apart from them.
+- Soft Interior, Volumetric Epic, Miniature Diorama and Atmospheric Detail lost props (backpack, notebook) or changed the hair in some views.
+
+What this does not show: there was **no look-Off control**, so how much of any difference is the look and how much is ordinary variation between runs is not known. The reference guidance in the same prompt also says to preserve the face, skin tone, hair and outfit "only", which could let a model drop a prop whatever the look is. Run Off controls before drawing conclusions about any one look. One model and one character do not say how another model behaves.
+
 ## Known gaps
 
 - Looks do not yet reach stills made by the Supervisor's regenerate or the hand fix (a hand fix redraws a crop and keeps the picture's own look on purpose).
