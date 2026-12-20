@@ -1215,7 +1215,7 @@ def main(argv: list[str]) -> int:
                                        "approve", "approve_latest", "lock", "shot_refs",
                                        "pending_keyframes", "approve_keyframes", "bible",
                                        "keyframe_options", "choose_keyframe", "reject_keyframe", "replace", "restore",
-                                       "affected", "adopt", "follow_latest", "set_role", "merge", "crop", "set_proportions", "describe_shot"])
+                                       "affected", "adopt", "follow_latest", "set_role", "merge", "crop", "set_proportions", "describe_shot", "pose_attach", "pose_remove", "pose_status"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -1271,6 +1271,9 @@ def main(argv: list[str]) -> int:
             res = set_proportions(d, data["id"], data.get("profile"), data.get("words") or "")
         elif a.action == "crop":
             res = crop(d, data["id"], data["file"], data.get("box"), data.get("kind") or "", data.get("name") or "", data.get("to") or "new")
+        elif a.action in ("pose_attach", "pose_remove", "pose_status"):
+            from . import posepicture
+            res = posepicture.attach(d, data.get("shot"), data.get("file")) if a.action == "pose_attach" else posepicture.remove(d, data.get("shot")) if a.action == "pose_remove" else posepicture.status(d, data.get("shot"))
         elif a.action == "set_role":
             res = set_role(d, data["id"], data["file"], data.get("role") or "")
         elif a.action == "affected":

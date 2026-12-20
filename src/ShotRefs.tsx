@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type BoardShot, type Library, type RefItem } from "./api";
 import { Fold } from "./Fold";
 import * as I from "./icons";
@@ -19,18 +20,30 @@ export function ShotRefs({ dir, shot, library, thumbs, want, onChanged }: {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const items = useMemo(() => library.items.filter((i) => i.kind in KINDS && !i.sheet && i.files.length > 0), [library]);
-  useEffect(() => { want(items.map((i) => i.files[0])); }, [items]);   // eslint-disable-line react-hooks/exhaustive-deps
-  if (!shot || !items.length) return null;
+  const pose = shot ? library.items.find((i) => i.id === `pose-${shot.id}` && i.files.length > 0) : undefined;
+  useEffect(() => { want([...items.map((i) => i.files[0]), ...(pose ? [pose.files[0]] : [])]); }, [items, pose]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!shot) return null;
   const on = new Map(shot.references.map((r) => [r.id, r.from]));
   const own = library.assign.shots[shot.id] ?? {};
   const changed = (own.add?.length ?? 0) + (own.remove?.length ?? 0) > 0;
   const act = async (f: () => Promise<unknown>) => { setBusy(true); setErr(""); try { await f(); onChanged(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); } };
   const toggle = (it: RefItem) => act(() => api.library(dir, "assign", { scope: "shot", key: shot.id, id: it.id, on: !on.has(it.id) }));
+  const pickPose = () => act(async () => {
+    const file = await open({ multiple: false, filters: [{ name: "Pose picture", extensions: ["png", "jpg", "jpeg", "webp"] }] });
+    if (typeof file === "string") await api.library(dir, "pose_attach", { shot: shot.id, file });
+  });
+  const dropPose = () => act(() => api.library(dir, "pose_remove", { shot: shot.id }));
   const auto = () => act(async () => { for (const id of new Set([...(own.add ?? []), ...(own.remove ?? [])])) await api.library(dir, "reset", { scope: "shot", key: shot.id, id }); });
   return (
-    <Fold id="shotrefs" title="Pictures used in this shot" hint={`${on.size} on`}>
+    <Fold id="shotrefs" title="Pictures used in this shot" hint={`${on.size + (pose ? 1 : 0)} on`}>
     <div className="shotrefs">
-      <p className="dim sr-help">Click a picture to turn it on or off for this shot.{changed && <> <button className="link" onClick={auto} disabled={busy}>Back to automatic</button></>}</p>
+      {items.length > 0 && <p className="dim sr-help">Click a picture to turn it on or off for this shot.{changed && <> <button className="link" onClick={auto} disabled={busy}>Back to automatic</button></>}</p>}
+      <div className="sr-pose" role="group" aria-label="Pose picture">
+        {pose && thumbs[pose.files[0]] && <span className="sr-thumb" style={{ backgroundImage: `url("${api.mediaUrl(`${dir}/${thumbs[pose.files[0]]}`)}")` }} />}
+        <button className="btn sm" onClick={pickPose} disabled={busy} title="A picture of the body position this shot should show. It goes with this shot only and says: use only the pose, not the face, clothes or drawing style.">{pose ? "Change pose picture…" : "Add a pose picture…"}</button>
+        {pose && <button className="link" onClick={dropPose} disabled={busy}>Remove</button>}
+        <p className="dim sr-help">Optional: a picture of the body position this shot should show. Sent with this shot only, to copy the pose and nothing else. Nothing is rendered or charged.</p>
+      </div>
       {Object.entries(KINDS).map(([kind, k]) => {
         const list = items.filter((i) => i.kind === kind);
         if (!list.length) return null;

@@ -28,8 +28,10 @@ describe("the pictures used in a shot", () => {
     expect(screen.getByRole("button", { name: /Sege/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /Amara/ })).toHaveAttribute("aria-pressed", "false");
   });
-  it("is not there at all for a project with no pictures", () => {
+  it("offers only the pose picture for a project with no pictures", () => {
     const { container } = render(<ShotRefs dir="p" shot={shot} library={{ items: [], assign: { project: [], scenes: {}, shots: {} } } as unknown as Library} thumbs={{}} want={vi.fn()} onChanged={vi.fn()} />);
-    expect(container.querySelector("details")).toBeNull();
+    expect(container.querySelector("details")).not.toBeNull();
+    expect(screen.getByRole("button", { name: /Add a pose picture/ })).toBeInTheDocument();
+    expect(screen.queryByText(/Click a picture to turn it on or off/)).toBeNull();
   });
 });

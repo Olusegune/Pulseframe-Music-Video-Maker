@@ -1512,3 +1512,8 @@ button.ds-auto { border: 1px solid rgba(244, 247, 250, 0.1); }
 .fl-look > div { flex: 1; min-width: 0; }
 .fl-apply { display: flex; align-items: center; gap: var(--sp-3, 12px); flex-wrap: wrap; margin-top: 10px; }
 @media (max-width: 640px) { .fl-modes { grid-template-columns: 1fr; } }
+
+/* Pose picture row in the per-shot pictures fold */
+.sr-pose { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); margin: var(--sp-2, 8px) 0; }
+.sr-pose .sr-help { flex: 1 1 100%; margin: 0; }
+.sr-pose .sr-thumb { width: 40px; height: 40px; flex: none; border-radius: 6px; background-size: cover; background-position: center; }
