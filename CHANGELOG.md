@@ -2,6 +2,8 @@
 
 ## 1.135.2 (2026-12-19)
 
+- **Fix: the "Create the production" button text can be read.** A style meant for the banner's description also reached the button's own text and made it pale on orange (it looked disabled). The banner's rule now applies only to the description, and the button keeps its dark text.
+- **Fix: the hint lines under "How should this song look?" are centred** in the same column as the introduction, instead of sitting at the left edge on a wide window.
 - **The look's closing guard now names hair, outfit, props and accessories.** It said only to keep identity, skin tone and clothing colours. A live test of all 14 looks on one character (one picture per look, one model) showed some pictures without her backpack and notebook, or with different hair. The guard now reads: keep identity, skin tone, hairstyle, clothing colours and every prop and accessory unchanged (a look that drops colour on purpose, such as Clay, says: keep the hairstyle, clothing and every prop and accessory unchanged). Wording only; nothing else about how looks are sent changed. FilmCrafter must take the same change (the shared cases in `rendering_cases.json` were regenerated).
 
 ## 1.135.1 (2026-12-19)
