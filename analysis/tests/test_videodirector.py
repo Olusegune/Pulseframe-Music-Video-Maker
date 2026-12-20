@@ -66,7 +66,7 @@ def test_an_undocumented_model_lists_what_is_unknown_instead_of_guessing():
 
 
 def test_a_real_or_listed_price_beats_the_documented_one_and_the_documented_one_is_the_dearest_resolution():
-    cap = V.caps_for("kie", "kling-4.5-preview/image-to-video")
+    cap = V.caps_for("kie", "kling/v4-5-preview-image-to-video")
     assert V._usd(reg(usd=0.4, basis="charged"), cap, 10) == (0.8, "charged")        # two 5 s units
     usd, basis = V._usd(reg(usd=None, basis="assumed"), cap, 10)
     assert basis == "documented" and usd == round(0.177 * 10, 2)
@@ -135,5 +135,5 @@ def test_the_connected_providers_come_from_the_caller_not_the_environment(monkey
 
 
 def test_the_model_in_use_is_read_from_the_project_pin():
-    proj = {"routing": {"pins": {"video": {"provider": "kie", "model": "kling-4.5-preview/image-to-video"}}}}
+    proj = {"routing": {"pins": {"video": {"provider": "kie", "model": "kling/v4-5-preview-image-to-video"}}}}
     assert V._current(proj)["provider"] == "kie" and V._current({}) == {}

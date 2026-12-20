@@ -26,7 +26,7 @@
     },
     {
       "provider": "kie",
-      "model": "kling-4.5-preview/image-to-video",
+      "model": "kling/v4-5-preview-image-to-video",
       "label": "Kling 4.5 Preview",
       "status": "preview",
       "connected": true,

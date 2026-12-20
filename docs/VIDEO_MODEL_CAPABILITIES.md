@@ -4,7 +4,7 @@ What each provider's own pages say a video model can take, read on 18 Dec 2026. 
 
 | Model | Where | Status in the app | Take | Pictures | Notes |
 |---|---|---|---|---|---|
-| Kling 4.5 Preview | fal `kling/v4.5-preview/image-to-video`, Kie `kling-4.5-preview/image-to-video` | Connected, preview, never chosen by a plan | 3 to 45 s, 480p or 1080p | First and last picture, no reference pictures | Own sound always. fal $0.049 a second at 480p, $0.197 at 1080p; Kie $0.044 and $0.177, promotional |
+| Kling 4.5 Preview | fal `kling/v4.5-preview/image-to-video`, Kie `kling/v4-5-preview-image-to-video` | Connected, preview, never chosen by a plan | 3 to 45 s, 480p or 1080p | First and last picture, no reference pictures | Own sound always. fal $0.049 a second at 480p, $0.197 at 1080p; Kie $0.044 and $0.177, promotional |
 | HappyHorse 1.1 | fal `alibaba/happy-horse/v1.1/image-to-video` | Connected | 3 to 15 s, 720p or 1080p | First picture only | $0.14 and $0.18 a second. No Kie page was found |
 | Muse Video 2 | Meta Model API `muse-video-2.0` | Not connected | 4 to 30 s, 720p only | Up to 20 reference pictures, 5 videos, 5 sounds; continues a clip; 21:9 natively | $0.08 a second made plus $0.08 a second of input video. Needs its own key and request path |
 | RunningHub | Platform | Not connected | Not read | Not read | ComfyUI workflow calls and a Standard Model API with Vidu, Kling, Seedance and Wan image-to-video routes; own key |
