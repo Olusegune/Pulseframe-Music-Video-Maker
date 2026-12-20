@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: Anime, 2D Cartoon and Stylized 3D, and pose pictures
+
+- **Art style: what kind of video is it?** Choose Anime (16 looks), 2D Cartoon (24) or Stylized 3D and one look, once, for the whole video. It sets the art style and writes the look's words into the style rules' Also note (your own words there are kept), so every new keyframe and video prompt starts from it. Free; it never changes or remakes a picture or take already made, and says how many were made in another look. A video with nothing chosen reads as before. Ported from FilmCrafter, with its sample pictures. New module `artdirection.py` behind three new `stylebible` actions (`art_options`, `art_get`, `art_set`).
+- **Pose pictures for one shot.** In a shot's Pictures used in this shot, **Add a pose picture…** attaches a picture of the body position the shot should show. It is checked by content, saved again from its pixels, and sent with that shot only as a pose reference (use only the pose, not the face, clothes or drawing style). Nothing is rendered or charged. New module `posepicture.py` behind three new `library` actions (`pose_attach`, `pose_remove`, `pose_status`).
+- Tests: `test_artdirection.py`, `test_posepicture.py`, `artdirection.dom.test.tsx`, `posepicture.dom.test.tsx`; the Rust allow-lists for both doors are checked against the new actions. Guide pictures `art-direction.png` and `pose-picture.png`; `visual-dna.png` retaken.
+
 ## 1.135.2 (2026-12-19)
 
 - **Fix: the "Create the production" button text can be read.** A style meant for the banner's description also reached the button's own text and made it pale on orange (it looked disabled). The banner's rule now applies only to the description, and the button keeps its dark text.

@@ -1503,7 +1503,7 @@ button.ds-auto { border: 1px solid rgba(244, 247, 250, 0.1); }
 /* Art direction: what kind of video is it (Anime / 2D Cartoon / Stylized 3D) and which look */
 .fl { border: 1px solid var(--hair); border-radius: var(--r-panel, 10px); padding: var(--sp-3, 12px); margin: var(--sp-3) 0; min-width: 0; }
 .fl legend { padding: 0 6px; font-size: 12.5px; color: var(--text-quiet, #8b97a7); }
-.fl-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--sp-2, 8px); }
+.fl-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--sp-2, 8px); }
 .fl-mode { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
 .fl-mode span { font-size: 12px; color: var(--text-quiet, #8b97a7); }
 .fl-mode.on { border-color: var(--gold, #d8a657); background: color-mix(in srgb, var(--gold, #d8a657) 10%, transparent); }

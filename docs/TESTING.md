@@ -111,6 +111,8 @@ The screen tests have no markers, so the table above is how they are classed.
 |---|---|---|
 | Delivery and audio protection | `test_deliver` | `export-deliver.dom.test.tsx`, `export-output.dom.test.tsx`, `e2e/a11y.spec.ts` |
 | Picture model lock and generation history | `test_modellock`, `test_agent_ledger_and_history` (history order, model changes, possible double charges, filters, damaged or missing `jobs.json`) | `modelpicker.dom.test.tsx`, `modelcompare.dom.test.tsx` |
+| Art direction (Anime, 2D Cartoon, Stylized 3D) | `test_artdirection` | `artdirection.dom.test.tsx` |
+| Pose pictures | `test_posepicture` | `posepicture.dom.test.tsx`, `shotrefs.dom.test.tsx` |
 | Visual DNA | `test_visualdna` | `proportionsart.dom.test.tsx` and the Art style browser tests |
 | Video Director and capabilities | `test_videodirector`, `test_video_models` (every model's request checked against its own schema, offline) | `modeladvice.dom.test.tsx`, `newmodels.dom.test.tsx` |
 | Editor bridge (OTIO, Final Cut XML, portable package) | `test_editor_bridge`, `test_editor_export` | `editor-bridge.dom.test.tsx`, `sendtoeditor.dom.test.tsx` |
