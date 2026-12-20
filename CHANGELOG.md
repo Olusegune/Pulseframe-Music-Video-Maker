@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.135.2 (2026-12-19)
+
+- **The look's closing guard now names hair, outfit, props and accessories.** It said only to keep identity, skin tone and clothing colours. A live test of all 14 looks on one character (one picture per look, one model) showed some pictures without her backpack and notebook, or with different hair. The guard now reads: keep identity, skin tone, hairstyle, clothing colours and every prop and accessory unchanged (a look that drops colour on purpose, such as Clay, says: keep the hairstyle, clothing and every prop and accessory unchanged). Wording only; nothing else about how looks are sent changed. FilmCrafter must take the same change (the shared cases in `rendering_cases.json` were regenerated).
+
 ## 1.135.1 (2026-12-19)
 
 - **Fix: the generation history no longer fails on a job with no model recorded.** A job from an early version, or a damaged one, that named a provider but not a model made the whole history fail to load; it now shows with an empty model.

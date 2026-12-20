@@ -79,7 +79,7 @@ def test_existing_lighting_is_respected_and_a_dark_skinned_singer_keeps_her_iden
     res = RS.resolve({"rendering": {"schema": 1, "mode": "on", "preset": "portrait", "strength": 100}})
     out = _words(res, "shot", "A dark-skinned singer in a gold jacket, lit by a warm sunset through the window", True)
     assert "within the lighting already described" in out["text"]
-    assert "skin tone" in out["text"] and "clothing colours unchanged" in out["text"]
+    assert "skin tone" in out["text"] and "clothing colours" in out["text"] and out["text"].rstrip(".").endswith("unchanged")
 
 
 def test_project_scene_shot_resolution_with_inherit_off_and_explicit_zero():
@@ -181,7 +181,7 @@ def test_an_asset_request_carries_the_words_and_off_is_byte_identical(character,
     assert "Rendering and shading" not in base["prompt"]
     RS.set_project(character, {"preset": "portrait", "mode": "on"})
     with_look = send()
-    assert "Rendering and shading:" in with_look["prompt"] and "Keep identity, skin tone and clothing colours unchanged" in with_look["prompt"]
+    assert "Rendering and shading:" in with_look["prompt"] and RS.KEEP in with_look["prompt"]
     assert with_look["prompt"].startswith(base["prompt"].split(" Reference guidance")[0][:60])
     assert with_look["image_urls"] == base["image_urls"]                           # no card or demo picture is ever added as a reference
     RS.set_project(character, {"mode": "off"})
@@ -322,3 +322,25 @@ def test_the_keyframe_rerender_goes_through_the_pending_picture_route_and_never_
     assert seen["over"]["_swap_in"] == "rerender" and hf["rerender"]["parent"] == "media/kf.png"      # a new picture beside the old one, with its parent
     assert "Keep the same people" in hf["instruction"] and "keeping the original colours" in hf["instruction"]
     assert os.path.exists(d / hf["crop"]) and hf["box"] == [0, 0, 64, 36]           # the whole original is the only picture sent
+
+
+def test_the_closing_guard_names_props_hair_and_outfit_so_a_look_does_not_drop_them():
+    """Found in the live look test: with a soft, volumetric or miniature look the model left out the backpack and notebook, or changed the hair."""
+    for w in ("hairstyle", "every prop and accessory", "skin tone", "clothing colours"):
+        assert w in RS.KEEP
+    on = {"rendering": {"schema": 1, "mode": "on", "preset": "soft", "strength": 100}}
+    out = RS.compile_text(RS.resolve(on), "character", "Zuri, a girl in a yellow hoodie with a blue backpack", True, [])
+    assert out["text"].endswith(RS.KEEP + ".") and len(out["text"]) <= RS.MAX_TEXT
+
+
+def test_a_look_that_drops_colour_on_purpose_still_keeps_hair_clothes_and_props_but_not_colours():
+    clay = {"rendering": {"schema": 1, "mode": "on", "preset": "clay", "strength": 100}}
+    out = RS.compile_text(RS.resolve(clay), "character", "Zuri, a girl in a yellow hoodie with a blue backpack", True, [])
+    assert RS.KEEP_MONO in out["text"] and "clothing colours" not in out["text"] and "skin tone" not in out["text"]
+
+
+def test_the_guard_still_fits_when_the_words_are_long():
+    for p in RS.data()["presets"]:
+        on = {"rendering": {"schema": 1, "mode": "on", "preset": p["id"], "strength": 100}}
+        out = RS.compile_text(RS.resolve(on), "character", "Zuri, a girl in a yellow hoodie with a blue backpack", True, [])
+        assert out is None or len(out["text"]) <= RS.MAX_TEXT, p["id"]

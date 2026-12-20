@@ -123,7 +123,7 @@ The screen tests have no markers, so the table above is how they are classed.
 
 **`test_upgrade_journey.py` (integration).** On one real project folder with a real ffmpeg film and takes on disk, with sockets blocked: the model advice, visual-DNA findings and profile, generation history, standing and activity, budget, enhancement advice and the editor export's estimate all run, none of them opens a network connection, and none changes a byte of the project (after the one-time library migration that the first look at an older project performs). The editor export writes only new files and each reads back clean. An agent can read the budget and draft terms, and a draft never makes the terms binding. It also holds a regression: a job that names a provider but no model (an early version, or a damaged file) used to crash the whole generation history; it now shows with an empty model.
 
-What these do not prove: that a provider's model follows the added words (the Rendering and Shading looks are "attempted, not guaranteed", and a live look test on real models has not been run), that Premiere or After Effects open the editor files (not tried), or that the installer works on a clean computer (no automated install test yet).
+What these do not prove: that a provider's model follows the added words (the Rendering and Shading looks are "attempted, not guaranteed", and the one live look test on a real model, 14 pictures from one model and one character with no Off control, shows only that the looks are sent and that some change the picture clearly; see RENDERING_SHADING.md), that Premiere or After Effects open the editor files (not tried), or that the installer works on a clean computer (no automated install test yet).
 
 ### Checks outside the test suites
 
