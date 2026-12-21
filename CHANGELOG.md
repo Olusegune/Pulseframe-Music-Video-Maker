@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased: workspace menu on every window
+
+- **The Studio / Cinema / Editing / Director menu is now on every window.** It was hidden on windows narrower than 1320 pixels and beside the docked assistant; it now shows in both (the top bar still fits at the narrowest supported size). The list is easier to read: a solid dark panel, brighter text, a clear gold bar and tick on the layout in use, a visible highlight on hover and keyboard focus.
+
 ## 1.136.0: Anime, 2D Cartoon and Stylized 3D, pose pictures, animation feel and loops, restyle a take
 
 - **Restyle a take.** A finished video take has **Restyle this take...** (Director Mode, Video tab): redraw the first seconds in another look, keeping the motion. Models: Kling 3.0 Omni and HappyWan (edit) on Kie. You see the price and the most it could cost, and confirm before anything is sent; the result is a new take and the original is untouched. Needs the Kie key; Local First and the budget guard still apply. New module `restyle.py` (`options` free, `queue` paid, with a spend-plan entry and a `restyle` command that checks the Kie key).
