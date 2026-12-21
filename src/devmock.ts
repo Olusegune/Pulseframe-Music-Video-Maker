@@ -325,6 +325,10 @@ const mockShotLooks: Record<string, string> = {};
             { id: "identity", label: "A reference picture for every person who is in a shot", state: "missing", hint: "No reference picture yet for marcus." },
             { id: "people_look", label: "Reference pictures drawn in the film's look", state: "partial", hint: "Not made in this look: Amara." }, { id: "model", label: "One picture model", state: "set", hint: "" },
             { id: "anchors", label: "Anchor frames that show the look", state: "set", hint: "" }, { id: "drift", label: "Keyframes measured against the look", state: "partial", hint: "2 keyframe(s) score under 7." }] };
+        if (a.action === "art_options") return { modes: [{ id: "live", name: "Live action or other" }, { id: "anime", name: "Anime" }, { id: "cartoon", name: "2D Cartoon" }, { id: "3d", name: "Stylized 3D" }],
+          looks: { anime: [{ n: 0, name: "Classic Cel", words: "Clean contours" }, { n: 1, name: "Cinematic", words: "Delicate rim light" }], cartoon: [{ n: 0, name: "Rubber Hose", words: "flexible curved limbs" }], "3d": [{ n: 0, name: "Stylized 3D", words: "Soft rounded forms" }] } };
+        if (a.action === "art_get") return { mode: "live", look: null, words: "", name: "Live action or other" };
+        if (a.action === "art_set") { const d = a.data as { mode: string; look?: string }; return { mode: d.mode, look: d.look ?? null, words: "", name: d.mode, note: "", impact: { keyframes: 0, takes: 0 } }; }
         if (a.action === "set_shot") { const d = a.data as { shot: string; style: string | null }; if (d.style) mockShotLooks[d.shot] = d.style; else delete mockShotLooks[d.shot]; }
         return { style: { id: "auto", name: "Auto", prompt: "" }, styles: [{ id: "auto", name: "Auto", group: "", description: "" }, { id: "claymation", name: "Claymation", group: "", description: "" }, { id: "anime", name: "Anime", group: "", description: "" }],
           bible: {}, scenes: [], shots: { ...mockShotLooks }, precedence: [], line: "", impact: { style: "auto", keyframes: 0, takes: 0, shots: [] } };

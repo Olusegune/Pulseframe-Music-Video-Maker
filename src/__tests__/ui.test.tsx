@@ -86,8 +86,10 @@ describe("pictures used in a shot", () => {
     expect(html).not.toContain("Home"); expect(html).not.toContain("Cast sheet");
     expect(html).toContain("Back to automatic");                                         // this shot has its own add
   });
-  it("shows nothing for a library with no pictures", () => {
-    expect(renderToStaticMarkup(<ShotRefs dir="d" shot={shot} library={{ items: [], assign: { project: [], scenes: {}, shots: {} } } as any} thumbs={{}} want={() => {}} onChanged={() => {}} />)).toBe("");
+  it("offers only the pose picture for a library with no pictures", () => {
+    const html = renderToStaticMarkup(<ShotRefs dir="d" shot={shot} library={{ items: [], assign: { project: [], scenes: {}, shots: {} } } as any} thumbs={{}} want={() => {}} onChanged={() => {}} />);
+    expect(html).toContain("Add a pose picture");
+    expect(html).not.toContain("Click a picture to turn it on or off");
   });
 });
 

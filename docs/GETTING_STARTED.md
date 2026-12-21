@@ -105,7 +105,7 @@ In **Settings, ComfyUI**, press **Find ComfyUI**, then install what you want wit
 Four free panels on the left rail shape the film before anything is spent.
 
 - **Direction:** how each scene is played (naturalistic, restrained, expressive, symbolic dance, full choreography), read from your screenplay, lyrics and music, with the reasons. Your choice always wins. A quiet scene stays quiet whatever the music does.
-- **Art style:** the look of the whole video, a Style Bible (proportions, palette, lighting, materials, animation rules), a different look for one scene, a different look for one shot (a "Look for this shot" choice on the Shot tab; the shot's own look wins over its scene's and the film's), and what changing the look leaves behind. Reference pictures give identity only in a drawn, modelled or crafted look.
+- **Art style:** the kind of video (Anime, 2D Cartoon or Stylized 3D) and its look, a Style Bible (proportions, palette, lighting, materials, animation rules), a different look for one scene, a different look for one shot (a "Look for this shot" choice on the Shot tab; the shot's own look wins over its scene's and the film's), and what changing the look leaves behind. Reference pictures give identity only in a drawn, modelled or crafted look.
 - **Instruments:** which instruments the song plays and when. Shots where one plays and the shot does not show it get a recommendation you can accept one by one or all at once.
 - **Model plans:** Economy, Balanced and Premium for the whole film, shot by shot, with what each costs and why. Nothing is rendered or spent.
 
@@ -528,6 +528,12 @@ Under the formats, **Export** says what it will make before you press the button
 
 ![Export: the formats and what each is for, and below them where the film will be saved, what it will be called, how long it is and roughly how big](img/export-output.png)
 
+### Anime, 2D Cartoon and Stylized 3D
+
+Open **Art style**. At the top, **What kind of video is it?** offers Live action or other, Anime, 2D Cartoon and Stylized 3D. Choose one, pick a look (Anime has sixteen, such as Classic Cel, Shonen Action, Mecha and Cyberpunk; 2D Cartoon has twenty-four, such as Rubber Hose, Golden Age and Storybook; Stylized 3D uses the app's 3D styles), and press **Use this look**. It sets the video's art style and writes the look's words into the **Also** note of the style rules, so every new keyframe and video prompt starts from it. Your own words in that note are kept, and choosing another look replaces only the line it wrote. It is free, and it never changes or remakes a picture or take you already made: the screen says how many were made in another look, and you remake the ones you want to match. **Clear the choice** takes the record off but leaves the style and the note as they are.
+
+![Art style: what kind of video is it. Anime is chosen, with a sample drawing and the words of the look](img/art-direction.png)
+
 ### Visual DNA
 
 Open **Art style**: the fold **Visual DNA** at the top gathers what makes the film look like itself, read from what the project already holds, not a second set of settings. It lists the look and style rules, the picture model, the people and whether their reference pictures were drawn in the film's look, wardrobe, props and places, and how many keyframes have been measured against the look. Each line that is not yet set says the next step. It opens by itself when something needs a look. The **Supervisor** then lists three kinds of drift, found without any AI call or charge: a keyframe that scores under the look's threshold, an approved keyframe made with another picture model from the rest of the film, and a person who is in shots but has no reference picture. They only flag. You accept or ignore each; a fix is a normal request with the price shown first.
@@ -874,7 +880,11 @@ The two takes play on **one clock**: **Play** and **Pause** work for both, the s
 
 ### Pictures used in a shot
 
-In a shot's **Shot** tab, **Pictures used in this shot** shows the people, outfits and props that have pictures. Lit ones are shown to the model for this shot, with where each comes from (whole project, this scene, or this shot only). Click one to turn it on or off for this shot alone; **Back to automatic** undoes your choices. Models take only so many pictures, so a few right ones usually beat many.
+In a shot's **Shot** tab, **Pictures used in this shot** also has an optional **Add a pose picture…** button: a picture of the body position the shot should show (a guard, a lunge, a dance pose). The picture is checked by what is in it (PNG, JPG or WebP), saved again from its pixels so camera and place notes are left behind, and sent with that shot only, with the words *use only the pose, not the face, clothes or drawing style*. Nothing is rendered or charged; the shot's render still shows its price first. **Change pose picture…** replaces it and **Remove** takes it away.
+
+![A shot's Pictures used in this shot fold, with the optional pose picture button](img/pose-picture.png)
+
+The fold also shows the people, outfits and props that have pictures. Lit ones are shown to the model for this shot, with where each comes from (whole project, this scene, or this shot only). Click one to turn it on or off for this shot alone; **Back to automatic** undoes your choices. Models take only so many pictures, so a few right ones usually beat many.
 
 ## 20. See the prompt
 
