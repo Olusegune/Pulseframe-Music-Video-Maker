@@ -54,7 +54,7 @@ def attach(d: str, shot, path) -> dict:
     folder = os.path.join(d, "assets", "refs")
     os.makedirs(folder, exist_ok=True)
     buf = pic["image"].tobytes()
-    rel = f"assets/refs/pose-{hashlib.sha1(buf + str(pic['image'].size).encode()).hexdigest()[:12]}.png"
+    rel = f"assets/refs/pose-{hashlib.sha256(buf + str(pic['image'].size).encode()).hexdigest()[:12]}.png"
     full = os.path.join(d, rel)
     if not os.path.exists(full):
         tmp = full + f".{os.getpid()}.tmp"
