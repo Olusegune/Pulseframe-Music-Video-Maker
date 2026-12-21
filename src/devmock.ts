@@ -54,6 +54,8 @@ export async function installMock() {
 let mockWatched = false;
 let mockStyle: string | null = null;
 const mockShotLooks: Record<string, string> = {};
+let mockFeel: { personality: string; cadence: 1 | 2 | 3; squash: number; anticipation: number; overshoot: number; smear: number; comic_pause: number; face: number } | null = null;
+const mockCycles: Record<string, string> = {};
   const soundCall = (a: { action?: string; data?: Record<string, unknown> }) => {
     const d = (a.data ?? {}) as { shot?: string; layer?: string; on?: boolean; gain?: number | null };
     if (a.action === "overview") return soundTouched;
@@ -327,6 +329,13 @@ const mockShotLooks: Record<string, string> = {};
             { id: "anchors", label: "Anchor frames that show the look", state: "set", hint: "" }, { id: "drift", label: "Keyframes measured against the look", state: "partial", hint: "2 keyframe(s) score under 7." }] };
         if (a.action === "art_options") return { modes: [{ id: "live", name: "Live action or other" }, { id: "anime", name: "Anime" }, { id: "cartoon", name: "2D Cartoon" }, { id: "3d", name: "Stylized 3D" }],
           looks: { anime: [{ n: 0, name: "Classic Cel", words: "Clean contours" }, { n: 1, name: "Cinematic", words: "Delicate rim light" }], cartoon: [{ n: 0, name: "Rubber Hose", words: "flexible curved limbs" }], "3d": [{ n: 0, name: "Stylized 3D", words: "Soft rounded forms" }] } };
+        if (a.action === "feel_options") return { levels: ["Off", "Light", "Clear", "Strong"], controls: [{ id: "squash", name: "Squash and stretch", words: [] }, { id: "anticipation", name: "Anticipation", words: [] }, { id: "overshoot", name: "Overshoot and settle", words: [] }, { id: "smear", name: "Smear frames", words: [] }, { id: "comic_pause", name: "Held poses on the beat", words: [] }, { id: "face", name: "Face deformation", words: [] }],
+          personalities: { Snappy: { cadence: 2, squash: 1, anticipation: 2, overshoot: 1, smear: 2, comic_pause: 0, face: 1 }, Bouncy: { cadence: 2, squash: 3, anticipation: 2, overshoot: 3, smear: 1, comic_pause: 1, face: 2 } },
+          cadences: { "1": "on ones (smooth, every frame drawn)", "2": "on twos (a new drawing every second frame, the classic look)", "3": "on threes (a stepped, limited look)" },
+          cycles: [{ name: "Walk", kind: "walk", words: "" }, { name: "Strut", kind: "walk", words: "" }, { name: "Bounce", kind: "dance", words: "" }, { name: "Sway", kind: "dance", words: "" }] };
+        if (a.action === "feel_get") return { feel: mockFeel, cycles: { ...mockCycles } };
+        if (a.action === "feel_set") { mockFeel = (a.data as { feel: unknown }).feel as typeof mockFeel; return { feel: mockFeel, cycles: { ...mockCycles } }; }
+        if (a.action === "feel_cycle") { const d = a.data as { shot: string; cycle: string }; if (d.cycle) mockCycles[d.shot] = d.cycle; else delete mockCycles[d.shot]; return { feel: mockFeel, cycles: { ...mockCycles } }; }
         if (a.action === "art_get") return { mode: "live", look: null, words: "", name: "Live action or other" };
         if (a.action === "art_set") { const d = a.data as { mode: string; look?: string }; return { mode: d.mode, look: d.look ?? null, words: "", name: d.mode, note: "", impact: { keyframes: 0, takes: 0 } }; }
         if (a.action === "set_shot") { const d = a.data as { shot: string; style: string | null }; if (d.style) mockShotLooks[d.shot] = d.style; else delete mockShotLooks[d.shot]; }
