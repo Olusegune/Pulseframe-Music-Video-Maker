@@ -67,6 +67,9 @@ describe("the engine's own follow-up renders (retry, hand fix, keyframe remakes,
   it("each paid action gets a token for the batch the shell says it will queue", async () => {
     plan = { provider: "fal", kind: "video", shots: ["S01-01"], free: false };
     await paid(() => api.retryCheaper("/p", "retry", { job: "j1", provider: "fal", model: "m" }), "retry_cheaper", "retry");
+    plan = { provider: "kie", kind: "video", shots: ["S01-01"], free: false };
+    await paid(() => api.restyle("/p", "queue", { job: "j1", model: "m", resolution: "720p", prompt: "p", seconds: 5 }), "restyle", "queue");
+    plan = { provider: "fal", kind: "video", shots: ["S01-01"], free: false };
     plan = { provider: "kie", kind: "image", shots: ["S02-01", "S02-01"], free: false };
     await paid(() => api.handFix("/p", "queue", { shot: "S02-01", box: [0, 0, 1, 1], variants: 2 }), "hand_fix", "queue");
     plan = { provider: "fal+kie", kind: "image", shots: ["S01-01", "S03-01"], free: false };
@@ -83,6 +86,7 @@ describe("the engine's own follow-up renders (retry, hand fix, keyframe remakes,
 
   it("looking, planning and the free decisions never ask for a token", async () => {
     await free(() => api.retryCheaper("/p", "options", { job: "j1" }), "retry_cheaper");
+    await free(() => api.restyle("/p", "options", { job: "j1" }), "restyle");
     await free(() => api.handFix("/p", "plan", { shot: "S1", variants: 1 }), "hand_fix");
     await free(() => api.keyframeSet("/p", "remake_plan"), "keyframe_set");
     await free(() => api.keyframeSet("/p", "swap_apply"), "keyframe_set");
@@ -144,12 +148,13 @@ describe("who may queue paid work", () => {
   });
 
   it("nothing but the api layer invokes queue_render, confirm_spend or a paid engine command directly", () => {
-    const offenders = files.filter((f) => f !== "api.ts" && /invoke\(\s*["'](queue_render|confirm_spend|spend_plan|retry_cheaper|hand_fix|rerender|keyframe_set|supervisor|compose|overnight|budget)["']/.test(text(f)));
+    const offenders = files.filter((f) => f !== "api.ts" && /invoke\(\s*["'](queue_render|confirm_spend|spend_plan|retry_cheaper|restyle|hand_fix|rerender|keyframe_set|supervisor|compose|overnight|budget)["']/.test(text(f)));
     expect(offenders).toEqual([]);
   });
 
   // The engine's follow-up renders. Each of these shows the price and asks (an `ask()`, or the Supervisor's priced sheet) before the call; a new caller needs the same, then an entry here.
   const FOLLOW_UPS: [string, RegExp, string[]][] = [
+    ["restyle a take", /api\.restyle(<[^>]*>)?\(\s*dir,\s*"queue"/, ["RestyleCard.tsx"]],
     ["cheaper retry", /api\.retryCheaper(<[^>]*>)?\(\s*dir,\s*"retry"/, ["CheaperRetry.tsx"]],
     ["hand fix", /api\.handFix(<[^>]*>)?\(\s*dir,\s*"queue"/, ["HandFix.tsx"]],
     ["re-render a keyframe", /api\.rerenderQueue(<[^>]*>)?\(\s*dir/, ["RenderingShading.tsx"]],
@@ -166,7 +171,7 @@ describe("who may queue paid work", () => {
   });
 
   it("each of those screens asks (or shows the price in its sheet) before it runs", () => {
-    for (const f of ["CheaperRetry.tsx", "HandFix.tsx", "RenderingShading.tsx", "Nb3Tools.tsx", "KeyframeTools.tsx", "Compose.tsx", "ShowExtras.tsx", "Studio.tsx", "Autopilot.tsx", "retry.ts"]) {
+    for (const f of ["CheaperRetry.tsx", "RestyleCard.tsx", "HandFix.tsx", "RenderingShading.tsx", "Nb3Tools.tsx", "KeyframeTools.tsx", "Compose.tsx", "ShowExtras.tsx", "Studio.tsx", "Autopilot.tsx", "retry.ts"]) {
       expect(text(f), f).toMatch(/await ask\(/);
     }
     expect(text("Supervisor.tsx")).toMatch(/pricing/);   // its confirm sheet is opened by price()/priceBatch(), which look the price up first

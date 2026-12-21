@@ -1522,3 +1522,11 @@ button.ds-auto { border: 1px solid rgba(244, 247, 250, 0.1); }
 .af-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--sp-2, 8px); margin-top: var(--sp-2, 8px); }
 .sr-cycle { margin-top: var(--sp-2, 8px); min-width: 0; }
 .sr-cycle select.text-input { max-width: 100%; }
+
+/* restyle a take */
+.restyle-card { margin-top: var(--sp-3, 12px); min-width: 0; }
+.rs-box { display: flex; flex-direction: column; gap: var(--sp-2, 8px); min-width: 0; }
+.rs-models { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--sp-1, 4px); min-width: 0; }
+.rs-model { display: flex; gap: var(--sp-2, 8px); align-items: flex-start; }
+.rs-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: var(--sp-2, 8px); }
+.rs-actions { display: flex; gap: var(--sp-3, 12px); align-items: center; }

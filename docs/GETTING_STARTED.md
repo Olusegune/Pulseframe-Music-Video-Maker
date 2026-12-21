@@ -544,6 +544,12 @@ The feel becomes words in the prompt of each **video take**, never a picture, an
 
 For one shot, open **Pictures used in this shot** and use **Walk or dance loop**: eight walks (Walk, Sneak, Strut, March, Run, Skip, Tiptoe, Limp) and six dance loops (Bounce, Sway, Step-touch, Head nod, Two-step, Shoulder roll). The loop is given your song's tempo ("one step on every beat at 112 BPM, a beat about every 0.54 s"); if the song's tempo is not known, no number is made up. Nothing is rendered or charged.
 
+### Restyle a take in another look
+
+Open a finished take in **Director Mode** (Video tab) and press **Restyle this take...** at the bottom. It redraws a part of the take in another look and keeps how it moves, for example live-action or painted footage turned into anime. Pick the model, the size and how many seconds of the take to send, and check **How it should look** (it starts from your Art style and style rules). The price is shown first, with the most it could cost, and nothing is sent until you confirm. The result is a **new take** beside the original; the original is never changed. The first part of the take is cut with no sound and uploaded to Kie.
+
+Models: **Kling 3.0 Omni** (3 to 15.5 s, holds the original motion best) and **HappyWan (edit)** (2 to 45 s, edits by words; the seconds you send are billed as well). In a first real test on a 5 s clip, Kling cost about 0.57 US dollars and HappyWan about 1.00, and both kept the hand, the instrument and the camera move while drawing the film as anime. Output size follows the take (about 1470 by 620 for a 21:9 film at 720p), so it is a look test or a clip to cut in, not a replacement for a finished 4K take.
+
 ### Visual DNA
 
 Open **Art style**: the fold **Visual DNA** at the top gathers what makes the film look like itself, read from what the project already holds, not a second set of settings. It lists the look and style rules, the picture model, the people and whether their reference pictures were drawn in the film's look, wardrobe, props and places, and how many keyframes have been measured against the look. Each line that is not yet set says the next step. It opens by itself when something needs a look. The **Supervisor** then lists three kinds of drift, found without any AI call or charge: a keyframe that scores under the look's threshold, an approved keyframe made with another picture model from the rest of the film, and a person who is in shots but has no reference picture. They only flag. You accept or ignore each; a fix is a normal request with the price shown first.
