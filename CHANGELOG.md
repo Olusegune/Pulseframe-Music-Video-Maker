@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: Anime, 2D Cartoon and Stylized 3D, pose pictures, animation feel and loops
+## 1.136.0: Anime, 2D Cartoon and Stylized 3D, pose pictures, animation feel and loops, restyle a take
 
 - **Restyle a take.** A finished video take has **Restyle this take...** (Director Mode, Video tab): redraw the first seconds in another look, keeping the motion. Models: Kling 3.0 Omni and HappyWan (edit) on Kie. You see the price and the most it could cost, and confirm before anything is sent; the result is a new take and the original is untouched. Needs the Kie key; Local First and the budget guard still apply. New module `restyle.py` (`options` free, `queue` paid, with a spend-plan entry and a `restyle` command that checks the Kie key).
 - **How does it move? (Animation feel).** In Art style, choose an Animation personality (Snappy, Bouncy, Rubbery, Deadpan, Frantic, Gentle) or set each control on its own: drawings on ones, twos or threes, squash and stretch, anticipation, overshoot, smear frames, held poses on the beat, face deformation. It adds words to the prompt of each video take (never to a picture). Held poses are counted in beats ("land each move on a beat, then hold for two counts"). The words are kept on the take when it is queued, so a retry cannot change them. Free; a video with no feel set reads exactly as before. New module `animationfeel.py` behind four new `stylebible` actions (`feel_options`, `feel_get`, `feel_set`, `feel_cycle`).
