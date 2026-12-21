@@ -63,18 +63,25 @@
 .rail-badge.nc-error { background: var(--danger, #e5645a); }
 /* workspaces menu */
 .ws-wrap { position: relative; }
-.ws-menu { position: absolute; top: 40px; right: 0; z-index: 40; min-width: 290px; padding: 6px; }
-.ws-menu > button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; }
-.ws-menu > button span { color: var(--mist); font-size: 11.5px; }
-.ws-menu > button[aria-checked="true"] b { color: var(--gold, #e8b45c); }
+.menu.ws-menu.glass { position: absolute; top: 40px; right: 0; z-index: 40; width: 320px; max-width: calc(100vw - 24px); padding: 8px; display: flex; flex-direction: column; gap: 4px;
+  background: #151a21; backdrop-filter: none; border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6); }
+.ws-menu > button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 9px 12px 9px 14px; border-radius: 9px;
+  background: transparent; border: 1px solid transparent; border-left: 3px solid transparent; color: var(--frost); cursor: pointer; font: inherit; }
+.ws-menu > button b { font-size: 13.5px; font-weight: 600; color: var(--frost); }
+.ws-menu > button span { color: #c3cbd6; font-size: 12px; line-height: 1.35; }
+.ws-menu > button:hover { background: rgba(244, 247, 250, 0.09); }
+.ws-menu > button:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+.ws-menu > button[aria-checked="true"] { background: var(--gold-wash); border-left-color: var(--gold, #e8b45c); }
+.ws-menu > button[aria-checked="true"] b { color: #ffd37e; }
+.ws-menu > button[aria-checked="true"] b::after { content: "  \2713"; font-weight: 700; }
+.ws-menu .menu-h { color: #c3cbd6; padding: 10px 12px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
 .ws-saved { display: flex; align-items: center; }
-.ws-saved > button:first-child { flex: 1; text-align: left; }
-.ws-save { display: flex; gap: 6px; padding: 4px 6px; }
-.ws-save input { flex: 1; min-width: 0; }
-.ws-note { padding: 4px 8px 2px; font-size: 11.5px; margin: 0; }
-/* the top bar must still fit: the workspace icon gives way on a narrow window and beside the docked assistant (the command palette has every workspace) */
-@media (max-width: 1320px) { .topbar .ws-wrap { display: none; } }
-.studio.assisted .topbar .ws-wrap { display: none; }
+.ws-saved > button:first-child { flex: 1; text-align: left; padding: 8px 12px; border-radius: 9px; background: transparent; border: 0; color: var(--frost); cursor: pointer; font: inherit; }
+.ws-saved > button:first-child:hover { background: rgba(244, 247, 250, 0.09); }
+.ws-save { display: flex; gap: 6px; padding: 4px 4px; }
+.ws-save input { flex: 1; min-width: 0; background: #0d1117; border: 1px solid var(--line-strong); color: var(--frost); }
+.ws-save input::placeholder { color: #98a3b1; }
+.ws-note { padding: 4px 12px 4px; font-size: 12px; margin: 0; color: #c3cbd6; }
 /* timeline density: Compact, Standard, Professional, and single tracks */
 .tl-density { position: relative; }
 .tl-density-menu { min-width: 260px; top: auto; bottom: calc(100% + 4px); }
