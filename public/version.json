@@ -1,7 +1,7 @@
 {
-  "version": "1.136.0",
-  "date": "20 Dec 2026",
+  "version": "1.136.1",
+  "date": "21 Dec 2026",
   "notes": [
-    "Restyle a take: redraw the first seconds of a finished take in another look (Kling 3.0 Omni or HappyWan edit), with the price shown first. Also new: Anime, 2D Cartoon and Stylized 3D looks, pose pictures, animation feel and walk or dance loops."
+    "The workspace menu (Studio, Cinema, Editing, Director) now shows on every window size, and its dropdown is easier to read."
   ]
 }

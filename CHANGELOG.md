@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: workspace menu on every window
+## 1.136.1: workspace menu on every window
 
 - **The Studio / Cinema / Editing / Director menu is now on every window.** It was hidden on windows narrower than 1320 pixels and beside the docked assistant; it now shows in both (the top bar still fits at the narrowest supported size). The list is easier to read: a solid dark panel, brighter text, a clear gold bar and tick on the layout in use, a visible highlight on hover and keyboard focus.
 
