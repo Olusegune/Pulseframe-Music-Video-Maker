@@ -14,6 +14,7 @@ import { draftModel, draftNote, draftPinsKey } from "./fastDraft";
 import { RenderProgress } from "./RenderQueue";
 import { api, AUTO_LIPSYNC_MODEL, AUTO_MODEL, PREMIUM_MODEL, errorText, type LipMeasure, type CatalogItem, type PrevisSent, type Estimate, type ChangesSince as ChangesInfo, type TrackStats, type Job, type ModelInput, type KeyStatus, type Manifest, type ManifestInput, type Shot } from "./api";
 import { ExtendCard } from "./Extend";
+import { RestyleCard } from "./RestyleCard";
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
 import { ModelAdvice } from "./ModelAdvice";
@@ -212,6 +213,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
       <FramesDuo dir={dir} shot={shot.id} />
 
       <ExtendCard dir={dir} shot={shot} jobs={jobs} onQueued={onQueued} />
+      <RestyleCard dir={dir} shot={shot.id} jobs={jobs} onQueued={onQueued} />
   </>);
   return (
     <div className="vid-panel">

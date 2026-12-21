@@ -2774,6 +2774,17 @@ def _submit_motion(d: str, store: Store, project: dict, p, j: dict) -> None:
     store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
 
 
+def _submit_restyle(d: str, store: Store, p, j: dict) -> None:
+    """A restyle of a finished take (restyle.py): the request is a cut of that take and the words for the new look; nothing else about the shot is sent."""
+    from . import restyle
+    emit(event="progress", stage=f"preparing the restyle of {j['shot_id']}")
+    body = restyle.payload(d, p, j)
+    store.begin_send(j, payload=body, attempts=j["attempts"] + 1, estimate_usd=j.get("estimate_usd"), keyframe_ref=None)
+    emit(event="progress", stage=f"sending the restyle of {j['shot_id']} to {j['provider']}")
+    sub = p.submit(j["model"], body)
+    store.update(j, state="submitted", provider_job_id=sub.pop("id"), provider_meta=sub, submitted=int(time.time()))
+
+
 LAST_FRAME_FIELD = re.compile(r"^return_last_frame(?:_url)?$")
 
 
@@ -2787,6 +2798,8 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         return _submit_asset(d, store, p, j)
     if j.get("motion"):
         return _submit_motion(d, store, project, p, j)
+    if j.get("restyle"):
+        return _submit_restyle(d, store, p, j)
     _, plan = _load_plan(d) if j["plan"] == "directed" else ("production", _with_broll(d, _read(os.path.join(d, "production.json"), {})))
     shot, scene = _shot(plan, j["shot_id"])
     shot = _with_movement(d, shot)
@@ -3290,17 +3303,17 @@ def _check(d: str, store: Store, p, j: dict) -> None:
             store.update(j, state="failed", error_kind="invalid", cost=res.get("cost"), cost_unit=res.get("cost_unit"),
                          error="The provider sent back something that isn't a picture. It may still have been billed: check your provider dashboard.")
             return
-    if j["provider"] == "kie" and res.get("cost"):
+    if j["provider"] == "kie" and res.get("cost") and not j.get("restyle"):      # a restyle is billed by the seconds sent as well, so it says nothing about a plain take's price
         remember_kie_cost(j["model"], float(res["cost"]), _seconds_of((j.get("payload") or {}).get("duration")))
     saved = _save_last_frame(d, j, res.get("last_frame_url")) if res.get("last_frame_url") else None
     store.update(j, state="ready", output=os.path.relpath(out, d).replace(os.sep, "/"), output_url=res["url"],
                  cost=res.get("cost"), cost_unit=res.get("cost_unit"), finished=int(time.time()), **({"last_frame_image": saved} if saved else {}))
-    if j.get("kind", "video") in ("video", "lipsync"):
+    if j.get("kind", "video") in ("video", "lipsync") and not j.get("restyle"):     # a restyled take is a new look on footage already reviewed: no review or lip-sync pass of its own
         _review(d, store, j)
     if j.get("kind") == "image":   # keyframe check: a bad still is caught before anyone pays to animate it
         from .stills import after_still
         after_still(d, store, j)
-    if j.get("kind", "video") == "video" and not j.get("lipsync_child"):
+    if j.get("kind", "video") == "video" and not j.get("lipsync_child") and not j.get("restyle"):
         _auto_lipsync(d, store, j)
 
 

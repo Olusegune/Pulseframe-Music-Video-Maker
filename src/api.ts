@@ -58,7 +58,7 @@ export type Job = {
   /** While a waiting job is prepared: what the renderer is doing with it. `t` is its last heartbeat (seconds). */
   sending?: { stage: "preparing" | "shrinking" | "uploading"; name?: string | null; pct?: number | null; since: number; t: number } | null;
   created: number; updated: number; attempts: number; shot_start: number; shot_end: number; look?: string;
-  fix_notes?: string[]; review?: Review; error_kind?: string;
+  fix_notes?: string[]; review?: Review; error_kind?: string; restyle?: { source: string; resolution: string; prompt: string; seconds: number; max_usd: number };
   extend_of?: string; extension_part?: string; end_frame?: string | null; submitted?: number; detail?: string | null; progress?: number | null; estimate_usd?: number | null; asset_name?: string; retry_note?: string; retried_as?: string | null; retry_of?: string; auto_retried?: boolean;
   still_check?: { ok: boolean | null; problems?: { kind: string; severity?: "minor" | "major"; detail: string }[]; fix?: string; error?: string; model?: string };
 };
@@ -319,7 +319,7 @@ export function isTracked(command: string, action: string): boolean { return TRA
  *  (`spend_plan`), `confirm_spend` binds a token to exactly that batch, and the command runs with it. Call them only from the handler of a confirmation that showed the
  *  price (`ask`, a Sheet's Confirm, or the price beside the button); spendgate.test.ts lists the files that do. The shell has the same table (`spend_needed`) and refuses without a token. */
 export const PAID_ACTIONS: Record<string, string[]> = {
-  retry_cheaper: ["retry"], hand_fix: ["queue"], rerender: ["queue"], nb3_tools: ["run"], keyframe_set: ["remake_run", "remodel_run", "style_remake_run"], supervisor: ["decide", "decide_many"], compose: ["queue_motion"], overnight: ["start"], budget: ["reroute"],
+  retry_cheaper: ["retry"], restyle: ["queue"], hand_fix: ["queue"], rerender: ["queue"], nb3_tools: ["run"], keyframe_set: ["remake_run", "remodel_run", "style_remake_run"], supervisor: ["decide", "decide_many"], compose: ["queue_motion"], overnight: ["start"], budget: ["reroute"],
 };
 export function isPaid(command: string, action: string, data: Record<string, unknown> = {}): boolean {
   if (!PAID_ACTIONS[command]?.includes(action)) return false;
@@ -352,6 +352,7 @@ export const api = {
   nb3: <T = unknown>(dir: string, action: "status" | "run" | "use" | "undo", data: Record<string, unknown>) => engine<T>("nb3_tools", dir, action, data),
   handFix: <T = unknown>(dir: string, action: "plan" | "queue" | "locate", data: Record<string, unknown>) => engine<T>("hand_fix", dir, action, data),
   keyframeSet: <T = unknown>(dir: string, action: "check_plan" | "check_run" | "remake_plan" | "remake_run" | "remodel_plan" | "remodel_run" | "swap_status" | "swap_apply" | "style_remake_run" | "style_status" | "style_check_run" | "style_anchors", data: Record<string, unknown> = {}) => engine<T>("keyframe_set", dir, action, data),
+  restyle: <T = unknown>(dir: string, action: "options" | "queue", data: Record<string, unknown>) => engine<T>("restyle", dir, action, data),
   retryCheaper: <T = unknown>(dir: string, action: "options" | "retry", data: Record<string, unknown>) => engine<T>("retry_cheaper", dir, action, data),
   shotHistory: (dir: string, action: "list" | "undo" | "redo") => invoke<ShotHistory>("shot_history", { dir, action }),
   proof: <T = unknown>(dir: string, action: "check" | "record" | "forget" | "report", data: Record<string, unknown> = {}) => invoke<T>("proof", { dir, action, data }),

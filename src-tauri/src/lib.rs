@@ -128,6 +128,7 @@ fn spend_plan_from(v: &Value) -> Result<SpendPlan, String> {
 fn spend_needed(command: &str, action: &str, data: &Value) -> bool {
     match command {
         "retry_cheaper" => action == "retry",
+        "restyle" => action == "queue",
         "hand_fix" => action == "queue",
         "rerender" => action == "queue",
         "nb3_tools" => action == "run",
@@ -1767,6 +1768,27 @@ async fn retry_cheaper(app: AppHandle, dir: String, action: String, data: Value,
     let app2 = app.clone();
     let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "retry_cheaper", &args, &provider_env())).await.map_err(err)??;
     if action == "retry" {
+        ensure_renderer(app, d);
+    }
+    Ok(res)
+}
+
+/// Restyle a finished take with a video-to-video model (pulseframe_analysis.restyle): options | queue. `options` is free and sends nothing; `queue` makes a new take beside the original, through the
+/// same path as every other paid follow-up (key check, mode, budget, one-use spend token), and starts the renderer. The screen shows the price and asks first.
+#[tauri::command]
+async fn restyle(app: AppHandle, dir: String, action: String, data: Value, spend_token: Option<String>) -> Result<Value, String> {
+    if !["options", "queue"].contains(&action.as_str()) {
+        return Err("Unknown action.".into());
+    }
+    if action == "queue" && keyring::Entry::new(KEY_SERVICE, "kie").and_then(|e| e.get_password()).is_err() {
+        return Err("Add your Kie.ai key in Settings first.".into());
+    }
+    let d = project_dir(&dir)?.to_string_lossy().to_string();
+    gate_spend_async(&app, "restyle", &d, &action, &data, spend_token).await?;
+    let args: Vec<String> = vec!["-m".into(), "pulseframe_analysis.restyle".into(), action.clone(), d.clone(), "--data".into(), data.to_string()];
+    let app2 = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || run_engine_result(&app2, "restyle", &args, &provider_env_only("kie"))).await.map_err(err)??;
+    if action == "queue" {
         ensure_renderer(app, d);
     }
     Ok(res)
@@ -3520,7 +3542,7 @@ pub fn run() {
             queue_render, confirm_spend, spend_plan, resolve_job, export_project, list_styles, set_look, app_ready, render_estimate,
             save_project, save_project_as, backups, frames, show, voices, is_show, launch_path, engine_status, setup_engine, engine_setup_size, set_project_settings, import_reference, set_keyframe, add_reference, remove_reference,
             creative_directions, write_treatment, director_command, undo_command, library, parse_action, providers,
-            watch_film, rendering, rerender, editor_bridge, enhance_advice, ai_governance, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, pack_size, open_pulse, recover_project, import_video, import_video_make, directors_cut, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
+            watch_film, rendering, restyle, rerender, editor_bridge, enhance_advice, ai_governance, onboarding, replace_song, write_project_text, attach_script, set_onboarding, adopt_script, preview_script, choreography, lighting, ai_brain, budget, diagnostics, media, continuity, performance, routing, local_models, supervisor, direction_library, recents, hidden_count, pack_project, pack_size, open_pulse, recover_project, import_video, import_video_make, directors_cut, golden, lipsync_check, review_backlog, comfy_setup, comfy_install, compose, overnight, producer, refgen, spoken, overlays, captions, director_audit, songgen, fonts, editor_export, camera, producer_plan, check_update, install_update, title_card, cleanup, custom_frame, layer_kit, colour_match, grading, editing, motion, keyframe_check, shot_sound, acting, performance_director, presets, dance, track, upscale, proof, shot_history, retry_cheaper, keyframe_set, hand_fix, nb3_tools, fit, guardian, agent, agent_connect, checkup, moves, singers, discover, guide, make_sample, integrity, direction, stylebible, lookcheck, director_style, director_chat, instruments, advisor, pacing, edit_pass, timeline, production_ledger, production_run, autonomy, versions, directors_review, sound_lanes, cast_board, previs
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -3637,11 +3659,11 @@ mod tests {
     #[test]
     fn only_the_actions_that_can_queue_a_render_need_a_spend_token() {
         let none = json!({});
-        for (c, a) in [("retry_cheaper", "retry"), ("hand_fix", "queue"), ("rerender", "queue"), ("nb3_tools", "run"), ("keyframe_set", "remake_run"), ("keyframe_set", "remodel_run"), ("keyframe_set", "style_remake_run"), ("compose", "queue_motion"),
+        for (c, a) in [("retry_cheaper", "retry"), ("restyle", "queue"), ("hand_fix", "queue"), ("rerender", "queue"), ("nb3_tools", "run"), ("keyframe_set", "remake_run"), ("keyframe_set", "remodel_run"), ("keyframe_set", "style_remake_run"), ("compose", "queue_motion"),
                        ("overnight", "start"), ("budget", "reroute")] {
             assert!(spend_needed(c, a, &none), "{c} {a}");
         }
-        for (c, a) in [("retry_cheaper", "options"), ("hand_fix", "plan"), ("hand_fix", "locate"), ("rerender", "plan"), ("nb3_tools", "use"), ("keyframe_set", "check_run"), ("keyframe_set", "swap_apply"), ("compose", "state"),
+        for (c, a) in [("retry_cheaper", "options"), ("restyle", "options"), ("hand_fix", "plan"), ("hand_fix", "locate"), ("rerender", "plan"), ("nb3_tools", "use"), ("keyframe_set", "check_run"), ("keyframe_set", "swap_apply"), ("compose", "state"),
                        ("compose", "prompt_set"), ("overnight", "stop"), ("overnight", "status"), ("budget", "status"), ("supervisor", "list"), ("media", "fill"), ("", "")] {
             assert!(!spend_needed(c, a, &none), "{c} {a}");
         }
@@ -3684,7 +3706,7 @@ mod tests {
             let end = rest.find("\n#[tauri::command]").or_else(|| rest.find("\r\n#[tauri::command]")).unwrap_or(rest.len());
             rest[..end].to_string()
         };
-        for (name, command) in [("retry_cheaper", "retry_cheaper"), ("hand_fix", "hand_fix"), ("rerender", "rerender"), ("nb3_tools", "nb3_tools"), ("keyframe_set", "keyframe_set"), ("supervisor", "supervisor"), ("compose", "compose"),
+        for (name, command) in [("retry_cheaper", "retry_cheaper"), ("restyle", "restyle"), ("hand_fix", "hand_fix"), ("rerender", "rerender"), ("nb3_tools", "nb3_tools"), ("keyframe_set", "keyframe_set"), ("supervisor", "supervisor"), ("compose", "compose"),
                                 ("overnight", "overnight"), ("budget", "budget")] {
             let b = body(name);
             assert!(b.contains("spend_token: Option<String>"), "{name} takes a token");
