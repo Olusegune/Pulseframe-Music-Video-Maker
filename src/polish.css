@@ -1517,3 +1517,8 @@ button.ds-auto { border: 1px solid rgba(244, 247, 250, 0.1); }
 .sr-pose { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2, 8px); margin: var(--sp-2, 8px) 0; }
 .sr-pose .sr-help { flex: 1 1 100%; margin: 0; }
 .sr-pose .sr-thumb { width: 40px; height: 40px; flex: none; border-radius: 6px; background-size: cover; background-position: center; }
+
+/* animation feel and shot cycle */
+.af-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--sp-2, 8px); margin-top: var(--sp-2, 8px); }
+.sr-cycle { margin-top: var(--sp-2, 8px); min-width: 0; }
+.sr-cycle select.text-input { max-width: 100%; }

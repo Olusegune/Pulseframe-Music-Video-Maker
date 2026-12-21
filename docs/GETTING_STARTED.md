@@ -534,6 +534,16 @@ Open **Art style**. At the top, **What kind of video is it?** offers Live action
 
 ![Art style: what kind of video is it. Anime is chosen, with a sample drawing and the words of the look](img/art-direction.png)
 
+### How the film moves: animation feel and walk or dance loops
+
+Under the look, **How does it move?** sets how the drawn film moves. Pick an **Animation personality** (Snappy, Bouncy, Rubbery, Deadpan, Frantic or Gentle) and every setting fills in; change any one on its own and the personality becomes Custom. The settings are drawings **on ones, twos or threes**, squash and stretch, anticipation, overshoot and settle, smear frames, **held poses on the beat** and face deformation, each Off, Light, Clear or Strong. Press **Use this feel** to save it; **Off** with **Turn off** puts everything back as it was.
+
+![How does it move: the Bouncy personality chosen, with its drawings on twos and each setting open to change on its own](img/animation-feel.png)
+
+The feel becomes words in the prompt of each **video take**, never a picture, and it is kept on the take when you queue it, so a retry cannot change it. Held poses count in beats of your song ("land each move on a beat, then hold the pose for two counts"). It is free and only sets words; models differ in how well they follow it.
+
+For one shot, open **Pictures used in this shot** and use **Walk or dance loop**: eight walks (Walk, Sneak, Strut, March, Run, Skip, Tiptoe, Limp) and six dance loops (Bounce, Sway, Step-touch, Head nod, Two-step, Shoulder roll). The loop is given your song's tempo ("one step on every beat at 112 BPM, a beat about every 0.54 s"); if the song's tempo is not known, no number is made up. Nothing is rendered or charged.
+
 ### Visual DNA
 
 Open **Art style**: the fold **Visual DNA** at the top gathers what makes the film look like itself, read from what the project already holds, not a second set of settings. It lists the look and style rules, the picture model, the people and whether their reference pictures were drawn in the film's look, wardrobe, props and places, and how many keyframes have been measured against the look. Each line that is not yet set says the next step. It opens by itself when something needs a look. The **Supervisor** then lists three kinds of drift, found without any AI call or charge: a keyframe that scores under the look's threshold, an approved keyframe made with another picture model from the rest of the film, and a person who is in shots but has no reference picture. They only flag. You accept or ignore each; a fix is a normal request with the price shown first.

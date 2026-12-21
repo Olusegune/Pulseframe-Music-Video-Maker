@@ -1176,6 +1176,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         moves = motion_rule(look["id"])
         if moves:
             blocks.append((8, moves))
+        if isinstance(shot.get("_feel"), dict) and shot["_feel"].get("text"):          # animationfeel.py: how it moves and which cycle, from the snapshot taken when this was queued
+            blocks.append((8, f"Animation feel: {shot['_feel']['text']}"))
     from . import stylebible
     bible_line = stylebible.bible_line(project)
     if bible_line:
@@ -2596,6 +2598,11 @@ def enqueue(d: str, shot_ids: list[str], provider: str, model: str | None, overr
             snap = rendering.for_shot(project, shot, scene)
             if snap:
                 extra["rendering"] = snap
+        if kind == "video" and isinstance(project.get("look"), dict) and (project["look"].get("feel") or project["look"].get("cycles")):    # animationfeel.py: kept on the job so a retry or a later change cannot alter it
+            from . import animationfeel
+            fl = animationfeel.for_shot(d, project, shot)
+            if fl:
+                extra["feel"] = fl
         if sid in rough:
             extra["previs"] = rough[sid]
         job = {"id": uuid.uuid4().hex[:12], "shot_id": sid, "plan": plan_name, "source_shots": shot.get("source_shots", []),
@@ -2866,6 +2873,8 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
         native = native_for(d, shot, man) if j.get("kind", "video") == "video" else None
         if isinstance(j.get("rendering"), dict) and j.get("kind") == "image":
             shot = {**shot, "_rendering": j["rendering"]}
+        if isinstance(j.get("feel"), dict) and j.get("kind", "video") == "video":
+            shot = {**shot, "_feel": j["feel"]}
         payload = compile_request(shot, scene, plan, project, man, refs, j.get("overrides"), j.get("fix_notes"), sung, native, said)
         payload = fill_required(man, payload, refs)
         payload = exclusive_inputs(j["provider"], man["model"], payload, man)

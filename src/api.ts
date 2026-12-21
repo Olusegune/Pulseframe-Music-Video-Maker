@@ -149,6 +149,9 @@ export type IntegrityTable = { shots: IntegrityRow[]; with_issues: number; inten
 export type IntegrityCoverage = { shots: { shot: string; scene: number | null; actions: number; seconds: number; per_action: number | null; issues: IntegrityIssue[]; repairs: ("start_end" | "split")[] }[]; flagged: number };
 export type ArtMode = "live" | "anime" | "cartoon" | "3d";
 export type ArtChoice = { mode: ArtMode; look: string | null; words: string; name: string };
+export type FeelSettings = { personality: string; cadence: 1 | 2 | 3; squash: number; anticipation: number; overshoot: number; smear: number; comic_pause: number; face: number };
+export type FeelOptions = { levels: string[]; controls: { id: keyof FeelSettings; name: string; words: string[] }[]; personalities: Record<string, Omit<FeelSettings, "personality">>; cadences: Record<string, string>; cycles: { name: string; kind: "walk" | "dance"; words: string }[] };
+export type FeelState = { feel: FeelSettings | null; cycles: Record<string, string> };
 export type ArtOptions = { modes: { id: ArtMode; name: string }[]; looks: Record<string, { n: number; name: string; words: string }[]> };
 export type StyleBibleRead = { style: { id: string; name: string; prompt: string }; styles: { id: string; name: string; group: string; description: string }[]; bible: Record<string, string>; scenes: { scene: number; heading: string; style: string | null }[]; shots: Record<string, string>; precedence: string[]; line: string; impact: { style: string; keyframes: number; takes: number; shots: string[] }; characters_added?: string[]; characters_skipped?: string[] };
 export type InstrumentInsert = { state: "suggested" | "added" | "rejected"; player: string | null; players: string[]; length: number; prompt: string; frame: string | null };
@@ -564,6 +567,10 @@ export const api = {
   /** The film's Visual DNA (free, local, read-only). */
   artOptions: (dir: string) => invoke<ArtOptions>("stylebible", { dir, action: "art_options", data: {} }),
   artGet: (dir: string) => invoke<ArtChoice>("stylebible", { dir, action: "art_get", data: {} }),
+  feelOptions: (dir: string) => invoke<FeelOptions>("stylebible", { dir, action: "feel_options", data: {} }),
+  feelGet: (dir: string) => invoke<FeelState>("stylebible", { dir, action: "feel_get", data: {} }),
+  feelSet: (dir: string, feel: Partial<FeelSettings> | null) => invoke<FeelState>("stylebible", { dir, action: "feel_set", data: { feel } }),
+  feelCycle: (dir: string, shot: string, cycle: string) => invoke<FeelState>("stylebible", { dir, action: "feel_cycle", data: { shot, cycle } }),
   artSet: (dir: string, mode: ArtMode, look?: string) => invoke<ArtChoice & { style?: string; note: string; impact: { keyframes: number; takes: number } }>("stylebible", { dir, action: "art_set", data: { mode, look } }),
   visualDna: (dir: string) => invoke<unknown>("stylebible", { dir, action: "dna", data: {} }),
   worlds: (dir: string, action: "worlds" | "save_world" | "delete_world", data: Record<string, unknown> = {}) => invoke<{ worlds: { id: string; name: string; style: string; characters?: string[] }[] }>("stylebible", { dir, action, data }),

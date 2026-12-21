@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type BoardShot, type Library, type RefItem } from "./api";
 import { Fold } from "./Fold";
+import { ShotCycle } from "./ShotCycle";
 import * as I from "./icons";
 
 const KINDS: Record<string, { label: string; icon: ReactNode }> = {
@@ -44,6 +45,7 @@ export function ShotRefs({ dir, shot, library, thumbs, want, onChanged }: {
         {pose && <button className="link" onClick={dropPose} disabled={busy}>Remove</button>}
         <p className="dim sr-help">Optional: a picture of the body position this shot should show. Sent with this shot only, to copy the pose and nothing else. Nothing is rendered or charged.</p>
       </div>
+      {shot && <ShotCycle dir={dir} shot={shot.id} />}
       {Object.entries(KINDS).map(([kind, k]) => {
         const list = items.filter((i) => i.kind === kind);
         if (!list.length) return null;

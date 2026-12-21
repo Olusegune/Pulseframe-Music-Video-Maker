@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased: Anime, 2D Cartoon and Stylized 3D, and pose pictures
+## Unreleased: Anime, 2D Cartoon and Stylized 3D, pose pictures, animation feel and loops
+
+- **How does it move? (Animation feel).** In Art style, choose an Animation personality (Snappy, Bouncy, Rubbery, Deadpan, Frantic, Gentle) or set each control on its own: drawings on ones, twos or threes, squash and stretch, anticipation, overshoot, smear frames, held poses on the beat, face deformation. It adds words to the prompt of each video take (never to a picture). Held poses are counted in beats ("land each move on a beat, then hold for two counts"). The words are kept on the take when it is queued, so a retry cannot change them. Free; a video with no feel set reads exactly as before. New module `animationfeel.py` behind four new `stylebible` actions (`feel_options`, `feel_get`, `feel_set`, `feel_cycle`).
+- **Walk and dance loops for one shot.** A shot's Pictures used in this shot now also has **Walk or dance loop**: eight walks (Walk, Sneak, Strut, March, Run, Skip, Tiptoe, Limp) and six dance loops (Bounce, Sway, Step-touch, Head nod, Two-step, Shoulder roll). The loop is set to the song's own tempo ("one step on every beat at 112 BPM"); with no tempo known no number is invented. Words only; nothing is rendered or charged.
 
 - **Art style: what kind of video is it?** Choose Anime (16 looks), 2D Cartoon (24) or Stylized 3D and one look, once, for the whole video. It sets the art style and writes the look's words into the style rules' Also note (your own words there are kept), so every new keyframe and video prompt starts from it. Free; it never changes or remakes a picture or take already made, and says how many were made in another look. A video with nothing chosen reads as before. Ported from FilmCrafter, with its sample pictures. New module `artdirection.py` behind three new `stylebible` actions (`art_options`, `art_get`, `art_set`).
 - **Pose pictures for one shot.** In a shot's Pictures used in this shot, **Add a pose picture…** attaches a picture of the body position the shot should show. It is checked by content, saved again from its pixels, and sent with that shot only as a pose reference (use only the pose, not the face, clothes or drawing style). Nothing is rendered or charged. New module `posepicture.py` behind three new `library` actions (`pose_attach`, `pose_remove`, `pose_status`).
-- Tests: `test_artdirection.py`, `test_posepicture.py`, `artdirection.dom.test.tsx`, `posepicture.dom.test.tsx`; the Rust allow-lists for both doors are checked against the new actions. Guide pictures `art-direction.png` and `pose-picture.png`; `visual-dna.png` retaken.
+- Tests: `test_artdirection.py`, `test_posepicture.py`, `test_animationfeel.py`, `artdirection.dom.test.tsx`, `posepicture.dom.test.tsx`, `animationfeel.dom.test.tsx`; the Rust allow-lists for both doors are checked against the new actions. Guide pictures `art-direction.png` and `pose-picture.png`; `visual-dna.png` retaken.
 
 ## 1.135.2 (2026-12-19)
 

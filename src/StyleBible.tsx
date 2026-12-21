@@ -4,6 +4,7 @@ import { api, errorText, type StyleBibleRead } from "./api";
 import * as I from "./icons";
 import { VisualDna } from "./VisualDna";
 import { ArtDirectionPicker } from "./ArtDirectionPicker";
+import { AnimationFeel } from "./AnimationFeel";
 
 export const FIELD_HELP: [string, string, string][] = [
   ["proportions", "Proportions", "e.g. big heads, small hands, long limbs"],
@@ -55,6 +56,7 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
         {err && <div className="error-text" role="alert">{err}</div>}
         {r && <>
           <ArtDirectionPicker dir={dir} onApplied={() => { load(); onChanged?.(); }} />
+          <AnimationFeel dir={dir} onApplied={() => onChanged?.()} />
           <VisualDna dir={dir} />
           <div className="sb-now"><div><b>{r.style.name}</b><div className="dim sb-line">{r.style.prompt}</div></div>
             {onPickLook && <button className="btn" onClick={onPickLook}>Choose another style…</button>}</div>

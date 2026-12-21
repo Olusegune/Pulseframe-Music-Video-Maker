@@ -395,7 +395,7 @@ def use_world(d: str, wid: str) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-stylebible")
-    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world", "project_characters", "dna", "art_options", "art_get", "art_set"])
+    ap.add_argument("action", choices=["read", "set_bible", "set_scene", "set_shot", "impact", "worlds", "save_world", "use_world", "delete_world", "project_characters", "dna", "art_options", "art_get", "art_set", "feel_options", "feel_get", "feel_set", "feel_cycle"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)
@@ -406,7 +406,10 @@ def main(argv: list[str]) -> int:
                "worlds": lambda: worlds(a.project), "save_world": lambda: save_world(a.project, x.get("name"), x.get("characters")), "use_world": lambda: use_world(a.project, str(x.get("id"))),
                "delete_world": lambda: delete_world(a.project, str(x.get("id"))), "dna": lambda: __import__("pulseframe_analysis.visualdna", fromlist=["x"]).profile(a.project),
                "art_options": lambda: __import__("pulseframe_analysis.artdirection", fromlist=["x"]).options(), "art_get": lambda: __import__("pulseframe_analysis.artdirection", fromlist=["x"]).get(a.project),
-               "art_set": lambda: __import__("pulseframe_analysis.artdirection", fromlist=["x"]).set_art(a.project, str(x.get("mode") or ""), x.get("look"))}[a.action]()
+               "art_set": lambda: __import__("pulseframe_analysis.artdirection", fromlist=["x"]).set_art(a.project, str(x.get("mode") or ""), x.get("look")),
+               "feel_options": lambda: __import__("pulseframe_analysis.animationfeel", fromlist=["x"]).options(), "feel_get": lambda: __import__("pulseframe_analysis.animationfeel", fromlist=["x"]).get(a.project),
+               "feel_set": lambda: __import__("pulseframe_analysis.animationfeel", fromlist=["x"]).set_feel(a.project, x.get("feel", x) if x else None),
+               "feel_cycle": lambda: __import__("pulseframe_analysis.animationfeel", fromlist=["x"]).set_cycle(a.project, x.get("shot"), x.get("cycle"))}[a.action]()
         print(json.dumps({"event": "result", "data": res}, ensure_ascii=False), flush=True)
         return 0
     except SystemExit as e:
