@@ -1291,16 +1291,14 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
             blocks[nxt] = (SG.LOCK_PRIORITY, SG.lock(project, look, short=True))     # no room for all of it: keep its short form rather than lose it
             continue
         keep.discard(drop_order.pop(0))
-    if limit:                            # a short limit (some models take 800 characters) must not leave only the look: fill the room, the most important first
-        for i in sorted(set(range(len(blocks))) - keep, key=lambda i: (-blocks[i][0], i)):
-            keep.add(i)
-            if len(text().encode("utf-8")) > limit:
-                keep.discard(i)
-        if 0 not in keep:                # the shot itself is the first block: send as much of it as fits rather than none of it
-            room = limit - len(text().encode("utf-8")) - 1
-            if room > 80:
-                blocks[0] = (blocks[0][0], blocks[0][1].encode("utf-8")[:room].decode("utf-8", "ignore").rsplit(" ", 1)[0])
-                keep.add(0)
+    if limit and 0 not in keep:          # a short limit (some models take 800 characters) must not leave only the look: the shot itself is the first block, so send as much of it as fits
+        if style_lock:                   # the short form of the look is enough beside the shot itself
+            blocks[:] = [(p, SG.lock(project, look, short=True) if t == style_lock else t) for p, t in blocks]
+        room = limit - len(text().encode("utf-8")) - 1
+        if room > 80:
+            whole = blocks[0][1].encode("utf-8")
+            blocks[0] = (blocks[0][0], blocks[0][1] if len(whole) <= room else whole[:room].decode("utf-8", "ignore").rsplit(" ", 1)[0])
+            keep.add(0)
     final = text()
     if trace is not None:
         trace[:] = [{"priority": blocks[i][0], "text": blocks[i][1], "kept": i in keep} for i in range(len(blocks))]
