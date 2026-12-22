@@ -1,7 +1,7 @@
 {
-  "version": "1.136.1",
+  "version": "1.137.0",
   "date": "21 Dec 2026",
   "notes": [
-    "The workspace menu (Studio, Cinema, Editing, Director) now shows on every window size, and its dropdown is easier to read."
+    "Meta's newest models, Muse Video 2 and Muse Image 2, are in the list. When the picture lock refuses a model you picked, you can now allow it right there. Also fixes for short-prompt picture models and Kling 2.6."
   ]
 }
