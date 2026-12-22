@@ -39,8 +39,12 @@ FAMILIES: dict[str, dict] = {
     "qwen-edit": {"label": "Qwen Image Edit", "kind": "image", "fal": "fal-ai/qwen-image-edit-2511", "kie": "qwen2/image-edit"},
     "nano-banana": {"label": "Nano Banana", "kind": "image", "fal": "fal-ai/nano-banana/edit", "kie": "google/nano-banana-edit",
                     "google": "gemini-3.1-flash-image"},
+    # Meta's newest (16 Dec 2026). Specs read from fal's and Kie's own pages; not rendered here yet, so no plan picks them by itself. Kie has the video model only.
+    "muse-image": {"label": "Muse Image 2", "kind": "image", "fal": "meta/muse-image-2/edit"},
+    "muse-video": {"label": "Muse Video 2", "kind": "video", "preview": True, "fal": "meta/muse-video-2/image-to-video", "kie": "muse/video-2-0"},
 }
 ALIASES = {
+    "muse": "muse-video", "muse video": "muse-video", "muse video 2": "muse-video", "muse image": "muse-image", "muse image 2": "muse-image",
     "seedance": "seedance", "bytedance": "seedance", "kling": "kling", "veo": "veo", "google veo": "veo",
     "kling 4.5": "kling-45", "kling 4.5 preview": "kling-45",
     "hailuo": "hailuo", "minimax": "hailuo", "wan": "wan", "ltx": "ltx", "lightricks": "ltx",

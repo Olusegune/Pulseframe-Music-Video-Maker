@@ -27,10 +27,10 @@ BLIND = re.compile(r"text-to-image|^google/nano-banana$|imagen4|^z-image/|^seedr
 TEXT_GOOD = re.compile(r"ideogram|gpt-image|gpt/gpt-image|qwen3|seedream/5-pro|seedream/4-5|nanobanana|nano-banana-2|pro-image-to-image|flux2/pro|wan/2-7-image-pro|recraft", re.I)
 
 RECOMMENDED_IMAGE = ["google/nanobanana-2-1", "google/pro-image-to-image", "gpt/gpt-image-2-5-flare-image-to-image", "seedream/5-pro-image-to-image",
-                     "flux2/pro-image-to-image", "google/nano-banana-edit", "ideogram/v3-edit"]
+                     "flux2/pro-image-to-image", "google/nano-banana-edit"]
 RECOMMENDED_VIDEO = ["happywan/video", "kling/kling-3-0", "kling/v3-turbo-image-to-video", "kling/v3-omni-image-to-video", "bytedance/seedance-2", "bytedance/seedance-2-5",
-                     "minimax-h3/image-to-video", "wan/3-0-video", "happyhorse-1-1/image-to-video"]
-RECOMMENDED_FAL_VIDEO = ["alibaba/happy-wan/image-to-video", "alibaba/happy-wan/reference-to-video", "alibaba/wan-3.0/image-to-video", "alibaba/happy-horse/v1.1/image-to-video"]
+                     "minimax-h3/image-to-video", "wan/3-0-video", "muse/video-2-0", "happyhorse-1-1/image-to-video"]
+RECOMMENDED_FAL_VIDEO = ["alibaba/happy-wan/image-to-video", "alibaba/happy-wan/reference-to-video", "alibaba/wan-3.0/image-to-video", "alibaba/happy-horse/v1.1/image-to-video", "meta/muse-video-2/image-to-video"]
 # picture-to-video: a video model that only takes text cannot start from your keyframe either
 VIDEO_TEXT_ONLY = re.compile(r"text-to-video|/t2v", re.I)
 

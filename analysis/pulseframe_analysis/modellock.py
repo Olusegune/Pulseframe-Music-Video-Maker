@@ -57,7 +57,8 @@ def policy(project: dict) -> str:
 def _label(provider: str, model: str) -> str:
     from .router import FAMILIES
     fam = next((f for f in FAMILIES.values() if f.get(provider) == model), {})
-    return f"{fam.get('label') or str(model).split('/')[-1]} on {provider}"
+    parts = [p for p in str(model).split("/") if p not in ("edit", "image-to-image", "text-to-image")]     # never call a model just "edit"
+    return f"{fam.get('label') or ' '.join(parts[-2:]) or model} on {provider}"
 
 
 def baseline(d: str, project: dict) -> dict | None:
