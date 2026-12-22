@@ -156,7 +156,8 @@ jobs:
         run: |
           pip install bandit pip-audit
           python -m bandit -q -r pulseframe_analysis -ll
-          python -m pip_audit -r requirements-engine.txt --no-deps --disable-pip
+          # One accepted advisory, no fixed Pillow yet: see docs/SECURITY_REVIEW.md. Remove when a fix ships.
+          python -m pip_audit -r requirements-engine.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
       - name: Imports
         working-directory: analysis
         run: python -c "import librosa, demucs, faster_whisper, openai, fal_client, pypdf, imageio_ffmpeg, PIL, yaml, keyring, pulseframe_analysis.render, pulseframe_analysis.concepts, pulseframe_analysis.command; print('imports ok')"
