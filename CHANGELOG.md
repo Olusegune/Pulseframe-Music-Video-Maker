@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: picture model fixes
+## 1.137.0: Meta Muse models, your choice over the picture lock, and picture model fixes
 
 - **Models with a short prompt limit get the shot again.** Qwen Image Edit on Kie (800 characters) was sent only the look, with nothing about the shot.
 - **Kling 2.6 on Kie (the default Kling model) is found again** when its saved description has expired or was never fetched.
