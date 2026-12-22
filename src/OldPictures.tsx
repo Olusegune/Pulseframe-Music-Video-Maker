@@ -23,7 +23,7 @@ export function OldPictures({ dir, shotId, refresh, onChanged }: { dir: string; 
     setBusy(true); setNote("");
     try {
       let changed = 0;
-      for (const it of items) changed += (await api.library<{ changed: string[] }>(dir, "adopt", { item: it.id, shots: [shotId] })).changed.length;
+      for (const it of items) changed += (await api.library<{ changed: string[] }>(dir, "adopt", { id: it.id, shots: [shotId] })).changed.length;
       if (!changed) setNote("This shot is locked, so it keeps the earlier picture. Unlock it to switch.");
       setTurn((n) => n + 1); onChanged();
     } catch (e) { setNote(errorText(e)); } finally { setBusy(false); }

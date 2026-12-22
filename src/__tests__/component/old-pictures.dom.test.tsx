@@ -24,7 +24,7 @@ describe("a shot on an earlier picture", () => {
     render(<OldPictures dir="/p" shotId="S03-01" onChanged={onChanged} />);
     expect(await screen.findByRole("status")).toHaveTextContent("earlier picture of Vocalist");
     await userEvent.click(screen.getByRole("button", { name: "Use the new picture" }));
-    expect(fake.called("library").find((c) => c.args?.action === "adopt")!.args).toMatchObject({ data: { item: "v", shots: ["S03-01"] } });
+    expect(fake.called("library").find((c) => c.args?.action === "adopt")!.args).toMatchObject({ data: { id: "v", shots: ["S03-01"] } });
     expect(onChanged).toHaveBeenCalled();
     await vi.waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   });

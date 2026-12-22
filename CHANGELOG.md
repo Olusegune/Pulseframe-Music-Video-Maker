@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.137.2: the Use the new picture button works
+
+- The button on the keyframe panel failed with KeyError 'id'. It now switches the shot to the new picture.
+
 ## 1.137.1: a shot says when it is on an old picture
 
 - **The keyframe panel now tells you** when an approved shot still uses an earlier picture of an asset you have since changed, with a button to use the new one. Switching is free; the keyframe changes when you make it again.
