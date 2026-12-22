@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Sheet } from "./Sheet";
 import { api, errorText, fmtTime, type Job, type Shot } from "./api";
+import { LockOverride } from "./LockOverride";
 import { ModelSelect, SERVICE_NAME, type Pin } from "./ModelSelect";
 import { ConfirmRender } from "./Render";
 import { openUpscale } from "./UpscaleSheet";
@@ -105,6 +106,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
       </ol>
 
       {err && <p className="err-line" role="alert">{err}</p>}
+      {pins.image && <LockOverride dir={dir} error={err} provider={pins.image.provider} model={pins.image.model} onAllowed={() => { setErr(""); setConfirm("image"); }} />}
       {note && <p className="sm-note" role="status">{note}</p>}
 
       <h3>4 · Shots <span className="dim num">{pictured} of {shots.length} {pictured === 1 ? "has" : "have"} a picture, {filmed} {filmed === 1 ? "has" : "have"} video</span></h3>

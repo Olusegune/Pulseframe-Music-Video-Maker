@@ -4,6 +4,7 @@ import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type Job, type KeyS
 import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
 import { openUpscale } from "./UpscaleSheet";
+import { LockOverride } from "./LockOverride";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, PROVIDER_NAME } from "./Render";
 import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
 import { detailField, FormatRow, sizesOf } from "./FormatRow";
@@ -176,6 +177,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
       </div>
       <FinalPrompt dir={dir} shot={shot.id} kind="image" provider={provider} model={model} director={director} refresh={stills.length} />
       {error && <div className="error-text">{error}</div>}
+      <LockOverride dir={dir} error={error} provider={provider} model={model} onAllowed={() => { setError(""); setConfirm(true); }} />
       <DockSlot tab="keyframe">
         <DockBar chips={<>
           <Pill icon={<I.Sparkle size={12} />} title="The image model">{PROVIDER_NAME[provider]} · {modelName}</Pill>

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: picture model fixes
+
+- **Models with a short prompt limit get the shot again.** Qwen Image Edit on Kie (800 characters) was sent only the look, with nothing about the shot.
+- **Kling 2.6 on Kie (the default Kling model) is found again** when its saved description has expired or was never fetched.
+- **The picture-lock message names the model**, instead of calling some of them just edit.
+- **Ideogram V3 Edit is no longer recommended for keyframes:** it needs a mask.
+- **Meta's newest models are in the list:** Muse Video 2 (fal and Kie, 720p) and Muse Image 2 (fal). No plan picks them by itself; neither has been rendered here yet.
+- **Your choice over the recommendation:** when the picture lock refuses a model you picked, buttons right there let you use it for that shot or for the whole project. The price is still shown before anything is made.
+
 ## 1.136.1: workspace menu on every window
 
 - **The Studio / Cinema / Editing / Director menu is now on every window.** It was hidden on windows narrower than 1320 pixels and beside the docked assistant; it now shows in both (the top bar still fits at the narrowest supported size). The list is easier to read: a solid dark panel, brighter text, a clear gold bar and tick on the layout in use, a visible highlight on hover and keyboard focus.

@@ -111,7 +111,7 @@ ROLE_NAMES = {
     "first_frame": ["image_url", "first_frame_url", "start_image_url", "first_image_url", "first_frame_image", "input_image"],
     "last_frame": ["end_image_url", "last_frame_url", "tail_image_url", "last_frame_image"],
     "duration": ["duration", "duration_seconds", "seconds"],
-    "aspect_ratio": ["aspect_ratio"],
+    "aspect_ratio": ["aspect_ratio", "ratio"],
     "resolution": ["resolution"],
     "audio": ["generate_audio", "with_audio", "enable_audio", "sound"],
     "seed": ["seed"],
@@ -275,8 +275,12 @@ def yaml_blocks(md: str) -> list[str]:
     return re.findall(r"^```ya?ml[ \t]*\r?\n(.*?)^```", md, re.S | re.M)
 
 
+KIE_DOC_NAMES = {"kling-2.6/image-to-video": "kling/image-to-video"}     # a model whose docs page is named differently from its id (the default Kling model)
+
+
 def kie_manifest(model: str, doc: str | None = None) -> dict:
     import yaml
+    model = model if doc else KIE_DOC_NAMES.get(model, model)
     if not doc:
         direct = f"https://docs.kie.ai/market/{model}.md"
         if requests.head(direct, headers=UA, timeout=20, allow_redirects=True).status_code == 200:
@@ -1287,6 +1291,14 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
             blocks[nxt] = (SG.LOCK_PRIORITY, SG.lock(project, look, short=True))     # no room for all of it: keep its short form rather than lose it
             continue
         keep.discard(drop_order.pop(0))
+    if limit and 0 not in keep:          # a short limit (some models take 800 characters) must not leave only the look: the shot itself is the first block, so send as much of it as fits
+        if style_lock:                   # the short form of the look is enough beside the shot itself
+            blocks[:] = [(p, SG.lock(project, look, short=True) if t == style_lock else t) for p, t in blocks]
+        room = limit - len(text().encode("utf-8")) - 1
+        if room > 80:
+            whole = blocks[0][1].encode("utf-8")
+            blocks[0] = (blocks[0][0], blocks[0][1] if len(whole) <= room else whole[:room].decode("utf-8", "ignore").rsplit(" ", 1)[0])
+            keep.add(0)
     final = text()
     if trace is not None:
         trace[:] = [{"priority": blocks[i][0], "text": blocks[i][1], "kept": i in keep} for i in range(len(blocks))]
@@ -1336,6 +1348,8 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
         m = re.match(r"^([\d.]+):([\d.]+)$", ar)
         ratio = float(m.group(1)) / float(m.group(2)) if m else 16 / 9
         pick = _nearest_aspect(fields[roles["aspect_ratio"]].get("enum"), ratio)
+        if not pick and not fields[roles["aspect_ratio"]].get("enum") and m and "width:height" in fields[roles["aspect_ratio"]].get("description", ""):
+            pick = ar                                           # any shape may be asked for (Muse Image): send the film's own
         if pick:
             payload[roles["aspect_ratio"]] = pick
     size = fields.get("image_size")
@@ -3435,12 +3449,14 @@ def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dic
     return e
 
 
-# Kie's listed dollars per second (kie.ai/pricing, read 2026-12-07; not a live lookup). A reference video's seconds are billed too.
+# Kie's listed dollars per second (kie.ai/pricing, read 2026-12-07, Muse 2026-12-21; not a live lookup). A reference video's seconds are billed too.
 KIE_PER_SECOND = {"happywan/video": {"480P": 0.05, "720P": 0.10, "1080P": 0.20},
-                  "happywan/video-prime": {"480P": 0.068, "720P": 0.14, "1080P": 0.28}}
+                  "happywan/video-prime": {"480P": 0.068, "720P": 0.14, "1080P": 0.28},
+                  "muse/video-2-0": {"720P": 0.03, "1080P": 0.03}}      # Muse makes 720p only
 
 
-KIE_INPUT_PER_SECOND = {"happywan/video": {"480P": 0.05, "720P": 0.10, "1080P": 0.20},      # a reference video, by the output's resolution
+KIE_INPUT_PER_SECOND = {"muse/video-2-0": {"720P": 0.03, "1080P": 0.03},      # not stated by Kie for Muse: counted at the output rate, the safe side
+                        "happywan/video": {"480P": 0.05, "720P": 0.10, "1080P": 0.20},      # a reference video, by the output's resolution
                         "happywan/video-prime": {"480P": 0.0408, "720P": 0.084, "1080P": 0.168}}
 
 
@@ -3448,7 +3464,7 @@ def with_input_video(e: dict, model: str, payload: dict, seconds: float) -> dict
     """The price of a Kie list-priced render that also sends a video of known length."""
     if model not in KIE_PER_SECOND or not seconds:
         return e
-    base = _kie_listed(model, {**payload, "reference_video_urls": None})
+    base = _kie_listed(model, {**payload, "reference_video_urls": None, "reference_videos": None, "previous_video": None})
     if base["usd"] is None:
         return base
     rate = KIE_INPUT_PER_SECOND[model][str(payload.get("resolution") or "1080P").upper()]
@@ -3459,7 +3475,7 @@ def _kie_listed(model: str, payload: dict) -> dict:
     resolution = str(payload.get("resolution") or "1080P").upper()          # Kie's own default is the dearest
     rate = KIE_PER_SECOND[model].get(resolution)
     secs = _seconds_of(payload.get("duration"))
-    if not rate or secs <= 0 or payload.get("reference_video_urls"):
+    if not rate or secs <= 0 or any(payload.get(k) for k in ("reference_video_urls", "reference_videos", "previous_video")):
         return {"usd": None, "basis": "Kie bills this by the second, including any video sent with it; the exact amount is shown after the render."}
     return {"usd": round(rate * secs, 3), "basis": f"${rate}/s x {secs:g}s at {resolution} (Kie's list price)"}
 
