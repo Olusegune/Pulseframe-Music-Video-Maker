@@ -97,3 +97,4 @@
 .nc-when { font-size: 11.5px; white-space: nowrap; }
 
 .lock-override { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.old-pics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 10px 12px; border: 1px solid var(--gold, #e8b45c); border-radius: 10px; background: var(--gold-wash); font-size: 12.5px; }

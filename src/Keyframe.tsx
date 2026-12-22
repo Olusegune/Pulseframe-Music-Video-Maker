@@ -5,6 +5,7 @@ import { useRouting } from "./Routing";
 import { ModelPicker } from "./ModelPicker";
 import { openUpscale } from "./UpscaleSheet";
 import { LockOverride } from "./LockOverride";
+import { OldPictures } from "./OldPictures";
 import { ACTIVE_STATES, ConfirmRender, defaultProvider, PROVIDER_NAME } from "./Render";
 import { Cta, DockBar, DockSlot, PanelHead, Pill, priceLabel, useEstimate } from "./Dock";
 import { detailField, FormatRow, sizesOf } from "./FormatRow";
@@ -95,6 +96,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
     <div className="kf-panel">
       <PanelHead icon={<I.ImageIcon size={18} />} title="Keyframe" tag={inUse ? "In use" : undefined}
                  hint="Step 1: make a still of this shot and approve it. The video then starts from it, so faces and wardrobe stay put." />
+      <OldPictures dir={dir} shotId={shot.id} refresh={`${approved ?? ""}|${jobs.length}`} onChanged={() => setSaved((n) => n + 1)} />
       {ready ? (
         <div className={`kf-hero ${inUse ? "approved" : ""}`}>
           {comparing && <CompareSlider before={api.mediaUrl(`${dir}/${approved!.replace(/^project:/, "")}`)} after={api.mediaUrl(`${dir}/${shownJob!.output}`)}
