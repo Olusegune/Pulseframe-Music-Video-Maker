@@ -222,20 +222,21 @@ def test_replacing_the_picture_keeps_the_id_and_every_assignment(proj):
     assert os.path.exists(os.path.join(proj, "assets/refs/cup.png"))   # the old picture is not deleted
 
 
-def test_a_new_costume_picture_moves_unlocked_shots_pinned_to_the_old_one(proj):
-    L.upsert(proj, {"kind": "wardrobe", "name": "Coat", "files": ["assets/refs/cup.png"]})
-    coat = _item(proj, "Coat")
-    old = coat["current"]
-    L.set_shot(proj, "S01-01", pins={coat["id"]: old})
-    L.set_shot(proj, "S01-02", pins={coat["id"]: old})
+@pytest.mark.parametrize("kind,name", [("wardrobe", "Coat"), ("character", "Lead face"), ("set", "Studio"), ("prop", "Lamp")])
+def test_a_new_picture_moves_unlocked_shots_pinned_to_the_old_one(proj, kind, name):
+    L.upsert(proj, {"kind": kind, "name": name, "files": ["assets/refs/cup.png"]})
+    item = _item(proj, name)
+    old = item["current"]
+    L.set_shot(proj, "S01-01", pins={item["id"]: old})
+    L.set_shot(proj, "S01-02", pins={item["id"]: old})
     L.lock(proj, "S01-02", True)                                   # a locked shot is never moved
-    Image.new("RGB", (64, 36), (200, 90, 20)).save(os.path.join(proj, "assets", "refs", "coat_new.png"))   # a different picture, not a copy
-    L.replace(proj, coat["id"], "assets/refs/coat_new.png")
-    new = _item(proj, "Coat")["current"]
+    Image.new("RGB", (64, 36), (200, 90, 20)).save(os.path.join(proj, "assets", "refs", "new_picture.png"))   # a different picture, not a copy
+    L.replace(proj, item["id"], "assets/refs/new_picture.png")
+    new = _item(proj, name)["current"]
     assert new and new != old
     state = L.shot_state(proj)
-    assert L._pins(state["S01-01"])[coat["id"]] == new             # unlocked shot follows the new costume
-    assert L._pins(state["S01-02"])[coat["id"]] == old             # locked shot keeps its picture
+    assert L._pins(state["S01-01"])[item["id"]] == new             # unlocked shot follows the new picture
+    assert L._pins(state["S01-02"])[item["id"]] == old             # locked shot keeps its picture
 
 
 def test_replacing_a_legacy_character_picture_updates_the_older_slot_too(proj):

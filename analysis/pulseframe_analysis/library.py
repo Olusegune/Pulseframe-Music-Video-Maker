@@ -627,11 +627,10 @@ def replace(d: str, item_id: str, file: str, index: int | None = 0) -> dict:
     it["files"] = list(dict.fromkeys(files))
     _legacy_set(p, slot, it)
     lib = save_library(d, p, lib)
-    if it.get("kind") == "wardrobe":   # a new costume picture reaches the shots still pinned to the old one (locked shots stay as they are)
-        behind = pin_report(d, lib)["behind"].get(item_id, [])
-        if behind:
-            adopt(d, item_id, behind)
-            lib = load(d)[1]
+    behind = pin_report(d, lib)["behind"].get(item_id, [])   # a new picture reaches the unlocked shots still pinned to the old one; locked shots stay as they are
+    if behind:
+        adopt(d, item_id, behind)
+        lib = load(d)[1]
     return lib
 
 
