@@ -77,7 +77,7 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
     try {
       const f = await open({ multiple: false, filters: [{ name: "Pictures", extensions }] });
       if (typeof f !== "string") return;
-      if (!await ask(`Replace the picture of “${it.name}”?\n\nIts name, notes and every scene or shot it is used in stay the same. The old picture stays in the project folder. Shots already made keep their look until you make them again.`, { ok: "Replace", danger: false })) return;
+      if (!await ask(`Replace the picture of “${it.name}”?\n\nIts name, notes and every scene or shot it is used in stay the same. The old picture stays in the project folder. Shots already made keep their look until you make them again.${it.kind === "character" ? "\n\nIf the clothes change: written descriptions, style pictures and other pictures of this character still show the old ones. Change or remove those too, or the next pictures can mix both." : ""}`, { ok: "Replace", danger: false })) return;
       const rel = (await api.importReference(dir, f)).ref.replace(/^project:/, "");
       done(await api.library<Library>(dir, "replace", { id: it.id, file: rel, index: 0 }));
       setRemoved(null);

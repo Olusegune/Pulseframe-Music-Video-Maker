@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.138.0: fixes found while redoing a film
+
+- **fal prices are closer.** HappyWan estimates now count the resolution and any video you send with the request (they could be several times too low). Token-priced models count the seconds sent, and Kie's past costs are matched to the resolution.
+- **An upscale that cannot be sent says so**, instead of staying queued.
+- **fal's HappyWan Edit Video can be used.** It was treated as a lip-sync model and refused.
+- **An expired upload link is not reused.** The next try uploads the file again.
+- **Keys pressed behind an open dialog do nothing**, so a letter can no longer approve or re-render a shot.
+- **B-roll:** your own prompt, a video to follow, and an Upscale button.
+- **Replacing a character's picture warns** that other descriptions and pictures may still show the old clothes.
+- **Nano Banana 3 makes 2K pictures by default** (about $0.05 instead of $0.03 each).
+- **DaVinci Resolve gets the shot-by-shot timeline** as a second file.
+
 ## 1.137.2: the Use the new picture button works
 
 - The button on the keyframe panel failed with KeyError 'id'. It now switches the shot to the new picture.

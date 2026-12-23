@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ConfirmRender } from "./Render";
 import { ModelSelect, type Pin } from "./ModelSelect";
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
+import { openUpscale } from "./UpscaleSheet";
 import { CLIP_EXT, IMAGE_EXT } from "./OwnMedia";
 import "./simple.css";
 import "./broll.css";
@@ -58,7 +59,19 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const [vidOnce, setVidOnce] = useState<Pin | null>(null);
   const [motion, setMotion] = useState("");
   const [shape, setShape] = useState("");                             // "" = the film's own shape
+  const [words, setWords] = useState("");                             // the person's own prompt for these renders
+  const [follow, setFollow] = useState<{ ref: string; name: string } | null>(null);   // a video to follow
   const shapeOver = shape ? { _aspect: shape } : {};
+  const videoOver = { ...shapeOver, ...(words.trim() ? { prompt: words.trim() } : {}), ...(follow ? { ref_video: follow.ref } : {}) };
+  const chooseFollow = async () => {
+    setErr("");
+    try {
+      const f = await pickFile({ multiple: false, filters: [{ name: "Video", extensions: ["mp4", "mov"] }] });
+      if (typeof f !== "string") return;
+      const r = await api.importReference(dir, f);
+      setFollow({ ref: r.ref.startsWith("project:") ? r.ref : `project:${r.ref}`, name: r.name });
+    } catch (e) { setErr(errorText(e)); }
+  };
   const imagePin = imgOnce ?? pinProp ?? pin;
   const videoPin = vidOnce ?? vpin;
   useEffect(() => { try { void api.routing<{ image?: { provider?: string | null; model?: string }; pins?: { image?: { provider?: string; model?: string }; video?: { provider?: string; model?: string } } }>(dir, "status").then((r) => { const x = r.pins?.image?.provider && r.pins.image.model ? r.pins.image : r.image; if (x?.provider && x.model) setPin({ provider: x.provider, model: x.model }); const v = r.pins?.video; if (v?.provider && v.model) setVpin({ provider: v.provider, model: v.model }); }).catch(() => {}); } catch { /* no routing here */ } }, [dir]);
@@ -86,6 +99,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const fit = (want: number) => Math.min(want, dur - here, over ? Math.max(0.5, over.end - here) : Infinity);
   const freeTrack = (len: number) => (broll.find((t) => !t.locked && !(st?.clips ?? []).some((c) => c.track === t.id && c.at_s < here + len - 0.02 && c.at_s + c.seconds > here + 0.02)) ?? target)?.id;
   const picOf = (src: string) => jobs.filter((j) => j.shot_id === src && j.kind === "image" && j.state !== "dismissed").sort((a, b) => (b.created ?? 0) - (a.created ?? 0))[0];
+  const takeOf = (src: string) => jobs.filter((j) => j.shot_id === src && j.kind !== "image" && j.state === "ready").sort((a, b) => (b.created ?? 0) - (a.created ?? 0))[0];
   const needPicture = [...new Set((st?.clips ?? []).filter((c) => c.take !== "ready" && !c.source_missing).map((c) => c.source))].filter((id) => { const j = picOf(id); return !j || j.state === "failed" && !j.output; });
   const recheck = async (j: Job) => { setErr(""); try { const done = await api.resolveJob(dir, j.id, "recheck"); onQueued?.([done]); setNote("Asked the service for the finished picture again. No charge."); } catch (e) { setErr(errorText(e)); } };
   const makePictures = async () => {
@@ -102,7 +116,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
     setVconfirm(false); setErr(""); setNote("");
     try {
       for (const id of picked) { const j = picOf(id); if (j?.state === "ready") await api.library(dir, "choose_keyframe", { shot: id, job: j.id }); }
-      const out = await api.queueRender(dir, picked, videoPin.provider, videoPin.model, shapeOver, motion.trim() ? [`Camera and motion: ${motion.trim()}`] : [], "video");
+      const out = await api.queueRender(dir, picked, videoPin.provider, videoPin.model, videoOver, motion.trim() ? [`Camera and motion: ${motion.trim()}`] : [], "video");
       onQueued?.(out); setNote(`Sent ${picked.length} video${picked.length === 1 ? "" : "s"} to ${videoPin.provider}. They take a few minutes; the Studio's queue shows progress.`); setPicked([]);
     } catch (e) { setErr(errorText(e)); }
   };
@@ -285,6 +299,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
               {at.length ? <span className="br-at">On the film at {at.map((c) => <button key={c.id} className="link num" onClick={() => { setSel(c.id); onSeek?.(c.at_s); }}>{fmt(c.at_s)}</button>)}</span> : <span className="dim">Not on the film yet</span>}
               <button className="btn small primary br-put" disabled={!target} onClick={() => void place(src)}>Put on the film at {fmt(here)}</button>
               {job?.state === "ready" && <label className="br-pick"><input type="checkbox" checked={picked.includes(src.id)} onChange={(e) => setPicked((cur) => e.target.checked ? [...cur, src.id] : cur.filter((x) => x !== src.id))} aria-label={`Make a video of ${name}`} /> {video ? "Make a new video" : "Make a video"}</label>}
+              {video && takeOf(src.id) && <button className="btn small ghost" onClick={() => { const job = takeOf(src.id).id; onClose(); openUpscale({ kind: "take", shot: src.id, job }); }} title="Sharpen this video. The price is shown first.">Upscale…</button>}
               {job?.state === "failed" && job.output && job.provider_job_id && <button className="btn small" onClick={() => void recheck(job)}>Check again (no charge)</button>}
             </figcaption>
           </figure>); })}</div>
@@ -294,10 +309,13 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         <ModelSelect kind="video" label="Video model" value={videoPin} onChange={setVidOnce} />
         <ShapeSelect value={shape} onChange={setShape} />
         <label className="br-motion">How it moves (optional)<input value={motion} maxLength={300} onChange={(e) => setMotion(e.target.value)} placeholder="Camera pushes in, the ring spins faster" /></label>
+        <label className="br-motion">Your own prompt (optional)<input value={words} maxLength={2000} onChange={(e) => setWords(e.target.value)} placeholder="Replaces the wording the app writes" /></label>
+        {follow ? <span className="dim">Following {follow.name} <button className="link" onClick={() => setFollow(null)}>Take it off</button></span>
+          : <button className="btn small ghost" onClick={() => void chooseFollow()} title="Only reference-to-video models can follow a video. Some bill its seconds too.">Follow a video…</button>}
         <span className="dim">{videoPin ? `${videoPin.provider === "fal" ? `The app has no price for some fal models; at fal's listed $${FAL_LISTED_PER_S.toFixed(2)} a second this is at most about $${(paidSeconds * FAL_LISTED_PER_S).toFixed(2)}.` : "The price sheet shows the price (or credits) before anything is sent."} Each picture is made the shot's keyframe first.` : "Choose a video model first."}</span>
         <button className="btn primary" disabled={!videoPin} onClick={() => setVconfirm(true)}>Make {picked.length} video{picked.length === 1 ? "" : "s"}…</button>
       </div>}
-      {vconfirm && videoPin && createPortal(<ConfirmRender count={picked.length} seconds={0} provider={videoPin.provider} model={videoPin.model} kind="video" dir={dir} shots={picked} modelId={videoPin.model} overrides={shapeOver}
+      {vconfirm && videoPin && createPortal(<ConfirmRender count={picked.length} seconds={0} provider={videoPin.provider} model={videoPin.model} kind="video" dir={dir} shots={picked} modelId={videoPin.model} overrides={videoOver}
         onCancel={() => setVconfirm(false)} onConfirm={() => void makeVideos()} />, document.body)}
       {confirm && imagePin && createPortal(<ConfirmRender count={needPicture.length} seconds={0} provider={imagePin.provider} model={imagePin.model} kind="image" dir={dir} shots={needPicture} modelId={imagePin.model} overrides={shapeOver}
         onCancel={() => setConfirm(false)} onConfirm={() => void makePictures()} />, document.body)}
