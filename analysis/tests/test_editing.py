@@ -264,7 +264,7 @@ def test_the_door_speaks_json_and_refuses_an_unknown_action(film, capsys):
     assert ED.main(["move_cut", film, "--data", json.dumps({"left": "S01-01", "right": "S02-01", "to": 2.5})]) == 1 and "neighbours" in capsys.readouterr().out
     with pytest.raises(SystemExit, match="Unknown"):
         ED.run(film, "explode", {})
-    assert set(ED.ACTIONS) == {"state", "move_cut", "step_cut", "set_recipe", "clear_recipe", "undo", "redo"}
+    assert set(ED.ACTIONS) == {"state", "move_cut", "step_cut", "set_recipe", "clear_recipe", "switch_takes", "undo", "redo"}
 
 
 def test_a_hostile_record_cannot_put_a_nonsense_cut_into_the_plan_or_break_the_export(film):

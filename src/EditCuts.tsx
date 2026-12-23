@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { Fold } from "./Fold";
-import { api, errorText, type EditAction, type EditState } from "./api";
+import { api, errorText, type BeatEvery, type EditAction, type EditState } from "./api";
 import { clock, cutLabel, cutNote, recipeSummary, UNIT_LABEL } from "./editView";
 import * as I from "./icons";
 import "./editcuts.css";
@@ -18,6 +18,9 @@ export function EditCutsSheet({ dir, onClose, onChanged, initialShot }: { dir: s
   const [snap, setSnap] = useState(true);
   const [freezeWhere, setFreezeWhere] = useState<"start" | "end">("end");
   const [freezeSec, setFreezeSec] = useState("0.8");
+  const [every, setEvery] = useState<BeatEvery>("bar");
+  const [picked, setPicked] = useState<string[]>([]);          // takes to switch between, in the order ticked
+  useEffect(() => { setPicked([]); }, [shot]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
@@ -86,6 +89,27 @@ export function EditCutsSheet({ dir, onClose, onChanged, initialShot }: { dir: s
             <button className="btn" disabled={busy || !recipe?.freeze} onClick={() => call("set_recipe", { shot, freeze: {} }, "Freeze taken off.")}>Take the freeze off</button>
           </div>
           <p className="dim">A freeze never takes more than the shot can spare. Both are put on when the film is exported; the take itself is never changed. Speed and which part of the take shows are in the shot's Take window.</p>
+        </Fold>
+
+        <Fold id="ec-beat" title="Cut on the beat" hint={recipe?.punch ? "set" : ""} defaultOpen={!!recipe?.punch}>
+          <label className="field"><span>In shot</span>
+            <select className="text-input" value={shot} onChange={(e) => setShot(e.target.value)}>{st.shots.map((s) => <option key={s.id} value={s.id}>{s.id}</option>)}</select></label>
+          <label className="field"><span>Cut every</span>
+            <select className="text-input" value={every} onChange={(e) => setEvery(e.target.value as BeatEvery)}><option value="beat">beat</option><option value="bar">bar</option><option value="2bars">two bars</option></select></label>
+          <div className="ec-go" role="group" aria-label="Close-ups">
+            {([[1.12, "Gentle close-ups"], [1.22, "Close-ups"], [1.4, "Tight close-ups"]] as const).map(([zoom, label]) => (
+              <button key={zoom} className="btn" disabled={busy} aria-pressed={recipe?.punch?.zoom === zoom} onClick={() => call("set_recipe", { shot, punch: { every, zoom } }, "Close-ups set.")}>{label}</button>))}
+            <button className="btn" disabled={busy || !recipe?.punch} onClick={() => call("set_recipe", { shot, punch: {} }, "Close-ups taken off.")}>Take them off</button>
+          </div>
+          <p className="dim">The full picture and the close-up take turns, changing on the song. Put on when the film is exported; the take is never changed.</p>
+          {(st.takes?.[shot]?.length ?? 0) > 1 ? <fieldset>
+            <legend>Switch between takes of this performance</legend>
+            {st.takes![shot].map((t, i) => (
+              <label key={t.id} className="ly-check"><input type="checkbox" checked={picked.includes(t.id)} disabled={busy}
+                onChange={(e) => setPicked((p) => e.target.checked ? [...p, t.id] : p.filter((x) => x !== t.id))} /> Take {i + 1} · {t.model}{picked[0] === t.id ? " (the base: its sound and length)" : ""}</label>))}
+            <button className="btn" disabled={busy || picked.length < 2 || picked.length > 6} onClick={async () => { if (await call("switch_takes", { shot, takes: picked, every }, "Made a new take that switches between them. Your other takes are kept.")) setPicked([]); }}>Make the switching take</button>
+            <p className="dim">For lips to stay in time, choose takes of the same performance, such as one take in different outfits. Free; to go back, approve an earlier take.</p>
+          </fieldset> : <p className="dim">A shot with two or more video takes can also switch between them.</p>}
         </Fold>
 
         <div className="rv-foot">
