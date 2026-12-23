@@ -43,6 +43,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const setStems = (v: boolean) => { setStemsState(v); writeFlag("pf-editor-stems", v); };
   const [phone, setPhoneState] = useState(() => readFlag("pf-export-phone", false));     // also a small copy for phones
   const setPhone = (v: boolean) => { setPhoneState(v); writeFlag("pf-export-phone", v); };
+  const [clean, setClean] = useState(false);                                             // no text on the picture; never remembered, so a later export is not bare by surprise
   const [quality, setQuality] = useState<Quality | "">("");                              // empty: the film as it is made, no extra file
   const [sound, setSound] = useState<SoundId | "">("");                                 // empty: the quality's own sound
   const [fit, setFit] = useState<Fit>("fill");
@@ -73,7 +74,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   const run = async () => {
     setPkg(null); setError(""); setResult(null); setProgress({ stage: "starting", p: 0 });
     try {
-      setResult(await api.exportProject(dir, preset === CUSTOM ? "youtube" : preset, { size: preset === CUSTOM ? `${size?.w}x${size?.h}` : undefined, force: goAnyway, folder, name: fileName, phone, quality: quality || null, audio: sound || null, fit, focus }));
+      setResult(await api.exportProject(dir, preset === CUSTOM ? "youtube" : preset, { size: preset === CUSTOM ? `${size?.w}x${size?.h}` : undefined, force: goAnyway, folder, name: fileName, phone, quality: quality || null, audio: sound || null, fit, focus, clean }));
       refreshCheck();
     } catch (e) { setError(errorText(e)); }
     finally { setProgress(null); }
@@ -121,7 +122,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
     { id: "hand", label: "Hand off" },
   ];
   const nowSize = preset === CUSTOM ? (size ? `${size.w}×${size.h}` : "custom size") : `${PRESETS.find((x) => x.id === preset)?.label ?? ""} ${PRESETS.find((x) => x.id === preset)?.sub ?? ""}`.trim();
-  const choice = `${nowSize} · ${quality ? QUALITIES.find((q) => q.id === quality)!.label : "as made"}${phone ? " · phone copy" : ""}`;
+  const choice = `${nowSize} · ${quality ? QUALITIES.find((q) => q.id === quality)!.label : "as made"}${phone ? " · phone copy" : ""}${clean ? " · no text" : ""}`;
   const moveTab = (e: React.KeyboardEvent, i: number) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
@@ -240,6 +241,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
             </>}
           </div>
         </div>}
+        {!progress && !result && <label className="sp-check exp-phone" title="Leaves out titles, on-screen text and captions on the picture. The captions file (.srt) is still written, and your text stays as it is in the project.">
+          <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> No text on the picture (for editing elsewhere)</label>}
         {!progress && !result && <label className="sp-check exp-phone"><input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} /> Also make a small copy for phones (easy to download or send)</label>}
         </div>
 

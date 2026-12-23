@@ -672,6 +672,31 @@ def composition(d: str) -> dict:
 
 # ---------------------------------------------------------------- export: the B-roll layers over the finished main picture
 
+SLIVER_FRAMES = 2       # a gap this short between a cutaway and a cut is not meant: it flashes the picture underneath for a frame or two
+
+
+def close_slivers(segs: list[dict], cuts: set[int]) -> list[dict]:
+    """Stretch a full-frame cutaway over a gap of SLIVER_FRAMES or less to the next cut of the film or the next cutaway, and back over one before it.
+    Only the drawn film changes: the timeline keeps what the person placed. An edge that fades, and a clip that is small, moved or see-through, is left alone."""
+    full = [i for i, s in enumerate(segs) if s["scale"] >= 0.999 and s["opacity"] >= 0.999 and not s["x"] and not s["y"]]
+    out = list(segs)
+    starts = cuts | {segs[i]["at"] for i in full}
+    for i in full:                                   # first each end forwards
+        s, end = out[i], out[i]["at"] + out[i]["len"]
+        after = 0 if s["fade_out"] else min((t - end for t in starts if 0 < t - end <= SLIVER_FRAMES), default=0)
+        if after:
+            out[i] = {**s, "len": s["len"] + after}
+    ends = cuts | {out[i]["at"] + out[i]["len"] for i in full}
+    for i in full:                                   # then each start back, where no clip already runs up to it
+        s, at = out[i], out[i]["at"]
+        if s["fade_in"] or any(out[j]["at"] + out[j]["len"] == at for j in full):
+            continue
+        before = min((at - t for t in ends if 0 < at - t <= SLIVER_FRAMES), default=0)
+        if before:                                   # where the clip can be read earlier it is, so what is on screen keeps its time
+            out[i] = {**s, "at": at - before, "len": s["len"] + before, "src_in": s["src_in"] - before if s["src_in"] >= before else s["src_in"]}
+    return out
+
+
 ONE_PASS = 24           # clips composited in one pass over the film; more than that are laid in further passes, in the same bottom-to-top order
 
 
@@ -718,15 +743,16 @@ def _look(seg: dict, j: int, w: int, h: int, origin: int) -> list[str]:
         steps.append(f"fade=t=out:st={(seg['len'] - seg['fade_out']) / FPS:.4f}:d={seg['fade_out'] / FPS:.4f}:alpha=1")
     if seg["opacity"] < 0.999:
         steps.append(f"colorchannelmixer=aa={seg['opacity']:.3f}")
-    steps.append(f"setpts=PTS-STARTPTS+{a:.6f}/TB")
+    # in whole ticks of the piece's own clock: a time written in seconds was cut down to the tick below, which lost the clip's last frame and showed the shot under it
+    steps.append(f"setpts=PTS-STARTPTS+round({seg['at'] - origin}/({FPS}*TB))")
     ox, oy = f"(W-w)/2+{seg['x']:.5f}*W", f"(H-h)/2+{seg['y']:.5f}*H"
     return [f"[{j}:v]{','.join(steps)}[b{j}]",
             f"[{{last}}][b{j}]overlay=x={ox}:y={oy}:format=auto:eof_action=pass:enable='gte(t,{a - 0.0001:.6f})*lt(t,{z - 0.0001:.6f})'[o{j}]"], alpha
 
 
-def composite(d: str, video: str, w: int, h: int, origin_frame: int = 0, length_frames: int | None = None) -> int:
+def composite(d: str, video: str, w: int, h: int, origin_frame: int = 0, length_frames: int | None = None, cuts: set[int] | None = None) -> int:
     """Lay the B-roll layers over `video` (the finished main picture, whose first frame is song frame `origin_frame`), then mix in any B-roll sound that is switched on.
-    Returns how many clips were laid. A project without B-roll is not touched."""
+    Returns how many clips were laid. A project without B-roll is not touched. `cuts`: the song frames where the main picture changes (see close_slivers)."""
     from . import export
     hi = origin_frame + length_frames if length_frames is not None else None
 
@@ -741,7 +767,7 @@ def composite(d: str, video: str, w: int, h: int, origin_frame: int = 0, length_
             s["fade_out"] = min(s.get("fade_out", 0), s["len"])
         return s if s["len"] > 0 else None
 
-    segs = [x for x in (window(s) for s in resolve(d) if not s["covered"]) if x]
+    segs = close_slivers([x for x in (window(s) for s in resolve(d) if not s["covered"]) if x], cuts or set())
     snds = [x for x in (window({**s, "kind": "video"}) for s in sounding(d)) if x]
     if not segs and not snds:
         return 0

@@ -717,6 +717,10 @@ Once a film is exported, **Send to Premiere Pro** or **Send to DaVinci Resolve**
 
 ---
 
+**A copy with no text.** Tick **No text on the picture** under Deliver to leave out titles, on-screen text and captions, for editing elsewhere. The captions file (.srt) is still written and your text stays in the project. The box is off again the next time.
+
+**Chapter titles.** **+ Chapter title** under On-screen text adds a thin gold title in the upper left: type the number, the name and a short line on three lines, then give it a start and end.
+
 **Small copy for phones.** Tick **Also make a small copy for phones** in Export to get a second, smaller file beside the film that is easy to download or send.
 
 **Shots you hardly see.** If a cutaway or title covers most of a shot, the shot's panel says how much is seen and offers **Show the whole take** (free). For a sung shot it tells you what to move instead, because the mouth must stay in time.

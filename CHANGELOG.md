@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.139.0: clean cuts, a copy with no text, chapter titles
+
+- **No more one-frame flashes at cutaways.** Some cutaways lost their last frame, and a cutaway ending a frame or two short of a cut showed the picture underneath. Both are fixed in the exported film; your timeline is not changed.
+- **No text on the picture** (Export, Deliver) makes a copy without titles, on-screen text or captions.
+- **+ Chapter title** adds a thin gold title under On-screen text.
+- **The upscale window remembers** the tool, size and Topaz model you used last.
+
 ## 1.138.0: fixes found while redoing a film
 
 - **fal prices are closer.** HappyWan estimates now count the resolution and any video you send with the request (they could be several times too low). Token-priced models count the seconds sent, and Kie's past costs are matched to the resolution.
