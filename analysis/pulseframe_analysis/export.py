@@ -290,11 +290,12 @@ def hold_small_gaps(shots: list, duration: float) -> list:
 
 
 def build(d: str, preset_key: str, window: tuple[float, float] | None = None, size: tuple[int, int] | None = None, force: bool = False, tag: str = "",
-          folder: str | None = None, name: str | None = None, fit: str = "fill", focus: float = 0.5) -> dict:
+          folder: str | None = None, name: str | None = None, fit: str = "fill", focus: float = 0.5, clean: bool = False) -> dict:
     """The film. `window` (seconds, start and end): only that part, drawn with its layers, captions and the sound for it (a preview).
     `size` (width, height): a size of your own instead of a preset. `force`: export even when the Export Guardian finds something that should stop it.
     `tag`: a word put in a preview's file name (two previews made in the same minute, such as the two cuts of a comparison, then keep their own files).
-    `fit` and `focus`: how a take that is not the frame's shape is shaped to it (deliver.reframe_filter): cropped to fill, the crop placed sideways by `focus`, or kept whole over a blurred copy of itself."""
+    `fit` and `focus`: how a take that is not the frame's shape is shaped to it (deliver.reframe_filter): cropped to fill, the crop placed sideways by `focus`, or kept whole over a blurred copy of itself.
+    `clean`: draw no on-screen text and no captions (the captions file beside the film is still written, and nothing in the project is switched off)."""
     preset = {"label": f"Custom {size[0]}x{size[1]}", "w": size[0], "h": size[1]} if size else PRESETS[preset_key]
     if size:
         preset_key = f"custom_{size[0]}x{size[1]}"
@@ -515,12 +516,13 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
     from . import timeline   # B-roll clips laid over the finished main picture, before text is drawn on top (nothing happens without B-roll)
     if os.path.exists(os.path.join(d, "timeline.json")):
         emit(event="progress", stage="adding B-roll", progress=0.95)
-        timeline.composite(d, out_path, w, h, origin_frame=base, length_frames=sum(s[3] for s in segments))
+        timeline.composite(d, out_path, w, h, origin_frame=base, length_frames=sum(s[3] for s in segments),
+                           cuts={base + sum(s[3] for s in segments[:i]) for i in range(1, len(segments))})
     from . import overlays   # on-screen text, drawn over the finished picture (one more pass, only when there is any)
     from . import captions
-    if any(o.get("enabled", True) for o in overlays.load(d)) or captions.load(d)["enabled"]:
+    if not clean and (any(o.get("enabled", True) for o in overlays.load(d)) or captions.load(d)["enabled"]):
         emit(event="progress", stage="adding on-screen text", progress=0.97)
-    ov = overlays.burn(d, out_path, w, h, FPS, length, origin=base / FPS)
+    ov = {"count": 0, "captions": 0} if clean else overlays.burn(d, out_path, w, h, FPS, length, origin=base / FPS)
     if win:                                    # cut the assembled pieces down to exactly the part asked for
         cut = out_path + ".cut.mp4"
         _run(["-ss", f"{win[0] - base / FPS:.4f}", "-i", out_path, "-t", f"{win[1] - win[0]:.3f}", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p",
@@ -641,6 +643,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--platform", help="a platform's profile (youtube, tiktok, reels...): its frame shape and quality, unless you give them")
     p.add_argument("--fit", choices=["fill", "blur"], default="fill", help="fill: crop to the frame; blur: keep the whole picture over a blurred copy")
     p.add_argument("--focus", type=float, default=0.5, help="where a crop sits sideways, 0 (left) to 1 (right)")
+    p.add_argument("--clean", action="store_true", help="leave out all on-screen text and captions; the project is not changed")
     p.add_argument("--force", action="store_true", help="export even if the Export Guardian finds a problem that would stop it")
     p.add_argument("--folder", help="the folder the film is written to (full path); by default <project>/exports")
     p.add_argument("--name", help="the file's name, without .mp4; by default '<title> - <format> - <date and time>'")
@@ -655,7 +658,7 @@ def main(argv: list[str]) -> int:
             prof = deliver.platform(a.platform, preset_for((_read(os.path.join(a.project, "project.json"), {}) or {}).get("aspect_ratio")))
             quality = quality or prof["quality"]
             preset = prof["preset"] if "--preset" not in argv else preset
-        result = build(a.project, "preview" if win and preset == "youtube" else preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name, fit=a.fit, focus=a.focus)
+        result = build(a.project, "preview" if win and preset == "youtube" else preset, win, parse_size(a.size) if a.size else None, a.force, folder=a.folder, name=a.name, fit=a.fit, focus=a.focus, clean=a.clean)
         if quality and not win:
             emit(event="progress", stage="making the delivery file", progress=0.99)
             try:

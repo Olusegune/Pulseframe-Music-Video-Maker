@@ -3350,7 +3350,7 @@ async fn undo_command(app: AppHandle, dir: String, id: String) -> Result<Value, 
 #[allow(clippy::too_many_arguments)]   // the command's arguments are the frontend's call signature
 async fn export_project(app: AppHandle, dir: String, preset: String, window: Option<Vec<f64>>, size: Option<String>, force: Option<bool>,
                         folder: Option<String>, name: Option<String>, phone: Option<bool>,
-                        quality: Option<String>, audio: Option<String>, fit: Option<String>, focus: Option<f64>) -> Result<Value, String> {
+                        quality: Option<String>, audio: Option<String>, fit: Option<String>, focus: Option<f64>, clean: Option<bool>) -> Result<Value, String> {
     let dir = project_dir(&dir)?.to_string_lossy().to_string();
     let delivery = delivery_args(quality.as_deref(), audio.as_deref(), fit.as_deref(), focus)?;
     if let Some(sz) = &size {      // width x height, digits only: the engine checks the range
@@ -3369,6 +3369,9 @@ async fn export_project(app: AppHandle, dir: String, preset: String, window: Opt
         }
         if force.unwrap_or(false) {
             args.push("--force".into());
+        }
+        if clean.unwrap_or(false) {
+            args.push("--clean".into());
         }
         if phone.unwrap_or(false) {
             args.push("--phone".into());

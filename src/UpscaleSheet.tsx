@@ -7,6 +7,15 @@ import * as I from "./icons";
 export type UpscaleRequest = { kind: "keyframe" | "take"; shot: string; job?: string };
 export const openUpscale = (req: UpscaleRequest) => window.dispatchEvent(new CustomEvent("pf-open-upscale", { detail: req }));
 
+/** The tool, size and Topaz model chosen last time, for pictures and for videos apart. Smoother motion costs more, so it is asked for each time. */
+export type UpscalePick = { tool?: string; factor?: number; models?: Record<string, string> };
+export function readPick(media: string): UpscalePick {
+  try { const v = JSON.parse(localStorage.getItem(`pf-upscale-${media}`) ?? "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+}
+export function writePick(media: string, pick: UpscalePick) {
+  try { localStorage.setItem(`pf-upscale-${media}`, JSON.stringify(pick)); } catch { /* storage off: the choice just is not remembered */ }
+}
+
 const SERVICE: Record<string, string> = { kie: "Kie.ai", fal: "fal.ai", google: "Google Gemini", topaz: "Topaz Labs" };
 
 /** What each choice means, in words: the tool, how much bigger, what it costs. Pure display. */
@@ -46,8 +55,11 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
   const media = req.kind === "keyframe" ? "image" : "video";
   const [tools, setTools] = useState<UpscaleTool[]>([]);
   const [tool, setTool] = useState("");
-  const [factor, setFactor] = useState(2);
-  const [model, setModel] = useState("");
+  const [factor, setFactorState] = useState(() => (readPick(media).factor === 4 ? 4 : 2));
+  const [model, setModelState] = useState("");
+  const chooseTool = (id: string) => { setTool(id); setModelState(readPick(media).models?.[id] ?? ""); writePick(media, { ...readPick(media), tool: id }); };
+  const setFactor = (n: number) => { setFactorState(n); writePick(media, { ...readPick(media), factor: n }); };
+  const setModel = (id: string) => { setModelState(id); writePick(media, { ...readPick(media), models: { ...readPick(media).models, [tool]: id } }); };
   const [smooth, setSmooth] = useState(false);
   const [busy, setBusy] = useState("");
   const [done, setDone] = useState<UpscaleRun | null>(null);
@@ -55,7 +67,10 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
   const [err, setErr] = useState("");
   const load = () => api.upscale<{ runs: UpscaleRun[] }>(dir, "status", { shot: req.shot }).then((r) => setPast(r.runs.filter((x) => x.kind === req.kind && x.state === "ready"))).catch(() => {});
   useEffect(() => {
-    api.upscale<{ tools: UpscaleTool[] }>(dir, "tools", { media }).then((r) => { setTools(r.tools); setTool((r.tools.find((x) => x.ready) ?? r.tools[0])?.id ?? ""); }).catch((e) => setErr(errorText(e)));
+    api.upscale<{ tools: UpscaleTool[] }>(dir, "tools", { media }).then((r) => { setTools(r.tools);
+      const last = readPick(media), id = (r.tools.find((x) => x.ready && x.id === last.tool) ?? r.tools.find((x) => x.ready) ?? r.tools[0])?.id ?? "";
+      setTool(id); setModelState(last.models?.[id] ?? "");
+    }).catch((e) => setErr(errorText(e)));
     load();
     const un = api.onEngine((e: EngineEvent) => { if (e.task === "upscale" && e.stage) setBusy(e.stage.charAt(0).toUpperCase() + e.stage.slice(1) + "…"); });
     return () => { un.then((f) => f()); };
@@ -106,7 +121,7 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
         <p className="sub">Sharper and larger: Topaz, Recraft and others. With your own Topaz key you also choose the Topaz model. {req.kind === "keyframe"
           ? "The upscaled picture becomes the keyframe for this shot (takes already made from it stay as they are)."
           : "The upscaled video is added as a new take of this shot and used in the film; the original take is kept."}</p>
-        {tools.length === 0 && !err ? <p className="dim">Looking for upscalers…</p> : <UpscaleChoices tools={tools} tool={tool} factor={factor} busy={!!busy} onTool={(id) => { setTool(id); setModel(""); }} onFactor={setFactor} model={model} onModel={setModel} smooth={smooth} onSmooth={setSmooth} />}
+        {tools.length === 0 && !err ? <p className="dim">Looking for upscalers…</p> : <UpscaleChoices tools={tools} tool={tool} factor={factor} busy={!!busy} onTool={chooseTool} onFactor={setFactor} model={model} onModel={setModel} smooth={smooth} onSmooth={setSmooth} />}
         {tools.length > 0 && !tools.some((x) => x.ready) && <p className="mp-warn" role="note">No upscaler is ready: add your Kie.ai, fal.ai or Topaz key in Settings.</p>}
         <div className="wiz-row" style={{ marginTop: 12 }}>
           <button className="btn primary" onClick={go} disabled={!!busy || !chosen?.ready}>{busy || verb}</button>
