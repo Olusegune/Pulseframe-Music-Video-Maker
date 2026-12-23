@@ -12,6 +12,7 @@
 - **Nano Banana 3 makes 2K pictures by default** (about $0.05 instead of $0.03 each).
 - **DaVinci Resolve gets the shot-by-shot timeline** as a second file.
 - A project file is only uploaded when it is really inside the project folder.
+- **Security:** pypdf (the PDF reader) 7.4.2 clears advisory CVE-2026-150312.
 
 ## 1.137.2: the Use the new picture button works
 
