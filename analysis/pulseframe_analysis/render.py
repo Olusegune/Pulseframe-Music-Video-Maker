@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
-from .safe import sha1 as _sha1
+from .safe import sha1 as _sha1, inside
 import json
 import math
 import mimetypes
@@ -225,7 +225,9 @@ def capabilities(fields: list[dict], roles: dict) -> dict:
     dur = f.get(roles.get("duration", ""), {})
     return {"image_refs": count("ref_images"), "video_refs": count("ref_videos"), "audio_refs": count("ref_audio"),
             "first_frame": "first_frame" in roles, "last_frame": "last_frame" in roles,
-            "kind": "video" if "duration" in roles else "lipsync" if "src_video" in roles else "image",
+            # a model that redraws a video from words (no sound to sync to) is an editor, not a lip-sync pass
+            "kind": "video" if "duration" in roles else "edit" if "src_video" in roles and "prompt" in roles and "src_audio" not in roles
+                    else "lipsync" if "src_video" in roles else "image",
             "durations": [str(x) for x in dur.get("enum") or []] or None,
             "duration_range": [dur.get("minimum"), dur.get("maximum")] if dur.get("minimum") is not None else None,
             "aspect_ratios": f.get(roles.get("aspect_ratio", ""), {}).get("enum"),
@@ -918,7 +920,7 @@ def picture_size(project: dict, man: dict) -> str | None:
     want = project.get("picture_size")
     if want not in PICTURE_SIZES:
         model = str(man.get("model", ""))
-        want = "2K" if "gemini-3-pro-image" in model or "nano-banana-pro" in model else "1K"
+        want = "2K" if "gemini-3-pro-image" in model or "nano-banana-pro" in model or model == NANO_BANANA_3 else "1K"      # 1K is softer than the film
     have = [s for s in PICTURE_SIZES if s in f["enum"]]
     below = [s for s in have if PICTURE_SIZES.index(s) <= PICTURE_SIZES.index(want)]
     return below[-1] if below else have[0]
@@ -1077,6 +1079,11 @@ def compile_request(shot: dict, scene: dict | None, plan: dict, project: dict, m
     roles, fields = man["roles"], {f["name"]: f for f in man["inputs"]}
     overrides = dict(overrides or {})
     project = shaped(project, overrides.pop("_aspect", None))              # a cutaway can be asked for in its own shape (B-roll)
+    ref_video = overrides.pop("ref_video", None)      # "a video to follow", whatever this model calls that setting (B-roll)
+    if ref_video:
+        if "ref_videos" not in roles or not str(ref_video).startswith(PROJECT_MEDIA):
+            raise SystemExit(f"{man.get('title') or man.get('model')} can't follow a video. Choose a reference-to-video model, or take the video off.")
+        overrides[roles["ref_videos"]] = [ref_video]
     payload: dict = {}
     look = resolve_look(project, (scene or {}).get("number"), shot.get("id"))  # the same look wording goes into every shot of the project (a scene played in its own look gets that one)
     from . import styleguard as SG   # a stylised look is kept: words that ask for a photograph, from elsewhere in the prompt, are reworded (see styleguard.py)
@@ -2212,6 +2219,9 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
     cache = _read(cache_path, {})
     # Kie deletes temporary uploads after about a day (seen 404 at ~26 h): reuse for 12 h at most
     ttl = 12 * 3600 if provider.name == "kie" else 6 * 86400
+    # a render that failed because a link had expired: nothing uploaded before that moment is trusted again (re-uploading is free)
+    dead = max((j.get("updated", 0) for j in _read(os.path.join(d, "jobs.json"), {}).get("jobs", [])
+                if j.get("provider") == provider.name and j.get("error_kind") == "expired_input"), default=0)
     out, skipped = [], []
     for f in files:
         g = _plain_reference(d, f)
@@ -2225,6 +2235,8 @@ def _uploaded(d: str, provider, files: list[dict]) -> list[dict]:
         hit = cache.get(key)
         if hit and provider.name == "kie" and " " in hit["url"]:
             hit = None   # uploaded under the old name, with spaces
+        if hit and hit["at"] <= dead:
+            hit = None
         if hit and time.time() - hit["at"] > 3600 and not _still_there(hit["url"]):
             hit = None   # the provider already removed it: upload again rather than send a dead link
         if not hit or time.time() - hit["at"] > ttl:
@@ -2777,9 +2789,10 @@ def _submit_motion(d: str, store: Store, project: dict, p, j: dict) -> None:
     problems = validate_request(man, payload)
     if problems:
         raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
+    sent = sent_video_seconds(d, man, payload)      # measured before the files become links
     payload = _resolve_project_media(d, p, payload)
     try:
-        est = estimate_payload(j["provider"], j["model"], man, payload)
+        est = estimate_payload(j["provider"], j["model"], man, payload, sent)
     except Exception:
         est = {"usd": None}
     store.begin_send(j, payload=payload, attempts=j["attempts"] + 1, estimate_usd=est.get("usd"), keyframe_ref=None)
@@ -2913,10 +2926,11 @@ def _submit(d: str, store: Store, project: dict, p, j: dict) -> None:
     problems = validate_request(man, payload)
     if problems:
         raise RequestProblem(f"Not sent (nothing was charged). {man['title']}: " + "; ".join(problems) + ".")
+    sent = sent_video_seconds(d, man, payload)      # measured before the files become links
     payload = _resolve_project_media(d, p, payload)
     # Persist intent BEFORE the billable call; the id is persisted the moment it returns.
     try:
-        est = estimate_payload(j["provider"], j["model"], man, payload)
+        est = estimate_payload(j["provider"], j["model"], man, payload, sent)
         if j.get("previs") and j["provider"] == "kie":
             from . import previs
             est = with_input_video(est, j["model"], payload, previs.sent_seconds(d, j["shot_id"], j["previs"]))
@@ -3224,8 +3238,8 @@ def _resolve_project_media(d: str, provider, payload: dict) -> dict:
     """Director Mode uploads are stored in the project as `project:<relative path>`; upload them now."""
     def conv(v):
         if isinstance(v, str) and v.startswith(PROJECT_MEDIA):
-            local = os.path.join(d, v[len(PROJECT_MEDIA):])
-            if not os.path.exists(local):
+            local = inside(d, v[len(PROJECT_MEDIA):])      # a project from elsewhere may name "../" and reach other files
+            if not local or not os.path.exists(local):
                 raise SystemExit(f"Reference file missing: {v[len(PROJECT_MEDIA):]}")
             return _upload_cached(d, provider, local)
         if isinstance(v, list):
@@ -3441,9 +3455,22 @@ def token_unit(unit: str) -> int | None:
 MAX_SANE_REQUEST_USD = 100.0      # a single shot costing more than this is a mistake in the arithmetic, not a price
 
 
-def estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dict:
+def sent_video_seconds(d: str, man: dict, values: dict) -> tuple[float, float]:
+    """Seconds of video this request sends: (the video being edited, the reference videos). Only files of the project can be measured."""
+    from .fit import media_seconds
+
+    def secs(v) -> float:
+        if isinstance(v, list):
+            return sum(secs(x) for x in v)
+        full = inside(d, v[len(PROJECT_MEDIA):]) if isinstance(v, str) and v.startswith(PROJECT_MEDIA) else None
+        return media_seconds(full, d) if full else 0.0
+    roles = man.get("roles") or {}
+    return secs(values.get(roles.get("src_video", ""))), secs(values.get(roles.get("ref_videos", "")))
+
+
+def estimate_payload(provider: str, model: str, man: dict, payload: dict, sent: tuple[float, float] = (0.0, 0.0)) -> dict:
     """Best-effort USD estimate for one request. Returns {'usd': float|None, 'basis': str}."""
-    e = _estimate_payload(provider, model, man, payload)
+    e = _estimate_payload(provider, model, man, payload, sent)
     if e.get("usd") is not None and e["usd"] > MAX_SANE_REQUEST_USD:
         return {"usd": None, "basis": "The price could not be worked out reliably for this model. Check fal.ai's price list before rendering."}
     return e
@@ -3480,7 +3507,12 @@ def _kie_listed(model: str, payload: dict) -> dict:
     return {"usd": round(rate * secs, 3), "basis": f"${rate}/s x {secs:g}s at {resolution} (Kie's list price)"}
 
 
-def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> dict:
+# fal's price feed gives one per-second figure for HappyWan: its 480p rate. 720p costs twice that and 1080p four times,
+# and a video sent in is billed by the second too (fal's model pages, read 2026-12-22).
+FAL_HAPPYWAN_BY_RESOLUTION = {"480P": 1, "720P": 2, "1080P": 4}
+
+
+def _estimate_payload(provider: str, model: str, man: dict, payload: dict, sent: tuple[float, float] = (0.0, 0.0)) -> dict:
     if provider == "kie" and model in KIE_PER_SECOND:
         return _kie_listed(model, payload)
     if provider == "comfyui":
@@ -3508,6 +3540,15 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
     roles = man["roles"]
     secs = float(str(payload.get(roles.get("duration", "duration"), 5)).rstrip("s") or 5)
     unit, unit_price = price.get("unit", ""), float(price.get("unit_price", 0))
+    src_s, ref_s = sent
+    if src_s and "duration" not in roles:
+        secs = src_s                                   # an edit comes out as long as the video it was given
+    if "second" in unit and model.startswith("alibaba/happy-wan/"):
+        res = str(payload.get(roles.get("resolution", "resolution")) or "1080p").upper()
+        rate = round(unit_price * FAL_HAPPYWAN_BY_RESOLUTION.get(res, 4), 4)
+        total = secs + src_s + ref_s
+        basis = f"${rate}/s x {total:g}s at {res}" + (f" ({secs:g}s made + {src_s + ref_s:g}s of video sent)" if src_s or ref_s else "")
+        return {"usd": round(rate * total, 3), "basis": basis}
     if "second" in unit:
         return {"usd": round(unit_price * secs, 3), "basis": f"${unit_price}/s × {secs:g}s"}
     if "minute" in unit:
@@ -3518,7 +3559,7 @@ def _estimate_payload(provider: str, model: str, man: dict, payload: dict) -> di
         m = re.match(r"^(\d+):(\d+)$", str(payload.get(roles.get("aspect_ratio", "aspect_ratio"), "16:9")))
         ar = int(m.group(1)) / int(m.group(2)) if m else 16 / 9
         w_px, h_px = (h * ar, h) if ar >= 1 else (h, h / ar)
-        tokens = w_px * h_px * 24 * secs / 1024
+        tokens = w_px * h_px * 24 * (secs + src_s + ref_s) / 1024      # ByteDance bills the seconds sent in as well as those made
         per = token_unit(unit)
         if not per:
             return {"usd": None, "basis": f"Billed per {unit}."}
@@ -3556,12 +3597,28 @@ def _seconds_of(value) -> float:
         return 0.0
 
 
-def kie_credits_for(jobs: list[dict], model: str, seconds: float = 0.0) -> float | None:
+# What a model that publishes no list price costs at each size, against 720p, as billed (Seedance 2: 41 credits a second at 720p, 102 at 1080p).
+KIE_RESOLUTION_WEIGHT = {"480P": 0.5, "720P": 1.0, "1080P": 2.5, "4K": 5.0}
+
+
+def _weight(resolution) -> float:
+    return KIE_RESOLUTION_WEIGHT.get(str(resolution or "").upper(), 0.0)
+
+
+def kie_credits_for(jobs: list[dict], model: str, seconds: float = 0.0, resolution: str | None = None) -> float | None:
     """What one render of this length is likely to cost on Kie, from what the model charged before. Kie charges by clip
     length (a 10 s clip costs more than a 6 s one), so a longer clip is never priced as a shorter one. `seconds` 0: a picture."""
-    seen = [(_seconds_of((j.get("payload") or {}).get("duration")), float(j["cost"])) for j in jobs
-            if j.get("provider") == "kie" and j.get("model") == model and j.get("cost")]
+    billed = [j for j in jobs if j.get("provider") == "kie" and j.get("model") == model and j.get("cost")]
     mem = kie_cost_memory()
+    want = _weight(resolution)
+
+    def at_size(j) -> float:       # what that render would have cost at the size asked for now
+        had = _weight((j.get("payload") or {}).get("resolution"))
+        return float(j["cost"]) * (want / had if want and had else 1.0)
+    if want and (sized := [j for j in billed if _weight((j.get("payload") or {}).get("resolution")) == want]
+                 or [j for j in billed if _weight((j.get("payload") or {}).get("resolution"))]):
+        billed, mem = sized, {}    # the memory below does not say what size it was: real renders that do are better
+    seen = [(_seconds_of((j.get("payload") or {}).get("duration")), at_size(j)) for j in billed]
     seen += [(_seconds_of(k.rsplit("@", 1)[1]), float(v)) for k, v in mem.items() if k.startswith(model + "@")]
     timed = [(s, c) for s, c in seen if s > 0]
     if seconds > 0 and timed:
@@ -3710,6 +3767,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
     paid_s = used_s = 0.0
     over: list[dict] = []
     lengths: list[tuple[str, float]] = []   # the model and clip length each shot is really sent with: Kie's price follows both
+    sizes: list = []                        # and the resolution
     for sid in shot_ids:
         shot, scene = _shot(plan, sid)
         sman, srefs = man, refs
@@ -3725,11 +3783,12 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
                 srefs = refs + [{"label": "end frame", "url": "x", "endframe": True}]
         payload = compile_request(shot, scene, plan, project, sman, srefs, overrides=overrides, native=native_for(d, shot, sman) if kind == "video" else None,
                                   said=_said_for(d, shot, plan, sman) if kind == "video" else None)
-        e = estimate_payload(provider, sman["model"], sman, payload)
+        e = estimate_payload(provider, sman["model"], sman, payload, sent_video_seconds(d, sman, {**payload, **overrides}))
         if kind == "video" and provider == "kie":
             from . import previs
             e = with_input_video(e, sman["model"], payload, previs.sent_seconds(d, sid, previs.chosen_route(d, sid)))
         lengths.append((sman["model"], _seconds_of(payload.get(sman["roles"]["duration"])) if "duration" in sman["roles"] else 0.0))
+        sizes.append(payload.get(sman["roles"].get("resolution", "resolution")))
         if kind == "video" and native_problem(d, shot, sman):
             blocked_native.append(sid)
         if "audio" in sman["roles"] and payload.get(sman["roles"]["audio"]) is True:
@@ -3778,7 +3837,7 @@ def estimate(d: str, shot_ids: list[str], provider: str, model: str | None, kind
                                  "so treat the price as a minimum.")
     if provider == "kie" and man["model"] not in KIE_PER_SECOND:   # no list price: estimate from what this model actually cost before
         jobs = Store(d).jobs
-        each = [kie_credits_for(jobs, m, secs) or kie_credits_for(jobs, man["model"], secs) for m, secs in lengths]
+        each = [kie_credits_for(jobs, m, secs, size) or kie_credits_for(jobs, man["model"], secs, size) for (m, secs), size in zip(lengths, sizes)]
         if each and all(each):
             from .budget import KIE_USD_PER_CREDIT
             total_credits = sum(each)

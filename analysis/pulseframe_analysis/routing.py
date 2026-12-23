@@ -205,7 +205,8 @@ def pending_usd(d: str) -> float:
         if j.get("estimate_usd") is not None:
             total += float(j["estimate_usd"])
         elif j["provider"] == "kie" and (per := kie_credits_for(jobs, j["model"], 0.0 if j.get("kind") == "image" else
-                                         _seconds_of((j.get("payload") or {}).get("duration")) or (j.get("shot_end", 0) - j.get("shot_start", 0)))):
+                                         _seconds_of((j.get("payload") or {}).get("duration")) or (j.get("shot_end", 0) - j.get("shot_start", 0)),
+                                         (j.get("payload") or {}).get("resolution"))):
             total += per * KIE_USD_PER_CREDIT
         else:
             total += FALLBACK_USD.get(j.get("kind", "video"), 1.0)

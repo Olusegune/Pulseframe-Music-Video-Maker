@@ -31,12 +31,13 @@ import re
 import subprocess
 import sys
 import urllib.parse
+import copy
 import xml.etree.ElementTree as ET
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 TARGETS = {"premiere": ("Premiere Pro", "File > Import, choose the .xml file. The bin \"{bin}\" appears in the Project panel with both timelines; double-click one to open it."),
            "resolve": ("DaVinci Resolve", "File > Import > Timeline, choose the .xml file (leave \"Automatically import source clips into media pool\" on). "
-                                          "Both timelines and their clips appear in the Media Pool.")}
+                                          "The finished film comes in as a timeline. For the shot-by-shot timeline, import the second file ending in \"shots.xml\" the same way.")}
 FILM_EXT = (".mp4", ".mov", ".m4v")
 MAX_CLIPS = 2000
 
@@ -468,6 +469,33 @@ def package_ae(d: str, film: str | None = None) -> dict:
             "steps": "In After Effects: File > Scripts > Run Script File, choose import.jsx. See README.txt in the folder."}
 
 
+def _write_xmeml(root, out: str) -> None:
+    tmp = out + ".part"
+    ET.ElementTree(root).write(tmp, encoding="UTF-8", xml_declaration=True)
+    with open(tmp, "r+", encoding="utf-8") as f:                 # the doctype line editors expect, after the XML declaration
+        body = f.read()
+        f.seek(0)
+        f.write(body.replace("?>", "?>\n<!DOCTYPE xmeml>", 1))
+    os.replace(tmp, out)
+
+
+def _only_sequence(root, keep: str):
+    """A copy of the document holding one of its sequences. A media file is described once and referred to afterwards, so a description
+    that lived in a removed sequence is carried over to its first reference."""
+    full = {f.get("id"): f for f in root.iter("file") if len(f)}
+    out = copy.deepcopy(root)
+    for parent in out.iter("children"):
+        for seq in parent.findall("sequence"):
+            if seq.get("id") != keep:
+                parent.remove(seq)
+    have = {f.get("id") for f in out.iter("file") if len(f)}
+    for f in out.iter("file"):
+        if not len(f) and f.get("id") not in have and f.get("id") in full:
+            f.extend(copy.deepcopy(list(full[f.get("id")])))
+            have.add(f.get("id"))
+    return out
+
+
 def package(d: str, target: str, film: str | None = None, stems: bool = False) -> dict:
     if target == "aftereffects":
         return package_ae(d, film)
@@ -552,18 +580,16 @@ def package(d: str, target: str, film: str | None = None, stems: bool = False) -
         _markers(seq2, fps, markers)
     ET.indent(root)
     out = os.path.join(out_dir, f"{safe} - {app}.xml")
-    tmp = out + ".part"
-    ET.ElementTree(root).write(tmp, encoding="UTF-8", xml_declaration=True)
-    with open(tmp, "r+", encoding="utf-8") as f:                 # the doctype line editors expect, after the XML declaration
-        body = f.read()
-        f.seek(0)
-        f.write(body.replace("?>", "?>\n<!DOCTYPE xmeml>", 1))
-    os.replace(tmp, out)
+    _write_xmeml(root, out)
+    shots_xml = None
+    if target == "resolve" and (takes or cuts):        # Resolve imports only the first timeline of a file: the shots go in a file of their own too
+        shots_xml = os.path.join(out_dir, f"{safe} - {app} shots.xml")
+        _write_xmeml(_only_sequence(root, "sequence-2"), shots_xml)
     cap = os.path.join(out_dir, f"{safe} - captions.srt")
     n_cap = write_captions(d, cap)
     edl = os.path.join(out_dir, f"{safe} - shots.edl")
     n_edl = write_edl(edl, safe, fps, edl_takes) if edl_takes else 0
-    return {"path": out, "folder": out_dir, "target": target, "app": app, "film": os.path.basename(film), "sequences": 2 if takes or cuts else 1,
+    return {"path": out, "shots_path": shots_xml, "folder": out_dir, "target": target, "app": app, "film": os.path.basename(film), "sequences": 2 if takes or cuts else 1,
             "shot_clips": clips, "cutaway_clips": len(cuts), "missing": sorted(set(missing)), "steps": steps.format(bin=bin_name), "markers": len(markers),
             "stems": [{"name": s["name"], "kind": s["kind"], "speaker": s.get("speaker")} for s in stem_files],
             "captions": cap if n_cap else None, "edl": edl if n_edl else None}
