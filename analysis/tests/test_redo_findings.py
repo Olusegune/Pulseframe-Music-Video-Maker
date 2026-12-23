@@ -89,3 +89,15 @@ def test_nano_banana_3_pictures_default_to_2k():
     man = {"model": R.NANO_BANANA_3, "inputs": [{"name": "image_size", "enum": ["1K", "2K", "4K"]}]}
     assert R.picture_size({}, man) == "2K"
     assert R.picture_size({"picture_size": "1K"}, man) == "1K"
+
+
+def test_a_project_file_reference_cannot_reach_outside_the_project(tmp_path, monkeypatch):
+    project = tmp_path / "p"
+    project.mkdir()
+    (tmp_path / "secret.png").write_bytes(b"x")
+    sent = []
+    monkeypatch.setattr(R, "_upload_cached", lambda d, provider, path: sent.append(path) or "url")
+    for ref in ("project:../secret.png", "project:" + str(tmp_path / "secret.png")):
+        with pytest.raises(SystemExit):
+            R._resolve_project_media(str(project), None, {"image_urls": [ref]})
+    assert sent == []

@@ -11,6 +11,7 @@
 - **Replacing a character's picture warns** that other descriptions and pictures may still show the old clothes.
 - **Nano Banana 3 makes 2K pictures by default** (about $0.05 instead of $0.03 each).
 - **DaVinci Resolve gets the shot-by-shot timeline** as a second file.
+- A project file is only uploaded when it is really inside the project folder.
 
 ## 1.137.2: the Use the new picture button works
 

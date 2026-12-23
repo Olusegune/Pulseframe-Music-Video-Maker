@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
-from .safe import sha1 as _sha1
+from .safe import sha1 as _sha1, inside
 import json
 import math
 import mimetypes
@@ -3238,8 +3238,8 @@ def _resolve_project_media(d: str, provider, payload: dict) -> dict:
     """Director Mode uploads are stored in the project as `project:<relative path>`; upload them now."""
     def conv(v):
         if isinstance(v, str) and v.startswith(PROJECT_MEDIA):
-            local = os.path.join(d, v[len(PROJECT_MEDIA):])
-            if not os.path.exists(local):
+            local = inside(d, v[len(PROJECT_MEDIA):])      # a project from elsewhere may name "../" and reach other files
+            if not local or not os.path.exists(local):
                 raise SystemExit(f"Reference file missing: {v[len(PROJECT_MEDIA):]}")
             return _upload_cached(d, provider, local)
         if isinstance(v, list):
@@ -3462,7 +3462,8 @@ def sent_video_seconds(d: str, man: dict, values: dict) -> tuple[float, float]:
     def secs(v) -> float:
         if isinstance(v, list):
             return sum(secs(x) for x in v)
-        return media_seconds(os.path.join(d, v[len(PROJECT_MEDIA):]), d) if isinstance(v, str) and v.startswith(PROJECT_MEDIA) else 0.0
+        full = inside(d, v[len(PROJECT_MEDIA):]) if isinstance(v, str) and v.startswith(PROJECT_MEDIA) else None
+        return media_seconds(full, d) if full else 0.0
     roles = man.get("roles") or {}
     return secs(values.get(roles.get("src_video", ""))), secs(values.get(roles.get("ref_videos", "")))
 
