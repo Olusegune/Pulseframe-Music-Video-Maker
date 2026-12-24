@@ -59,7 +59,7 @@ def test_a_close_up_recipe_is_cleaned_kept_and_undone(tmp_path):
     s = editing.set_recipe(d, "S01-01", punch={"every": "beat", "zoom": 99})
     assert s["recipes"]["S01-01"] == {"punch": {"every": "beat", "zoom": beatcuts.MAX_ZOOM}}
     assert editing.clean_recipe({"punch": {"every": "';rm", "zoom": 2}}) == {}
-    assert len(s["takes"]["S01-01"]) == 2
+    assert [(t["output"], t["in_use"]) for t in s["takes"]["S01-01"]] == [("generations/red.mp4", False), ("generations/blue.mp4", True)]
     assert editing.undo(d)["recipes"] == {}
 
 
