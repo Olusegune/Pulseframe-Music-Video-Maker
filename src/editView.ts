@@ -22,9 +22,10 @@ export function cutNote(c: EditCut, min: number): string {
 
 /** A shot's treatment in a line ("played backwards, still for 0.8 s at the end"), or "none". */
 export function recipeSummary(r: EditRecipe | undefined): string {
-  if (!r || (!r.reverse && !r.freeze)) return "none";
+  if (!r || (!r.reverse && !r.freeze && !r.punch)) return "none";
   const parts: string[] = [];
   if (r.reverse) parts.push("played backwards");
   if (r.freeze) parts.push(`still for ${r.freeze.seconds} s at the ${r.freeze.where}`);
+  if (r.punch) parts.push(`close-ups every ${r.punch.every === "2bars" ? "two bars" : r.punch.every}`);
   return parts.join(", ");
 }

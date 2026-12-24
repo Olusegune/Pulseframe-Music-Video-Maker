@@ -666,10 +666,12 @@ export type MotionOption = { key: string; label: string; type: "choice" | "bool"
 export type MotionPreset = { id: string; name: string; kind: "lyrics" | "title" | "structure"; description: string; options: MotionOption[] };
 export type MotionCatalog = { presets: MotionPreset[]; applied: Record<string, number>; song: { lines: number; sections: number; duration: number; tempo: boolean }; layers: number; max_layers: number };
 export type MotionPlan = { preset: string; count: number; replaces: number; notes: string[]; sample: { text: string; start: number; end: number; anim: string; kind: string }[] };
-export type EditAction = "state" | "move_cut" | "step_cut" | "set_recipe" | "clear_recipe" | "undo" | "redo";
+export type EditAction = "state" | "move_cut" | "step_cut" | "set_recipe" | "clear_recipe" | "switch_takes" | "undo" | "redo";
 export type EditCut = { left: string; right: string; at: number; left_s: number; right_s: number };
-export type EditRecipe = { reverse?: boolean; freeze?: { where: "start" | "end"; seconds: number } };
+export type BeatEvery = "beat" | "bar" | "2bars";
+export type EditRecipe = { reverse?: boolean; freeze?: { where: "start" | "end"; seconds: number }; punch?: { every: BeatEvery; zoom: number } };
 export type EditState = {
+  takes?: Record<string, { id: string; model: string; created: number }[]>; made?: { job: string; shot: string; pieces: number };
   revision: number; cuts: EditCut[]; shots: { id: string; start: number; end: number; scene: number | null }[]; recipes: Record<string, EditRecipe>; grid: { t: number; kind: string }[];
   history: { rev: number; at: number; what: string }[]; can_undo: boolean; can_redo: boolean; snap_s: number; min_shot_s: number; total_s: number;
 };

@@ -394,13 +394,18 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         creative = grading.filter_for(d, sh["id"], sc.get("number") if sc else None) if sh else ""     # then the creative grade (Colour Studio): film, scene, shot; also never on the take
         grade = ",".join(x for x in (grade, creative) if x)
         from . import editing
-        edit = editing.recipe_for(d, sh["id"]) if sh else {}                # a shot's free treatment (reverse, freeze), applied here and never to the take
+        edit = editing.recipe_for(d, sh["id"]) if sh else {}                # a shot's free treatment (reverse, freeze, close-ups), applied here and never to the take
+        punch = ""
+        if edit.get("punch") and src:
+            from . import beatcuts
+            at_s = (base + sum(s[3] for s in segments[:i])) / FPS
+            punch = beatcuts.punch_filter(beatcuts.punch_frames(d, at_s, frames, edit["punch"]["every"]), w, h, edit["punch"]["zoom"])
         key = _sha1(json.dumps([ENCODING, vf_fill, grade, edit, kind, sh and sh["id"], src, src and os.path.getmtime(src), frames, w, h, tin, tout, tin_s, tout_s, motion, own_clip, drift, tplan, parts[-1] if tin not in ("cut", "black", "white") and parts else None,
-                                       sh and (sh.get("visual_prompt") or sh.get("beats"))], default=str).encode()).hexdigest()[:12]
+                                       sh and (sh.get("visual_prompt") or sh.get("beats")), *([punch] if punch else [])], default=str).encode()).hexdigest()[:12]
         out = os.path.join(work, f"{i:04d}_{key}.mp4")
         if not os.path.exists(out):
             pieces.append({"i": i, "out": out, "frames": frames, "kind": kind, "sh": sh, "sc": sc, "src": src, "take": take, "tin": tin, "tout": tout, "tin_s": tin_s, "tout_s": tout_s,
-                           "motion": motion, "drift": drift, "own_clip": own_clip, "tplan": tplan, "grade": grade, "edit": edit,
+                           "motion": motion, "drift": drift, "own_clip": own_clip, "punch": punch, "tplan": tplan, "grade": grade, "edit": edit,
                            "enter_from": parts[-1] if tin not in ("cut", "black", "white") and parts else None})   # a dissolve, wipe, slide, whip or zoom starts from the end of the previous shot
         rendered += 1 if src else 0
         if src and sh and take.get("media_kind") != "image" and take.get("provider") != "own":
@@ -424,7 +429,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
         fades = _fades(pc["tin"], pc["tout"], frames, pc["tin_s"], pc["tout_s"])
         grade, tplan = pc["grade"], pc["tplan"]
         if src and take.get("media_kind") == "image":
-            _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(pc["motion"], frames, w, h, pc["drift"]) + (f",{grade}" if grade else "") + fades,
+            _run(["-loop", "1", "-framerate", str(FPS), "-i", src, "-vf", ken_burns(pc["motion"], frames, w, h, pc["drift"]) + (f",{grade}" if grade else "") + (f",{pc['punch']}" if pc.get("punch") else "") + fades,
                   "-frames:v", str(frames), *enc, tmp])
         elif src:
             own_clip = pc["own_clip"]
@@ -448,7 +453,7 @@ def build(d: str, preset_key: str, window: tuple[float, float] | None = None, si
                 retime += f"tpad=start_mode=clone:start_duration={tplan['lead_s']:.3f},"
             if fz.get("where") == "start":                     # a freeze at the start: the first picture is held, then the take plays
                 retime += f"tpad=start_mode=clone:start_duration={fz['seconds']:.3f},"
-            _run([*loop, *seek, *limit, "-i", src, "-vf", retime + vf_fill + (f",{grade}" if grade else "") + hold + fades, "-frames:v", str(frames), *enc, tmp])
+            _run([*loop, *seek, *limit, "-i", src, "-vf", retime + vf_fill + (f",{grade}" if grade else "") + hold + (f",{pc['punch']}" if pc.get("punch") else "") + fades, "-frames:v", str(frames), *enc, tmp])
         else:
             img = out + ".png"
             if sh:

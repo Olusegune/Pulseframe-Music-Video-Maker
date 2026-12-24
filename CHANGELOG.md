@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.140.0: cut on the beat
+
+- **Close-ups on the beat** (Edit cuts, Cut on the beat): a shot alternates between the full picture and a close-up, changing on each beat, bar or two bars. Free, drawn at export, and no take is changed.
+- **Switch between takes of one performance:** make a new take that changes between two to six of a shot's takes on the song. Free; the other takes are kept.
+
 ## 1.139.0: clean cuts, a copy with no text, chapter titles
 
 - **No more one-frame flashes at cutaways.** Some cutaways lost their last frame, and a cutaway ending a frame or two short of a cut showed the picture underneath. Both are fixed in the exported film; your timeline is not changed.

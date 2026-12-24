@@ -2047,7 +2047,7 @@ async fn grading(app: AppHandle, dir: String, action: String, data: Value) -> Re
 /// shot backwards or hold its picture still, and undo. Free and local; it changes the shot plan's cut times and a small record, never a take and never the song.
 #[tauri::command]
 async fn editing(app: AppHandle, dir: String, action: String, data: Value) -> Result<Value, String> {
-    const ACTIONS: [&str; 7] = ["state", "move_cut", "step_cut", "set_recipe", "clear_recipe", "undo", "redo"];
+    const ACTIONS: [&str; 8] = ["state", "move_cut", "step_cut", "set_recipe", "clear_recipe", "switch_takes", "undo", "redo"];
     if !ACTIONS.contains(&action.as_str()) {
         return Err("Unknown action.".into());
     }

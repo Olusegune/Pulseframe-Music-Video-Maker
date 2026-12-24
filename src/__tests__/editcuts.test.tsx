@@ -34,6 +34,13 @@ describe("a shot's treatment in a line", () => {
   });
 });
 
+describe("close-ups on the beat in a line", () => {
+  it("says how often they come", () => {
+    expect(recipeSummary({ punch: { every: "beat", zoom: 1.2 } })).toBe("close-ups every beat");
+    expect(recipeSummary({ punch: { every: "2bars", zoom: 1.2 } })).toBe("close-ups every two bars");
+  });
+});
+
 describe("the Edit cuts sheet", () => {
   const html = renderToStaticMarkup(<EditCutsSheet dir="C:/p" onClose={() => {}} />);
   it("promises that the film and the song keep their length and that nothing is touched, before it has loaded", () => {

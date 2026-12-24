@@ -76,7 +76,7 @@ def _num(v, lo: float, hi: float, default: float) -> float:
 # ---------------------------------------------------------------- the record
 
 def clean_recipe(raw, slot_s: float | None = None) -> dict:
-    """A shot's recipe made safe: only reverse and freeze, each inside its limits. A freeze never takes more than the shot can spare."""
+    """A shot's recipe made safe: reverse, freeze and close-ups on the beat, each inside its limits. A freeze never takes more than the shot can spare."""
     raw = raw if isinstance(raw, dict) else {}
     out: dict = {}
     if raw.get("reverse") is True:
@@ -87,6 +87,10 @@ def clean_recipe(raw, slot_s: float | None = None) -> dict:
         sec = round(_num(fz.get("seconds"), 0.0, min(top, 30.0), 0.0), 3)
         if sec >= MIN_FREEZE_S:
             out["freeze"] = {"where": fz["where"], "seconds": sec}
+    from . import beatcuts
+    punch = raw.get("punch")
+    if isinstance(punch, dict) and punch.get("every") in beatcuts.EVERY:
+        out["punch"] = {"every": punch["every"], "zoom": round(_num(punch.get("zoom"), beatcuts.MIN_ZOOM, beatcuts.MAX_ZOOM, 1.2), 3)}
     return out
 
 
@@ -239,7 +243,7 @@ def step_cut(d: str, left: str, right: str, direction: int, unit: str = "beat") 
     return move_cut(d, left, right, min(cand) if step > 0 else max(cand), snap=False)
 
 
-def set_recipe(d: str, shot_id: str, reverse=None, freeze=None) -> dict:
+def set_recipe(d: str, shot_id: str, reverse=None, freeze=None, punch=None) -> dict:
     """A shot's recipe: play its take in reverse, and/or hold the picture still for a while at the start or the end. Replaces what was there; pass nothing to leave a part as it is."""
     with locked(d):
         _, plan = _plan(d)
@@ -257,6 +261,13 @@ def set_recipe(d: str, shot_id: str, reverse=None, freeze=None) -> dict:
             new.pop("freeze", None)
             if freeze:
                 new.update(clean_recipe({"freeze": freeze}, slot))
+        if punch is not None:
+            new.pop("punch", None)
+            if punch:
+                new.update(clean_recipe({"punch": punch}))
+                from . import beatcuts
+                if "punch" in new and not beatcuts.punch_frames(d, float(row["start"]), int(round(slot * FPS)), new["punch"]["every"]):
+                    raise SystemExit("No mark of the song falls inside this shot, so there is nowhere to cut. Cut on each beat instead, or pick a longer shot.")
         new = clean_recipe(new, slot)
         if new == old:
             return state(d)
@@ -270,7 +281,7 @@ def set_recipe(d: str, shot_id: str, reverse=None, freeze=None) -> dict:
 
 
 def clear_recipe(d: str, shot_id: str) -> dict:
-    return set_recipe(d, shot_id, reverse=False, freeze={})
+    return set_recipe(d, shot_id, reverse=False, freeze={}, punch={})
 
 
 # ---------------------------------------------------------------- undo and redo
@@ -346,18 +357,29 @@ def redo(d: str) -> dict:
 # ---------------------------------------------------------------- what the screen shows
 
 def state(d: str) -> dict:
+    takes: dict = {}
+    try:
+        from .beatcuts import switchable
+        name, plan = _plan(d)
+        jobs = (_read(os.path.join(d, "jobs.json"), {}) or {}).get("jobs") or []
+        for sh, _sc in _ordered(plan):
+            found = switchable(d, sh["id"], name, jobs)
+            if len(found) > 1:
+                takes[sh["id"]] = [{"id": t["id"], "model": t["model"], "created": t["created"]} for t in found]
+    except SystemExit:
+        takes = {}
     try:
         rows = cuts(d)
         shots = [{"id": sh["id"], "start": round(float(sh["start"]), 3), "end": round(float(sh["end"]), 3), "scene": sc.get("number")} for sh, sc in _ordered(_plan(d)[1])]
     except SystemExit:
         rows, shots = [], []
     cur = load(d)
-    return {"revision": cur["revision"], "cuts": rows, "shots": shots, "recipes": cur["shots"], "grid": grid_points(d) if rows else [],
+    return {"takes": takes, "revision": cur["revision"], "cuts": rows, "shots": shots, "recipes": cur["shots"], "grid": grid_points(d) if rows else [],
             "history": [{"rev": h.get("rev"), "at": h.get("at"), "what": h.get("what")} for h in cur["history"]][-10:], "can_undo": bool(cur["history"]), "can_redo": bool(cur["redo"]),
             "snap_s": SNAP_S, "min_shot_s": MIN_SHOT_S, "total_s": round(max((s["end"] for s in shots), default=0.0), 3)}
 
 
-ACTIONS = ["state", "move_cut", "step_cut", "set_recipe", "clear_recipe", "undo", "redo"]
+ACTIONS = ["state", "move_cut", "step_cut", "set_recipe", "clear_recipe", "switch_takes", "undo", "redo"]
 
 
 def run(d: str, action: str, x: dict) -> dict:
@@ -368,9 +390,13 @@ def run(d: str, action: str, x: dict) -> dict:
     if action == "step_cut":
         return step_cut(d, str(x.get("left", "")), str(x.get("right", "")), int(x.get("direction", 1) or 1), str(x.get("unit", "beat")))
     if action == "set_recipe":
-        return set_recipe(d, str(x.get("shot", "")), x.get("reverse"), x.get("freeze"))
+        return set_recipe(d, str(x.get("shot", "")), x.get("reverse"), x.get("freeze"), x.get("punch"))
     if action == "clear_recipe":
         return clear_recipe(d, str(x.get("shot", "")))
+    if action == "switch_takes":
+        from .beatcuts import switch_takes
+        made = switch_takes(d, str(x.get("shot", "")), x.get("takes"), str(x.get("every", "bar")))
+        return {**state(d), "made": made}
     if action == "undo":
         return undo(d)
     if action == "redo":
@@ -380,7 +406,7 @@ def run(d: str, action: str, x: dict) -> dict:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="pulseframe-editing")
-    ap.add_argument("action", choices=["state", "move_cut", "step_cut", "set_recipe", "clear_recipe", "undo", "redo"])
+    ap.add_argument("action", choices=["state", "move_cut", "step_cut", "set_recipe", "clear_recipe", "switch_takes", "undo", "redo"])
     ap.add_argument("project")
     ap.add_argument("--data", default="{}")
     a = ap.parse_args(argv)

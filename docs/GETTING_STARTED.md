@@ -1611,6 +1611,10 @@ The song is the clock, so editing here never "ripples": nothing slides later or 
 Not here yet: speed ramps, slip and slide, grouping clips, and preview proxies. Speed for a whole shot is in the shot's Take window.
 
 
+**Cut on the beat.** Pick a shot and how often to cut (every beat, bar or two bars), then a close-up size: the full picture and the close-up take turns, changing on the song. It is drawn when you export, and **Take them off** removes it. A shot no longer than the interval has nowhere to cut, and you are told.
+
+**Switch between takes of one performance.** When a shot has two or more video takes, tick the ones to use and press **Make the switching take**. A new take is made that changes between them on the song; the first one ticked gives the sound and length, and your other takes are kept. For lips to stay in time, use takes of the same performance, such as one take in different outfits. To go back, approve an earlier take.
+
 ## 33. Motion
 
 **Motion** makes animated lyrics, titles and section labels from your song, without you drawing a layer. It is under **Finish** on the left rail and in the command palette (**Motion**). It needs a shot plan, it is free, and it never sends anything anywhere.
