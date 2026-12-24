@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.142.0: fal as the backup for lip-sync
+
+- **A failed Kie lip-sync can go to fal** from the Render queue: **Lip-sync with fal instead** sends the same take, after showing the price. It appears when a fal key is saved.
+
 ## 1.141.0: see which take is which
 
 - **Takes show a still** in Edit cuts, Cut on the beat: the one in use is named and the ticked ones are numbered in the order they play.
