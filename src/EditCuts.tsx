@@ -21,6 +21,15 @@ export function EditCutsSheet({ dir, onClose, onChanged, initialShot }: { dir: s
   const [every, setEvery] = useState<BeatEvery>("bar");
   const [picked, setPicked] = useState<string[]>([]);          // takes to switch between, in the order ticked
   useEffect(() => { setPicked([]); }, [shot]);
+  const [pictures, setPictures] = useState<Record<string, string | null>>({});          // a still of each take, by its file, so the takes can be told apart
+  const shotTakes = st?.takes?.[shot];
+  const wanted = (shotTakes ?? []).map((t) => t.output).join("|");
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    api.thumbs(dir, wanted.split("|")).then((r) => { if (live) setPictures((p) => ({ ...p, ...r })); }).catch(() => {});
+    return () => { live = false; };
+  }, [dir, wanted]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
@@ -104,9 +113,18 @@ export function EditCutsSheet({ dir, onClose, onChanged, initialShot }: { dir: s
           <p className="dim">The full picture and the close-up take turns, changing on the song. Put on when the film is exported; the take is never changed.</p>
           {(st.takes?.[shot]?.length ?? 0) > 1 ? <fieldset>
             <legend>Switch between takes of this performance</legend>
-            {st.takes![shot].map((t, i) => (
-              <label key={t.id} className="ly-check"><input type="checkbox" checked={picked.includes(t.id)} disabled={busy}
-                onChange={(e) => setPicked((p) => e.target.checked ? [...p, t.id] : p.filter((x) => x !== t.id))} /> Take {i + 1} · {t.model}{picked[0] === t.id ? " (the base: its sound and length)" : ""}</label>))}
+            <ul className="ec-takes">
+              {st.takes![shot].map((t, i) => {
+                const still = pictures[t.output], order = picked.indexOf(t.id);
+                return (
+                  <li key={t.id}><label className={`ec-take ${order >= 0 ? "on" : ""}`}>
+                    <span className="ec-still">{still ? <img src={api.mediaUrl(`${dir}/${still}`)} alt="" /> : null}{order >= 0 && <b aria-hidden="true">{order + 1}</b>}</span>
+                    <span className="ec-take-name"><input type="checkbox" checked={order >= 0} disabled={busy}
+                      onChange={(e) => setPicked((p) => e.target.checked ? [...p, t.id] : p.filter((x) => x !== t.id))} /> Take {i + 1}{t.in_use ? " · in use" : ""}</span>
+                    <span className="ec-take-model">{order === 0 ? "The base: its sound and length" : t.model}</span>
+                  </label></li>);
+              })}
+            </ul>
             <button className="btn" disabled={busy || picked.length < 2 || picked.length > 6} onClick={async () => { if (await call("switch_takes", { shot, takes: picked, every }, "Made a new take that switches between them. Your other takes are kept.")) setPicked([]); }}>Make the switching take</button>
             <p className="dim">For lips to stay in time, choose takes of the same performance, such as one take in different outfits. Free; to go back, approve an earlier take.</p>
           </fieldset> : <p className="dim">A shot with two or more video takes can also switch between them.</p>}

@@ -360,12 +360,14 @@ def state(d: str) -> dict:
     takes: dict = {}
     try:
         from .beatcuts import switchable
+        from .library import chosen_take
         name, plan = _plan(d)
         jobs = (_read(os.path.join(d, "jobs.json"), {}) or {}).get("jobs") or []
         for sh, _sc in _ordered(plan):
             found = switchable(d, sh["id"], name, jobs)
             if len(found) > 1:
-                takes[sh["id"]] = [{"id": t["id"], "model": t["model"], "created": t["created"]} for t in found]
+                used = chosen_take(d, sh["id"], name, [t["job"] for t in found])
+                takes[sh["id"]] = [{"id": t["id"], "model": t["model"], "created": t["created"], "output": t["job"]["output"], "in_use": bool(used) and used["id"] == t["id"]} for t in found]
     except SystemExit:
         takes = {}
     try:

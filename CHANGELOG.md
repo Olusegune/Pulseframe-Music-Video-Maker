@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.141.0: see which take is which
+
+- **Takes show a still** in Edit cuts, Cut on the beat: the one in use is named and the ticked ones are numbered in the order they play.
+
 ## 1.140.0: cut on the beat
 
 - **Close-ups on the beat** (Edit cuts, Cut on the beat): a shot alternates between the full picture and a close-up, changing on each beat, bar or two bars. Free, drawn at export, and no take is changed.

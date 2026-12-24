@@ -12,3 +12,11 @@
 .ec-pair { display: inline-flex; gap: 4px; }
 .ec-go { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin: 8px 0; }
 @media (max-width: 760px) { .sheet.ec-sheet { width: calc(100vw - 16px); } .ec-main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); } }
+.ec-takes { list-style: none; margin: 6px 0 10px; padding: 0 4px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; max-height: min(34vh, 380px); overflow-y: auto; }
+.ec-take { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--graphite); cursor: pointer; font-size: 12.5px; }
+.ec-take.on { border-color: var(--signal); background: var(--signal-wash); }
+.ec-still { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: rgba(0, 0, 0, 0.35); }
+.ec-still img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ec-still b { position: absolute; top: 4px; left: 4px; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--signal); color: #000; text-align: center; font-size: 11.5px; }
+.ec-take-name { display: flex; align-items: center; gap: 6px; }
+.ec-take-model { color: var(--mist); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
