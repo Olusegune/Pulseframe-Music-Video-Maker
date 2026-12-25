@@ -48,7 +48,7 @@ API keys are stored only in the operating system's credential store (Windows Cre
 
 ## Problems and suggestions
 
-Open an [issue](https://github.com/Olusegune/Pulseframe-Music-Video-Maker/issues). It is public, so leave out keys and private material.
+Open an [issue](https://github.com/Olusegune/Pulseframe-Music-Video-Maker/issues). Leave out keys and private material.
 
 ## Development
 
