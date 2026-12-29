@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, type KeyStatus } from "./api";
 
@@ -20,8 +21,8 @@ export function ModelAdvice({ dir, shot, keys, provider, model, onUse }: {
   const inUse = m.provider === provider && m.model === model;
   return (
     <div className="hint-row" role="note">
-      <span>Recommended for this shot ({a.plan}): <b>{m.label}</b> on {m.provider}, because {a.why}.</span>
-      {inUse ? <span className="dim"> It is the one chosen.</span> : <button className="btn small ghost" onClick={() => onUse(m.provider, m.model)}>Use it</button>}
+      <span>{t("Recommended for this shot (")}{a.plan}): <b>{m.label}</b>{" "}{t("on")}{" "}{m.provider}{t(", because")}{" "}{a.why}.</span>
+      {inUse ? <span className="dim">{" "}{t("It is the one chosen.")}</span> : <button className="btn small ghost" onClick={() => onUse(m.provider, m.model)}>{t("Use it")}</button>}
       {a.warning && <span className="warn-text"> {a.warning}</span>}
     </div>
   );

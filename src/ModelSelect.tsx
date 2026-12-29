@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, type CatalogItem } from "./api";
 
@@ -19,7 +20,7 @@ export function ModelSelect({ kind, label, value, onChange, loading }: { kind: "
   return (
     <label className="sm-pick">{label}
       <select value={now} disabled={loading} onChange={(e) => { const [provider, model] = e.target.value.split("|"); if (model) onChange({ provider, model }); }}>
-        {!now && <option value="">{loading ? "Loading your choice…" : "Choose a model"}</option>}
+        {!now && <option value="">{loading ? t("Loading your choice…") : t("Choose a model")}</option>}
         {value && !known && <option value={now}>{SERVICE_NAME[value.provider] ?? value.provider}: {value.model}</option>}
         {catalog.map((c) => <option key={`${c.provider}|${c.model}`} value={`${c.provider}|${c.model}`}>{SERVICE_NAME[c.provider] ?? c.provider}: {c.title}</option>)}
       </select>

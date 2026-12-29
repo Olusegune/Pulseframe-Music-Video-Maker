@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type Library } from "./api";
 import { AffectedShots } from "./AffectedShots";
@@ -22,20 +23,20 @@ export function ChangedPictures({ dir, onClose, onChanged }: { dir: string; onCl
   const behind = (lib?.items ?? []).map((it) => ({ it, shots: lib?.behind?.[it.id] ?? [] })).filter((x) => x.shots.length).sort((a, b) => b.shots.length - a.shots.length);
   const total = new Set(behind.flatMap((x) => x.shots)).size;
   return (
-    <Sheet onDismiss={onClose} label="Changed pictures">
-      <div className="vs-head"><h2>Changed pictures</h2><div style={{ flex: 1 }} />
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-      <p className="sub">Shots keep the picture they were made with until you move them. This lists every reference that has a newer one. Nothing here renders or costs anything.</p>
-      {!lib && !err && <p className="dim">Looking…</p>}
-      {lib && !behind.length && <p>Every shot that holds a picture is on the current one.</p>}
-      {behind.length > 0 && <p role="status">{total} {total === 1 ? "shot holds" : "shots hold"} an earlier picture.</p>}
+    <Sheet onDismiss={onClose} label={t("Changed pictures")}>
+      <div className="vs-head"><h2>{t("Changed pictures")}</h2><div style={{ flex: 1 }} />
+        <button className="icon-btn" onClick={onClose} aria-label={t("Close")}><I.Close size={18} /></button></div>
+      <p className="sub">{t("Shots keep the picture they were made with until you move them. This lists every reference that has a newer one. Nothing here renders or costs anything.")}</p>
+      {!lib && !err && <p className="dim">{t("Looking…")}</p>}
+      {lib && !behind.length && <p>{t("Every shot that holds a picture is on the current one.")}</p>}
+      {behind.length > 0 && <p role="status">{total} {total === 1 ? t("shot holds") : t("shots hold")}{" "}{t("an earlier picture.")}</p>}
       <ul className="changed-list">
         {behind.map(({ it, shots }) => (
           <li key={it.id}>
             {thumbs[it.files[0]] ? <img src={api.mediaUrl(`${dir}/${thumbs[it.files[0]]}`)} alt="" width={56} height={56} /> : <span className="changed-blank" />}
             <div><b>{it.name}</b> <span className="dim">{it.kind}</span>
-              <div className="dim num">{shots.length} {shots.length === 1 ? "shot" : "shots"}: {shots.slice(0, 6).join(", ")}{shots.length > 6 ? ` and ${shots.length - 6} more` : ""}</div></div>
-            <button className="btn ghost small" aria-label={`Choose which shots to move for ${it.name}`} onClick={() => setReview(it.id)}>Choose which to move</button>
+              <div className="dim num">{shots.length} {shots.length === 1 ? t("shot") : t("shots")}: {shots.slice(0, 6).join(", ")}{shots.length > 6 ? t(" and {n} more", { n: shots.length - 6 }) : ""}</div></div>
+            <button className="btn ghost small" aria-label={t("Choose which shots to move for {name}", { name: it.name })} onClick={() => setReview(it.id)}>{t("Choose which to move")}</button>
           </li>
         ))}
       </ul>

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type KeyStatus, type RefKind } from "./api";
 import { PromptHelp, RefPictures, sentNotes, ShapeSelect, type Sent } from "./AssetMake";
@@ -59,41 +60,41 @@ export function AssetCreate({ dir, kinds, kindLabel, extensions, onCreate, onDon
   };
   const generate = async () => {
     if (!est || !named || busy) return;
-    const ok = await ask(`Create “${name.trim()}” and make its picture with ${est.title}?\n\nCost: ${price(est)}.${est.basis ? `\n${est.basis}.` : ""}${notes.length ? `\n${notes.join("\n")}` : ""}\n\nNothing is sent until you press Make. You choose whether to use the result.`, { ok: "Make it" });
+    const ok = await ask(t("Create “{n}” and make its picture with {title}?\n\nCost: {n2}.{n3}{n4}\n\nNothing is sent until you press Make. You choose whether to use the result.", { n: name.trim(), title: est.title, n2: price(est), n3: est.basis ? `\n${est.basis}.` : "", n4: notes.length ? `\n${notes.join("\n")}` : "" }), { ok: t("Make it") });
     if (!ok) return;
     setBusy(true); setErr("");
     const problem = await onCreate(key.current, kind, name.trim(), text.trim());
     if (problem) { setErr(problem); setBusy(false); return; }
     try { await api.refgen(dir, "queue", { ...asked(key.current), confirmed: true }); onDone(key.current, kind); }
-    catch (x) { setErr(`“${name.trim()}” was created, but no picture was started. ${errorText(x)}`); setBusy(false); }
+    catch (x) { setErr(t("“{n}” was created, but no picture was started. {n2}", { n: name.trim(), n2: errorText(x) })); setBusy(false); }
   };
 
   const why = !named ? "Type a name to continue." : !visual ? "" : !described ? "Describe it to generate a picture." : noKey ? "Add this service's key in Settings to generate." : est ? price(est) : "Working out the price…";
   return (
-    <Sheet onDismiss={onClose} label="Create an asset" className="as-new" onSubmit={create}>
-      <h2>Create an asset</h2>
-      <p className="sub">{visual ? "Name it, describe it and generate a picture. You can also create it now and add your own picture later." : "Name it. You can add pictures and notes on its page."}</p>
-      <div className="as-chips" role="group" aria-label="Kind of asset">
+    <Sheet onDismiss={onClose} label={t("Create an asset")} className="as-new" onSubmit={create}>
+      <h2>{t("Create an asset")}</h2>
+      <p className="sub">{visual ? t("Name it, describe it and generate a picture. You can also create it now and add your own picture later.") : t("Name it. You can add pictures and notes on its page.")}</p>
+      <div className="as-chips" role="group" aria-label={t("Kind of asset")}>
         {kinds.map((k) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => { setKind(k); }}>{kindLabel[k]}</button>)}
       </div>
-      <label className="field"><span>Name</span>
-        <input className="text-input" aria-label="Name of the asset" autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="For example: Ada, or Rooftop at night" /></label>
+      <label className="field"><span>{t("Name")}</span>
+        <input className="text-input" aria-label={t("Name of the asset")} autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={t("For example: Ada, or Rooftop at night")} /></label>
 
       {visual && <>
-        <label className="field"><span>Describe it</span>
-          <textarea className="text-input" aria-label="Describe it" rows={4} maxLength={MAX_OWN} value={text} onChange={(e) => { setText(e.target.value); setErr(""); }}
-            placeholder="What it looks like: materials, colours, age, mood, art style…" /></label>
+        <label className="field"><span>{t("Describe it")}</span>
+          <textarea className="text-input" aria-label={t("Describe it")} rows={4} maxLength={MAX_OWN} value={text} onChange={(e) => { setText(e.target.value); setErr(""); }}
+            placeholder={t("What it looks like: materials, colours, age, mood, art style…")} /></label>
         <PromptHelp dir={dir} kind={kind} name={name} text={text} onUse={setText} onError={setErr} />
         <RefPictures dir={dir} refs={refs} extensions={extensions} onChange={setRefs} onError={setErr} />
 
         <div className="as-new-row">
           <ShapeSelect value={shape} onChange={setShape} />
-          <label className="field"><span>Service</span>
-            <select className="text-input" aria-label="Image service" value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AUTO_IMAGE_MODEL[e.target.value]); }}>
-              {PROVIDERS.map(([p, label]) => <option key={p} value={p}>{label}{keys && !keys[p as keyof KeyStatus] ? " (no key)" : ""}</option>)}</select></label>
+          <label className="field"><span>{t("Service")}</span>
+            <select className="text-input" aria-label={t("Image service")} value={provider} onChange={(e) => { setProvider(e.target.value); setModel(AUTO_IMAGE_MODEL[e.target.value]); }}>
+              {PROVIDERS.map(([p, label]) => <option key={p} value={p}>{label}{keys && !keys[p as keyof KeyStatus] ? t(" (no key)") : ""}</option>)}</select></label>
         </div>
-        <div className="field"><span>Image model</span>
-          <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
+        <div className="field"><span>{t("Image model")}</span>
+          <ModelPicker catalog={catalog} value={model} onChange={setModel} label={t("Image model")} onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
         </div>
         {notes.map((n) => <p key={n} className="mp-warn" role="note">{n}</p>)}
       </>}
@@ -102,9 +103,9 @@ export function AssetCreate({ dir, kinds, kindLabel, extensions, onCreate, onDon
       <div className="sheet-actions as-new-actions">
         <span className="dim">{why}</span>
         <div style={{ flex: 1 }} />
-        <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-        <button type="submit" className={`btn ${visual ? "ghost" : "primary"}`} disabled={!named || busy}>{visual ? "Create without a picture" : "Create"}</button>
-        {visual && <button type="button" className="btn primary" disabled={!named || !described || !est || noKey || busy} onClick={generate}><I.ImageIcon size={15} /> {busy ? "Working…" : "Create and generate…"}</button>}
+        <button type="button" className="btn ghost" onClick={onClose}>{t("Cancel")}</button>
+        <button type="submit" className={`btn ${visual ? "ghost" : "primary"}`} disabled={!named || busy}>{visual ? t("Create without a picture") : t("Create")}</button>
+        {visual && <button type="button" className="btn primary" disabled={!named || !described || !est || noKey || busy} onClick={generate}><I.ImageIcon size={15} /> {busy ? t("Working…") : t("Create and generate…")}</button>}
       </div>
     </Sheet>
   );

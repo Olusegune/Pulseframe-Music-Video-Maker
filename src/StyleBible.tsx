@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type StyleBibleRead } from "./api";
@@ -48,10 +49,10 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
   const save = () => { setErr(""); api.stylebible(dir, "set_bible", draft).then((x) => { setR(x); setDraft(x.bible); setSaved(true); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   const scene = (n: number, style: string) => { setErr(""); api.stylebible(dir, "set_scene", { scene: n, style: style || null }).then((x) => { setR(x); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   return (
-    <Sheet onDismiss={onClose} label="Art style" className="sb-sheet">
+    <Sheet onDismiss={onClose} label={t("Art style")} className="sb-sheet">
         <div className="rv-head">
-          <div><h2>Art style</h2><p className="sub">The look of the whole video, and the rules that keep it the same in every shot.</p></div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+          <div><h2>{t("Art style")}</h2><p className="sub">{t("The look of the whole video, and the rules that keep it the same in every shot.")}</p></div>
+          <button className="icon-btn" onClick={onClose} aria-label={t("Close")}><I.Close /></button>
         </div>
         {err && <div className="error-text" role="alert">{err}</div>}
         {r && <>
@@ -59,48 +60,48 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
           <AnimationFeel dir={dir} onApplied={() => onChanged?.()} />
           <VisualDna dir={dir} />
           <div className="sb-now"><div><b>{r.style.name}</b><div className="dim sb-line">{r.style.prompt}</div></div>
-            {onPickLook && <button className="btn" onClick={onPickLook}>Choose another style…</button>}</div>
+            {onPickLook && <button className="btn" onClick={onPickLook}>{t("Choose another style…")}</button>}</div>
           <p className="dim sb-line" role="status">{impactLine(r.impact, r.style.name)}</p>
           <div className="sb-fields">
             {FIELD_HELP.map(([k, label, ph]) => (
               <label key={k} className="sb-field"><span>{label}</span>
                 <input className="text-input" value={draft[k] ?? ""} maxLength={400} placeholder={ph} onChange={(e) => { setSaved(false); setDraft({ ...draft, [k]: e.target.value }); }} /></label>))}
           </div>
-          {r.scenes.length > 1 && <details className="set-card"><summary>Play one scene in a different look (a flashback, a dream)</summary>
+          {r.scenes.length > 1 && <details className="set-card"><summary>{t("Play one scene in a different look (a flashback, a dream)")}</summary>
             <ul className="sb-scenes">
               {r.scenes.map((s) => <li key={s.scene}><span>{s.scene}. {s.heading}</span>
-                <select aria-label={`Look of scene ${s.scene}`} value={s.style ?? ""} onChange={(e) => scene(s.scene, e.target.value)}>
-                  <option value="">The project look</option>
+                <select aria-label={t("Look of scene {scene}", { scene: s.scene })} value={s.style ?? ""} onChange={(e) => scene(s.scene, e.target.value)}>
+                  <option value="">{t("The project look")}</option>
                   {r.styles.filter((x) => x.id !== r.style.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select></li>)}
             </ul></details>}
-          <details className="set-card"><summary>Keep your videos in one world</summary>
-            <p className="dim sb-line">A world is this video's art style, the rules above and its film-wide colour grade, and any characters you tick. Save it, then use it in your other videos.</p>
-            {people.length > 0 && <fieldset className="sb-people"><legend className="dim">Characters to keep in this world</legend>
-              {people.map((c) => <label key={c.id} className="check"><input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} /> {c.name} <span className="dim">({c.pictures} picture{c.pictures === 1 ? "" : "s"})</span></label>)}
+          <details className="set-card"><summary>{t("Keep your videos in one world")}</summary>
+            <p className="dim sb-line">{t("A world is this video's art style, the rules above and its film-wide colour grade, and any characters you tick. Save it, then use it in your other videos.")}</p>
+            {people.length > 0 && <fieldset className="sb-people"><legend className="dim">{t("Characters to keep in this world")}</legend>
+              {people.map((c) => <label key={c.id} className="check"><input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} /> {c.name} <span className="dim">({c.pictures}{" "}{t("picture")}{c.pictures === 1 ? "" : "s"})</span></label>)}
             </fieldset>}
             <div className="sb-world">
-              <input className="text-input" aria-label="Name of this world" placeholder="Name this world" maxLength={60} value={worldName} onChange={(e) => setWorldName(e.target.value)} />
-              <button className="btn" onClick={keepWorld} disabled={!worldName.trim() || dirty} title={dirty ? "Save the rules first" : "Keep this video's look for other videos"}>Save this world</button>
+              <input className="text-input" aria-label={t("Name of this world")} placeholder={t("Name this world")} maxLength={60} value={worldName} onChange={(e) => setWorldName(e.target.value)} />
+              <button className="btn" onClick={keepWorld} disabled={!worldName.trim() || dirty} title={dirty ? t("Save the rules first") : t("Keep this video's look for other videos")}>{t("Save this world")}</button>
             </div>
             {worlds.length > 0 && <div className="sb-world">
-              <select aria-label="Saved worlds" value={world} onChange={(e) => setWorld(e.target.value)}>
-                <option value="">Choose a saved world</option>
-                {worlds.map((w) => <option key={w.id} value={w.id}>{w.name} · {w.style}{w.characters?.length ? ` · ${w.characters.length} character${w.characters.length === 1 ? "" : "s"}` : ""}</option>)}
+              <select aria-label={t("Saved worlds")} value={world} onChange={(e) => setWorld(e.target.value)}>
+                <option value="">{t("Choose a saved world")}</option>
+                {worlds.map((w) => <option key={w.id} value={w.id}>{w.name} · {w.style}{w.characters?.length ? t(" · {n} character{n2}", { n: w.characters.length, n2: w.characters.length === 1 ? "" : "s" }) : ""}</option>)}
               </select>
-              <button className="btn" onClick={useWorld} disabled={!world}>Use in this video</button>
-              <button className="link" onClick={dropWorld} disabled={!world}>Delete</button>
+              <button className="btn" onClick={useWorld} disabled={!world}>{t("Use in this video")}</button>
+              <button className="link" onClick={dropWorld} disabled={!world}>{t("Delete")}</button>
             </div>}
             {worldSaid && <p className="status-ok" role="status">{worldSaid}</p>}
           </details>
-          <details className="set-card"><summary>Which instruction wins?</summary>
+          <details className="set-card"><summary>{t("Which instruction wins?")}</summary>
             <ol className="sb-order">{r.precedence.map((p) => <li key={p}>{p}</li>)}</ol>
-            <p className="dim sb-line">Reference pictures tell the model who the people are. In a drawn, modelled or crafted look they are never allowed to change how the picture is rendered.</p></details>
+            <p className="dim sb-line">{t("Reference pictures tell the model who the people are. In a drawn, modelled or crafted look they are never allowed to change how the picture is rendered.")}</p></details>
         </>}
         <div className="rv-foot">
-          {saved && <span className="status-ok" role="status"><I.Check size={14} /> Saved. Every new prompt carries it.</span>}<div style={{ flex: 1 }} />
-          <button className="btn" onClick={save} disabled={!dirty}>Save the rules</button>
-          <button className="btn primary" onClick={onClose}>Close</button>
+          {saved && <span className="status-ok" role="status"><I.Check size={14} />{" "}{t("Saved. Every new prompt carries it.")}</span>}<div style={{ flex: 1 }} />
+          <button className="btn" onClick={save} disabled={!dirty}>{t("Save the rules")}</button>
+          <button className="btn primary" onClick={onClose}>{t("Close")}</button>
         </div>
       </Sheet>
   );

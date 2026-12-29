@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { ModelChoice } from "./ModelChoice";
@@ -16,11 +17,11 @@ import { AssetEditor, RemovedNote, useAssetOps } from "./AssetEdit";
  * reopening resumes exactly here. Only the music is required.
  */
 const STAGES: { id: Exclude<WizardStage, "review" | "done">; n: string; title: string; optional: boolean }[] = [
-  { id: "music", n: "01", title: "Upload Your Music", optional: false },
-  { id: "lyrics", n: "02", title: "Add Your Lyrics", optional: true },
-  { id: "script", n: "03", title: "Add a Script", optional: true },
-  { id: "assets", n: "04", title: "Add Characters, Props & Environments", optional: true },
-  { id: "choreography", n: "05", title: "Add Choreography", optional: true },
+  { id: "music", n: "01", title: tr("Upload Your Music"), optional: false },
+  { id: "lyrics", n: "02", title: tr("Add Your Lyrics"), optional: true },
+  { id: "script", n: "03", title: tr("Add a Script"), optional: true },
+  { id: "assets", n: "04", title: tr("Add Characters, Props & Environments"), optional: true },
+  { id: "choreography", n: "05", title: tr("Add Choreography"), optional: true },
 ];
 const ORDER: WizardStage[] = ["music", "lyrics", "script", "assets", "choreography", "review"];
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg"];
@@ -95,7 +96,7 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
     onExit();
   };
 
-  if (!loaded) return <div className="wiz"><div className="wiz-loading" role="status">Opening your project…</div></div>;
+  if (!loaded) return <div className="wiz"><div className="wiz-loading" role="status">{tr("Opening your project…")}</div></div>;
   const stage = ob.stage === "done" ? "review" : ob.stage;
   const idx = ORDER.indexOf(stage);
   const meta = STAGES.find((s) => s.id === stage);
@@ -107,10 +108,10 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
       <div className="wiz-backdrop" aria-hidden />
       {heroFor(stage) && <div className="wiz-hero" aria-hidden style={{ backgroundImage: `url("${heroFor(stage)}")` }} />}
       <header className="wiz-top">
-        <div className="wiz-brand"><I.Mark size={26} /><span>PULSEFRAME</span></div>
+        <div className="wiz-brand"><I.Mark size={26} /><span>{tr("PULSEFRAME")}</span></div>
         <div className="wiz-top-right">
-          {title && <span className="dim wiz-title-chip" title="Project">{title}</span>}
-          <button className="btn ghost small" onClick={saveExit}>{dir ? "Save & exit" : "Cancel"}</button>
+          {title && <span className="dim wiz-title-chip" title={tr("Project")}>{title}</span>}
+          <button className="btn ghost small" onClick={saveExit}>{dir ? tr("Save & exit") : tr("Cancel")}</button>
         </div>
       </header>
 
@@ -119,7 +120,7 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
           <div className="wiz-head">
             <div className="wiz-num num">{meta!.n}</div>
             <div>
-              <h1>{meta!.title}{meta!.optional && <span className="wiz-opt"> (Optional)</span>}</h1>
+              <h1>{meta!.title}{meta!.optional && <span className="wiz-opt">{" "}{tr("(Optional)")}</span>}</h1>
               <p>{SUBTITLE[stage]}</p>
             </div>
           </div>
@@ -148,14 +149,14 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
       </main>
 
       {error && <div className="wiz-error" role="alert"><I.Alert size={16} /> <span>{error}</span>
-        <button className="icon-btn" onClick={() => setError("")} aria-label="Dismiss"><I.Close size={14} /></button></div>}
+        <button className="icon-btn" onClick={() => setError("")} aria-label={tr("Dismiss")}><I.Close size={14} /></button></div>}
       <div className="sr-only" role="status" aria-live="polite">{announce}</div>
 
       <footer className="wiz-foot">
         <button className="wiz-back" onClick={() => idx === 0 ? saveExit() : go(ORDER[idx - 1])}>
-          <span className="circle"><I.ArrowLeft size={18} /></span><span>{idx === 0 ? "Home" : "Back"}</span>
+          <span className="circle"><I.ArrowLeft size={18} /></span><span>{idx === 0 ? tr("Home") : tr("Back")}</span>
         </button>
-        <nav className="wiz-dots" aria-label="Setup steps">
+        <nav className="wiz-dots" aria-label={tr("Setup steps")}>
           {ORDER.map((s, i) => {
             const label = s === "review" ? "Production review" : STAGES[i].title;
             const state = s === stage ? "on" : ob.done.includes(s) ? "done" : ob.skipped.includes(s) ? "skipped" : "";
@@ -166,12 +167,12 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
         </nav>
         <div className="wiz-next-area">
           {stage === "music" && dir && canNext && <button className="btn ghost wiz-skip" onClick={() => go("review", "done")}
-                                                        title="Skip the optional steps; you can add them later in the Studio"><I.Rocket size={15} /> Quick start</button>}
-          {meta?.optional && <button className="btn ghost wiz-skip" onClick={() => go(ORDER[idx + 1], "skipped")}>Skip this step</button>}
-          {stage !== "review" && !canNext && <span className="wiz-why dim" role="status">{stage === "music" ? "Choose your song to continue." : meta?.optional ? "Finish this step, or skip it." : "Finish this step to continue."}</span>}
+                                                        title={tr("Skip the optional steps; you can add them later in the Studio")}><I.Rocket size={15} />{" "}{tr("Quick start")}</button>}
+          {meta?.optional && <button className="btn ghost wiz-skip" onClick={() => go(ORDER[idx + 1], "skipped")}>{tr("Skip this step")}</button>}
+          {stage !== "review" && !canNext && <span className="wiz-why dim" role="status">{stage === "music" ? tr("Choose your song to continue.") : meta?.optional ? tr("Finish this step, or skip it.") : tr("Finish this step to continue.")}</span>}
           {stage !== "review" && <button className="btn primary wiz-next" disabled={!canNext} onClick={() => go(ORDER[idx + 1], "done")}
-                                         title={!canNext ? (stage === "music" ? "Choose your song first" : "Finish this step first") : undefined}>
-            {stage === "choreography" ? "Continue to review" : "Next"} <I.ArrowRight size={18} /></button>}
+                                         title={!canNext ? (stage === "music" ? tr("Choose your song first") : tr("Finish this step first")) : undefined}>
+            {stage === "choreography" ? tr("Continue to review") : tr("Next")} <I.ArrowRight size={18} /></button>}
         </div>
       </footer>
     </div>
@@ -212,7 +213,7 @@ function MusicStage({ dir, initialFile, ob, register, onCreated, onTitle, onErro
   useEffect(() => { register(null, !!dir && !!probe && !busy); }, [dir, probe, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const useAudio = async (path: string, p: Probe, fromVideo?: string) => {
-    setBusy(dir ? "Replacing the song…" : "Creating your project…");
+    setBusy(dir ? tr("Replacing the song…") : tr("Creating your project…"));
     try {
       const t = (p.title || baseName(fromVideo ?? path).replace(/\.[^.]+$/, "")).replace(/[-_]+/g, " ").trim() || "Untitled";
       const extra: Partial<Onboarding> = { probe: { duration: p.duration, peaks: p.peaks }, song_name: baseName(fromVideo ?? path),
@@ -230,7 +231,7 @@ function MusicStage({ dir, initialFile, ob, register, onCreated, onTitle, onErro
   const take = useCallback(async (path: string) => {
     const ext = path.split(".").pop()!.toLowerCase();
     if (![...AUDIO, ...VIDEO].includes(ext)) { onError("Use an audio file (MP3, WAV, M4A, FLAC) or a video with a soundtrack (MP4, MOV)."); return; }
-    setBusy("Reading the file…"); onError("");
+    setBusy(tr("Reading the file…")); onError("");
     try {
       const p = await api.probeMedia(path);
       setBusy("");
@@ -265,25 +266,24 @@ function MusicStage({ dir, initialFile, ob, register, onCreated, onTitle, onErro
       <div className={`wiz-drop ${over ? "over" : ""}`} onClick={busy ? undefined : choose}>
         <div className="wiz-drop-icon"><I.Wave size={40} /></div>
         <div>
-          <div className="wiz-drop-title">{probe ? "Drop another file to replace the song" : "Drop your audio file here"}</div>
-          <div className="dim">MP3, WAV, M4A or FLAC · or a video, to use its soundtrack</div>
+          <div className="wiz-drop-title">{probe ? tr("Drop another file to replace the song") : tr("Drop your audio file here")}</div>
+          <div className="dim">{tr("MP3, WAV, M4A or FLAC · or a video, to use its soundtrack")}</div>
           <button className="btn primary wiz-pill" disabled={!!busy} onClick={(e) => { e.stopPropagation(); choose(); }}>
-            {busy ? busy : probe ? "Choose a different file" : "Choose Music"}</button>
+            {busy ? busy : probe ? tr("Choose a different file") : tr("Choose Music")}</button>
         </div>
       </div>
 
       {pendingVideo && (
-        <div className="wiz-card wiz-video-choice" role="dialog" aria-label="Video soundtrack">
+        <div className="wiz-card wiz-video-choice" role="dialog" aria-label={tr("Video soundtrack")}>
           <I.Film size={22} />
           <div>
-            <b>{baseName(pendingVideo.path)} is a video.</b>
-            <p className="dim">Its soundtrack can become the master audio of this project ({fmtTime(pendingVideo.probe.duration)}).
-              Reference videos for movement or style belong in Choreography or the reference library instead.</p>
+            <b>{baseName(pendingVideo.path)}{" "}{tr("is a video.")}</b>
+            <p className="dim">{tr("Its soundtrack can become the master audio of this project (")}{fmtTime(pendingVideo.probe.duration)}{tr("). Reference videos for movement or style belong in Choreography or the reference library instead.")}</p>
             <div className="wiz-row">
-              <button className="btn primary" onClick={() => { const v = pendingVideo; setPendingVideo(null); setBusy("Taking the soundtrack…");
+              <button className="btn primary" onClick={() => { const v = pendingVideo; setPendingVideo(null); setBusy(tr("Taking the soundtrack…"));
                 api.extractSoundtrack(v.path).then((r) => useAudio(r.path, { ...v.probe, kind: "audio" }, v.path)).catch((e) => { setBusy(""); onError(errorText(e)); }); }}>
-                Use its soundtrack as the song</button>
-              <button className="btn ghost" onClick={() => setPendingVideo(null)}>Choose a song instead</button>
+                {tr("Use its soundtrack as the song")}</button>
+              <button className="btn ghost" onClick={() => setPendingVideo(null)}>{tr("Choose a song instead")}</button>
             </div>
           </div>
         </div>
@@ -292,11 +292,11 @@ function MusicStage({ dir, initialFile, ob, register, onCreated, onTitle, onErro
       {probe && dir && <SongCard dir={dir} songPath={songPath} name={name} probe={probe} />}
       {probe && dir && (
         <div className="wiz-field">
-          <label htmlFor="wiz-title">Project title</label>
+          <label htmlFor="wiz-title">{tr("Project title")}</label>
           <input id="wiz-title" className="text-input" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} />
         </div>
       )}
-      {probe && <p className="dim wiz-note"><I.Check size={13} /> Imported. PULSEFRAME maps beats, sections and lyrics when you start directing.</p>}
+      {probe && <p className="dim wiz-note"><I.Check size={13} />{" "}{tr("Imported. PULSEFRAME maps beats, sections and lyrics when you start directing.")}</p>}
     </div>
   );
 }
@@ -314,7 +314,7 @@ function SongCard({ dir, songPath, name, probe }: { dir: string; songPath: strin
     a.preload = "metadata";
     a.ontimeupdate = () => setT(a.currentTime);
     a.onended = () => setPlaying(false);
-    a.onerror = () => setErr("This file can't be previewed here, but it was imported.");
+    a.onerror = () => setErr(tr("This file can't be previewed here, but it was imported."));
     audio.current = a;
     return () => { a.pause(); a.src = ""; audio.current = null; };   // stop and release when leaving the step
   }, [songPath, dir]);
@@ -336,17 +336,17 @@ function SongCard({ dir, songPath, name, probe }: { dir: string; songPath: strin
   const toggle = () => {
     const a = audio.current;
     if (!a) return;
-    if (a.paused) a.play().then(() => setPlaying(true)).catch(() => setErr("Playback couldn't start."));
+    if (a.paused) a.play().then(() => setPlaying(true)).catch(() => setErr(tr("Playback couldn't start.")));
     else { a.pause(); setPlaying(false); }
   };
   return (
     <div className="wiz-card wiz-song">
-      <button className="wiz-play" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>{playing ? <I.Pause size={18} /> : <I.Play size={18} />}</button>
+      <button className="wiz-play" onClick={toggle} aria-label={playing ? tr("Pause") : tr("Play")}>{playing ? <I.Pause size={18} /> : <I.Play size={18} />}</button>
       <div className="wiz-song-name"><b title={name}>{name}</b><span className="dim num">{fmtTime(t).slice(0, -3)} / {fmtTime(probe.duration).slice(0, -3)}</span></div>
-      <canvas ref={canvas} className="wiz-wave" aria-label="Waveform of the imported song"
+      <canvas ref={canvas} className="wiz-wave" aria-label={tr("Waveform of the imported song")}
               onClick={(e) => { const a = audio.current; if (!a) return; const r = (e.target as HTMLElement).getBoundingClientRect();
                 a.currentTime = ((e.clientX - r.left) / r.width) * probe.duration; setT(a.currentTime); }} />
-      <span className="chip ready"><I.Check size={11} /> Master audio</span>
+      <span className="chip ready"><I.Check size={11} />{" "}{tr("Master audio")}</span>
       {err && <div className="dim" style={{ gridColumn: "1 / -1", fontSize: 12 }}>{err}</div>}
     </div>
   );
@@ -385,13 +385,13 @@ function LyricsStage({ dir, register, onError }: { dir: string; register: Regist
     try {
       let t = await api.readText(f);
       if (f.toLowerCase().endsWith(".lrc")) t = t.split(/\r?\n/).map((l) => l.replace(/^\s*(\[\d+:\d+(?:\.\d+)?\])+\s*/, "")).filter((l) => !/^\[(ar|ti|al|by|offset):/i.test(l)).join("\n");
-      if (text.trim() && !await ask("Replace the lyrics in the editor with this file?")) return;
+      if (text.trim() && !await ask(tr("Replace the lyrics in the editor with this file?"))) return;
       setText(t); setTab("paste");
     } catch (e) { onError(errorText(e)); }
   };
   const transcribe = async () => {
-    if (text.trim() && !await ask("Replace the lyrics in the editor with a transcription?")) return;
-    setBusy("Starting…"); setProgress(0); onError("");
+    if (text.trim() && !await ask(tr("Replace the lyrics in the editor with a transcription?"))) return;
+    setBusy(tr("Starting…")); setProgress(0); onError("");
     try { const r = await api.transcribeLyrics(dir); setText(r.text); setTab("paste"); }
     catch (e) { onError(errorText(e)); }
     finally { setBusy(""); setProgress(null); }
@@ -401,34 +401,33 @@ function LyricsStage({ dir, register, onError }: { dir: string; register: Regist
 
   return (
     <div className="wiz-col">
-      <div className="wiz-tabs" role="tablist" aria-label="How to add lyrics">
-        <button role="tab" aria-selected={tab === "paste"} className={tab === "paste" ? "on" : ""} onClick={() => setTab("paste")}><I.Doc size={17} /> Paste Lyrics</button>
-        <button role="tab" aria-selected={tab === "upload"} className={tab === "upload" ? "on" : ""} onClick={() => { setTab("upload"); upload(); }}><I.Upload size={17} /> Upload File</button>
-        <button role="tab" aria-selected={tab === "auto"} className={tab === "auto" ? "on" : ""} onClick={() => setTab("auto")}><I.Wave size={17} /> Auto Transcribe</button>
+      <div className="wiz-tabs" role="tablist" aria-label={tr("How to add lyrics")}>
+        <button role="tab" aria-selected={tab === "paste"} className={tab === "paste" ? "on" : ""} onClick={() => setTab("paste")}><I.Doc size={17} />{" "}{tr("Paste Lyrics")}</button>
+        <button role="tab" aria-selected={tab === "upload"} className={tab === "upload" ? "on" : ""} onClick={() => { setTab("upload"); upload(); }}><I.Upload size={17} />{" "}{tr("Upload File")}</button>
+        <button role="tab" aria-selected={tab === "auto"} className={tab === "auto" ? "on" : ""} onClick={() => setTab("auto")}><I.Wave size={17} />{" "}{tr("Auto Transcribe")}</button>
       </div>
       {tab === "auto" && !busy && (
         <div className="wiz-card">
-          <p style={{ margin: "0 0 10px" }}>PULSEFRAME isolates the vocal and writes down what it hears, with timings. It runs on this computer
-            (a few minutes; faster with an NVIDIA GPU) and costs nothing. Check the result: section tags and spelling are yours to fix.</p>
-          <button className="btn primary" onClick={transcribe}><I.Wave size={16} /> Transcribe the vocal</button>
+          <p style={{ margin: "0 0 10px" }}>{tr("PULSEFRAME isolates the vocal and writes down what it hears, with timings. It runs on this computer (a few minutes; faster with an NVIDIA GPU) and costs nothing. Check the result: section tags and spelling are yours to fix.")}</p>
+          <button className="btn primary" onClick={transcribe}><I.Wave size={16} />{" "}{tr("Transcribe the vocal")}</button>
         </div>
       )}
       {busy && (
         <div className="wiz-card" role="status">
           <div className="wiz-row"><span className="spin" /> {busy}</div>
           {progress !== null && <div className="progress"><i style={{ width: `${Math.round(progress * 100)}%` }} /></div>}
-          <p className="dim" style={{ margin: "8px 0 0", fontSize: 12 }}>You can keep working in the editor; the transcription only fills it in if you allow it.</p>
+          <p className="dim" style={{ margin: "8px 0 0", fontSize: 12 }}>{tr("You can keep working in the editor; the transcription only fills it in if you allow it.")}</p>
         </div>
       )}
       <div className="wiz-editor-wrap">
         <textarea className="wiz-editor" value={text} onChange={(e) => setText(e.target.value)} spellCheck
-                  aria-label="Lyrics" placeholder={"[Verse 1]\nFirst line of the song…\n\n[Chorus]\n…"} />
+                  aria-label={tr("Lyrics")} placeholder={tr("[Verse 1]\nFirst line of the song…\n\n[Chorus]\n…")} />
         <div className="wiz-editor-foot">
-          <span>{sections.length ? <>Sections: {sections.map((s, i) => <span key={i} className="wiz-tag">{s}</span>)}</> : "Tip: put [Verse], [Chorus], [Bridge] on their own lines."}</span>
-          <span className="num">{lines} line{lines === 1 ? "" : "s"}</span>
+          <span>{sections.length ? <>{tr("Sections:")}{" "}{sections.map((s, i) => <span key={i} className="wiz-tag">{s}</span>)}</> : tr("Tip: put [Verse], [Chorus], [Bridge] on their own lines.")}</span>
+          <span className="num">{lines}{" "}{tr("line")}{lines === 1 ? "" : "s"}</span>
         </div>
       </div>
-      <p className="dim wiz-note">Saved as you type. Lyrics are timed to the song when PULSEFRAME maps it; you can adjust them later in the Studio.</p>
+      <p className="dim wiz-note">{tr("Saved as you type. Lyrics are timed to the song when PULSEFRAME maps it; you can adjust them later in the Studio.")}</p>
     </div>
   );
 }
@@ -457,7 +456,7 @@ function ScriptStage({ dir, ob, register, onError, onConcept }: {
   }, [dir]);
   const save = useCallback(async () => {
     if (tab === "paste" && text !== saved.current.text) {
-      if (file && text.trim() && !await ask(`Replace the uploaded script (${file}) with the pasted text? The file is kept in the project folder.`)) return false;
+      if (file && text.trim() && !await ask(tr("Replace the uploaded script ({file}) with the pasted text? The file is kept in the project folder.", { file: file }))) return false;
       await api.writeProjectText(dir, "script", text); saved.current.text = text; if (text.trim()) setFile(null);
     }
     const concept = tab === "concept" ? "propose" : null;
@@ -471,47 +470,46 @@ function ScriptStage({ dir, ob, register, onError, onConcept }: {
   const upload = async () => {
     const f = await open({ filters: [{ name: "Script", extensions: ["pdf", "txt", "md", "fountain"] }] });
     if (typeof f !== "string") return;
-    if ((file || text.trim()) && !await ask("Use this file as the script? Your current script is kept in the project folder.")) return;
+    if ((file || text.trim()) && !await ask(tr("Use this file as the script? Your current script is kept in the project folder."))) return;
     try { const r = await api.attachScript(dir, f); setFile(r.script); setText(""); saved.current.text = ""; } catch (e) { onError(errorText(e)); }
   };
 
   return (
     <div className="wiz-split">
       <div className="wiz-col">
-        <div className="wiz-tabs" role="tablist" aria-label="How to add a script">
-          <button role="tab" aria-selected={tab === "paste"} className={tab === "paste" ? "on" : ""} onClick={() => setTab("paste")}><I.Doc size={17} /> Paste Script</button>
-          <button role="tab" aria-selected={tab === "upload"} className={tab === "upload" ? "on" : ""} onClick={() => setTab("upload")}><I.Upload size={17} /> Upload File</button>
-          <button role="tab" aria-selected={tab === "concept"} className={tab === "concept" ? "on" : ""} onClick={() => setTab("concept")}><I.Wand size={17} /> Creative Concept</button>
+        <div className="wiz-tabs" role="tablist" aria-label={tr("How to add a script")}>
+          <button role="tab" aria-selected={tab === "paste"} className={tab === "paste" ? "on" : ""} onClick={() => setTab("paste")}><I.Doc size={17} />{" "}{tr("Paste Script")}</button>
+          <button role="tab" aria-selected={tab === "upload"} className={tab === "upload" ? "on" : ""} onClick={() => setTab("upload")}><I.Upload size={17} />{" "}{tr("Upload File")}</button>
+          <button role="tab" aria-selected={tab === "concept"} className={tab === "concept" ? "on" : ""} onClick={() => setTab("concept")}><I.Wand size={17} />{" "}{tr("Creative Concept")}</button>
         </div>
         {tab === "paste" && <>
-          {file && <div className="wiz-card wiz-row"><I.Doc size={18} /> <span>Current script: <b>{file}</b> (uploaded). Pasting text here would replace it.</span></div>}
+          {file && <div className="wiz-card wiz-row"><I.Doc size={18} /> <span>{tr("Current script:")}{" "}<b>{file}</b>{" "}{tr("(uploaded). Pasting text here would replace it.")}</span></div>}
           <div className="wiz-editor-wrap">
-            <textarea className="wiz-editor mono" value={text} onChange={(e) => setText(e.target.value)} aria-label="Script"
-                      placeholder={"INT. BEDROOM - NIGHT\nSHOT 1: Close on her eyes opening…\n\nOr simply describe the story you want the video to tell."} />
-            <div className="wiz-editor-foot"><span>Scenes and shots you write are followed exactly.</span><span className="num">{text.length.toLocaleString()} characters</span></div>
+            <textarea className="wiz-editor mono" value={text} onChange={(e) => setText(e.target.value)} aria-label={tr("Script")}
+                      placeholder={tr("INT. BEDROOM - NIGHT\nSHOT 1: Close on her eyes opening…\n\nOr simply describe the story you want the video to tell.")} />
+            <div className="wiz-editor-foot"><span>{tr("Scenes and shots you write are followed exactly.")}</span><span className="num">{tr("{n} characters", { n: text.length.toLocaleString() })}</span></div>
           </div>
         </>}
         {tab === "upload" && (
           <div className="wiz-card">
-            {file ? <div className="wiz-row"><I.Doc size={20} /><div><b>{file}</b><div className="dim">Attached. PULSEFRAME reads its scenes and shots when it maps the song.</div></div></div>
-              : <p className="dim" style={{ marginTop: 0 }}>A PDF, TXT, Markdown or Fountain screenplay. The original is kept unchanged.</p>}
-            <button className="btn primary" onClick={upload} style={{ marginTop: 10 }}><I.Upload size={16} /> {file ? "Choose another file" : "Choose script file"}</button>
+            {file ? <div className="wiz-row"><I.Doc size={20} /><div><b>{file}</b><div className="dim">{tr("Attached. PULSEFRAME reads its scenes and shots when it maps the song.")}</div></div></div>
+              : <p className="dim" style={{ marginTop: 0 }}>{tr("A PDF, TXT, Markdown or Fountain screenplay. The original is kept unchanged.")}</p>}
+            <button className="btn primary" onClick={upload} style={{ marginTop: 10 }}><I.Upload size={16} /> {file ? tr("Choose another file") : tr("Choose script file")}</button>
           </div>
         )}
         {tab === "concept" && (
           <div className="wiz-card">
-            <p style={{ marginTop: 0 }}>No script? After listening to the song, PULSEFRAME proposes <b>three creative directions</b> (performance, story, or both).
-              You pick one and it writes the treatment and shot plan. Your uploaded or pasted script, if any, is never replaced without asking.</p>
-            <label className="wiz-label" htmlFor="concept-notes">Describe the video you imagine <span className="dim">(optional)</span></label>
+            <p style={{ marginTop: 0 }}>{tr("No script? After listening to the song, PULSEFRAME proposes")}{" "}<b>{tr("three creative directions")}</b>{" "}{tr("(performance, story, or both). You pick one and it writes the treatment and shot plan. Your uploaded or pasted script, if any, is never replaced without asking.")}</p>
+            <label className="wiz-label" htmlFor="concept-notes">{tr("Describe the video you imagine")}{" "}<span className="dim">{tr("(optional)")}</span></label>
             <textarea id="concept-notes" className="wiz-editor short" value={notes} onChange={(e) => setNotes(e.target.value)}
-                      placeholder="e.g. A night in Lagos, one long walk home, warm and hopeful; the singer performs on a rooftop at dawn." />
+                      placeholder={tr("e.g. A night in Lagos, one long walk home, warm and hopeful; the singer performs on a rooftop at dawn.")} />
           </div>
         )}
       </div>
-      <figure className="wiz-gallery" aria-label={frames.length ? "Storyboard frames from this project" : "Illustration"}>
+      <figure className="wiz-gallery" aria-label={frames.length ? tr("Storyboard frames from this project") : tr("Illustration")}>
         {frames.length ? frames.map((f) => <img key={f} src={media(dir, f)} alt="" />)
           : <img src="onboarding/script_example.jpg" alt="" className="example" />}
-        {!frames.length && <figcaption>Illustration · your storyboard frames appear here once shots are drawn</figcaption>}
+        {!frames.length && <figcaption>{tr("Illustration · your storyboard frames appear here once shots are drawn")}</figcaption>}
       </figure>
     </div>
   );
@@ -520,10 +518,10 @@ function ScriptStage({ dir, ob, register, onError, onConcept }: {
 // ---------------------------------------------------------------- 04 assets
 
 const CATS: { kind: RefKind; title: string; blurb: string; icon: React.ReactNode; add: string }[] = [
-  { kind: "character", title: "Characters", blurb: "One clean image per person: face and full body. Named as in your script.", icon: <I.User size={22} />, add: "Add Characters" },
-  { kind: "prop", title: "Props", blurb: "Objects that must look the same every time they appear.", icon: <I.Cube size={22} />, add: "Add Props" },
-  { kind: "set", title: "Environments", blurb: "Locations and sets. Add as many as the story needs.", icon: <I.Mountain size={22} />, add: "Add Environments" },
-  { kind: "wardrobe", title: "Wardrobe", blurb: "Costumes, outfits and styled looks.", icon: <I.Shirt size={22} />, add: "Add Wardrobe" },
+  { kind: "character", title: tr("Characters"), blurb: tr("One clean image per person: face and full body. Named as in your script."), icon: <I.User size={22} />, add: "Add Characters" },
+  { kind: "prop", title: tr("Props"), blurb: tr("Objects that must look the same every time they appear."), icon: <I.Cube size={22} />, add: "Add Props" },
+  { kind: "set", title: tr("Environments"), blurb: tr("Locations and sets. Add as many as the story needs."), icon: <I.Mountain size={22} />, add: "Add Environments" },
+  { kind: "wardrobe", title: tr("Wardrobe"), blurb: tr("Costumes, outfits and styled looks."), icon: <I.Shirt size={22} />, add: "Add Wardrobe" },
 ];
 const IMG_EXT = ["png", "jpg", "jpeg", "webp"];
 /** "character_amara_v2.png" → "Amara": a readable name from a file name. */
@@ -599,9 +597,9 @@ function AssetsStage({ dir, register, onError, producer, onSkipToEnd }: { dir: s
       {producer && (
         <div className="wiz-tip" role="note">
           <span className="wiz-tip-ic"><I.Sparkle size={18} /></span>
-          <div><b>No pictures yet? That is fine.</b>
-            <span>This step only uses pictures you bring. To have the cast, props and places <em>designed for you</em> from the song, skip ahead and choose <b>Create the production</b> on the last step.</span></div>
-          <button className="btn small" onClick={onSkipToEnd}>Skip to the end <I.ArrowRight size={13} /></button>
+          <div><b>{tr("No pictures yet? That is fine.")}</b>
+            <span>{tr("This step only uses pictures you bring. To have the cast, props and places")}{" "}<em>{tr("designed for you")}</em>{" "}{tr("from the song, skip ahead and choose")}{" "}<b>{tr("Create the production")}</b>{" "}{tr("on the last step.")}</span></div>
+          <button className="btn small" onClick={onSkipToEnd}>{tr("Skip to the end")}{" "}<I.ArrowRight size={13} /></button>
         </div>)}
       <div className="wiz-cats">
         {CATS.map((c) => {
@@ -611,38 +609,38 @@ function AssetsStage({ dir, register, onError, producer, onSkipToEnd }: { dir: s
             <section key={c.kind} ref={(el) => { cards.current[c.kind] = el; }} className={`wiz-cat ${over === c.kind ? "over" : ""}`} aria-label={c.title}>
               <div className="wiz-cat-head">{c.icon}<h3>{c.title}</h3><span className="num dim">{its.length || ""}</span></div>
               <p className="dim">{c.blurb}</p>
-              <button className="wiz-cat-art" onClick={() => its.length ? setOpen(c.kind) : pick(c.kind)} aria-label={its.length ? `Show ${c.title.toLowerCase()}` : c.add}>
+              <button className="wiz-cat-art" onClick={() => its.length ? setOpen(c.kind) : pick(c.kind)} aria-label={its.length ? tr("Show {n}", { n: c.title.toLowerCase() }) : c.add}>
                 {pics.length ? <>
                   <span className="big" style={{ backgroundImage: `url("${media(dir, pics[0])}")` }} />
                   <span className="row">{pics.slice(1, 5).map((p) => <span key={p} style={{ backgroundImage: `url("${media(dir, p)}")` }} />)}</span>
-                </> : <span className="big example" style={{ backgroundImage: `url("onboarding/example_${c.kind}.jpg")` }}><em>Example</em></span>}
+                </> : <span className="big example" style={{ backgroundImage: `url("onboarding/example_${c.kind}.jpg")` }}><em>{tr("Example")}</em></span>}
               </button>
               <div className="wiz-cat-actions">
                 <button className="btn wiz-add" onClick={() => pick(c.kind)}>+ {c.add}</button>
-                {its.length > 0 && <button className="icon-btn" onClick={() => setOpen(c.kind)} aria-label={`Manage ${c.title}`}><I.ArrowRight size={16} /></button>}
+                {its.length > 0 && <button className="icon-btn" onClick={() => setOpen(c.kind)} aria-label={tr("Manage {title}", { title: c.title })}><I.ArrowRight size={16} /></button>}
               </div>
             </section>
           );
         })}
       </div>
-      <p className="dim wiz-note">Drop images onto a card, or use its button. Assign references to particular scenes or shots in the Studio's Library once the song is mapped.</p>
+      <p className="dim wiz-note">{tr("Drop images onto a card, or use its button. Assign references to particular scenes or shots in the Studio's Library once the song is mapped.")}</p>
 
       {draft && (
-        <Sheet onDismiss={() => setDraft(null)} label="Name the reference" style={{ width: "min(520px, calc(100vw - 32px))" }}>
-            <h2 style={{ fontSize: 20 }}>{draft.files.length} image{draft.files.length > 1 ? "s" : ""} · {CATS.find((c) => c.kind === draft.kind)!.title}</h2>
+        <Sheet onDismiss={() => setDraft(null)} label={tr("Name the reference")} style={{ width: "min(520px, calc(100vw - 32px))" }}>
+            <h2 style={{ fontSize: 20 }}>{draft.files.length}{" "}{tr("image")}{draft.files.length > 1 ? "s" : ""} · {CATS.find((c) => c.kind === draft.kind)!.title}</h2>
             <div className="wiz-draft-thumbs">{draft.files.map((f) => <img key={f} src={media(dir, f)} alt="" />)}</div>
             {draft.files.length > 1 && (
               <label className="wiz-row" style={{ margin: "8px 0" }}><input type="checkbox" checked={draft.together} onChange={(e) => setDraft({ ...draft, together: e.target.checked })} />
-                Keep together as one {draft.kind === "character" ? "character (several views of the same person)" : "collection"}</label>
+                {tr("Keep together as one")}{" "}{draft.kind === "character" ? tr("character (several views of the same person)") : tr("collection")}</label>
             )}
             {(draft.together || draft.files.length === 1) && <>
-              <label className="wiz-label" htmlFor="asset-name">{draft.kind === "character" ? "Character name (as in your script)" : "Name"}</label>
+              <label className="wiz-label" htmlFor="asset-name">{draft.kind === "character" ? tr("Character name (as in your script)") : tr("Name")}</label>
               <input id="asset-name" autoFocus className="text-input" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                      onKeyDown={(e) => e.key === "Enter" && saveDraft()} />
             </>}
-            {!draft.together && draft.files.length > 1 && <p className="dim">Each image becomes its own {draft.kind === "set" ? "environment" : draft.kind}, named after its file. Rename them any time.</p>}
-            <div className="sheet-actions"><button className="btn ghost" onClick={() => setDraft(null)}>Cancel</button>
-              <button className="btn primary" onClick={saveDraft}>Add</button></div>
+            {!draft.together && draft.files.length > 1 && <p className="dim">{tr("Each image becomes its own")}{" "}{draft.kind === "set" ? tr("environment") : draft.kind}{tr(", named after its file. Rename them any time.")}</p>}
+            <div className="sheet-actions"><button className="btn ghost" onClick={() => setDraft(null)}>{tr("Cancel")}</button>
+              <button className="btn primary" onClick={saveDraft}>{tr("Add")}</button></div>
           </Sheet>
       )}
       {open_ && lib && <AssetManager dir={dir} kind={open_} items={items(open_)} thumbs={thumbs} onClose={() => setOpen(null)} onChanged={load} onAdd={() => pick(open_)} />}
@@ -659,7 +657,7 @@ export function AssetManager({ dir, kind, items, thumbs, onClose, onChanged, onA
   return (
     <Sheet onDismiss={onClose} label={cat.title} style={{ width: "min(760px, calc(100vw - 32px))" }}>
         <div className="vs-head"><h2 style={{ fontSize: 22 }}>{cat.title}</h2><div style={{ flex: 1 }} />
-          <button className="btn" onClick={onAdd}>+ {cat.add}</button><button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
+          <button className="btn" onClick={onAdd}>+ {cat.add}</button><button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close size={18} /></button></div>
         {ops.err && <div className="error-text" role="alert">{ops.err}</div>}
         {ops.removed && <RemovedNote name={ops.removed.name} onUndo={ops.undo} onDismiss={ops.dismiss} />}
         {items.map((it) => (
@@ -669,17 +667,17 @@ export function AssetManager({ dir, kind, items, thumbs, onClose, onChanged, onA
               {editing === it.id
                 ? <AssetEditor dir={dir} item={it} extensions={IMG_EXT} onCancel={() => setEditing(null)}
                                onSave={async (patch) => { await api.library(dir, "upsert", patch); setEditing(null); onChanged(); }} />
-                : <><div className="lib-name">{it.name} {it.files.length > 1 && <span className="dim num">· {it.files.length} images</span>}</div>
+                : <><div className="lib-name">{it.name} {it.files.length > 1 && <span className="dim num">{tr("· {n} images", { n: it.files.length })}</span>}</div>
                   {it.notes && <div className="dim">{it.notes}</div>}</>}
             </div>
             <div className="lib-actions">
-              <button className="btn ghost small" onClick={() => setEditing(editing === it.id ? null : it.id)} aria-label={`Edit ${it.name}`}>Edit</button>
-              <button className="btn ghost small" onClick={() => ops.replacePicture(it)} aria-label={`Replace the picture of ${it.name}`}>Replace picture…</button>
-              <button className="btn ghost small" onClick={() => ops.remove(it)} aria-label={`Remove ${it.name}`}>Remove</button>
+              <button className="btn ghost small" onClick={() => setEditing(editing === it.id ? null : it.id)} aria-label={tr("Edit {name}", { name: it.name })}>{tr("Edit")}</button>
+              <button className="btn ghost small" onClick={() => ops.replacePicture(it)} aria-label={tr("Replace the picture of {name}", { name: it.name })}>{tr("Replace picture…")}</button>
+              <button className="btn ghost small" onClick={() => ops.remove(it)} aria-label={tr("Remove {name}", { name: it.name })}>{tr("Remove")}</button>
             </div>
           </div>
         ))}
-        {!items.length && <p className="dim">Nothing here yet.</p>}
+        {!items.length && <p className="dim">{tr("Nothing here yet.")}</p>}
       </Sheet>
   );
 }
@@ -687,11 +685,11 @@ export function AssetManager({ dir, kind, items, thumbs, onClose, onChanged, onA
 // ---------------------------------------------------------------- 05 choreography
 
 const MODES: { id: NonNullable<Choreography["mode"]>; label: string; hint: string; icon: React.ReactNode }[] = [
-  { id: "upload", label: "Upload choreography", hint: "Reference videos or formation images", icon: <I.Upload size={20} /> },
-  { id: "written", label: "Write movement notes", hint: "Describe the moves in words", icon: <I.Doc size={20} /> },
-  { id: "style", label: "Pick a movement style", hint: "Hip-hop, afrobeats, ballet and more", icon: <I.Dance size={20} /> },
-  { id: "ai", label: "Let PULSEFRAME design it", hint: "Designed from the song, section by section", icon: <I.Wand size={20} /> },
-  { id: "none", label: "No choreography", hint: "Acting and story only", icon: <I.Close size={20} /> },
+  { id: "upload", label: tr("Upload choreography"), hint: tr("Reference videos or formation images"), icon: <I.Upload size={20} /> },
+  { id: "written", label: tr("Write movement notes"), hint: tr("Describe the moves in words"), icon: <I.Doc size={20} /> },
+  { id: "style", label: tr("Pick a movement style"), hint: tr("Hip-hop, afrobeats, ballet and more"), icon: <I.Dance size={20} /> },
+  { id: "ai", label: tr("Let PULSEFRAME design it"), hint: tr("Designed from the song, section by section"), icon: <I.Wand size={20} /> },
+  { id: "none", label: tr("No choreography"), hint: tr("Acting and story only"), icon: <I.Close size={20} /> },
 ];
 const CHOREO_EXT = ["pdf", "txt", "md", "docx", "png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "mp4", "mov", "m4v", "webm"];
 
@@ -719,7 +717,7 @@ function ChoreoStage({ dir, register, onError }: { dir: string; register: Regist
     return true;
   }, [c, dir]);
   useEffect(() => { register(save, !!c); }, [save, c]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!c) return <div className="dim">Loading…</div>;
+  if (!c) return <div className="dim">{tr("Loading…")}</div>;
   const set = (patch: Partial<Choreography>) => setC({ ...c, ...patch });
   const addFiles = async () => {
     const f = await open({ multiple: true, filters: [{ name: "Choreography", extensions: CHOREO_EXT }] });
@@ -747,60 +745,60 @@ function ChoreoStage({ dir, register, onError }: { dir: string; register: Regist
   return (
     <div className="wiz-split">
       <div className="wiz-col">
-        <div className="wiz-modes" role="radiogroup" aria-label="How should movement be decided?">
+        <div className="wiz-modes" role="radiogroup" aria-label={tr("How should movement be decided?")}>
           {MODES.map((m) => <button key={m.id} role="radio" aria-checked={c.mode === m.id} className={c.mode === m.id ? "on" : ""}
                                     onClick={() => set({ mode: m.id })}><span className="wiz-mode-ic">{m.icon}</span><span className="wiz-mode-t"><b>{m.label}</b><small>{m.hint}</small></span></button>)}
         </div>
         {c.mode === "upload" && (
           <div className="wiz-card">
             <div className="wiz-row" style={{ justifyContent: "space-between" }}>
-              <span>{c.files.length ? `${c.files.length} file${c.files.length > 1 ? "s" : ""} attached` : "Reference videos, images of formations or counts."}</span>
-              <button className="btn primary" onClick={addFiles}><I.Upload size={15} /> Choose files</button></div>
+              <span>{c.files.length ? tr("{n} file{n2} attached", { n: c.files.length, n2: c.files.length > 1 ? "s" : "" }) : tr("Reference videos, images of formations or counts.")}</span>
+              <button className="btn primary" onClick={addFiles}><I.Upload size={15} />{" "}{tr("Choose files")}</button></div>
             {c.files.length > 0 && <ul className="wiz-files">{c.files.map((f) => <li key={f}><span>{baseName(f)}</span>
-              <button className="link" onClick={() => set({ files: c.files.filter((x) => x !== f) })}>Remove</button></li>)}</ul>}
+              <button className="link" onClick={() => set({ files: c.files.filter((x) => x !== f) })}>{tr("Remove")}</button></li>)}</ul>}
             <label className="wiz-row" style={{ marginTop: 8 }}><input type="checkbox" checked={c.precise} onChange={(e) => set({ precise: e.target.checked })} />
-              These files have exact counts or timestamps</label>
+              {tr("These files have exact counts or timestamps")}</label>
           </div>
         )}
         {(c.mode === "style" || c.mode === "written" || c.mode === "upload" || c.mode === "ai") && (
           <div className="wiz-card">
-            <label className="wiz-label" htmlFor="ch-style">Overall style</label>
+            <label className="wiz-label" htmlFor="ch-style">{tr("Overall style")}</label>
             <select id="ch-style" className="text-input" value={c.style ?? ""} onChange={(e) => set({ style: e.target.value || null })}>
-              <option value="">{c.mode === "ai" ? "Let PULSEFRAME choose from the song" : "No particular style"}</option>
+              <option value="">{c.mode === "ai" ? tr("Let PULSEFRAME choose from the song") : tr("No particular style")}</option>
               {styles.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
             {c.mode !== "style" && <>
-              <label className="wiz-label" htmlFor="ch-notes" style={{ marginTop: 10 }}>{c.mode === "ai" ? "Anything to keep in mind (optional)" : "Movement notes"}</label>
+              <label className="wiz-label" htmlFor="ch-notes" style={{ marginTop: 10 }}>{c.mode === "ai" ? tr("Anything to keep in mind (optional)") : tr("Movement notes")}</label>
               <textarea id="ch-notes" className="wiz-editor short" value={c.notes} onChange={(e) => set({ notes: e.target.value })}
-                        placeholder="e.g. Grounded, restrained moves in the verses; the chorus opens up with the whole crew." />
+                        placeholder={tr("e.g. Grounded, restrained moves in the verses; the chorus opens up with the whole crew.")} />
             </>}
           </div>
         )}
         {(c.mode === "written" || c.mode === "upload") && (
           <div className="wiz-card">
-            <div className="wiz-row" style={{ justifyContent: "space-between" }}><b>By section</b>
-              <button className="btn small" onClick={() => set({ sections: [...c.sections, { section: sectionNames[0] ?? "Chorus", performers: [], notes: "" }] })}>+ Add a cue</button></div>
+            <div className="wiz-row" style={{ justifyContent: "space-between" }}><b>{tr("By section")}</b>
+              <button className="btn small" onClick={() => set({ sections: [...c.sections, { section: sectionNames[0] ?? "Chorus", performers: [], notes: "" }] })}>{tr("+ Add a cue")}</button></div>
             {c.sections.map((s, i) => (
               <div key={i} className="wiz-cue">
-                <select aria-label="Section" className="text-input" value={s.section} onChange={(e) => set({ sections: c.sections.map((x, k) => k === i ? { ...x, section: e.target.value } : x) })}>
+                <select aria-label={tr("Section")} className="text-input" value={s.section} onChange={(e) => set({ sections: c.sections.map((x, k) => k === i ? { ...x, section: e.target.value } : x) })}>
                   {[...new Set([s.section, ...sectionNames, "Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Outro"])].map((n) => <option key={n}>{n}</option>)}
                 </select>
-                <select aria-label="Performer" className="text-input" value={s.performers[0] ?? ""} onChange={(e) => set({ sections: c.sections.map((x, k) => k === i ? { ...x, performers: e.target.value ? [e.target.value] : [] } : x) })}>
-                  <option value="">Everyone</option>{performers.map((p) => <option key={p}>{p}</option>)}
+                <select aria-label={tr("Performer")} className="text-input" value={s.performers[0] ?? ""} onChange={(e) => set({ sections: c.sections.map((x, k) => k === i ? { ...x, performers: e.target.value ? [e.target.value] : [] } : x) })}>
+                  <option value="">{tr("Everyone")}</option>{performers.map((p) => <option key={p}>{p}</option>)}
                 </select>
-                <input aria-label="Movement" className="text-input" value={s.notes} placeholder="What happens"
+                <input aria-label={tr("Movement")} className="text-input" value={s.notes} placeholder={tr("What happens")}
                        onChange={(e) => set({ sections: c.sections.map((x, k) => k === i ? { ...x, notes: e.target.value } : x) })} />
-                <button className="icon-btn" aria-label="Remove cue" onClick={() => set({ sections: c.sections.filter((_, k) => k !== i) })}><I.Close size={14} /></button>
+                <button className="icon-btn" aria-label={tr("Remove cue")} onClick={() => set({ sections: c.sections.filter((_, k) => k !== i) })}><I.Close size={14} /></button>
               </div>
             ))}
           </div>
         )}
-        {c.mode === "none" && <div className="wiz-card">The video will rely on acting, story and performance. You can add movement later.</div>}
-        <p className="dim wiz-note">AI video follows choreography as direction. It captures style, energy and key moves, not every step exactly.</p>
+        {c.mode === "none" && <div className="wiz-card">{tr("The video will rely on acting, story and performance. You can add movement later.")}</div>}
+        <p className="dim wiz-note">{tr("AI video follows choreography as direction. It captures style, energy and key moves, not every step exactly.")}</p>
       </div>
-      <figure className="wiz-gallery" aria-label="Illustration">
+      <figure className="wiz-gallery" aria-label={tr("Illustration")}>
         <img src="onboarding/choreo_example.jpg" alt="" className="example" />
-        <figcaption>Illustration</figcaption>
+        <figcaption>{tr("Illustration")}</figcaption>
       </figure>
     </div>
   );
@@ -827,7 +825,7 @@ function ReviewStage({ dir, ob, onEdit, onStart, onProduce, produce, onError }: 
     api.library<Library>(dir, "library").then((l) => { setLib(l); api.thumbs(dir, l.items.map((i) => i.files[0]).filter(Boolean)).then(setThumbs).catch(() => {}); }).catch(() => {});
     api.getChoreography(dir).then(setChoreo).catch(() => {});
   }, [dir, onError]);
-  if (!p) return <div className="dim">Gathering your production…</div>;
+  if (!p) return <div className="dim">{tr("Gathering your production…")}</div>;
   const lyricLines = lyrics.split(/\r?\n/).filter((l) => l.trim() && !/^\s*\[.*\]\s*$/.test(l));
   const sections = [...lyrics.matchAll(/^\s*\[([^\]]+)\]\s*$/gm)].map((m) => m[1]);
   const group = (k: RefKind) => (lib?.items ?? []).filter((i) => i.kind === k);
@@ -838,26 +836,25 @@ function ReviewStage({ dir, ob, onEdit, onStart, onProduce, produce, onError }: 
   return (
     <div className="wiz-review">
       <div className="wiz-review-head">
-        <div className="wiz-review-eyebrow">Production review</div>
+        <div className="wiz-review-eyebrow">{tr("Production review")}</div>
         <h1>{p.project.title}</h1>
-        <p className="dim">Everything PULSEFRAME will direct from. Change anything before you start; all of it can also be changed later in the Studio.
-          PULSEFRAME first listens to the song (free, on this computer); nothing is rendered or billed until you confirm a price.</p>
+        <p className="dim">{tr("Everything PULSEFRAME will direct from. Change anything before you start; all of it can also be changed later in the Studio. PULSEFRAME first listens to the song (free, on this computer); nothing is rendered or billed until you confirm a price.")}</p>
       </div>
       <div className="wiz-review-grid">
-        <ReviewCard title="Music" required onEdit={() => onEdit("music")}>
+        <ReviewCard title={tr("Music")} required onEdit={() => onEdit("music")}>
           <div className="wiz-mini-wave">{(ob.probe?.peaks ?? []).filter((_, i) => i % 6 === 0).map((v, i) => <i key={i} style={{ height: `${Math.max(6, v * 100)}%` }} />)}</div>
           <b>{ob.song_name ?? p.project.song}</b>
-          <span className="dim num">{ob.probe ? fmtTime(ob.probe.duration).slice(0, -3) : ""}{ob.source_video ? " · soundtrack of a video" : ""} · master audio</span>
+          <span className="dim num">{ob.probe ? fmtTime(ob.probe.duration).slice(0, -3) : ""}{ob.source_video ? tr(" · soundtrack of a video") : ""}{" "}{tr("· master audio")}</span>
         </ReviewCard>
-        <ReviewCard title="Lyrics" note={status("lyrics")} onEdit={() => onEdit("lyrics")}>
-          {lyricLines.length ? <><b>{lyricLines.length} lines{sections.length ? ` · ${sections.length} sections` : ""}</b>
-            <span className="dim clamp">{lyricLines.slice(0, 3).join(" / ")}</span></> : <span className="dim">None. Lyrics can also be heard from the vocal when the song is mapped.</span>}
+        <ReviewCard title={tr("Lyrics")} note={status("lyrics")} onEdit={() => onEdit("lyrics")}>
+          {lyricLines.length ? <><b>{lyricLines.length}{" "}{tr("lines")}{sections.length ? tr(" · {n} sections", { n: sections.length }) : ""}</b>
+            <span className="dim clamp">{lyricLines.slice(0, 3).join(" / ")}</span></> : <span className="dim">{tr("None. Lyrics can also be heard from the vocal when the song is mapped.")}</span>}
         </ReviewCard>
-        <ReviewCard title="Script or treatment" note={status("script")} onEdit={() => onEdit("script")}>
-          {p.project.script && p.project.script !== "script.txt" ? <><b>{p.project.script}</b><span className="dim">Uploaded screenplay</span></>
-            : script.trim() ? <><b>Pasted script</b><span className="dim clamp">{script.trim().slice(0, 160)}</span></>
-            : ob.concept === "propose" ? <><b>Creative directions</b><span className="dim clamp">Three directions proposed after listening{ob.concept_notes ? `: “${ob.concept_notes.slice(0, 90)}”` : ""}</span></>
-            : <span className="dim">None. PULSEFRAME will propose creative directions.</span>}
+        <ReviewCard title={tr("Script or treatment")} note={status("script")} onEdit={() => onEdit("script")}>
+          {p.project.script && p.project.script !== "script.txt" ? <><b>{p.project.script}</b><span className="dim">{tr("Uploaded screenplay")}</span></>
+            : script.trim() ? <><b>{tr("Pasted script")}</b><span className="dim clamp">{script.trim().slice(0, 160)}</span></>
+            : ob.concept === "propose" ? <><b>{tr("Creative directions")}</b><span className="dim clamp">{tr("Three directions proposed after listening")}{ob.concept_notes ? `: “${ob.concept_notes.slice(0, 90)}”` : ""}</span></>
+            : <span className="dim">{tr("None. PULSEFRAME will propose creative directions.")}</span>}
         </ReviewCard>
         {CATS.map((c) => (
           <ReviewCard key={c.kind} title={c.title} note={status("assets")} onEdit={() => onEdit("assets")}>
@@ -865,29 +862,29 @@ function ReviewStage({ dir, ob, onEdit, onStart, onProduce, produce, onError }: 
               <div className="wiz-review-thumbs">{group(c.kind).slice(0, 5).map((i) => <span key={i.id} title={i.name}
                 style={{ backgroundImage: thumbs[i.files[0]] ? `url("${media(dir, thumbs[i.files[0]]!)}")` : undefined }} />)}</div>
               <span className="dim">{group(c.kind).map((i) => i.name).slice(0, 4).join(", ")}{group(c.kind).length > 4 ? ` +${group(c.kind).length - 4}` : ""}</span>
-            </> : <span className="dim">None{c.kind === "character" ? ". Character images give the most consistent results." : ""}</span>}
+            </> : <span className="dim">{tr("None")}{c.kind === "character" ? tr(". Character images give the most consistent results.") : ""}</span>}
           </ReviewCard>
         ))}
-        <ReviewCard title="Choreography" note={status("choreography")} onEdit={() => onEdit("choreography")}>
+        <ReviewCard title={tr("Choreography")} note={status("choreography")} onEdit={() => onEdit("choreography")}>
           {choreo?.mode && choreo.mode !== "none" ? <><b>{MODES.find((m) => m.id === choreo.mode)?.label}{choreo.style ? ` · ${choreo.style}` : ""}</b>
-            <span className="dim">{[choreo.files.length && `${choreo.files.length} file(s)`, choreo.sections.length && `${choreo.sections.length} section cue(s)`, choreo.notes && "notes"].filter(Boolean).join(" · ") || "Style only"}</span></>
-            : <span className="dim">None: acting and performance led.</span>}
+            <span className="dim">{[choreo.files.length && `${choreo.files.length} file(s)`, choreo.sections.length && `${choreo.sections.length} section cue(s)`, choreo.notes && "notes"].filter(Boolean).join(" · ") || tr("Style only")}</span></>
+            : <span className="dim">{tr("None: acting and performance led.")}</span>}
         </ReviewCard>
         <RenderChoice dir={dir} />
-        <ReviewCard title="Project settings">
-          <b>{p.project.aspect_ratio ?? "16:9"} · {p.project.quality ?? "standard"} quality</b>
-          <span className="dim">Look: {typeof p.project.look === "object" ? (p.project.look.style === "auto" ? "Auto, matches your references" : p.project.look.style) : "Auto"} · change in the Studio</span>
+        <ReviewCard title={tr("Project settings")}>
+          <b>{p.project.aspect_ratio ?? "16:9"} · {p.project.quality ?? tr("standard")}{" "}{tr("quality")}</b>
+          <span className="dim">{tr("Look:")}{" "}{typeof p.project.look === "object" ? (p.project.look.style === "auto" ? tr("Auto, matches your references") : p.project.look.style) : tr("Auto")}{" "}{tr("· change in the Studio")}</span>
         </ReviewCard>
       </div>
       <div className="wiz-review-actions">
         {(() => {
           const options = [
-            { id: "direct", icon: <I.Clapper size={20} />, title: "Direct my video", text: "Quickest. The Director proposes looks from your song and writes the shot list; you work in Simple mode.", go: () => start(false) },
-            { id: "produce", icon: <I.Sparkle size={20} />, title: "Create the production with AI", text: "Fullest. The Producer designs the cast, outfits, props, places and dance, then you approve each step and make the pictures.", go: makeProduction },
-            { id: "manual", icon: <I.Sliders size={20} />, title: "Open Director Mode", text: "Hands-on. The same project with every model setting and reference visible. Nothing is planned for you.", go: () => start(true) },
+            { id: "direct", icon: <I.Clapper size={20} />, title: tr("Direct my video"), text: tr("Quickest. The Director proposes looks from your song and writes the shot list; you work in Simple mode."), go: () => start(false) },
+            { id: "produce", icon: <I.Sparkle size={20} />, title: tr("Create the production with AI"), text: tr("Fullest. The Producer designs the cast, outfits, props, places and dance, then you approve each step and make the pictures."), go: makeProduction },
+            { id: "manual", icon: <I.Sliders size={20} />, title: tr("Open Director Mode"), text: tr("Hands-on. The same project with every model setting and reference visible. Nothing is planned for you."), go: () => start(true) },
           ];
           const order = produce ? ["produce", "direct", "manual"] : ["direct", "produce", "manual"];
-          return <div className="wiz-paths" role="group" aria-label="How do you want to continue?">
+          return <div className="wiz-paths" role="group" aria-label={tr("How do you want to continue?")}>
             {order.map((id, k) => { const o = options.find((x) => x.id === id)!;
               return <button key={id} className={`wiz-path ${k === 0 ? "main" : ""}`} disabled={busy} onClick={o.go}>
                 <span className="wiz-path-ic">{o.icon}</span><span className="wiz-path-t"><b>{o.title}</b><small>{o.text}</small></span><I.ArrowRight size={16} /></button>; })}
@@ -901,9 +898,9 @@ function ReviewStage({ dir, ob, onEdit, onStart, onProduce, produce, onError }: 
 function ReviewCard({ title, required, note, onEdit, children }: { title: string; required?: boolean; note?: string; onEdit?: () => void; children: React.ReactNode }) {
   return (
     <section className="wiz-rcard" aria-label={title}>
-      <div className="wiz-rcard-head"><h3>{title}</h3>{required && <span className="mat-need required">required</span>}
+      <div className="wiz-rcard-head"><h3>{title}</h3>{required && <span className="mat-need required">{tr("required")}</span>}
         {note && <span className="dim" style={{ fontSize: 11 }}>{note}</span>}<div style={{ flex: 1 }} />
-        {onEdit && <button className="link" onClick={onEdit}>Edit</button>}</div>
+        {onEdit && <button className="link" onClick={onEdit}>{tr("Edit")}</button>}</div>
       <div className="wiz-rcard-body">{children}</div>
     </section>
   );
@@ -921,40 +918,40 @@ function RenderChoice({ dir }: { dir: string }) {
     setComfy("looking"); setNote("");
     try {
       const f = await api.comfySetup<{ running: { url: string }[]; installs: { kind: string }[] }>("detect");
-      if (!f.running.length) { setComfy("missing"); setNote(f.installs.length ? `${f.installs[0].kind} is installed but not running: start it, then look again.` : "ComfyUI isn't on this computer. It's free from comfy.org (ComfyUI Desktop)."); return; }
+      if (!f.running.length) { setComfy("missing"); setNote(f.installs.length ? tr("{kind} is installed but not running: start it, then look again.", { kind: f.installs[0].kind }) : tr("ComfyUI isn't on this computer. It's free from comfy.org (ComfyUI Desktop).")); return; }
       const r = await api.comfySetup<{ templates: { kind: string; ready: boolean; missing: string[] }[] }>("setup", { url: f.running[0].url });
       const ok = r.templates.filter((t) => t.ready).length;
       setComfy(ok === r.templates.length ? "ready" : "partial");
-      setNote(ok === r.templates.length ? "Found and set up: keyframes and video render free on this computer." :
-        `Found. Still to download in ComfyUI: ${r.templates.filter((t) => !t.ready).flatMap((t) => t.missing).join("; ")}`);
-    } catch { setComfy("missing"); setNote("Couldn't check for ComfyUI."); }
+      setNote(ok === r.templates.length ? tr("Found and set up: keyframes and video render free on this computer.") :
+        tr("Found. Still to download in ComfyUI: {n}", { n: r.templates.filter((t) => !t.ready).flatMap((t) => t.missing).join("; ") }));
+    } catch { setComfy("missing"); setNote(tr("Couldn't check for ComfyUI.")); }
   };
   const OPTS = [
-    { id: "local", label: "Free on my computer", sub: "ComfyUI on your graphics card. No bills; slower, softer video." },
-    { id: "cheapest", label: "Cheapest cloud", sub: "Lowest real price per shot (often cents)." },
-    { id: "balanced", label: "Balanced", sub: "Close to Premium quality at about a third of the price." },
-    { id: "premium", label: "Premium", sub: "The best models (Seedance 2). About 3× the price per shot." },
+    { id: "local", label: tr("Free on my computer"), sub: tr("ComfyUI on your graphics card. No bills; slower, softer video.") },
+    { id: "cheapest", label: tr("Cheapest cloud"), sub: tr("Lowest real price per shot (often cents).") },
+    { id: "balanced", label: tr("Balanced"), sub: tr("Close to Premium quality at about a third of the price.") },
+    { id: "premium", label: tr("Premium"), sub: tr("The best models (Seedance 2). About 3× the price per shot.") },
   ];
   return (
     <div className="wiz-card wiz-render-choice">
-      <div className="wiz-label">How it renders</div>
-      <div className="wrc-grid" role="group" aria-label="How it renders">{OPTS.map((o) => (
+      <div className="wiz-label">{tr("How it renders")}</div>
+      <div className="wrc-grid" role="group" aria-label={tr("How it renders")}>{OPTS.map((o) => (
         <button key={o.id} className={`wrc ${mode === o.id ? "on" : ""}`} aria-pressed={mode === o.id} onClick={() => set(o.id)}>
-          <b>{o.label}{o.id === "balanced" && <i className="wrc-rec">Recommended</i>}</b><span>{o.sub}</span>
-          {mode === o.id && <em className="wrc-check"><I.Check size={13} /> Chosen</em>}</button>))}</div>
-      {!mode && <span className="dim">Nothing chosen yet. Balanced is the one to pick if you are not sure.</span>}
+          <b>{o.label}{o.id === "balanced" && <i className="wrc-rec">{tr("Recommended")}</i>}</b><span>{o.sub}</span>
+          {mode === o.id && <em className="wrc-check"><I.Check size={13} />{" "}{tr("Chosen")}</em>}</button>))}</div>
+      {!mode && <span className="dim">{tr("Nothing chosen yet. Balanced is the one to pick if you are not sure.")}</span>}
       {mode === "local" && <div className="wrc-note">
-        {comfy === "looking" ? "Looking for ComfyUI…" : note || "PULSEFRAME will look for ComfyUI on this computer."}
-        {comfy !== "looking" && comfy !== "ready" && <button className="link" onClick={find}> Look again</button>}</div>}
+        {comfy === "looking" ? tr("Looking for ComfyUI…") : note || tr("PULSEFRAME will look for ComfyUI on this computer.")}
+        {comfy !== "looking" && comfy !== "ready" && <button className="link" onClick={find}>{" "}{tr("Look again")}</button>}</div>}
       {mode && mode !== "local" && <details className="wrc-models">
-        <summary>Choose your picture model and video model <span className="dim">(optional)</span></summary>
-        <p className="dim">Each model has its own strengths. Choosing one fixes it for the whole project, which keeps your characters looking the same in every picture. If you are not sure, leave both on <b>Let PULSEFRAME choose</b>.</p>
-        <h4>Pictures</h4>
+        <summary>{tr("Choose your picture model and video model")}{" "}<span className="dim">{tr("(optional)")}</span></summary>
+        <p className="dim">{tr("Each model has its own strengths. Choosing one fixes it for the whole project, which keeps your characters looking the same in every picture. If you are not sure, leave both on")}{" "}<b>{tr("Let PULSEFRAME choose")}</b>.</p>
+        <h4>{tr("Pictures")}</h4>
         <ModelChoice dir={dir} kind="image" />
-        <h4>Video</h4>
+        <h4>{tr("Video")}</h4>
         <ModelChoice dir={dir} kind="video" />
       </details>}
-      <span className="dim">You can change this any time in the Studio (Plan & budget). Nothing is billed until you confirm a price.</span>
+      <span className="dim">{tr("You can change this any time in the Studio (Plan & budget). Nothing is billed until you confirm a price.")}</span>
     </div>
   );
 }

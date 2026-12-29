@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useMemo, useState } from "react";
 import { readFlag, writeFlag } from "./panelState";
 import * as I from "./icons";
@@ -17,14 +18,14 @@ export function goldenSteps(g: GoldenInput): { steps: Step[]; next: Step | null 
   const kf = g.shots.filter((s) => g.keyframes[s.id]).length;
   const vid = g.shots.filter((s) => g.videoReady.has(s.id)).length;
   const raw: Omit<Step, "state">[] = [
-    { id: "song", label: "Song", icon: <I.Wave size={14} />, done: g.hasSong ? 1 : 0, of: 1, note: "The song is listened to and mapped.", free: true },
-    { id: "plan", label: "Plan", icon: <I.Film size={14} />, done: n > 0 ? 1 : 0, of: 1, note: n ? `${n} shots planned.` : "Plan the shots (Create from song, or the Director).", free: true },
-    { id: "refs", label: "References", icon: <I.User size={14} />, done: g.people.withPicture, of: Math.max(g.people.total, 1),
-      note: g.people.total ? `${g.people.withPicture} of ${g.people.total} people have a picture, which keeps faces the same.` : "Add pictures of your people (optional).", free: true },
-    { id: "keyframes", label: "Keyframes", icon: <I.ImageIcon size={14} />, done: kf, of: Math.max(n, 1),
-      note: g.pending ? `${g.pending} new keyframe${g.pending === 1 ? "" : "s"} waiting for your approval.` : `${kf} of ${n} shots have an approved keyframe. A few cents each.` },
-    { id: "video", label: "Video", icon: <I.Clapper size={14} />, done: vid, of: Math.max(n, 1), note: `${vid} of ${n} shots have video. This is the main cost: render after the keyframe is right.` },
-    { id: "export", label: "Export", icon: <I.Export size={14} />, done: g.exported ? 1 : 0, of: 1, note: "Join the shots with your song, add captions, and export.", free: true },
+    { id: "song", label: t("Song"), icon: <I.Wave size={14} />, done: g.hasSong ? 1 : 0, of: 1, note: t("The song is listened to and mapped."), free: true },
+    { id: "plan", label: t("Plan"), icon: <I.Film size={14} />, done: n > 0 ? 1 : 0, of: 1, note: n ? t("{n} shots planned.", { n: n }) : t("Plan the shots (Create from song, or the Director)."), free: true },
+    { id: "refs", label: t("References"), icon: <I.User size={14} />, done: g.people.withPicture, of: Math.max(g.people.total, 1),
+      note: g.people.total ? t("{withPicture} of {total} people have a picture, which keeps faces the same.", { withPicture: g.people.withPicture, total: g.people.total }) : t("Add pictures of your people (optional)."), free: true },
+    { id: "keyframes", label: t("Keyframes"), icon: <I.ImageIcon size={14} />, done: kf, of: Math.max(n, 1),
+      note: g.pending ? t("{pending} new keyframe{n} waiting for your approval.", { pending: g.pending, n: g.pending === 1 ? "" : "s" }) : t("{kf} of {n} shots have an approved keyframe. A few cents each.", { kf: kf, n: n }) },
+    { id: "video", label: t("Video"), icon: <I.Clapper size={14} />, done: vid, of: Math.max(n, 1), note: t("{vid} of {n} shots have video. This is the main cost: render after the keyframe is right.", { vid: vid, n: n }) },
+    { id: "export", label: t("Export"), icon: <I.Export size={14} />, done: g.exported ? 1 : 0, of: 1, note: t("Join the shots with your song, add captions, and export."), free: true },
   ];
   // the current step is the first one not finished; References and Plan are only "current" when nothing after them can start
   const firstOpen = raw.findIndex((s) => s.done < s.of && !(s.id === "refs"));
@@ -46,35 +47,35 @@ export function GoldenStrip({ input, onGo, onTour, extra, calm }: { input: Golde
   if (calm && !open) {
     const line = stageLine(steps, next);
     return (
-      <nav className="golden calm" aria-label="Where you are in the production">
-        <button className="g-stage" onClick={toggle} aria-expanded={false} title="Show every step of the production">
-          <span className="g-dot" aria-hidden="true" /> <span>Stage</span> <b className="num">{line.stage}</b> <I.Chevron size={12} /></button>
+      <nav className="golden calm" aria-label={t("Where you are in the production")}>
+        <button className="g-stage" onClick={toggle} aria-expanded={false} title={t("Show every step of the production")}>
+          <span className="g-dot" aria-hidden="true" /> <span>{t("Stage")}</span> <b className="num">{line.stage}</b> <I.Chevron size={12} /></button>
         <div className="g-side">
           {extra}
-          {onTour && <button className="g-help" onClick={onTour} title="Show the welcome tour" aria-label="Show the welcome tour">?</button>}
-          {next && <button className="g-nextbtn" onClick={() => onGo(next.id)} title={next.note}><I.Rocket size={13} /> Next: <b>{next.label.toLowerCase()}</b></button>}
+          {onTour && <button className="g-help" onClick={onTour} title={t("Show the welcome tour")} aria-label={t("Show the welcome tour")}>?</button>}
+          {next && <button className="g-nextbtn" onClick={() => onGo(next.id)} title={next.note}><I.Rocket size={13} />{" "}{t("Next:")}{" "}<b>{next.label.toLowerCase()}</b></button>}
         </div>
       </nav>
     );
   }
   return (
-    <nav className="golden" aria-label="Where you are in the production">
+    <nav className="golden" aria-label={t("Where you are in the production")}>
       <ol>
         {steps.map((s, i) => (
           <li key={s.id} data-s={s.id} className={s.state}>
             <button onClick={() => onGo(s.id)} title={s.note} aria-current={s.state === "current" ? "step" : undefined}>
               <span className="g-ic">{s.state === "done" ? <I.Check size={13} /> : s.icon}</span>
               <span className="g-t"><b>{s.label}</b>{s.of > 1 && <small className="num">{s.done}/{s.of}</small>}</span>
-              {!s.free && <span className="g-paid" title="This step costs money. You see the price first.">$</span>}
+              {!s.free && <span className="g-paid" title={t("This step costs money. You see the price first.")}>$</span>}
             </button>
             {i < steps.length - 1 && <i className="g-bar" aria-hidden><i style={{ width: `${s.state === "done" ? 100 : s.state === "current" ? Math.round((s.done / s.of) * 100) : 0}%` }} /></i>}
           </li>))}
       </ol>
       <div className="g-side">
-        {calm && <button className="g-help" onClick={toggle} aria-expanded title="Show one line instead of every step" aria-label="Hide the steps">−</button>}
+        {calm && <button className="g-help" onClick={toggle} aria-expanded title={t("Show one line instead of every step")} aria-label={t("Hide the steps")}>−</button>}
         {extra}
-        {onTour && <button className="g-help" onClick={onTour} title="Show the welcome tour" aria-label="Show the welcome tour">?</button>}
-        {next && <span className="g-next"><I.Rocket size={13} /> Next: <b>{next.label.toLowerCase()}</b></span>}
+        {onTour && <button className="g-help" onClick={onTour} title={t("Show the welcome tour")} aria-label={t("Show the welcome tour")}>?</button>}
+        {next && <span className="g-next"><I.Rocket size={13} />{" "}{t("Next:")}{" "}<b>{next.label.toLowerCase()}</b></span>}
       </div>
     </nav>
   );

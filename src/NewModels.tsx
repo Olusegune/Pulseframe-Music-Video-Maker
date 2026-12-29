@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type Discovery, type FoundModel } from "./api";
@@ -30,44 +31,44 @@ export function NewModelsSheet({ dir, onClose, onChanged }: { dir: string; onClo
   const use = (m: FoundModel) => {
     setErr(""); setNote("");
     api.routing(dir, "set", { pin: { kind: "video", provider: m.provider, model: m.model } })
-      .then(() => { setNote(`${m.title} is now this project's video model. Change it any time in Plan & budget.`); onChanged?.(); })
+      .then(() => { setNote(t("{title} is now this project's video model. Change it any time in Plan & budget.", { title: m.title })); onChanged?.(); })
       .catch((e) => setErr(errorText(e)));
   };
   return (
-    <Sheet onDismiss={onClose} label="New and cheap models" className="nm-sheet">
+    <Sheet onDismiss={onClose} label={t("New and cheap models")} className="nm-sheet">
         <div className="rv-head">
-          <div><h2>New and cheap models</h2><p className="sub" role="status">{busy ? "Looking…" : d ? discoverySummary(d) : ""}</p></div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+          <div><h2>{t("New and cheap models")}</h2><p className="sub" role="status">{busy ? t("Looking…") : d ? discoverySummary(d) : ""}</p></div>
+          <button className="icon-btn" onClick={onClose} aria-label={t("Close")}><I.Close /></button>
         </div>
-        <p className="dim">Cheap, free and open models come first. PULSEFRAME reads Kie.ai's and fal.ai's own model lists and finds Wan, LTX and similar families as they appear, and newer versions of Kling and Magi. Choosing one only makes it this project's video model: nothing is made, and the price is shown before any render. Looking costs nothing and sends nothing to be made.</p>
+        <p className="dim">{t("Cheap, free and open models come first. PULSEFRAME reads Kie.ai's and fal.ai's own model lists and finds Wan, LTX and similar families as they appear, and newer versions of Kling and Magi. Choosing one only makes it this project's video model: nothing is made, and the price is shown before any render. Looking costs nothing and sends nothing to be made.")}</p>
         {err && <div className="error-text" role="alert">{err}</div>}
         {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
 
-        <h3 className="perf-h">Free on this computer</h3>
+        <h3 className="perf-h">{t("Free on this computer")}</h3>
         {d?.local.installed.length ? (
           <div className="nm-list">{d.local.installed.map((m) => (
             <div key={m.file} className="nm-row"><div><b>{m.family}</b><div className="dim">{m.file}</div></div>
-              <span className={`brain-cost ${m.ready ? "cost-free" : "cost-low-cost"}`}>{m.ready ? "Ready in PULSEFRAME" : "Installed; needs a workflow"}</span></div>))}</div>) : null}
+              <span className={`brain-cost ${m.ready ? "cost-free" : "cost-low-cost"}`}>{m.ready ? t("Ready in PULSEFRAME") : t("Installed; needs a workflow")}</span></div>))}</div>) : null}
         {d && <p className="dim">{d.local.advice}</p>}
 
-        <h3 className="perf-h">In the cloud, cheapest and newest first</h3>
+        <h3 className="perf-h">{t("In the cloud, cheapest and newest first")}</h3>
         <div className="nm-list">
           {(d?.cloud ?? []).map((m) => (
             <div key={`${m.provider}:${m.model}`} className="nm-row">
               <div><b>{m.title}</b>
-                <div className="dim">{m.provider === "kie" ? "Kie.ai" : "fal.ai"} · {m.label} · {priceText(m)}</div>
-                <div className="nm-tags">{m.new && <span className="brain-cost cost-low-cost">New</span>}{m.newer && <span className="brain-cost cost-low-cost">Newer version</span>}{m.flagship && <span className="brain-cost cost-paid">Flagship: check the price</span>}{m.cheap && <span className="brain-cost cost-free">Cheap</span>}{!m.known && <span className="brain-cost cost-paid">Not yet proven here</span>}</div></div>
-              <button className="btn small" onClick={() => use(m)}>Use for this project</button>
+                <div className="dim">{m.provider === "kie" ? t("Kie.ai") : t("fal.ai")} · {m.label} · {priceText(m)}</div>
+                <div className="nm-tags">{m.new && <span className="brain-cost cost-low-cost">{t("New")}</span>}{m.newer && <span className="brain-cost cost-low-cost">{t("Newer version")}</span>}{m.flagship && <span className="brain-cost cost-paid">{t("Flagship: check the price")}</span>}{m.cheap && <span className="brain-cost cost-free">{t("Cheap")}</span>}{!m.known && <span className="brain-cost cost-paid">{t("Not yet proven here")}</span>}</div></div>
+              <button className="btn small" onClick={() => use(m)}>{t("Use for this project")}</button>
             </div>))}
-          {d && d.cloud.length === 0 && <p className="dim">Nothing found. Press Look for new models, or add a Kie.ai or fal.ai key in Settings.</p>}
+          {d && d.cloud.length === 0 && <p className="dim">{t("Nothing found. Press Look for new models, or add a Kie.ai or fal.ai key in Settings.")}</p>}
         </div>
         {d?.notes.map((n) => <p key={n} className="dim" role="note">{n}</p>)}
-        <p className="dim">A model marked “Not yet proven here” has not been through a real render in PULSEFRAME: try one shot first. Prices are what the service lists or what a render of that model cost here; some are only known after a render.</p>
+        <p className="dim">{t("A model marked “Not yet proven here” has not been through a real render in PULSEFRAME: try one shot first. Prices are what the service lists or what a render of that model cost here; some are only known after a render.")}</p>
         <div className="rv-foot">
-          <span className="dim">{d ? `Checked ${new Date(d.checked * 1000).toLocaleTimeString()}.` : ""}</span>
+          <span className="dim">{d ? t("Checked {n}.", { n: new Date(d.checked * 1000).toLocaleTimeString() }) : ""}</span>
           <div style={{ flex: 1 }} />
-          <button className="btn" disabled={!!busy} onClick={() => look(true)}>{busy === "refresh" ? "Looking…" : "Look for new models"}</button>
-          <button className="btn primary" onClick={onClose}>Close</button>
+          <button className="btn" disabled={!!busy} onClick={() => look(true)}>{busy === "refresh" ? t("Looking…") : t("Look for new models")}</button>
+          <button className="btn primary" onClick={onClose}>{t("Close")}</button>
         </div>
       </Sheet>
   );

@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorText } from "./api";
 import { clock } from "./PerformanceDirector";
@@ -62,7 +63,7 @@ export function RehearsalPanel({ dir, songPath }: { dir: string; songPath: strin
     const a = new Audio(api.mediaUrl(songPath));
     a.preload = "auto";
     audio.current = a;
-    a.onerror = () => setErr("The song file can't be played, so the rehearsal runs in silence.");
+    a.onerror = () => setErr(tr("The song file can't be played, so the rehearsal runs in silence."));
     return () => { a.pause(); audio.current = null; cancelAnimationFrame(raf.current); };
   }, [songPath]);
   const tick = useCallback(() => {
@@ -92,50 +93,50 @@ export function RehearsalPanel({ dir, songPath }: { dir: string; songPath: strin
     setNote("");
     api.performanceDirector<RhDrafts>(dir, "drafts", { shots: plan.cards.map((c) => c.shot) }).then(setDrafts).catch((e) => setErr(errorText(e)));
   };
-  const cheapest = () => api.routing(dir, "set", { mode: "cheapest" }).then(() => setNote("Cheapest mode is on. Render these shots from the Video step: the price and your budget are shown there first.")).catch((e) => setErr(errorText(e)));
+  const cheapest = () => api.routing(dir, "set", { mode: "cheapest" }).then(() => setNote(tr("Cheapest mode is on. Render these shots from the Video step: the price and your budget are shown there first."))).catch((e) => setErr(errorText(e)));
   return (
-    <section aria-label="Rehearsal">
-      <p className="dim">Hear the performance before paying for video: the song, your approved pictures, the acting direction and the words, on one clock. Free, and nothing is sent.</p>
+    <section aria-label={tr("Rehearsal")}>
+      <p className="dim">{tr("Hear the performance before paying for video: the song, your approved pictures, the acting direction and the words, on one clock. Free, and nothing is sent.")}</p>
       {plan && <div className="pd-actions">
-        <label className="pd-inline">Part of the song
-          <select value={part} onChange={(e) => choosePart(e.target.value)} aria-label="Part of the song to rehearse">
-            <option value="all">The whole song</option>{plan.sections.map((s, i) => <option key={`${s.name}${i}`} value={s.name}>{s.name}</option>)}
+        <label className="pd-inline">{tr("Part of the song")}
+          <select value={part} onChange={(e) => choosePart(e.target.value)} aria-label={tr("Part of the song to rehearse")}>
+            <option value="all">{tr("The whole song")}</option>{plan.sections.map((s, i) => <option key={`${s.name}${i}`} value={s.name}>{s.name}</option>)}
           </select></label>
-        <button className="btn primary" onClick={toggle} disabled={!!playBlocker(songPath, plan.cards.length)} aria-label={playing ? "Pause the rehearsal" : "Play the rehearsal"}>{playing ? "Pause" : <><I.Play size={14} /> Play</>}</button>
+        <button className="btn primary" onClick={toggle} disabled={!!playBlocker(songPath, plan.cards.length)} aria-label={playing ? tr("Pause the rehearsal") : tr("Play the rehearsal")}>{playing ? tr("Pause") : <><I.Play size={14} />{" "}{tr("Play")}</>}</button>
         <span className="dim num" aria-live="off">{clock(t)} / {clock(plan.end)}</span>
         {playBlocker(songPath, plan.cards.length) && <span className="dim" role="status">{playBlocker(songPath, plan.cards.length)}</span>}
       </div>}
       {err && <div className="error-text" role="alert">{err}</div>}
-      {plan && plan.cards.length === 0 && <div className="pd-empty"><b>Nothing to rehearse here.</b><p className="dim">There are no shots in this part of the song.</p></div>}
+      {plan && plan.cards.length === 0 && <div className="pd-empty"><b>{tr("Nothing to rehearse here.")}</b><p className="dim">{tr("There are no shots in this part of the song.")}</p></div>}
       {plan && plan.cards.length > 0 && (
         <div className="rh-stage">
-          <div className="rh-frame" role="img" aria-label={card ? `Shot ${card.shot}: ${card.caption}` : "Between shots"}>
-            {card?.image ? <img src={api.mediaUrl(card.image)} alt="" /> : <div className="rh-slate">{card ? <><b>{card.shot}</b><span className="dim">No approved picture yet</span></> : <span className="dim">{nextUp(plan.cards, t)}</span>}</div>}
+          <div className="rh-frame" role="img" aria-label={card ? tr("Shot {shot}: {caption}", { shot: card.shot, caption: card.caption }) : tr("Between shots")}>
+            {card?.image ? <img src={api.mediaUrl(card.image)} alt="" /> : <div className="rh-slate">{card ? <><b>{card.shot}</b><span className="dim">{tr("No approved picture yet")}</span></> : <span className="dim">{nextUp(plan.cards, t)}</span>}</div>}
             {lyricAt(plan.lyrics, t) && <div className="rh-lyric">{lyricAt(plan.lyrics, t)}</div>}
           </div>
           <div className="rh-info" aria-live="polite">
-            {card && <><div className="pd-cardtop"><b>{card.shot}</b><span className="dim">{card.mode} · {card.people.join(", ") || "no one named"}</span>{!card.directed && <span className="pd-src weak">no acting direction yet</span>}</div>
+            {card && <><div className="pd-cardtop"><b>{card.shot}</b><span className="dim">{card.mode} · {card.people.join(", ") || tr("no one named")}</span>{!card.directed && <span className="pd-src weak">{tr("no acting direction yet")}</span>}</div>
               {beatAt(card, t) && <p className="rh-beat"><I.Mask size={14} /> {beatAt(card, t)}</p>}
               <p className="pd-words dim">{card.caption}</p>
-              {card.direction && <Fold id="rh-direction" title="What this shot is directed to do" hint={card.direction.missing.length ? `${card.direction.missing.length} not given` : ""}>
+              {card.direction && <Fold id="rh-direction" title={tr("What this shot is directed to do")} hint={card.direction.missing.length ? tr("{n} not given", { n: card.direction.missing.length }) : ""}>
                 <dl className="rh-direction">{card.direction.fields.map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{f.value} <small className="dim">({f.from})</small></dd></div>)}</dl>
-                {card.direction.missing.length > 0 && <p className="dim">Nobody has given: {card.direction.missing.join(", ")}.</p>}
-                {card.direction.references.length > 0 && <p className="dim">Expression and pose pictures: {card.direction.references.map((r) => `${r.name} (${r.role})`).join(", ")}.</p>}
+                {card.direction.missing.length > 0 && <p className="dim">{tr("Nobody has given:")}{" "}{card.direction.missing.join(", ")}.</p>}
+                {card.direction.references.length > 0 && <p className="dim">{tr("Expression and pose pictures:")}{" "}{card.direction.references.map((r) => `${r.name} (${r.role})`).join(", ")}.</p>}
               </Fold>}</>}
           </div>
-          <input type="range" className="rh-scrub" min={plan.start} max={plan.end} step={0.1} value={Math.min(plan.end, Math.max(plan.start, t))} onChange={(e) => seek(Number(e.target.value))} aria-label="Position in the song" aria-valuetext={clock(t)} />
+          <input type="range" className="rh-scrub" min={plan.start} max={plan.end} step={0.1} value={Math.min(plan.end, Math.max(plan.start, t))} onChange={(e) => seek(Number(e.target.value))} aria-label={tr("Position in the song")} aria-valuetext={clock(t)} />
           <div className="rh-track" aria-hidden="true">{plan.markers.map((m, i) => <i key={i} className={m.hold ? "hold" : ""} style={{ left: `${((m.t - plan.start) / Math.max(0.1, plan.end - plan.start)) * 100}%` }} />)}</div>
-          {plan.missing_pictures.length > 0 && <p className="dim">{plan.missing_pictures.length} shot{plan.missing_pictures.length === 1 ? " has" : "s have"} no approved picture yet, so a note stands in for it.</p>}
+          {plan.missing_pictures.length > 0 && <p className="dim">{plan.missing_pictures.length}{" "}{tr("shot")}{plan.missing_pictures.length === 1 ? tr(" has") : tr("s have")}{" "}{tr("no approved picture yet, so a note stands in for it.")}</p>}
           <p className="dim rh-honest">{plan.honest}</p>
         </div>)}
       {plan && plan.cards.length > 0 && (
         <div className="rh-drafts">
-          <h3 className="pd-h">Happy with the acting? Make a real draft cheaply</h3>
-          <button className="btn" onClick={showDrafts}>Show draft prices for {plan.cards.length} shot{plan.cards.length === 1 ? "" : "s"}</button>
+          <h3 className="pd-h">{tr("Happy with the acting? Make a real draft cheaply")}</h3>
+          <button className="btn" onClick={showDrafts}>{tr("Show draft prices for")}{" "}{plan.cards.length}{" "}{tr("shot")}{plan.cards.length === 1 ? "" : "s"}</button>
           {drafts && <>
-            <ul className="rh-options">{drafts.options.map((o) => <li key={o.provider + o.model}><b>{o.label}</b> <span className="dim">· {o.provider}</span> <span className="num">{draftPrice(o.total_usd)}</span> <span className="dim">(about ${o.per_shot_usd.toFixed(2)} a shot){o.note && ` · ${o.note}`}</span></li>)}</ul>
-            {drafts.options.length === 0 && <p className="dim">No priced video model is connected. Add a fal.ai or Kie.ai key in Settings.</p>}
-            <p className="dim">{drafts.how}</p><button className="btn" onClick={cheapest}>Use Cheapest mode</button>{note && <p className="status-ok" role="status">{note}</p>}</>}
+            <ul className="rh-options">{drafts.options.map((o) => <li key={o.provider + o.model}><b>{o.label}</b> <span className="dim">· {o.provider}</span> <span className="num">{draftPrice(o.total_usd)}</span> <span className="dim">{tr("(about $")}{o.per_shot_usd.toFixed(2)}{" "}{tr("a shot)")}{o.note && ` · ${o.note}`}</span></li>)}</ul>
+            {drafts.options.length === 0 && <p className="dim">{tr("No priced video model is connected. Add a fal.ai or Kie.ai key in Settings.")}</p>}
+            <p className="dim">{drafts.how}</p><button className="btn" onClick={cheapest}>{tr("Use Cheapest mode")}</button>{note && <p className="status-ok" role="status">{note}</p>}</>}
         </div>)}
     </section>
   );

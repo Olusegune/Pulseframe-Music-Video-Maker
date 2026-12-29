@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type LayerStyle, type Overlay } from "./api";
@@ -36,37 +37,37 @@ export function LyricLayersSheet({ dir, moves, selected, styles, hasGroup, onClo
   };
   const remove = async () => {
     setBusy("remove"); setErr(""); setNote("");
-    try { const r = await api.layerKit<{ removed: number }>(dir, "lyrics_remove"); setNote(`Removed ${r.removed} lyric layers.`); window.dispatchEvent(new Event("pf-overlays-changed")); onChanged(); }
+    try { const r = await api.layerKit<{ removed: number }>(dir, "lyrics_remove"); setNote(t("Removed {removed} lyric layers.", { removed: r.removed })); window.dispatchEvent(new Event("pf-overlays-changed")); onChanged(); }
     catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
 
   return (
-    <Sheet onDismiss={onClose} label="Lyrics as layers" className="lyric-layers">
-        <div className="vs-head"><h2>Lyrics as layers</h2><div style={{ flex: 1 }} />
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        <p className="sub">One text layer for every timed lyric line, each on screen for its line. Free: drawn when you export. They are ordinary layers afterwards, so you can restyle, move or delete any of them.</p>
-        <fieldset className="ic-back"><legend>How they look</legend>
-          <label className="ic-opt"><input type="radio" name="lylook" checked={look === "here"} onChange={() => setLook("here")} /> Choose here</label>
+    <Sheet onDismiss={onClose} label={t("Lyrics as layers")} className="lyric-layers">
+        <div className="vs-head"><h2>{t("Lyrics as layers")}</h2><div style={{ flex: 1 }} />
+          <button className="icon-btn" onClick={onClose} aria-label={t("Close")}><I.Close size={18} /></button></div>
+        <p className="sub">{t("One text layer for every timed lyric line, each on screen for its line. Free: drawn when you export. They are ordinary layers afterwards, so you can restyle, move or delete any of them.")}</p>
+        <fieldset className="ic-back"><legend>{t("How they look")}</legend>
+          <label className="ic-opt"><input type="radio" name="lylook" checked={look === "here"} onChange={() => setLook("here")} />{" "}{t("Choose here")}</label>
           <label className="ic-opt"><input type="radio" name="lylook" disabled={!selected || selected.kind !== "text"} checked={look === "layer"} onChange={() => setLook("layer")} />
-            Like the selected layer{selected?.kind === "text" ? ` (${selected.name || selected.text.slice(0, 24)})` : " (select a text layer first)"}</label>
-          <label className="ic-opt"><input type="radio" name="lylook" disabled={!styles.length} checked={look === "style"} onChange={() => setLook("style")} /> A saved style</label>
+            {t("Like the selected layer")}{selected?.kind === "text" ? ` (${selected.name || selected.text.slice(0, 24)})` : t(" (select a text layer first)")}</label>
+          <label className="ic-opt"><input type="radio" name="lylook" disabled={!styles.length} checked={look === "style"} onChange={() => setLook("style")} />{" "}{t("A saved style")}</label>
           {look === "style" && <select className="text-input" value={style} onChange={(e) => setStyle(e.target.value)}>{styles.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}</select>}
         </fieldset>
         {look === "here" && <div className="ly-two">
-          <label className="field"><span>Movement</span><select className="text-input" value={anim} onChange={(e) => setAnim(e.target.value)}>{moves.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-          <label className="field"><span>Colour</span><input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
-          <label className="field"><span>Size</span><input type="range" min={0.03} max={0.15} step={0.005} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label></div>}
+          <label className="field"><span>{t("Movement")}</span><select className="text-input" value={anim} onChange={(e) => setAnim(e.target.value)}>{moves.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+          <label className="field"><span>{t("Colour")}</span><input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
+          <label className="field"><span>{t("Size")}</span><input type="range" min={0.03} max={0.15} step={0.005} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label></div>}
         <div className="ly-two">
-          <label className="field"><span>Where</span><select className="text-input" value={position} onChange={(e) => setPosition(e.target.value)}>
-            <option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></label>
-          <label className="ly-check"><input type="checkbox" checked={upper} onChange={(e) => setUpper(e.target.checked)} /> Capital letters</label></div>
+          <label className="field"><span>{t("Where")}</span><select className="text-input" value={position} onChange={(e) => setPosition(e.target.value)}>
+            <option value="top">{t("Top")}</option><option value="middle">{t("Middle")}</option><option value="bottom">{t("Bottom")}</option></select></label>
+          <label className="ly-check"><input type="checkbox" checked={upper} onChange={(e) => setUpper(e.target.checked)} />{" "}{t("Capital letters")}</label></div>
         {err && <p className="error-text" role="alert">{err}</p>}
         {note && <p className="dim" role="status">{note}</p>}
         <div className="if-actions">
-          {hasGroup && <button className="btn ghost" disabled={!!busy} onClick={remove}>Remove the lyric layers</button>}
+          {hasGroup && <button className="btn ghost" disabled={!!busy} onClick={remove}>{t("Remove the lyric layers")}</button>}
           <div style={{ flex: 1 }} />
-          <button className="btn ghost" onClick={onClose}>Close</button>
-          <button className="btn primary" disabled={!!busy} onClick={make}>{busy === "make" ? "Making…" : hasGroup ? "Make them again" : "Make the layers"}</button></div>
+          <button className="btn ghost" onClick={onClose}>{t("Close")}</button>
+          <button className="btn primary" disabled={!!busy} onClick={make}>{busy === "make" ? t("Making…") : hasGroup ? t("Make them again") : t("Make the layers")}</button></div>
       </Sheet>
   );
 }

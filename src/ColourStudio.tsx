@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Sheet } from "./Sheet";
@@ -86,42 +87,42 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
   const url = (rel: string) => api.mediaUrl(`${dir}/${rel}`);
 
   return (
-    <Sheet onDismiss={onClose} label="Colour Studio" className="cst-sheet">
+    <Sheet onDismiss={onClose} label={t("Colour Studio")} className="cst-sheet">
       <div className="rv-head">
-        <div><h2>Colour Studio</h2><p className="sub">The look on top of your pictures: one grade for the whole film, a scene or a shot. It never changes a take; it is put on when the film is exported. Free.</p></div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+        <div><h2>{t("Colour Studio")}</h2><p className="sub">{t("The look on top of your pictures: one grade for the whole film, a scene or a shot. It never changes a take; it is put on when the film is exported. Free.")}</p></div>
+        <button className="icon-btn" onClick={onClose} aria-label={t("Close")}><I.Close /></button>
       </div>
       {err && <div className="error-text" role="alert">{err}</div>}
       {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
-      {!st ? <p className="dim">Loading…</p> : <>
+      {!st ? <p className="dim">{t("Loading…")}</p> : <>
         <div className="cst-scope">
-          <div className="prs-filters" role="group" aria-label="Where the grade goes">
-            {(["film", "scene", "shot"] as Scope[]).map((s) => <button key={s} className={`chip ${scope === s ? "on" : ""}`} aria-pressed={scope === s} onClick={() => setScope(s)}>{s === "film" ? "Whole film" : s === "scene" ? "One scene" : "One shot"}</button>)}
+          <div className="prs-filters" role="group" aria-label={t("Where the grade goes")}>
+            {(["film", "scene", "shot"] as Scope[]).map((s) => <button key={s} className={`chip ${scope === s ? "on" : ""}`} aria-pressed={scope === s} onClick={() => setScope(s)}>{s === "film" ? t("Whole film") : s === "scene" ? t("One scene") : t("One shot")}</button>)}
           </div>
-          {scope === "scene" && <select className="text-input" aria-label="Scene" value={scene} onChange={(e) => setScene(e.target.value)}>{scenes.map(([n, h]) => <option key={n} value={n}>{`Scene ${n}${h ? `: ${h.toLowerCase()}` : ""}`}</option>)}</select>}
-          {scope === "shot" && <select className="text-input" aria-label="Shot" value={shot} onChange={(e) => setShot(e.target.value)}>{st.shots.map((s) => <option key={s.id} value={s.id}>{s.scene == null && s.heading ? `${s.id} · ${s.heading}` : s.id}</option>)}</select>}
-          <span className="dim cst-order">The film's grade goes on first, then the scene's, then the shot's.</span>
+          {scope === "scene" && <select className="text-input" aria-label={t("Scene")} value={scene} onChange={(e) => setScene(e.target.value)}>{scenes.map(([n, h]) => <option key={n} value={n}>{t("Scene {n}{n2}", { n: n, n2: h ? `: ${h.toLowerCase()}` : "" })}</option>)}</select>}
+          {scope === "shot" && <select className="text-input" aria-label={t("Shot")} value={shot} onChange={(e) => setShot(e.target.value)}>{st.shots.map((s) => <option key={s.id} value={s.id}>{s.scene == null && s.heading ? `${s.id} · ${s.heading}` : s.id}</option>)}</select>}
+          <span className="dim cst-order">{t("The film's grade goes on first, then the scene's, then the shot's.")}</span>
         </div>
 
         <div className="cst-main">
           <div className="cst-sliders">
-            <Fold id="cst-lut" title="LUT" hint={lut ? st.luts.find((l) => l.id === lut.id)?.name ?? "" : "none"} defaultOpen>
-              <label className="field"><span>Look-up table</span>
+            <Fold id="cst-lut" title={t("LUT")} hint={lut ? st.luts.find((l) => l.id === lut.id)?.name ?? "" : "none"} defaultOpen>
+              <label className="field"><span>{t("Look-up table")}</span>
                 <select className="text-input" value={lut?.id ?? ""} disabled={!scopeReady} onChange={(e) => setDraft(e.target.value ? { ...draft, lut: { id: e.target.value, intensity: lut?.intensity ?? 1 } } : (({ lut: _l, ...rest }) => rest)(draft))}>
-                  <option value="">None</option>
+                  <option value="">{t("None")}</option>
                   {st.luts.map((l) => <option key={l.id} value={l.id} disabled={l.space_in !== st.picture_space || l.space_out !== st.picture_space}>{`${l.favorite ? "★ " : ""}${l.name} (${l.kind})${l.space_in !== st.picture_space || l.space_out !== st.picture_space ? ` – needs ${l.space_in}` : ""}`}</option>)}
                 </select></label>
-              {lut && <label className="cst-row"><span>Strength</span><input type="range" min={0} max={1} step={0.05} value={lut.intensity} aria-label="LUT strength" onChange={(e) => setDraft({ ...draft, lut: { id: lut.id, intensity: Number(e.target.value) } })} /><output>{Math.round(lut.intensity * 100)}%</output></label>}
+              {lut && <label className="cst-row"><span>{t("Strength")}</span><input type="range" min={0} max={1} step={0.05} value={lut.intensity} aria-label={t("LUT strength")} onChange={(e) => setDraft({ ...draft, lut: { id: lut.id, intensity: Number(e.target.value) } })} /><output>{Math.round(lut.intensity * 100)}%</output></label>}
               <div className="cst-lutadd">
-                <select className="text-input" aria-label="Kind of LUT" value={lutKind} onChange={(e) => setLutKind(e.target.value as "creative" | "technical")}><option value="creative">Creative look</option><option value="technical">Technical conversion</option></select>
-                <select className="text-input" aria-label="Colour space the LUT expects" value={lutSpace} onChange={(e) => setLutSpace(e.target.value)}>{st.spaces.map((s) => <option key={s} value={s}>{`Expects ${s}`}</option>)}</select>
-                <button className="btn" disabled={busy} onClick={importLut}>Add a .cube file…</button>
+                <select className="text-input" aria-label={t("Kind of LUT")} value={lutKind} onChange={(e) => setLutKind(e.target.value as "creative" | "technical")}><option value="creative">{t("Creative look")}</option><option value="technical">{t("Technical conversion")}</option></select>
+                <select className="text-input" aria-label={t("Colour space the LUT expects")} value={lutSpace} onChange={(e) => setLutSpace(e.target.value)}>{st.spaces.map((s) => <option key={s} value={s}>{t("Expects {s}", { s: s })}</option>)}</select>
+                <button className="btn" disabled={busy} onClick={importLut}>{t("Add a .cube file…")}</button>
               </div>
-              <p className="dim">Pictures here are Rec.709, so only LUTs made for Rec.709 are applied. A LUT for log or HDR footage is kept in the library, greyed out, and never used by guesswork.</p>
+              <p className="dim">{t("Pictures here are Rec.709, so only LUTs made for Rec.709 are applied. A LUT for log or HDR footage is kept in the library, greyed out, and never used by guesswork.")}</p>
               {st.luts.length > 0 && <ul className="cst-luts">{st.luts.map((l) => (
                 <li key={l.id}><span>{l.name} <i className="dim">{l.kind}, {l.dims}D {l.size}</i></span>
-                  <button className="link" onClick={() => call("lut_favorite", { id: l.id, on: !l.favorite })}>{l.favorite ? "Unfavourite" : "Favourite"}</button>
-                  <button className="link" onClick={() => call("lut_remove", { id: l.id }, "LUT removed.")}>Remove</button></li>))}</ul>}
+                  <button className="link" onClick={() => call("lut_favorite", { id: l.id, on: !l.favorite })}>{l.favorite ? t("Unfavourite") : t("Favourite")}</button>
+                  <button className="link" onClick={() => call("lut_remove", { id: l.id }, "LUT removed.")}>{t("Remove")}</button></li>))}</ul>}
             </Fold>
             {SLIDER_GROUPS.map((g) => (
               <Fold key={g.id} id={`cst-${g.id}`} title={g.title} hint={g.keys.some((k) => draft[k.key] !== undefined) ? "changed" : ""} defaultOpen={g.open}>
@@ -141,44 +142,44 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
             <div className="cst-display" aria-live="polite">
               {clip ? <video key={showBefore ? clip.before : clip.after} src={url(showBefore ? clip.before : clip.after)} autoPlay loop muted playsInline controls aria-label={`${previewShot}, ${showBefore ? "before" : "with the grade"}`} />
                 : still ? <img src={url(showBefore ? still.before : still.after)} alt={`${previewShot} ${showBefore ? "before the grade" : "with the grade"}`} />
-                : <p className="dim">{lookErr || (previewShot ? "Drawing the shot…" : "This project has no shots yet to look at.")}</p>}
-              {(clip || still) && <span className="cst-tag">{showBefore ? "Before" : "With this grade"} · {previewShot}</span>}
-              {updating && <span className="cst-upd" role="status">Updating…</span>}
+                : <p className="dim">{lookErr || (previewShot ? t("Drawing the shot…") : t("This project has no shots yet to look at."))}</p>}
+              {(clip || still) && <span className="cst-tag">{showBefore ? t("Before") : t("With this grade")} · {previewShot}</span>}
+              {updating && <span className="cst-upd" role="status">{t("Updating…")}</span>}
             </div>
             {lookErr && (clip || still) && <p className="dim" role="status">{lookErr}</p>}
             <div className="cst-compare">
-              <label className="field"><span>Look at shot</span>
+              <label className="field"><span>{t("Look at shot")}</span>
                 <select className="text-input" value={previewShot} onChange={(e) => setLookShot(e.target.value)}>{st.shots.map((s) => <option key={s.id} value={s.id}>{s.id}</option>)}</select></label>
-              <button className="btn" aria-pressed={showBefore} onClick={() => setShowBefore((v) => !v)}>{showBefore ? "Showing before: show the grade" : "Compare with before"}</button>
-              <button className="btn" disabled={busy || updating || !previewShot} onClick={playClip}>Play 3 seconds</button>
+              <button className="btn" aria-pressed={showBefore} onClick={() => setShowBefore((v) => !v)}>{showBefore ? t("Showing before: show the grade") : t("Compare with before")}</button>
+              <button className="btn" disabled={busy || updating || !previewShot} onClick={playClip}>{t("Play 3 seconds")}</button>
             </div>
             <div className="cst-actions">
-              <button className="btn primary" disabled={busy || !scopeReady || !changed} onClick={() => call(isEmptyGrade(draft) ? "clear_grade" : "set_grade", { scope, key, grade: draft }, isEmptyGrade(draft) ? "Grade taken off." : "Grade saved. It is put on when you export.")}>Save grade</button>
-              <button className="btn" disabled={busy || isEmptyGrade(draft)} onClick={() => setDraft({})}>Reset sliders</button>
+              <button className="btn primary" disabled={busy || !scopeReady || !changed} onClick={() => call(isEmptyGrade(draft) ? "clear_grade" : "set_grade", { scope, key, grade: draft }, isEmptyGrade(draft) ? "Grade taken off." : "Grade saved. It is put on when you export.")}>{t("Save grade")}</button>
+              <button className="btn" disabled={busy || isEmptyGrade(draft)} onClick={() => setDraft({})}>{t("Reset sliders")}</button>
             </div>
-            <p className="dim cst-sum">{here || !isEmptyGrade(saved) ? `Saved here: ${gradeSummary(saved)}.` : "Nothing is saved here yet."}</p>
-            {here?.clipped_whites && <p className="error-text" role="alert">This grade pushes the brightest parts to pure white, so detail there is lost. Lower exposure, gain or contrast.</p>}
-            {here?.crushed_blacks && <p className="error-text" role="alert">This grade crushes the darkest parts to pure black, so detail there is lost. Raise lift or blacks, or ease the contrast.</p>}
+            <p className="dim cst-sum">{here || !isEmptyGrade(saved) ? t("Saved here: {n}.", { n: gradeSummary(saved) }) : t("Nothing is saved here yet.")}</p>
+            {here?.clipped_whites && <p className="error-text" role="alert">{t("This grade pushes the brightest parts to pure white, so detail there is lost. Lower exposure, gain or contrast.")}</p>}
+            {here?.crushed_blacks && <p className="error-text" role="alert">{t("This grade crushes the darkest parts to pure black, so detail there is lost. Raise lift or blacks, or ease the contrast.")}</p>}
           </div>
         </div>
 
-        <Fold id="cst-looks" title="My looks" hint={st.presets.length ? `${st.presets.length} saved` : ""}>
+        <Fold id="cst-looks" title={t("My looks")} hint={st.presets.length ? t("{n} saved", { n: st.presets.length }) : ""}>
           <div className="cst-lutadd">
-            <input className="text-input" placeholder="Name this grade to keep it" aria-label="Name for a saved look" value={lookName} onChange={(e) => setLookName(e.target.value)} />
-            <button className="btn" disabled={busy || !lookName.trim() || isEmptyGrade(saved)} onClick={() => call("preset_save", { name: lookName, scope, key }, "Look kept.").then(() => setLookName(""))}>Keep the saved grade as a look</button>
+            <input className="text-input" placeholder={t("Name this grade to keep it")} aria-label={t("Name for a saved look")} value={lookName} onChange={(e) => setLookName(e.target.value)} />
+            <button className="btn" disabled={busy || !lookName.trim() || isEmptyGrade(saved)} onClick={() => call("preset_save", { name: lookName, scope, key }, "Look kept.").then(() => setLookName(""))}>{t("Keep the saved grade as a look")}</button>
           </div>
-          {st.presets.length === 0 ? <p className="dim">A saved look can be put on any film, scene or shot in one press.</p> :
+          {st.presets.length === 0 ? <p className="dim">{t("A saved look can be put on any film, scene or shot in one press.")}</p> :
             <ul className="cst-luts">{st.presets.map((p) => (
               <li key={p.name}><span>{p.name} <i className="dim">{gradeSummary(p.grade)}</i></span>
-                <button className="link" disabled={!scopeReady} onClick={() => call("preset_apply", { name: p.name, scope, key }, "Look put on.")}>Use here</button>
-                <button className="link" onClick={() => call("preset_delete", { name: p.name }, "Look deleted.")}>Delete</button></li>))}</ul>}
+                <button className="link" disabled={!scopeReady} onClick={() => call("preset_apply", { name: p.name, scope, key }, "Look put on.")}>{t("Use here")}</button>
+                <button className="link" onClick={() => call("preset_delete", { name: p.name }, "Look deleted.")}>{t("Delete")}</button></li>))}</ul>}
         </Fold>
 
         <div className="rv-foot">
-          <button className="btn" disabled={busy || !st.can_undo} onClick={() => call("undo", {}, "Put back.")}>Undo</button>
-          <button className="btn" disabled={busy || !st.can_redo} onClick={() => call("redo", {}, "Done again.")}>Redo</button>
-          <span className="dim">{st.history.length ? `Last change: ${st.history[st.history.length - 1].what}.` : "No changes yet."}</span>
-          <div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>Close</button>
+          <button className="btn" disabled={busy || !st.can_undo} onClick={() => call("undo", {}, "Put back.")}>{t("Undo")}</button>
+          <button className="btn" disabled={busy || !st.can_redo} onClick={() => call("redo", {}, "Done again.")}>{t("Redo")}</button>
+          <span className="dim">{st.history.length ? t("Last change: {what}.", { what: st.history[st.history.length - 1].what }) : t("No changes yet.")}</span>
+          <div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>{t("Close")}</button>
         </div>
       </>}
     </Sheet>

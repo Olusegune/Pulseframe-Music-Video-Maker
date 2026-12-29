@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useId, useRef, useState } from "react";
 import * as I from "./icons";
 import { errorText, type CatalogItem } from "./api";
@@ -45,28 +46,28 @@ export function ModelPicker({ catalog, value, onChange, onBlur, label, id, onRef
   const close = () => { setOpen(false); setFind(""); row.current?.focus(); };
   const choose = (model: string) => { onChange(model); close(); };
   const useTyped = () => { const m = typed.trim(); if (!m) return; onChange(m); onBlur?.(m); setTyped(""); close(); };
-  const tags = (c: CatalogItem) => <>{c.fresh && <span className="mp-new">NEW</span>}{c.video && <span className="mp-tag ok">takes video</span>}{c.sees === false && <span className="mp-tag">text only</span>}{c.text && <span className="mp-tag">clean text</span>}</>;
+  const tags = (c: CatalogItem) => <>{c.fresh && <span className="mp-new">{tr("NEW")}</span>}{c.video && <span className="mp-tag ok">{tr("takes video")}</span>}{c.sees === false && <span className="mp-tag">{tr("text only")}</span>}{c.text && <span className="mp-tag">{tr("clean text")}</span>}</>;
 
   return (
     <div className="model-picker" onKeyDown={(e) => { if (open && e.key === "Escape") { e.stopPropagation(); close(); } }}>
       <button ref={row} id={id} type="button" className="mp-current" aria-expanded={open} aria-controls={panelId} aria-label={`${label}: ${picked ? split(picked)[1] : value || "none chosen"}`}
               title={value} onClick={() => (open ? close() : setOpen(true))}>
-        <span className="mp-name">{picked ? shortName(picked) : value || "Choose a model…"}</span>{picked && tags(picked)}<I.Chevron size={14} />
+        <span className="mp-name">{picked ? shortName(picked) : value || tr("Choose a model…")}</span>{picked && tags(picked)}<I.Chevron size={14} />
       </button>
       {picked && picked.sees === false && (
-        <p className="mp-warn" role="note">This model only reads words: it cannot see your character sheets or style pictures, so faces and the look can drift. For keyframes, pick an edit or image-to-image model.</p>
+        <p className="mp-warn" role="note">{tr("This model only reads words: it cannot see your character sheets or style pictures, so faces and the look can drift. For keyframes, pick an edit or image-to-image model.")}</p>
       )}
       {open && (
         <div className="mp-panel" id={panelId}>
-          <input type="search" className="text-input" aria-label={`Find a model (${label})`} placeholder="Search models" value={find} onChange={(e) => setFind(e.target.value)} autoFocus />
+          <input type="search" className="text-input" aria-label={tr("Find a model ({label})", { label: label })} placeholder={tr("Search models")} value={find} onChange={(e) => setFind(e.target.value)} autoFocus />
           <div className="mp-filters">
-            {catalog.some((c) => c.video) && <label className="mp-check"><input type="checkbox" checked={only === "video"} onChange={(e) => setOnly(e.target.checked ? "video" : "")} /> Takes video</label>}
-            {catalog.some((c) => c.text) && <label className="mp-check"><input type="checkbox" checked={only === "text"} onChange={(e) => setOnly(e.target.checked ? "text" : "")} /> Good at clean text</label>}
+            {catalog.some((c) => c.video) && <label className="mp-check"><input type="checkbox" checked={only === "video"} onChange={(e) => setOnly(e.target.checked ? "video" : "")} />{" "}{tr("Takes video")}</label>}
+            {catalog.some((c) => c.text) && <label className="mp-check"><input type="checkbox" checked={only === "text"} onChange={(e) => setOnly(e.target.checked ? "text" : "")} />{" "}{tr("Good at clean text")}</label>}
             {onRefresh && <button type="button" className="btn sm ghost" disabled={busy} onClick={async () => { setBusy(true); setFailed(""); try { await onRefresh(); } catch (e) { setFailed(errorText(e)); } finally { setBusy(false); } }}
-                                  title="Ask the service for its current list: shows models added today">{busy ? "Refreshing…" : "Refresh list"}</button>}
+                                  title={tr("Ask the service for its current list: shows models added today")}>{busy ? tr("Refreshing…") : tr("Refresh list")}</button>}
           </div>
           {failed && <p className="error-text" role="alert">{failed}</p>}
-          <div className="mp-options" role="group" aria-label={`${label} choices`}>
+          <div className="mp-options" role="group" aria-label={tr("{label} choices", { label: label })}>
             {sections.map(([family, items]) => (
               <div key={family} role="group" aria-label={family}>
                 <div className="mp-label">{family}</div>
@@ -74,11 +75,11 @@ export function ModelPicker({ catalog, value, onChange, onBlur, label, id, onRef
                   <span className="mp-name">{split(c)[1]}</span>{tags(c)}</button>)}
               </div>
             ))}
-            {!shown.length && <p className="dim">No model matches.</p>}
+            {!shown.length && <p className="dim">{tr("No model matches.")}</p>}
           </div>
           <div className="mp-typed">
-            <input className="text-input" aria-label={`Model id (${label})`} placeholder="or type a model id" value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); useTyped(); } }} />
-            <button type="button" className="btn sm" disabled={!typed.trim()} onClick={useTyped}>Use</button>
+            <input className="text-input" aria-label={tr("Model id ({label})", { label: label })} placeholder={tr("or type a model id")} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); useTyped(); } }} />
+            <button type="button" className="btn sm" disabled={!typed.trim()} onClick={useTyped}>{tr("Use")}</button>
           </div>
         </div>
       )}

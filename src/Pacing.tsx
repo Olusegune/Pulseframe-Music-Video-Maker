@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type PacingReport, type PacingShot } from "./api";
 import { windowForBeat } from "./takeWindowMath";
@@ -37,21 +38,21 @@ export function PacingPanel({ dir, onChanged }: { dir: string; onChanged?: () =>
   };
   return (
     <div className="pacing">
-      <div><b>{crowded.length} shot{crowded.length === 1 ? "" : "s"} hold{crowded.length === 1 ? "s" : ""} more than {crowded.length === 1 ? "its" : "their"} time can carry.</b>{" "}
-        <span className="dim">A shot needs about 1.5 s for each thing that happens in it. Choose the one that matters and the next take of that shot is asked for that alone (nothing is rendered or charged until you render).</span></div>
+      <div><b>{crowded.length}{" "}{t("shot")}{crowded.length === 1 ? "" : "s"}{" "}{t("hold")}{crowded.length === 1 ? "s" : ""}{" "}{t("more than")}{" "}{crowded.length === 1 ? t("its") : t("their")}{" "}{t("time can carry.")}</b>{" "}
+        <span className="dim">{t("A shot needs about 1.5 s for each thing that happens in it. Choose the one that matters and the next take of that shot is asked for that alone (nothing is rendered or charged until you render).")}</span></div>
       {shown.map((s) => (
         <div key={s.shot} className="pc-row">
-          <div><b className="num">{s.shot}</b> <span className="dim">{s.beats.length} things in {s.seconds.toFixed(1)} s; about {s.needs_s.toFixed(1)} s would let each read</span></div>
-          {done[s.shot] ? <div className="status-ok">Kept: {clip(done[s.shot])}. The take you have shows that part, and the next take of {s.shot} is asked for it alone.</div> : (
+          <div><b className="num">{s.shot}</b> <span className="dim">{t("{n} things in {n2} s; about {n3} s would let each read", { n: s.beats.length, n2: s.seconds.toFixed(1), n3: s.needs_s.toFixed(1) })}</span></div>
+          {done[s.shot] ? <div className="status-ok">{t("Kept:")}{" "}{clip(done[s.shot])}{t(". The take you have shows that part, and the next take of")}{" "}{s.shot}{" "}{t("is asked for it alone.")}</div> : (
             <div className="pc-beats">{s.beats.map((b, i) => (
               <button key={i} className={`btn small ${s.advice?.focus_beat === i ? "primary" : ""}`} disabled={!!busy} onClick={() => focus(s, i)}
-                      title={b}>{busy === `${s.shot}:${i}` ? "Saving…" : `Only: ${clip(b, 46)}`}{s.advice?.focus_beat === i ? " (suggested)" : ""}</button>))}</div>)}
+                      title={b}>{busy === `${s.shot}:${i}` ? t("Saving…") : t("Only: {n}", { n: clip(b, 46) })}{s.advice?.focus_beat === i ? t(" (suggested)") : ""}</button>))}</div>)}
         </div>))}
       <div className="pc-all"><button className="btn primary small" disabled={!!busy || crowded.every((s) => done[s.shot])} onClick={() => suggest(crowded)}
-        title="For each of these shots: keep the suggested thing, show that part of the take you already have, and ask for it alone in the next take. Nothing is rendered or charged; each is one undoable step.">
-        {busy === "all" ? "Saving…" : `Use the suggestion for all ${crowded.length}`}</button>
-        <span className="dim"> The suggestion keeps what the shot builds to. Look at the ones where the first thing is the picture you want (a match cut, an opening shot) and choose that one instead.</span></div>
-      {!all && crowded.length > FIRST && <button className="link" onClick={() => setAll(true)}>Show all {crowded.length}</button>}
+        title={t("For each of these shots: keep the suggested thing, show that part of the take you already have, and ask for it alone in the next take. Nothing is rendered or charged; each is one undoable step.")}>
+        {busy === "all" ? t("Saving…") : t("Use the suggestion for all {n}", { n: crowded.length })}</button>
+        <span className="dim">{" "}{t("The suggestion keeps what the shot builds to. Look at the ones where the first thing is the picture you want (a match cut, an opening shot) and choose that one instead.")}</span></div>
+      {!all && crowded.length > FIRST && <button className="link" onClick={() => setAll(true)}>{t("Show all {n}", { n: crowded.length })}</button>}
       {error && <div className="error-text">{error}</div>}
     </div>
   );

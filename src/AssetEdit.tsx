@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type Library, type RefItem, type RefKind } from "./api";
@@ -40,24 +41,24 @@ export function AssetEditor({ dir, item, kinds, kindLabel, extensions, onSave, o
     catch (e) { setErr(errorText(e)); setBusy(false); }
   };
   return (
-    <div className="asset-edit" ref={root} role="group" aria-label={`Edit ${item.name}`}>
-      <label className="field"><span>Name</span>
-        <input className="text-input" aria-label="Name" value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && save()}
-               placeholder={kind === "character" ? "Exactly as named in the script" : "Name"} /></label>
-      {kinds && kindLabel && <label className="field"><span>Kind</span>
-        <select className="text-input" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as RefKind)}>
+    <div className="asset-edit" ref={root} role="group" aria-label={t("Edit {name}", { name: item.name })}>
+      <label className="field"><span>{t("Name")}</span>
+        <input className="text-input" aria-label={t("Name")} value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && save()}
+               placeholder={kind === "character" ? t("Exactly as named in the script") : t("Name")} /></label>
+      {kinds && kindLabel && <label className="field"><span>{t("Kind")}</span>
+        <select className="text-input" aria-label={t("Kind")} value={kind} onChange={(e) => setKind(e.target.value as RefKind)}>
           {kinds.map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}</select></label>}
-      <label className="field"><span>Notes</span>
-        <input className="text-input" aria-label="Notes" placeholder="What to match (optional; sent with the picture)" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+      <label className="field"><span>{t("Notes")}</span>
+        <input className="text-input" aria-label={t("Notes")} placeholder={t("What to match (optional; sent with the picture)")} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       <div className="asset-files">
         {files.map((f) => <span key={f} className="chip num">{base(f)}
-          {files.length > 1 && <button className="link" aria-label={`Take ${base(f)} out of this reference`} onClick={() => setFiles(files.filter((x) => x !== f))}>✕</button>}</span>)}
-        <button className="btn ghost small" onClick={addPicture}>{files.length ? "Add another picture…" : "Add a picture…"}</button>
+          {files.length > 1 && <button className="link" aria-label={t("Take {n} out of this reference", { n: base(f) })} onClick={() => setFiles(files.filter((x) => x !== f))}>✕</button>}</span>)}
+        <button className="btn ghost small" onClick={addPicture}>{files.length ? t("Add another picture…") : t("Add a picture…")}</button>
       </div>
-      {files.length > 1 && <p className="dim">Taking a picture out only unlinks it here; the file stays in the project folder.</p>}
+      {files.length > 1 && <p className="dim">{t("Taking a picture out only unlinks it here; the file stays in the project folder.")}</p>}
       {err && <div className="error-text" role="alert">{err}</div>}
-      <div className="sheet-actions"><button className="btn ghost" onClick={onCancel}>Cancel</button>
-        <button className="btn primary" onClick={save} disabled={busy || !name.trim()}>{busy ? "Saving…" : "Save changes"}</button></div>
+      <div className="sheet-actions"><button className="btn ghost" onClick={onCancel}>{t("Cancel")}</button>
+        <button className="btn primary" onClick={save} disabled={busy || !name.trim()}>{busy ? t("Saving…") : t("Save changes")}</button></div>
     </div>
   );
 }
@@ -77,7 +78,7 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
     try {
       const f = await open({ multiple: false, filters: [{ name: "Pictures", extensions }] });
       if (typeof f !== "string") return;
-      if (!await ask(`Replace the picture of “${it.name}”?\n\nIts name, notes and every scene or shot it is used in stay the same. The old picture stays in the project folder. Shots already made keep their look until you make them again.${it.kind === "character" ? "\n\nIf the clothes change: written descriptions, style pictures and other pictures of this character still show the old ones. Change or remove those too, or the next pictures can mix both." : ""}`, { ok: "Replace", danger: false })) return;
+      if (!await ask(`Replace the picture of “${it.name}”?\n\nIts name, notes and every scene or shot it is used in stay the same. The old picture stays in the project folder. Shots already made keep their look until you make them again.${it.kind === "character" ? "\n\nIf the clothes change: written descriptions, style pictures and other pictures of this character still show the old ones. Change or remove those too, or the next pictures can mix both." : ""}`, { ok: t("Replace"), danger: false })) return;
       const rel = (await api.importReference(dir, f)).ref.replace(/^project:/, "");
       done(await api.library<Library>(dir, "replace", { id: it.id, file: rel, index: 0 }));
       setRemoved(null);
@@ -88,14 +89,14 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
     const others = used.filter((s) => !pinned.includes(s));
     const held = pinned.length ? `These shots were approved with it and keep using its picture: ${pinned.join(", ")}. ${others.length ? `These stop using it: ${others.join(", ")}.` : "Other shots stop using it."}`
       : others.length ? `These shots stop using it: ${others.join(", ")}.` : "Shots stop using it.";
-    if (!await ask(`Remove “${it.name}” from the library?\n\n${held} The picture stays in the project folder, and you can undo this right after.`, { ok: "Remove", danger: true })) return;
+    if (!await ask(t("Remove “{name}” from the library?\n\n{held} The picture stays in the project folder, and you can undo this right after.", { name: it.name, held: held }), { ok: t("Remove"), danger: true })) return;
     try { done(await api.library<Library>(dir, "delete", { id: it.id })); setRemoved({ ids: [it.id], name: it.name }); }
     catch (e) { setErr(errorText(e)); }
   };
   /** `gone` is a second entry for `keep`: its pictures and where it is used move over, and it is removed (Undo brings it back). */
   const merge = async (keep: RefItem, gone: RefItem) => {
     setErr("");
-    if (!await ask(`Merge “${gone.name}” into “${keep.name}”?\n\n“${keep.name}” gets its pictures and the scenes and shots it is used in. “${gone.name}” is removed from the library. Undo brings it back; the pictures it passed on stay on “${keep.name}”.`, { ok: "Merge", danger: true })) return;
+    if (!await ask(t("Merge “{name}” into “{name2}”?\n\n“{name3}” gets its pictures and the scenes and shots it is used in. “{name4}” is removed from the library. Undo brings it back; the pictures it passed on stay on “{name5}”.", { name: gone.name, name2: keep.name, name3: keep.name, name4: gone.name, name5: keep.name }), { ok: t("Merge"), danger: true })) return;
     try { done(await api.library<Library>(dir, "merge", { keep: keep.id, id: gone.id })); setRemoved({ ids: [gone.id], name: gone.name }); }
     catch (e) { setErr(errorText(e)); }
   };
@@ -104,7 +105,7 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
     if (!list.length) return false;
     setErr("");
     const shots = used.length ? `${used.length} ${used.length === 1 ? "shot uses" : "shots use"} them: ${used.join(", ")}. Shots approved with one keep its picture.` : "No shot uses them.";
-    if (!await ask(`Remove ${list.length} ${list.length === 1 ? "asset" : "assets"} from the library?\n\n${list.map((i) => i.name).join(", ")}\n\n${shots} The pictures stay in the project folder, and you can undo this right after.`, { ok: "Remove", danger: true })) return false;
+    if (!await ask(t("Remove {n} {n2} from the library?\n\n{n3}\n\n{shots} The pictures stay in the project folder, and you can undo this right after.", { n: list.length, n2: list.length === 1 ? "asset" : "assets", n3: list.map((i) => i.name).join(", "), shots: shots }), { ok: t("Remove"), danger: true })) return false;
     const ids: string[] = [];
     try { for (const i of list) { done(await api.library<Library>(dir, "delete", { id: i.id })); ids.push(i.id); } }
     catch (e) { setErr(errorText(e)); }
@@ -123,8 +124,8 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
 /** "Removed X. Undo": stays until you do something else. */
 export function RemovedNote({ name, onUndo, onDismiss }: { name: string; onUndo: () => void; onDismiss: () => void }) {
   return (
-    <div className="ly-note" role="status"><span>Removed “{name}”.</span>
-      <button className="link" onClick={onUndo}>Undo</button>
-      <button className="link" onClick={onDismiss} aria-label="Dismiss">✕</button></div>
+    <div className="ly-note" role="status"><span>{t("Removed “{name}”.", { name: name })}</span>
+      <button className="link" onClick={onUndo}>{t("Undo")}</button>
+      <button className="link" onClick={onDismiss} aria-label={t("Dismiss")}>✕</button></div>
   );
 }

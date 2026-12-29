@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useState } from "react";
 import { api, type ModelInput } from "./api";
 import "./acting.css";
@@ -13,8 +14,8 @@ export function GivenToModel({ dir, inputs }: { dir: string; inputs: ModelInput[
   if (!inputs.length) return null;
   const sent = inputs.filter((i) => i.sent).length;
   return (
-    <section className="mi" aria-label="What the model is given">
-      <h4>What the model is given <span className="dim">· {sent} of {inputs.length} used</span></h4>
+    <section className="mi" aria-label={t("What the model is given")}>
+      <h4>{t("What the model is given")}{" "}<span className="dim">{t("· {sent} of {n} used", { sent: sent, n: inputs.length })}</span></h4>
       <ul className="mi-row">
         {inputs.map((i, k) => (
           <li key={k} className={`mi-item ${i.sent ? "" : "off"} role-${i.role}`}>
@@ -24,10 +25,10 @@ export function GivenToModel({ dir, inputs }: { dir: string; inputs: ModelInput[
               : <span className="mi-thumb mi-audio" aria-hidden>♪</span>}
             <span className="mi-role">{ROLE_NAME[i.role] ?? i.role}</span>
             <span className="mi-label" title={i.label}>{i.label}</span>
-            {!i.sent && <span className="mi-off">not used: this model won't take it here</span>}
+            {!i.sent && <span className="mi-off">{t("not used: this model won't take it here")}</span>}
           </li>))}
       </ul>
-      {big && <img className="mi-big" src={api.mediaUrl(`${dir}/${big}`)} alt="The picture, larger" onClick={() => setBig(null)} />}
+      {big && <img className="mi-big" src={api.mediaUrl(`${dir}/${big}`)} alt={t("The picture, larger")} onClick={() => setBig(null)} />}
     </section>
   );
 }

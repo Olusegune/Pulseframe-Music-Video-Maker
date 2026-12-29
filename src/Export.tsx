@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { EnhanceAdvice } from "./EnhanceAdvice";
 import { EditorBridge } from "./EditorBridge";
 import { useEffect, useState } from "react";
@@ -82,27 +83,27 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
 
   const handoff = (<>
     <div className="editor-send">
-      <span className="dim">Edit it further:</span>
-      <label className="sp-check" title="Music, the singer, and every speaker's dialogue as their own audio tracks, so you can balance them yourself. The exported film's own mix is included, switched off.">
-        <input type="checkbox" checked={stems} onChange={(e) => setStems(e.target.checked)} /> separate audio tracks</label>
-      <button className="btn sm" disabled={!!sending} onClick={() => toEditor("premiere")} title="Writes one import file: a bin with this film and its shots as timelines">
-        {sending === "premiere" ? "Preparing…" : "Send to Premiere Pro"}</button>
-      <button className="btn sm" disabled={!!sending} onClick={() => toEditor("resolve")} title="Writes one import file: a media pool with this film and its shots as timelines">
-        {sending === "resolve" ? "Preparing…" : "Send to DaVinci Resolve"}</button>
-      <button className="btn sm" disabled={!!sending} onClick={() => toEditor("aftereffects")} title="After Effects cannot read the import file: this writes a folder with a script that builds the composition">
-        {sending === "aftereffects" ? "Preparing…" : "Send to After Effects"}</button>
+      <span className="dim">{tr("Edit it further:")}</span>
+      <label className="sp-check" title={tr("Music, the singer, and every speaker's dialogue as their own audio tracks, so you can balance them yourself. The exported film's own mix is included, switched off.")}>
+        <input type="checkbox" checked={stems} onChange={(e) => setStems(e.target.checked)} />{" "}{tr("separate audio tracks")}</label>
+      <button className="btn sm" disabled={!!sending} onClick={() => toEditor("premiere")} title={tr("Writes one import file: a bin with this film and its shots as timelines")}>
+        {sending === "premiere" ? tr("Preparing…") : tr("Send to Premiere Pro")}</button>
+      <button className="btn sm" disabled={!!sending} onClick={() => toEditor("resolve")} title={tr("Writes one import file: a media pool with this film and its shots as timelines")}>
+        {sending === "resolve" ? tr("Preparing…") : tr("Send to DaVinci Resolve")}</button>
+      <button className="btn sm" disabled={!!sending} onClick={() => toEditor("aftereffects")} title={tr("After Effects cannot read the import file: this writes a folder with a script that builds the composition")}>
+        {sending === "aftereffects" ? tr("Preparing…") : tr("Send to After Effects")}</button>
     </div>
     <EditorBridge dir={dir} film={result?.path ?? last?.path} stems={stems} />
     {pkg && <div className="editor-done">
-      <div className="status-ok"><I.Check size={16} /> {pkg.target === "aftereffects" ? "Script and lists for" : "Import file for"} {pkg.app} {pkg.target === "aftereffects" ? "are" : "is"} ready</div>
+      <div className="status-ok"><I.Check size={16} /> {pkg.target === "aftereffects" ? tr("Script and lists for") : tr("Import file for")} {pkg.app} {pkg.target === "aftereffects" ? tr("are") : tr("is")}{" "}{tr("ready")}</div>
       <div className="dim">{pkg.steps}</div>
-      <div className="dim">{pkg.target === "aftereffects" ? `One composition with ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} and the audio tracks` : pkg.sequences === 2 ? `Two timelines: the finished film, and ${pkg.shot_clips} shot${pkg.shot_clips === 1 ? "" : "s"} laid out to re-edit` : "One timeline: the finished film"}{pkg.cutaway_clips ? `, with ${pkg.cutaway_clips} cutaway${pkg.cutaway_clips === 1 ? "" : "s"} on top` : ""}.
-        {pkg.missing.length > 0 ? ` ${pkg.missing.length} shot${pkg.missing.length === 1 ? " has" : "s have"} no take yet and ${pkg.missing.length === 1 ? "is" : "are"} left out of the shots timeline.` : ""}
-        {" "}The files are used where they are: keep them in place, or relink in {pkg.app} if you move them.</div>
-      {!!pkg.stems?.length && <div className="dim">Audio tracks: {pkg.stems.map((s) => s.name.replace(/\.wav$/, "")).join(", ")}.</div>}
-      {!!pkg.markers && <div className="dim">{pkg.markers} marker{pkg.markers === 1 ? "" : "s"} for the song's sections and the spoken lines.</div>}
-      {(pkg.captions || pkg.edl) && <div className="dim">Also written: {[pkg.captions && "captions (.srt)", pkg.edl && "the cuts (.edl)"].filter(Boolean).join(" and ")}.</div>}
-      <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? "Show the script" : "Show the import file"}</button>
+      <div className="dim">{pkg.target === "aftereffects" ? tr("One composition with {shot_clips} shot{n} and the audio tracks", { shot_clips: pkg.shot_clips, n: pkg.shot_clips === 1 ? "" : "s" }) : pkg.sequences === 2 ? tr("Two timelines: the finished film, and {shot_clips} shot{n} laid out to re-edit", { shot_clips: pkg.shot_clips, n: pkg.shot_clips === 1 ? "" : "s" }) : tr("One timeline: the finished film")}{pkg.cutaway_clips ? tr(", with {cutaway_clips} cutaway{n} on top", { cutaway_clips: pkg.cutaway_clips, n: pkg.cutaway_clips === 1 ? "" : "s" }) : ""}.
+        {pkg.missing.length > 0 ? tr(" {n} shot{n2} no take yet and {n3} left out of the shots timeline.", { n: pkg.missing.length, n2: pkg.missing.length === 1 ? " has" : "s have", n3: pkg.missing.length === 1 ? "is" : "are" }) : ""}
+        {" "}{tr("The files are used where they are: keep them in place, or relink in")}{" "}{pkg.app}{" "}{tr("if you move them.")}</div>
+      {!!pkg.stems?.length && <div className="dim">{tr("Audio tracks:")}{" "}{pkg.stems.map((s) => s.name.replace(/\.wav$/, "")).join(", ")}.</div>}
+      {!!pkg.markers && <div className="dim">{pkg.markers}{" "}{tr("marker")}{pkg.markers === 1 ? "" : "s"}{" "}{tr("for the song's sections and the spoken lines.")}</div>}
+      {(pkg.captions || pkg.edl) && <div className="dim">{tr("Also written:")}{" "}{[pkg.captions && "captions (.srt)", pkg.edl && "the cuts (.edl)"].filter(Boolean).join(" and ")}.</div>}
+      <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? tr("Show the script") : tr("Show the import file")}</button>
     </div>}
   </>);
 
@@ -116,10 +117,10 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   useEffect(() => { if (result) setTab("hand"); }, [result]);                          // a film was made: what to do with it is next
   const attention = (sum ? sum.major + sum.none + sum.stale : 0) + blocked.length;
   const tabs: { id: Tab; label: string; badge?: string }[] = [
-    { id: "check", label: "Check", badge: attention ? String(attention) : undefined },
-    { id: "format", label: "Format" },
-    { id: "deliver", label: "Deliver" },
-    { id: "hand", label: "Hand off" },
+    { id: "check", label: tr("Check"), badge: attention ? String(attention) : undefined },
+    { id: "format", label: tr("Format") },
+    { id: "deliver", label: tr("Deliver") },
+    { id: "hand", label: tr("Hand off") },
   ];
   const nowSize = preset === CUSTOM ? (size ? `${size.w}×${size.h}` : "custom size") : `${PRESETS.find((x) => x.id === preset)?.label ?? ""} ${PRESETS.find((x) => x.id === preset)?.sub ?? ""}`.trim();
   const choice = `${nowSize} · ${quality ? QUALITIES.find((q) => q.id === quality)!.label : "as made"}${phone ? " · phone copy" : ""}${clean ? " · no text" : ""}`;
@@ -131,79 +132,78 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
   };
 
   return (
-    <Sheet onDismiss={progress ? undefined : onClose} label="Export">
+    <Sheet onDismiss={progress ? undefined : onClose} label={tr("Export")}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
           <div>
-            <h2>Export</h2>
-            <p className="sub">{withTake} of {shots} shots have a take.
-              {draft ? " Shots without a take appear as storyboard cards, so this will be a draft cut." : " Ready for a final export."}</p>
+            <h2>{tr("Export")}</h2>
+            <p className="sub">{withTake}{" "}{tr("of")}{" "}{shots}{" "}{tr("shots have a take.")}
+              {draft ? tr(" Shots without a take appear as storyboard cards, so this will be a draft cut.") : tr(" Ready for a final export.")}</p>
           </div>
-          {!progress && <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>}
+          {!progress && <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close /></button>}
         </div>
 
-        {!progress && blocked.length > 0 && !goAnyway && <div className="guard error" role="status">This film can't be made yet. <button className="link" onClick={() => setTab("check")}>See why</button></div>}
-        <div className="deliver-tabs" role="tablist" aria-label="Deliver your film">
+        {!progress && blocked.length > 0 && !goAnyway && <div className="guard error" role="status">{tr("This film can't be made yet.")}{" "}<button className="link" onClick={() => setTab("check")}>{tr("See why")}</button></div>}
+        <div className="deliver-tabs" role="tablist" aria-label={tr("Deliver your film")}>
           {tabs.map((t, i) => (
             <button key={t.id} id={`deliver-tab-${t.id}`} role="tab" aria-selected={tab === t.id} aria-controls={`deliver-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1}
                     className={`deliver-tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)} onKeyDown={(e) => moveTab(e, i)}>
-              {t.label}{t.badge && <span className="deliver-badge" aria-label={`${t.badge} to look at`}>{t.badge}</span>}
+              {t.label}{t.badge && <span className="deliver-badge" aria-label={tr("{badge} to look at", { badge: t.badge })}>{t.badge}</span>}
             </button>))}
         </div>
         <p className="dim deliver-choice" aria-live="polite">{choice}</p>
 
         <div role="tabpanel" id="deliver-panel-check" aria-labelledby="deliver-tab-check" hidden={tab !== "check"}>
         {sum && !result && <div className={`exp-sum ${sum.major || sum.none || sum.stale ? "warn" : "ok"}`}>
-          <div className="exp-counts"><span><b>{sum.video}</b> video</span><span><b>{sum.still}</b> moving stills</span>
-            <span><b>{sum.none}</b> storyboard cards</span></div>
-          {(sum.major > 0 || sum.stale > 0) ? <div>{sum.major > 0 && <>{sum.major} serious finding{sum.major === 1 ? "" : "s"} still open. </>}
-            {sum.stale > 0 && <>{sum.stale} video{sum.stale === 1 ? " was" : "s were"} made from an older keyframe. </>}
-            <button className="link" onClick={() => { onClose(); window.dispatchEvent(new Event("pf-open-supervisor")); }}>Review in the Supervisor</button> or export as it is.</div>
-            : <div>Nothing serious is open{sum.minor ? ` (${sum.minor} minor notes)` : ""}.</div>}
+          <div className="exp-counts"><span><b>{sum.video}</b>{" "}{tr("video")}</span><span><b>{sum.still}</b>{" "}{tr("moving stills")}</span>
+            <span><b>{sum.none}</b>{" "}{tr("storyboard cards")}</span></div>
+          {(sum.major > 0 || sum.stale > 0) ? <div>{sum.major > 0 && <>{sum.major}{" "}{tr("serious finding")}{sum.major === 1 ? "" : "s"}{" "}{tr("still open.")}{" "}</>}
+            {sum.stale > 0 && <>{sum.stale}{" "}{tr("video")}{sum.stale === 1 ? tr(" was") : tr("s were")}{" "}{tr("made from an older keyframe.")}{" "}</>}
+            <button className="link" onClick={() => { onClose(); window.dispatchEvent(new Event("pf-open-supervisor")); }}>{tr("Review in the Supervisor")}</button>{" "}{tr("or export as it is.")}</div>
+            : <div>{tr("Nothing serious is open")}{sum.minor ? tr(" ({minor} minor notes)", { minor: sum.minor }) : ""}.</div>}
         </div>}
         {check && !result && !progress && summary && (summary.unused_shots > 0 || summary.frozen_shots > 0 || blocked.length > 0) && (
           <div className={`guard ${blocked.length ? "error" : "warn"}`}>
-            {blocked.length > 0 && <div><b>This film can't be made yet.</b><ul>{blocked.map((f, i) => <li key={i}>{f.message}</li>)}</ul>
-              <label className="dim"><input type="checkbox" checked={goAnyway} onChange={(e) => setGoAnyway(e.target.checked)} /> Export anyway</label></div>}
+            {blocked.length > 0 && <div><b>{tr("This film can't be made yet.")}</b><ul>{blocked.map((f, i) => <li key={i}>{f.message}</li>)}</ul>
+              <label className="dim"><input type="checkbox" checked={goAnyway} onChange={(e) => setGoAnyway(e.target.checked)} />{" "}{tr("Export anyway")}</label></div>}
             {summary.unused_shots > 0 && <div>
-              <b>{Math.round(summary.unused_s)} s of footage you generated won't appear.</b> {summary.unused_shots} shot{summary.unused_shots === 1 ? "" : "s"} {summary.unused_shots === 1 ? "has" : "have"} a take longer than the shot,
-              and the film shows each from its first picture. <button className="link" onClick={() => setWindowOpen(!windowOpen)}>{windowOpen ? "Hide" : "Choose which part to use"}</button></div>}
-            {summary.frozen_shots > 0 && <div>{summary.frozen_shots} shot{summary.frozen_shots === 1 ? "" : "s"} {summary.frozen_shots === 1 ? "has" : "have"} a take shorter than the shot, so its last picture is held for {summary.frozen_s.toFixed(1)} s in all.</div>}
+              <b>{tr("{n} s of footage you generated won't appear.", { n: Math.round(summary.unused_s) })}</b> {summary.unused_shots}{" "}{tr("shot")}{summary.unused_shots === 1 ? "" : "s"} {summary.unused_shots === 1 ? tr("has") : tr("have")}{" "}{tr("a take longer than the shot, and the film shows each from its first picture.")}{" "}<button className="link" onClick={() => setWindowOpen(!windowOpen)}>{windowOpen ? tr("Hide") : tr("Choose which part to use")}</button></div>}
+            {summary.frozen_shots > 0 && <div>{summary.frozen_shots}{" "}{tr("shot")}{summary.frozen_shots === 1 ? "" : "s"} {summary.frozen_shots === 1 ? tr("has") : tr("have")}{" "}{tr("a take shorter than the shot, so its last picture is held for")}{" "}{summary.frozen_s.toFixed(1)}{" "}{tr("s in all.")}</div>}
             {windowOpen && <TakeWindowPanel dir={dir} rows={check.rows} onChanged={refreshCheck} />}
-            {summary.not_approved > 0 && <div className="dim">{summary.not_approved} shot{summary.not_approved === 1 ? " uses" : "s use"} the newest take because none was approved.</div>}
+            {summary.not_approved > 0 && <div className="dim">{summary.not_approved}{" "}{tr("shot")}{summary.not_approved === 1 ? tr(" uses") : tr("s use")}{" "}{tr("the newest take because none was approved.")}</div>}
           </div>)}
         {!result && !progress && <PacingPanel dir={dir} onChanged={refreshCheck} />}
         {!progress && !result && <EnhanceAdvice dir={dir} />}
         </div>
 
         <div role="tabpanel" id="deliver-panel-format" aria-labelledby="deliver-tab-format" hidden={tab !== "format"}>
-        <div className="preset-grid" role="radiogroup" aria-label="Format">
+        <div className="preset-grid" role="radiogroup" aria-label={tr("Format")}>
           {PRESETS.map((p) => (
             <button key={p.id} role="radio" aria-checked={preset === p.id} className={`preset ${preset === p.id ? "on" : ""}`}
                     onClick={() => setPreset(p.id)} disabled={!!progress}>
               <span className="frame" style={{ aspectRatio: String(p.ar) }} />
-              <span className="pl">{p.label}{p.id === natural && <span className="rec"> · recommended</span>}</span>
+              <span className="pl">{p.label}{p.id === natural && <span className="rec">{" "}{tr("· recommended")}</span>}</span>
               <span className="ps">{p.sub}</span>
               <span className="pu">{p.use}</span>
             </button>
           ))}
           <button role="radio" aria-checked={preset === CUSTOM} className={`preset ${preset === CUSTOM ? "on" : ""}`} onClick={() => setPreset(CUSTOM)} disabled={!!progress}>
             <span className="frame" style={{ aspectRatio: String(size ? size.w / size.h : 16 / 9) }} />
-            <span className="pl">Custom size</span>
-            <span className="ps">{size ? `${size.w}×${size.h}` : "width × height"}</span>
-            <span className="pu">Any size from 160 to 7680 pixels</span>
+            <span className="pl">{tr("Custom size")}</span>
+            <span className="ps">{size ? `${size.w}×${size.h}` : tr("width × height")}</span>
+            <span className="pu">{tr("Any size from 160 to 7680 pixels")}</span>
           </button>
         </div>
-        {preset === CUSTOM && <div className="custom-size"><label htmlFor="custom-size">Size</label>
+        {preset === CUSTOM && <div className="custom-size"><label htmlFor="custom-size">{tr("Size")}</label>
           <input id="custom-size" className="text-input" value={customSize} onChange={(e) => setCustomSize(e.target.value)} aria-invalid={!size} placeholder="1920x1080" disabled={!!progress} />
-          <span className="dim">{size ? "Shots are cropped to fill this shape." : "Use width x height, each between 160 and 7680."}</span></div>}
+          <span className="dim">{size ? tr("Shots are cropped to fill this shape.") : tr("Use width x height, each between 160 and 7680.")}</span></div>}
         {!progress && <CaptionsPanel dir={dir} />}
         {!progress && <OverlaysPanel dir={dir} />}
-        {preset !== natural && preset !== CUSTOM && <p className="dim" style={{ marginTop: 10 }}>Shots are framed for {projectAspect ?? "16:9"}; this format crops them to fill the frame.</p>}
-            {!progress && !result && preset !== natural && <div className="deliver-fit" role="radiogroup" aria-label="When the shape is different">
-              <span className="dim">Shots are framed for {projectAspect ?? "16:9"}. For this shape:</span>
-              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "fill"} onChange={() => setFit("fill")} /> Crop to fill the frame</label>
-              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "blur"} onChange={() => setFit("blur")} /> Keep the whole picture over a blurred copy</label>
-              {fit === "fill" && <label className="sp-check">Crop sits <input type="range" min={0} max={1} step={0.05} value={focus} onChange={(e) => setFocus(parseFloat(e.target.value))} aria-label="Where the crop sits, left to right" /> {focus < 0.4 ? "left" : focus > 0.6 ? "right" : "centre"}</label>}
+        {preset !== natural && preset !== CUSTOM && <p className="dim" style={{ marginTop: 10 }}>{tr("Shots are framed for")}{" "}{projectAspect ?? "16:9"}{tr("; this format crops them to fill the frame.")}</p>}
+            {!progress && !result && preset !== natural && <div className="deliver-fit" role="radiogroup" aria-label={tr("When the shape is different")}>
+              <span className="dim">{tr("Shots are framed for")}{" "}{projectAspect ?? "16:9"}{tr(". For this shape:")}</span>
+              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "fill"} onChange={() => setFit("fill")} />{" "}{tr("Crop to fill the frame")}</label>
+              <label className="sp-check"><input type="radio" name="deliver-fit" checked={fit === "blur"} onChange={() => setFit("blur")} />{" "}{tr("Keep the whole picture over a blurred copy")}</label>
+              {fit === "fill" && <label className="sp-check">{tr("Crop sits")}{" "}<input type="range" min={0} max={1} step={0.05} value={focus} onChange={(e) => setFocus(parseFloat(e.target.value))} aria-label={tr("Where the crop sits, left to right")} /> {focus < 0.4 ? tr("left") : focus > 0.6 ? tr("right") : tr("centre")}</label>}
             </div>}
         </div>
 
@@ -211,65 +211,65 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
         {!progress && !result && <OutputDetails dir={dir} title={title} duration={duration} draft={draft}
           preset={preset === CUSTOM ? null : PRESETS.find((p) => p.id === preset) ?? null} size={preset === CUSTOM ? size : null}
           folder={folder} onFolder={setFolder} name={fileName} onName={setFileName} />}
-        {!progress && !result && <div className="exp-block"><h3 className="exp-h">Quality, sound and where it is going</h3>
+        {!progress && !result && <div className="exp-block"><h3 className="exp-h">{tr("Quality, sound and where it is going")}</h3>
           <div className="exp-deliver">
-            <label className="dim" htmlFor="deliver-platform">Made for</label>
+            <label className="dim" htmlFor="deliver-platform">{tr("Made for")}</label>
             <select id="deliver-platform" className="text-input" value={platformId} onChange={(e) => {
               const id = e.target.value; setPlatformId(id);
               const p = PLATFORMS.find((x) => x.id === id);
               if (p) { setPreset(platformPreset(p.preset, natural)); setQuality(p.quality); }
             }}>
-              <option value="">Choose a place (optional)</option>
+              <option value="">{tr("Choose a place (optional)")}</option>
               {PLATFORMS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
-            {platformId && <p className="dim">{PLATFORMS.find((p) => p.id === platformId)!.note} These are common settings, not a promise: check the site's current upload rules.</p>}
-            <div className="deliver-q" role="radiogroup" aria-label="Quality">
-              {[{ id: "", label: "As made", use: "The film as it is, with no extra file" }, ...QUALITIES].map((q) => (
+            {platformId && <p className="dim">{PLATFORMS.find((p) => p.id === platformId)!.note}{" "}{tr("These are common settings, not a promise: check the site's current upload rules.")}</p>}
+            <div className="deliver-q" role="radiogroup" aria-label={tr("Quality")}>
+              {[{ id: "", label: tr("As made"), use: "The film as it is, with no extra file" }, ...QUALITIES].map((q) => (
                 <button key={q.id} role="radio" aria-checked={quality === q.id} className={`preset ${quality === q.id ? "on" : ""}`} onClick={() => setQuality(q.id as Quality | "")}>
                   <span className="pl">{q.label}</span><span className="pu">{q.use}</span>
                 </button>))}
             </div>
             {quality && <>
-              <label className="dim" htmlFor="deliver-sound">Sound</label>
+              <label className="dim" htmlFor="deliver-sound">{tr("Sound")}</label>
               <select id="deliver-sound" className="text-input" value={sound} onChange={(e) => setSound(e.target.value as SoundId | "")}>
-                <option value="">The quality's own ({SOUNDS.find((s) => s.id === QUALITIES.find((q) => q.id === quality)!.audio)!.label})</option>
-                {SOUNDS.map((s) => <option key={s.id} value={s.id}>{s.label}{s.needsMov ? " (in a .mov file)" : ""}</option>)}
+                <option value="">{tr("The quality's own (")}{SOUNDS.find((s) => s.id === QUALITIES.find((q) => q.id === quality)!.audio)!.label})</option>
+                {SOUNDS.map((s) => <option key={s.id} value={s.id}>{s.label}{s.needsMov ? tr(" (in a .mov file)") : ""}</option>)}
               </select>
-              <p className="dim">Your music is never levelled, compressed or limited, and the sound's quality does not change with the picture's. It is made from the soundtrack itself, not from a copy of a copy.</p>
+              <p className="dim">{tr("Your music is never levelled, compressed or limited, and the sound's quality does not change with the picture's. It is made from the soundtrack itself, not from a copy of a copy.")}</p>
               {size || preset !== CUSTOM ? (() => { const dim = preset === CUSTOM ? size! : PRESETS.find((p) => p.id === preset)!; const e = deliveryEstimate(dim.w, dim.h, duration ?? 0, quality, sound || undefined);
-                return <p className="deliver-est">{e.video} · {e.sound} · .{e.container} · {dim.w}×{dim.h} at 24 frames a second{duration ? ` · ${sizeText({ low: e.low, high: e.high })} (a rough guess)` : ""}</p>; })() : null}
+                return <p className="deliver-est">{e.video} · {e.sound} · .{e.container} · {dim.w}×{dim.h}{" "}{tr("at 24 frames a second")}{duration ? tr(" · {n} (a rough guess)", { n: sizeText({ low: e.low, high: e.high }) }) : ""}</p>; })() : null}
             </>}
           </div>
         </div>}
-        {!progress && !result && <label className="sp-check exp-phone" title="Leaves out titles, on-screen text and captions on the picture. The captions file (.srt) is still written, and your text stays as it is in the project.">
-          <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> No text on the picture (for editing elsewhere)</label>}
-        {!progress && !result && <label className="sp-check exp-phone"><input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} /> Also make a small copy for phones (easy to download or send)</label>}
+        {!progress && !result && <label className="sp-check exp-phone" title={tr("Leaves out titles, on-screen text and captions on the picture. The captions file (.srt) is still written, and your text stays as it is in the project.")}>
+          <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />{" "}{tr("No text on the picture (for editing elsewhere)")}</label>}
+        {!progress && !result && <label className="sp-check exp-phone"><input type="checkbox" checked={phone} onChange={(e) => setPhone(e.target.checked)} />{" "}{tr("Also make a small copy for phones (easy to download or send)")}</label>}
         </div>
 
         <div role="tabpanel" id="deliver-panel-hand" aria-labelledby="deliver-tab-hand" hidden={tab !== "hand"}>
-          {!result && !last && <p className="dim">Nothing to hand off yet. Make the film first: then it can go to Premiere Pro, DaVinci Resolve, After Effects, or an open timeline or portable package.</p>}
-        {last && !result && !progress && <section className="export-done exp-last" aria-label="Your last film">
-          <div><b>Your last film</b> <span className="dim">made {new Date(last.made_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span></div>
-          <div className="dim" style={{ wordBreak: "break-all" }}>{last.name} <button className="link" onClick={() => revealItemInDir(last.path)}>Show in folder</button></div>
+          {!result && !last && <p className="dim">{tr("Nothing to hand off yet. Make the film first: then it can go to Premiere Pro, DaVinci Resolve, After Effects, or an open timeline or portable package.")}</p>}
+        {last && !result && !progress && <section className="export-done exp-last" aria-label={tr("Your last film")}>
+          <div><b>{tr("Your last film")}</b> <span className="dim">{tr("made {n}", { n: new Date(last.made_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) })}</span></div>
+          <div className="dim" style={{ wordBreak: "break-all" }}>{last.name} <button className="link" onClick={() => revealItemInDir(last.path)}>{tr("Show in folder")}</button></div>
           {handoff}
         </section>}
         {result && (
           <div className="export-done">
-            <div className="status-ok"><I.Check size={16} /> Exported {result.draft ? "draft " : ""}— {result.width}×{result.height}, {result.fps} fps, {fmtTime(result.duration)}</div>
+            <div className="status-ok"><I.Check size={16} />{" "}{tr("Exported")}{" "}{result.draft ? tr("draft ") : ""}— {result.width}×{result.height}, {result.fps}{" "}{tr("fps,")}{" "}{fmtTime(result.duration)}</div>
             <div className="dim" style={{ wordBreak: "break-all", marginTop: 6 }}>{result.path}</div>
-            {result.delivery && <div className="dim" style={{ wordBreak: "break-all" }}>{result.delivery.quality} file{result.delivery.same_as_film ? " (the film itself, not encoded again)" : ""}: {result.delivery.path}<br />
-              {result.delivery.info.video} · {result.delivery.audio}{result.delivery.audio_from ? `, from ${result.delivery.audio_from}` : ""}{result.delivery.info.audio_hz ? ` · ${result.delivery.info.audio_hz / 1000} kHz` : ""} · {Math.max(1, Math.round(result.delivery.info.bytes / 1e6))} MB</div>}
-            {result.delivery_error && <div className="error-text">The {quality} file wasn't made: {result.delivery_error} The film itself is fine.</div>}
-            {result.phone && <div className="dim" style={{ wordBreak: "break-all" }}>Phone copy ({Math.max(1, Math.round((result.phone_bytes ?? 0) / 1e6))} MB): {result.phone}</div>}
-            {result.phone_error && <div className="error-text">The phone copy wasn't made: {result.phone_error} The film itself is fine.</div>}
+            {result.delivery && <div className="dim" style={{ wordBreak: "break-all" }}>{result.delivery.quality}{" "}{tr("file")}{result.delivery.same_as_film ? tr(" (the film itself, not encoded again)") : ""}: {result.delivery.path}<br />
+              {result.delivery.info.video} · {result.delivery.audio}{result.delivery.audio_from ? tr(", from {audio_from}", { audio_from: result.delivery.audio_from }) : ""}{result.delivery.info.audio_hz ? ` · ${result.delivery.info.audio_hz / 1000} kHz` : ""} · {Math.max(1, Math.round(result.delivery.info.bytes / 1e6))}{" "}{tr("MB")}</div>}
+            {result.delivery_error && <div className="error-text">{tr("The {quality} file wasn't made: {delivery_error} The film itself is fine.", { quality: quality, delivery_error: result.delivery_error })}</div>}
+            {result.phone && <div className="dim" style={{ wordBreak: "break-all" }}>{tr("Phone copy (")}{Math.max(1, Math.round((result.phone_bytes ?? 0) / 1e6))}{" "}{tr("MB):")}{" "}{result.phone}</div>}
+            {result.phone_error && <div className="error-text">{tr("The phone copy wasn't made: {phone_error} The film itself is fine.", { phone_error: result.phone_error })}</div>}
             {result.validation ? <ValidationResult v={result.validation} /> : result.guardian && <GuardResult g={result.guardian} />}
-            {result.loudness && <div className="dim" title="Integrated loudness of the whole film in LUFS, its loudness range in LU, and its highest peak">
-              Loudness {result.loudness.lufs} LUFS{result.loudness.true_peak_db != null ? `, peak ${result.loudness.true_peak_db} dB` : ""}.
-              {result.loudness.lufs > -11 ? " Louder than most streaming sites play (about -14 LUFS), so they will turn it down." : result.loudness.lufs < -20 ? " Quiet next to most films (streaming sites play at about -14 LUFS)." : " Close to what streaming sites play (about -14 LUFS)."}</div>}
-            {!!result.captions && <div className="dim">Lyric captions drawn{result.subtitles ? <>; subtitles file written: <span style={{ wordBreak: "break-all" }}>{result.subtitles}</span></> : "."}</div>}
-            {!!result.overlays && <div className="dim">{result.overlays} on-screen text{result.overlays === 1 ? "" : "s"} drawn.</div>}
-            {!!result.overlay_skipped?.length && <div className="error-text" role="alert">{result.overlay_skipped.length === 1 ? "One on-screen layer was left out" : `${result.overlay_skipped.length} on-screen layers were left out`}: {result.overlay_skipped.slice(0, 4).map((x) => `${x.name} (${x.why})`).join(" ")} The rest are in the film.</div>}
-            {result.overlay_error && <div className="error-text">On-screen text wasn't added: {result.overlay_error} The film itself is fine.</div>}
+            {result.loudness && <div className="dim" title={tr("Integrated loudness of the whole film in LUFS, its loudness range in LU, and its highest peak")}>
+              {tr("Loudness")}{" "}{result.loudness.lufs}{" "}{tr("LUFS")}{result.loudness.true_peak_db != null ? tr(", peak {true_peak_db} dB", { true_peak_db: result.loudness.true_peak_db }) : ""}.
+              {result.loudness.lufs > -11 ? tr(" Louder than most streaming sites play (about -14 LUFS), so they will turn it down.") : result.loudness.lufs < -20 ? tr(" Quiet next to most films (streaming sites play at about -14 LUFS).") : tr(" Close to what streaming sites play (about -14 LUFS).")}</div>}
+            {!!result.captions && <div className="dim">{tr("Lyric captions drawn")}{result.subtitles ? <>{tr("; subtitles file written:")}{" "}<span style={{ wordBreak: "break-all" }}>{result.subtitles}</span></> : "."}</div>}
+            {!!result.overlays && <div className="dim">{result.overlays}{" "}{tr("on-screen text")}{result.overlays === 1 ? "" : "s"}{" "}{tr("drawn.")}</div>}
+            {!!result.overlay_skipped?.length && <div className="error-text" role="alert">{result.overlay_skipped.length === 1 ? tr("One on-screen layer was left out") : tr("{n} on-screen layers were left out", { n: result.overlay_skipped.length })}: {result.overlay_skipped.slice(0, 4).map((x) => `${x.name} (${x.why})`).join(" ")}{" "}{tr("The rest are in the film.")}</div>}
+            {result.overlay_error && <div className="error-text">{tr("On-screen text wasn't added: {overlay_error} The film itself is fine.", { overlay_error: result.overlay_error })}</div>}
             {handoff}
           </div>
         )}
@@ -277,15 +277,15 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
 
         {progress && (
           <div style={{ marginTop: 18 }}>
-            <div className="dim">{progress.stage === "assembling" ? `Assembling ${progress.detail ?? ""}` : cap(progress.stage)}</div>
+            <div className="dim">{progress.stage === "assembling" ? tr("Assembling {n}", { n: progress.detail ?? "" }) : cap(progress.stage)}</div>
             <div className="progress"><i style={{ width: `${Math.round(progress.p * 100)}%` }} /></div>
           </div>
         )}
         {error && <div className="error-text">{error}</div>}
 
         <div className="sheet-actions exp-actions">
-          {result && <button className="btn" onClick={() => revealItemInDir(result.path)}>Show in folder</button>}
-          <button className="btn primary" onClick={run} disabled={!!progress || (preset === CUSTOM && !size) || (blocked.length > 0 && !goAnyway)}>{progress ? "Exporting…" : result ? "Export again" : "Export video"}</button>
+          {result && <button className="btn" onClick={() => revealItemInDir(result.path)}>{tr("Show in folder")}</button>}
+          <button className="btn primary" onClick={run} disabled={!!progress || (preset === CUSTOM && !size) || (blocked.length > 0 && !goAnyway)}>{progress ? tr("Exporting…") : result ? tr("Export again") : tr("Export video")}</button>
         </div>
       </Sheet>
   );
@@ -310,33 +310,33 @@ export function OutputDetails({ dir, title, duration, draft, preset, size, folde
   const show = () => revealItemInDir(where).catch(() => revealItemInDir(dir)).catch(() => {});     // the folder is made by the first export: until then show the project
   const choose = async () => {
     try {
-      const f = await openDialog({ directory: true, multiple: false, defaultPath: folder ?? undefined, title: "Where should the film be saved?" });
+      const f = await openDialog({ directory: true, multiple: false, defaultPath: folder ?? undefined, title: tr("Where should the film be saved?") });
       if (typeof f === "string" && f) onFolder?.(f);
     } catch { /* the dialog was closed or could not open: the folder stays as it was */ }
   };
   return (
-    <section className="exp-out" aria-label="What will be made">
+    <section className="exp-out" aria-label={tr("What will be made")}>
       <dl>
-        <dt>Saved in</dt>
+        <dt>{tr("Saved in")}</dt>
         <dd><span className="path">{where}</span>
-          {onFolder && <> <button className="btn small" onClick={choose} disabled={disabled}>Choose…</button></>}
-          {folder && onFolder && <> <button className="link" onClick={() => onFolder(null)} disabled={disabled}>Use the project's folder</button></>}
-          {" "}<button className="link" onClick={show}>Show folder</button></dd>
-        <dt><label htmlFor="export-name">File name</label></dt>
+          {onFolder && <> <button className="btn small" onClick={choose} disabled={disabled}>{tr("Choose…")}</button></>}
+          {folder && onFolder && <> <button className="link" onClick={() => onFolder(null)} disabled={disabled}>{tr("Use the project's folder")}</button></>}
+          {" "}<button className="link" onClick={show}>{tr("Show folder")}</button></dd>
+        <dt><label htmlFor="export-name">{tr("File name")}</label></dt>
         <dd>{onName
           ? <>
               <span className="name-row"><input id="export-name" className="text-input" value={name} maxLength={120} spellCheck={false} disabled={disabled}
-                onChange={(e) => onName(e.target.value)} placeholder="Leave empty for the usual name" aria-describedby="export-name-hint" /><span className="dim">.mp4</span></span>
+                onChange={(e) => onName(e.target.value)} placeholder={tr("Leave empty for the usual name")} aria-describedby="export-name-hint" /><span className="dim">{tr(".mp4")}</span></span>
               <span id="export-name-hint" className="dim name-hint">{name.trim()
                 ? (clean ? (clean !== name.trim().replace(/\.mp4$/i, "") ? `Saved as ${clean}.mp4 (some characters are not allowed in file names). ` : "") + "If a file with this name is already there, a number is added; nothing is replaced."
-                  : "Nothing usable here: use letters, numbers, spaces, - _ ( )")
-                : `Usually: ${defaultName} (date and time are added when it is made)`}</span>
+                  : tr("Nothing usable here: use letters, numbers, spaces, - _ ( )"))
+                : tr("Usually: {defaultName} (date and time are added when it is made)", { defaultName: defaultName })}</span>
             </>
-          : <><span className="path">{defaultName}</span><span className="dim"> (date and time are added when it is made)</span></>}</dd>
-        <dt>Length</dt>
-        <dd>{duration ? `${fmtTime(duration).slice(0, -3)} · the length of your song · ${EXPORT_FPS} frames a second` : "The length of your song"}</dd>
-        <dt>Size</dt>
-        <dd>{w && h ? <>{w}×{h} · {duration ? `${sizeText(estimateSizeMB(w, h, duration))} (a rough guess)` : "depends on the length"}</> : "Choose a valid size above"}</dd>
+          : <><span className="path">{defaultName}</span><span className="dim">{" "}{tr("(date and time are added when it is made)")}</span></>}</dd>
+        <dt>{tr("Length")}</dt>
+        <dd>{duration ? tr("{n} · the length of your song · {EXPORT_FPS} frames a second", { n: fmtTime(duration).slice(0, -3), EXPORT_FPS: EXPORT_FPS }) : tr("The length of your song")}</dd>
+        <dt>{tr("Size")}</dt>
+        <dd>{w && h ? <>{w}×{h} · {duration ? tr("{n} (a rough guess)", { n: sizeText(estimateSizeMB(w, h, duration)) }) : tr("depends on the length")}</> : tr("Choose a valid size above")}</dd>
       </dl>
     </section>
   );
@@ -351,14 +351,14 @@ export function ValidationResult({ v }: { v: ValidationReport }) {
   const bad = v.status !== "pass";
   return (
     <div className={`guard ${v.status === "fail" ? "error" : bad ? "warn" : ""}`} role={v.status === "fail" ? "alert" : undefined}>
-      <b>{v.status === "fail" ? "The finished film does not match the plan." : bad ? "The film is made; a few things to look at." : "Checked: the film matches the plan."}</b>
-      <div className="dim">{v.summary}{v.lost_s ? ` ${Math.round(v.lost_s)} s of generated footage is left out.` : ""}</div>
-      <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Hide the checks" : "Show the checks"}</button>
+      <b>{v.status === "fail" ? tr("The finished film does not match the plan.") : bad ? tr("The film is made; a few things to look at.") : tr("Checked: the film matches the plan.")}</b>
+      <div className="dim">{v.summary}{v.lost_s ? tr(" {n} s of generated footage is left out.", { n: Math.round(v.lost_s) }) : ""}</div>
+      <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? tr("Hide the checks") : tr("Show the checks")}</button>
       {open && <ul className="val-checks">{checks.map((c) => (
         <li key={c.id} className={`val-${c.status}`}><span aria-label={c.status}>{MARK[c.status]}</span> <b>{c.title}.</b> {c.summary}
-          {c.status !== "pass" && c.details.length > 0 && <div className="dim">{c.details.slice(0, 6).map((d) => String(d.shot ?? "")).filter(Boolean).join(", ")}{c.details.length > 6 ? ` and ${c.details.length - 6} more` : ""}</div>}
+          {c.status !== "pass" && c.details.length > 0 && <div className="dim">{c.details.slice(0, 6).map((d) => String(d.shot ?? "")).filter(Boolean).join(", ")}{c.details.length > 6 ? tr(" and {n} more", { n: c.details.length - 6 }) : ""}</div>}
         </li>))}</ul>}
-      {v.report && <div className="dim" style={{ wordBreak: "break-all" }}>Report: {v.report}</div>}
+      {v.report && <div className="dim" style={{ wordBreak: "break-all" }}>{tr("Report: {report}", { report: v.report })}</div>}
     </div>
   );
 }
@@ -372,11 +372,11 @@ function GuardResult({ g }: { g: NonNullable<ExportResult["guardian"]> }) {
   const bad = g.level === "error";
   return (
     <div className={`guard ${bad ? "error" : found.length ? "warn" : ""}`} role={bad ? "alert" : undefined}>
-      {bad ? <b>The finished film does not match the plan.</b> : found.length ? <b>The film is made; a few things to look at.</b>
-        : <b>Checked: {g.checked_shots ?? 0} shots show the footage the plan promised, and nothing is missing.</b>}
-      {found.length > 0 && <ul>{found.slice(0, 8).map((f, i) => <li key={i}>{f.message}</li>)}{found.length > 8 && <li>…and {found.length - 8} more in the report.</li>}</ul>}
-      {!!g.unused_s && g.unused_s > 0 && <div className="dim">{Math.round(g.unused_s)} s of generated footage was left out of {g.unused_shots} shot{g.unused_shots === 1 ? "" : "s"}.</div>}
-      {g.report && <div className="dim" style={{ wordBreak: "break-all" }}>Report: {g.report}</div>}
+      {bad ? <b>{tr("The finished film does not match the plan.")}</b> : found.length ? <b>{tr("The film is made; a few things to look at.")}</b>
+        : <b>{tr("Checked:")}{" "}{g.checked_shots ?? 0}{" "}{tr("shots show the footage the plan promised, and nothing is missing.")}</b>}
+      {found.length > 0 && <ul>{found.slice(0, 8).map((f, i) => <li key={i}>{f.message}</li>)}{found.length > 8 && <li>{tr("…and")}{" "}{found.length - 8}{" "}{tr("more in the report.")}</li>}</ul>}
+      {!!g.unused_s && g.unused_s > 0 && <div className="dim">{Math.round(g.unused_s)}{" "}{tr("s of generated footage was left out of")}{" "}{g.unused_shots}{" "}{tr("shot")}{g.unused_shots === 1 ? "" : "s"}.</div>}
+      {g.report && <div className="dim" style={{ wordBreak: "break-all" }}>{tr("Report: {report}", { report: g.report })}</div>}
     </div>
   );
 }

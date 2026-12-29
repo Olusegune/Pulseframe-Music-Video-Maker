@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { api, type Job } from "./api";
 import { ask } from "./ask";
 
@@ -16,7 +17,7 @@ export async function retryRender(dir: string, job: Retryable): Promise<Job | nu
       } catch { /* the wording above says the price is not known */ }
     }
     const already = job.provider_job_id ? " The service already has this render: “Check again (no charge)” may get the result without paying again." : "";
-    if (!await ask(`Send this render again? It is a new request and is charged again. ${price}${already}`, { ok: "Send and pay" })) return null;
+    if (!await ask(t("Send this render again? It is a new request and is charged again. {price}{already}", { price: price, already: already }), { ok: t("Send and pay") })) return null;
   }
   return api.retryRender(dir, job.id, job.shot_id, job.provider, kind);
 }

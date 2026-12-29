@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type EngineEvent, type UpscaleRun, type UpscaleTool } from "./api";
@@ -28,24 +29,24 @@ export function UpscaleChoices({ tools, tool, factor, busy, onTool, onFactor, mo
   const sameSize = t?.factors.length === 1 && t.factors[0] === 1;
   return (
     <div className="up-choices">
-      <div role="radiogroup" aria-label="Upscaler" className="up-tools">
+      <div role="radiogroup" aria-label={tr("Upscaler")} className="up-tools">
         {tools.map((x) => (
           <button key={x.id} role="radio" aria-checked={x.id === tool} disabled={busy || !x.ready} className={`up-tool ${x.id === tool ? "on" : ""}`} onClick={() => onTool(x.id)}
-                  title={x.ready ? x.blurb : `Add your ${SERVICE[x.provider]} key in Settings to use this`}>
-            <b>{x.label}</b><span>{x.ready ? x.blurb : `needs a ${SERVICE[x.provider]} key`}</span></button>))}
+                  title={x.ready ? x.blurb : tr("Add your {n} key in Settings to use this", { n: SERVICE[x.provider] })}>
+            <b>{x.label}</b><span>{x.ready ? x.blurb : tr("needs a {n} key", { n: SERVICE[x.provider] })}</span></button>))}
       </div>
       {t?.models && chosenModel && <label className="up-model">
-        <span>Topaz model</span>
-        <select className="text-input" aria-label="Topaz model" value={chosenModel.id} disabled={busy} onChange={(e) => onModel?.(e.target.value)}>
+        <span>{tr("Topaz model")}</span>
+        <select className="text-input" aria-label={tr("Topaz model")} value={chosenModel.id} disabled={busy} onChange={(e) => onModel?.(e.target.value)}>
           {t.models.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.note}</option>)}
         </select>
       </label>}
-      {sameSize ? <p className="dim up-factors">The picture keeps its size.</p> :
-      <div role="radiogroup" aria-label="How much bigger" className="up-factors">
-        {(t?.factors ?? [2, 4]).map((n) => <button key={n} role="radio" aria-checked={n === factor} disabled={busy} className={`btn small ${n === factor ? "primary" : "ghost"}`} onClick={() => onFactor(n)}>{n}× bigger</button>)}
-        <span className="dim">Width and height each ×{factor}: {factor * factor}× the pixels.</span>
+      {sameSize ? <p className="dim up-factors">{tr("The picture keeps its size.")}</p> :
+      <div role="radiogroup" aria-label={tr("How much bigger")} className="up-factors">
+        {(t?.factors ?? [2, 4]).map((n) => <button key={n} role="radio" aria-checked={n === factor} disabled={busy} className={`btn small ${n === factor ? "primary" : "ghost"}`} onClick={() => onFactor(n)}>{tr("{n}× bigger", { n: n })}</button>)}
+        <span className="dim">{tr("Width and height each ×")}{factor}: {factor * factor}{tr("× the pixels.")}</span>
       </div>}
-      {!!t?.smooth && <label className="up-smooth"><input type="checkbox" checked={smooth} disabled={busy} onChange={(e) => onSmooth?.(e.target.checked)} /> Smoother motion ({t.smooth} frames a second). Costs more.</label>}
+      {!!t?.smooth && <label className="up-smooth"><input type="checkbox" checked={smooth} disabled={busy} onChange={(e) => onSmooth?.(e.target.checked)} />{" "}{tr("Smoother motion (")}{t.smooth}{" "}{tr("frames a second). Costs more.")}</label>}
     </div>
   );
 }
@@ -89,7 +90,7 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
       : chosen.provider === "topaz" ? "Topaz takes it from your Topaz credits; bigger pictures cost more."
       : `${chosen.provider === "kie" ? "Kie.ai bills it in credits" : "fal.ai bills it"}; this upscaler publishes no price, so check your provider's dashboard.`;
     if (req.kind === "take" && chosen.provider !== "google") {
-      setBusy("Working out the price…");
+      setBusy(tr("Working out the price…"));
       try {
         const q = await api.upscale<{ credits: number[] | null; usd?: number; basis?: string }>(dir, "quote", choice);
         if (q.credits?.length) price = `Topaz's price for this take: ${q.credits[0]} Topaz credits.`;
@@ -97,8 +98,8 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
       } catch (e) { setErr(errorText(e)); setBusy(""); return; }
       setBusy("");
     }
-    if (!await ask(`${verb}: ${what} with ${chosen.label}? ${price} The original is kept and you can undo it.`, { ok: sameSize ? verb : "Upscale" })) return;
-    setBusy("Sending…");
+    if (!await ask(tr("{verb}: {what} with {label}? {price} The original is kept and you can undo it.", { verb: verb, what: what, label: chosen.label, price: price }), { ok: sameSize ? verb : tr("Upscale") })) return;
+    setBusy(tr("Sending…"));
     try {
       const r = await api.upscale<UpscaleRun>(dir, "run", choice);
       if (r.state === "failed") setErr((r.error ?? "The upscale failed.") + otherRoute(chosen)); else { setDone(r); onChanged(); }
@@ -111,24 +112,24 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
     return alt ? ` You can try ${alt.label} instead: it is billed by fal.ai.` : "";
   };
   const undo = async () => {
-    setBusy("Undoing…"); setErr("");
+    setBusy(tr("Undoing…")); setErr("");
     try { await api.upscale(dir, "revert", { shot: req.shot, kind: req.kind }); setDone(null); onChanged(); await load(); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   return (
-    <Sheet onDismiss={() => !busy && onClose()} label="Upscale" className="up-sheet">
-        <div className="vs-head"><h2><I.Sparkle size={18} /> Upscale {req.kind === "keyframe" ? "the keyframe" : "this take"} of {req.shot}</h2><div style={{ flex: 1 }} />
-          <button className="icon-btn" onClick={onClose} aria-label="Close" disabled={!!busy}><I.Close size={18} /></button></div>
-        <p className="sub">Sharper and larger: Topaz, Recraft and others. With your own Topaz key you also choose the Topaz model. {req.kind === "keyframe"
-          ? "The upscaled picture becomes the keyframe for this shot (takes already made from it stay as they are)."
-          : "The upscaled video is added as a new take of this shot and used in the film; the original take is kept."}</p>
-        {tools.length === 0 && !err ? <p className="dim">Looking for upscalers…</p> : <UpscaleChoices tools={tools} tool={tool} factor={factor} busy={!!busy} onTool={chooseTool} onFactor={setFactor} model={model} onModel={setModel} smooth={smooth} onSmooth={setSmooth} />}
-        {tools.length > 0 && !tools.some((x) => x.ready) && <p className="mp-warn" role="note">No upscaler is ready: add your Kie.ai, fal.ai or Topaz key in Settings.</p>}
+    <Sheet onDismiss={() => !busy && onClose()} label={tr("Upscale")} className="up-sheet">
+        <div className="vs-head"><h2><I.Sparkle size={18} />{" "}{tr("Upscale")}{" "}{req.kind === "keyframe" ? tr("the keyframe") : tr("this take")}{" "}{tr("of")}{" "}{req.shot}</h2><div style={{ flex: 1 }} />
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close")} disabled={!!busy}><I.Close size={18} /></button></div>
+        <p className="sub">{tr("Sharper and larger: Topaz, Recraft and others. With your own Topaz key you also choose the Topaz model.")}{" "}{req.kind === "keyframe"
+          ? tr("The upscaled picture becomes the keyframe for this shot (takes already made from it stay as they are).")
+          : tr("The upscaled video is added as a new take of this shot and used in the film; the original take is kept.")}</p>
+        {tools.length === 0 && !err ? <p className="dim">{tr("Looking for upscalers…")}</p> : <UpscaleChoices tools={tools} tool={tool} factor={factor} busy={!!busy} onTool={chooseTool} onFactor={setFactor} model={model} onModel={setModel} smooth={smooth} onSmooth={setSmooth} />}
+        {tools.length > 0 && !tools.some((x) => x.ready) && <p className="mp-warn" role="note">{tr("No upscaler is ready: add your Kie.ai, fal.ai or Topaz key in Settings.")}</p>}
         <div className="wiz-row" style={{ marginTop: 12 }}>
           <button className="btn primary" onClick={go} disabled={!!busy || !chosen?.ready}>{busy || verb}</button>
-          {past.length > 0 && <button className="btn ghost" onClick={undo} disabled={!!busy} title="Go back to the picture or take that was upscaled">Undo the last upscale</button>}
-          <span className="dim" style={{ fontSize: 12 }}>Magnific has its own account and API and is not connected; Topaz and Clarity cover the same ground.</span>
+          {past.length > 0 && <button className="btn ghost" onClick={undo} disabled={!!busy} title={tr("Go back to the picture or take that was upscaled")}>{tr("Undo the last upscale")}</button>}
+          <span className="dim" style={{ fontSize: 12 }}>{tr("Magnific has its own account and API and is not connected; Topaz and Clarity cover the same ground.")}</span>
         </div>
-        {done && <div className="note ok" role="status"><I.Check size={14} /> Done. {req.kind === "keyframe" ? "This is now the keyframe for the shot." : "The upscaled take is now the one in the film."}</div>}
+        {done && <div className="note ok" role="status"><I.Check size={14} />{" "}{tr("Done.")}{" "}{req.kind === "keyframe" ? tr("This is now the keyframe for the shot.") : tr("The upscaled take is now the one in the film.")}</div>}
         {err && <div className="error-text" role="alert" style={{ marginTop: 8 }}>{err}</div>}
       </Sheet>
   );

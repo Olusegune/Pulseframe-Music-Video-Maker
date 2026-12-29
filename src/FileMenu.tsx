@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 
 /** The File menu inside the window: the same actions as the system menu bar, so saving is always within reach even where that bar is not shown. */
@@ -20,7 +21,7 @@ const items = () => FILE_ITEMS.map(([id, label, keys]) => <button key={id} role=
 
 /** The same items inside the Actions menu, for windows too narrow for a button of their own (styles.css shows one or the other). */
 export function FileSection() {
-  return <div className="file-section" role="presentation"><div className="menu-h" role="presentation">File</div>{items()}</div>;
+  return <div className="file-section" role="presentation"><div className="menu-h" role="presentation">{t("File")}</div>{items()}</div>;
 }
 
 /** `folds`: an Actions menu is there to hold the items when the bar has no room. */
@@ -36,10 +37,10 @@ export function FileMenu({ folds = false }: { folds?: boolean }) {
   }, [open]);
   return (
     <div className={`menu-wrap file-wrap${folds ? " folds" : ""}`} ref={wrap}>
-      <button className="btn ghost" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label="File" title="File: save, open and copy your project">File</button>
-      {open && <div className="menu glass tb-actions" role="menu" aria-label="File" onClick={() => setOpen(false)}>
+      <button className="btn ghost" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" aria-label={t("File")} title={t("File: save, open and copy your project")}>{t("File")}</button>
+      {open && <div className="menu glass tb-actions" role="menu" aria-label={t("File")} onClick={() => setOpen(false)}>
         {items()}
-        <p className="dim" role="presentation">Your work is saved to the project folder as you go. Save adds a restore point.</p>
+        <p className="dim" role="presentation">{t("Your work is saved to the project folder as you go. Save adds a restore point.")}</p>
       </div>}
     </div>
   );

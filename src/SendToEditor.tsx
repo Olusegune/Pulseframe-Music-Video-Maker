@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Sheet } from "./Sheet";
@@ -26,24 +27,24 @@ export function SendToEditor({ dir, onClose, onExport }: { dir: string; onClose:
     catch (e) { setErr(errorText(e)); } finally { setSending(""); }
   };
   return (
-    <Sheet onDismiss={sending ? undefined : onClose} label="Send to an editor" className="sendeditor" style={{ width: "min(640px, calc(100vw - 48px))" }}>
-      <h2>Send to an editor</h2>
-      <p className="sub">Keep editing in another program. This writes files into the project's exports folder; it never starts the editor, and nothing is sent anywhere. Your media is used where it is: keep it in place, or relink.</p>
-      <label className="sp-check"><input type="checkbox" checked={stems} onChange={(e) => setStems(e.target.checked)} /> Separate audio tracks (music, vocals, each speaker)</label>
-      <ul className="se-list" aria-label="Editors">
+    <Sheet onDismiss={sending ? undefined : onClose} label={tr("Send to an editor")} className="sendeditor" style={{ width: "min(640px, calc(100vw - 48px))" }}>
+      <h2>{tr("Send to an editor")}</h2>
+      <p className="sub">{tr("Keep editing in another program. This writes files into the project's exports folder; it never starts the editor, and nothing is sent anywhere. Your media is used where it is: keep it in place, or relink.")}</p>
+      <label className="sp-check"><input type="checkbox" checked={stems} onChange={(e) => setStems(e.target.checked)} />{" "}{tr("Separate audio tracks (music, vocals, each speaker)")}</label>
+      <ul className="se-list" aria-label={tr("Editors")}>
         {EDITORS.map((e) => <li key={e.id}><div><b>{e.name}</b><span className="dim"> {e.how}</span></div>
-          <button className="btn primary" disabled={!!sending} onClick={() => send(e.id)}>{sending === e.id ? "Preparing…" : `Send to ${e.name.replace("Adobe ", "")}`}</button></li>)}
+          <button className="btn primary" disabled={!!sending} onClick={() => send(e.id)}>{sending === e.id ? tr("Preparing…") : `Send to ${e.name.replace("Adobe ", "")}`}</button></li>)}
       </ul>
       {err && <div className="error-text" role="alert">{err}</div>}
-      {noFilm && onExport && <div className="sheet-actions"><button className="btn" onClick={onExport}>Export the film…</button></div>}
+      {noFilm && onExport && <div className="sheet-actions"><button className="btn" onClick={onExport}>{tr("Export the film…")}</button></div>}
       {pkg && <div className="editor-done" role="status">
-        <div className="status-ok">{pkg.target === "aftereffects" ? "Script and lists for" : "Import file for"} {pkg.app} {pkg.target === "aftereffects" ? "are" : "is"} ready.</div>
+        <div className="status-ok">{pkg.target === "aftereffects" ? tr("Script and lists for") : tr("Import file for")} {pkg.app} {pkg.target === "aftereffects" ? tr("are") : tr("is")}{" "}{tr("ready.")}</div>
         <div className="dim">{pkg.steps}</div>
-        <div className="dim">{pkg.shot_clips} shot{pkg.shot_clips === 1 ? "" : "s"}{pkg.cutaway_clips ? ` and ${pkg.cutaway_clips} cutaway${pkg.cutaway_clips === 1 ? "" : "s"}` : ""} from {pkg.film}.
-          {pkg.missing.length > 0 ? ` ${pkg.missing.length} shot${pkg.missing.length === 1 ? " has" : "s have"} no take yet and ${pkg.missing.length === 1 ? "is" : "are"} left out.` : ""}</div>
-        <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? "Show the script" : "Show the import file"}</button>
+        <div className="dim">{pkg.shot_clips}{" "}{tr("shot")}{pkg.shot_clips === 1 ? "" : "s"}{pkg.cutaway_clips ? tr(" and {cutaway_clips} cutaway{n}", { cutaway_clips: pkg.cutaway_clips, n: pkg.cutaway_clips === 1 ? "" : "s" }) : ""}{" "}{tr("from")}{" "}{pkg.film}.
+          {pkg.missing.length > 0 ? tr(" {n} shot{n2} no take yet and {n3} left out.", { n: pkg.missing.length, n2: pkg.missing.length === 1 ? " has" : "s have", n3: pkg.missing.length === 1 ? "is" : "are" }) : ""}</div>
+        <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? tr("Show the script") : tr("Show the import file")}</button>
       </div>}
-      <div className="sheet-actions"><button className="btn ghost" onClick={onClose} disabled={!!sending}>Close</button></div>
+      <div className="sheet-actions"><button className="btn ghost" onClick={onClose} disabled={!!sending}>{tr("Close")}</button></div>
     </Sheet>
   );
 }

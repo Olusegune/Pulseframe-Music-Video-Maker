@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type KeyStatus, type RefGenStatus } from "./api";
@@ -58,7 +59,7 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
   const make = async () => {
     if (!est) return;
     const ok = await ask(`Make ${ids.length} picture${ids.length === 1 ? "" : "s"} with ${est.title}?\n\nCost: ${price(est)}.${est.basis ? `\n${est.basis}.` : ""}\n\nNothing is sent until you press Make. `
-      + "You choose which results to use afterwards.", { ok: "Make them" });
+      + "You choose which results to use afterwards.", { ok: tr("Make them") });
     if (!ok) return;
     setBusy(true); setErr("");
     try { await api.refgen(dir, "queue", { ids, provider, model, confirmed: true, ...again, ...(draft ? { draft: true } : {}) }); await load(); }
@@ -73,31 +74,28 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
   const scoped = (st?.jobs ?? []).filter((j) => !j.asset_id?.startsWith("pack_")).filter((j) => !again.restyle && !again.views || (again.restyle ?? again.views ?? []).includes(j.asset_id));
   const ready = scoped.filter((j) => j.state === "ready" && !j.used);
   return (
-    <Sheet onDismiss={onClose} label={again.views ? "Make views" : again.restyle ? "Redraw pictures in this look" : "Make missing pictures"} className="library-sheet">
-        <div className="vs-head"><h2>{again.views ? "Make views" : again.restyle ? (draft ? "Try this look" : "Redraw in this look") : "Make missing pictures"}</h2><div style={{ flex: 1 }} />
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        {again.views ? <p className="sub">Each view is made as its own picture, shown the main picture so the design stays the same. Untick any you don't want.
-          You see the price before anything is sent, and a view is only added when you press <b>Use this</b>.</p> : again.restyle ? <p className="sub">Each picture below is drawn again in your look. The current picture is shown to the model only for who or what it is, never for how it is drawn.
-          {" Saved body and face proportions override the reference anatomy."}
-          {draft ? " This is a lower-quality test where the model supports it; use a full redraw for your final sheet." : ""} Nothing replaces a reference until you press <b>Use this</b>.</p> :
-        <p className="sub">These characters, outfits, props and places have no picture of their own, so a model has nothing to look at for them. Each picture is made
-          from the prompt the package wrote for it (or built from its notes), on the image model you choose, after you have seen the price. Nothing replaces a reference
-          until you press <b>Use this</b>.</p>}
+    <Sheet onDismiss={onClose} label={again.views ? tr("Make views") : again.restyle ? tr("Redraw pictures in this look") : tr("Make missing pictures")} className="library-sheet">
+        <div className="vs-head"><h2>{again.views ? tr("Make views") : again.restyle ? (draft ? tr("Try this look") : tr("Redraw in this look")) : tr("Make missing pictures")}</h2><div style={{ flex: 1 }} />
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close size={18} /></button></div>
+        {again.views ? <p className="sub">{tr("Each view is made as its own picture, shown the main picture so the design stays the same. Untick any you don't want. You see the price before anything is sent, and a view is only added when you press")}{" "}<b>{tr("Use this")}</b>.</p> : again.restyle ? <p className="sub">{tr("Each picture below is drawn again in your look. The current picture is shown to the model only for who or what it is, never for how it is drawn.")}
+          {tr(" Saved body and face proportions override the reference anatomy.")}
+          {draft ? tr(" This is a lower-quality test where the model supports it; use a full redraw for your final sheet.") : ""}{" "}{tr("Nothing replaces a reference until you press")}{" "}<b>{tr("Use this")}</b>.</p> :
+        <p className="sub">{tr("These characters, outfits, props and places have no picture of their own, so a model has nothing to look at for them. Each picture is made from the prompt the package wrote for it (or built from its notes), on the image model you choose, after you have seen the price. Nothing replaces a reference until you press")}{" "}<b>{tr("Use this")}</b>.</p>}
         {err && <div className="error-text" role="alert">{err}</div>}
-        {!st ? <div className="dim">Loading…</div> : <>
-          {st.candidates.length === 0 && <p className="dim">{again.views ? "Add a main picture first: views are made from it." : again.restyle ? "There is nothing to redraw." : "Nothing is missing a picture."}</p>}
+        {!st ? <div className="dim">{tr("Loading…")}</div> : <>
+          {st.candidates.length === 0 && <p className="dim">{again.views ? tr("Add a main picture first: views are made from it.") : again.restyle ? tr("There is nothing to redraw.") : tr("Nothing is missing a picture.")}</p>}
           {st.candidates.length > 0 && <>
-            <div className="seg" role="group" aria-label="Image service">
+            <div className="seg" role="group" aria-label={tr("Image service")}>
               {PROVIDERS.map(([p, label]) => (
                 <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_IMAGE_MODEL[p]); }}>
-                  {label}{keys && !keys[p as keyof KeyStatus] && <span className="dim"> · no key</span>}</button>))}
+                  {label}{keys && !keys[p as keyof KeyStatus] && <span className="dim">{" "}{tr("· no key")}</span>}</button>))}
             </div>
-            <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
+            <ModelPicker catalog={catalog} value={model} onChange={setModel} label={tr("Image model")} onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
             {sentNotes(est, "").map((n) => <p className="mp-warn" key={n}>{n}</p>)}
-            {est?.uses && est.uses.length > 1 && <p className="dim">Props and places have no picture to edit, so they use the text-to-image version:
+            {est?.uses && est.uses.length > 1 && <p className="dim">{tr("Props and places have no picture to edit, so they use the text-to-image version:")}
               {" "}{est.uses.map((u) => `${u.count} on ${u.title}`).join(", ")}.</p>}
             <div className="lib-group">
-              <h4>{again.views ? "Views" : again.restyle ? "To redraw" : "Missing"} ({st.candidates.length})</h4>
+              <h4>{again.views ? tr("Views") : again.restyle ? tr("To redraw") : tr("Missing")} ({st.candidates.length})</h4>
               {st.candidates.map((c) => (
                 <details key={c.id} className="rg-row">
                   <summary>
@@ -105,31 +103,31 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
                     <b>{c.name}</b> <span className="chip">{KIND[c.kind] ?? c.kind}</span> <span className="dim">{c.reason}</span>
                   </summary>
                   <p className="dim rg-prompt">{c.prompt}</p>
-                  <p className="dim">Prompt: {c.prompt_from}.{c.refs.length > 0 && <> Shown for consistency: {c.refs.map((r) => r.path.split("/").pop()).join(", ")}.</>}</p>
+                  <p className="dim">{tr("Prompt:")}{" "}{c.prompt_from}.{c.refs.length > 0 && <>{" "}{tr("Shown for consistency:")}{" "}{c.refs.map((r) => r.path.split("/").pop()).join(", ")}.</>}</p>
                 </details>
               ))}
             </div>
             <div className="sheet-actions">
-              <span className="dim">{ids.length} selected{est ? ` · ${price(est)}` : ""}</span>
+              <span className="dim">{ids.length}{" "}{tr("selected")}{est ? ` · ${price(est)}` : ""}</span>
               <div style={{ flex: 1 }} />
               <button className="btn primary" disabled={!ids.length || !est || busy || !!(keys && !keys[provider as keyof KeyStatus])} onClick={make}>
-                {busy ? "Sending…" : `Make ${ids.length || ""} picture${ids.length === 1 ? "" : "s"}…`}</button>
+                {busy ? tr("Sending…") : tr("Make {n} picture{n2}…", { n: ids.length || "", n2: ids.length === 1 ? "" : "s" })}</button>
             </div>
-            {keys && !keys[provider as keyof KeyStatus] && <p className="dim">Add your {PROVIDERS.find((p) => p[0] === provider)?.[1]} key in Settings to use it.</p>}
+            {keys && !keys[provider as keyof KeyStatus] && <p className="dim">{tr("Add your")}{" "}{PROVIDERS.find((p) => p[0] === provider)?.[1]}{" "}{tr("key in Settings to use it.")}</p>}
           </>}
           {(scoped.length > 0) && <div className="lib-group">
-            <h4>Pictures made{ready.length > 1 && <button className="link" style={{ marginLeft: 10 }} onClick={async () => { for (const j of ready) await act("use", j.id); }}>Use all {ready.length} ready</button>}</h4>
+            <h4>{tr("Pictures made")}{ready.length > 1 && <button className="link" style={{ marginLeft: 10 }} onClick={async () => { for (const j of ready) await act("use", j.id); }}>{tr("Use all {n} ready", { n: ready.length })}</button>}</h4>
             <div className="rg-grid">
               {scoped.map((j) => (
                 <div key={j.id} className={`rg-card ${j.used ? "used" : ""}`}>
                   {j.state === "ready" && j.output ? <AssetPicture dir={dir} file={j.output} name={j.asset_name} />
                     : <div className="rg-wait">{ACTIVE.includes(j.state) ? <span className="spin" /> : <I.Alert size={16} />}</div>}
                   <div className="rg-meta"><b>{j.asset_name}</b>
-                    <span className="dim">{j.used ? "In use" : STATE[j.state] ?? j.state}{j.cost ? ` · ${j.cost}${j.cost_unit === "credits" ? " credits" : ""}` : ""}</span>
+                    <span className="dim">{j.used ? tr("In use") : STATE[j.state] ?? j.state}{j.cost ? ` · ${j.cost}${j.cost_unit === "credits" ? " credits" : ""}` : ""}</span>
                     {j.error && <span className="error-text">{j.error}</span>}</div>
                   <div className="rg-actions">
-                    {j.state === "ready" && !j.used && <button className="btn sm primary" onClick={() => act("use", j.id)}>Use this</button>}
-                    {!ACTIVE.includes(j.state) && !j.used && <button className="btn sm ghost" onClick={() => act("discard", j.id)}>Discard</button>}
+                    {j.state === "ready" && !j.used && <button className="btn sm primary" onClick={() => act("use", j.id)}>{tr("Use this")}</button>}
+                    {!ACTIVE.includes(j.state) && !j.used && <button className="btn sm ghost" onClick={() => act("discard", j.id)}>{tr("Discard")}</button>}
                   </div>
                 </div>
               ))}

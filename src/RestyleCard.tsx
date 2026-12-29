@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type Job } from "./api";
 import { ask } from "./ask";
@@ -63,15 +64,15 @@ export function RestyleCard({ dir, shot, jobs, onQueued }: { dir: string; shot: 
   };
   return (
     <div className="restyle-card">
-      <div className="ex-head"><b>Restyle this take</b></div>
-      <p className="dim">Redraw a part of this take in another look and keep how it moves. Costs money: you see the price and confirm before anything is sent. The original take is never changed.</p>
+      <div className="ex-head"><b>{t("Restyle this take")}</b></div>
+      <p className="dim">{t("Redraw a part of this take in another look and keep how it moves. Costs money: you see the price and confirm before anything is sent. The original take is never changed.")}</p>
       {sent && <p className="status-ok" role="status">{sent}</p>}
-      {!open && <button className="btn small" onClick={() => { setSent(""); setOpen(true); }}>Restyle this take…</button>}
+      {!open && <button className="btn small" onClick={() => { setSent(""); setOpen(true); }}>{t("Restyle this take…")}</button>}
       {open && <div className="rs-box">
-        {!opts && !err && <span className="dim"><span className="spin sm" /> Looking at the prices…</span>}
+        {!opts && !err && <span className="dim"><span className="spin sm" />{" "}{t("Looking at the prices…")}</span>}
         {opts && m && r && <>
           <fieldset className="rs-models" disabled={busy}>
-            <legend>Model</legend>
+            <legend>{t("Model")}</legend>
             {opts.models.map((x) => (
               <label key={x.model} className="rs-model">
                 <input type="radio" name="restyle-model" checked={m.model === x.model} disabled={!!x.why_not} onChange={() => { setModel(x.model); setRes(x.resolutions[0].resolution); }} />
@@ -79,21 +80,21 @@ export function RestyleCard({ dir, shot, jobs, onQueued }: { dir: string; shot: 
               </label>))}
           </fieldset>
           <div className="rs-row">
-            <label className="field"><span>Size</span>
+            <label className="field"><span>{t("Size")}</span>
               <select className="text-input" value={r.resolution} onChange={(e) => setRes(e.target.value)} disabled={busy}>
                 {m.resolutions.map((x) => <option key={x.resolution} value={x.resolution}>{x.resolution}</option>)}</select></label>
-            <label className="field"><span>Seconds of the take to send (it is {opts.take_seconds} s)</span>
+            <label className="field"><span>{t("Seconds of the take to send (it is {take_seconds} s)", { take_seconds: opts.take_seconds })}</span>
               <input className="text-input" type="number" min={m.min_s} max={Math.min(m.max_s, opts.take_seconds)} step={0.5} value={secs} onChange={(e) => setSecs(e.target.value)} disabled={busy} /></label>
           </div>
-          <label className="field"><span>How it should look</span>
+          <label className="field"><span>{t("How it should look")}</span>
             <textarea className="text-input" rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} disabled={busy} /></label>
           <p className="rs-price"><b>{priceLine(r)}</b> <span className="dim">· {r.basis}</span></p>
           <div className="rs-actions">
-            <button className="btn primary" disabled={busy || !!m.why_not || !prompt.trim()} onClick={send}>{busy ? "Sending…" : "Restyle…"}</button>
-            <button className="link" onClick={() => setOpen(false)} disabled={busy}>Close</button>
+            <button className="btn primary" disabled={busy || !!m.why_not || !prompt.trim()} onClick={send}>{busy ? t("Sending…") : t("Restyle…")}</button>
+            <button className="link" onClick={() => setOpen(false)} disabled={busy}>{t("Close")}</button>
           </div></>}
         {err && <p className="error-text" role="alert">{err}</p>}
-        {(!opts || err) && <button className="link" onClick={() => setOpen(false)}>Close</button>}
+        {(!opts || err) && <button className="link" onClick={() => setOpen(false)}>{t("Close")}</button>}
       </div>}
     </div>
   );

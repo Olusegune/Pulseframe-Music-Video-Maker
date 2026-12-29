@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type AgentProposal } from "./api";
 import { MODE_LABEL, type FitMode } from "./takeWindowMath";
@@ -49,7 +50,7 @@ export function useSuggestions(dir: string, onChanged?: () => void) {
     setBusy(p.id); setError("");
     try {
       const e = await api.renderEstimate(dir, p.args.shots ?? [], p.args.provider ?? "fal", p.args.model ?? null);
-      if (typeof e.usd !== "number") setError("This model's price is not published, so PULSEFRAME cannot say what this would cost. Render it yourself from the Render queue if you want it.");
+      if (typeof e.usd !== "number") setError(t("This model's price is not published, so PULSEFRAME cannot say what this would cost. Render it yourself from the Render queue if you want it."));
       else { const usd = e.usd; setPriced((cur) => ({ ...cur, [p.id]: usd })); }
     } catch (e) { setError(errorText(e)); } finally { setBusy(""); }
   };
@@ -75,12 +76,12 @@ export function SuggestionCard({ p, s, dir, onReview }: { p: AgentProposal; s: S
   const picture = dir ? waitingPicture(p) : null;
   return (
     <div className="tw-row ag-row">
-      {picture && <img className="ag-picture" src={api.mediaUrl(`${dir}/${picture}`)} alt="The picture this suggestion uses" />}
-      <div><b>{proposalText(p)}</b>{p.reason && <div className="dim">{p.reason}</div>}<div className="dim">from {p.actor === "chat" ? "this assistant" : p.actor}</div></div>
-      <button className="btn small" disabled={!!s.busy} onClick={() => s.answer(p, "reject")}>Not now</button>
-      {p.tool === "edit_my_film" && !onReview ? <span className="dim">Review it in Ask the director</span> : review ? <button className="btn small primary" disabled={!!s.busy} onClick={() => onReview!(p)}>Review the changes</button> : p.tool === "render_shots" && usd == null
-        ? <button className="btn small primary" disabled={!!s.busy} onClick={() => s.getPrice(p)}>{s.busy === p.id ? "Working out the price…" : "Show the price"}</button>
-        : <button className="btn small primary" disabled={!!s.busy} onClick={() => s.answer(p, "apply")}>{s.busy === p.id ? "Applying…" : p.tool === "render_shots" ? `Render (about $${(usd as number).toFixed(2)})` : "Apply"}</button>}
+      {picture && <img className="ag-picture" src={api.mediaUrl(`${dir}/${picture}`)} alt={t("The picture this suggestion uses")} />}
+      <div><b>{proposalText(p)}</b>{p.reason && <div className="dim">{p.reason}</div>}<div className="dim">{t("from")}{" "}{p.actor === "chat" ? t("this assistant") : p.actor}</div></div>
+      <button className="btn small" disabled={!!s.busy} onClick={() => s.answer(p, "reject")}>{t("Not now")}</button>
+      {p.tool === "edit_my_film" && !onReview ? <span className="dim">{t("Review it in Ask the director")}</span> : review ? <button className="btn small primary" disabled={!!s.busy} onClick={() => onReview!(p)}>{t("Review the changes")}</button> : p.tool === "render_shots" && usd == null
+        ? <button className="btn small primary" disabled={!!s.busy} onClick={() => s.getPrice(p)}>{s.busy === p.id ? t("Working out the price…") : t("Show the price")}</button>
+        : <button className="btn small primary" disabled={!!s.busy} onClick={() => s.answer(p, "apply")}>{s.busy === p.id ? t("Applying…") : p.tool === "render_shots" ? t("Render (about ${n})", { n: (usd as number).toFixed(2) }) : t("Apply")}</button>}
     </div>
   );
 }

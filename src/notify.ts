@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 
 /** "Tell me when it's done": when a run of renders settles and the window is not the one you are looking at, say so outside it: a soft sound, the taskbar icon flashing, a system notice when
@@ -12,9 +13,9 @@ export const shouldNotify = (s: { enabled: boolean; focused: boolean; visible: b
 
 /** The words, from how many came out. Pure. */
 export function doneMessage(ready: number, failed: number): { title: string; body: string } {
-  if (!ready && !failed) return { title: "Renders finished", body: "Your renders have finished." };
+  if (!ready && !failed) return { title: t("Renders finished"), body: "Your renders have finished." };
   const body = `${ready} ready${failed ? `, ${failed} failed` : ""}. ${failed ? "The failed ones are listed in the Render queue with the reason." : "Review shows what needs a second look."}`;
-  return { title: failed ? "Renders finished, with problems" : "Renders finished", body };
+  return { title: failed ? t("Renders finished, with problems") : t("Renders finished"), body };
 }
 
 function chime(ok: boolean) {

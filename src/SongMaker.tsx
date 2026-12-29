@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type SongMade, type SongPlan, type SongPreset } from "./api";
@@ -45,7 +46,7 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
   const make = async () => {
     const asked = mode === "lyrics" ? `about ${plan?.seconds ?? "?"} seconds` : `${seconds} seconds`;
     const ok = engine === "comfy"
-      ? await ask(`Make a song (${asked}) free on this computer?\n\nIt uses your graphics card, not credits. The first song loads the model and can take several minutes. You'll hear the result before using it.`)
+      ? await ask(t("Make a song ({asked}) free on this computer?\n\nIt uses your graphics card, not credits. The first song loads the model and can take several minutes. You'll hear the result before using it.", { asked: asked }))
       : await ask(`Make a song (${asked}) with ElevenLabs Music?\n\nThis uses credits from your own ElevenLabs plan (the music API needs a paid plan). `
         + "PULSEFRAME can't see the price in advance, and it takes a minute or two. You'll hear the result before using it.");
     if (!ok) return;
@@ -55,59 +56,58 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
   };
 
   return (
-    <Sheet onDismiss={() => !busy && onClose()} label="Make a song" style={{ width: "min(640px, calc(100vw - 48px))", maxHeight: "86vh", overflow: "auto" }}>
-        <div className="vs-head"><h2>Make a song with ElevenLabs Music</h2><div style={{ flex: 1 }} />
-          <button className="icon-btn" disabled={!!busy} onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        <p className="sub">Optional: PULSEFRAME works from any song you bring. This composes one on your ElevenLabs plan, from your lyrics or a description. Listen first; nothing
-          is added to a project until you choose it.</p>
-        <div className="seg" role="radiogroup" aria-label="Make it with">
+    <Sheet onDismiss={() => !busy && onClose()} label={t("Make a song")} style={{ width: "min(640px, calc(100vw - 48px))", maxHeight: "86vh", overflow: "auto" }}>
+        <div className="vs-head"><h2>{t("Make a song with ElevenLabs Music")}</h2><div style={{ flex: 1 }} />
+          <button className="icon-btn" disabled={!!busy} onClick={onClose} aria-label={t("Close")}><I.Close size={18} /></button></div>
+        <p className="sub">{t("Optional: PULSEFRAME works from any song you bring. This composes one on your ElevenLabs plan, from your lyrics or a description. Listen first; nothing is added to a project until you choose it.")}</p>
+        <div className="seg" role="radiogroup" aria-label={t("Make it with")}>
           <button role="radio" aria-checked={engine === "comfy"} className={engine === "comfy" ? "on" : ""} disabled={!freeReady} onClick={() => setEngine("comfy")}
-                  title={freeReady ? "Free: ACE-Step in your ComfyUI" : "Set up the free music model first: Settings, ComfyUI"}>Free on this computer (ACE-Step)</button>
-          <button role="radio" aria-checked={engine === "eleven"} className={engine === "eleven" ? "on" : ""} onClick={() => setEngine("eleven")}>ElevenLabs (uses your credits)</button>
+                  title={freeReady ? t("Free: ACE-Step in your ComfyUI") : t("Set up the free music model first: Settings, ComfyUI")}>{t("Free on this computer (ACE-Step)")}</button>
+          <button role="radio" aria-checked={engine === "eleven"} className={engine === "eleven" ? "on" : ""} onClick={() => setEngine("eleven")}>{t("ElevenLabs (uses your credits)")}</button>
         </div>
-        {!freeReady && <p className="dim" style={{ margin: "4px 0 8px", fontSize: 12.5 }}>A free music model can run on this computer: in Settings, ComfyUI, set up and download the music model (about 8 GB). Until then songs use ElevenLabs credits.</p>}
-        <div className="seg" role="group" aria-label="How to make it">
-          <button className={mode === "lyrics" ? "on" : ""} onClick={() => setMode("lyrics")}>From my lyrics</button>
-          <button className={mode === "describe" ? "on" : ""} onClick={() => setMode("describe")}>Describe it</button>
+        {!freeReady && <p className="dim" style={{ margin: "4px 0 8px", fontSize: 12.5 }}>{t("A free music model can run on this computer: in Settings, ComfyUI, set up and download the music model (about 8 GB). Until then songs use ElevenLabs credits.")}</p>}
+        <div className="seg" role="group" aria-label={t("How to make it")}>
+          <button className={mode === "lyrics" ? "on" : ""} onClick={() => setMode("lyrics")}>{t("From my lyrics")}</button>
+          <button className={mode === "describe" ? "on" : ""} onClick={() => setMode("describe")}>{t("Describe it")}</button>
         </div>
         {presets.length > 0 && (
-          <label className="field"><span>Start from a genre (optional)</span>
-            <select className="text-input" defaultValue="" aria-label="Start from a genre" onChange={(e) => usePreset(e.target.value)}>
-              <option value="">Choose a genre to fill the style words…</option>
-              {presets.map((p) => <option key={p.id} value={p.id}>{p.name} (about {p.bpm} BPM)</option>)}
+          <label className="field"><span>{t("Start from a genre (optional)")}</span>
+            <select className="text-input" defaultValue="" aria-label={t("Start from a genre")} onChange={(e) => usePreset(e.target.value)}>
+              <option value="">{t("Choose a genre to fill the style words…")}</option>
+              {presets.map((p) => <option key={p.id} value={p.id}>{t("{name} (about {bpm} BPM)", { name: p.name, bpm: p.bpm })}</option>)}
             </select></label>)}
-        <label className="field"><span>Title</span><input className="text-input" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
-        <label className="field"><span>Style (separate with commas)</span>
-          <input className="text-input" value={style} placeholder="Afrobeat, highlife, gospel choir, theatrical" onChange={(e) => setStyle(e.target.value)} /></label>
+        <label className="field"><span>{t("Title")}</span><input className="text-input" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label className="field"><span>{t("Style (separate with commas)")}</span>
+          <input className="text-input" value={style} placeholder={t("Afrobeat, highlife, gospel choir, theatrical")} onChange={(e) => setStyle(e.target.value)} /></label>
         {mode === "lyrics" ? <>
-          <label className="field"><span>Your lyrics, with a tag above each part: [Verse 1], [Chorus], [Bridge]…</span>
-            <textarea className="text-input" rows={10} value={lyrics} onChange={(e) => { setLyrics(e.target.value); setPlan(null); }} placeholder={"[Verse 1]\nNine months I carry you,\n…\n\n[Chorus]\nI AM YOUR MOTHER!"} /></label>
-          <label className="field"><span>Keep out (optional)</span><input className="text-input" value={avoid} placeholder="metal, autotune" onChange={(e) => setAvoid(e.target.value)} /></label>
-          <div className="ov-add"><button className="btn sm" disabled={!!busy || !lyrics.trim()} onClick={preview}>{busy === "plan" ? "…" : "Show the plan"}</button></div>
+          <label className="field"><span>{t("Your lyrics, with a tag above each part: [Verse 1], [Chorus], [Bridge]…")}</span>
+            <textarea className="text-input" rows={10} value={lyrics} onChange={(e) => { setLyrics(e.target.value); setPlan(null); }} placeholder={t("[Verse 1]\nNine months I carry you,\n…\n\n[Chorus]\nI AM YOUR MOTHER!")} /></label>
+          <label className="field"><span>{t("Keep out (optional)")}</span><input className="text-input" value={avoid} placeholder={t("metal, autotune")} onChange={(e) => setAvoid(e.target.value)} /></label>
+          <div className="ov-add"><button className="btn sm" disabled={!!busy || !lyrics.trim()} onClick={preview}>{busy === "plan" ? "…" : t("Show the plan")}</button></div>
           {plan && <div className="dim" style={{ margin: "8px 0" }}>
-            <b>{plan.sections.length} sections, about {Math.floor(plan.seconds / 60)}:{String(plan.seconds % 60).padStart(2, "0")}</b>
-            <ul className="dc-sources">{plan.sections.map((s, i) => <li key={i}>{s.name}: {s.lines ? `${s.lines} line${s.lines === 1 ? "" : "s"}` : "instrumental"}, {s.seconds}s</li>)}</ul>
+            <b>{plan.sections.length}{" "}{t("sections, about")}{" "}{Math.floor(plan.seconds / 60)}:{String(plan.seconds % 60).padStart(2, "0")}</b>
+            <ul className="dc-sources">{plan.sections.map((s, i) => <li key={i}>{s.name}: {s.lines ? t("{lines} line{n}", { lines: s.lines, n: s.lines === 1 ? "" : "s" }) : t("instrumental")}, {s.seconds}s</li>)}</ul>
             {plan.warnings.map((w) => <div key={w} className="si-problems"><span>{w}</span></div>)}
           </div>}
         </> : <>
-          <label className="field"><span>What should it be like?</span>
-            <textarea className="text-input" rows={4} value={prompt} placeholder="A warm, proud highlife anthem about a mother who thinks she runs the world" onChange={(e) => setPrompt(e.target.value)} /></label>
-          <label className="field"><span>Length: {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
+          <label className="field"><span>{t("What should it be like?")}</span>
+            <textarea className="text-input" rows={4} value={prompt} placeholder={t("A warm, proud highlife anthem about a mother who thinks she runs the world")} onChange={(e) => setPrompt(e.target.value)} /></label>
+          <label className="field"><span>{t("Length:")}{" "}{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
             <input type="range" min={10} max={300} step={5} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} /></label>
-          <label className="ov-check"><input type="checkbox" checked={instrumental} onChange={(e) => setInstrumental(e.target.checked)} /> No vocals (instrumental)</label>
+          <label className="ov-check"><input type="checkbox" checked={instrumental} onChange={(e) => setInstrumental(e.target.checked)} />{" "}{t("No vocals (instrumental)")}</label>
         </>}
-        <label className="field"><span>Model</span>
+        <label className="field"><span>{t("Model")}</span>
           <select className="text-input" value={model} onChange={(e) => setModel(e.target.value)}>{MODELS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         {err && <p className="error-text" role="alert">{err}</p>}
-        {busy === "make" && <p className="dim" role="status"><span className="spin sm" /> ElevenLabs is composing… this takes a minute or two. Keep PULSEFRAME open.</p>}
+        {busy === "make" && <p className="dim" role="status"><span className="spin sm" />{" "}{t("ElevenLabs is composing… this takes a minute or two. Keep PULSEFRAME open.")}</p>}
         {made && <div className="export-done">
-          <div className="status-ok"><I.Check size={16} /> Made a {Math.floor(made.seconds / 60)}:{String(Math.round(made.seconds % 60)).padStart(2, "0")} song</div>
+          <div className="status-ok"><I.Check size={16} />{" "}{t("Made a")}{" "}{Math.floor(made.seconds / 60)}:{String(Math.round(made.seconds % 60)).padStart(2, "0")}{" "}{t("song")}</div>
           <audio controls src={api.mediaUrl(made.path)} style={{ width: "100%", marginTop: 6 }} />
         </div>}
         <div className="sheet-actions">
-          <button className="btn ghost" disabled={!!busy} onClick={onClose}>Close</button>
-          <button className="btn" disabled={!!busy || (mode === "lyrics" ? !lyrics.trim() : !prompt.trim() && !style.trim())} onClick={make}>{made ? "Make another" : "Make the song…"}</button>
-          {made && <button className="btn primary" disabled={!!busy} onClick={() => onUse({ path: made.path, title: title.trim() || "My song", lyrics: made.lyrics })}>Use this song</button>}
+          <button className="btn ghost" disabled={!!busy} onClick={onClose}>{t("Close")}</button>
+          <button className="btn" disabled={!!busy || (mode === "lyrics" ? !lyrics.trim() : !prompt.trim() && !style.trim())} onClick={make}>{made ? t("Make another") : t("Make the song…")}</button>
+          {made && <button className="btn primary" disabled={!!busy} onClick={() => onUse({ path: made.path, title: title.trim() || "My song", lyrics: made.lyrics })}>{t("Use this song")}</button>}
         </div>
       </Sheet>
   );

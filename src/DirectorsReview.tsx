@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText, type DirectorsReview, type ReviewFinding } from "./api";
@@ -26,26 +27,26 @@ export function DirectorsReviewSheet({ dir, onClose, onSelectShot, onOpenSuggest
   };
   const withFix = (rev?.findings ?? []).filter((f) => f.proposal && !filed.has(f.id));
   return (
-    <Sheet onDismiss={onClose} label="Director's review" className="wide">
-        <h2>Director's review</h2>
-        <p className="sub">A look at the whole cut as a viewer would see it: the beat, the music's changes, the pace of the high point, shots asked to do too much, footage left out. Free and offline. Fixes become suggestions you accept one by one.</p>
-        {!rev && !error && <p className="dim">Looking at your cut…</p>}
-        {rev && !rev.findings.length && <p className="status-ok">Nothing stands out. The cut keeps to the beat and every shot holds what it is asked.</p>}
-        {rev && rev.findings.length > 0 && <p className="dim">{rev.summary.findings} thing{rev.summary.findings === 1 ? "" : "s"} to look at, {rev.summary.with_fix} with a fix ready.</p>}
-        {withFix.length > 1 && <button className="btn small primary" disabled={!!busy} onClick={() => suggest(null)}>{busy === "all" ? "Filing…" : `Suggest all ${withFix.length} fixes`}</button>}
-        {filed.size > 0 && <p className="status-ok">{filed.size} suggestion{filed.size === 1 ? "" : "s"} filed. <button className="link" onClick={onOpenSuggestions}>Review them</button></p>}
+    <Sheet onDismiss={onClose} label={t("Director's review")} className="wide">
+        <h2>{t("Director's review")}</h2>
+        <p className="sub">{t("A look at the whole cut as a viewer would see it: the beat, the music's changes, the pace of the high point, shots asked to do too much, footage left out. Free and offline. Fixes become suggestions you accept one by one.")}</p>
+        {!rev && !error && <p className="dim">{t("Looking at your cut…")}</p>}
+        {rev && !rev.findings.length && <p className="status-ok">{t("Nothing stands out. The cut keeps to the beat and every shot holds what it is asked.")}</p>}
+        {rev && rev.findings.length > 0 && <p className="dim">{rev.summary.findings}{" "}{t("thing")}{rev.summary.findings === 1 ? "" : "s"}{" "}{t("to look at,")}{" "}{rev.summary.with_fix}{" "}{t("with a fix ready.")}</p>}
+        {withFix.length > 1 && <button className="btn small primary" disabled={!!busy} onClick={() => suggest(null)}>{busy === "all" ? t("Filing…") : t("Suggest all {n} fixes", { n: withFix.length })}</button>}
+        {filed.size > 0 && <p className="status-ok">{filed.size}{" "}{t("suggestion")}{filed.size === 1 ? "" : "s"}{" "}{t("filed.")}{" "}<button className="link" onClick={onOpenSuggestions}>{t("Review them")}</button></p>}
         {(rev?.findings ?? []).map((f: ReviewFinding) => (
           <div key={f.id} className={`dr-row ${f.level}`}>
             <div><span className="chip">{KIND_LABEL[f.kind] ?? f.kind}</span> <b>{f.title}</b></div>
             <div className="dim">{f.detail}</div>
             <div className="dr-acts">
               {f.shots.slice(0, 4).map((s) => <button key={s} className="link" onClick={() => onSelectShot(s)}>{s}</button>)}
-              {f.proposal && (filed.has(f.id) ? <span className="status-ok">Suggested</span>
-                : <button className="btn small" disabled={!!busy} onClick={() => suggest([f.id])} title="Files a suggestion; nothing changes until you apply it">{busy === f.id ? "Filing…" : `Suggest: ${f.proposal.label}`}</button>)}
+              {f.proposal && (filed.has(f.id) ? <span className="status-ok">{t("Suggested")}</span>
+                : <button className="btn small" disabled={!!busy} onClick={() => suggest([f.id])} title={t("Files a suggestion; nothing changes until you apply it")}>{busy === f.id ? t("Filing…") : t("Suggest: {label}", { label: f.proposal.label })}</button>)}
             </div>
           </div>))}
         {error && <div className="error-text">{error}</div>}
-        <div className="sheet-actions"><button className="btn" onClick={onClose}>Close</button></div>
+        <div className="sheet-actions"><button className="btn" onClick={onClose}>{t("Close")}</button></div>
       </Sheet>
   );
 }

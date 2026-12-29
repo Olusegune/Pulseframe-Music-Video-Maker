@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { FileMenu, FileSection } from "./FileMenu";
 import { SHORTCUTS, GROUPS, find as findShortcut, isTypingKey } from "./shortcuts";
 import { ChangedPictures } from "./ChangedPictures";
@@ -295,8 +296,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const offerTimer = useRef<number | undefined>(undefined);
   const quickApprove = async (id: string) => {   // A: approve this shot's waiting keyframe, or its newest take
     try {
-      if (pendingKf[id]) { await api.library(project.dir, "approve_keyframes", { shots: [id] }); say(`Keyframe approved for ${id}`); }
-      else { const t = latest.get(id); if (t?.state === "ready") { await api.library(project.dir, "approve", { shot: id, job: t.id }); say(`Take approved for ${id}`); } else say(`${id} has nothing new to approve`); }
+      if (pendingKf[id]) { await api.library(project.dir, "approve_keyframes", { shots: [id] }); say(tr("Keyframe approved for {id}", { id: id })); }
+      else { const t = latest.get(id); if (t?.state === "ready") { await api.library(project.dir, "approve", { shot: id, job: t.id }); say(tr("Take approved for {id}", { id: id })); } else say(tr("{id} has nothing new to approve", { id: id })); }
       mediaChanged();
     } catch (e) { say(errorText(e)); }
   };
@@ -527,7 +528,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "next": { const next = starts.find((t) => t > time + 0.05); if (next !== undefined) seek(next); break; }
         case "prev_flag": case "next_flag": {
           const t = stepAttention(attentionStarts(shots, needsRef.current), time, hit.id === "next_flag" ? 1 : -1);
-          if (t === null) say(hit.id === "next_flag" ? "No later shot needs attention." : "No earlier shot needs attention."); else seek(t);
+          if (t === null) say(hit.id === "next_flag" ? tr("No later shot needs attention.") : tr("No earlier shot needs attention.")); else seek(t);
           break;
         }
         case "undo_shot": case "redo_shot": stepHist(hit.id === "undo_shot" ? "undo" : "redo"); break;
@@ -535,7 +536,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         case "frames": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setTimeout(() => window.dispatchEvent(new CustomEvent("pf-open-tab", { detail: "frames" })), 50); } break;
         case "rerender": if (cur) { setSel({ kind: "shot", id: cur.id }); setInspector(true); setRerender(cur.id); } break;
         case "layers": if (plan) setLayersOpen((v) => !v); break;
-        case "add_text": if (plan) api.overlays(project.dir, "add", { kind: "text", text: "Your text", y: 0.5, anim: "rise", start: Math.max(0, Math.floor(time * 10) / 10), end: Math.min(map?.duration ?? time + 4, Math.max(0, Math.floor(time * 10) / 10) + 4) })
+        case "add_text": if (plan) api.overlays(project.dir, "add", { kind: "text", text: tr("Your text"), y: 0.5, anim: "rise", start: Math.max(0, Math.floor(time * 10) / 10), end: Math.min(map?.duration ?? time + 4, Math.max(0, Math.floor(time * 10) / 10) + 4) })
           .then((r) => { window.dispatchEvent(new Event("pf-overlays-changed")); setLayerSel(r[r.length - 1]?.id ?? null); setLayersOpen(true); }).catch((err) => say(errorText(err))); break;
         case "hide_layer": if (layerSel) api.overlays<Overlay[]>(project.dir, "list").then((all) => { const o = all.find((x) => x.id === layerSel); return o ? api.overlays(project.dir, "update", { id: o.id, enabled: !o.enabled }) : null; })
           .then(() => window.dispatchEvent(new Event("pf-overlays-changed"))).catch((err) => say(errorText(err))); break;
@@ -570,9 +571,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const directVideo = async () => {
     if (!(await api.aiReady())) { onSettings(); return; }
     setError("");
-    setJob({ title: "Directing", detail: "Reading the script" });
+    setJob({ title: tr("Directing"), detail: tr("Reading the script") });
     const un = await api.onEngine((e: EngineEvent) => {
-      if (e.task === "director" && e.stage) setJob({ title: "Directing", detail: capital(e.stage) });
+      if (e.task === "director" && e.stage) setJob({ title: tr("Directing"), detail: capital(e.stage) });
     });
     try { await api.directProject(project.dir); onReload(); }
     catch (e) { setError(errorText(e)); }
@@ -600,9 +601,9 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   }), [shots, latest, boardShot, pendingKf, lookFound]);
   const noticeInfo = noticeSummary(notices);
   // keep what the toasts said, so pressing OK never loses a message
-  useEffect(() => { if (error) setEarlier((l) => addMessage(l, { title: "Direction stopped", text: error, level: "error" })); }, [error]);
-  useEffect(() => { if (songError) setEarlier((l) => addMessage(l, { title: "Can't play", text: songError, level: "error" })); }, [songError]);
-  useEffect(() => { if (mediaNote) setEarlier((l) => addMessage(l, { title: "Your media", text: mediaNote, level: "info" })); }, [mediaNote]);
+  useEffect(() => { if (error) setEarlier((l) => addMessage(l, { title: tr("Direction stopped"), text: error, level: "error" })); }, [error]);
+  useEffect(() => { if (songError) setEarlier((l) => addMessage(l, { title: tr("Can't play"), text: songError, level: "error" })); }, [songError]);
+  useEffect(() => { if (mediaNote) setEarlier((l) => addMessage(l, { title: tr("Your media"), text: mediaNote, level: "info" })); }, [mediaNote]);
   const goNotice = (go: NoticeGo) => {
     setNoticesOpen(false);
     if (go === "queue") setQueueOpen(true);
@@ -631,33 +632,33 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
   const [openGroup, setOpenGroup] = useState<string | null>(null);   // which group's flyout is out; none until asked
   const [moreTools, setMoreTools] = useState(() => readFlag("pf-rail-more", false));   // Simple mode keeps them away until asked
   const railTool: Record<ToolId, { icon: React.ReactNode; label: string; onClick: () => void; active?: boolean }> = {
-    directions: { icon: <I.Mountain />, label: "Directions", onClick: () => setDlOpen(true) },
-    art: { icon: <I.ImageIcon />, label: "Art style", onClick: () => setStyleOpen(true) },
-    scenes: { icon: <I.Mask />, label: "Scenes", onClick: () => setDirectionOpen(true) },
-    acting: { icon: <I.User />, label: "Acting", onClick: () => setPerfOpen(true) },
-    performance: { icon: <I.Sparkle />, label: "Performance", onClick: () => setPdOpen(true) },
-    presets: { icon: <I.Wand />, label: "Presets", onClick: () => setPresetsOpen(true) },
-    continuity: { icon: <I.Film />, label: "Continuity", onClick: () => setContOpen(true) },
-    voices: { icon: <I.Mic />, label: "Voices", onClick: () => setVoicesOpen(true) },
-    spoken: { icon: <I.Mic />, label: "Spoken lines", onClick: () => setSpokenOpen(true) },
-    dance: { icon: <I.Dance />, label: "Dance", onClick: () => setDanceOpen(true) },
-    instruments: { icon: <I.Wave />, label: "Instruments", onClick: () => setInstOpen(true) },
-    models: { icon: <I.Rocket />, label: "Model plans", onClick: () => setAdvisorOpen(true) },
-    integrity: { icon: <I.Alert />, label: "Integrity", onClick: () => setIntegrityOpen(true) },
-    supervisor: { icon: <I.Wand />, label: "Supervisor", onClick: () => setSupOpen(true) },
-    watch: { icon: <I.Eye />, label: "Watch", onClick: () => setWatchOpen(true) },
+    directions: { icon: <I.Mountain />, label: tr("Directions"), onClick: () => setDlOpen(true) },
+    art: { icon: <I.ImageIcon />, label: tr("Art style"), onClick: () => setStyleOpen(true) },
+    scenes: { icon: <I.Mask />, label: tr("Scenes"), onClick: () => setDirectionOpen(true) },
+    acting: { icon: <I.User />, label: tr("Acting"), onClick: () => setPerfOpen(true) },
+    performance: { icon: <I.Sparkle />, label: tr("Performance"), onClick: () => setPdOpen(true) },
+    presets: { icon: <I.Wand />, label: tr("Presets"), onClick: () => setPresetsOpen(true) },
+    continuity: { icon: <I.Film />, label: tr("Continuity"), onClick: () => setContOpen(true) },
+    voices: { icon: <I.Mic />, label: tr("Voices"), onClick: () => setVoicesOpen(true) },
+    spoken: { icon: <I.Mic />, label: tr("Spoken lines"), onClick: () => setSpokenOpen(true) },
+    dance: { icon: <I.Dance />, label: tr("Dance"), onClick: () => setDanceOpen(true) },
+    instruments: { icon: <I.Wave />, label: tr("Instruments"), onClick: () => setInstOpen(true) },
+    models: { icon: <I.Rocket />, label: tr("Model plans"), onClick: () => setAdvisorOpen(true) },
+    integrity: { icon: <I.Alert />, label: tr("Integrity"), onClick: () => setIntegrityOpen(true) },
+    supervisor: { icon: <I.Wand />, label: tr("Supervisor"), onClick: () => setSupOpen(true) },
+    watch: { icon: <I.Eye />, label: tr("Watch"), onClick: () => setWatchOpen(true) },
     ai: { icon: <I.Sparkle />, label: "AI", onClick: () => setAgentOpen(true) },
-    layers: { icon: <I.Layers />, label: "Layers", onClick: () => setLayersOpen((v) => !v), active: layersOpen },
-    lighting: { icon: <I.Light />, label: "Lighting", onClick: () => setLightOpen(true) },
-    film: { icon: <I.Rocket />, label: "Make my film", onClick: () => setFilmOpen(true) },
-    motion: { icon: <I.Sparkle />, label: "Motion", onClick: () => setMotionOpen(true) },
-    dstyle: { icon: <I.Sparkle />, label: "Director style", onClick: () => setDstyleOpen(true) },
-    chat: { icon: <I.Sparkle />, label: "Ask the director", onClick: askDirector },
-    cuts: { icon: <I.Scissors />, label: "Edit cuts", onClick: () => setCutsOpen(true) },
-    grade: { icon: <I.Sliders />, label: "Colour Studio", onClick: () => setGradeOpen(true) },
-    colour: { icon: <I.Lens />, label: "Colour match", onClick: () => setColourOpen(true) },
-    pictures: { icon: <I.ImageIcon />, label: "Changed pictures", onClick: () => setPicturesOpen(true) },
-    cleanup: { icon: <I.Trash />, label: "Clean up", onClick: () => setCleanOpen(true) },
+    layers: { icon: <I.Layers />, label: tr("Layers"), onClick: () => setLayersOpen((v) => !v), active: layersOpen },
+    lighting: { icon: <I.Light />, label: tr("Lighting"), onClick: () => setLightOpen(true) },
+    film: { icon: <I.Rocket />, label: tr("Make my film"), onClick: () => setFilmOpen(true) },
+    motion: { icon: <I.Sparkle />, label: tr("Motion"), onClick: () => setMotionOpen(true) },
+    dstyle: { icon: <I.Sparkle />, label: tr("Director style"), onClick: () => setDstyleOpen(true) },
+    chat: { icon: <I.Sparkle />, label: tr("Ask the director"), onClick: askDirector },
+    cuts: { icon: <I.Scissors />, label: tr("Edit cuts"), onClick: () => setCutsOpen(true) },
+    grade: { icon: <I.Sliders />, label: tr("Colour Studio"), onClick: () => setGradeOpen(true) },
+    colour: { icon: <I.Lens />, label: tr("Colour match"), onClick: () => setColourOpen(true) },
+    pictures: { icon: <I.ImageIcon />, label: tr("Changed pictures"), onClick: () => setPicturesOpen(true) },
+    cleanup: { icon: <I.Trash />, label: tr("Clean up"), onClick: () => setCleanOpen(true) },
   };
   // the top bar has one orange button: the next step on the way from song to film. Everything else is in the Actions menu.
   const primary = primaryAction({ hasPlan: !!plan, directed: !!project.directed, described: shots.filter(described).length, next: nextStep, canRender: !!(keys.fal || keys.kie), toRender: toRender.length, shots: shots.length });
@@ -677,7 +678,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     // the project's mode decides Auto (Local First: ComfyUI; Balanced: cheapest; Premium: best)
     const provider = route?.video.provider ?? defaultProvider(keys);
     const model = route?.video.provider ? route.video.model! : AUTO_MODEL[provider];
-    if (route?.mode === "local" && !route.video.provider) { setError(route.video.reason ?? "Local First: nothing to render with."); return; }
+    if (route?.mode === "local" && !route.video.provider) { setError(route.video.reason ?? tr("Local First: nothing to render with.")); return; }
     try { mergeJobs(await api.queueRender(project.dir, toRender.map((s) => s.id), provider, model, {})); }
     catch (e) { setError(errorText(e)); }
   };
@@ -700,101 +701,101 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
 
   return (
     <div className={`studio ${focus ? "focus" : ""} ${assistOpen && !assistOver ? "assisted" : ""}`}>
-      {focus && <button className="btn ghost focus-exit" onClick={() => setFocusMode(false)}>Exit full screen (Esc)</button>}
-      <nav className="rail" aria-label="Main">
+      {focus && <button className="btn ghost focus-exit" onClick={() => setFocusMode(false)}>{tr("Exit full screen (Esc)")}</button>}
+      <nav className="rail" aria-label={tr("Main")}>
         <div className="logo"><I.Mark size={26} /></div>
-        <RailBtn icon={<I.Home />} label="Home" onClick={onHome} />
-        <RailBtn icon={<I.Folder />} label="Project" onClick={() => { setSel(null); setInspector(true); }} />
-        <RailBtn icon={<I.Assets />} label="Assets" onClick={() => setAssetsOpen(true)} />
-        <RailBtn icon={<I.Studio />} label="Studio" active />
+        <RailBtn icon={<I.Home />} label={tr("Home")} onClick={onHome} />
+        <RailBtn icon={<I.Folder />} label={tr("Project")} onClick={() => { setSel(null); setInspector(true); }} />
+        <RailBtn icon={<I.Assets />} label={tr("Assets")} onClick={() => setAssetsOpen(true)} />
+        <RailBtn icon={<I.Studio />} label={tr("Studio")} active />
         <div className="rail-mid">
           {(director || moreTools) && groups.map((g) => <RailGroup key={g.id} id={g.id} label={g.label} hint={g.hint} current={g.current} open={openGroup === g.id} onOpen={(o) => setOpenGroup((now) => (o ? g.id : now === g.id ? null : now))}>{g.tools.map((id) => <RailBtn key={id} {...railTool[id]} />)}</RailGroup>)}
-          {!director && <button className="rail-fold rail-more-toggle" aria-expanded={moreTools} aria-label={moreTools ? "Less tools" : "More tools"} onClick={() => { setMoreTools(!moreTools); writeFlag("pf-rail-more", !moreTools); }}
-                               title={moreTools ? "Put the specialist tools away" : "Planning, cast, shot and finishing tools. Director Mode shows them always."}><span>{moreTools ? "Less" : "More"}</span><I.Chevron size={10} /></button>}
+          {!director && <button className="rail-fold rail-more-toggle" aria-expanded={moreTools} aria-label={moreTools ? tr("Less tools") : tr("More tools")} onClick={() => { setMoreTools(!moreTools); writeFlag("pf-rail-more", !moreTools); }}
+                               title={moreTools ? tr("Put the specialist tools away") : tr("Planning, cast, shot and finishing tools. Director Mode shows them always.")}><span>{moreTools ? tr("Less") : tr("More")}</span><I.Chevron size={10} /></button>}
         </div>
-        {plan && <RailBtn icon={<I.Check />} label="Check" onClick={() => setCheckOpen(true)} />}
-        {plan && <RailBtn icon={<I.Alert />} label="Alerts" onClick={() => setNoticesOpen(true)} badge={noticeInfo.count} />}
-        {plan && <RailBtn icon={<I.Review />} label="Review" onClick={() => setReviewing(true)} badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />}
-        {plan && <RailBtn icon={<I.Export />} label="Export" onClick={() => setExporting(true)} />}
-        <RailBtn icon={<I.Gear />} label="Settings" onClick={onSettings} />
+        {plan && <RailBtn icon={<I.Check />} label={tr("Check")} onClick={() => setCheckOpen(true)} />}
+        {plan && <RailBtn icon={<I.Alert />} label={tr("Alerts")} onClick={() => setNoticesOpen(true)} badge={noticeInfo.count} />}
+        {plan && <RailBtn icon={<I.Review />} label={tr("Review")} onClick={() => setReviewing(true)} badge={shots.filter((s) => needsAttention(takes.get(s.id))).length} />}
+        {plan && <RailBtn icon={<I.Export />} label={tr("Export")} onClick={() => setExporting(true)} />}
+        <RailBtn icon={<I.Gear />} label={tr("Settings")} onClick={onSettings} />
       </nav>
 
       <main className="center">
         <header className="topbar">
           <div>
             <div className="title">{project.project.title}</div>
-            {map && <div className="meta num">{Math.round(map.bpm)} BPM · {fmtTime(map.duration)} · {shots.length} shots
-              {project.directed ? " · Directed" : plan ? " · Planned from script" : ""}</div>}
+            {map && <div className="meta num">{Math.round(map.bpm)}{" "}{tr("BPM ·")}{" "}{fmtTime(map.duration)} · {shots.length}{" "}{tr("shots")}
+              {project.directed ? tr(" · Directed") : plan ? tr(" · Planned from script") : ""}</div>}
           </div>
           <div className="grow" />
-          <div className="mode-toggle" role="group" aria-label="Mode">
-            <button className={`mode-simple ${!director ? "on" : ""}`} aria-pressed={!director} onClick={() => setDirector(false)} title="The short path: song, story, cast, shots, make it"><I.Wand size={14} /> Simple</button>
-            <button className={`mode-director ${director ? "on" : ""}`} aria-pressed={director} onClick={() => setDirector(true)} title="Every tool: timeline layers, per-shot models and prompts, budget and agents"><I.Clapper size={14} /> Director Mode</button>
+          <div className="mode-toggle" role="group" aria-label={tr("Mode")}>
+            <button className={`mode-simple ${!director ? "on" : ""}`} aria-pressed={!director} onClick={() => setDirector(false)} title={tr("The short path: song, story, cast, shots, make it")}><I.Wand size={14} />{" "}{tr("Simple")}</button>
+            <button className={`mode-director ${director ? "on" : ""}`} aria-pressed={director} onClick={() => setDirector(true)} title={tr("Every tool: timeline layers, per-shot models and prompts, budget and agents")}><I.Clapper size={14} />{" "}{tr("Director Mode")}</button>
           </div>
-          {night?.active && <button className="spend-chip route-chip" title="Stop the overnight render" onClick={async () => setNight(await api.overnight(project.dir, "stop"))}>
-            <span className="spin sm" /> Overnight · {night.with_video}/{night.shots}</button>}
+          {night?.active && <button className="spend-chip route-chip" title={tr("Stop the overnight render")} onClick={async () => setNight(await api.overnight(project.dir, "stop"))}>
+            <span className="spin sm" />{" "}{tr("Overnight ·")}{" "}{night.with_video}/{night.shots}</button>}
           <QueueChip q={queue} onOpen={() => setQueueOpen(true)} />
           <RouteChip dir={project.dir} onOpen={() => setRouteOpen(true)} sig={jobs.filter((j) => j.state === "ready").length + ":" + jobs.length} />
           <FileMenu folds={!!plan} />
           {plan && <div className="menu-wrap" ref={actionsRef}>
-            <button className="btn ghost" onClick={() => setMediaMenu((v) => !v)} aria-expanded={mediaMenu} aria-haspopup="menu" title="Everything else you can do with this film">Actions ▾</button>
+            <button className="btn ghost" onClick={() => setMediaMenu((v) => !v)} aria-expanded={mediaMenu} aria-haspopup="menu" title={tr("Everything else you can do with this film")}>{tr("Actions ▾")}</button>
             {mediaMenu && <div className="menu glass tb-actions" role="menu" onClick={() => setMediaMenu(false)}>
-              <button role="menuitem" onClick={() => setCommanding(true)}><b>Ask the Director…</b><span>Tell it what to change, in plain words. <kbd>Ctrl K</kbd></span></button>
-              <div className="menu-h" role="presentation">Make the film</div>
-              <button role="menuitem" onClick={() => setAutopilot(true)}><b>Autopilot…</b><span>Song to finished video, stopping only for your decisions.</span></button>
-              {board && <button role="menuitem" onClick={() => setSelecting(true)}><b>Select &amp; review…</b><span>Choose shots, approve their keyframes, then pay for video only where the still is right.</span></button>}
-              {Object.keys(pendingKf).length > 0 && <button role="menuitem" onClick={() => setApprovingKf(true)}><b>Approve {Object.keys(pendingKf).length} keyframe{Object.keys(pendingKf).length === 1 ? "" : "s"}…</b><span>The newest keyframe for every shot that has none approved.</span></button>}
-              {(keys.fal || keys.kie) && toRender.length > 1 && board && <button role="menuitem" onClick={() => setTesting(true)}><b>Test one shot first…</b><span>Render a single shot to see the look before paying for the rest.</span></button>}
-              {(keys.fal || keys.kie) && toRender.length > 0 && <button role="menuitem" onClick={() => setConfirmAll(true)}><b>Render {toRender.length === shots.length ? "all" : toRender.length} shots…</b><span>Shows the price first.</span></button>}
-              <button role="menuitem" disabled={!!job} onClick={directVideo}><b>{project.directed ? "Direct again…" : "Direct My Video…"}</b>
-                <span>{project.directed ? "Plan the shots again from the song. Your edits to the plan are asked about first." : "Let the Director plan every shot on the beat of the song (free)."}</span></button>
-              <div className="menu-h" role="presentation">Your own media</div>
+              <button role="menuitem" onClick={() => setCommanding(true)}><b>{tr("Ask the Director…")}</b><span>{tr("Tell it what to change, in plain words.")}{" "}<kbd>Ctrl K</kbd></span></button>
+              <div className="menu-h" role="presentation">{tr("Make the film")}</div>
+              <button role="menuitem" onClick={() => setAutopilot(true)}><b>{tr("Autopilot…")}</b><span>{tr("Song to finished video, stopping only for your decisions.")}</span></button>
+              {board && <button role="menuitem" onClick={() => setSelecting(true)}><b>{tr("Select & review…")}</b><span>{tr("Choose shots, approve their keyframes, then pay for video only where the still is right.")}</span></button>}
+              {Object.keys(pendingKf).length > 0 && <button role="menuitem" onClick={() => setApprovingKf(true)}><b>{tr("Approve")}{" "}{Object.keys(pendingKf).length}{" "}{tr("keyframe")}{Object.keys(pendingKf).length === 1 ? "" : "s"}…</b><span>{tr("The newest keyframe for every shot that has none approved.")}</span></button>}
+              {(keys.fal || keys.kie) && toRender.length > 1 && board && <button role="menuitem" onClick={() => setTesting(true)}><b>{tr("Test one shot first…")}</b><span>{tr("Render a single shot to see the look before paying for the rest.")}</span></button>}
+              {(keys.fal || keys.kie) && toRender.length > 0 && <button role="menuitem" onClick={() => setConfirmAll(true)}><b>{tr("Render")}{" "}{toRender.length === shots.length ? tr("all") : toRender.length}{" "}{tr("shots…")}</b><span>{tr("Shows the price first.")}</span></button>}
+              <button role="menuitem" disabled={!!job} onClick={directVideo}><b>{project.directed ? tr("Direct again…") : tr("Direct My Video…")}</b>
+                <span>{project.directed ? tr("Plan the shots again from the song. Your edits to the plan are asked about first.") : tr("Let the Director plan every shot on the beat of the song (free).")}</span></button>
+              <div className="menu-h" role="presentation">{tr("Your own media")}</div>
               <button role="menuitem" onClick={async () => {
                 try { const r = await addMediaToTimeline(project.dir, sel?.kind === "shot" ? sel.id : undefined); if (r) { mediaChanged();
                   setMediaNote(`Placed ${r.placed.length} file${r.placed.length === 1 ? "" : "s"}${r.skipped.length ? `; ${r.skipped.length} not placed (${r.skipped[0].reason})` : ""}.`); } }
                 catch (e) { setMediaNote(errorText(e)); } }}>
-                <b>Add images and clips…</b><span>One per empty shot, in order{sel?.kind === "shot" ? `, from ${sel.id}` : ""}. Free.</span></button>
+                <b>{tr("Add images and clips…")}</b><span>{tr("One per empty shot, in order")}{sel?.kind === "shot" ? tr(", from {id}", { id: sel.id }) : ""}{tr(". Free.")}</span></button>
               <button role="menuitem" onClick={() => setFrameOpen(true)}>
-                <b>Insert a frame…</b><span>A card, picture, clip or generated shot of your own length{sel?.kind === "shot" ? `, next to ${sel.id}` : ""}.</span></button>
+                <b>{tr("Insert a frame…")}</b><span>{tr("A card, picture, clip or generated shot of your own length")}{sel?.kind === "shot" ? tr(", next to {id}", { id: sel.id }) : ""}.</span></button>
               <button role="menuitem" disabled={stillable === 0} onClick={async () => {
                 try { const r = await api.media<{ made: string[] }>(project.dir, "stills"); mediaChanged();
                   setMediaNote(`${r.made.length} moving stills made. Export any time; render video later only where you want it.`); } catch (e) { setMediaNote(errorText(e)); } }}>
-                <b>Moving stills from keyframes ({stillable})</b><span>Shots with a keyframe but no video get a slow camera move. Free.</span></button>
-              <div className="menu-h" role="presentation">While you sleep</div>
+                <b>{tr("Moving stills from keyframes ({stillable})", { stillable: stillable })}</b><span>{tr("Shots with a keyframe but no video get a slow camera move. Free.")}</span></button>
+              <div className="menu-h" role="presentation">{tr("While you sleep")}</div>
               {plan && <button role="menuitem" disabled={!!night?.active} onClick={() => { setMediaMenu(false); setFilmOpen(true); }}>
-                <b>Make my film, with a spending limit…</b><span>The keyframes and videos on the cloud, then the film, up to the most you allow. You see the price first.</span></button>}
+                <b>{tr("Make my film, with a spending limit…")}</b><span>{tr("The keyframes and videos on the cloud, then the film, up to the most you allow. You see the price first.")}</span></button>}
               <button role="menuitem" disabled={!night?.ready || !!night?.active} onClick={async () => {
                 try {
                   let r = await api.overnight<{ keyframes_queued?: number; needs_confirm?: boolean; keyframes?: number; label?: string; provider?: string; usd?: number }>(project.dir, "start");
                   if (r.needs_confirm) {
-                    if (!await ask(`Hybrid overnight: ${r.keyframes} keyframes on ${r.label} (${r.provider}) for about $${(r.usd ?? 0).toFixed(2)}, then every video free on your ComfyUI, then the export. Start?`)) return;
+                    if (!await ask(tr("Hybrid overnight: {keyframes} keyframes on {label} ({provider}) for about ${n}, then every video free on your ComfyUI, then the export. Start?", { keyframes: r.keyframes, label: r.label, provider: r.provider, n: (r.usd ?? 0).toFixed(2) }))) return;
                     r = await api.overnight(project.dir, "start", true);
                   }
                   setNight(await api.overnight(project.dir, "status"));
                   setMediaNote(`Overnight started: ${r.keyframes_queued ?? 0} keyframes first, then videos on ComfyUI, then an export. Leave PULSEFRAME and ComfyUI running.`); }
                 catch (e) { setMediaNote(errorText(e)); } }}>
-                <b>Render overnight on ComfyUI</b><span>{!night?.ready ? "Needs ComfyUI with a video workflow (Settings → This computer → Find ComfyUI)."
-                  : (night as { keyframes_from?: string }).keyframes_from === "comfyui" ? "Keyframes, videos and the final cut on your own computer, while you sleep. Free."
-                  : "Hybrid: keyframes on Kie (price shown first), videos free on ComfyUI, then the final cut."}</span></button>
+                <b>{tr("Render overnight on ComfyUI")}</b><span>{!night?.ready ? tr("Needs ComfyUI with a video workflow (Settings → This computer → Find ComfyUI).")
+                  : (night as { keyframes_from?: string }).keyframes_from === "comfyui" ? tr("Keyframes, videos and the final cut on your own computer, while you sleep. Free.")
+                  : tr("Hybrid: keyframes on Kie (price shown first), videos free on ComfyUI, then the final cut.")}</span></button>
               <FileSection />
             </div>}
           </div>}
-          {plan && <button className="icon-btn cmd-btn" onClick={() => setCommanding(true)} title="Ask the Director: tell it what to change, in plain words (Ctrl+K)" aria-label="Ask the Director"><I.Sparkle size={18} /></button>}
+          {plan && <button className="icon-btn cmd-btn" onClick={() => setCommanding(true)} title={tr("Ask the Director: tell it what to change, in plain words (Ctrl+K)")} aria-label={tr("Ask the Director")}><I.Sparkle size={18} /></button>}
           {primary && <button className="btn hero" onClick={runPrimary} disabled={primary.id === "direct" && !!job} title={primary.title} data-primary={primary.id}>{primary.label}</button>}
           <WorkspaceMenu active={activeWorkspace(layoutNow)} current={layoutNow} onApply={applyLayout} />
-          <button className="icon-btn" onClick={() => setFocusMode(true)} title="Full screen: just the video (F)" aria-label="Full screen">⛶</button>
-          <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? "Hide the timeline (Ctrl+J)" : "Show the timeline (Ctrl+J)"} aria-label={timelineOpen ? "Hide the timeline" : "Show the timeline"} aria-pressed={timelineOpen}><I.PanelBottom /></button>
-          <button className="icon-btn" onClick={() => setInspector((v) => !v)} title="Inspector" aria-label="Toggle inspector"><I.Panel /></button>
+          <button className="icon-btn" onClick={() => setFocusMode(true)} title={tr("Full screen: just the video (F)")} aria-label={tr("Full screen")}>⛶</button>
+          <button className="icon-btn" onClick={() => setTimelineOpen((v) => !v)} title={timelineOpen ? tr("Hide the timeline (Ctrl+J)") : tr("Show the timeline (Ctrl+J)")} aria-label={timelineOpen ? tr("Hide the timeline") : tr("Show the timeline")} aria-pressed={timelineOpen}><I.PanelBottom /></button>
+          <button className="icon-btn" onClick={() => setInspector((v) => !v)} title={tr("Inspector")} aria-label={tr("Toggle inspector")}><I.Panel /></button>
         </header>
         {plan && <GoldenStrip calm onTour={() => setTourOpen(true)} input={goldenIn} onGo={goStep}
-          extra={!director && <button className="btn small sm-open" onClick={() => setCardsOpen(true)} title="One card per shot. Say what we see, make the pictures, then the video"><I.Wand size={14} /> Shot cards</button>} />}
+          extra={!director && <button className="btn small sm-open" onClick={() => setCardsOpen(true)} title={tr("One card per shot. Say what we see, make the pictures, then the video")}><I.Wand size={14} />{" "}{tr("Shot cards")}</button>} />}
         {!assistOpen && whatsNext}
 
         {!plan && onProduce && <div className="pr-callout">
           <span className="pr-callout-ic"><I.Sparkle size={20} /></span>
-          <div><b>Want the whole production planned for you?</b>
-            <span>The Producer designs the cast, outfits, props, places, movement and every shot from your song. You approve each step, and it makes no pictures or videos until you say so.</span></div>
-          <Cta icon={<I.Rocket size={16} />} onClick={onProduce}>Create the production</Cta></div>}
+          <div><b>{tr("Want the whole production planned for you?")}</b>
+            <span>{tr("The Producer designs the cast, outfits, props, places, movement and every shot from your song. You approve each step, and it makes no pictures or videos until you say so.")}</span></div>
+          <Cta icon={<I.Rocket size={16} />} onClick={onProduce}>{tr("Create the production")}</Cta></div>}
         {!plan && <CreativeDirections project={project} onPlanned={onReload} onSettings={onSettings} />}
         <div className="viewer-wrap" style={plan ? undefined : { display: "none" }}>
           <div className="stage">
@@ -807,8 +808,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               shown && boardShot.get(shown.id)?.keyframe ? <img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${boardShot.get(shown.id)!.keyframe}`)} /> : null}
             {shown ? <Storyboard shot={shown} scene={scenes.find((s) => s.number === shown.scene)} job={latest.get(shown.id)}
                                  hidden={!!boardShot.get(shown.id)?.preview || !!boardShot.get(shown.id)?.keyframe} /> :
-              idle ? <><img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${idle.src}`)} /><span className="viewer-idle" role="note">Preview: {idle.id} {idle.what}, not playing</span></> :
-              <div className="empty">{plan ? "Press play to preview the song map" : "Add a script or press Direct My Video to plan shots"}</div>}
+              idle ? <><img className="clip" alt="" src={api.mediaUrl(`${project.dir}/${idle.src}`)} /><span className="viewer-idle" role="note">{tr("Preview: {id} {what}, not playing", { id: idle.id, what: idle.what })}</span></> :
+              <div className="empty">{plan ? tr("Press play to preview the song map") : tr("Add a script or press Direct My Video to plan shots")}</div>}
             {plan && <PlayerBroll dir={project.dir} time={time} playing={playing} stamp={`${brollOpen}:${jobs.length}:${histTick}`} />}
             <PlayerOverlays dir={project.dir} time={time} beat={beatGrid(map)} accents={map?.accents} selected={layersOpen ? layerSel : null} onSelect={layersOpen ? setLayerSel : undefined} />
             <div className="subtitle" style={{ opacity: lyric ? 1 : 0 }}>{lyric?.text ?? ""}</div>
@@ -816,19 +817,19 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
           </div>
           {layersOpen && focusLayer && <LayerStrip layer={focusLayer} duration={map?.duration ?? 0} time={time} onSeek={seek} />}
           <div className="transport glass">
-            <button className="icon-btn" onClick={() => seek(0)} aria-label="Back to start"><I.SkipBack size={18} /></button>
-            <button className="play-btn" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>{playing ? <I.Pause /> : <I.Play />}</button>
-            <button className="icon-btn" onClick={() => seek((map?.duration ?? 0))} aria-label="To end"><I.SkipFwd size={18} /></button>
+            <button className="icon-btn" onClick={() => seek(0)} aria-label={tr("Back to start")}><I.SkipBack size={18} /></button>
+            <button className="play-btn" onClick={toggle} aria-label={playing ? tr("Pause") : tr("Play")}>{playing ? <I.Pause /> : <I.Play />}</button>
+            <button className="icon-btn" onClick={() => seek((map?.duration ?? 0))} aria-label={tr("To end")}><I.SkipFwd size={18} /></button>
             <div className="time num">{fmtTime(time)} / {fmtTime(map?.duration ?? 0)}</div>
-            <button className="btn small ghost" onClick={() => { if (playing) toggle(); setPreviewOpen(true); }} title="A quick small version of the next few seconds, with layers and sound" disabled={!plan}>Preview</button>
-            {plan && <button className="btn small ghost" onClick={() => { const sh = shots.find((s) => time >= s.start && time < s.end); if (sh) brollFor(sh.id); else { setBrollOver(null); setBrollOpen(true); } }} title="Lay a cutaway video or picture over the shot you are looking at (free: nothing is rendered)">Add B-roll</button>}
+            <button className="btn small ghost" onClick={() => { if (playing) toggle(); setPreviewOpen(true); }} title={tr("A quick small version of the next few seconds, with layers and sound")} disabled={!plan}>{tr("Preview")}</button>
+            {plan && <button className="btn small ghost" onClick={() => { const sh = shots.find((s) => time >= s.start && time < s.end); if (sh) brollFor(sh.id); else { setBrollOver(null); setBrollOpen(true); } }} title={tr("Lay a cutaway video or picture over the shot you are looking at (free: nothing is rendered)")}>{tr("Add B-roll")}</button>}
             <input className="scrub" type="range" min={0} max={map?.duration ?? 0} step={0.04} value={Math.min(time, map?.duration ?? 0)}
-                   aria-label="Scrub through the video" onChange={(e) => seek(Number(e.target.value))}
+                   aria-label={tr("Scrub through the video")} onChange={(e) => seek(Number(e.target.value))}
                    style={{ ["--v" as string]: `${map?.duration ? (time / map.duration) * 100 : 0}%` }} />
             <div className="volume">
-              <button className="icon-btn" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"} title={muted ? "Unmute" : "Mute"}>
+              <button className="icon-btn" onClick={() => setMuted((m) => !m)} aria-label={muted ? tr("Unmute") : tr("Mute")} title={muted ? tr("Unmute") : tr("Mute")}>
                 {muted || volume === 0 ? <I.Mute size={18} /> : <I.Volume size={18} />}</button>
-              <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} aria-label="Volume"
+              <input type="range" min={0} max={1} step={0.01} value={muted ? 0 : volume} aria-label={tr("Volume")}
                      onChange={(e) => { setVolume(Number(e.target.value)); setMuted(false); }}
                      style={{ ["--v" as string]: `${(muted ? 0 : volume) * 100}%` }} />
             </div>
@@ -836,8 +837,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         </div>
       </main>
 
-      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label="Inspector" style={inspector ? { width: inspectorWidth(inspW) } : undefined}>
-        {inspector && <div className="insp-resize" onPointerDown={dragInspector} title="Drag to resize" role="separator" aria-orientation="vertical" />}
+      <aside className={`inspector ${inspector ? "" : "collapsed"}`} aria-label={tr("Inspector")} style={inspector ? { width: inspectorWidth(inspW) } : undefined}>
+        {inspector && <div className="insp-resize" onPointerDown={dragInspector} title={tr("Drag to resize")} role="separator" aria-orientation="vertical" />}
         {layersOpen && <LayersPanel docked dir={project.dir} time={time} selected={layerSel} onSelect={setLayerSel} onFocus={setFocusLayer} onClose={() => { setLayersOpen(false); setLayerSel(null); setFocusLayer(null); }} />}
         <div className="insp-host" style={layersOpen ? { display: "none" } : { display: "contents" }}>
         <Inspector key={histTick} sel={sel} shots={shots} scenes={scenes} map={map} plan={plan} director={director} project={project}
@@ -862,8 +863,8 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                          {board && <ShotRefs dir={project.dir} shot={boardShot.get(s.id)} library={board.library} thumbs={thumbs} want={want} onChanged={reloadBoard} />}
                          <Previs dir={project.dir} shotId={s.id} />
                          <ShotCamera dir={project.dir} shotId={s.id} sceneShotIds={shots.filter((x) => x.scene === s.scene).map((x) => x.id)} onChanged={mediaChanged} />
-                         <Fold id="shot-acting" title="Acting" hint="how it is played, beats, dance"><ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} /></Fold>
-                         <Fold id="shot-continuity" title="Continuity" hint="where this shot starts from"><ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} /></Fold>
+                         <Fold id="shot-acting" title={tr("Acting")} hint={tr("how it is played, beats, dance")}><ShotPerformance dir={project.dir} shotId={s.id} onChanged={reloadBoard} /></Fold>
+                         <Fold id="shot-continuity" title={tr("Continuity")} hint={tr("where this shot starts from")}><ShotContinuity dir={project.dir} shotId={s.id} onChanged={mediaChanged} /></Fold>
                        </>,
                        keyframe: (go) => <>
                          <KeyframeLook dir={project.dir} shotId={s.id} own={ownLooks} filmLook={look.style} sceneLook={effectiveLook(ownLooks ? { scenes: ownLooks.scenes } : null, s.id, s.scene, look.style)}
@@ -891,7 +892,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       </aside>
 
       {tourOpen && plan && <Tour right={(inspector ? inspW : 0) + 28} onClose={() => setTourOpen(false)} />}
-      {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label="Show the timeline" title="Show the timeline (Ctrl+J)"><I.PanelBottom size={14} /> Show the timeline <span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
+      {!timelineOpen && <button className="tl-restore" onClick={() => setTimelineOpen(true)} aria-label={tr("Show the timeline")} title={tr("Show the timeline (Ctrl+J)")}><I.PanelBottom size={14} />{" "}{tr("Show the timeline")}{" "}<span className="dim num">{fmtTime(time)}{map ? ` / ${fmtTime(map.duration)}` : ""}</span></button>}
       {timelineOpen && <Timeline key={project.dir} onInsertShot={plan ? () => { setFrameAt(time); setFrameOpen(true); } : undefined} onSpoken={() => setSpokenOpen(true)} onBroll={plan ? () => { setBrollOver(null); setBrollOpen(true); } : undefined} compact={tlCompact} onCompact={() => setTlCompact((v) => !v)} map={map} time={time} sel={sel} flagged={flagged} dir={project.dir} board={board?.shots ?? []} thumbs={thumbs} want={want}
                 layerSel={layerSel} onLayerSelect={(id) => { setLayerSel(id); if (id) setLayersOpen(true); }} onBoardChanged={reloadBoard}
                 onOpen={(id) => setViewing(id)}
@@ -960,11 +961,11 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
       {queueOpen && <RenderQueueSheet dir={project.dir} jobs={jobs} shots={shots} onJob={(j) => mergeJobs([j])} onClose={() => setQueueOpen(false)} onReview={() => setReviewing(true)}
                                       onShow={(id) => { setSel({ kind: "shot", id }); const sh = shots.find((x) => x.id === id); if (sh) seek(sh.start); }} />}
       {batch && !reviewing && !queueOpen && <div className="toast glass batch-toast" role="status">
-        <div className="t">{batch.failed ? "Renders finished, with problems" : "Renders finished"}</div>
-        <div className="s">{batch.text}{batch.failed ? " The failed ones are listed in the queue with the reason." : " Each take is being checked; Review shows what needs a second look."}</div>
-        <div className="cmd-changed"><button className="btn small primary" onClick={() => { setBatch(null); setReviewing(true); }}>Open Review</button>
-          <button className="btn small ghost" onClick={() => { setBatch(null); setQueueOpen(true); }}>See the queue</button>
-          <button className="btn small ghost" onClick={() => setBatch(null)}>Dismiss</button></div>
+        <div className="t">{batch.failed ? tr("Renders finished, with problems") : tr("Renders finished")}</div>
+        <div className="s">{batch.text}{batch.failed ? tr(" The failed ones are listed in the queue with the reason.") : tr(" Each take is being checked; Review shows what needs a second look.")}</div>
+        <div className="cmd-changed"><button className="btn small primary" onClick={() => { setBatch(null); setReviewing(true); }}>{tr("Open Review")}</button>
+          <button className="btn small ghost" onClick={() => { setBatch(null); setQueueOpen(true); }}>{tr("See the queue")}</button>
+          <button className="btn small ghost" onClick={() => setBatch(null)}>{tr("Dismiss")}</button></div>
       </div>}
       {reviewing && <ReviewSheet dir={project.dir} shots={shots} jobs={jobs.filter((j) => j.plan === planName)} inUse={Object.fromEntries((board?.shots ?? []).map((b) => [b.id, b.approved]))} keys={keys} onJobs={mergeJobs} onQueue={() => setQueueOpen(true)}
                                  onChanged={() => { reloadBoard(); mediaChanged(); }}
@@ -1008,91 +1009,90 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         shots={shots.map((s) => ({ id: s.id, start: s.start }))}
         onShot={(id) => { const sh = shots.find((x) => x.id === id); setSel({ kind: "shot", id }); setInspector(true); if (sh) seek(sh.start); }}
         commands={([
-          plan && { id: "director", label: "Ask the Director", hint: "Change the video in plain words", keys: "Ctrl+K", run: () => setCommanding(true) },
-          plan && { id: "direct", label: project.directed ? "Direct again" : "Direct my video", hint: "Plan every shot on the beat (free)", run: directVideo },
-          plan && (keys.fal || keys.kie) && toRender.length > 0 && { id: "render", label: `Render ${toRender.length === shots.length ? "all" : toRender.length} shots`, hint: "Shows the price first", run: () => setConfirmAll(true) },
-          plan && board && (keys.fal || keys.kie) && toRender.length > 1 && { id: "testshot", label: "Test one shot first", hint: "Render one shot to see the look before paying for the rest", run: () => setTesting(true) },
-          plan && board && { id: "select", label: "Select & review", hint: "Choose shots, approve keyframes, pay for video where it is right", run: () => setSelecting(true) },
-          plan && { id: "preview", label: "Preview the next seconds", hint: "A small quick version with layers and sound", run: () => { if (playing) toggle(); setPreviewOpen(true); } },
-          plan && { id: "export", label: "Export the film", keys: "Ctrl+E", run: () => setExporting(true) },
-          plan && { id: "send_editor", label: "Send to Premiere, Resolve or After Effects", hint: "Keep editing the exported film in another program", run: () => window.dispatchEvent(new CustomEvent("pf-file", { detail: "send_editor" })) },
-          plan && { id: "layers", label: layersOpen ? "Close the Layers panel" : "Open the Layers panel", hint: "Text, pictures, shapes drawn over the film", keys: "Y", run: () => setLayersOpen((v) => !v) },
-          plan && { id: "colour", label: "Colour match", hint: "Even out brightness and colour between shots", run: () => setColourOpen(true) },
-          plan && { id: "clean", label: "Clean up unused videos and pictures", run: () => setCleanOpen(true) },
-          plan && { id: "frame", label: "Insert a frame", hint: "A card, picture, clip or generated shot", run: () => setFrameOpen(true) },
-          plan && { id: "watch", label: "Watch my film", hint: "An AI watches a small preview of one part of the film with its sound and writes notes (sends the preview to Google Gemini; shows the price first)", run: () => setWatchOpen(true) },
-          plan && { id: "supervisor", label: "Supervisor", hint: "Checks of the whole film", run: () => setSupOpen(true) },
-          plan && { id: "acting", label: "Acting", run: () => setPerfOpen(true) },
-          plan && { id: "continuity", label: "Continuity", run: () => setContOpen(true) },
-          plan && { id: "pictures", label: "Changed pictures", hint: "Shots still holding an earlier picture of a character, set or prop (free)", run: () => setPicturesOpen(true) },
-          plan && { id: "review", label: "Review", run: () => setReviewing(true) },
-          plan && { id: "notices", label: noticeInfo.count ? `Notifications (${noticeInfo.count})` : "Notifications", hint: "Failed renders, shots to look at and keyframes waiting, in one list", run: () => setNoticesOpen(true) },
-          plan && { id: "cast", label: "Cast board", hint: "Who wears what, scene by scene, and where it drifts or changes", run: () => setCastOpen(true) },
-          plan && { id: "lanes", label: "Sound and words", hint: "The song, beats, words, each shot's own sound and your layers on one clock", run: () => setLanesOpen(true) },
-          plan && { id: "production", label: "Production run", hint: "The supervised production: what is left to make, the money reserved, and the one batch waiting for your answer (nothing is queued or charged here)", run: () => setProdOpen(true) },
-          plan && { id: "shot-cards", label: "Shot cards", hint: "One card per shot: the lyric, what we see and its picture, with the models and the two buttons that make it", run: () => setCardsOpen(true) },
-          plan && { id: "broll", label: "B-roll", hint: "Cutaway shots laid over the film: direct a shot, make it like any other, then place, move, trim and split it on the song (free: nothing is rendered here)", run: () => { setBrollOver(null); setBrollOpen(true); } },
-          plan && { id: "dreview", label: "Director's review", hint: "Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)", run: () => setDreviewOpen(true) },
-          plan && { id: "versions", label: "Versions and A/B cuts", hint: "Save this cut, try another, and compare the two (your choices only; no media is copied or changed)", run: () => setVersionsOpen(true) },
-          plan && { id: "model-plans", label: "Model plans: Economy, Balanced, Premium", hint: "The right model for each shot, three ways, with what each costs; nothing is spent", run: () => setAdvisorOpen(true) },
-          { id: "spoken", label: "Spoken lines: characters who talk, a narrator", hint: "Write what people say and when, give each speaker a voice (or your own recording); the lines are laid over the song, shown on the timeline and sent to your editor as their own track", run: () => setSpokenOpen(true) },
-          plan && { id: "instruments", label: "Instruments: show what the music plays", hint: "Say which instruments the song has and when; shots where one plays get a recommendation to show it being played", run: () => setInstOpen(true) },
-          { id: "art-style", label: "Art style: the look and its rules", hint: "The style of the whole video, its proportions, palette, lighting, materials and animation rules, and a different look for one scene", run: () => setStyleOpen(true) },
-          plan && { id: "make-my-film", label: "Make my film: keyframes, videos and export on the cloud, up to a spending limit", hint: "Prices the whole film first, asks for the most it may spend, checks that limit against what was really charged before every batch, and stops there", run: () => setFilmOpen(true) },
-          plan && { id: "chat", label: "Ask the director: say what you want", hint: "Chat with an assistant that looks at your project and suggests or makes changes with the film's own tools (direct it like a filmmaker, give a note, check before export). A change is a suggestion you apply; a render is only ever a suggestion with its price", run: askDirector },
-          plan && { id: "dstyle", label: "Director style: direct in the manner of a filmmaker", hint: "Choose a manner (Coogler, Nolan, Villeneuve and others) or describe your own; only its craft (pace, camera, light, acting) reaches the Director, never a name, and your look is not changed (free to choose)", run: () => setDstyleOpen(true) },
-          plan && { id: "motion", label: "Motion: animated lyrics, titles and section labels", hint: "Recipes that make ordinary layers from your song (lyrics that follow its energy, a title card, a lower third, end credits, section labels); you see what they would make first, and can change every layer by hand (free)", run: () => setMotionOpen(true) },
-          plan && { id: "edit-cuts", label: "Edit cuts: move a cut on the song, reverse or freeze a shot", hint: "Move the cut between two shots (the film and the song keep their length), snap it to a beat, bar or phrase, play a shot backwards or hold its picture still, with undo (free; no take is touched)", run: () => setCutsOpen(true) },
-          plan && { id: "colour-studio", label: "Colour Studio: grade the film, a scene or a shot, and .cube LUTs", hint: "A creative look on top of your pictures, with before and after, saved looks and undo; applied when you export, never to the takes (free)", run: () => setGradeOpen(true) },
-          { id: "presets", label: "Creative presets: recipes for the look, acting and delivery", hint: "Stack a kind of video, a music treatment, an acting style, a look and a delivery; preview what would change, apply it and undo it. Nothing is made or charged, and what you already chose is kept", run: () => setPresetsOpen(true) },
-          plan && { id: "performance-director", label: "Performance Director: emotion, characters, acting beats", hint: "What the song feels, what each person feels inside and shows outside, acting beats timed on the song, and dials such as more restrained or longer hesitation; AI drafts show their price first and dancing is never added unasked", run: () => setPdOpen(true) },
-          plan && { id: "direction", label: "Scene direction: how each scene is played", hint: "Naturalistic, restrained, expressive, symbolic dance or full choreography for each scene, read from the screenplay, with the reasons; your choice wins", run: () => setDirectionOpen(true) },
-          plan && { id: "integrity", label: "Shot integrity: will each shot show its actions?", hint: "Free check of every shot's time and actions before you pay for video; repairs by Start and End frames or by splitting the shot", run: () => setIntegrityOpen(true) },
-          plan && { id: "voices", label: "Voices: who sings or speaks each line", hint: "Say who sings, speaks or raps each lyric line (duets, spoken parts); the Director, lip-sync and the dance use it", run: () => setVoicesOpen(true) },
-          plan && { id: "dance", label: "Dance Studio", hint: "Browse dances from around the world and design the choreography for your song from them (free, instant, nothing is sent)", run: () => setDanceOpen(true) },
-          plan && { id: "prepare", label: "Prepare my video (free)", hint: "Listens to the voices, designs the dance if there is none and runs every free check in one go (nothing is sent or charged)", run: () => { setPrepareFirst(true); setCheckOpen(true); } },
-          plan && { id: "checkup", label: "Check my video", hint: "Every free check in one list: the Export check, pacing, the Director's review and the Supervisor (nothing is sent or charged)", run: () => setCheckOpen(true) },
-          plan && { id: "agent", label: "Agent suggestions", hint: "What an AI agent has proposed for this project (nothing changes until you apply it)", run: () => setAgentOpen(true), keys: "" },
-          { id: "rendering", label: "Rendering & Shading", hint: "How light and surfaces look, beside Art Style (off by default)", run: () => setRenderLookOpen(true) },
-          plan && { id: "governance", label: "AI: what it may do, and what it did", hint: "Every AI part in one list: what it can change, what leaves this computer, whether it can spend, and what it has done here (free, read-only)", run: () => setGovOpen(true), keys: "" },
-          plan && { id: "lighting", label: "Light the story", hint: "Read each shot's mood and plan the light to match (free)", run: () => setLightOpen(true) },
-          { id: "assets", label: "Asset studio", hint: "Pictures, versions and where each is used", run: () => setAssetsOpen(true) },
-          { id: "library", label: "Reference library", hint: "Characters, places, props", run: () => setLibraryOpen(true) },
-          { id: "directions", label: "Directions", run: () => setDlOpen(true) },
-          { id: "project", label: "Project page", hint: "Title, tempo, cast, look", run: () => { setSel(null); setInspector(true); } },
-          { id: "play", label: playing ? "Pause" : "Play", keys: "Space", run: toggle },
-          { id: "mute", label: muted ? "Unmute the player" : "Mute the player", keys: "M", run: () => setMuted((m) => !m) },
-          { id: "focus", label: "Full screen: just the video", keys: "F", run: () => setFocusMode(true) },
-          ...WORKSPACE_IDS.map((id) => ({ id: `workspace-${id}`, label: `Workspace: ${WORKSPACES[id].label}`, hint: WORKSPACES[id].note, run: () => applyLayout(WORKSPACES[id].layout) })),
-          { id: "inspector", label: inspector ? "Hide the inspector" : "Show the inspector", keys: "Ctrl+I", run: () => setInspector((v) => !v) },
-          { id: "wide", label: inspector || assistOpen ? "Hide both side panels" : "Bring the side panels back", keys: "\\", run: toggleSidePanels },
-          { id: "timeline", label: timelineOpen ? "Hide the timeline" : "Show the timeline", keys: "Ctrl+J", run: () => setTimelineOpen((v) => !v) },
-          ...(timelineOpen ? [{ id: "timeline-compact", label: tlCompact ? "Full-height timeline" : "Compact timeline", keys: "Ctrl+Shift+J", run: () => setTlCompact((v) => !v) }] : []),
-          ...(hist?.undo_count ? [{ id: "undo-shot", label: `Undo: ${hist.undo[0].label}`, keys: "Ctrl+Shift+U", run: () => stepHist("undo") }] : []),
-          ...(hist?.redo_count ? [{ id: "redo-shot", label: `Redo: ${hist.redo[0].label}`, keys: "Ctrl+Shift+Y", run: () => stepHist("redo") }] : []),
-          { id: "check-hands", label: "Check hands in all keyframes…", hint: "Look at every keyframe's hands before any video is made", run: () => setKfTools(true) },
-          { id: "one-model", label: "Redo keyframes on one picture model…", hint: "Keep one look across the cast", run: () => setKfTools(true) },
-          { id: "next-flag", label: "Next shot that needs attention", keys: ".", run: () => { const t = stepAttention(attentionStarts(shots, needsLook), time, 1); if (t !== null) seek(t); else say("No later shot needs attention."); } },
-          { id: "simple", label: "Simple mode", keys: "Ctrl+1", run: () => setDirector(false) },
-          { id: "director-mode", label: "Director Mode", keys: "Ctrl+2", run: () => setDirector(true) },
-          { id: "shortcuts", label: "Keyboard shortcuts", keys: "?", run: () => setKeysHelp(true) },
-          { id: "settings", label: "Settings", keys: "Ctrl+,", run: onSettings },
-          { id: "home", label: "Back to Home", run: onHome },
+          plan && { id: "director", label: tr("Ask the Director"), hint: tr("Change the video in plain words"), keys: "Ctrl+K", run: () => setCommanding(true) },
+          plan && { id: "direct", label: project.directed ? tr("Direct again") : tr("Direct my video"), hint: tr("Plan every shot on the beat (free)"), run: directVideo },
+          plan && (keys.fal || keys.kie) && toRender.length > 0 && { id: "render", label: tr("Render {n} shots", { n: toRender.length === shots.length ? "all" : toRender.length }), hint: tr("Shows the price first"), run: () => setConfirmAll(true) },
+          plan && board && (keys.fal || keys.kie) && toRender.length > 1 && { id: "testshot", label: tr("Test one shot first"), hint: tr("Render one shot to see the look before paying for the rest"), run: () => setTesting(true) },
+          plan && board && { id: "select", label: tr("Select & review"), hint: tr("Choose shots, approve keyframes, pay for video where it is right"), run: () => setSelecting(true) },
+          plan && { id: "preview", label: tr("Preview the next seconds"), hint: tr("A small quick version with layers and sound"), run: () => { if (playing) toggle(); setPreviewOpen(true); } },
+          plan && { id: "export", label: tr("Export the film"), keys: "Ctrl+E", run: () => setExporting(true) },
+          plan && { id: "send_editor", label: tr("Send to Premiere, Resolve or After Effects"), hint: tr("Keep editing the exported film in another program"), run: () => window.dispatchEvent(new CustomEvent("pf-file", { detail: "send_editor" })) },
+          plan && { id: "layers", label: layersOpen ? tr("Close the Layers panel") : tr("Open the Layers panel"), hint: tr("Text, pictures, shapes drawn over the film"), keys: "Y", run: () => setLayersOpen((v) => !v) },
+          plan && { id: "colour", label: tr("Colour match"), hint: tr("Even out brightness and colour between shots"), run: () => setColourOpen(true) },
+          plan && { id: "clean", label: tr("Clean up unused videos and pictures"), run: () => setCleanOpen(true) },
+          plan && { id: "frame", label: tr("Insert a frame"), hint: tr("A card, picture, clip or generated shot"), run: () => setFrameOpen(true) },
+          plan && { id: "watch", label: tr("Watch my film"), hint: tr("An AI watches a small preview of one part of the film with its sound and writes notes (sends the preview to Google Gemini; shows the price first)"), run: () => setWatchOpen(true) },
+          plan && { id: "supervisor", label: tr("Supervisor"), hint: tr("Checks of the whole film"), run: () => setSupOpen(true) },
+          plan && { id: "acting", label: tr("Acting"), run: () => setPerfOpen(true) },
+          plan && { id: "continuity", label: tr("Continuity"), run: () => setContOpen(true) },
+          plan && { id: "pictures", label: tr("Changed pictures"), hint: tr("Shots still holding an earlier picture of a character, set or prop (free)"), run: () => setPicturesOpen(true) },
+          plan && { id: "review", label: tr("Review"), run: () => setReviewing(true) },
+          plan && { id: "notices", label: noticeInfo.count ? tr("Notifications ({count})", { count: noticeInfo.count }) : tr("Notifications"), hint: tr("Failed renders, shots to look at and keyframes waiting, in one list"), run: () => setNoticesOpen(true) },
+          plan && { id: "cast", label: tr("Cast board"), hint: tr("Who wears what, scene by scene, and where it drifts or changes"), run: () => setCastOpen(true) },
+          plan && { id: "lanes", label: tr("Sound and words"), hint: tr("The song, beats, words, each shot's own sound and your layers on one clock"), run: () => setLanesOpen(true) },
+          plan && { id: "production", label: tr("Production run"), hint: tr("The supervised production: what is left to make, the money reserved, and the one batch waiting for your answer (nothing is queued or charged here)"), run: () => setProdOpen(true) },
+          plan && { id: "shot-cards", label: tr("Shot cards"), hint: tr("One card per shot: the lyric, what we see and its picture, with the models and the two buttons that make it"), run: () => setCardsOpen(true) },
+          plan && { id: "broll", label: "B-roll", hint: tr("Cutaway shots laid over the film: direct a shot, make it like any other, then place, move, trim and split it on the song (free: nothing is rendered here)"), run: () => { setBrollOver(null); setBrollOpen(true); } },
+          plan && { id: "dreview", label: tr("Director's review"), hint: tr("Look at the whole cut: the beat, the pace of the high point, shots that hold too much, footage left out (free, offline)"), run: () => setDreviewOpen(true) },
+          plan && { id: "versions", label: tr("Versions and A/B cuts"), hint: tr("Save this cut, try another, and compare the two (your choices only; no media is copied or changed)"), run: () => setVersionsOpen(true) },
+          plan && { id: "model-plans", label: tr("Model plans: Economy, Balanced, Premium"), hint: tr("The right model for each shot, three ways, with what each costs; nothing is spent"), run: () => setAdvisorOpen(true) },
+          { id: "spoken", label: tr("Spoken lines: characters who talk, a narrator"), hint: tr("Write what people say and when, give each speaker a voice (or your own recording); the lines are laid over the song, shown on the timeline and sent to your editor as their own track"), run: () => setSpokenOpen(true) },
+          plan && { id: "instruments", label: tr("Instruments: show what the music plays"), hint: tr("Say which instruments the song has and when; shots where one plays get a recommendation to show it being played"), run: () => setInstOpen(true) },
+          { id: "art-style", label: tr("Art style: the look and its rules"), hint: tr("The style of the whole video, its proportions, palette, lighting, materials and animation rules, and a different look for one scene"), run: () => setStyleOpen(true) },
+          plan && { id: "make-my-film", label: tr("Make my film: keyframes, videos and export on the cloud, up to a spending limit"), hint: tr("Prices the whole film first, asks for the most it may spend, checks that limit against what was really charged before every batch, and stops there"), run: () => setFilmOpen(true) },
+          plan && { id: "chat", label: tr("Ask the director: say what you want"), hint: tr("Chat with an assistant that looks at your project and suggests or makes changes with the film's own tools (direct it like a filmmaker, give a note, check before export). A change is a suggestion you apply; a render is only ever a suggestion with its price"), run: askDirector },
+          plan && { id: "dstyle", label: tr("Director style: direct in the manner of a filmmaker"), hint: tr("Choose a manner (Coogler, Nolan, Villeneuve and others) or describe your own; only its craft (pace, camera, light, acting) reaches the Director, never a name, and your look is not changed (free to choose)"), run: () => setDstyleOpen(true) },
+          plan && { id: "motion", label: tr("Motion: animated lyrics, titles and section labels"), hint: tr("Recipes that make ordinary layers from your song (lyrics that follow its energy, a title card, a lower third, end credits, section labels); you see what they would make first, and can change every layer by hand (free)"), run: () => setMotionOpen(true) },
+          plan && { id: "edit-cuts", label: tr("Edit cuts: move a cut on the song, reverse or freeze a shot"), hint: tr("Move the cut between two shots (the film and the song keep their length), snap it to a beat, bar or phrase, play a shot backwards or hold its picture still, with undo (free; no take is touched)"), run: () => setCutsOpen(true) },
+          plan && { id: "colour-studio", label: tr("Colour Studio: grade the film, a scene or a shot, and .cube LUTs"), hint: tr("A creative look on top of your pictures, with before and after, saved looks and undo; applied when you export, never to the takes (free)"), run: () => setGradeOpen(true) },
+          { id: "presets", label: tr("Creative presets: recipes for the look, acting and delivery"), hint: tr("Stack a kind of video, a music treatment, an acting style, a look and a delivery; preview what would change, apply it and undo it. Nothing is made or charged, and what you already chose is kept"), run: () => setPresetsOpen(true) },
+          plan && { id: "performance-director", label: tr("Performance Director: emotion, characters, acting beats"), hint: tr("What the song feels, what each person feels inside and shows outside, acting beats timed on the song, and dials such as more restrained or longer hesitation; AI drafts show their price first and dancing is never added unasked"), run: () => setPdOpen(true) },
+          plan && { id: "direction", label: tr("Scene direction: how each scene is played"), hint: tr("Naturalistic, restrained, expressive, symbolic dance or full choreography for each scene, read from the screenplay, with the reasons; your choice wins"), run: () => setDirectionOpen(true) },
+          plan && { id: "integrity", label: tr("Shot integrity: will each shot show its actions?"), hint: tr("Free check of every shot's time and actions before you pay for video; repairs by Start and End frames or by splitting the shot"), run: () => setIntegrityOpen(true) },
+          plan && { id: "voices", label: tr("Voices: who sings or speaks each line"), hint: tr("Say who sings, speaks or raps each lyric line (duets, spoken parts); the Director, lip-sync and the dance use it"), run: () => setVoicesOpen(true) },
+          plan && { id: "dance", label: tr("Dance Studio"), hint: tr("Browse dances from around the world and design the choreography for your song from them (free, instant, nothing is sent)"), run: () => setDanceOpen(true) },
+          plan && { id: "prepare", label: tr("Prepare my video (free)"), hint: tr("Listens to the voices, designs the dance if there is none and runs every free check in one go (nothing is sent or charged)"), run: () => { setPrepareFirst(true); setCheckOpen(true); } },
+          plan && { id: "checkup", label: tr("Check my video"), hint: tr("Every free check in one list: the Export check, pacing, the Director's review and the Supervisor (nothing is sent or charged)"), run: () => setCheckOpen(true) },
+          plan && { id: "agent", label: tr("Agent suggestions"), hint: tr("What an AI agent has proposed for this project (nothing changes until you apply it)"), run: () => setAgentOpen(true), keys: "" },
+          { id: "rendering", label: tr("Rendering & Shading"), hint: tr("How light and surfaces look, beside Art Style (off by default)"), run: () => setRenderLookOpen(true) },
+          plan && { id: "governance", label: tr("AI: what it may do, and what it did"), hint: tr("Every AI part in one list: what it can change, what leaves this computer, whether it can spend, and what it has done here (free, read-only)"), run: () => setGovOpen(true), keys: "" },
+          plan && { id: "lighting", label: tr("Light the story"), hint: tr("Read each shot's mood and plan the light to match (free)"), run: () => setLightOpen(true) },
+          { id: "assets", label: tr("Asset studio"), hint: tr("Pictures, versions and where each is used"), run: () => setAssetsOpen(true) },
+          { id: "library", label: tr("Reference library"), hint: tr("Characters, places, props"), run: () => setLibraryOpen(true) },
+          { id: "directions", label: tr("Directions"), run: () => setDlOpen(true) },
+          { id: "project", label: tr("Project page"), hint: tr("Title, tempo, cast, look"), run: () => { setSel(null); setInspector(true); } },
+          { id: "play", label: playing ? tr("Pause") : tr("Play"), keys: "Space", run: toggle },
+          { id: "mute", label: muted ? tr("Unmute the player") : tr("Mute the player"), keys: "M", run: () => setMuted((m) => !m) },
+          { id: "focus", label: tr("Full screen: just the video"), keys: "F", run: () => setFocusMode(true) },
+          ...WORKSPACE_IDS.map((id) => ({ id: `workspace-${id}`, label: tr("Workspace: {label}", { label: WORKSPACES[id].label }), hint: WORKSPACES[id].note, run: () => applyLayout(WORKSPACES[id].layout) })),
+          { id: "inspector", label: inspector ? tr("Hide the inspector") : tr("Show the inspector"), keys: "Ctrl+I", run: () => setInspector((v) => !v) },
+          { id: "wide", label: inspector || assistOpen ? tr("Hide both side panels") : tr("Bring the side panels back"), keys: "\\", run: toggleSidePanels },
+          { id: "timeline", label: timelineOpen ? tr("Hide the timeline") : tr("Show the timeline"), keys: "Ctrl+J", run: () => setTimelineOpen((v) => !v) },
+          ...(timelineOpen ? [{ id: "timeline-compact", label: tlCompact ? tr("Full-height timeline") : tr("Compact timeline"), keys: "Ctrl+Shift+J", run: () => setTlCompact((v) => !v) }] : []),
+          ...(hist?.undo_count ? [{ id: "undo-shot", label: tr("Undo: {label}", { label: hist.undo[0].label }), keys: "Ctrl+Shift+U", run: () => stepHist("undo") }] : []),
+          ...(hist?.redo_count ? [{ id: "redo-shot", label: tr("Redo: {label}", { label: hist.redo[0].label }), keys: "Ctrl+Shift+Y", run: () => stepHist("redo") }] : []),
+          { id: "check-hands", label: tr("Check hands in all keyframes…"), hint: tr("Look at every keyframe's hands before any video is made"), run: () => setKfTools(true) },
+          { id: "one-model", label: tr("Redo keyframes on one picture model…"), hint: tr("Keep one look across the cast"), run: () => setKfTools(true) },
+          { id: "next-flag", label: tr("Next shot that needs attention"), keys: ".", run: () => { const t = stepAttention(attentionStarts(shots, needsLook), time, 1); if (t !== null) seek(t); else say(tr("No later shot needs attention.")); } },
+          { id: "simple", label: tr("Simple mode"), keys: "Ctrl+1", run: () => setDirector(false) },
+          { id: "director-mode", label: tr("Director Mode"), keys: "Ctrl+2", run: () => setDirector(true) },
+          { id: "shortcuts", label: tr("Keyboard shortcuts"), keys: "?", run: () => setKeysHelp(true) },
+          { id: "settings", label: tr("Settings"), keys: "Ctrl+,", run: onSettings },
+          { id: "home", label: tr("Back to Home"), run: onHome },
         ].filter(Boolean)) as Command[]} />}
-      {keysHelp && <Sheet onDismiss={() => setKeysHelp(false)} label="Keyboard shortcuts" className="keys-help">
-        <h2>Keyboard shortcuts</h2>
+      {keysHelp && <Sheet onDismiss={() => setKeysHelp(false)} label={tr("Keyboard shortcuts")} className="keys-help">
+        <h2>{tr("Keyboard shortcuts")}</h2>
         <div className="kh-cols">{GROUPS.map((g) => <section key={g}><h3>{g}</h3>
           <dl>{SHORTCUTS.filter((x) => x.group === g).map((x) => <div key={x.id}><dt><kbd>{x.keys}</kbd></dt><dd>{x.label}</dd></div>)}</dl></section>)}</div>
-        <div className="sheet-actions"><button className="btn" onClick={() => setKeysHelp(false)}>Close</button></div></Sheet>}
+        <div className="sheet-actions"><button className="btn" onClick={() => setKeysHelp(false)}>{tr("Close")}</button></div></Sheet>}
       {toastMsg && <div className="toast glass mini" role="status">{toastMsg}</div>}
-      {undoOffer && !toastMsg && <div className="toast glass mini undo-toast" role="status">{undoOffer} <button className="btn small" onClick={() => stepHist("undo")}>Undo</button> <span className="dim">Ctrl+Shift+U</span></div>}
+      {undoOffer && !toastMsg && <div className="toast glass mini undo-toast" role="status">{undoOffer} <button className="btn small" onClick={() => stepHist("undo")}>{tr("Undo")}</button> <span className="dim">{tr("Ctrl+Shift+U")}</span></div>}
       {night && !night.active && night.finished && night.export && (Date.now() / 1000 - night.finished < 86400) &&
-        <div className="toast glass" role="status"><div className="t">Overnight render finished</div><div className="s">{night.export.split(/[\\/]/).pop()}</div>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}><button className="btn" onClick={() => setNight({ ...night, finished: null })}>OK</button></div></div>}
+        <div className="toast glass" role="status"><div className="t">{tr("Overnight render finished")}</div><div className="s">{night.export.split(/[\\/]/).pop()}</div>
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}><button className="btn" onClick={() => setNight({ ...night, finished: null })}>{tr("OK")}</button></div></div>}
       {routeOpen && <RoutingSheet dir={project.dir} onClose={() => setRouteOpen(false)} />}
       {kfTools && <KeyframeTools dir={project.dir} onClose={() => setKfTools(false)} onChanged={() => { reloadBoard(); api.loadProject(project.dir).then((p) => { if (p.keyframes) setKeyframes(p.keyframes); }).catch(() => {}); window.dispatchEvent(new Event("pf-shot-changed")); }} />}
-      {route && !route.online && <div className="offline-banner" role="status">Offline: cloud renders wait until you are back online. Your own media,
-        moving stills, continuity, acting and export all keep working{route.brain.local ? ", and so does the local AI brain" : ""}.</div>}
+      {route && !route.online && <div className="offline-banner" role="status">{tr("Offline: cloud renders wait until you are back online. Your own media, moving stills, continuity, acting and export all keep working")}{route.brain.local ? tr(", and so does the local AI brain") : ""}.</div>}
       {job && (
         <div className="toast glass" role="status">
           <div className="t">{job.title}</div>
@@ -1101,19 +1101,19 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         </div>
       )}
       {songError && <div className="toast glass" role="alert" style={{ borderColor: "rgba(239,107,115,0.4)" }}>
-        <div className="t" style={{ color: "var(--error)" }}>Can't play</div><div className="s">{songError}</div>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}><button className="btn" onClick={() => setSongError("")}>OK</button></div>
+        <div className="t" style={{ color: "var(--error)" }}>{tr("Can't play")}</div><div className="s">{songError}</div>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}><button className="btn" onClick={() => setSongError("")}>{tr("OK")}</button></div>
       </div>}
       {mediaNote && <div className="toast glass" role="status">
-        <div className="t">Your media</div><div className="s">{mediaNote}</div>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}><button className="btn" onClick={() => setMediaNote("")}>OK</button></div>
+        <div className="t">{tr("Your media")}</div><div className="s">{mediaNote}</div>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}><button className="btn" onClick={() => setMediaNote("")}>{tr("OK")}</button></div>
       </div>}
       {error && (
         <div className="toast glass" role="alert" style={{ borderColor: "rgba(239,107,115,0.4)" }}>
-          <div className="t" style={{ color: "var(--error)" }}>Direction stopped</div>
+          <div className="t" style={{ color: "var(--error)" }}>{tr("Direction stopped")}</div>
           <div className="s">{error}</div>
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}>
-            <button className="btn" onClick={() => setError("")}>OK</button></div>
+            <button className="btn" onClick={() => setError("")}>{tr("OK")}</button></div>
         </div>
       )}
     </div>
@@ -1144,8 +1144,8 @@ function RailGroup({ id, label, hint, current, open, onOpen, children }: { id: s
   return (
     <div ref={ref} className={`rail-group ${open ? "open" : ""}`} data-group={id}>
       <button ref={button} className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={() => onOpen(!open)} title={`${hint}${current ? " (where the film is now)" : ""}`}>
-        {GROUP_ICONS[id]}<i className="rail-menu" aria-hidden="true" /><span>{label}</span>{current && <i className="rail-now" aria-label="where the film is now" />}</button>
-      {open && <div ref={flyout} className="rail-flyout" id={`rail-group-${id}`} role="group" aria-label={`${label} tools`}
+        {GROUP_ICONS[id]}<i className="rail-menu" aria-hidden="true" /><span>{label}</span>{current && <i className="rail-now" aria-label={tr("where the film is now")} />}</button>
+      {open && <div ref={flyout} className="rail-flyout" id={`rail-group-${id}`} role="group" aria-label={tr("{label} tools", { label: label })}
                     onClick={(e) => { if ((e.target as HTMLElement).closest("button")) close(); }}>
         <p aria-hidden="true">{label}</p>{children}</div>}
     </div>);
@@ -1156,16 +1156,16 @@ function RailBtn({ icon, label, active, disabled, onClick, badge, why }: {
 }) {
   return <button className={active ? "active" : ""} data-k={label.toLowerCase()} disabled={disabled} onClick={onClick}
                  title={disabled && why ? `${label}: ${why}` : label} aria-current={active ? "page" : undefined}>
-    {icon}<span>{label}</span>{badge ? <i className="rail-badge" aria-label={`${badge} need attention`}>{badge}</i> : null}</button>;
+    {icon}<span>{label}</span>{badge ? <i className="rail-badge" aria-label={tr("{badge} need attention", { badge: badge })}>{badge}</i> : null}</button>;
 }
 
 export function StateChip({ shot }: { shot: Shot }) {
-  if (shot.flags?.length) return <span className="chip review"><I.Alert size={12} /> Needs review</span>;
+  if (shot.flags?.length) return <span className="chip review"><I.Alert size={12} />{" "}{tr("Needs review")}</span>;
   const s = shot.state ?? "planned";
-  if (s === "ready") return <span className="chip ready"><I.Check size={12} /> Ready</span>;
-  if (s === "locked") return <span className="chip"><I.Lock size={12} /> Locked</span>;
-  if (s === "failed") return <span className="chip failed"><I.Alert size={12} /> Failed</span>;
-  return <span className="chip planned"><I.Circle size={12} /> Planned</span>;
+  if (s === "ready") return <span className="chip ready"><I.Check size={12} />{" "}{tr("Ready")}</span>;
+  if (s === "locked") return <span className="chip"><I.Lock size={12} />{" "}{tr("Locked")}</span>;
+  if (s === "failed") return <span className="chip failed"><I.Alert size={12} />{" "}{tr("Failed")}</span>;
+  return <span className="chip planned"><I.Circle size={12} />{" "}{tr("Planned")}</span>;
 }
 
 /** A rendered take, kept in step with the master audio (the song is the clock). It plays the part of the take the export will use (the shot's take window), at the speed the export will use. */
@@ -1240,42 +1240,42 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
       <>
         {onSelect && <ContextBar trail={sectionTrail(map, sel.index)} onSelect={onSelect} />}
         <div className="inspector-head"><span className="t">{sec.group || sec.label}</span>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close size={18} /></button></div>
         <div className="inspector-body">
           <div className="insp-section"><div className="kv">
-            <span className="k">Time</span><span className="v num">{fmtTime(sec.start)} – {fmtTime(sec.end)}</span>
-            <span className="k">Mood</span><span className="v">{sec.mood}</span>
-            <span className="k">Energy</span><span className="v"><Meter v={sec.energy} /></span>
+            <span className="k">{tr("Time")}</span><span className="v num">{fmtTime(sec.start)} – {fmtTime(sec.end)}</span>
+            <span className="k">{tr("Mood")}</span><span className="v">{sec.mood}</span>
+            <span className="k">{tr("Energy")}</span><span className="v"><Meter v={sec.energy} /></span>
           </div></div>
-          {lines.length > 0 && <div className="insp-section"><h4>Lyrics</h4>{lines.map((l, i) => <p key={i} className="lyric-q">{l.text}</p>)}</div>}
+          {lines.length > 0 && <div className="insp-section"><h4>{tr("Lyrics")}</h4>{lines.map((l, i) => <p key={i} className="lyric-q">{l.text}</p>)}</div>}
         </div>
       </>
     );
   }
   return (
     <>
-      <div className="inspector-head"><span className="t">Project</span></div>
+      <div className="inspector-head"><span className="t">{tr("Project")}</span></div>
       <div className="inspector-body">
         <div className="insp-section proj-sum">
           <div className="proj-title" title={project.project.title}>{project.project.title}</div>
           <div className="proj-facts num">{[map && `${Math.round(map.bpm)} BPM`, map && fmtTime(map.duration), map && `${map.sections.length} sections`, `${shots.length} shots`].filter(Boolean).join(" · ")}
-            {map?.lyric_match != null ? ` · lyrics heard ${Math.round(map.lyric_match * 100)}%` : ""}</div>
+            {map?.lyric_match != null ? tr(" · lyrics heard {n}%", { n: Math.round(map.lyric_match * 100) }) : ""}</div>
         </div>
         <MaterialsPanel project={project} hasPlan={!!plan} onChanged={onLibraryChanged} onOpenLibrary={onOpenLibrary} />
         <div className="insp-section look-row">
-          <h4>Look</h4>
-          <div className="file-row"><span className="name">{lookLabel}</span><button className="btn ghost small" onClick={onLook}>Change</button></div>
+          <h4>{tr("Look")}</h4>
+          <div className="file-row"><span className="name">{lookLabel}</span><button className="btn ghost small" onClick={onLook}>{tr("Change")}</button></div>
         </div>
-        <Fold id="proj-frame" bare title="Frame & quality" hint={`${project.project.aspect_ratio ?? "16:9"} · ${project.project.quality ?? "standard"}`}><ProjectSettingsRow project={project} /></Fold>
-        {(plan?.meta?.LOGLINE || plan?.meta?.["VISUAL STYLE"] || plan?.characters?.length) ? <Fold id="proj-story" title="Story and cast" hint={plan?.characters?.length ? `${plan.characters.length} ${plan.characters.length === 1 ? "person" : "people"}` : undefined}>
+        <Fold id="proj-frame" bare title={tr("Frame & quality")} hint={`${project.project.aspect_ratio ?? "16:9"} · ${project.project.quality ?? "standard"}`}><ProjectSettingsRow project={project} /></Fold>
+        {(plan?.meta?.LOGLINE || plan?.meta?.["VISUAL STYLE"] || plan?.characters?.length) ? <Fold id="proj-story" title={tr("Story and cast")} hint={plan?.characters?.length ? `${plan.characters.length} ${plan.characters.length === 1 ? "person" : "people"}` : undefined}>
           <div className="insp-section">
-            {plan?.meta?.LOGLINE && <p className="prose"><b style={{ color: "var(--frost)" }}>Story.</b> {plan.meta.LOGLINE}</p>}
-            {plan?.meta?.["VISUAL STYLE"] && <p className="prose"><b style={{ color: "var(--frost)" }}>Visual style.</b> {plan.meta["VISUAL STYLE"]}</p>}
+            {plan?.meta?.LOGLINE && <p className="prose"><b style={{ color: "var(--frost)" }}>{tr("Story.")}</b> {plan.meta.LOGLINE}</p>}
+            {plan?.meta?.["VISUAL STYLE"] && <p className="prose"><b style={{ color: "var(--frost)" }}>{tr("Visual style.")}</b> {plan.meta["VISUAL STYLE"]}</p>}
             {plan?.characters?.map((c) => <p key={c.name} className="prose"><b style={{ color: "var(--frost)" }}>{c.name}</b>: {c.archetype}</p>)}
           </div></Fold> : null}
-        {director && scenes.some((s) => s.director_note) && <Fold id="proj-notes" title="Director notes" hint={`${scenes.filter((s) => s.director_note).length} scenes`}>
+        {director && scenes.some((s) => s.director_note) && <Fold id="proj-notes" title={tr("Director notes")} hint={tr("{n} scenes", { n: scenes.filter((s) => s.director_note).length })}>
           <div className="insp-section">{scenes.filter((s) => s.director_note).map((s) => <p key={s.number} className="prose" style={{ marginBottom: 8 }}>
-            <b style={{ color: "var(--frost)" }}>Scene {s.number}.</b> {s.director_note}</p>)}</div></Fold>}
+            <b style={{ color: "var(--frost)" }}>{tr("Scene {number}.", { number: s.number })}</b> {s.director_note}</p>)}</div></Fold>}
       </div>
     </>
   );
@@ -1292,10 +1292,10 @@ export type ShotTabs = {
   keyframe: (go: (t: Tab) => void) => React.ReactNode; frames: (go: (t: Tab) => void) => React.ReactNode; video: (go: (t: Tab) => void) => React.ReactNode;
 };
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
-  { id: "shot", label: "Shot", icon: <I.Camera size={16} /> },
-  { id: "keyframe", label: "Keyframe", icon: <I.ImageIcon size={16} /> },
-  { id: "frames", label: "Compose", icon: <I.Wand size={16} /> },
-  { id: "video", label: "Video", icon: <I.Clapper size={16} /> },
+  { id: "shot", label: tr("Shot"), icon: <I.Camera size={16} /> },
+  { id: "keyframe", label: tr("Keyframe"), icon: <I.ImageIcon size={16} /> },
+  { id: "frames", label: tr("Compose"), icon: <I.Wand size={16} /> },
+  { id: "video", label: tr("Video"), icon: <I.Clapper size={16} /> },
 ];
 const TAB_KEY = "pf-inspector-tab";
 const storedTab = (): Tab => { try { const t = localStorage.getItem(TAB_KEY); return TABS.some((x) => x.id === t) ? (t as Tab) : "keyframe"; } catch { return "keyframe"; } };
@@ -1303,13 +1303,13 @@ const storedTab = (): Tab => { try { const t = localStorage.getItem(TAB_KEY); re
 /** The line above the inspector that says where you are (Project › Scene › Shot), takes you back to the project page, and steps to the shot before or after. */
 export function ContextBar({ trail, near, onSelect }: { trail: Crumb[]; near?: { prev: string | null; next: string | null; at: number; of: number }; onSelect: (s: Selection) => void }) {
   return (
-    <nav className="ctx-bar" aria-label="Selection location">
+    <nav className="ctx-bar" aria-label={tr("Selection location")}>
       <ol>{trail.map((c, i) => <li key={i} aria-current={i === trail.length - 1 ? "location" : undefined}>
-        {c.go ? <button className="link" onClick={() => onSelect(null)} title="Back to the project page">{c.label}</button> : <span>{c.label}</span>}</li>)}</ol>
+        {c.go ? <button className="link" onClick={() => onSelect(null)} title={tr("Back to the project page")}>{c.label}</button> : <span>{c.label}</span>}</li>)}</ol>
       {near && <span className="ctx-step">
-        <button className="icon-btn" disabled={!near.prev} onClick={() => near.prev && onSelect({ kind: "shot", id: near.prev })} aria-label="Previous shot" title="Previous shot"><I.ArrowLeft size={14} /></button>
-        <span className="num" aria-label={`Shot ${near.at} of ${near.of}`}>{near.at}/{near.of}</span>
-        <button className="icon-btn" disabled={!near.next} onClick={() => near.next && onSelect({ kind: "shot", id: near.next })} aria-label="Next shot" title="Next shot"><I.ArrowRight size={14} /></button></span>}
+        <button className="icon-btn" disabled={!near.prev} onClick={() => near.prev && onSelect({ kind: "shot", id: near.prev })} aria-label={tr("Previous shot")} title={tr("Previous shot")}><I.ArrowLeft size={14} /></button>
+        <span className="num" aria-label={tr("Shot {at} of {of}", { at: near.at, of: near.of })}>{near.at}/{near.of}</span>
+        <button className="icon-btn" disabled={!near.next} onClick={() => near.next && onSelect({ kind: "shot", id: near.next })} aria-label={tr("Next shot")} title={tr("Next shot")}><I.ArrowRight size={14} /></button></span>}
     </nav>
   );
 }
@@ -1331,15 +1331,15 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
   return (
     <DockCtx.Provider value={{ el: dockEl, tab }}>
       {context && <ContextBar trail={context.trail} near={context.near} onSelect={context.onSelect} />}
-      <div className="inspector-head"><span className="t num">Shot {s.id}</span>
-        {lookLabel && onLook && <button className="chip style-chip" onClick={onLook} title="The video's look. Click to choose another; shots already made are not re-rendered">Look: {lookLabel}</button>}
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-      <div className="insp-tabs" role="tablist" aria-label="Shot sections">
+      <div className="inspector-head"><span className="t num">{tr("Shot {id}", { id: s.id })}</span>
+        {lookLabel && onLook && <button className="chip style-chip" onClick={onLook} title={tr("The video's look. Click to choose another; shots already made are not re-rendered")}>{tr("Look: {lookLabel}", { lookLabel: lookLabel })}</button>}
+        <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close size={18} /></button></div>
+      <div className="insp-tabs" role="tablist" aria-label={tr("Shot sections")}>
         {TABS.filter((t) => director || t.id !== "frames" || tab === "frames").map((t) => {
           const b = t.id === "shot" ? "" : tabs.badges[t.id as "keyframe" | "frames" | "video" | "media"];
           return (
             <button key={t.id} role="tab" data-tab={t.id} aria-selected={tab === t.id} className={`insp-tab ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>
-              {t.icon}<span>{t.label}</span>{b ? <i className={`tab-dot ${b}`} title={b === "ok" ? "Done" : b === "busy" ? "Working" : "Needs a look"} /> : null}
+              {t.icon}<span>{t.label}</span>{b ? <i className={`tab-dot ${b}`} title={b === "ok" ? tr("Done") : b === "busy" ? tr("Working") : tr("Needs a look")} /> : null}
             </button>);
         })}
       </div>
@@ -1347,39 +1347,39 @@ export function ShotInspector({ shot: s, scene, director, onClose, tabs, project
         <div hidden={tab !== "shot"}>
           <div className="insp-section" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <StateChip shot={s} />
-            {onBroll && <button className="btn small" onClick={() => onBroll(s.id)} title="Lay a cutaway video or picture over this shot (free: nothing is rendered)">Add B-roll over this shot</button>}
+            {onBroll && <button className="btn small" onClick={() => onBroll(s.id)} title={tr("Lay a cutaway video or picture over this shot (free: nothing is rendered)")}>{tr("Add B-roll over this shot")}</button>}
           </div>
-          {tabs.keyframeStyleChanged && <div className="flag"><I.Alert size={14} /><span>This shot's look changed after its keyframe was made. <button className="link" onClick={() => setTab("keyframe")}>Make a new keyframe</button> so the look applies (the price is shown first).</span></div>}
-          {tabs.styleChanged && !tabs.keyframeStyleChanged && <div className="flag"><I.Alert size={14} /><span>The video's look changed after this shot was made. Nothing is re-rendered for you: <button className="link" onClick={() => setTab("video")}>make a new take</button> (the price is shown first) or leave it.</span></div>}
+          {tabs.keyframeStyleChanged && <div className="flag"><I.Alert size={14} /><span>{tr("This shot's look changed after its keyframe was made.")}{" "}<button className="link" onClick={() => setTab("keyframe")}>{tr("Make a new keyframe")}</button>{" "}{tr("so the look applies (the price is shown first).")}</span></div>}
+          {tabs.styleChanged && !tabs.keyframeStyleChanged && <div className="flag"><I.Alert size={14} /><span>{tr("The video's look changed after this shot was made. Nothing is re-rendered for you:")}{" "}<button className="link" onClick={() => setTab("video")}>{tr("make a new take")}</button>{" "}{tr("(the price is shown first) or leave it.")}</span></div>}
           {s.flags?.map((f) => <div key={f} className="flag"><I.Alert size={14} /> {f}</div>)}
           <ShotSummary shot={s} ownLook={tabs.ownLook} onLook={() => setTab("keyframe")} />
-          {s.lyrics?.length ? <div className="insp-section"><h4>Lyrics under this shot</h4>{s.lyrics.map((l, i) => <p key={i} className="lyric-q">{l}</p>)}</div> : null}
+          {s.lyrics?.length ? <div className="insp-section"><h4>{tr("Lyrics under this shot")}</h4>{s.lyrics.map((l, i) => <p key={i} className="lyric-q">{l}</p>)}</div> : null}
           {tabs.shot}
           <ShotChoreo dir={project.dir} shotId={s.id} />
-          {(s.performance || s.expression || s.movement) && <Fold id="shot-acting-notes" title="What the Director wrote for the acting" hint="acting, expression, movement"><div className="kv">
+          {(s.performance || s.expression || s.movement) && <Fold id="shot-acting-notes" title={tr("What the Director wrote for the acting")} hint={tr("acting, expression, movement")}><div className="kv">
             {row("Acting", s.performance)}{row("Expression", s.expression)}{row("Movement", s.movement)}</div></Fold>}
-          {director && <Fold id="shot-director" title="Director's notes and source" hint="set, wardrobe, prompt, scene notes">
-            {(s.environment || s.wardrobe || s.continuity) && <div className="insp-section"><h4>Set & continuity</h4><div className="kv">
+          {director && <Fold id="shot-director" title={tr("Director's notes and source")} hint={tr("set, wardrobe, prompt, scene notes")}>
+            {(s.environment || s.wardrobe || s.continuity) && <div className="insp-section"><h4>{tr("Set & continuity")}</h4><div className="kv">
               {row("Set", s.environment)}{row("Wardrobe", s.wardrobe)}{row("Continuity", s.continuity)}{row("Sync", s.sync_event)}</div></div>}
-            {s.visual_prompt && <div className="insp-section"><h4>Visual description</h4><p className="prose">{s.visual_prompt}</p></div>}
-            {s.dropped_beats?.length ? <div className="insp-section"><h4>Dropped beats</h4><ul className="beats">{s.dropped_beats.map((b, i) => <li key={i}>{b}</li>)}</ul></div> : null}
-            <div className="insp-section"><h4>Script source</h4><p className="prose num">{s.source_shots.join(", ")}</p></div>
-            {scene && <div className="insp-section"><h4>Scene notes</h4><div className="kv">
+            {s.visual_prompt && <div className="insp-section"><h4>{tr("Visual description")}</h4><p className="prose">{s.visual_prompt}</p></div>}
+            {s.dropped_beats?.length ? <div className="insp-section"><h4>{tr("Dropped beats")}</h4><ul className="beats">{s.dropped_beats.map((b, i) => <li key={i}>{b}</li>)}</ul></div> : null}
+            <div className="insp-section"><h4>{tr("Script source")}</h4><p className="prose num">{s.source_shots.join(", ")}</p></div>
+            {scene && <div className="insp-section"><h4>{tr("Scene notes")}</h4><div className="kv">
               {Object.entries(scene.notes).map(([k, v]) => <Fragment key={k}><span className="k">{k.split("/")[0].toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</span><span className="v">{v}</span></Fragment>)}</div></div>}
           </Fold>}
-          {!director && <p className="prose" style={{ fontSize: 12.5, color: "var(--smoke)" }}>Switch to Director Mode to see the set, wardrobe, continuity and every scene note.</p>}
+          {!director && <p className="prose" style={{ fontSize: 12.5, color: "var(--smoke)" }}>{tr("Switch to Director Mode to see the set, wardrobe, continuity and every scene note.")}</p>}
         </div>
         <div hidden={tab !== "keyframe"}>{tabs.keyframe(setTab)}</div>
         <div hidden={tab !== "frames"}>{tabs.frames(setTab)}</div>
         <div hidden={tab !== "video"}>{tabs.video(setTab)}
-          <Fold id="own-media" bare title="Your own picture or clip" hint={tabs.badges.media === "ok" ? "in use" : "instead of generating one"}>{tabs.media}</Fold></div>
+          <Fold id="own-media" bare title={tr("Your own picture or clip")} hint={tabs.badges.media === "ok" ? tr("in use") : tr("instead of generating one")}>{tabs.media}</Fold></div>
       </div>
       <div className="insp-dock" ref={setDockEl} />
     </DockCtx.Provider>
   );
 }
 
-const Meter = ({ v }: { v: number }) => <span className="meter" aria-label={`${v} of 10`}>{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < v ? "on" : ""} />)}</span>;
+const Meter = ({ v }: { v: number }) => <span className="meter" aria-label={tr("{v} of 10", { v: v })}>{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < v ? "on" : ""} />)}</span>;
 
 // ---------------- timeline ----------------
 
@@ -1552,7 +1552,7 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
     el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   };
 
-  if (!map) return <section className="timeline"><div className="tl-head">No song map yet.</div></section>;
+  if (!map) return <section className="timeline"><div className="tl-head">{tr("No song map yet.")}</div></section>;
   const on = new Set(show);
   const topH = stack(show, 0, 0, 0).topH;                                 // the rows above the layer lanes
   const reserve = (on.has("transitions") ? 28 : 0) + (on.has("overlays") ? Math.min(Math.max(1, laneN), 3) * LANE_H + 18 : 0);      // the transition row and up to three layer lanes fit without scrolling; more lanes scroll
@@ -1564,45 +1564,45 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
   const st = stack(show, spokenH, Math.max(1, laneN) * LANE_H + 10, cardH);
   const laneTop = st.overlays, shotsTop = st.shots, transTop = st.transitions;
   return (
-    <section className="timeline" aria-label="Timeline" style={{ height: shown, ["--card-h" as string]: `${cardH}px` }}>
-      <div className="tl-resize" onPointerDown={drag} title="Drag to resize" />
+    <section className="timeline" aria-label={tr("Timeline")} style={{ height: shown, ["--card-h" as string]: `${cardH}px` }}>
+      <div className="tl-resize" onPointerDown={drag} title={tr("Drag to resize")} />
       <div className="tl-head">
-        <span title="The song's sections, its waveform and the lyrics, with your shots under them. Gold is the music, blue is the playhead.">Song Map</span>
+        <span title={tr("The song's sections, its waveform and the lyrics, with your shots under them. Gold is the music, blue is the playhead.")}>{tr("Song Map")}</span>
         <div style={{ flex: 1 }} />
-        {flagged > 0 && <span style={{ color: "var(--warning)", display: "flex", gap: 6, alignItems: "center" }}><I.Alert size={14} /> {flagged} shots may need attention</span>}
-        {onBroll && <button className="btn small" onClick={onBroll} title="Cutaway shots laid over the film: describe one, make its picture and video, and drop it at the playhead">B-roll</button>}
+        {flagged > 0 && <span style={{ color: "var(--warning)", display: "flex", gap: 6, alignItems: "center" }}><I.Alert size={14} /> {flagged}{" "}{tr("shots may need attention")}</span>}
+        {onBroll && <button className="btn small" onClick={onBroll} title={tr("Cutaway shots laid over the film: describe one, make its picture and video, and drop it at the playhead")}>{tr("B-roll")}</button>}
         <div className="tl-add" ref={addRef}>
-          <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title="Add something at the playhead: a shot, text, a picture, an icon or a shape">+ Add ▾</button>
+          <button className="btn small" onClick={() => setAddMenu((v) => !v)} aria-expanded={addMenu} aria-haspopup="menu" title={tr("Add something at the playhead: a shot, text, a picture, an icon or a shape")}>{tr("+ Add ▾")}</button>
           {addMenu && <div className="tl-add-menu" role="menu">
-            {onInsertShot && <button role="menuitem" onClick={() => { setAddMenu(false); onInsertShot(); }} title="A text card, a picture, a clip or a generated shot">Shot…</button>}
-            {onSpoken && <button role="menuitem" onClick={() => { setAddMenu(false); onSpoken(); }} title="Someone speaks, or a narrator: written here, voiced once, laid over the song at the playhead">Spoken line…</button>}
-            {onBroll && <button role="menuitem" onClick={() => { setAddMenu(false); onBroll(); }} title="A cutaway shot laid over the film at the playhead">B-roll…</button>}
-            <div className="menu-h" role="presentation">On top of the video</div>
-            <button role="menuitem" onClick={() => addLayer({ kind: "text", text: "Your text", y: 0.5, anim: "rise" })}>Text</button>
-            <button role="menuitem" onClick={addPicture}>Picture…</button>
-            <button role="menuitem" onClick={() => addLayer({ kind: "icon", icon: "star", x: 0.5, y: 0.5, width: 0.12, color: "#ffd166", anim: "zoom_in" })}>Icon</button>
-            <button role="menuitem" onClick={() => addLayer({ kind: "shape", shape: "rounded", x: 0.5, y: 0.5, width: 0.25, height: 0.25, color: "#ffd166", anim: "fade" })}>Shape</button>
-            <button role="menuitem" onClick={() => addLayer({ kind: "fill", color: "#000000", opacity: 0.4, anim: "fade" })}>Colour tint</button>
+            {onInsertShot && <button role="menuitem" onClick={() => { setAddMenu(false); onInsertShot(); }} title={tr("A text card, a picture, a clip or a generated shot")}>{tr("Shot…")}</button>}
+            {onSpoken && <button role="menuitem" onClick={() => { setAddMenu(false); onSpoken(); }} title={tr("Someone speaks, or a narrator: written here, voiced once, laid over the song at the playhead")}>{tr("Spoken line…")}</button>}
+            {onBroll && <button role="menuitem" onClick={() => { setAddMenu(false); onBroll(); }} title={tr("A cutaway shot laid over the film at the playhead")}>{tr("B-roll…")}</button>}
+            <div className="menu-h" role="presentation">{tr("On top of the video")}</div>
+            <button role="menuitem" onClick={() => addLayer({ kind: "text", text: tr("Your text"), y: 0.5, anim: "rise" })}>{tr("Text")}</button>
+            <button role="menuitem" onClick={addPicture}>{tr("Picture…")}</button>
+            <button role="menuitem" onClick={() => addLayer({ kind: "icon", icon: "star", x: 0.5, y: 0.5, width: 0.12, color: "#ffd166", anim: "zoom_in" })}>{tr("Icon")}</button>
+            <button role="menuitem" onClick={() => addLayer({ kind: "shape", shape: "rounded", x: 0.5, y: 0.5, width: 0.25, height: 0.25, color: "#ffd166", anim: "fade" })}>{tr("Shape")}</button>
+            <button role="menuitem" onClick={() => addLayer({ kind: "fill", color: "#000000", opacity: 0.4, anim: "fade" })}>{tr("Colour tint")}</button>
           </div>}
           {addErr && <span role="alert" style={{ color: "var(--warning)", marginLeft: 8 }}>{addErr}</span>}
         </div>
-        <div className="zoom" role="group" aria-label="Zoom">
-          <button className="icon-btn" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out" title="Zoom out (Ctrl + scroll)">−</button>
-          <button className="btn ghost small" onClick={() => { const s = scroll.current; if (s && dur) setPps(Math.floor(s.clientWidth / dur)); }}>Fit</button>
-          <button className="icon-btn" onClick={() => zoom(1.5)} aria-label="Zoom in" title="Zoom in (Ctrl + scroll)">+</button>
+        <div className="zoom" role="group" aria-label={tr("Zoom")}>
+          <button className="icon-btn" onClick={() => zoom(1 / 1.5)} aria-label={tr("Zoom out")} title={tr("Zoom out (Ctrl + scroll)")}>−</button>
+          <button className="btn ghost small" onClick={() => { const s = scroll.current; if (s && dur) setPps(Math.floor(s.clientWidth / dur)); }}>{tr("Fit")}</button>
+          <button className="icon-btn" onClick={() => zoom(1.5)} aria-label={tr("Zoom in")} title={tr("Zoom in (Ctrl + scroll)")}>+</button>
           <div className="tl-density" ref={densityRef}>
-            <button className="btn ghost small" onClick={() => setDensityMenu((v) => !v)} aria-expanded={densityMenu} aria-haspopup="menu" title="Which tracks the timeline shows (Compact: Ctrl+Shift+J)">{density === "custom" ? "Custom" : density[0].toUpperCase() + density.slice(1)} ▾</button>
-            {densityMenu && <div className="tl-add-menu tl-density-menu" role="menu" aria-label="Timeline density">
+            <button className="btn ghost small" onClick={() => setDensityMenu((v) => !v)} aria-expanded={densityMenu} aria-haspopup="menu" title={tr("Which tracks the timeline shows (Compact: Ctrl+Shift+J)")}>{density === "custom" ? tr("Custom") : density[0].toUpperCase() + density.slice(1)} ▾</button>
+            {densityMenu && <div className="tl-add-menu tl-density-menu" role="menu" aria-label={tr("Timeline density")}>
               {(Object.keys(PRESETS) as Exclude<Density, "custom">[]).map((d) => <button key={d} role="menuitemradio" aria-checked={density === d} onClick={() => { chooseDensity(d); setDensityMenu(false); }}>
                 <b>{d[0].toUpperCase() + d.slice(1)}</b><small>{DENSITY_NOTE[d]}</small></button>)}
-              <div className="menu-h" role="presentation">Tracks</div>
+              <div className="menu-h" role="presentation">{tr("Tracks")}</div>
               {TRACKS.map(([id, name]) => <button key={id} role="menuitemcheckbox" aria-checked={show.includes(id)} onClick={() => flipTrack(id)}>{show.includes(id) ? "✓ " : "\u2003"}{name}</button>)}
             </div>}
           </div>
-          <button className={`btn ghost small ${maxed ? "on" : ""}`} onClick={() => setMaxed((v) => !v)} aria-pressed={maxed} title={maxed ? "Put the timeline back" : "Give the timeline most of the window"}>{maxed ? "Restore" : "Maximize"}</button>
+          <button className={`btn ghost small ${maxed ? "on" : ""}`} onClick={() => setMaxed((v) => !v)} aria-pressed={maxed} title={maxed ? tr("Put the timeline back") : tr("Give the timeline most of the window")}>{maxed ? tr("Restore") : tr("Maximize")}</button>
         </div>
       </div>
-      <div className="tl-scroll" ref={scroll} tabIndex={0} role="region" aria-label="Timeline tracks (arrow keys scroll)" onScroll={(e) => setLeft((e.currentTarget as HTMLElement).scrollLeft)}>
+      <div className="tl-scroll" ref={scroll} tabIndex={0} role="region" aria-label={tr("Timeline tracks (arrow keys scroll)")} onScroll={(e) => setLeft((e.currentTarget as HTMLElement).scrollLeft)}>
         <div className="tl-inner" style={{ width: inner, height: Math.max(st.shotsH, 0) }} onClick={clickSeek}>
           {on.has("sections") && <div className="tl-sections" style={{ top: st.sections }}>
             {map.sections.map((s, i) => (
@@ -1611,7 +1611,7 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
                 {(s.group && s.group.length > 2 ? s.group : s.label).toUpperCase()}</div>
             ))}
           </div>}
-          <canvas className="tl-wave" ref={wave} onPointerDown={scrub} title="Drag to scrub" style={{ top: st.music, display: on.has("music") ? undefined : "none" }} />
+          <canvas className="tl-wave" ref={wave} onPointerDown={scrub} title={tr("Drag to scrub")} style={{ top: st.music, display: on.has("music") ? undefined : "none" }} />
           {on.has("lyrics") && <div className="tl-lyrics" style={{ top: st.lyrics }}>
             {map.lyrics.filter((l) => l.start != null && x(l.end ?? l.start!) >= left - 200 && x(l.start!) <= left + width + 200).map((l, i) => (
               <div key={i} className="tl-lyric" title={l.text} style={{ left: x(l.start!), width: Math.max(18, x((l.end ?? l.start!) - l.start!)) }}>{l.text}</div>
@@ -1648,34 +1648,34 @@ function ProjectSettingsRow({ project }: { project: LoadedProject }) {
   };
   return (
     <div className="insp-section">
-      <h4>Frame & quality</h4>
+      <h4>{tr("Frame & quality")}</h4>
       <div className="kv settings-kv">
-        <span className="k">Aspect</span>
+        <span className="k">{tr("Aspect")}</span>
         <select className="text-input" value={s.aspect_ratio} onChange={(e) => change("aspect_ratio", e.target.value)}>
           {ASPECTS.map(([v, l]) => <option key={v} value={v}>{v} · {l}</option>)}
         </select>
-        <span className="k">Quality</span>
+        <span className="k">{tr("Quality")}</span>
         <select className="text-input" value={s.quality} onChange={(e) => change("quality", e.target.value)}>
           {QUALITY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <span className="k">Lip-sync</span>
+        <span className="k">{tr("Lip-sync")}</span>
         <select className="text-input" value={s.lip_sync} onChange={(e) => change("lip_sync", e.target.value)}>
-          <option value="auto">Auto · singing shots follow the vocal</option>
-          <option value="closeups">Close-ups get a dedicated lip-sync pass</option>
-          <option value="off">Off</option>
+          <option value="auto">{tr("Auto · singing shots follow the vocal")}</option>
+          <option value="closeups">{tr("Close-ups get a dedicated lip-sync pass")}</option>
+          <option value="off">{tr("Off")}</option>
         </select>
-        <span className="k">Who sings</span>
-        <select className="text-input" value={s.vocalist} onChange={(e) => change("vocalist", e.target.value)} aria-label="Who sings the vocal">
-          <option value="onscreen">The people on screen (the lead, in medium shots and closer)</option>
-          <option value="offscreen">A narrator or voice-over: nobody on screen sings</option>
+        <span className="k">{tr("Who sings")}</span>
+        <select className="text-input" value={s.vocalist} onChange={(e) => change("vocalist", e.target.value)} aria-label={tr("Who sings the vocal")}>
+          <option value="onscreen">{tr("The people on screen (the lead, in medium shots and closer)")}</option>
+          <option value="offscreen">{tr("A narrator or voice-over: nobody on screen sings")}</option>
         </select>
-        <span className="k">Failed keyframe</span>
-        <select className="text-input" value={s.keyframe_remake} onChange={(e) => change("keyframe_remake", e.target.value)} aria-label="When a keyframe fails its check">
-          <option value="auto">Make it again once (billed again)</option>
-          <option value="off">Keep it and tell me</option>
+        <span className="k">{tr("Failed keyframe")}</span>
+        <select className="text-input" value={s.keyframe_remake} onChange={(e) => change("keyframe_remake", e.target.value)} aria-label={tr("When a keyframe fails its check")}>
+          <option value="auto">{tr("Make it again once (billed again)")}</option>
+          <option value="off">{tr("Keep it and tell me")}</option>
         </select>
       </div>
-      <p className="dim" style={{ marginTop: 6 }}>Applies to new takes. Each model uses its closest supported option.</p>
+      <p className="dim" style={{ marginTop: 6 }}>{tr("Applies to new takes. Each model uses its closest supported option.")}</p>
       {err && <div className="error-text">{err}</div>}
     </div>
   );

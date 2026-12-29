@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import studio from "../Studio.tsx?raw";
+import studioSource from "../Studio.tsx?raw";
+import { plain } from "./unwrapped";
 
 const unix = (s: string) => s.split("\r\n").join("\n");
+const studio = plain(studioSource);
 const wizardCss = unix(readFileSync("src/wizard.css", "utf8"));
 const stylesCss = unix(readFileSync("src/styles.css", "utf8"));
 

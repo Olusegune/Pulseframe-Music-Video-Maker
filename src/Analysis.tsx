@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type EngineEvent, type LyricLine, type Section } from "./api";
 
@@ -60,15 +61,15 @@ export function Analysis({ dir, title, onDone, onBack }: {
 
   return (
     <div className="reveal">
-      <div className={`reveal-title ${done ? "done" : ""}`}>{done ? "I understand the song." : title}</div>
+      <div className={`reveal-title ${done ? "done" : ""}`}>{done ? tr("I understand the song.") : title}</div>
       <div className="reveal-map"><canvas ref={canvas} /></div>
       {error ? (
         <div style={{ textAlign: "center" }}>
-          <div className="error-text">Analysis stopped: {error}</div>
-          <button className="btn" style={{ marginTop: 14 }} onClick={onBack}>Back to Home</button>
+          <div className="error-text">{tr("Analysis stopped: {error}", { error: error })}</div>
+          <button className="btn" style={{ marginTop: 14 }} onClick={onBack}>{tr("Back to Home")}</button>
         </div>
       ) : done ? (
-        <button className="btn hero" onClick={onDone}>Enter the Studio</button>
+        <button className="btn hero" onClick={onDone}>{tr("Enter the Studio")}</button>
       ) : (
         <div className="reveal-stage">{stage}</div>
       )}

@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -77,7 +78,7 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
     const e = await api.voices<Est>("estimate", item.path);
     if (e.lines > 0) {
       const cost = e.usd != null ? `≈ $${e.usd.toFixed(3)}` : "price not known in advance (MiniMax on fal)";
-      if (!await ask(`Voice ${e.lines} line${e.lines === 1 ? "" : "s"} (${e.characters.toLocaleString()} characters) with MiniMax Speech.\n\nCost: ${cost}.\nLines already voiced with the same words and voice are reused for free. Start?`)) return;
+      if (!await ask(tr("Voice {lines} line{n} ({n2} characters) with MiniMax Speech.\n\nCost: {cost}.\nLines already voiced with the same words and voice are reused for free. Start?", { lines: e.lines, n: e.lines === 1 ? "" : "s", n2: e.characters.toLocaleString(), cost: cost }))) return;
     }
     await api.voices("generate", item.path);
     const x = await api.voices<Dlg>("dialogue", item.path);
@@ -90,58 +91,58 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
   const voiced = !!d.timings?.length && !d.stale && !dirty;
   const audio = api.mediaUrl(`${item.path}/song.wav`) + `?v=${d.timings?.length ?? 0}-${d.lines.length}`;
   return (
-    <Sheet onDismiss={onClose} label={`Dialogue for ${item.title}`} className="dlg-sheet">
-        <div className="vs-head"><h2>{item.title}: dialogue</h2><div style={{ flex: 1 }} />
-          <button className="icon-btn" onClick={async () => { if (dirty) await save().catch(() => {}); onClose(); }} aria-label="Close"><I.Close size={18} /></button></div>
-        <label className="field"><span>Where and when</span>
-          <textarea className="text-input" rows={2} value={d.setting} placeholder="e.g. A rooftop at dusk, after the market closes"
+    <Sheet onDismiss={onClose} label={tr("Dialogue for {title}", { title: item.title })} className="dlg-sheet">
+        <div className="vs-head"><h2>{tr("{title}: dialogue", { title: item.title })}</h2><div style={{ flex: 1 }} />
+          <button className="icon-btn" onClick={async () => { if (dirty) await save().catch(() => {}); onClose(); }} aria-label={tr("Close")}><I.Close size={18} /></button></div>
+        <label className="field"><span>{tr("Where and when")}</span>
+          <textarea className="text-input" rows={2} value={d.setting} placeholder={tr("e.g. A rooftop at dusk, after the market closes")}
                     onChange={(e) => { setDirty(true); setD({ ...d, setting: e.target.value }); }} /></label>
         <datalist id="dlg-characters">{names.map((n) => <option key={n} value={n} />)}</datalist>
-        <label className="ov-check" title={hasRecording ? "Your own recordings can't be mixed with a scene the video model speaks" : "The video model says the lines itself, with matching lips and its own sound. No voice is generated or paid for here."}>
+        <label className="ov-check" title={hasRecording ? tr("Your own recordings can't be mixed with a scene the video model speaks") : tr("The video model says the lines itself, with matching lips and its own sound. No voice is generated or paid for here.")}>
           <input type="checkbox" checked={native} disabled={hasRecording || !!busy} onChange={(e) => { setDirty(true); setD({ ...d, native: e.target.checked }); }} />
-          {" "}Let the video model speak this scene (no generated voice)</label>
-        {native && <p className="fr-note">Each shot is rendered with sound on and told what to say, so the scene needs a video model that makes sound (for example Veo 3.1 or Kling 2.6). Timing is estimated from the words until the shots exist, then the export uses each shot's own sound. Voices vary between shots, and renders with sound can cost more.</p>}
+          {" "}{tr("Let the video model speak this scene (no generated voice)")}</label>
+        {native && <p className="fr-note">{tr("Each shot is rendered with sound on and told what to say, so the scene needs a video model that makes sound (for example Veo 3.1 or Kling 2.6). Timing is estimated from the words until the shots exist, then the export uses each shot's own sound. Voices vary between shots, and renders with sound can cost more.")}</p>}
         <ol className="dlg-lines">
           {d.lines.map((l, i) => (
             <li key={l.id ?? `n${i}`} className="dlg-line">
-              <input className="text-input dlg-who" list="dlg-characters" value={l.character} placeholder="Character" aria-label={`Line ${i + 1} character`}
+              <input className="text-input dlg-who" list="dlg-characters" value={l.character} placeholder={tr("Character")} aria-label={tr("Line {n} character", { n: i + 1 })}
                      onChange={(e) => edit(i, { character: e.target.value })} />
-              <textarea className="text-input dlg-text" rows={1} value={l.text} placeholder="What they say" aria-label={`Line ${i + 1} words`}
+              <textarea className="text-input dlg-text" rows={1} value={l.text} placeholder={tr("What they say")} aria-label={tr("Line {n} words", { n: i + 1 })}
                         onChange={(e) => edit(i, { text: e.target.value })} />
-              <select value={l.emotion ?? ""} aria-label={`Line ${i + 1} emotion`} onChange={(e) => edit(i, { emotion: e.target.value || null })}>
-                <option value="">Voice default</option>
+              <select value={l.emotion ?? ""} aria-label={tr("Line {n} emotion", { n: i + 1 })} onChange={(e) => edit(i, { emotion: e.target.value || null })}>
+                <option value="">{tr("Voice default")}</option>
                 {["neutral", "happy", "sad", "angry", "fearful", "surprised", "disgusted"].map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
-              <label className="dlg-pause" title="Silence after this line"><input type="number" min={0} max={5} step={0.1} value={l.pause}
-                     aria-label={`Pause after line ${i + 1}`} onChange={(e) => edit(i, { pause: Number(e.target.value) })} /><span className="dim">s</span></label>
+              <label className="dlg-pause" title={tr("Silence after this line")}><input type="number" min={0} max={5} step={0.1} value={l.pause}
+                     aria-label={tr("Pause after line {n}", { n: i + 1 })} onChange={(e) => edit(i, { pause: Number(e.target.value) })} /><span className="dim">s</span></label>
               <div className="dlg-line-actions">
-                <button className="icon-btn" aria-label="Move line up" disabled={i === 0} onClick={() => moveLine(i, -1)}>↑</button>
-                <button className="icon-btn" aria-label="Move line down" disabled={i === d.lines.length - 1} onClick={() => moveLine(i, 1)}>↓</button>
-                <button className="icon-btn" aria-label="Remove line" onClick={() => { setDirty(true); setD({ ...d, lines: d.lines.filter((_, k) => k !== i) }); }}><I.Close size={13} /></button>
+                <button className="icon-btn" aria-label={tr("Move line up")} disabled={i === 0} onClick={() => moveLine(i, -1)}>↑</button>
+                <button className="icon-btn" aria-label={tr("Move line down")} disabled={i === d.lines.length - 1} onClick={() => moveLine(i, 1)}>↓</button>
+                <button className="icon-btn" aria-label={tr("Remove line")} onClick={() => { setDirty(true); setD({ ...d, lines: d.lines.filter((_, k) => k !== i) }); }}><I.Close size={13} /></button>
               </div>
               {!native && <div className="dlg-rec">
                 {l.recording
-                  ? <><span className="chip">Your recording</span>
-                      <button className="link" onClick={() => hearRecording(l)} title="Play it">▶ {l.recording_name || "recording"}</button>
-                      <button className="link" disabled={!!busy} onClick={() => recordLine(i)}>Change…</button>
-                      <button className="link" disabled={!!busy} onClick={() => clearRecording(l)} title="Go back to a generated voice for this line">Use a generated voice</button></>
+                  ? <><span className="chip">{tr("Your recording")}</span>
+                      <button className="link" onClick={() => hearRecording(l)} title={tr("Play it")}>▶ {l.recording_name || tr("recording")}</button>
+                      <button className="link" disabled={!!busy} onClick={() => recordLine(i)}>{tr("Change…")}</button>
+                      <button className="link" disabled={!!busy} onClick={() => clearRecording(l)} title={tr("Go back to a generated voice for this line")}>{tr("Use a generated voice")}</button></>
                   : <button className="link" disabled={!!busy || !(l.text.trim() && l.character.trim())} onClick={() => recordLine(i)}
-                            title="Use your own recording of this line (an actor's take) instead of a generated voice. Free.">Use my own recording…</button>}
+                            title={tr("Use your own recording of this line (an actor's take) instead of a generated voice. Free.")}>{tr("Use my own recording…")}</button>}
               </div>}
             </li>))}
         </ol>
-        <button className="btn ghost sm" onClick={() => { setDirty(true); setD({ ...d, lines: [...d.lines, blank(d.lines[d.lines.length - 2]?.character ?? names[0] ?? "")] }); }}>+ Line</button>
+        <button className="btn ghost sm" onClick={() => { setDirty(true); setD({ ...d, lines: [...d.lines, blank(d.lines[d.lines.length - 2]?.character ?? names[0] ?? "")] }); }}>{tr("+ Line")}</button>
 
-        {unvoiced.length > 0 && <p className="fr-note warn">No voice yet for {unvoiced.join(", ")}. <button className="link" onClick={onVoices}>Cast voices</button></p>}
-        {voiced && native && <p className="dim">{d.timings!.length} line{d.timings!.length === 1 ? "" : "s"} ready, timed from the words.</p>}
-        {voiced && !native && <div className="dlg-audio"><audio controls src={audio} /><span className="dim">{d.timings!.length} line{d.timings!.length === 1 ? "" : "s"}{d.timings!.some((t) => t.recording) ? `, ${d.timings!.filter((t) => t.recording).length} from your recordings` : " voiced"}</span></div>}
-        {d.stale && d.timings?.length ? <p className="fr-note warn">{native ? "The lines or the way they are spoken changed: prepare the scene again." : "The lines changed since the scene was voiced: voice it again (unchanged lines are reused for free)."}</p> : null}
+        {unvoiced.length > 0 && <p className="fr-note warn">{tr("No voice yet for")}{" "}{unvoiced.join(", ")}. <button className="link" onClick={onVoices}>{tr("Cast voices")}</button></p>}
+        {voiced && native && <p className="dim">{d.timings!.length}{" "}{tr("line")}{d.timings!.length === 1 ? "" : "s"}{" "}{tr("ready, timed from the words.")}</p>}
+        {voiced && !native && <div className="dlg-audio"><audio controls src={audio} /><span className="dim">{d.timings!.length}{" "}{tr("line")}{d.timings!.length === 1 ? "" : "s"}{d.timings!.some((t) => t.recording) ? tr(", {n} from your recordings", { n: d.timings!.filter((t) => t.recording).length }) : tr(" voiced")}</span></div>}
+        {d.stale && d.timings?.length ? <p className="fr-note warn">{native ? tr("The lines or the way they are spoken changed: prepare the scene again.") : tr("The lines changed since the scene was voiced: voice it again (unchanged lines are reused for free).")}</p> : null}
         {(progress || err) && <p className={err ? "error-text" : "dim"} role={err ? "alert" : "status"}>{err || progress}</p>}
         <div className="sheet-actions">
-          <button className="btn ghost" disabled={!!busy || !dirty} onClick={() => run("save", save)}>{busy === "save" ? "Saving…" : "Save"}</button>
-          <button className="btn" disabled={!!busy || unvoiced.length > 0} onClick={voiceScene}>{native ? (busy === "voice" ? "Preparing…" : voiced ? "Prepare again" : "Prepare the scene") : busy === "voice" ? (allRecorded ? "Putting it together…" : "Voicing…") : allRecorded ? (voiced ? "Put it together again" : "Put the scene together") : voiced ? "Voice again" : "Voice the scene"}</button>
-          <button className="btn primary" disabled={!!busy || !voiced} title={voiced ? "Analyse the scene, then direct and render it like a song" : "Voice the scene first"}
-                  onClick={() => onOpen(item.path)}>Open in the Studio</button>
+          <button className="btn ghost" disabled={!!busy || !dirty} onClick={() => run("save", save)}>{busy === "save" ? tr("Saving…") : tr("Save")}</button>
+          <button className="btn" disabled={!!busy || unvoiced.length > 0} onClick={voiceScene}>{native ? (busy === "voice" ? tr("Preparing…") : voiced ? tr("Prepare again") : tr("Prepare the scene")) : busy === "voice" ? (allRecorded ? tr("Putting it together…") : tr("Voicing…")) : allRecorded ? (voiced ? tr("Put it together again") : tr("Put the scene together")) : voiced ? tr("Voice again") : tr("Voice the scene")}</button>
+          <button className="btn primary" disabled={!!busy || !voiced} title={voiced ? tr("Analyse the scene, then direct and render it like a song") : tr("Voice the scene first")}
+                  onClick={() => onOpen(item.path)}>{tr("Open in the Studio")}</button>
         </div>
       </Sheet>
   );
@@ -162,11 +163,10 @@ export function VoicesSheet({ show, characters, onClose }: { show: string; chara
   };
   if (!info) return null;
   return (
-    <Sheet onDismiss={onClose} label="Voices" style={{ width: "min(720px, calc(100vw - 48px))" }}>
-        <div className="vs-head"><h2>Voices</h2><div style={{ flex: 1 }} />
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        <p className="sub">One voice per character, used in every spoken scene of the show: a MiniMax preset voice (on fal) or any voice from your ElevenLabs library.
-          Songs keep the singers' recordings, and any line can use your own recording instead.</p>
+    <Sheet onDismiss={onClose} label={tr("Voices")} style={{ width: "min(720px, calc(100vw - 48px))" }}>
+        <div className="vs-head"><h2>{tr("Voices")}</h2><div style={{ flex: 1 }} />
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close size={18} /></button></div>
+        <p className="sub">{tr("One voice per character, used in every spoken scene of the show: a MiniMax preset voice (on fal) or any voice from your ElevenLabs library. Songs keep the singers' recordings, and any line can use your own recording instead.")}</p>
         <VoiceCast info={info} names={names} setVoice={setVoice} onError={setErr}
                    eleven={(query, page) => api.voices<{ voices: ElevenVoice[]; next: string | null }>("eleven_voices", show, { query, page })}
                    hear={async (who) => {
@@ -176,8 +176,8 @@ export function VoicesSheet({ show, characters, onClose }: { show: string; chara
                      return api.mediaUrl(r.path);
                    }} />
         <form className="voice-add" onSubmit={(e) => { e.preventDefault(); if (extra.trim()) { setVoice(extra.trim(), {}); setExtra(""); } }}>
-          <input className="text-input" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="Another speaking character (e.g. Narrator)" aria-label="Add a character" />
-          <button className="btn ghost sm" type="submit">Add</button>
+          <input className="text-input" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder={tr("Another speaking character (e.g. Narrator)")} aria-label={tr("Add a character")} />
+          <button className="btn ghost sm" type="submit">{tr("Add")}</button>
         </form>
         {err && <p className="error-text" role="alert">{err}</p>}
       </Sheet>

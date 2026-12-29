@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type Affected } from "./api";
 import { Sheet } from "./Sheet";
@@ -26,19 +27,19 @@ export function AffectedShots({ dir, itemId, onClose, onChanged }: { dir: string
   const flip = (id: string) => setChosen((c) => { const n = new Set(c); if (!n.delete(id)) n.add(id); return n; });
   const pic = (f: string | null, alt: string) => f && thumbs[f]
     ? <img src={api.mediaUrl(`${dir}/${thumbs[f]}`)} alt={alt} width={72} height={72} style={{ objectFit: "cover", borderRadius: 6 }} />
-    : <span className="dim">{f ? "…" : "missing"}</span>;
+    : <span className="dim">{f ? "…" : t("missing")}</span>;
 
   return (
-    <Sheet onDismiss={busy ? undefined : onClose} label="Shots using an earlier picture">
-      <div className="vs-head"><h2>{data ? `Shots using an earlier picture of ${data.name}` : "Shots using an earlier picture"}</h2><div style={{ flex: 1 }} />
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-      <p className="sub">These shots keep their picture unless you change it. Changing it keeps their keyframes, takes and approvals, and renders nothing.</p>
+    <Sheet onDismiss={busy ? undefined : onClose} label={t("Shots using an earlier picture")}>
+      <div className="vs-head"><h2>{data ? t("Shots using an earlier picture of {name}", { name: data.name }) : t("Shots using an earlier picture")}</h2><div style={{ flex: 1 }} />
+        <button className="icon-btn" onClick={onClose} aria-label={t("Close")}><I.Close size={18} /></button></div>
+      <p className="sub">{t("These shots keep their picture unless you change it. Changing it keeps their keyframes, takes and approvals, and renders nothing.")}</p>
       {data && <>
-        <div className="lib-scope">Now: {pic(data.current, `Current picture of ${data.name}`)}</div>
-        {data.shots.length === 0 && <p className="dim">Every shot is on the current picture.</p>}
+        <div className="lib-scope">{t("Now:")}{" "}{pic(data.current, `Current picture of ${data.name}`)}</div>
+        {data.shots.length === 0 && <p className="dim">{t("Every shot is on the current picture.")}</p>}
         {data.shots.filter((s) => !s.locked).length > 1 && <button className="link" disabled={busy}
           onClick={() => { const open = data.shots.filter((s) => !s.locked).map((s) => s.id); setChosen(new Set(chosen.size === open.length ? [] : open)); }}>
-          {chosen.size === data.shots.filter((s) => !s.locked).length ? "Select none" : "Select all"}</button>}
+          {chosen.size === data.shots.filter((s) => !s.locked).length ? t("Select none") : t("Select all")}</button>}
         {data.shots.map((s) => (
           <label key={s.id} className="lib-scope">
             <input type="checkbox" checked={chosen.has(s.id)} disabled={s.locked || busy} onChange={() => flip(s.id)} />
@@ -49,9 +50,9 @@ export function AffectedShots({ dir, itemId, onClose, onChanged }: { dir: string
       </>}
       {err && <div className="error-text" role="alert">{err}</div>}
       <div className="sheet-actions">
-        <button className="btn ghost" onClick={onClose} disabled={busy}>Keep as they are</button>
-        <button className="btn ghost" onClick={() => move("follow_latest")} disabled={busy || !chosen.size} title="These shots stop holding any picture and use whatever is current">Always follow the latest</button>
-        <button className="btn primary" onClick={() => move("adopt")} disabled={busy || !chosen.size}>Use the new picture</button>
+        <button className="btn ghost" onClick={onClose} disabled={busy}>{t("Keep as they are")}</button>
+        <button className="btn ghost" onClick={() => move("follow_latest")} disabled={busy || !chosen.size} title={t("These shots stop holding any picture and use whatever is current")}>{t("Always follow the latest")}</button>
+        <button className="btn primary" onClick={() => move("adopt")} disabled={busy || !chosen.size}>{t("Use the new picture")}</button>
       </div>
     </Sheet>
   );

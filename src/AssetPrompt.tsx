@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, AUTO_SHEET_MODEL, errorText, type CatalogItem, type KeyStatus, type RefGenStatus, type RefItem } from "./api";
 import { ModelPicker } from "./ModelPicker";
@@ -70,7 +71,7 @@ export function AssetPrompt({ dir, item, initial, hasPicture, extensions, onSave
   };
   const generate = async () => {
     if (!est) return;
-    const ok = await ask(`Make a picture of “${item.name}” with ${est.title}?\n\nCost: ${price(est)}.${est.basis ? `\n${est.basis}.` : ""}${notes.length ? `\n${notes.join("\n")}` : ""}\n\nNothing is sent until you press Make. You choose whether to use the result.`, { ok: "Make it" });
+    const ok = await ask(tr("Make a picture of “{name}” with {title}?\n\nCost: {n}.{n2}{n3}\n\nNothing is sent until you press Make. You choose whether to use the result.", { name: item.name, title: est.title, n: price(est), n2: est.basis ? `\n${est.basis}.` : "", n3: notes.length ? `\n${notes.join("\n")}` : "" }), { ok: tr("Make it") });
     if (!ok) return;
     setBusy(true); setErr("");
     save();
@@ -85,42 +86,42 @@ export function AssetPrompt({ dir, item, initial, hasPicture, extensions, onSave
 
   return (
     <div className="as-card as-prompt">
-      <h3>Generate a candidate</h3>
-      <p className="dim">Describe → choose design settings → confirm cost → inspect → Use this. Your current picture stays until you choose a result.</p>
-      <label htmlFor="as-prompt-text"><b>Describe it</b></label>
+      <h3>{tr("Generate a candidate")}</h3>
+      <p className="dim">{tr("Describe → choose design settings → confirm cost → inspect → Use this. Your current picture stays until you choose a result.")}</p>
+      <label htmlFor="as-prompt-text"><b>{tr("Describe it")}</b></label>
       <textarea ref={box} id="as-prompt-text" className="text-input" value={text} maxLength={MAX_OWN} rows={5} onChange={(e) => setText(e.target.value)} onBlur={save}
-        placeholder="What it looks like: materials, colours, age, mood, art style…" />
+        placeholder={tr("What it looks like: materials, colours, age, mood, art style…")} />
       <PromptHelp dir={dir} kind={item.kind} name={item.name} text={text} onUse={(t) => { setText(t); onSave(t); }} onError={setErr} />
       <RefPictures dir={dir} refs={refs} extensions={extensions} onChange={setRefs} onError={setErr} />
-      {item.kind === "character" && <label className="field"><span>Output layout</span><select className="text-input" aria-label="Output layout" value={layout} onChange={(e) => { setLayout(e.target.value); setModel((e.target.value === "sheet" ? AUTO_SHEET_MODEL : AUTO_IMAGE_MODEL)[provider]); }}>
-        <option value="sheet">Character sheet — front, side, back &amp; face</option><option value="picture">Single picture — follow my description</option></select></label>}
+      {item.kind === "character" && <label className="field"><span>{tr("Output layout")}</span><select className="text-input" aria-label={tr("Output layout")} value={layout} onChange={(e) => { setLayout(e.target.value); setModel((e.target.value === "sheet" ? AUTO_SHEET_MODEL : AUTO_IMAGE_MODEL)[provider]); }}>
+        <option value="sheet">{tr("Character sheet — front, side, back & face")}</option><option value="picture">{tr("Single picture — follow my description")}</option></select></label>}
       <ShapeSelect value={shape} onChange={setShape} />
       <div className="as-prompt-row">
-        <select className="text-input" aria-label="Image service" value={provider} onChange={(e) => { setProvider(e.target.value); setModel((layout === "sheet" ? AUTO_SHEET_MODEL : AUTO_IMAGE_MODEL)[e.target.value]); }}>
-          {PROVIDERS.map(([p, label]) => <option key={p} value={p}>{label}{keys && !keys[p as keyof KeyStatus] ? " (no key)" : ""}</option>)}</select>
-        <ModelPicker catalog={catalog} value={model} onChange={setModel} label="Image model" onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
+        <select className="text-input" aria-label={tr("Image service")} value={provider} onChange={(e) => { setProvider(e.target.value); setModel((layout === "sheet" ? AUTO_SHEET_MODEL : AUTO_IMAGE_MODEL)[e.target.value]); }}>
+          {PROVIDERS.map(([p, label]) => <option key={p} value={p}>{label}{keys && !keys[p as keyof KeyStatus] ? tr(" (no key)") : ""}</option>)}</select>
+        <ModelPicker catalog={catalog} value={model} onChange={setModel} label={tr("Image model")} onRefresh={async () => setCatalog(await api.renderCatalog(provider, "image", true))} />
       </div>
-      <label className="as-check"><input type="checkbox" checked={useStyle} onChange={(e) => setUseStyle(e.target.checked)} /> Apply the project's art-style preset</label>
-      {item.proportions?.words && <><label className="as-check"><input type="checkbox" checked={useProportions} onChange={(e) => setUseProportions(e.target.checked)} /> Apply saved body &amp; face proportions</label>
+      <label className="as-check"><input type="checkbox" checked={useStyle} onChange={(e) => setUseStyle(e.target.checked)} />{" "}{tr("Apply the project's art-style preset")}</label>
+      {item.proportions?.words && <><label className="as-check"><input type="checkbox" checked={useProportions} onChange={(e) => setUseProportions(e.target.checked)} />{" "}{tr("Apply saved body & face proportions")}</label>
         <p className="dim">{item.proportions.words}</p></>}
-      {hasPicture && <label className="as-check"><input type="checkbox" checked={usePicture} onChange={(e) => setUsePicture(e.target.checked)} /> Use the current picture or character sheet for identity; allow the selected style and proportions to change</label>}
+      {hasPicture && <label className="as-check"><input type="checkbox" checked={usePicture} onChange={(e) => setUsePicture(e.target.checked)} />{" "}{tr("Use the current picture or character sheet for identity; allow the selected style and proportions to change")}</label>}
       {notes.map((n) => <p key={n} className="mp-warn" role="note">{n}</p>)}
       <div className="as-actions">
-        <span className="dim">{empty ? "Write a description to generate." : noKey ? "Add this service's key in Settings to use it." : working ? "A picture is being made." : est ? price(est) : "Working out the price…"}</span>
+        <span className="dim">{empty ? tr("Write a description to generate.") : noKey ? tr("Add this service's key in Settings to use it.") : working ? tr("A picture is being made.") : est ? price(est) : tr("Working out the price…")}</span>
         <div style={{ flex: 1 }} />
-        <button className="btn primary" onClick={generate} disabled={empty || !est || busy || working || noKey}><I.ImageIcon size={15} /> {busy ? "Sending…" : "Generate…"}</button>
+        <button className="btn primary" onClick={generate} disabled={empty || !est || busy || working || noKey}><I.ImageIcon size={15} /> {busy ? tr("Sending…") : tr("Generate…")}</button>
       </div>
       {err && <div className="error-text" role="alert">{err}</div>}
-      {mine.length > 0 && <><b>Results</b>
+      {mine.length > 0 && <><b>{tr("Results")}</b>
         <ul className="as-results">{mine.map((j) => <li key={j.id}>
           {j.state === "ready" && j.output ? <AssetPicture dir={dir} file={j.output} name={`Result for ${item.name}`} />
             : <div className="rg-wait">{ACTIVE.includes(j.state) ? <span className="spin" /> : <I.Alert size={16} />}</div>}
-          <span className="dim">{j.used ? "In use" : STATE[j.state] ?? j.state}{j.cost ? ` · ${j.cost}${j.cost_unit === "credits" ? " credits" : ""}` : ""}</span>
+          <span className="dim">{j.used ? tr("In use") : STATE[j.state] ?? j.state}{j.cost ? ` · ${j.cost}${j.cost_unit === "credits" ? " credits" : ""}` : ""}</span>
           {j.error && <span className="error-text">{j.error}</span>}
           <div className="as-actions">
-            {j.state === "ready" && !j.used && <button className="btn sm primary" onClick={() => act("use", j.id)}>Use this</button>}
-            {j.state === "ready" && j.output && <button className="btn sm ghost" title="Make another from this one: change the words, then Generate" onClick={() => refine(j.output as string)}>Refine</button>}
-            {!ACTIVE.includes(j.state) && !j.used && <button className="btn sm ghost" onClick={() => act("discard", j.id)}>Discard</button>}
+            {j.state === "ready" && !j.used && <button className="btn sm primary" onClick={() => act("use", j.id)}>{tr("Use this")}</button>}
+            {j.state === "ready" && j.output && <button className="btn sm ghost" title={tr("Make another from this one: change the words, then Generate")} onClick={() => refine(j.output as string)}>{tr("Refine")}</button>}
+            {!ACTIVE.includes(j.state) && !j.used && <button className="btn sm ghost" onClick={() => act("discard", j.id)}>{tr("Discard")}</button>}
           </div>
         </li>)}</ul></>}
     </div>

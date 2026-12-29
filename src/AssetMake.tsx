@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type RefKind } from "./api";
@@ -28,16 +29,16 @@ export function PromptHelp({ dir, kind, name, text, onUse, onError }: { dir: str
   return (
     <>
       <div className="as-new-help">
-        <button type="button" className="btn sm ghost" disabled={busy || (!name.trim() && !text.trim())} onClick={ask}><I.Wand size={14} /> {busy ? "Thinking…" : "Help me write it"}</button>
-        <span className="dim">Uses your AI brain if one is set up (a cloud brain may charge a fraction of a cent).</span>
+        <button type="button" className="btn sm ghost" disabled={busy || (!name.trim() && !text.trim())} onClick={ask}><I.Wand size={14} /> {busy ? tr("Thinking…") : tr("Help me write it")}</button>
+        <span className="dim">{tr("Uses your AI brain if one is set up (a cloud brain may charge a fraction of a cent).")}</span>
       </div>
-      {help && help.kind === kind && <div className="as-card as-new-suggest" role="region" aria-label="Suggested description">
-        <b>{help.source === "ai" ? "Suggested wording" : "No AI brain answered, so here is a starting point"}</b>
+      {help && help.kind === kind && <div className="as-card as-new-suggest" role="region" aria-label={tr("Suggested description")}>
+        <b>{help.source === "ai" ? tr("Suggested wording") : tr("No AI brain answered, so here is a starting point")}</b>
         <p>{help.prompt}</p>
-        {help.add.length > 0 && <p className="dim">Worth adding: {help.add.join(", ")}.</p>}
+        {help.add.length > 0 && <p className="dim">{tr("Worth adding:")}{" "}{help.add.join(", ")}.</p>}
         <div className="as-actions">
-          <button type="button" className="btn sm ghost" onClick={() => setHelp(null)}>Keep mine</button>
-          <button type="button" className="btn sm primary" onClick={() => { onUse(help.prompt); setHelp(null); }}>Use this wording</button>
+          <button type="button" className="btn sm ghost" onClick={() => setHelp(null)}>{tr("Keep mine")}</button>
+          <button type="button" className="btn sm primary" onClick={() => { onUse(help.prompt); setHelp(null); }}>{tr("Use this wording")}</button>
         </div>
       </div>}
     </>
@@ -55,11 +56,11 @@ export function RefPictures({ dir, refs, extensions, onChange, onError }: { dir:
     } catch (e) { onError(errorText(e)); }
   };
   return (
-    <div className="field"><span>Reference pictures <span className="dim">optional, up to {MAX_REFS}</span></span>
+    <div className="field"><span>{tr("Reference pictures")}{" "}<span className="dim">{tr("optional, up to {MAX_REFS}", { MAX_REFS: MAX_REFS })}</span></span>
       <div className="as-new-refs">
-        {refs.map((f, n) => <figure key={f}><img src={api.mediaUrl(`${dir}/${f}`)} alt={`Reference ${n + 1}`} />
-          <button type="button" className="icon-btn" aria-label={`Remove reference ${n + 1}`} onClick={() => onChange(refs.filter((x) => x !== f))}><I.Close size={12} /></button></figure>)}
-        {refs.length < MAX_REFS && <button type="button" className="btn sm ghost" onClick={add}><I.ImageIcon size={14} /> Add a picture…</button>}
+        {refs.map((f, n) => <figure key={f}><img src={api.mediaUrl(`${dir}/${f}`)} alt={tr("Reference {n}", { n: n + 1 })} />
+          <button type="button" className="icon-btn" aria-label={tr("Remove reference {n}", { n: n + 1 })} onClick={() => onChange(refs.filter((x) => x !== f))}><I.Close size={12} /></button></figure>)}
+        {refs.length < MAX_REFS && <button type="button" className="btn sm ghost" onClick={add}><I.ImageIcon size={14} />{" "}{tr("Add a picture…")}</button>}
       </div>
     </div>
   );
@@ -67,8 +68,8 @@ export function RefPictures({ dir, refs, extensions, onChange, onError }: { dir:
 
 export function ShapeSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <label className="field"><span>Shape</span>
-      <select className="text-input" aria-label="Picture shape" value={value} onChange={(e) => onChange(e.target.value)}>
+    <label className="field"><span>{tr("Shape")}</span>
+      <select className="text-input" aria-label={tr("Picture shape")} value={value} onChange={(e) => onChange(e.target.value)}>
         {SHAPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
   );
 }

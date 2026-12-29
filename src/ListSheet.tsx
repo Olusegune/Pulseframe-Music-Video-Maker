@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import type { ReactNode } from "react";
 import { Sheet } from "./Sheet";
 import * as I from "./icons";
@@ -23,7 +24,7 @@ export function ListSheet({ label, title, status, onClose, onDismiss, className 
       <div className="ls-head rv-head">
         <div className="ls-title"><h2>{title}</h2>{status != null && status !== "" && <p className="sub ls-status" role="status">{status}</p>}</div>
         {actions && <div className="ls-actions">{actions}</div>}
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+        <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close /></button>
       </div>
       {intro && <p className="dim ls-intro">{intro}</p>}
       {children}
@@ -72,7 +73,7 @@ export function ListRow({ tone, title, detail, shots, actions, lead, children, c
 /** The shots a row is about, each one a button that goes to it. */
 export function ShotChips({ shots, more = 0, onShot }: { shots: string[]; more?: number; onShot: (id: string) => void }) {
   if (!shots.length) return null;
-  return <div className="ls-shots" aria-label="Shots">{shots.map((s) => <button key={s} className="chip" onClick={() => onShot(s)}>{s}</button>)}{more > 0 && <span className="dim">and {more} more</span>}</div>;
+  return <div className="ls-shots" aria-label={tr("Shots")}>{shots.map((s) => <button key={s} className="chip" onClick={() => onShot(s)}>{s}</button>)}{more > 0 && <span className="dim">{tr("and {more} more", { more: more })}</span>}</div>;
 }
 
 /** Nothing to show, and what that means. */

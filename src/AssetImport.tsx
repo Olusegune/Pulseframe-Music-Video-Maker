@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, type RefKind } from "./api";
@@ -43,27 +44,27 @@ export function AssetImport({ dir, kinds, kindLabel, extensions, startKind, onCl
   };
   if (from === "package") return <ProducerImport into={dir} onOpen={() => {}} onClose={onClose} onImported={onImported} />;
   return (
-    <Sheet onDismiss={() => !busy && onClose()} label="Import into this project" className="pi-sheet">
-      <div className="vs-head"><h2>Import into this project</h2><div style={{ flex: 1 }} />
-        <button className="icon-btn" onClick={onClose} aria-label="Close" disabled={busy}><I.Close size={18} /></button></div>
-      <p className="sub">Your own pictures, or a ProducerOne package. You choose what comes in. Nothing is rendered or billed.</p>
+    <Sheet onDismiss={() => !busy && onClose()} label={t("Import into this project")} className="pi-sheet">
+      <div className="vs-head"><h2>{t("Import into this project")}</h2><div style={{ flex: 1 }} />
+        <button className="icon-btn" onClick={onClose} aria-label={t("Close")} disabled={busy}><I.Close size={18} /></button></div>
+      <p className="sub">{t("Your own pictures, or a ProducerOne package. You choose what comes in. Nothing is rendered or billed.")}</p>
       <div className="wiz-row">
-        <button className="btn" onClick={choose} disabled={busy}><I.ImageIcon size={15} /> Choose pictures…</button>
-        <button className="btn ghost" onClick={() => setFrom("package")} disabled={busy}><I.Folder size={15} /> A ProducerOne package…</button>
+        <button className="btn" onClick={choose} disabled={busy}><I.ImageIcon size={15} />{" "}{t("Choose pictures…")}</button>
+        <button className="btn ghost" onClick={() => setFrom("package")} disabled={busy}><I.Folder size={15} />{" "}{t("A ProducerOne package…")}</button>
       </div>
       {rows.length > 0 && <ul className="pi-pick">{rows.map((r) => <li key={r.path}>
-        <input type="checkbox" checked={r.on} disabled={busy} aria-label={`Bring in ${r.name}`} onChange={() => set(r.path, { on: !r.on })} />
+        <input type="checkbox" checked={r.on} disabled={busy} aria-label={t("Bring in {name}", { name: r.name })} onChange={() => set(r.path, { on: !r.on })} />
         <img src={api.mediaUrl(r.path)} alt="" />
-        <input className="text-input" aria-label={`Name of ${r.path.split(/[\\/]/).pop()}`} value={r.name} maxLength={80} disabled={busy} onChange={(e) => set(r.path, { name: e.target.value, why: undefined })} />
-        <select className="text-input" aria-label={`What ${r.name} is`} value={r.kind} disabled={busy} onChange={(e) => set(r.path, { kind: e.target.value as RefKind, why: undefined })}>
+        <input className="text-input" aria-label={t("Name of {n}", { n: r.path.split(/[\\/]/).pop() })} value={r.name} maxLength={80} disabled={busy} onChange={(e) => set(r.path, { name: e.target.value, why: undefined })} />
+        <select className="text-input" aria-label={t("What {name} is", { name: r.name })} value={r.kind} disabled={busy} onChange={(e) => set(r.path, { kind: e.target.value as RefKind, why: undefined })}>
           {kinds.map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}</select>
         {r.why && <span className="error-text" role="alert">{r.why}</span>}
       </li>)}</ul>}
-      {added > 0 && <div role="status">{added} added to the library.</div>}
+      {added > 0 && <div role="status">{t("{added} added to the library.", { added: added })}</div>}
       {err && <div className="error-text" role="alert">{err}</div>}
       <div className="sheet-actions">
-        <button className="btn ghost" onClick={onClose} disabled={busy}>{added ? "Done" : "Cancel"}</button>
-        <button className="btn primary" onClick={add} disabled={busy || !chosen.length || chosen.some((r) => !r.name.trim())}>{busy ? "Adding…" : `Add ${chosen.length || ""} to the library`.replace("  ", " ")}</button>
+        <button className="btn ghost" onClick={onClose} disabled={busy}>{added ? t("Done") : t("Cancel")}</button>
+        <button className="btn primary" onClick={add} disabled={busy || !chosen.length || chosen.some((r) => !r.name.trim())}>{busy ? t("Adding…") : `Add ${chosen.length || ""} to the library`.replace("  ", " ")}</button>
       </div>
     </Sheet>
   );

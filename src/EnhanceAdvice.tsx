@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useState } from "react";
 import { api, errorText, type UpscaleTool } from "./api";
 import { Fold } from "./Fold";
@@ -33,23 +34,23 @@ export function EnhanceAdvice({ dir }: { dir: string }) {
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   return (
-    <Fold id="enhance-advice" title="Enhancement advice" hint={a ? (a.findings.length ? `${a.findings.length} to look at` : "nothing needs it") : "optional"}>
+    <Fold id="enhance-advice" title={tr("Enhancement advice")} hint={a ? (a.findings.length ? tr("{n} to look at", { n: a.findings.length }) : tr("nothing needs it")) : "optional"}>
       <div className="enh">
-        <p className="dim">Looks at each shot's take (or keyframe) and says which would gain from a larger, sharper or cleaner copy, compared with the export size and with the rest of the film. It sends nothing and costs nothing; every upscale is added beside the original and can be undone.</p>
+        <p className="dim">{tr("Looks at each shot's take (or keyframe) and says which would gain from a larger, sharper or cleaner copy, compared with the export size and with the rest of the film. It sends nothing and costs nothing; every upscale is added beside the original and can be undone.")}</p>
         <div className="enh-row">
-          <label>Export size <select className="text-input" aria-label="Export size" value={size} onChange={(e) => setSize(e.target.value)}>{SIZES.map((s) => <option key={s} value={s}>{s.replace("x", "×")}</option>)}</select></label>
-          <button className="btn sm" disabled={busy} onClick={look}>{busy ? "Looking…" : "Look at the shots"}</button>
+          <label>{tr("Export size")}{" "}<select className="text-input" aria-label={tr("Export size")} value={size} onChange={(e) => setSize(e.target.value)}>{SIZES.map((s) => <option key={s} value={s}>{s.replace("x", "×")}</option>)}</select></label>
+          <button className="btn sm" disabled={busy} onClick={look}>{busy ? tr("Looking…") : tr("Look at the shots")}</button>
         </div>
         {err && <div className="error-text" role="alert">{err}</div>}
         {a && <>
-          <p className="dim">{a.measured} shot{a.measured === 1 ? "" : "s"} measured. {a.note}</p>
+          <p className="dim">{a.measured}{" "}{tr("shot")}{a.measured === 1 ? "" : "s"}{" "}{tr("measured.")}{" "}{a.note}</p>
           <ul className="enh-list">
             {a.findings.map((f) => (
               <li key={f.shot}><span>{findingLine(f)}</span>
-                <button className="link" onClick={() => openUpscale({ kind: f.kind, shot: f.shot, ...(f.job ? { job: f.job } : {}) })}>Choose how…</button></li>))}
+                <button className="link" onClick={() => openUpscale({ kind: f.kind, shot: f.shot, ...(f.job ? { job: f.job } : {}) })}>{tr("Choose how…")}</button></li>))}
           </ul>
-          {a.findings.length > 0 && <p className="dim">{a.total_usd > 0 ? `Published prices add up to about $${a.total_usd.toFixed(2)}${a.unpriced ? `, with ${a.unpriced} more priced when you start` : ""}.` : "No published price for these: each is priced when you start."}</p>}
-          <p className="dim">{a.originals.kept} earlier upscale{a.originals.kept === 1 ? "" : "s"} can be undone{a.originals.missing.length ? `; the original of ${a.originals.missing.join(", ")} is no longer there` : ""}.</p>
+          {a.findings.length > 0 && <p className="dim">{a.total_usd > 0 ? `Published prices add up to about $${a.total_usd.toFixed(2)}${a.unpriced ? `, with ${a.unpriced} more priced when you start` : ""}.` : tr("No published price for these: each is priced when you start.")}</p>}
+          <p className="dim">{a.originals.kept}{" "}{tr("earlier upscale")}{a.originals.kept === 1 ? "" : "s"}{" "}{tr("can be undone")}{a.originals.missing.length ? tr("; the original of {n} is no longer there", { n: a.originals.missing.join(", ") }) : ""}.</p>
         </>}
       </div>
     </Fold>

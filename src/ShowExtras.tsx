@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sheet } from "./Sheet";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -23,15 +24,15 @@ export function CardSheet({ dir, act, item, onClose }: { dir: string; act: numbe
     } catch (x) { setErr(errorText(x)); setBusy(false); }
   };
   return (
-    <Sheet onDismiss={() => onClose(false)} label="Intermission card" onSubmit={save} style={{ width: "min(520px, calc(100vw - 48px))" }}>
-        <h2>{item ? "Intermission card" : "Add an intermission"}</h2>
-        <p className="dim">A title card, white on black, that fades in and out. It is made when you export the show, so it costs nothing. Put music under it with <b>Sound</b>.</p>
+    <Sheet onDismiss={() => onClose(false)} label={tr("Intermission card")} onSubmit={save} style={{ width: "min(520px, calc(100vw - 48px))" }}>
+        <h2>{item ? tr("Intermission card") : tr("Add an intermission")}</h2>
+        <p className="dim">{tr("A title card, white on black, that fades in and out. It is made when you export the show, so it costs nothing. Put music under it with")}{" "}<b>{tr("Sound")}</b>.</p>
         {err && <p className="error-text" role="alert">{err}</p>}
-        <label className="field"><span>Title</span><input className="text-input" autoFocus value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
-        <label className="field"><span>A line under it (optional)</span><input className="text-input" value={subtitle} maxLength={120} placeholder="e.g. Please return to your seats" onChange={(e) => setSubtitle(e.target.value)} /></label>
-        <label className="field"><span>Shown for (seconds, 2 to 60)</span><input className="text-input" type="number" min={2} max={60} step={0.5} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} /></label>
-        <div className="sheet-actions"><button type="button" className="btn ghost" onClick={() => onClose(false)}>Cancel</button>
-          <button className="btn primary" type="submit" disabled={busy}>{item ? "Save" : "Add"}</button></div>
+        <label className="field"><span>{tr("Title")}</span><input className="text-input" autoFocus value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label className="field"><span>{tr("A line under it (optional)")}</span><input className="text-input" value={subtitle} maxLength={120} placeholder={tr("e.g. Please return to your seats")} onChange={(e) => setSubtitle(e.target.value)} /></label>
+        <label className="field"><span>{tr("Shown for (seconds, 2 to 60)")}</span><input className="text-input" type="number" min={2} max={60} step={0.5} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} /></label>
+        <div className="sheet-actions"><button type="button" className="btn ghost" onClick={() => onClose(false)}>{tr("Cancel")}</button>
+          <button className="btn primary" type="submit" disabled={busy}>{item ? tr("Save") : tr("Add")}</button></div>
       </Sheet>
   );
 }
@@ -54,18 +55,18 @@ export function AmbienceSheet({ dir, item, onClose }: { dir: string; item: ShowI
     if (typeof f === "string") await call({ file: f, volume_db: db });
   };
   return (
-    <Sheet onDismiss={onClose} label="Sound under an item" style={{ width: "min(520px, calc(100vw - 48px))" }}>
-        <h2>Sound under {item.title}</h2>
-        <p className="dim">An audio file (rain, a crowd, an underscore, intermission music) loops under this {item.kind === "scene" ? "scene's dialogue" : "card"} for its whole length. The scene's own track is not changed; the mix is made when you export.</p>
+    <Sheet onDismiss={onClose} label={tr("Sound under an item")} style={{ width: "min(520px, calc(100vw - 48px))" }}>
+        <h2>{tr("Sound under {title}", { title: item.title })}</h2>
+        <p className="dim">{tr("An audio file (rain, a crowd, an underscore, intermission music) loops under this")}{" "}{item.kind === "scene" ? tr("scene's dialogue") : tr("card")}{" "}{tr("for its whole length. The scene's own track is not changed; the mix is made when you export.")}</p>
         {err && <p className="error-text" role="alert">{err}</p>}
-        <p>{cur?.file ? <>Using <b>{cur.file.split("/").pop()}</b></> : "No sound added."}</p>
-        <label className="field"><span>Level: {db} dB (quieter ← → louder)</span>
+        <p>{cur?.file ? <>{tr("Using")}{" "}<b>{cur.file.split("/").pop()}</b></> : tr("No sound added.")}</p>
+        <label className="field"><span>{tr("Level: {db} dB (quieter ← → louder)", { db: db })}</span>
           <input type="range" min={-40} max={0} step={1} value={db} onChange={(e) => setDb(Number(e.target.value))}
                  onMouseUp={() => cur?.file && call({ volume_db: db })} onKeyUp={() => cur?.file && call({ volume_db: db })} /></label>
         <div className="sheet-actions">
-          {cur?.file && <button className="btn ghost" disabled={busy} onClick={() => call({ clear: true })}>Remove</button>}
-          <button className="btn" disabled={busy} onClick={choose}>{cur?.file ? "Change audio…" : "Choose audio…"}</button>
-          <button className="btn primary" onClick={onClose}>Done</button>
+          {cur?.file && <button className="btn ghost" disabled={busy} onClick={() => call({ clear: true })}>{tr("Remove")}</button>}
+          <button className="btn" disabled={busy} onClick={choose}>{cur?.file ? tr("Change audio…") : tr("Choose audio…")}</button>
+          <button className="btn primary" onClick={onClose}>{tr("Done")}</button>
         </div>
       </Sheet>
   );
@@ -80,16 +81,16 @@ export function BudgetSheet({ dir, budget, onClose }: { dir: string; budget: Sho
     try { await api.show("set_budget", dir, { usd: cap.trim() ? Number(cap) : null }); onClose(); } catch (x) { setErr(errorText(x)); }
   };
   return (
-    <Sheet onDismiss={onClose} label="Show budget" onSubmit={save} style={{ width: "min(520px, calc(100vw - 48px))" }}>
-        <h2>Show budget</h2>
-        <p>Spent so far across every number and scene: <b>{money(budget.spent_usd)}</b> (Kie credits counted at their published rate).</p>
-        {budget.rate_per_shot !== null && <p className="dim">About {money(budget.rate_per_shot)} per rendered shot so far. {budget.remaining_shots} shot{budget.remaining_shots === 1 ? "" : "s"} still to render
-          {budget.estimate_remaining_usd !== null && <>, roughly {money(budget.estimate_remaining_usd)} more at that rate</>}. A guide only: free ComfyUI renders will bring it down.</p>}
+    <Sheet onDismiss={onClose} label={tr("Show budget")} onSubmit={save} style={{ width: "min(520px, calc(100vw - 48px))" }}>
+        <h2>{tr("Show budget")}</h2>
+        <p>{tr("Spent so far across every number and scene:")}{" "}<b>{money(budget.spent_usd)}</b>{" "}{tr("(Kie credits counted at their published rate).")}</p>
+        {budget.rate_per_shot !== null && <p className="dim">{tr("About")}{" "}{money(budget.rate_per_shot)}{" "}{tr("per rendered shot so far.")}{" "}{budget.remaining_shots}{" "}{tr("shot")}{budget.remaining_shots === 1 ? "" : "s"}{" "}{tr("still to render")}
+          {budget.estimate_remaining_usd !== null && <>{tr(", roughly")}{" "}{money(budget.estimate_remaining_usd)}{" "}{tr("more at that rate")}</>}{tr(". A guide only: free ComfyUI renders will bring it down.")}</p>}
         {err && <p className="error-text" role="alert">{err}</p>}
-        <label className="field"><span>Budget cap in US dollars (empty for none)</span>
+        <label className="field"><span>{tr("Budget cap in US dollars (empty for none)")}</span>
           <input className="text-input" inputMode="decimal" autoFocus value={cap} placeholder="e.g. 250" onChange={(e) => setCap(e.target.value)} /></label>
-        <p className="dim">The cap is shown on the show screen and stops the show's overnight render when it is reached. Every render in a number or scene still asks you to confirm its price first.</p>
-        <div className="sheet-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" type="submit">Save</button></div>
+        <p className="dim">{tr("The cap is shown on the show screen and stops the show's overnight render when it is reached. Every render in a number or scene still asks you to confirm its price first.")}</p>
+        <div className="sheet-actions"><button type="button" className="btn ghost" onClick={onClose}>{tr("Cancel")}</button><button className="btn primary" type="submit">{tr("Save")}</button></div>
       </Sheet>
   );
 }
@@ -109,7 +110,7 @@ export function useShowOvernight(dir: string, items: ShowItem[], reload: () => P
   const start = useCallback(async () => {
     const todo = items.filter((i) => i.kind !== "intermission" && i.shots > 0 && i.rendered < i.shots);
     const skipped = items.filter((i) => i.kind !== "intermission" && i.shots === 0);
-    if (!todo.length) { say("Nothing to render overnight: direct each number and scene first (Open it, then Direct)."); return; }
+    if (!todo.length) { say(tr("Nothing to render overnight: direct each number and scene first (Open it, then Direct).")); return; }
     if (!await ask(`Render overnight: ${todo.length} number${todo.length === 1 ? "" : "s"} and scene${todo.length === 1 ? "" : "s"}, one after another, on your ComfyUI.\n\n`
       + (skipped.length ? `Not directed yet, so skipped: ${skipped.map((i) => i.title).join(", ")}.\n\n` : "")
       + "Leave PULSEFRAME and ComfyUI running. It stops if the show's budget is reached, then exports the show. Start?")) return;
@@ -125,7 +126,7 @@ export function useShowOvernight(dir: string, items: ShowItem[], reload: () => P
         let r = await api.overnight<{ needs_confirm?: boolean; keyframes?: number; provider?: string; usd?: number | null }>(it.path, "start");
         if (r.needs_confirm) {
           const price = r.usd != null ? ` ≈ ${money(r.usd)}` : "";
-          if (!await ask(`${it.title}: ${r.keyframes} keyframe${r.keyframes === 1 ? "" : "s"} on ${r.provider}${price}. Continue?`)) continue;
+          if (!await ask(tr("{title}: {keyframes} keyframe{n} on {provider}{price}. Continue?", { title: it.title, keyframes: r.keyframes, n: r.keyframes === 1 ? "" : "s", provider: r.provider, price: price }))) continue;
           r = await api.overnight(it.path, "start", true);
         }
         for (;;) {
@@ -140,7 +141,7 @@ export function useShowOvernight(dir: string, items: ShowItem[], reload: () => P
       if (alive.current && !stop.current && !failed) { setNight({ msg: "Exporting the show…" }); await exportShow(); }
     } catch (e) { failed = errorText(e); }
     current.current = null;
-    if (alive.current) { setNight(null); await reload().catch(() => {}); if (failed) say(failed); else if (stop.current) say("Overnight stopped."); }
+    if (alive.current) { setNight(null); await reload().catch(() => {}); if (failed) say(failed); else if (stop.current) say(tr("Overnight stopped.")); }
   }, [dir, items, reload, exportShow, say]);
 
   const halt = useCallback(async () => {

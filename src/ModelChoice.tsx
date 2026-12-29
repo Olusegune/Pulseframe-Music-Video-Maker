@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type SeedreamPick, type SeedreamStatus } from "./api";
 
@@ -76,16 +77,16 @@ export function ModelChoice({ dir, kind, onChanged }: { dir: string; kind: "imag
   const rows = list?.[kind] ?? [];
   const none = !pins[kind];
   return (
-    <div className="mc" role="radiogroup" aria-label={kind === "image" ? "Picture model" : "Video model"}>
+    <div className="mc" role="radiogroup" aria-label={kind === "image" ? tr("Picture model") : tr("Video model")}>
       <button role="radio" aria-checked={none} className={`mc-row mc-auto ${none ? "on" : ""}`} disabled={busy} onClick={() => pin(null)}>
-        <b>Let PULSEFRAME choose</b><span className="dim">Follows the cost setting above. The best choice if you are not sure.</span>
+        <b>{tr("Let PULSEFRAME choose")}</b><span className="dim">{tr("Follows the cost setting above. The best choice if you are not sure.")}</span>
       </button>
       {kind === "image" && sd && (
-        <div className="mc-sd" role="group" aria-label="Seedream 5.0 Pro">
-          <p className="mc-line"><b>Seedream 5.0 Pro</b> <span className="dim">· pictures only, not video</span></p>
+        <div className="mc-sd" role="group" aria-label={tr("Seedream 5.0 Pro")}>
+          <p className="mc-line"><b>{tr("Seedream 5.0 Pro")}</b> <span className="dim">{tr("· pictures only, not video")}</span></p>
           <button role="radio" aria-checked={false} className="mc-row" disabled={busy || !sd.auto.available} onClick={() => chooseSeedream(null)}>
-            <span className="mc-top"><b>Auto</b> <span className="mp-tag ok">recommended</span></span>
-            <span className="mc-line dim">{sd.auto.available ? "Picks the cheaper of your connected routes and tells you the price." : "Add a fal.ai or Kie.ai key in Settings."}</span>
+            <span className="mc-top"><b>{tr("Auto")}</b> <span className="mp-tag ok">{tr("recommended")}</span></span>
+            <span className="mc-line dim">{sd.auto.available ? tr("Picks the cheaper of your connected routes and tells you the price.") : tr("Add a fal.ai or Kie.ai key in Settings.")}</span>
           </button>
           {sd.routes.map((r) => (
             <button key={r.provider} role="radio" aria-checked={isPinned(pins, "image", { provider: r.provider, model: r.models.edit })} className={`mc-row ${isPinned(pins, "image", { provider: r.provider, model: r.models.edit }) ? "on" : ""}`}
@@ -94,12 +95,12 @@ export function ModelChoice({ dir, kind, onChanged }: { dir: string; kind: "imag
               <span className="mc-line dim">{seedreamRouteNote(r)}</span>
             </button>))}
           <button role="radio" aria-checked={false} className="mc-row" disabled aria-disabled="true">
-            <span className="mc-top"><b>{sd.direct.name}</b> <span className="mp-tag">not available</span></span>
+            <span className="mc-top"><b>{sd.direct.name}</b> <span className="mp-tag">{tr("not available")}</span></span>
             <span className="mc-line dim">{sd.direct.reason}</span>
           </button>
           {sdNote && <p className="mc-advice" role="status">{sdNote}</p>}
         </div>)}
-      {list && rows.length === 0 && <p className="dim">Add a fal.ai, Kie.ai or OpenAI key in Settings to see the models you can use.</p>}
+      {list && rows.length === 0 && <p className="dim">{tr("Add a fal.ai, Kie.ai or OpenAI key in Settings to see the models you can use.")}</p>}
       {rows.map((r) => {
         const on = isPinned(pins, kind, r);
         return (
@@ -107,8 +108,8 @@ export function ModelChoice({ dir, kind, onChanged }: { dir: string; kind: "imag
             <span className="mc-top"><b>{r.label}</b> <span className="dim">· {r.provider}</span><span className="mc-price num">{priceText(kind, r.price_usd)}</span></span>
             <span className="mc-tags">{modelTags(r, kind).map((t) => <span key={t} className={`mp-tag ${t === "proven here" ? "ok" : ""}`}>{t}</span>)}</span>
             {r.strength && <span className="mc-line">{r.strength}</span>}
-            {r.consider && <span className="mc-line dim">Consider it: {r.consider}</span>}
-            {r.watch && <span className="mc-line dim">Keep in mind: {r.watch}</span>}
+            {r.consider && <span className="mc-line dim">{tr("Consider it: {consider}", { consider: r.consider })}</span>}
+            {r.watch && <span className="mc-line dim">{tr("Keep in mind: {watch}", { watch: r.watch })}</span>}
           </button>);
       })}
       {kind === "image" && list?.advice && <p className="mc-advice">{list.advice}</p>}

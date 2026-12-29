@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { api, errorText } from "./api";
@@ -28,25 +29,25 @@ export function EditorBridge({ dir, film, stems }: { dir: string; film: string |
   const run = async <T,>(what: string, f: () => Promise<T>, done: (r: T) => void) => { setErr(""); setBusy(what); try { done(await f()); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); } };
   const checks = [...(otio?.check ?? []), ...(pkg ? [pkg.check] : [])];
   return (
-    <div className="editor-send" aria-label="Open formats">
-      <span className="dim">Open formats:</span>
-      <button className="btn sm" disabled={!film || !!busy} title="OpenTimelineIO, an open format DaVinci Resolve imports: one file for the film and one for its shots, read back after writing"
-        onClick={() => run("otio", () => api.editorBridge<Otio>(dir, "otio", data), (r) => { setOtio(r); setPkg(null); setEst(null); })}>{busy === "otio" ? "Writing…" : "Timeline files (OTIO)"}</button>
-      <button className="btn sm" disabled={!film || !!busy} title="A folder you can move to another computer: the media copied in, timelines that find it, and a list that proves the copy is whole"
-        onClick={() => run("estimate", () => api.editorBridge<Estimate>(dir, "estimate", data), (r) => { setEst(r); setPkg(null); setOtio(null); })}>{busy === "estimate" ? "Measuring…" : "Portable package…"}</button>
+    <div className="editor-send" aria-label={t("Open formats")}>
+      <span className="dim">{t("Open formats:")}</span>
+      <button className="btn sm" disabled={!film || !!busy} title={t("OpenTimelineIO, an open format DaVinci Resolve imports: one file for the film and one for its shots, read back after writing")}
+        onClick={() => run("otio", () => api.editorBridge<Otio>(dir, "otio", data), (r) => { setOtio(r); setPkg(null); setEst(null); })}>{busy === "otio" ? t("Writing…") : t("Timeline files (OTIO)")}</button>
+      <button className="btn sm" disabled={!film || !!busy} title={t("A folder you can move to another computer: the media copied in, timelines that find it, and a list that proves the copy is whole")}
+        onClick={() => run("estimate", () => api.editorBridge<Estimate>(dir, "estimate", data), (r) => { setEst(r); setPkg(null); setOtio(null); })}>{busy === "estimate" ? t("Measuring…") : t("Portable package…")}</button>
       {err && <div className="error-text" role="alert">{err}</div>}
-      {est && !pkg && <div className="editor-done" role="group" aria-label="Portable package">
-        <div className="dim">This copies {est.files} media file{est.files === 1 ? "" : "s"}, {mb(est.bytes)}, into a new folder in this project's exports. Nothing is overwritten.{!est.room ? " The drive does not have room for it." : ""}</div>
-        <button className="btn sm" disabled={!est.room || !!busy} onClick={() => run("portable", () => api.editorBridge<Portable>(dir, "portable", data), (r) => { setPkg(r); setEst(null); })}>{busy === "portable" ? "Copying…" : `Copy ${mb(est.bytes)} and make it`}</button>
-        <button className="link" onClick={() => setEst(null)}>Cancel</button>
+      {est && !pkg && <div className="editor-done" role="group" aria-label={t("Portable package")}>
+        <div className="dim">{t("This copies")}{" "}{est.files}{" "}{t("media file")}{est.files === 1 ? "" : "s"}, {mb(est.bytes)}{t(", into a new folder in this project's exports. Nothing is overwritten.")}{!est.room ? t(" The drive does not have room for it.") : ""}</div>
+        <button className="btn sm" disabled={!est.room || !!busy} onClick={() => run("portable", () => api.editorBridge<Portable>(dir, "portable", data), (r) => { setPkg(r); setEst(null); })}>{busy === "portable" ? t("Copying…") : t("Copy {n} and make it", { n: mb(est.bytes) })}</button>
+        <button className="link" onClick={() => setEst(null)}>{t("Cancel")}</button>
       </div>}
       {(otio || pkg) && <div className="editor-done">
-        <div className={checks.every((c) => c.ok) ? "status-ok" : "error-text"} role="status"><I.Check size={16} /> {pkg ? "Portable package is ready" : "Timeline files are ready"}</div>
+        <div className={checks.every((c) => c.ok) ? "status-ok" : "error-text"} role="status"><I.Check size={16} /> {pkg ? t("Portable package is ready") : t("Timeline files are ready")}</div>
         {checks.map((c) => <div key={c.file} className="dim">{checkLine(c)}</div>)}
         {checks.flatMap((c) => c.problems.map((p) => <div key={`${c.file}${p}`} className="ad-warn">{p}</div>))}
-        {(otio?.missing ?? pkg?.missing ?? []).length > 0 && <div className="dim">{(otio?.missing ?? pkg?.missing ?? []).length} shot(s) have no take yet and are left out of the shots timeline.</div>}
-        {pkg && <div className="dim">{pkg.files} media files, {mb(pkg.bytes)}. Move or copy the whole folder; keep media/ beside the .otio files.</div>}
-        <button className="link" onClick={() => revealItemInDir(pkg ? pkg.folder : otio!.files[0])}>Show in folder</button>
+        {(otio?.missing ?? pkg?.missing ?? []).length > 0 && <div className="dim">{(otio?.missing ?? pkg?.missing ?? []).length}{" "}{t("shot(s) have no take yet and are left out of the shots timeline.")}</div>}
+        {pkg && <div className="dim">{pkg.files}{" "}{t("media files,")}{" "}{mb(pkg.bytes)}{t(". Move or copy the whole folder; keep media/ beside the .otio files.")}</div>}
+        <button className="link" onClick={() => revealItemInDir(pkg ? pkg.folder : otio!.files[0])}>{t("Show in folder")}</button>
       </div>}
     </div>
   );

@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { presetForAspect } from "./exportPresets";
 import { Sheet } from "./Sheet";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -18,21 +19,21 @@ export const openAutopilot = () => window.dispatchEvent(new Event("pf-open-autop
 type StepId = "listen" | "plan" | "direct" | "keyframes" | "approve" | "preview" | "video" | "fix" | "export";
 type StepState = "done" | "active" | "waiting" | "blocked" | "todo" | "skipped";
 const STEPS: { id: StepId; title: string; what: string }[] = [
-  { id: "listen", title: "Listen to the song", what: "Beats, sections, energy and lyric timing. Free, on this computer." },
-  { id: "plan", title: "Plan the story", what: "Your script, or one of three creative directions you choose." },
-  { id: "direct", title: "Direct every shot", what: "Acting, camera, lighting and intent for each shot (AI)." },
-  { id: "keyframes", title: "Make keyframes", what: "A still for every shot. Each is checked; bad ones are re-made once." },
-  { id: "approve", title: "Approve keyframes", what: "The best still of each shot becomes where its video starts." },
-  { id: "preview", title: "Watch a free preview", what: "Every shot as a moving still from its keyframe, cut to the song. Free. Then choose which shots get real video." },
-  { id: "video", title: "Render the video", what: "The shots you choose, animated from their keyframes. The rest stay moving stills." },
-  { id: "fix", title: "Review and fix", what: "Takes the reviewer flags as needing attention get one corrected re-render." },
-  { id: "export", title: "Export", what: "The finished music video, frame-exact to the song." },
+  { id: "listen", title: tr("Listen to the song"), what: "Beats, sections, energy and lyric timing. Free, on this computer." },
+  { id: "plan", title: tr("Plan the story"), what: "Your script, or one of three creative directions you choose." },
+  { id: "direct", title: tr("Direct every shot"), what: "Acting, camera, lighting and intent for each shot (AI)." },
+  { id: "keyframes", title: tr("Make keyframes"), what: "A still for every shot. Each is checked; bad ones are re-made once." },
+  { id: "approve", title: tr("Approve keyframes"), what: "The best still of each shot becomes where its video starts." },
+  { id: "preview", title: tr("Watch a free preview"), what: "Every shot as a moving still from its keyframe, cut to the song. Free. Then choose which shots get real video." },
+  { id: "video", title: tr("Render the video"), what: "The shots you choose, animated from their keyframes. The rest stay moving stills." },
+  { id: "fix", title: tr("Review and fix"), what: "Takes the reviewer flags as needing attention get one corrected re-render." },
+  { id: "export", title: tr("Export"), what: "The finished music video, frame-exact to the song." },
 ];
 const VIDEO_MODELS: Record<string, { label: string; fal?: string; kie?: string }> = {
-  hailuo: { label: "Hailuo 2.3 · lowest price", fal: "fal-ai/minimax/hailuo-2.3/standard/image-to-video", kie: "hailuo/2-3-image-to-video-standard" },
-  wan: { label: "Wan 3.0 · cheap, good", fal: "alibaba/wan-3.0/image-to-video", kie: "wan/3-0-video" },
-  kling: { label: "Kling · close to Seedance, about a third of the price", fal: "fal-ai/kling-video/v3/turbo/pro/image-to-video", kie: "kling-2.6/image-to-video" },
-  seedance: { label: "Seedance 2 · best, about 3× the price", fal: "bytedance/seedance-2.0/reference-to-video", kie: "bytedance/seedance-2" },
+  hailuo: { label: tr("Hailuo 2.3 · lowest price"), fal: "fal-ai/minimax/hailuo-2.3/standard/image-to-video", kie: "hailuo/2-3-image-to-video-standard" },
+  wan: { label: tr("Wan 3.0 · cheap, good"), fal: "alibaba/wan-3.0/image-to-video", kie: "wan/3-0-video" },
+  kling: { label: tr("Kling · close to Seedance, about a third of the price"), fal: "fal-ai/kling-video/v3/turbo/pro/image-to-video", kie: "kling-2.6/image-to-video" },
+  seedance: { label: tr("Seedance 2 · best, about 3× the price"), fal: "bytedance/seedance-2.0/reference-to-video", kie: "bytedance/seedance-2" },
 };
 const IMAGE_MODELS: Record<string, string> = { fal: "fal-ai/nano-banana/edit", kie: "google/nano-banana-edit" };
 const ACTIVE = ["queued", "submitting", "submitted"];
@@ -122,21 +123,21 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const act = useCallback(async (id: StepId) => {
     setError("");
     try {
-      if (id === "listen") { setBusy("Listening…"); await api.analyzeProject(dir); }
+      if (id === "listen") { setBusy(tr("Listening…")); await api.analyzeProject(dir); }
       else if (id === "plan") {
         if (!concepts.length) {
           if (!(await api.aiReady())) throw new Error("Choose an AI brain in Settings (OpenAI or a local model) to plan the story.");
-          setBusy("Imagining three directions…");
+          setBusy(tr("Imagining three directions…"));
           setConcepts((await api.creativeDirections(dir, p.project.onboarding?.concept_notes ?? "")).concepts);
         }
         setBusy(""); return;   // your choice: the cards below
       }
       else if (id === "direct") {
         if (!(await api.aiReady())) throw new Error("Choose an AI brain in Settings (OpenAI or a local model) to direct the shots.");
-        setBusy("Directing…"); await api.directProject(dir);
+        setBusy(tr("Directing…")); await api.directProject(dir);
       }
       else if (id === "preview") {
-        setBusy("Making moving stills and cutting a free preview…");
+        setBusy(tr("Making moving stills and cutting a free preview…"));
         const r = await api.golden<{ export: { path: string } }>(dir, "preview");
         try { localStorage.setItem(`pf-preview-file:${dir}`, r.export.path); } catch { /* optional */ }
         setPreviewFile(r.export.path); setBusy(""); setRunning(false); await refresh(); onReload();   // stop so you can watch it
@@ -145,13 +146,13 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
       else if (id === "keyframes" || id === "video" || id === "fix") {
         const ids = id === "keyframes" ? needKf : id === "video" ? needVideo : flagged;
         const kind = id === "keyframes" ? "image" : "video";
-        setBusy("Pricing…");
+        setBusy(tr("Pricing…"));
         await priceGate({ step: id, shots: ids, all: ids, est: null, kind, provider }, provider);
         setBusy(""); return;
       }
-      else if (id === "approve") { setBusy("Approving the best keyframes…"); await api.library(dir, "approve_keyframes", {}); }
+      else if (id === "approve") { setBusy(tr("Approving the best keyframes…")); await api.library(dir, "approve_keyframes", {}); }
       else if (id === "export") {
-        setBusy("Exporting…");
+        setBusy(tr("Exporting…"));
         const preset = presetForAspect(p.project.aspect_ratio);
         const r = await api.exportProject(dir, preset);
         try { localStorage.setItem(`pf-autopilot-exported:${dir}`, String(newestTake)); } catch { /* optional */ }
@@ -180,7 +181,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
 
   const confirmSplit = async () => {
     if (!gate || !splitPlan) return;
-    const g = gate, sp = splitPlan; setGate(null); setSplitPlan(null); setBusy("Sending…"); setError("");
+    const g = gate, sp = splitPlan; setGate(null); setSplitPlan(null); setBusy(tr("Sending…")); setError("");
     try {
       for (const pv of ["kie", "fal"] as const) {
         const ids = sp[pv]; if (!ids.length) continue;
@@ -193,7 +194,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const planSplit = async () => {
     if (!gate) return;
     const models = gate.kind === "image" ? { kie: IMAGE_MODELS.kie, fal: IMAGE_MODELS.fal } : { kie: VIDEO_MODELS[family].kie, fal: VIDEO_MODELS[family].fal };
-    setBusy("Working out the split…");
+    setBusy(tr("Working out the split…"));
     try { setSplitPlan(await api.golden(dir, "split", { shots: gate.shots, kind: gate.kind, models })); } catch (e) { setError(errorText(e)); }
     finally { setBusy(""); }
   };
@@ -206,7 +207,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
 
   const confirmGate = async () => {
     if (!gate) return;
-    const g = gate; setGate(null); setBusy("Sending…"); setError("");
+    const g = gate; setGate(null); setBusy(tr("Sending…")); setError("");
     const provider = g.provider;
     try {
       const model = modelFor(g.kind, provider);
@@ -243,7 +244,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   useEffect(() => { if (gate && state(gate.step) === "done") setGate(null); });   // a gate for work that turned out done is stale
 
   const pickDirection = async (i: number) => {
-    setBusy("Writing the treatment and planning shots…"); setError("");
+    setBusy(tr("Writing the treatment and planning shots…")); setError("");
     try { await api.writeTreatment(dir, i, p.project.onboarding?.concept_notes ?? ""); setBusy(""); await refresh(); onReload(); }
     catch (e) { setError(errorText(e)); setBusy(""); }
   };
@@ -253,35 +254,34 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
     if (!(await ask(`Move ${paused.length} waiting render${paused.length > 1 ? "s" : ""} from ${PROVIDER_NAME[from] ?? from} to ${PROVIDER_NAME[to]} with the same model?
 
 ${est > 0 ? `They were estimated at about $${est.toFixed(2)} on ${PROVIDER_NAME[from] ?? from}; ` : ""}${PROVIDER_NAME[to]} charges its own price, and your ${PROVIDER_NAME[to]} account is billed when they are sent.`))) return;
-    setBusy("Moving unsent renders…");
+    setBusy(tr("Moving unsent renders…"));
     try { const r = await api.reroute(dir, from); await api.ensureRenderer(dir); setBusy(""); setRunning(true); await refresh();
-      if (r.stuck.length) setError(`No equivalent model for: ${r.stuck.join(", ")}`); }
+      if (r.stuck.length) setError(tr("No equivalent model for: {n}", { n: r.stuck.join(", ") })); }
     catch (e) { setError(errorText(e)); setBusy(""); }
   };
 
   const spent = budget?.spent;
   const fit = gate && !gate.pricing ? budget?.fits[gate.provider] : null;
   return (
-    <Sheet onDismiss={() => !busy && onClose()} label="Autopilot" className="autopilot">
-        <div className="vs-head"><h2>Make my video</h2><span className="chip gold">Autopilot</span><div style={{ flex: 1 }} />
-          {spent && <span className="dim num" title={`fal ≈ $${spent.fal_usd} · Kie ${spent.kie_credits} credits ≈ $${spent.kie_usd}`}>Spent ≈ ${spent.total_usd.toFixed(2)}</span>}
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close size={18} /></button></div>
-        <p className="sub">PULSEFRAME works through every step and stops only for your decisions: the direction, and each price.
-          You can close this; renders continue, and Autopilot picks up where it stopped.</p>
+    <Sheet onDismiss={() => !busy && onClose()} label={tr("Autopilot")} className="autopilot">
+        <div className="vs-head"><h2>{tr("Make my video")}</h2><span className="chip gold">{tr("Autopilot")}</span><div style={{ flex: 1 }} />
+          {spent && <span className="dim num" title={tr("fal ≈ ${fal_usd} · Kie {kie_credits} credits ≈ ${kie_usd}", { fal_usd: spent.fal_usd, kie_credits: spent.kie_credits, kie_usd: spent.kie_usd })}>{tr("Spent ≈ ${n}", { n: spent.total_usd.toFixed(2) })}</span>}
+          <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close size={18} /></button></div>
+        <p className="sub">{tr("PULSEFRAME works through every step and stops only for your decisions: the direction, and each price. You can close this; renders continue, and Autopilot picks up where it stopped.")}</p>
 
         <div className="ap-balances">
           {(["fal", "kie"] as const).map((pv) => { const b = budget?.balances[pv]; return (
             <button key={pv} className={`ap-bal ${(gate?.provider ?? provider) === pv ? "on" : ""}`} disabled={!!gate?.pricing}
                     onClick={() => { setProvider(pv); if (gate) priceGate(gate, pv); }}>
               <b>{PROVIDER_NAME[pv]}</b>
-              <span className={b?.known && (b.amount ?? 0) <= 0 ? "neg" : ""}>{!b ? "…" : !b.known ? "balance unknown" : b.unit === "usd" ? `$${b.amount?.toFixed(2)}` : `${Math.round(b.amount ?? 0).toLocaleString()} credits ≈ $${b.usd}`}</span>
+              <span className={b?.known && (b.amount ?? 0) <= 0 ? "neg" : ""}>{!b ? "…" : !b.known ? tr("balance unknown") : b.unit === "usd" ? `$${b.amount?.toFixed(2)}` : tr("{n} credits ≈ ${usd}", { n: Math.round(b.amount ?? 0).toLocaleString(), usd: b.usd })}</span>
             </button>); })}
-          <select className="text-input ap-model" value={family} aria-label="Video model" disabled={!!gate?.pricing}
+          <select className="text-input ap-model" value={family} aria-label={tr("Video model")} disabled={!!gate?.pricing}
                   onChange={(e) => { setFamily(e.target.value as keyof typeof VIDEO_MODELS); if (gate?.kind === "video") setTimeout(() => priceGate(gate, gate.provider)); }}>
             {Object.entries(VIDEO_MODELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </div>
-        {family === "seedance" && <p className="warn-text" role="note">Seedance 2 is the most capable video model and about three times the price of Kling for every shot you render. The price is shown before anything is sent.</p>}
+        {family === "seedance" && <p className="warn-text" role="note">{tr("Seedance 2 is the most capable video model and about three times the price of Kling for every shot you render. The price is shown before anything is sent.")}</p>}
 
         <ol className="ap-steps">
           {STEPS.map((s, i) => {
@@ -299,39 +299,39 @@ ${est > 0 ? `They were estimated at about $${est.toFixed(2)} on ${PROVIDER_NAME[
                         <b>{c.title}</b><span>{c.premise}</span><em>{c.narrative_level}</em></button>))}</div>)}
                   {isCur && st === "blocked" && paused.length > 0 && (
                     <div className="ap-gate warn">
-                      <b>{PROVIDER_NAME[paused[0].provider]} ran out of balance.</b> {paused.length} render{paused.length > 1 ? "s are" : " is"} waiting (not charged).
+                      <b>{PROVIDER_NAME[paused[0].provider]}{" "}{tr("ran out of balance.")}</b> {paused.length}{" "}{tr("render")}{paused.length > 1 ? tr("s are") : tr(" is")}{" "}{tr("waiting (not charged).")}
                       <div className="wiz-row" style={{ marginTop: 8 }}>
-                        <button className="btn primary" onClick={() => reroute(paused[0].provider)}>Continue on {PROVIDER_NAME[paused[0].provider === "fal" ? "kie" : "fal"]} with the same model</button>
-                        <button className="btn ghost" onClick={async () => { await api.ensureRenderer(dir); setRunning(true); }}>I topped up: retry</button>
+                        <button className="btn primary" onClick={() => reroute(paused[0].provider)}>{tr("Continue on")}{" "}{PROVIDER_NAME[paused[0].provider === "fal" ? "kie" : "fal"]}{" "}{tr("with the same model")}</button>
+                        <button className="btn ghost" onClick={async () => { await api.ensureRenderer(dir); setRunning(true); }}>{tr("I topped up: retry")}</button>
                       </div></div>)}
                   {isCur && s.id === "preview" && previewFile && <div className="ap-preview"><video src={api.mediaUrl(previewFile)} controls /></div>}
                   {s.id === "video" && previewFile && st !== "waiting" && !gate && <div className="ap-preview small"><video src={api.mediaUrl(previewFile)} controls /></div>}
                   {gate?.step === s.id && (
                     <div className="ap-gate">
                       {s.id === "video" && (gate.all?.length ?? 0) > 1 && <div className="ap-pick">
-                        <div className="dim">Choose the shots that get real video (the rest stay moving stills): {gate.shots.length} of {gate.all!.length}
-                          {" "}<button className="link" onClick={() => priceGate({ ...gate, shots: gate.all! }, gate.provider)}>all</button>
-                          {" · "}<button className="link" onClick={() => setGate({ ...gate, shots: [], est: null })}>none</button></div>
+                        <div className="dim">{tr("Choose the shots that get real video (the rest stay moving stills):")}{" "}{gate.shots.length}{" "}{tr("of")}{" "}{gate.all!.length}
+                          {" "}<button className="link" onClick={() => priceGate({ ...gate, shots: gate.all! }, gate.provider)}>{tr("all")}</button>
+                          {" · "}<button className="link" onClick={() => setGate({ ...gate, shots: [], est: null })}>{tr("none")}</button></div>
                         <div className="ap-pick-chips">{gate.all!.map((id) => <button key={id} className={`chip num ${gate.shots.includes(id) ? "on" : ""}`}
                                                                              onClick={() => toggleShot(id)} disabled={!!gate.pricing}>{id}</button>)}</div>
                       </div>}
                       {(s.id === "video" || s.id === "fix") && <LookCheck quiet dir={dir} shots={gate.shots} signature={gate.shots.join("|")} />}
-                      <div><b>{s.id === "keyframes" ? `Make ${gate.shots.length} keyframes` : s.id === "fix" ? `Fix ${gate.shots.length} flagged shots` : `Render ${gate.shots.length} shots`}</b>
-                        {" "}on {PROVIDER_NAME[gate.provider]} · {gate.kind === "image" ? "Nano Banana" : VIDEO_MODELS[family].label.split(" ·")[0]}</div>
-                      <div className="ap-price">{gate.pricing ? "Pricing…" : gate.est?.usd != null ? `≈ $${gate.est.usd.toFixed(2)}` : gate.est?.kie_credits_est ? `≈ ${gate.est.kie_credits_est.toLocaleString()} Kie credits (≈ $${(gate.est.kie_credits_est * 0.005).toFixed(2)})` : "Price shown after rendering"}
-                        {gate.kind === "image" && <span className="dim"> · keyframes that fail the check are re-made once (a few cents more)</span>}</div>
+                      <div><b>{s.id === "keyframes" ? tr("Make {n} keyframes", { n: gate.shots.length }) : s.id === "fix" ? tr("Fix {n} flagged shots", { n: gate.shots.length }) : tr("Render {n} shots", { n: gate.shots.length })}</b>
+                        {" "}{tr("on")}{" "}{PROVIDER_NAME[gate.provider]} · {gate.kind === "image" ? tr("Nano Banana") : VIDEO_MODELS[family].label.split(" ·")[0]}</div>
+                      <div className="ap-price">{gate.pricing ? tr("Pricing…") : gate.est?.usd != null ? `≈ $${gate.est.usd.toFixed(2)}` : gate.est?.kie_credits_est ? tr("≈ {n} Kie credits (≈ ${n2})", { n: gate.est.kie_credits_est.toLocaleString(), n2: (gate.est.kie_credits_est * 0.005).toFixed(2) }) : tr("Price shown after rendering")}
+                        {gate.kind === "image" && <span className="dim">{" "}{tr("· keyframes that fail the check are re-made once (a few cents more)")}</span>}</div>
                       {fit && fit.fits === null && fit.reason && <div className="dim" style={{ color: "var(--warning)", fontSize: 12.5 }}>{fit.reason}</div>}
-                      {fit && fit.fits === false && <div className="error-text">{fit.reason ?? `Not enough balance (short by ${fit.short}). Top up or choose the other service above.`}</div>}
-                      {fit && fit.fits === false && gate.kind !== undefined && !splitPlan && <button className="btn ghost small" onClick={planSplit}>Split across Kie and fal</button>}
+                      {fit && fit.fits === false && <div className="error-text">{fit.reason ?? tr("Not enough balance (short by {short}). Top up or choose the other service above.", { short: fit.short })}</div>}
+                      {fit && fit.fits === false && gate.kind !== undefined && !splitPlan && <button className="btn ghost small" onClick={planSplit}>{tr("Split across Kie and fal")}</button>}
                       {splitPlan && <div className="ap-split">
-                        {splitPlan.kie.length} on Kie (≈ {splitPlan.kie_credits.toLocaleString()} credits) · {splitPlan.fal.length} on fal
+                        {splitPlan.kie.length}{" "}{tr("on Kie (≈")}{" "}{splitPlan.kie_credits.toLocaleString()}{" "}{tr("credits) ·")}{" "}{splitPlan.fal.length}{" "}{tr("on fal")}
                         {splitPlan.fal_usd != null ? ` (≈ $${splitPlan.fal_usd.toFixed(2)})` : ""}
-                        <button className="btn primary small" onClick={confirmSplit} disabled={!splitPlan.kie.length && !splitPlan.fal.length}>Go · split</button>
-                        <button className="btn ghost small" onClick={() => setSplitPlan(null)}>Cancel</button></div>}
+                        <button className="btn primary small" onClick={confirmSplit} disabled={!splitPlan.kie.length && !splitPlan.fal.length}>{tr("Go · split")}</button>
+                        <button className="btn ghost small" onClick={() => setSplitPlan(null)}>{tr("Cancel")}</button></div>}
                       <div className="wiz-row" style={{ marginTop: 8 }}>
-                        <button className="btn primary" onClick={confirmGate} disabled={fit?.fits === false || !!gate.pricing || !gate.shots.length}>Go · {PROVIDER_NAME[gate.provider]}</button>
-                        <button className="btn ghost" onClick={() => { setGate(null); setRunning(false); }}>Not now</button>
-                        {s.id === "fix" && <button className="btn ghost" onClick={() => { setGate(null); markSkipFix(dir); setRunning(true); refresh(); }}>Skip fixes</button>}
+                        <button className="btn primary" onClick={confirmGate} disabled={fit?.fits === false || !!gate.pricing || !gate.shots.length}>{tr("Go ·")}{" "}{PROVIDER_NAME[gate.provider]}</button>
+                        <button className="btn ghost" onClick={() => { setGate(null); setRunning(false); }}>{tr("Not now")}</button>
+                        {s.id === "fix" && <button className="btn ghost" onClick={() => { setGate(null); markSkipFix(dir); setRunning(true); refresh(); }}>{tr("Skip fixes")}</button>}
                       </div></div>)}
                 </div>
               </li>
@@ -341,11 +341,11 @@ ${est > 0 ? `They were estimated at about $${est.toFixed(2)} on ${PROVIDER_NAME[
 
         {busy && <div className="ap-busy" role="status"><span className="spin" /> {busy}</div>}
         {error && <div className="error-text" role="alert">{error}</div>}
-        {doneFile && <div className="ap-done"><I.Check size={18} /> Your music video is ready: <span className="num">{doneFile.split(/[\\/]/).pop()}</span></div>}
+        {doneFile && <div className="ap-done"><I.Check size={18} />{" "}{tr("Your music video is ready:")}{" "}<span className="num">{doneFile.split(/[\\/]/).pop()}</span></div>}
         <div className="sheet-actions">
-          {!running && !doneFile && <button className="btn primary" onClick={() => { setRunning(true); setError(""); }}>{current ? "Continue" : "Start"}</button>}
-          {running && !doneFile && <button className="btn ghost" onClick={() => setRunning(false)}>Pause</button>}
-          <button className="btn ghost" onClick={onClose}>Close</button>
+          {!running && !doneFile && <button className="btn primary" onClick={() => { setRunning(true); setError(""); }}>{current ? tr("Continue") : tr("Start")}</button>}
+          {running && !doneFile && <button className="btn ghost" onClick={() => setRunning(false)}>{tr("Pause")}</button>}
+          <button className="btn ghost" onClick={onClose}>{tr("Close")}</button>
         </div>
       </Sheet>
   );
@@ -395,7 +395,7 @@ export function SpendChip({ dir, jobsSig }: { dir: string; jobsSig: string }) {
     <span className={`spend-chip ${low ? "low" : ""}`} title={`Spent on this project: fal ≈ $${b.spent.fal_usd} (estimates) · Kie ${b.spent.kie_credits} credits ≈ $${b.spent.kie_usd}
 ` +
       `Balances: fal ${fal?.known ? "$" + fal.amount : "unknown"} · Kie ${kie?.known ? Math.round(kie.amount ?? 0) + " credits" : "unknown"}`}>
-      <span className="num">${b.spent.total_usd.toFixed(2)}</span> spent{low && <I.Alert size={12} />}
+      <span className="num">${b.spent.total_usd.toFixed(2)}</span>{" "}{tr("spent")}{low && <I.Alert size={12} />}
     </span>
   );
 }

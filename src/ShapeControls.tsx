@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { ReactNode } from "react";
 import { Fold } from "./Fold";
 import * as P from "./proportions/proportions";
@@ -25,8 +26,8 @@ export function sections(): { id: "body" | "face"; title: string; main: P.Contro
   const isFace = (c: P.ControlSpec) => c.group === "face";
   const real = P.controlSpecs.filter((c) => c.group !== "shape");
   return [
-    { id: "body", title: "Body", main: real.filter((c) => !isFace(c) && c.main), more: real.filter((c) => !isFace(c) && !c.main) },
-    { id: "face", title: "Face", main: real.filter((c) => isFace(c) && c.main), more: real.filter((c) => isFace(c) && !c.main) },
+    { id: "body", title: t("Body"), main: real.filter((c) => !isFace(c) && c.main), more: real.filter((c) => !isFace(c) && !c.main) },
+    { id: "face", title: t("Face"), main: real.filter((c) => isFace(c) && c.main), more: real.filter((c) => isFace(c) && !c.main) },
   ];
 }
 
@@ -44,10 +45,10 @@ export function ShapeControls({ p, change, focus }: { p: P.ProportionProfile; ch
       <label className="sc-name" htmlFor={`sc-${c.id}`}>{c.label}</label>
       <span className="sc-track" style={{ ["--pct" as string]: `${pct}%` }}>
         <input id={`sc-${c.id}`} type="range" min={c.min} max={c.max} step={c.step} value={v} onChange={(e) => { focus(c.id); change(P.setLinked(p, c.id, Number(e.target.value))); }} />
-        <i className="sc-natural" style={{ left: `${naturalAt(c)}%` }} aria-hidden="true" title="Natural" />
+        <i className="sc-natural" style={{ left: `${naturalAt(c)}%` }} aria-hidden="true" title={t("Natural")} />
       </span>
       <output className="sc-val num" htmlFor={`sc-${c.id}`}>{valueText(c, v)}</output>
-      <button type="button" className="sc-reset" disabled={!moved} aria-label={`Put ${c.label} back to Natural`} title={moved ? "Back to Natural" : ""} onClick={() => { focus(c.id); change(P.setLinked(p, c.id, c.default)); }}>↺</button>
+      <button type="button" className="sc-reset" disabled={!moved} aria-label={t("Put {label} back to Natural", { label: c.label })} title={moved ? t("Back to Natural") : ""} onClick={() => { focus(c.id); change(P.setLinked(p, c.id, c.default)); }}>↺</button>
     </div>;
   };
   const shape = P.specFor("shapeLanguage");
@@ -55,17 +56,17 @@ export function ShapeControls({ p, change, focus }: { p: P.ProportionProfile; ch
     <div className="sc-start">
       <div className="sc-row">
         {slot(START_ART[p.preset] ? sculptUrl(START_ART[p.preset]) : artUrl("proportion-presets", 128))}
-        <label className="sc-name" htmlFor="sc-preset">Starting point</label>
+        <label className="sc-name" htmlFor="sc-preset">{t("Starting point")}</label>
         <select id="sc-preset" className="text-input sc-wide" value={p.preset} onChange={(e) => { focus("preset"); change(P.setPreset(p, e.target.value as P.PresetId)); }}>
           {P.presets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
       </div>
       <div className="sc-row">
         {slot()}
-        <label className="sc-name" htmlFor="sc-styl">Stylization</label>
+        <label className="sc-name" htmlFor="sc-styl">{t("Stylization")}</label>
         <span className="sc-track" style={{ ["--pct" as string]: `${p.stylization}%` }}>
           <input id="sc-styl" type="range" min={0} max={100} value={p.stylization} onChange={(e) => change(P.setStylization(p, Number(e.target.value)))} />
-          <i className="sc-natural" style={{ left: "0%" }} aria-hidden="true" title="Natural" /></span>
-        <output className="sc-val num" htmlFor="sc-styl">{p.stylization === 0 ? "None" : `${p.stylization}%`}</output>
+          <i className="sc-natural" style={{ left: "0%" }} aria-hidden="true" title={t("Natural")} /></span>
+        <output className="sc-val num" htmlFor="sc-styl">{p.stylization === 0 ? t("None") : `${p.stylization}%`}</output>
         <span />
       </div>
       {row(shape)}
@@ -73,7 +74,7 @@ export function ShapeControls({ p, change, focus }: { p: P.ProportionProfile; ch
     {sections().map((s) => <section key={s.id} className="sc-sec" aria-label={s.title}>
       <h4>{s.title}</h4>
       {s.main.map(row)}
-      {s.more.length > 0 && <Fold id={`pp-more-${s.id}`} title={`More ${s.title.toLowerCase()} controls`} hint={`${s.more.length}`}>{s.more.map(row)}</Fold>}
+      {s.more.length > 0 && <Fold id={`pp-more-${s.id}`} title={t("More {n} controls", { n: s.title.toLowerCase() })} hint={`${s.more.length}`}>{s.more.map(row)}</Fold>}
     </section>)}
   </div>;
 }
