@@ -279,7 +279,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
       </section>}
 
       {!!needPicture.length && <section aria-label={tr("Pictures")} className="br-pics">
-        <b>{needPicture.length}{" "}{tr("cutaway")}{needPicture.length === 1 ? tr(" has") : tr("s have")}{" "}{tr("no picture yet.")}</b>
+        <b>{needPicture.length === 1 ? tr("{n} cutaway has no picture yet.", { n: needPicture.length }) : tr("{n} cutaways have no picture yet.", { n: needPicture.length })}</b>
         <ModelSelect kind="image" label={tr("Picture model")} value={imagePin} onChange={setImgOnce} />
         <ShapeSelect value={shape} onChange={setShape} />
         <span className="dim">{imagePin ? tr("One picture each with {model}. You see the price before anything is sent.", { model: imagePin.model }) : tr("Choose a picture model first.")}</span>

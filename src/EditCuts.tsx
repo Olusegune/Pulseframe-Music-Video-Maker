@@ -70,7 +70,7 @@ export function EditCutsSheet({ dir, onClose, onChanged, initialShot }: { dir: s
           </ul>
           {c && <div className="ec-panel">
             <h3>{cutLabel(c)}</h3>
-            <p className="dim">{c.left}{" "}{tr("is")}{" "}{clock(c.left_s)}{" "}{tr("long and")}{" "}{c.right}{" "}{tr("is")}{" "}{clock(c.right_s)}{tr(". Moving the cut gives one the time the other loses.")}{cutNote(c, st.min_shot_s) && <b className="ec-warn"> {cutNote(c, st.min_shot_s)}</b>}</p>
+            <p className="dim">{tr("{left} is {a} long and {right} is {b}. Moving the cut gives one the time the other loses.", { left: c.left, a: clock(c.left_s), right: c.right, b: clock(c.right_s) })}{cutNote(c, st.min_shot_s) && <b className="ec-warn"> {cutNote(c, st.min_shot_s)}</b>}</p>
             <div className="ec-steps" role="group" aria-label={tr("Move the cut by")}>
               {(["phrase", "downbeat", "beat", "frame"] as const).map((u) => (
                 <span key={u} className="ec-pair">

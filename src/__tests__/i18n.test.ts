@@ -20,7 +20,7 @@ describe("the screens in other languages", () => {
     const endings = (en: string) => new Set([...en.matchAll(/(?<=[A-Za-z]{2})\{\w+\}/g)].map((m) => m[0]));
     const bad: string[] = [];
     // here the place held an English "is", "has" or "s have", which these languages do not say
-    const verbs = ["{n} shot{n2} no take yet", "of them still {n} issues", "still being checked.", "Add {kind}{n}"];
+    const verbs = ["{n} shot{n2} no take yet", "All {n} {n2} voiced", "of them still {n} issues", "still being checked.", "Add {kind}{n}"];
     for (const [en, said] of Object.entries(WORDS)) for (const one of said) {
       if (verbs.some((v) => en.includes(v))) continue;
       const asked = places(en).split(",").filter(Boolean), got = places(one).split(",").filter(Boolean);

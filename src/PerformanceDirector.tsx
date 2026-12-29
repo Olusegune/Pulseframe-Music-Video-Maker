@@ -270,7 +270,7 @@ function BeatsTab({ dir, s, busy, run }: TabProps) {
         <button className="btn" disabled={!!busy} onClick={add}>{tr("Add a beat")}</button>
         {dirty && <button className="btn primary" disabled={!!busy} onClick={() => run("saving", () => api.performanceDirector(dir, "beats_set", { beats: rows }), "Saved.")}>{tr("Save changes")}</button>}
       </div>
-      {dropped > 0 && <p className="dim" role="status">{dropped}{" "}{tr("drafted beat")}{dropped === 1 ? tr(" was") : tr("s were")}{" "}{tr("left out because they added dancing nobody asked for.")}</p>}
+      {dropped > 0 && <p className="dim" role="status">{dropped === 1 ? tr("{n} drafted beat was left out because they added dancing nobody asked for.", { n: dropped }) : tr("{n} drafted beats were left out because they added dancing nobody asked for.", { n: dropped })}</p>}
       <ol className="pd-list">
         {rows.map((b) => (
           <li key={b.id} className="pd-card">

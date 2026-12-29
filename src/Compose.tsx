@@ -173,7 +173,7 @@ function MotionMode({ dir, shot, provider, catalog, model, onModel, note, onNote
   const chosen = catalog.find((c) => c.model === model) ?? catalog[0];
   const render = async () => {
     if (!chosen) { setErr(tr("No motion model is available. Add a Kie.ai key in Settings, then reopen this tab.")); return; }
-    const ok = await ask(tr("Make a motion take for {shot} on {n}.\n\nThe character in your picture will perform the movement in your {n2} video, in {n3} quality.\nIt is charged in {n4}; the exact price is shown on the take afterwards. Start?", { shot, n: chosen.title.split(" · ").slice(-1)[0], n2: secs(s.video_seconds), n3: s.quality === "pro" ? "high" : "standard", n4: provider === "kie" ? tr("Kie credits") : tr("provider credits") }));
+    const ok = await ask(tr("Make a motion take for {shot} on {n}.\n\nThe character in your picture will perform the movement in your {n2} video, in {n3} quality.\nIt is charged in {n4}; the exact price is shown on the take afterwards. Start?", { shot, n: chosen.title.split(" · ").slice(-1)[0], n2: secs(s.video_seconds), n3: s.quality === "pro" ? tr("high") : tr("standard"), n4: provider === "kie" ? tr("Kie credits") : tr("provider credits") }));
     if (!ok) return;
     setBusy(tr("Queuing…")); setErr("");
     try { if (note.trim() !== s.note) await api.compose(dir, "set_motion", { shot, note: note.trim() }); onQueued?.(await api.compose<Job[]>(dir, "queue_motion", { shot, provider: chosen.provider || provider, model: chosen.model })); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }

@@ -10,8 +10,8 @@ export function projectStatus(p: { state: string; onboarding?: { stage: string }
   switch (p.state) {
     case "new": return { label: t("New"), tone: "neutral", next: t("Listen to the song to start") };
     case "analyzing": return { label: t("Song not mapped yet"), tone: "busy", next: t("Open it to finish listening to the song") };   // also what an interrupted listen looks like
-    case "analyzed": return { label: t("Ready to direct"), tone: "good", next: "Next: have the Director plan the shots" };
-    case "directed": return { label: t("Directed"), tone: "good", next: "Next: keyframes, video, then export" };
+    case "analyzed": return { label: t("Ready to direct"), tone: "good", next: t("Next: have the Director plan the shots") };
+    case "directed": return { label: t("Directed"), tone: "good", next: t("Next: keyframes, video, then export") };
   }
   return { label: p.state, tone: "neutral", next: p.state.startsWith("Show") ? t("Open the show") : t("Open it to carry on") };       // a show: "Show · 4 items"
 }
@@ -21,8 +21,8 @@ export function relativeDay(modifiedSeconds: number, now: Date = new Date()): st
   const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const then = new Date(modifiedSeconds * 1000);
   const n = Math.round((day(now) - day(then)) / 86_400_000);
-  if (n <= 0) return "Today";
-  if (n === 1) return "Yesterday";
-  if (n < 7) return `${n} days ago`;
+  if (n <= 0) return t("Today");
+  if (n === 1) return t("Yesterday");
+  if (n < 7) return t("{n} days ago", { n });
   return then.toLocaleDateString();
 }

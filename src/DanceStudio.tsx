@@ -19,8 +19,8 @@ export function moveMeta(m: Pick<DanceMove, "bpm" | "energy" | "mode" | "confide
 /** What a finished design says. Pure. */
 export function planSummary(r: DancePlanResult): string {
   const poses = r.end_poses ? ` ${r.end_poses} ${r.end_poses === 1 ? tr("shot has") : tr("shots have")} an end pose to move toward.` : "";
-  const kept = r.skipped ? tr(" The story does not call for a dance in {skipped} {n}, so they stay acted.", { skipped: r.skipped, n: r.skipped === 1 ? "shot" : "shots" }) : "";
-  return tr("Designed {shots} {n} with {moves_used} different {n2}. {name} is the signature move of the chorus.{kept}{poses}", { shots: r.shots, n: r.shots === 1 ? "shot" : "shots", moves_used: r.moves_used, n2: r.moves_used === 1 ? "move" : "moves", name: r.signature.name, kept, poses });
+  const kept = r.skipped ? tr(" The story does not call for a dance in {skipped} {n}, so they stay acted.", { skipped: r.skipped, n: r.skipped === 1 ? tr("shot") : tr("shots") }) : "";
+  return tr("Designed {shots} {n} with {moves_used} different {n2}. {name} is the signature move of the chorus.{kept}{poses}", { shots: r.shots, n: r.shots === 1 ? tr("shot") : tr("shots"), moves_used: r.moves_used, n2: r.moves_used === 1 ? tr("move") : tr("moves"), name: r.signature.name, kept, poses });
 }
 
 /** The count line under the title. The library says how many moves each tradition holds (restricted ones included), so nothing here is a fixed number. Pure. */

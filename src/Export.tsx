@@ -95,7 +95,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
     </div>
     <EditorBridge dir={dir} film={result?.path ?? last?.path} stems={stems} />
     {pkg && <div className="editor-done">
-      <div className="status-ok"><I.Check size={16} /> {pkg.target === "aftereffects" ? tr("Script and lists for") : tr("Import file for")} {pkg.app} {pkg.target === "aftereffects" ? tr("are") : tr("is")}{" "}{tr("ready")}</div>
+      <div className="status-ok"><I.Check size={16} /> {pkg.target === "aftereffects" ? tr("Script and lists for {app} are ready", { app: pkg.app }) : tr("Import file for {app} is ready", { app: pkg.app })}</div>
       <div className="dim">{pkg.steps}</div>
       <div className="dim">{pkg.target === "aftereffects" ? tr("One composition with {shot_clips} shot{n} and the audio tracks", { shot_clips: pkg.shot_clips, n: pkg.shot_clips === 1 ? "" : "s" }) : pkg.sequences === 2 ? tr("Two timelines: the finished film, and {shot_clips} shot{n} laid out to re-edit", { shot_clips: pkg.shot_clips, n: pkg.shot_clips === 1 ? "" : "s" }) : tr("One timeline: the finished film")}{pkg.cutaway_clips ? tr(", with {cutaway_clips} cutaway{n} on top", { cutaway_clips: pkg.cutaway_clips, n: pkg.cutaway_clips === 1 ? "" : "s" }) : ""}.
         {pkg.missing.length > 0 ? tr(" {n} shot{n2} no take yet and {n3} left out of the shots timeline.", { n: pkg.missing.length, n2: pkg.missing.length === 1 ? " has" : "s have", n3: pkg.missing.length === 1 ? "is" : "are" }) : ""}
@@ -157,7 +157,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
           <div className="exp-counts"><span><b>{sum.video}</b>{" "}{tr("video")}</span><span><b>{sum.still}</b>{" "}{tr("moving stills")}</span>
             <span><b>{sum.none}</b>{" "}{tr("storyboard cards")}</span></div>
           {(sum.major > 0 || sum.stale > 0) ? <div>{sum.major > 0 && <>{sum.major}{" "}{tr("serious finding")}{sum.major === 1 ? "" : "s"}{" "}{tr("still open.")}{" "}</>}
-            {sum.stale > 0 && <>{sum.stale}{" "}{tr("video")}{sum.stale === 1 ? tr(" was") : tr("s were")}{" "}{tr("made from an older keyframe.")}{" "}</>}
+            {sum.stale > 0 && <>{sum.stale === 1 ? tr("{n} video was made from an older keyframe.", { n: sum.stale }) : tr("{n} videos were made from an older keyframe.", { n: sum.stale })}{" "}</>}
             <button className="link" onClick={() => { onClose(); window.dispatchEvent(new Event("pf-open-supervisor")); }}>{tr("Review in the Supervisor")}</button>{" "}{tr("or export as it is.")}</div>
             : <div>{tr("Nothing serious is open")}{sum.minor ? tr(" ({minor} minor notes)", { minor: sum.minor }) : ""}.</div>}
         </div>}
@@ -166,8 +166,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
             {blocked.length > 0 && <div><b>{tr("This film can't be made yet.")}</b><ul>{blocked.map((f, i) => <li key={i}>{f.message}</li>)}</ul>
               <label className="dim"><input type="checkbox" checked={goAnyway} onChange={(e) => setGoAnyway(e.target.checked)} />{" "}{tr("Export anyway")}</label></div>}
             {summary.unused_shots > 0 && <div>
-              <b>{tr("{n} s of footage you generated won't appear.", { n: Math.round(summary.unused_s) })}</b> {summary.unused_shots}{" "}{tr("shot")}{summary.unused_shots === 1 ? "" : "s"} {summary.unused_shots === 1 ? tr("has") : tr("have")}{" "}{tr("a take longer than the shot, and the film shows each from its first picture.")}{" "}<button className="link" onClick={() => setWindowOpen(!windowOpen)}>{windowOpen ? tr("Hide") : tr("Choose which part to use")}</button></div>}
-            {summary.frozen_shots > 0 && <div>{summary.frozen_shots}{" "}{tr("shot")}{summary.frozen_shots === 1 ? "" : "s"} {summary.frozen_shots === 1 ? tr("has") : tr("have")}{" "}{tr("a take shorter than the shot, so its last picture is held for")}{" "}{summary.frozen_s.toFixed(1)}{" "}{tr("s in all.")}</div>}
+              <b>{tr("{n} s of footage you generated won't appear.", { n: Math.round(summary.unused_s) })}</b> {summary.unused_shots === 1 ? tr("{n} shot has a take longer than the shot, and the film shows each from its first picture.", { n: summary.unused_shots }) : tr("{n} shots have a take longer than the shot, and the film shows each from its first picture.", { n: summary.unused_shots })}{" "}<button className="link" onClick={() => setWindowOpen(!windowOpen)}>{windowOpen ? tr("Hide") : tr("Choose which part to use")}</button></div>}
+            {summary.frozen_shots > 0 && <div>{summary.frozen_shots === 1 ? tr("{n} shot has a take shorter than the shot, so its last picture is held for {s} s in all.", { n: summary.frozen_shots, s: summary.frozen_s.toFixed(1) }) : tr("{n} shots have a take shorter than the shot, so its last picture is held for {s} s in all.", { n: summary.frozen_shots, s: summary.frozen_s.toFixed(1) })}</div>}
             {windowOpen && <TakeWindowPanel dir={dir} rows={check.rows} onChanged={refreshCheck} />}
             {summary.not_approved > 0 && <div className="dim">{summary.not_approved}{" "}{tr("shot")}{summary.not_approved === 1 ? tr(" uses") : tr("s use")}{" "}{tr("the newest take because none was approved.")}</div>}
           </div>)}

@@ -33,5 +33,5 @@ export function spendTitle(s: Spend, total?: Spend): string {
   if (!l) return t("Nothing has been spent on this shot yet.");
   const what = [s.videos ? `${s.videos} video take${s.videos === 1 ? "" : "s"}` : "", s.pictures ? `${s.pictures} picture${s.pictures === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
   const all = total && spendLabel(total) ? t(" The whole project so far: {n}.", { n: spendLabel(total) }) : "";
-  return t("Spent on this shot so far: {l} ({what}). Credits are Kie.ai's; dollars are the other providers'{n}.{all}", { l, what, n: s.estimated ? " (≈ marks the estimate made when it was sent: that provider reports no price afterwards)" : "", all });
+  return t("Spent on this shot so far: {l} ({what}). Credits are Kie.ai's; dollars are the other providers'{n}.{all}", { l, what, n: s.estimated ? t(" (≈ marks the estimate made when it was sent: that provider reports no price afterwards)") : "", all });
 }

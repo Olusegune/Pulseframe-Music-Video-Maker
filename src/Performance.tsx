@@ -37,7 +37,7 @@ export function OverrideRow({ name, value, inheritLabel, profiles, onChange, hin
         <option value="inherit">{inheritLabel}</option>
         {profiles.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
       <span className={`pfx-tag ${own ? "own" : ""}`}>{own ? tr("Your override") : tr("Inherited")}</span>
-      {own ? <button className="icon-btn" aria-label={tr("Reset {n} to inherit", { n: typeof name === "string" ? name : "this" })} title={tr("Back to inherited")} onClick={() => onChange("inherit")}><I.Close size={14} /></button> : <span aria-hidden="true" />}
+      {own ? <button className="icon-btn" aria-label={tr("Reset {n} to inherit", { n: typeof name === "string" ? name : tr("this") })} title={tr("Back to inherited")} onClick={() => onChange("inherit")}><I.Close size={14} /></button> : <span aria-hidden="true" />}
     </div>
   );
 }

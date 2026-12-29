@@ -17,7 +17,7 @@ const money = (n: number | null) => (n === null || n === undefined ? "" : `$${n.
 /** The standing of this project, in two or three plain sentences. Pure. */
 export function standingLines(s: Standing): string[] {
   const out: string[] = [];
-  out.push(s.agreement.signed ? tr("A production agreement is signed: {n} of {n2} is left.{n3}", { n: money(s.agreement.room_usd), n2: money(s.agreement.cap_usd), n3: s.agreement.uncertain ? ` ${s.agreement.uncertain} charge${s.agreement.uncertain === 1 ? " is" : "s are"} uncertain and need your look.` : "" })
+  out.push(s.agreement.signed ? tr("A production agreement is signed: {n} of {n2} is left.{n3}", { n: money(s.agreement.room_usd), n2: money(s.agreement.cap_usd), n3: s.agreement.uncertain ? tr(s.agreement.uncertain === 1 ? " {n} charge is uncertain and needs your look." : " {n} charges are uncertain and need your look.", { n: s.agreement.uncertain }) : "" })
     : tr("No production agreement is signed, so nothing is worked out unattended."));
   out.push(s.unattended.on ? tr("Unattended batches are ON{n}. Halt them from the production run if you want them stopped.", { n: s.unattended.daily_cap_usd !== null ? tr(", up to {n} a day", { n: money(s.unattended.daily_cap_usd) }) : "" }) : tr("Unattended batches are off."));
   out.push(`${s.proposals_waiting} suggestion${s.proposals_waiting === 1 ? "" : "s"} waiting for you${s.last_agent_call ? `; the last agent call was ${when(s.last_agent_call)} (${s.last_agent})` : "; no agent has been used here"}.`);

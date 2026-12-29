@@ -126,7 +126,7 @@ export function RehearsalPanel({ dir, songPath }: { dir: string; songPath: strin
           </div>
           <input type="range" className="rh-scrub" min={plan.start} max={plan.end} step={0.1} value={Math.min(plan.end, Math.max(plan.start, t))} onChange={(e) => seek(Number(e.target.value))} aria-label={tr("Position in the song")} aria-valuetext={clock(t)} />
           <div className="rh-track" aria-hidden="true">{plan.markers.map((m, i) => <i key={i} className={m.hold ? "hold" : ""} style={{ left: `${((m.t - plan.start) / Math.max(0.1, plan.end - plan.start)) * 100}%` }} />)}</div>
-          {plan.missing_pictures.length > 0 && <p className="dim">{plan.missing_pictures.length}{" "}{tr("shot")}{plan.missing_pictures.length === 1 ? tr(" has") : tr("s have")}{" "}{tr("no approved picture yet, so a note stands in for it.")}</p>}
+          {plan.missing_pictures.length > 0 && <p className="dim">{plan.missing_pictures.length === 1 ? tr("{n} shot has no approved picture yet, so a note stands in for it.", { n: plan.missing_pictures.length }) : tr("{n} shots have no approved picture yet, so a note stands in for it.", { n: plan.missing_pictures.length })}</p>}
           <p className="dim rh-honest">{plan.honest}</p>
         </div>)}
       {plan && plan.cards.length > 0 && (

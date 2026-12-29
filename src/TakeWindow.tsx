@@ -28,7 +28,7 @@ export function TakeWindowPanel({ dir, rows, onChanged }: { dir: string; rows: F
     <div className="tw" aria-label={t("Take window")}>
       {c.videos > 0 && <div className="tw-head">
         <b>{t("{whole} of {videos} shots show all of their take.", { whole: c.whole, videos: c.videos })}</b> {c.partial > 0
-          ? <>{t("The other")}{" "}{c.partial}{" "}{t("show one part of a longer clip. For most of them the rest is only spare footage; what matters is the shots where the action builds late.")}{" "}{c.decided}{" "}{t("of")}{" "}{c.partial} {c.decided === 1 ? t("has") : t("have")}{" "}{t("a choice of yours. Pick")}{" "}<b>{t("Fit by speed")}</b>{" "}{t("to show a whole clip (a little faster),")}{" "}<b>{t("To the end")}</b>{" "}{t("to keep what the clip builds to, or leave a shot as it is if its best part comes first.")}</>
+          ? <>{t("The other")}{" "}{c.partial}{" "}{t("show one part of a longer clip. For most of them the rest is only spare footage; what matters is the shots where the action builds late.")}{" "}{t("{n} of {total} with a choice of yours. Pick", { n: c.decided, total: c.partial })}{" "}<b>{t("Fit by speed")}</b>{" "}{t("to show a whole clip (a little faster),")}{" "}<b>{t("To the end")}</b>{" "}{t("to keep what the clip builds to, or leave a shot as it is if its best part comes first.")}</>
           : t("Nothing is left out.")}
       </div>}
       <div className="tw-bulk">

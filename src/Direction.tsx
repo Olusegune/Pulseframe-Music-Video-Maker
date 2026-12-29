@@ -57,7 +57,7 @@ export function DirectionSheet({ dir, onClose, onChanged, stills }: { dir: strin
     set(scene, to === auto ? null : to);
     (e.currentTarget.parentElement?.querySelectorAll<HTMLElement>("[role=radio]")[(i + d + MODES.length) % MODES.length])?.focus();
   };
-  const apply = () => { setErr(""); setNote(""); api.direction<{ applied: Record<string, string>; kept: number[] }>(dir, "apply").then((x) => { setNote(t("The acting of {n} scenes now follows their mode.{n2}", { n: Object.keys(x.applied).length, n2: x.kept.length ? ` ${x.kept.length} where you chose an acting profile ${x.kept.length === 1 ? "was" : "were"} left alone.` : "" })); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
+  const apply = () => { setErr(""); setNote(""); api.direction<{ applied: Record<string, string>; kept: number[] }>(dir, "apply").then((x) => { setNote(t("The acting of {n} scenes now follows their mode.{n2}", { n: Object.keys(x.applied).length, n2: x.kept.length ? t(x.kept.length === 1 ? " {n} where you chose an acting profile was left alone." : " {n} where you chose an acting profile were left alone.", { n: x.kept.length }) : "" })); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   const scenes = r?.scenes ?? [];
   const s = scenes.find((x) => x.scene === picked) ?? scenes[0];
   const shown = useMemo(() => filterScenes(scenes, q, only), [scenes, q, only]);

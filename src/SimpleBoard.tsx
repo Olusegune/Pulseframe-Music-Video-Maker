@@ -110,7 +110,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
       {pins.image && <LockOverride dir={dir} error={err} provider={pins.image.provider} model={pins.image.model} onAllowed={() => { setErr(""); setConfirm("image"); }} />}
       {note && <p className="sm-note" role="status">{note}</p>}
 
-      <h3>{t("4 · Shots")}{" "}<span className="dim num">{pictured}{" "}{t("of")}{" "}{shots.length} {pictured === 1 ? t("has") : t("have")}{" "}{t("a picture,")}{" "}{filmed} {filmed === 1 ? t("has") : t("have")}{" "}{t("video")}</span></h3>
+      <h3>{t("4 · Shots")}{" "}<span className="dim num">{t("{p} of {total} with a picture, {f} with video", { p: pictured, total: shots.length, f: filmed })}</span></h3>
       <div className="sm-grid">
         {shots.map((s) => {
           const pic = picture(s.id);

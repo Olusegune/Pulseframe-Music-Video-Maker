@@ -50,7 +50,7 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
   };
   if (!route) return null;
   const pct = route.budget_usd ? Math.min(100, (route.spent_usd / route.budget_usd) * 100) : 0;
-  const pickText = (p: Pick) => p.provider ? `${p.label} on ${p.provider === "comfyui" ? t("your ComfyUI") : p.provider}${p.free ? " (free)" : p.price_usd != null ? t(" · about ${n} per {n2}", { n: p.price_usd.toFixed(2), n2: p === route.image ? "still" : "5-second shot" }) : ""}` : p.reason;
+  const pickText = (p: Pick) => p.provider ? `${p.label} on ${p.provider === "comfyui" ? t("your ComfyUI") : p.provider}${p.free ? " (free)" : p.price_usd != null ? t(" · about ${n} per {n2}", { n: p.price_usd.toFixed(2), n2: p === route.image ? t("still") : t("5-second shot") }) : ""}` : p.reason;
   return (
     <Sheet onDismiss={onClose} label={t("Plan and budget")} className="route-sheet">
         <div className="vs-head"><h2>{t("Plan & budget")}</h2><div style={{ flex: 1 }} />

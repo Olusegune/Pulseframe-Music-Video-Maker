@@ -752,7 +752,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <div className="menu-h" role="presentation">{tr("Your own media")}</div>
               <button role="menuitem" onClick={async () => {
                 try { const r = await addMediaToTimeline(project.dir, sel?.kind === "shot" ? sel.id : undefined); if (r) { mediaChanged();
-                  setMediaNote(tr("Placed {n} file{n2}{n3}.", { n: r.placed.length, n2: r.placed.length === 1 ? "" : "s", n3: r.skipped.length ? `; ${r.skipped.length} not placed (${r.skipped[0].reason})` : "" })); } }
+                  setMediaNote(tr("Placed {n} file{n2}{n3}.", { n: r.placed.length, n2: r.placed.length === 1 ? "" : "s", n3: r.skipped.length ? tr("; {n} not placed ({why})", { n: r.skipped.length, why: r.skipped[0].reason }) : "" })); } }
                 catch (e) { setMediaNote(errorText(e)); } }}>
                 <b>{tr("Add images and clips…")}</b><span>{tr("One per empty shot, in order")}{sel?.kind === "shot" ? tr(", from {id}", { id: sel.id }) : ""}{tr(". Free.")}</span></button>
               <button role="menuitem" onClick={() => setFrameOpen(true)}>
@@ -1258,7 +1258,7 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
       <div className="inspector-body">
         <div className="insp-section proj-sum">
           <div className="proj-title" title={project.project.title}>{project.project.title}</div>
-          <div className="proj-facts num">{[map && `${Math.round(map.bpm)} BPM`, map && fmtTime(map.duration), map && `${map.sections.length} sections`, `${shots.length} shots`].filter(Boolean).join(" · ")}
+          <div className="proj-facts num">{[map && `${Math.round(map.bpm)} BPM`, map && fmtTime(map.duration), map && tr("{n} sections", { n: map.sections.length }), tr("{n} shots", { n: shots.length })].filter(Boolean).join(" · ")}
             {map?.lyric_match != null ? tr(" · lyrics heard {n}%", { n: Math.round(map.lyric_match * 100) }) : ""}</div>
         </div>
         <MaterialsPanel project={project} hasPlan={!!plan} onChanged={onLibraryChanged} onOpenLibrary={onOpenLibrary} />
@@ -1266,7 +1266,7 @@ function Inspector({ sel, shots, scenes, map, plan, director, project, onClose, 
           <h4>{tr("Look")}</h4>
           <div className="file-row"><span className="name">{lookLabel}</span><button className="btn ghost small" onClick={onLook}>{tr("Change")}</button></div>
         </div>
-        <Fold id="proj-frame" bare title={tr("Frame & quality")} hint={`${project.project.aspect_ratio ?? "16:9"} · ${project.project.quality ?? "standard"}`}><ProjectSettingsRow project={project} /></Fold>
+        <Fold id="proj-frame" bare title={tr("Frame & quality")} hint={`${project.project.aspect_ratio ?? "16:9"} · ${tr(project.project.quality ?? "standard")}`}><ProjectSettingsRow project={project} /></Fold>
         {(plan?.meta?.LOGLINE || plan?.meta?.["VISUAL STYLE"] || plan?.characters?.length) ? <Fold id="proj-story" title={tr("Story and cast")} hint={plan?.characters?.length ? `${plan.characters.length} ${plan.characters.length === 1 ? "person" : "people"}` : undefined}>
           <div className="insp-section">
             {plan?.meta?.LOGLINE && <p className="prose"><b style={{ color: "var(--frost)" }}>{tr("Story.")}</b> {plan.meta.LOGLINE}</p>}

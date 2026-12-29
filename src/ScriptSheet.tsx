@@ -10,9 +10,9 @@ import { ask } from "./ask";
 export function previewSummary(p: Pick<ScriptPreview, "scenes" | "shots" | "numbered_shots" | "planned">): string {
   const sc = p.scenes.length;
   const numbered = p.numbered_shots ?? 0;
-  const found = tr("Found {sc} {n} and {shots} {n2}{n3}.", { sc, n: sc === 1 ? "scene" : "scenes", shots: p.shots, n2: p.shots === 1 ? "shot" : "shots", n3: numbered ? ` (${numbered} numbered)` : "" });
+  const found = tr("Found {sc} {n} and {shots} {n2}{n3}.", { sc, n: sc === 1 ? tr("scene") : tr("scenes"), shots: p.shots, n2: p.shots === 1 ? tr("shot") : tr("shots"), n3: numbered ? tr(" ({n} numbered)", { n: numbered }) : "" });
   if (!p.planned) return found;
-  return `${found} On the song: ${p.planned.shots} ${p.planned.shots === 1 ? "shot" : "shots"}${p.planned.merged > 0 ? tr(", {merged} very short {n} joined to a neighbour so each can be seen (nothing is dropped)", { merged: p.planned.merged, n: p.planned.merged === 1 ? "one" : "ones" }) : ""}.`;
+  return `${found} On the song: ${p.planned.shots} ${p.planned.shots === 1 ? "shot" : "shots"}${p.planned.merged > 0 ? tr(", {merged} very short {n} joined to a neighbour so each can be seen (nothing is dropped)", { merged: p.planned.merged, n: p.planned.merged === 1 ? tr("one") : tr("ones") }) : ""}.`;
 }
 
 /** Opens the script sheet from anywhere in the Studio (Creative Directions, Materials). */

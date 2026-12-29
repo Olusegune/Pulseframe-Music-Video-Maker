@@ -115,9 +115,9 @@ export function queueSentence(q: QueueSummary): string {
   const parts = [];
   const uploading = q.rows.filter((r) => r.phase === "sending" && r.job.state === "queued").length;      // not sent yet: still going up
   const making = q.rendering + q.sending - uploading;
-  if (making) parts.push(`${making} rendering`);
-  if (uploading) parts.push(`${uploading} uploading`);
-  if (q.waiting) parts.push(`${q.waiting} waiting`);
+  if (making) parts.push(t("{n} rendering", { n: making }));
+  if (uploading) parts.push(t("{n} uploading", { n: uploading }));
+  if (q.waiting) parts.push(t("{n} waiting", { n: q.waiting }));
   return parts.join(" · ") + (q.etaS != null && q.etaS > 0 ? t(" · about {n} left", { n: fmtDuration(q.etaS) }) : "");
 }
 

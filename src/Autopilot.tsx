@@ -297,7 +297,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
                         <b>{c.title}</b><span>{c.premise}</span><em>{c.narrative_level}</em></button>))}</div>)}
                   {isCur && st === "blocked" && paused.length > 0 && (
                     <div className="ap-gate warn">
-                      <b>{PROVIDER_NAME[paused[0].provider]}{" "}{tr("ran out of balance.")}</b> {paused.length}{" "}{tr("render")}{paused.length > 1 ? tr("s are") : tr(" is")}{" "}{tr("waiting (not charged).")}
+                      <b>{PROVIDER_NAME[paused[0].provider]}{" "}{tr("ran out of balance.")}</b> {paused.length > 1 ? tr("{n} renders are waiting (not charged).", { n: paused.length }) : tr("{n} render is waiting (not charged).", { n: paused.length })}
                       <div className="wiz-row" style={{ marginTop: 8 }}>
                         <button className="btn primary" onClick={() => reroute(paused[0].provider)}>{tr("Continue on")}{" "}{PROVIDER_NAME[paused[0].provider === "fal" ? "kie" : "fal"]}{" "}{tr("with the same model")}</button>
                         <button className="btn ghost" onClick={async () => { await api.ensureRenderer(dir); setRunning(true); }}>{tr("I topped up: retry")}</button>

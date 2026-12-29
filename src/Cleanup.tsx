@@ -43,13 +43,13 @@ export function CleanupSheet({ dir, onClose, onChanged }: { dir: string; onClose
     await run("remove", async () => {
       const r = await api.cleanup<{ moved: number; bytes: number; skipped: { path: string; why: string }[]; scan: CleanupScan }>(dir, "discard", { paths: chosen.map((i) => i.path) });
       apply(r.scan);
-      return tr("Moved {moved} file{n} ({n2}) to the trash.{n3}", { moved: r.moved, n: r.moved === 1 ? "" : "s", n2: size(r.bytes), n3: r.skipped.length ? ` ${r.skipped.length} left alone (${r.skipped[0].why}).` : "" });
+      return tr("Moved {moved} file{n} ({n2}) to the trash.{n3}", { moved: r.moved, n: r.moved === 1 ? "" : "s", n2: size(r.bytes), n3: r.skipped.length ? tr(" {n} left alone ({why}).", { n: r.skipped.length, why: r.skipped[0].why }) : "" });
     });
   };
   const restore = () => run("restore", async () => {
     const r = await api.cleanup<{ restored: number; left: number; scan: CleanupScan }>(dir, "restore");
     apply(r.scan);
-    return tr("Restored {restored} file{n}.{n2}", { restored: r.restored, n: r.restored === 1 ? "" : "s", n2: r.left ? ` ${r.left} stayed in the trash because something new is in their place.` : "" });
+    return tr("Restored {restored} file{n}.{n2}", { restored: r.restored, n: r.restored === 1 ? "" : "s", n2: r.left ? tr(" {n} stayed in the trash because something new is in their place.", { n: r.left }) : "" });
   });
   const empty = async () => {
     if (!scan?.trash.files) return;
@@ -71,7 +71,7 @@ export function CleanupSheet({ dir, onClose, onChanged }: { dir: string; onClose
         <p className="sub">{tr("Videos and pictures that nothing uses any more: older takes and keyframe versions you did not pick. Anything in the film, an approved keyframe, a reference or something made in the last ten minutes is never listed. Removing moves files to a trash folder in this project, so you can restore them.")}</p>
         {!scan && !err && <p className="dim">{tr("Looking…")}</p>}
         {scan?.rendering ? <p className="si-problems">{tr("A render is running. Wait for it to finish before removing anything.")}</p> : null}
-        {scan && !items.length && <p className="dim">{tr("Nothing to clean up.")}{" "}{scan.kept}{" "}{tr("file")}{scan.kept === 1 ? tr(" is") : tr("s are")}{" "}{tr("in use.")}</p>}
+        {scan && !items.length && <p className="dim">{tr("Nothing to clean up.")}{" "}{scan.kept === 1 ? tr("{n} file is in use.", { n: scan.kept }) : tr("{n} files are in use.", { n: scan.kept })}</p>}
         {groups.filter(([, , g]) => g.length).map(([k, label, g]) => (
           <section key={k} className="cl-group">
             <div className="cl-head"><b>{label}</b> <span className="dim">{g.length} · {size(g.reduce((n, i) => n + i.size, 0))}</span><div style={{ flex: 1 }} />

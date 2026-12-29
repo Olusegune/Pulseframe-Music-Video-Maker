@@ -72,7 +72,7 @@ export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
             {(st!.route ?? "planning") !== "planning" && <p className="dim" role="note">{t("The Video tab shows what the chosen model will be told or sent, or why it cannot be. A model follows a reference as far as it can: it may not copy it.")}</p>}
           </fieldset>
           {cur.warnings.map((w) => <p className="dim" key={w}>{w}</p>)}
-          {!!st!.olderTakes && <p className="warn-text">{st!.olderTakes}{" "}{t("take")}{st!.olderTakes === 1 ? t(" was") : t("s were")}{" "}{t("made before this version was chosen.")}</p>}
+          {!!st!.olderTakes && <p className="warn-text">{st!.olderTakes === 1 ? t("{n} take was made before this version was chosen.", { n: st!.olderTakes }) : t("{n} takes were made before this version was chosen.", { n: st!.olderTakes })}</p>}
           {!!cur.assignments.length && <Assign rows={cur.assignments} items={st!.items} disabled={!!busy}
             pick={(name, item) => act("Saving…", async () => setSt(await api.previs(dir, "map", { shot: shotId, version: cur.v, mapping: { [name]: item } })))} />}
         </div>}

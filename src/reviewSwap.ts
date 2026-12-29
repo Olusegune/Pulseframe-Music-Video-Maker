@@ -58,7 +58,7 @@ export function checkedLine(r: Job["review"]): string {
 
 /** The evidence under a finding: when it was seen, what was asked, how sure the checker is. */
 export function evidenceLine(i: { at_s?: number; constraint?: string; sure?: string }): string {
-  return [i.at_s !== undefined && t("Seen at {at_s} s", { at_s: i.at_s }), i.constraint && `Asked: ${i.constraint}`, i.sure && t("Checker is {n}", { n: i.sure === "high" ? "sure" : i.sure === "medium" ? t("fairly sure") : "unsure" })].filter(Boolean).join(" · ");
+  return [i.at_s !== undefined && t("Seen at {at_s} s", { at_s: i.at_s }), i.constraint && `Asked: ${i.constraint}`, i.sure && t("Checker is {n}", { n: i.sure === "high" ? t("sure") : i.sure === "medium" ? t("fairly sure") : t("unsure") })].filter(Boolean).join(" · ");
 }
 
 export const VERDICT_WORDS: Record<Verdict, string> = { good: t("Looks good"), minor: t("Minor issues"), major: t("Still needs attention"), checking: t("Being checked"), unchecked: t("Not checked visually") };

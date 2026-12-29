@@ -78,7 +78,7 @@ export function MakeMyFilmSheet({ dir, onClose, initial }: { dir: string; onClos
           <tr><th scope="row">{tr("The finished film")}</th><td>{tr("1080p, with your song")}</td><td>{tr("free")}</td></tr>
           <tr className="mmf-total"><th scope="row">{tr("All together")}</th><td /><td>{tr("about")}{" "}{usd(plan.total_usd)}</td></tr>
         </tbody></table>
-        {plan.missing_references > 0 && <p className="mmf-warn" role="note"><I.Alert size={14} /> {plan.missing_references}{" "}{tr("reference picture")}{plan.missing_references === 1 ? tr(" is") : tr("s are")}{" "}{tr("not made yet, so a character may look different from shot to shot. Make them first for a steadier film.")}</p>}
+        {plan.missing_references > 0 && <p className="mmf-warn" role="note"><I.Alert size={14} /> {plan.missing_references === 1 ? tr("{n} reference picture is not made yet, so a character may look different from shot to shot. Make them first for a steadier film.", { n: plan.missing_references }) : tr("{n} reference pictures are not made yet, so a character may look different from shot to shot. Make them first for a steadier film.", { n: plan.missing_references })}</p>}
         <label className="field mmf-cap"><span>{tr("The most it may spend")}</span>
           <span className="mmf-capbox"><b>$</b><input className="text-input" inputMode="decimal" value={capText} onChange={(e) => setCapText(e.target.value)} aria-invalid={!!problem} aria-describedby="mmf-cap-note" /></span></label>
         <p id="mmf-cap-note" className={problem ? "error-text" : "dim"}>{problem || coverage(plan, cap)}</p>

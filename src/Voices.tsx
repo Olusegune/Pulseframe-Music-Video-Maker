@@ -21,7 +21,7 @@ export function voiceGroupsText(v: VoiceGroups | undefined): string {
   if (!v || v.groups.length < 2) return "";
   if (!v.separable) return t("The voices sound alike in pitch, so they cannot be told apart from the audio. Say who sings each line yourself.");
   const [lo, hi] = [v.groups[0], v.groups[v.groups.length - 1]];
-  return t("Two voices can be told apart: a lower one (about {n} Hz, {lines} {n2}) and a higher one (about {n3} Hz, {lines2} {n4}).", { n: Math.round(lo.hz), lines: lo.lines, n2: lo.lines === 1 ? "line" : "lines", n3: Math.round(hi.hz), lines2: hi.lines, n4: hi.lines === 1 ? "line" : "lines" });
+  return t("Two voices can be told apart: a lower one (about {n} Hz, {lines} {n2}) and a higher one (about {n3} Hz, {lines2} {n4}).", { n: Math.round(lo.hz), lines: lo.lines, n2: lo.lines === 1 ? t("line") : t("lines"), n3: Math.round(hi.hz), lines2: hi.lines, n4: hi.lines === 1 ? t("line") : t("lines") });
 }
 
 /** What the sheet says about how much is named. Pure. */

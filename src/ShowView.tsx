@@ -88,7 +88,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
     const r = await api.show<{ path: string; items: number; duration: number; subtitles?: string | null; chapters?: string | null; cues?: number; embedded?: boolean; embed_error?: string }>(
       "export", dir, { ...(actIndex === undefined ? {} : { act: actIndex }), subtitles: subs, chapters: subs });
     setNote(tr("Exported {items} items ({n}).", { items: r.items, n: mins(r.duration) }) + (r.subtitles || r.chapters
-      ? tr(" Also wrote {n}{n2}.", { n: [r.subtitles && tr("subtitles ({cues} lines)", { cues: r.cues }), r.chapters && "chapters"].filter(Boolean).join(" and "), n2: r.embedded ? tr(", built into the film") : r.embed_error ? tr(" (could not build them into the film: {embed_error})", { embed_error: r.embed_error }) : "" }) : ""));
+      ? tr(" Also wrote {n}{n2}.", { n: [r.subtitles && tr("subtitles ({cues} lines)", { cues: r.cues }), r.chapters && tr("chapters")].filter(Boolean).join(tr(" and ")), n2: r.embedded ? tr(", built into the film") : r.embed_error ? tr(" (could not build them into the film: {embed_error})", { embed_error: r.embed_error }) : "" }) : ""));
     await revealItemInDir(r.path).catch(() => {});
   });
   const overnight = useShowOvernight(dir, st ? st.acts.flatMap((a) => a.items) : [], load, () => exportShow(), setNote);

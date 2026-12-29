@@ -1,4 +1,5 @@
 import { t as tr } from "./i18n";
+import { LanguagePicker } from "./LanguagePicker";
 import { LivingWave } from "./LivingWave";
 import { Sheet } from "./Sheet";
 import { useEffect, useState } from "react";
@@ -97,6 +98,7 @@ export function Home({ onSong, onNew, onProduce, onOpen, onShow, onChooseProject
         <div className="wordmark"><Mark size={24} />{" "}{tr("PULSEFRAME")}</div>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <UpdatePill />
+          <LanguagePicker />
           <button className="btn ghost" onClick={onHelp} title={tr("The user guide (F1)")}>{tr("Documentation")}</button>
           <button className="icon-btn" onClick={onSettings} title={tr("Settings")} aria-label={tr("Settings")}><Gear /></button>
         </div>

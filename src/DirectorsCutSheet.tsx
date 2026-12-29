@@ -66,8 +66,8 @@ export function DirectorsCutSheet({ dir, onClose, onChanged }: { dir: string; on
       {made && <>
         <p role="status"><b>{made.back ? t("The original is back.") : t("Done: {applied} change{n} made.", { applied: made.applied, n: made.applied === 1 ? "" : "s" })}</b> {made.back
           ? t("The Director's Cut is kept in Versions if you want it again.")
-          : t("Both are kept in Versions: \"Before Director's Cut\" and the Director's Cut itself, so you can compare them there.{n}", { n: made.suggestions ? ` ${made.suggestions} fix${made.suggestions === 1 ? " is" : "es are"} waiting in Suggestions; nothing from the review was applied.` : "" })}</p>
-        {made.skipped.length > 0 && <p className="dim">{made.skipped.length}{" "}{t("change")}{made.skipped.length === 1 ? t(" was") : t("s were")}{" "}{t("skipped because the film no longer fit them.")}</p>}
+          : t("Both are kept in Versions: \"Before Director's Cut\" and the Director's Cut itself, so you can compare them there.{n}", { n: made.suggestions ? t(made.suggestions === 1 ? " {n} fix is waiting in Suggestions; nothing from the review was applied." : " {n} fixes are waiting in Suggestions; nothing from the review was applied.", { n: made.suggestions }) : "" })}</p>
+        {made.skipped.length > 0 && <p className="dim">{made.skipped.length === 1 ? t("{n} change was skipped because the film no longer fit them.", { n: made.skipped.length }) : t("{n} changes were skipped because the film no longer fit them.", { n: made.skipped.length })}</p>}
         <div className="sheet-actions">{!made.back && <button className="btn ghost" onClick={putBack} disabled={!!busy}>{t("Put the original back")}</button>}
           <button className="btn primary" onClick={onClose} disabled={!!busy}>{t("Done")}</button></div>
       </>}

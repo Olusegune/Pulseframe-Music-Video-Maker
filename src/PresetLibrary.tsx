@@ -107,7 +107,7 @@ export function PresetLibrarySheet({ dir, onClose, onChanged, onUse, initialStac
   const undo = () => run(async () => {
     const r = await api.presets<{ restored: string[]; kept_as_changed_since: string[] }>(dir ?? "", "undo");
     setPlan(null);
-    setNote(t("Put back: {n}.{n2}", { n: r.restored.map(keyLabel).join(", ").toLowerCase() || "nothing", n2: r.kept_as_changed_since.length ? t(" Left as you changed it since: {n}.", { n: r.kept_as_changed_since.map(keyLabel).join(", ").toLowerCase() }) : "" }));
+    setNote(t("Put back: {n}.{n2}", { n: r.restored.map(keyLabel).join(", ").toLowerCase() || t("nothing"), n2: r.kept_as_changed_since.length ? t(" Left as you changed it since: {n}.", { n: r.kept_as_changed_since.map(keyLabel).join(", ").toLowerCase() }) : "" }));
   });
   const exportOne = async (id: string) => {
     const path = await saveDialog({ defaultPath: `${id}.json`, filters: [{ name: "Pulseframe preset", extensions: ["json"] }] });
