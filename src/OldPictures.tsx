@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type Library } from "./api";
 
@@ -24,16 +25,16 @@ export function OldPictures({ dir, shotId, refresh, onChanged }: { dir: string; 
     try {
       let changed = 0;
       for (const it of items) changed += (await api.library<{ changed: string[] }>(dir, "adopt", { id: it.id, shots: [shotId] })).changed.length;
-      if (!changed) setNote("This shot is locked, so it keeps the earlier picture. Unlock it to switch.");
+      if (!changed) setNote(t("This shot is locked, so it keeps the earlier picture. Unlock it to switch."));
       setTurn((n) => n + 1); onChanged();
     } catch (e) { setNote(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <div className="old-pics" role="status">
       {items.length > 0 && <>
-        <span>This shot uses an earlier picture of <b>{items.map((i) => i.name).join(", ")}</b>.</span>
-        <button className="btn small" onClick={move} disabled={busy}>{items.length === 1 ? "Use the new picture" : "Use the new pictures"}</button>
-        <span className="dim">Free. The keyframe changes when you make it again.</span>
+        <span>{t("This shot uses an earlier picture of")}{" "}<b>{items.map((i) => i.name).join(", ")}</b>.</span>
+        <button className="btn small" onClick={move} disabled={busy}>{items.length === 1 ? t("Use the new picture") : t("Use the new pictures")}</button>
+        <span className="dim">{t("Free. The keyframe changes when you make it again.")}</span>
       </>}
       {note && <span className="error-text">{note}</span>}
     </div>

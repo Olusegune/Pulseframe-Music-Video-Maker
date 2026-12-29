@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, errorText, type UpdateInfo } from "./api";
@@ -12,10 +13,10 @@ export const autoChecks = () => get(AUTO) !== "0";      // on unless switched of
 
 /** What a check found, in words. Pure, so it can be tested. */
 export function updateText(u: UpdateInfo): { tone: "ok" | "new" | "warn"; text: string } {
-  if (u.status === "update") return { tone: "new", text: `PULSEFRAME ${u.latest} is available (you have ${u.current}).` };
-  if (u.status === "up_to_date") return { tone: "ok", text: `You have the latest version (${u.current}).` };
-  if (u.status === "offline") return { tone: "warn", text: "Couldn't reach the update list. Check your internet connection and try again." };
-  return { tone: "warn", text: "The update list isn't available to this app right now. Open the releases page to look for a newer version yourself." };
+  if (u.status === "update") return { tone: "new", text: tr("PULSEFRAME {latest} is available (you have {current}).", { latest: u.latest, current: u.current }) };
+  if (u.status === "up_to_date") return { tone: "ok", text: tr("You have the latest version ({current}).", { current: u.current }) };
+  if (u.status === "offline") return { tone: "warn", text: tr("Couldn't reach the update list. Check your internet connection and try again.") };
+  return { tone: "warn", text: tr("The update list isn't available to this app right now. Open the releases page to look for a newer version yourself.") };
 }
 
 /** Asks before installing: the app closes and reopens. A copy that cannot install by itself, or a failed install, still has the download page. */
@@ -24,15 +25,15 @@ function InstallSheet({ u, onClose }: { u: UpdateInfo; onClose: () => void }) {
   const [err, setErr] = useState("");
   const install = async () => { setBusy(true); setErr(""); try { await api.installUpdate(); } catch (e) { setErr(errorText(e)); setBusy(false); } };
   return (
-    <Sheet onDismiss={busy ? undefined : onClose} label={`Install PULSEFRAME ${u.latest}`}>
-      <h2>Install PULSEFRAME {u.latest}?</h2>
-      <p className="sub">PULSEFRAME downloads it, closes, installs and opens again. Your projects and keys stay as they are.</p>
+    <Sheet onDismiss={busy ? undefined : onClose} label={tr("Install PULSEFRAME {latest}", { latest: u.latest })}>
+      <h2>{tr("Install PULSEFRAME {latest}?", { latest: u.latest })}</h2>
+      <p className="sub">{tr("PULSEFRAME downloads it, closes, installs and opens again. Your projects and keys stay as they are.")}</p>
       {u.notes && <p className="dim">{u.notes}</p>}
       {err && <p className="error-text" role="alert">{err}</p>}
       <div className="sheet-actions">
-        <button className="btn ghost" onClick={onClose} disabled={busy}>Not now</button>
-        <button className="btn ghost" onClick={() => openUrl(u.url).catch(() => {})} disabled={busy}>Open the download page</button>
-        <button className="btn primary" onClick={install} disabled={busy}>{busy ? "Installing…" : "Install and restart"}</button>
+        <button className="btn ghost" onClick={onClose} disabled={busy}>{tr("Not now")}</button>
+        <button className="btn ghost" onClick={() => openUrl(u.url).catch(() => {})} disabled={busy}>{tr("Open the download page")}</button>
+        <button className="btn primary" onClick={install} disabled={busy}>{busy ? tr("Installing…") : tr("Install and restart")}</button>
       </div>
     </Sheet>
   );
@@ -53,13 +54,13 @@ export function UpdateRow() {
   const t = info ? updateText(info) : null;
   return (
     <div className="field upd">
-      <label style={{ display: "flex", justifyContent: "space-between" }}><span>Updates <span className="opt">PULSEFRAME checks the public release list on GitHub</span></span></label>
+      <label style={{ display: "flex", justifyContent: "space-between" }}><span>{tr("Updates")}{" "}<span className="opt">{tr("PULSEFRAME checks the public release list on GitHub")}</span></span></label>
       <div className="upd-row">
-        <button className="btn" onClick={run} disabled={busy}><I.Refresh size={14} /> {busy ? "Checking…" : "Check for updates"}</button>
-        {info?.status === "update" && info.self_install && <button className="btn primary" onClick={() => setAsking(true)}>Install {info.latest}</button>}
-        {info && info.status !== "offline" && <button className="btn ghost" onClick={() => openUrl(info.url).catch(() => {})}>{info.status === "update" ? "Open the download page" : "Open the releases page"}</button>}
-        <label className="ov-check upd-auto" title="Asks once a day. GitHub can see that this computer asked; nothing else is sent."><input type="checkbox" checked={auto}
-               onChange={(e) => { setAuto(e.target.checked); put(AUTO, e.target.checked ? "1" : "0"); }} /> Check once a day</label>
+        <button className="btn" onClick={run} disabled={busy}><I.Refresh size={14} /> {busy ? tr("Checking…") : tr("Check for updates")}</button>
+        {info?.status === "update" && info.self_install && <button className="btn primary" onClick={() => setAsking(true)}>{tr("Install {latest}", { latest: info.latest })}</button>}
+        {info && info.status !== "offline" && <button className="btn ghost" onClick={() => openUrl(info.url).catch(() => {})}>{info.status === "update" ? tr("Open the download page") : tr("Open the releases page")}</button>}
+        <label className="ov-check upd-auto" title={tr("Asks once a day. GitHub can see that this computer asked; nothing else is sent.")}><input type="checkbox" checked={auto}
+               onChange={(e) => { setAuto(e.target.checked); put(AUTO, e.target.checked ? "1" : "0"); }} />{" "}{tr("Check once a day")}</label>
       </div>
       {t && <p className={`upd-msg ${t.tone}`}>{t.text}{info?.status === "update" && info.notes ? <span className="dim"> {info.notes}</span> : null}</p>}
       {err && <p className="error-text">{err}</p>}
@@ -80,7 +81,7 @@ export function UpdatePill() {
   }, []);
   if (!u) return null;
   return (<>
-    <button className="upd-pill" onClick={() => (u.self_install ? setAsking(true) : openUrl(u.url).catch(() => {}))} title={u.notes || (u.self_install ? "Install it" : "Open the download page")}><I.Rocket size={13} /> Update {u.latest} available</button>
+    <button className="upd-pill" onClick={() => (u.self_install ? setAsking(true) : openUrl(u.url).catch(() => {}))} title={u.notes || (u.self_install ? tr("Install it") : tr("Open the download page"))}><I.Rocket size={13} />{" "}{tr("Update")}{" "}{u.latest}{" "}{tr("available")}</button>
     {asking && <InstallSheet u={u} onClose={() => setAsking(false)} />}
   </>);
 }

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Sheet } from "./Sheet";
@@ -69,7 +70,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
       }
       const out = await api.queueRender(dir, list, pin.provider, pin.model, {}, [], kind);
       onQueued(out); onChanged();
-      setNote(`Sent ${list.length} ${kind === "image" ? "picture" : "video"}${list.length === 1 ? "" : "s"} to ${SERVICE_NAME[pin.provider] ?? pin.provider}. The cards update as they arrive.`);
+      setNote(t("Sent {n} {n2}{n3} to {n4}. The cards update as they arrive.", { n: list.length, n2: kind === "image" ? t("picture") : t("video"), n3: list.length === 1 ? "" : "s", n4: SERVICE_NAME[pin.provider] ?? pin.provider }));
     } catch (e) { setErr(errorText(e)); }
   };
 
@@ -93,55 +94,55 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
   };
 
   return (
-    <Sheet label="Make your video" onDismiss={onClose} className="sm-sheet">
+    <Sheet label={t("Make your video")} onDismiss={onClose} className="sm-sheet">
       <div className="sm-head">
-        <div><h2>Make your video</h2><p className="dim">Say what we see in each shot, make the pictures, then the video. You see every price first.</p></div>
-        <button className="btn ghost" onClick={onClose}>Close</button>
+        <div><h2>{t("Make your video")}</h2><p className="dim">{t("Say what we see in each shot, make the pictures, then the video. You see every price first.")}</p></div>
+        <button className="btn ghost" onClick={onClose}>{t("Close")}</button>
       </div>
 
-      <ol className="sm-steps" aria-label="Steps">
-        <li><b>1 · Story</b><button className="btn small" onClick={onStory}>Add or change the script</button></li>
-        <li><b>2 · Cast and sets</b><button className="btn small" onClick={onCast}>Characters and places</button></li>
-        <li><b>3 · Models</b><ModelSelect loading={loading} kind="image" label="Pictures" value={pins.image} onChange={(p) => void choose("image", p)} /><ModelSelect loading={loading} kind="video" label="Video" value={pins.video} onChange={(p) => void choose("video", p)} /></li>
+      <ol className="sm-steps" aria-label={t("Steps")}>
+        <li><b>{t("1 · Story")}</b><button className="btn small" onClick={onStory}>{t("Add or change the script")}</button></li>
+        <li><b>{t("2 · Cast and sets")}</b><button className="btn small" onClick={onCast}>{t("Characters and places")}</button></li>
+        <li><b>{t("3 · Models")}</b><ModelSelect loading={loading} kind="image" label={t("Pictures")} value={pins.image} onChange={(p) => void choose("image", p)} /><ModelSelect loading={loading} kind="video" label={t("Video")} value={pins.video} onChange={(p) => void choose("video", p)} /></li>
       </ol>
 
       {err && <p className="err-line" role="alert">{err}</p>}
       {pins.image && <LockOverride dir={dir} error={err} provider={pins.image.provider} model={pins.image.model} onAllowed={() => { setErr(""); setConfirm("image"); }} />}
       {note && <p className="sm-note" role="status">{note}</p>}
 
-      <h3>4 · Shots <span className="dim num">{pictured} of {shots.length} {pictured === 1 ? "has" : "have"} a picture, {filmed} {filmed === 1 ? "has" : "have"} video</span></h3>
+      <h3>{t("4 · Shots")}{" "}<span className="dim num">{t("{p} of {total} with a picture, {f} with video", { p: pictured, total: shots.length, f: filmed })}</span></h3>
       <div className="sm-grid">
         {shots.map((s) => {
           const pic = picture(s.id);
-          const state = hasVideo(s.id) ? "Video ready" : busy(s.id, "video") ? "Making the video…" : busy(s.id, "image") ? "Making the picture…"
-            : pic ? "Picture ready" : latest(s.id, "image")?.state === "failed" ? "Picture failed" : "No picture yet";
+          const state = hasVideo(s.id) ? t("Video ready") : busy(s.id, "video") ? t("Making the video…") : busy(s.id, "image") ? t("Making the picture…")
+            : pic ? t("Picture ready") : latest(s.id, "image")?.state === "failed" ? t("Picture failed") : t("No picture yet");
           return (
-            <article key={s.id} className="sm-card" aria-label={`Shot ${s.id}`}>
-              <button className="sm-pic" onClick={() => onOpenShot(s.id)} aria-label={`Open shot ${s.id}`}>
+            <article key={s.id} className="sm-card" aria-label={t("Shot {id}", { id: s.id })}>
+              <button className="sm-pic" onClick={() => onOpenShot(s.id)} aria-label={t("Open shot {id}", { id: s.id })}>
                 {pic ? <img src={api.mediaUrl(`${dir}/${pic}`)} alt="" loading="lazy" /> : <span><I.ImageIcon size={22} /></span>}
               </button>
               <div className="sm-meta"><b className="num">{s.id}</b><span className="dim num">{fmtTime(s.start)}</span><span className="sm-state">{state}</span></div>
               {(pic || hasVideo(s.id)) && <div className="sm-actions">
-                {pic && <button className="btn small" onClick={() => void upscalePicture(s.id)} title="Make this picture sharper and larger"><I.Sparkle size={14} /> Upscale picture…</button>}
-                {hasVideo(s.id) && <button className="btn small" onClick={() => openUpscale({ kind: "take", shot: s.id, job: newestVideo(s.id).id })} title="Make the newest video of this shot sharper and larger"><I.Sparkle size={14} /> Upscale video…</button>}
+                {pic && <button className="btn small" onClick={() => void upscalePicture(s.id)} title={t("Make this picture sharper and larger")}><I.Sparkle size={14} />{" "}{t("Upscale picture…")}</button>}
+                {hasVideo(s.id) && <button className="btn small" onClick={() => openUpscale({ kind: "take", shot: s.id, job: newestVideo(s.id).id })} title={t("Make the newest video of this shot sharper and larger")}><I.Sparkle size={14} />{" "}{t("Upscale video…")}</button>}
               </div>}
               {!!s.lyrics?.length && <p className="sm-lyric">“{s.lyrics.join(" ")}”</p>}
-              <label className="sm-words">What we see
+              <label className="sm-words">{t("What we see")}
                 <textarea rows={3} value={words[s.id] ?? planned(s)} onChange={(e) => { setSaved(""); setWords((w) => ({ ...w, [s.id]: e.target.value })); }} onBlur={() => void save(s)} />
               </label>
-              {saved === s.id && <span className="dim" role="status">Saved. Make its picture again to see the change.</span>}
+              {saved === s.id && <span className="dim" role="status">{t("Saved. Make its picture again to see the change.")}</span>}
             </article>
           );
         })}
       </div>
 
       <div className="sm-foot">
-        <b>5 · Make it</b>
+        <b>{t("5 · Make it")}</b>
         <button className="btn primary" disabled={!needPicture.length || !pins.image} onClick={() => setConfirm("image")}>
-          {needPicture.length ? `Make ${needPicture.length} picture${needPicture.length === 1 ? "" : "s"}…` : "All pictures made"}</button>
+          {needPicture.length ? t("Make {n} picture{n2}…", { n: needPicture.length, n2: needPicture.length === 1 ? "" : "s" }) : t("All pictures made")}</button>
         <button className="btn primary" disabled={!needVideo.length || !pins.video} onClick={() => setConfirm("video")}>
-          {needVideo.length ? `Make ${needVideo.length} video${needVideo.length === 1 ? "" : "s"}…` : "No videos to make"}</button>
-        <button className="btn" onClick={onExport}>Export the film…</button>
+          {needVideo.length ? t("Make {n} video{n2}…", { n: needVideo.length, n2: needVideo.length === 1 ? "" : "s" }) : t("No videos to make")}</button>
+        <button className="btn" onClick={onExport}>{t("Export the film…")}</button>
       </div>
 
       {confirm && pin && createPortal(

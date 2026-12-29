@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText } from "./api";
 import { Sheet } from "./Sheet";
@@ -16,9 +17,9 @@ const money = (n: number | null) => (n === null || n === undefined ? "" : `$${n.
 /** The standing of this project, in two or three plain sentences. Pure. */
 export function standingLines(s: Standing): string[] {
   const out: string[] = [];
-  out.push(s.agreement.signed ? `A production agreement is signed: ${money(s.agreement.room_usd)} of ${money(s.agreement.cap_usd)} is left.${s.agreement.uncertain ? ` ${s.agreement.uncertain} charge${s.agreement.uncertain === 1 ? " is" : "s are"} uncertain and need your look.` : ""}`
-    : "No production agreement is signed, so nothing is worked out unattended.");
-  out.push(s.unattended.on ? `Unattended batches are ON${s.unattended.daily_cap_usd !== null ? `, up to ${money(s.unattended.daily_cap_usd)} a day` : ""}. Halt them from the production run if you want them stopped.` : "Unattended batches are off.");
+  out.push(s.agreement.signed ? tr("A production agreement is signed: {n} of {n2} is left.{n3}", { n: money(s.agreement.room_usd), n2: money(s.agreement.cap_usd), n3: s.agreement.uncertain ? tr(s.agreement.uncertain === 1 ? " {n} charge is uncertain and needs your look." : " {n} charges are uncertain and need your look.", { n: s.agreement.uncertain }) : "" })
+    : tr("No production agreement is signed, so nothing is worked out unattended."));
+  out.push(s.unattended.on ? tr("Unattended batches are ON{n}. Halt them from the production run if you want them stopped.", { n: s.unattended.daily_cap_usd !== null ? tr(", up to {n} a day", { n: money(s.unattended.daily_cap_usd) }) : "" }) : tr("Unattended batches are off."));
   out.push(`${s.proposals_waiting} suggestion${s.proposals_waiting === 1 ? "" : "s"} waiting for you${s.last_agent_call ? `; the last agent call was ${when(s.last_agent_call)} (${s.last_agent})` : "; no agent has been used here"}.`);
   return out;
 }
@@ -41,41 +42,41 @@ export function GovernanceSheet({ dir, onClose }: { dir: string; onClose: () => 
   }, [dir]);
   const rows = (act?.rows ?? []).filter((r) => filter === "all" || r.source === filter);
   return (
-    <Sheet onDismiss={onClose} label="AI: what it may do, and what it did">
+    <Sheet onDismiss={onClose} label={tr("AI: what it may do, and what it did")}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start" }}>
-        <div><h2>AI: what it may do, and what it did</h2>
-          <p className="sub">Free and read-only. Nothing here sends, spends or changes anything.</p></div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+        <div><h2>{tr("AI: what it may do, and what it did")}</h2>
+          <p className="sub">{tr("Free and read-only. Nothing here sends, spends or changes anything.")}</p></div>
+        <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close /></button>
       </div>
       {err && <div className="error-text" role="alert">{err}</div>}
-      {st && <section className="gov-standing" aria-label="Where this project stands">
+      {st && <section className="gov-standing" aria-label={tr("Where this project stands")}>
         {standingLines(st).map((l, i) => <p key={i}>{l}</p>)}
       </section>}
-      {parts && <Fold id="gov-parts" title="What each AI part may do" hint={`${parts.length} parts`} defaultOpen>
+      {parts && <Fold id="gov-parts" title={tr("What each AI part may do")} hint={tr("{n} parts", { n: parts.length })} defaultOpen>
         <div className="gov-parts">
           {parts.map((p) => (
             <details key={p.id} className="gov-part">
-              <summary><b>{p.label}</b> <span className="dim">· {p.spends === "never" ? "never spends" : `spends: ${p.spends}`}</span></summary>
+              <summary><b>{p.label}</b> <span className="dim">· {p.spends === "never" ? tr("never spends") : `spends: ${p.spends}`}</span></summary>
               <dl>
-                <dt>What it does</dt><dd>{p.what}</dd>
-                <dt>What leaves this computer</dt><dd>{p.sends}</dd>
-                <dt>What it may change</dt><dd>{p.changes}</dd>
-                <dt>Money</dt><dd>{p.spend_note}</dd>
-                <dt>How you stay in charge</dt><dd>{p.approval}</dd>
-                <dt>Undo</dt><dd>{p.undo}</dd>
-                <dt>Written down in</dt><dd>{p.log}</dd>
+                <dt>{tr("What it does")}</dt><dd>{p.what}</dd>
+                <dt>{tr("What leaves this computer")}</dt><dd>{p.sends}</dd>
+                <dt>{tr("What it may change")}</dt><dd>{p.changes}</dd>
+                <dt>{tr("Money")}</dt><dd>{p.spend_note}</dd>
+                <dt>{tr("How you stay in charge")}</dt><dd>{p.approval}</dd>
+                <dt>{tr("Undo")}</dt><dd>{p.undo}</dd>
+                <dt>{tr("Written down in")}</dt><dd>{p.log}</dd>
               </dl>
             </details>))}
         </div>
       </Fold>}
-      {act && <Fold id="gov-activity" title="What they did here" hint={`${act.total} events`} defaultOpen>
-        <div className="gov-filter" role="group" aria-label="Show">
-          {[["all", "All"], ["agent", "Agents and the assistant"], ["proposal", "Suggestions"], ["generation", "Pictures and videos"], ["upscale", "Upscales"]].map(([id, label]) => (
+      {act && <Fold id="gov-activity" title={tr("What they did here")} hint={tr("{total} events", { total: act.total })} defaultOpen>
+        <div className="gov-filter" role="group" aria-label={tr("Show")}>
+          {[["all", "All"], ["agent", tr("Agents and the assistant")], ["proposal", "Suggestions"], ["generation", tr("Pictures and videos")], ["upscale", "Upscales"]].map(([id, label]) => (
             <button key={id} className={`btn sm ${filter === id ? "primary" : ""}`} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>))}
         </div>
-        {rows.length === 0 ? <p className="dim">Nothing recorded yet.</p> : <table className="gov-table"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Price</th></tr></thead><tbody>
+        {rows.length === 0 ? <p className="dim">{tr("Nothing recorded yet.")}</p> : <table className="gov-table"><thead><tr><th>{tr("When")}</th><th>{tr("Who")}</th><th>{tr("What")}</th><th>{tr("Price")}</th></tr></thead><tbody>
           {rows.map((r, i) => <tr key={i}><td>{when(r.t)}</td><td>{r.who}</td><td>{r.what}<div className="dim">{r.detail}</div></td><td>{money(r.usd)}</td></tr>)}</tbody></table>}
-        <p className="dim">{act.recorded_usd > 0 ? `Prices recorded for pictures, videos and upscales add up to ${money(act.recorded_usd)}. ` : ""}{act.note}</p>
+        <p className="dim">{act.recorded_usd > 0 ? tr("Prices recorded for pictures, videos and upscales add up to {n}. ", { n: money(act.recorded_usd) }) : ""}{act.note}</p>
       </Fold>}
     </Sheet>
   );

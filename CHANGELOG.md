@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.143.0: Korean and Simplified Chinese
+
+- **Language button** (the globe) at the top of the Home screen, and **Settings → This computer → Language**: show the screens in English, Korean (한국어) or Simplified Chinese (简体中文). The app reloads.
+- Still in English: what is sent to the picture and video models, your own writing, preset, look and dance names, the user guide, and most messages from the engine.
+- The translations have not been reviewed by a native speaker.
+
 ## 1.141.0: see which take is which
 
 - **Takes show a still** in Edit cuts, Cut on the beat: the one in use is named and the ticked ones are numbered in the order they play.

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText } from "./api";
 import * as I from "./icons";
@@ -22,16 +23,16 @@ export function ShotSeen({ dir, shotId, take, onChanged }: { dir: string; shotId
     setBusy(true); setErr("");
     try {
       const r = await api.timeline<{ at_s: number; seconds: number }>(dir, "show_whole", { shot: shotId });
-      setSaid(`The whole take now plays for ${r.seconds.toFixed(1)} s, over what follows. It is a cutaway on the timeline: remove it to go back.`);
+      setSaid(t("The whole take now plays for {n} s, over what follows. It is a cutaway on the timeline: remove it to go back.", { n: r.seconds.toFixed(1) }));
       window.dispatchEvent(new Event("pf-cutaways"));
       onChanged();
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   return (
     <div className="note warn" role="note"><I.Info size={14} /><div>
-      <b>Only {seen.seen_s.toFixed(1)} s of this {seen.shot_s.toFixed(1)} s shot is seen.</b> Cutaways or titles cover the rest, so its movement can be missed.
-      {seen.lip_synced ? <span> Someone sings in it, so move or shorten the cutaway instead.</span>
-        : <> <button className="btn small" onClick={show} disabled={busy}>Show the whole take</button></>}
+      <b>{t("Only {n} s of this {n2} s shot is seen.", { n: seen.seen_s.toFixed(1), n2: seen.shot_s.toFixed(1) })}</b>{" "}{t("Cutaways or titles cover the rest, so its movement can be missed.")}
+      {seen.lip_synced ? <span>{" "}{t("Someone sings in it, so move or shorten the cutaway instead.")}</span>
+        : <> <button className="btn small" onClick={show} disabled={busy}>{t("Show the whole take")}</button></>}
       {err && <p className="error-text">{err}</p>}
     </div></div>
   );

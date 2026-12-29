@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type Job } from "./api";
 import { ask } from "./ask";
@@ -10,12 +11,12 @@ const usd = (n: number): string => `$${n < 0.1 ? n.toFixed(3) : n.toFixed(2)}`;
 
 /** Pure: the price in words. "at most" appears only when the list price leaves the top end open. */
 export function priceLine(r: Pick<RestyleRes, "usd" | "max_usd">): string {
-  return r.max_usd > r.usd + 1e-9 ? `about ${usd(r.usd)}, at most ${usd(r.max_usd)}` : `about ${usd(r.usd)}`;
+  return r.max_usd > r.usd + 1e-9 ? t("about {n}, at most {n2}", { n: usd(r.usd), n2: usd(r.max_usd) }) : `about ${usd(r.usd)}`;
 }
 
 /** Pure: the question asked before the restyle is sent. */
 export function confirmText(shot: string, m: Pick<RestyleModel, "label">, r: RestyleRes, seconds: number): string {
-  return `Restyle ${seconds} s of ${shot} on ${m.label} at ${r.resolution}.\n\n${priceLine(r)} (${r.basis}). The original take stays exactly as it is; the restyle is a new take beside it.\n\nSend it?`;
+  return t("Restyle {seconds} s of {shot} on {label} at {resolution}.\n\n{n} ({basis}). The original take stays exactly as it is; the restyle is a new take beside it.\n\nSend it?", { seconds, shot, label: m.label, resolution: r.resolution, n: priceLine(r), basis: r.basis });
 }
 
 /** The newest finished take of a shot that has a video file. */
@@ -63,15 +64,15 @@ export function RestyleCard({ dir, shot, jobs, onQueued }: { dir: string; shot: 
   };
   return (
     <div className="restyle-card">
-      <div className="ex-head"><b>Restyle this take</b></div>
-      <p className="dim">Redraw a part of this take in another look and keep how it moves. Costs money: you see the price and confirm before anything is sent. The original take is never changed.</p>
+      <div className="ex-head"><b>{t("Restyle this take")}</b></div>
+      <p className="dim">{t("Redraw a part of this take in another look and keep how it moves. Costs money: you see the price and confirm before anything is sent. The original take is never changed.")}</p>
       {sent && <p className="status-ok" role="status">{sent}</p>}
-      {!open && <button className="btn small" onClick={() => { setSent(""); setOpen(true); }}>Restyle this take…</button>}
+      {!open && <button className="btn small" onClick={() => { setSent(""); setOpen(true); }}>{t("Restyle this take…")}</button>}
       {open && <div className="rs-box">
-        {!opts && !err && <span className="dim"><span className="spin sm" /> Looking at the prices…</span>}
+        {!opts && !err && <span className="dim"><span className="spin sm" />{" "}{t("Looking at the prices…")}</span>}
         {opts && m && r && <>
           <fieldset className="rs-models" disabled={busy}>
-            <legend>Model</legend>
+            <legend>{t("Model")}</legend>
             {opts.models.map((x) => (
               <label key={x.model} className="rs-model">
                 <input type="radio" name="restyle-model" checked={m.model === x.model} disabled={!!x.why_not} onChange={() => { setModel(x.model); setRes(x.resolutions[0].resolution); }} />
@@ -79,21 +80,21 @@ export function RestyleCard({ dir, shot, jobs, onQueued }: { dir: string; shot: 
               </label>))}
           </fieldset>
           <div className="rs-row">
-            <label className="field"><span>Size</span>
+            <label className="field"><span>{t("Size")}</span>
               <select className="text-input" value={r.resolution} onChange={(e) => setRes(e.target.value)} disabled={busy}>
                 {m.resolutions.map((x) => <option key={x.resolution} value={x.resolution}>{x.resolution}</option>)}</select></label>
-            <label className="field"><span>Seconds of the take to send (it is {opts.take_seconds} s)</span>
+            <label className="field"><span>{t("Seconds of the take to send (it is {take_seconds} s)", { take_seconds: opts.take_seconds })}</span>
               <input className="text-input" type="number" min={m.min_s} max={Math.min(m.max_s, opts.take_seconds)} step={0.5} value={secs} onChange={(e) => setSecs(e.target.value)} disabled={busy} /></label>
           </div>
-          <label className="field"><span>How it should look</span>
+          <label className="field"><span>{t("How it should look")}</span>
             <textarea className="text-input" rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)} disabled={busy} /></label>
           <p className="rs-price"><b>{priceLine(r)}</b> <span className="dim">· {r.basis}</span></p>
           <div className="rs-actions">
-            <button className="btn primary" disabled={busy || !!m.why_not || !prompt.trim()} onClick={send}>{busy ? "Sending…" : "Restyle…"}</button>
-            <button className="link" onClick={() => setOpen(false)} disabled={busy}>Close</button>
+            <button className="btn primary" disabled={busy || !!m.why_not || !prompt.trim()} onClick={send}>{busy ? t("Sending…") : t("Restyle…")}</button>
+            <button className="link" onClick={() => setOpen(false)} disabled={busy}>{t("Close")}</button>
           </div></>}
         {err && <p className="error-text" role="alert">{err}</p>}
-        {(!opts || err) && <button className="link" onClick={() => setOpen(false)}>Close</button>}
+        {(!opts || err) && <button className="link" onClick={() => setOpen(false)}>{t("Close")}</button>}
       </div>}
     </div>
   );

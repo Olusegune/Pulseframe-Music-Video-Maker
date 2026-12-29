@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { retryRender } from "./retry";
 import { FinalPrompt } from "./FinalPrompt";
 import { reviewSummary } from "./reviewSwap";
@@ -31,9 +32,9 @@ import { TrackRecord } from "./TrackRecord";
 import { saveFrame, sentShape } from "./frame";
 
 const ERROR_LABEL: Record<string, string> = {
-  auth: "Key rejected", credits: "Out of credits", invalid: "Setting not accepted", unavailable: "Model unavailable",
-  rate_limit: "Service busy", timeout: "Timed out", policy: "Content filter", service: "Service error",
-  download: "Download failed", missing_input: "Missing input",
+  auth: tr("Key rejected"), credits: tr("Out of credits"), invalid: tr("Setting not accepted"), unavailable: tr("Model unavailable"),
+  rate_limit: tr("Service busy"), timeout: tr("Timed out"), policy: tr("Content filter"), service: tr("Service error"),
+  download: tr("Download failed"), missing_input: tr("Missing input"),
 };
 
 export const PROVIDER_NAME: Record<string, string> = { fal: "fal.ai", kie: "Kie.ai", google: "Google", openai: "OpenAI", comfyui: "ComfyUI" };
@@ -55,12 +56,12 @@ export function latestJobs(jobs: Job[], plan: string): Map<string, Job> {
 export function JobChip({ job }: { job?: Job }) {
   if (!job) return null;
   switch (job.state) {
-    case "queued": return <span className="chip"><I.Circle size={12} /> Queued</span>;
+    case "queued": return <span className="chip"><I.Circle size={12} />{" "}{tr("Queued")}</span>;
     case "submitting":
-    case "submitted": return <span className="chip gen"><span className="spin" /> Generating</span>;
-    case "ready": return <span className="chip ready"><I.Check size={12} /> Ready</span>;
-    case "uncertain": return <span className="chip review"><I.Alert size={12} /> Check needed</span>;
-    case "failed": return <span className="chip failed"><I.Alert size={12} /> Failed</span>;
+    case "submitted": return <span className="chip gen"><span className="spin" />{" "}{tr("Generating")}</span>;
+    case "ready": return <span className="chip ready"><I.Check size={12} />{" "}{tr("Ready")}</span>;
+    case "uncertain": return <span className="chip review"><I.Alert size={12} />{" "}{tr("Check needed")}</span>;
+    case "failed": return <span className="chip failed"><I.Alert size={12} />{" "}{tr("Failed")}</span>;
     default: return null;
   }
 }
@@ -161,7 +162,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   // What PULSEFRAME would send (Auto values) — free, uploads nothing.
   useEffect(() => {
     let live = true;
-    setBusy("Reading model…"); setError("");
+    setBusy(tr("Reading model…")); setError("");
     api.renderPreview(dir, shot.id, provider, model, settled)
       .then((r) => { if (!live) return; setManifest(r.manifest); setAuto(r.payload); setLipSync(!!r.lip_sync); setLipNotes(r.lip_notes ?? []); setAudioFirst(!!r.audio_first); setSingSetting(r.sing_setting ?? "auto"); setVocalHeard(r.vocal_heard ?? 0); setLipMode((r.lip_sync_mode as typeof lipMode) ?? "first_frame"); setKfBlocksAudio(!!r.keyframe_blocks_audio); setSinging(r.singing ?? null); setKeyframeRef((r as { keyframe?: string }).keyframe ?? null); setProblems(r.problems ?? []); setRough((r as { rough?: PrevisSent | null }).rough ?? null);
         setSentRefs(r.references ?? []); setInputs(r.inputs ?? []); setDroppedRefs(r.dropped_references ?? []); setBlocks(r.prompt_blocks ?? null); })
@@ -183,7 +184,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   }, [dir, shot.id, provider, model, settled, lookId, keyframeKey, frame, quality, modeKey, history.length]);
 
   const send = async () => {
-    setConfirm(false); setBusy("Queuing…"); setError("");
+    setConfirm(false); setBusy(tr("Queuing…")); setError("");
     try { onQueued(await api.queueRender(dir, [shot.id], provider, model, effPins)); }
     catch (e) { setError(errorText(e)); }
     finally { setBusy(""); }
@@ -200,8 +201,8 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   const renderedOnce = history.some((j) => j.state === "ready");
   const checks = (<>
       <details className="vid-checks">
-        <summary><b>Before you render</b>
-          <span className="dim"> · {since?.has_take ? (since.same ? "nothing changed since the last take" : `${since.changes.filter((c) => c.kind !== "prompt_more").length} changes since the last take`) : "first take"}{inputs.length ? ` · ${inputs.filter((i) => i.sent).length} of ${inputs.length} pictures and sounds used` : ""}</span></summary>
+        <summary><b>{tr("Before you render")}</b>
+          <span className="dim"> · {since?.has_take ? (since.same ? tr("nothing changed since the last take") : tr("{n} changes since the last take", { n: since.changes.filter((c) => c.kind !== "prompt_more").length })) : tr("first take")}{inputs.length ? tr(" · {n} of {n2} pictures and sounds used", { n: inputs.filter((i) => i.sent).length, n2: inputs.length }) : ""}</span></summary>
         <TrackRecord stats={track} model={model} title={manifest?.title} />
         <ChangesSince changes={since} busy={sinceBusy} />
         <GivenToModel dir={dir} inputs={inputs} />
@@ -217,17 +218,17 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   </>);
   return (
     <div className="vid-panel">
-      <PanelHead icon={<I.Clapper size={18} />} title="Video" tag={active ? "Rendering" : renderedOnce ? "Has a take" : undefined} tone="ok"
-                 hint="Step 2: render this shot as video. Every render is kept as a version you can compare." />
+      <PanelHead icon={<I.Clapper size={18} />} title={tr("Video")} tag={active ? "Rendering" : renderedOnce ? tr("Has a take") : undefined} tone="ok"
+                 hint={tr("Step 2: render this shot as video. Every render is kept as a version you can compare.")} />
       {keyframeRef
-        ? <div className="note ok"><I.Check size={14} /> Starts from your approved keyframe.</div>
-        : <div className="note warn"><I.Info size={14} /> No approved keyframe yet, so faces and wardrobe may drift.
-            {onBack && <> <button className="link" onClick={onBack}>Make a keyframe first</button></>}</div>}
+        ? <div className="note ok"><I.Check size={14} />{" "}{tr("Starts from your approved keyframe.")}</div>
+        : <div className="note warn"><I.Info size={14} />{" "}{tr("No approved keyframe yet, so faces and wardrobe may drift.")}
+            {onBack && <> <button className="link" onClick={onBack}>{tr("Make a keyframe first")}</button></>}</div>}
       <ShotSeen dir={dir} shotId={shot.id} take={approvedTake} onChanged={() => onTakeChosen?.()} />
       <Takes dir={dir} shotId={shot.id} takes={history.filter((j) => j.state === "ready" && j.output)} approved={approvedTake} onUse={() => onTakeChosen?.()}
              onLipSync={keys[provider as keyof KeyStatus] && (keys.fal || keys.kie) ? setLipFor : undefined} />
       {!(singing || vocalHeard >= 0.5) && <SingChoice performer={null} value={singSetting} onChange={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
-      {lipNotes.length > 0 && <div className="note warn" role="note"><I.Info size={14} /><div><b>Why the mouth may not sync</b><ul className="ls-why">{lipNotes.map((n) => <li key={n}>{n}</li>)}</ul></div></div>}
+      {lipNotes.length > 0 && <div className="note warn" role="note"><I.Info size={14} /><div><b>{tr("Why the mouth may not sync")}</b><ul className="ls-why">{lipNotes.map((n) => <li key={n}>{n}</li>)}</ul></div></div>}
       {(singing || vocalHeard >= 0.5) && <LipSyncNote performer={singing?.performer ?? null} lyrics={singing?.lyrics ?? []} sing={singSetting} vocalHeard={vocalHeard}
                                onSing={async (v) => { try { await api.setProjectSettings(dir, { sing_shot: { id: shot.id, value: v } }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} lipSync={lipSync} audioFirst={audioFirst} keyframeBlocksAudio={kfBlocksAudio} model={manifest?.title ?? model} mode={lipMode}
                                measured={measured} onMeasure={async (eye = false) => { setMeasured("busy"); try { setMeasured(await api.fit<LipMeasure>(dir, "measure", { shot: shot.id, eye })); } catch (e) { setMeasured(null); setError(errorText(e)); } }} nudge={nudge} onNudge={async (v) => { try { const r = await api.fit<{ seconds: number }>(dir, "nudge", { shot: shot.id, seconds: v }); setNudge(r.seconds); } catch (e) { setError(errorText(e)); } }} timing={timing} timingBusy={timingBusy}
@@ -235,83 +236,83 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
                                onMode={async (m) => { try { await api.setProjectSettings(dir, { lip_sync_mode: m }); setModeKey((k) => k + 1); } catch (e) { setError(errorText(e)); } }} />}
 
       <div className="set-card">
-        <div className="set-title"><I.Sliders size={14} /> Settings</div>
-        <div className="draft-row" role="radiogroup" aria-label="Speed">
-          <button role="radio" aria-checked={!draft} className={!draft ? "on" : ""} onClick={() => setDraft(false)}>Final quality</button>
-          <button role="radio" aria-checked={draft} className={draft ? "on" : ""} onClick={() => setDraft(true)} title="A quick, cheaper look at the shot before you spend on the best version">Fast draft</button>
-          <span className="dim">{draft ? draftNote(provider, chosen, manifest) : "Uses the model and size chosen below."}</span>
+        <div className="set-title"><I.Sliders size={14} />{" "}{tr("Settings")}</div>
+        <div className="draft-row" role="radiogroup" aria-label={tr("Speed")}>
+          <button role="radio" aria-checked={!draft} className={!draft ? "on" : ""} onClick={() => setDraft(false)}>{tr("Final quality")}</button>
+          <button role="radio" aria-checked={draft} className={draft ? "on" : ""} onClick={() => setDraft(true)} title={tr("A quick, cheaper look at the shot before you spend on the best version")}>{tr("Fast draft")}</button>
+          <span className="dim">{draft ? draftNote(provider, chosen, manifest) : tr("Uses the model and size chosen below.")}</span>
         </div>
         {!director ? (
           <>
-            <div className="set-line"><I.Sparkle size={14} /> Auto · {PROVIDER_NAME[provider]} {modelTitle} <span className="dim">· more choices in Director Mode</span></div>
+            <div className="set-line"><I.Sparkle size={14} />{" "}{tr("Auto ·")}{" "}{PROVIDER_NAME[provider]} {modelTitle} <span className="dim">{tr("· more choices in Director Mode")}</span></div>
             {PREMIUM_MODEL[provider] && (
-              <div className="draft-row" role="radiogroup" aria-label="Video model">
-                <button role="radio" aria-checked={!premium} className={!premium ? "on" : ""} onClick={() => choosePremium(false)}>Standard · Kling</button>
-                <button role="radio" aria-checked={premium} className={premium ? "on" : ""} onClick={() => choosePremium(true)}>Premium · Seedance 2</button>
-                <span className="dim">{premium ? "" : "Close to Seedance 2 at about a third of the price."}</span>
+              <div className="draft-row" role="radiogroup" aria-label={tr("Video model")}>
+                <button role="radio" aria-checked={!premium} className={!premium ? "on" : ""} onClick={() => choosePremium(false)}>{tr("Standard · Kling")}</button>
+                <button role="radio" aria-checked={premium} className={premium ? "on" : ""} onClick={() => choosePremium(true)}>{tr("Premium · Seedance 2")}</button>
+                <span className="dim">{premium ? "" : tr("Close to Seedance 2 at about a third of the price.")}</span>
               </div>)}
-            {premium && PREMIUM_MODEL[provider] && <p className="warn-text" role="note">Seedance 2 is the most capable video model here and also the most expensive: about three times the price of Standard for every shot. The price for this shot is shown before anything is sent.</p>}
+            {premium && PREMIUM_MODEL[provider] && <p className="warn-text" role="note">{tr("Seedance 2 is the most capable video model here and also the most expensive: about three times the price of Standard for every shot. The price for this shot is shown before anything is sent.")}</p>}
           </>
         ) : (
           <>
-            <div className="seg" role="group" aria-label="Provider">
+            <div className="seg" role="group" aria-label={tr("Provider")}>
               {(["fal", "kie", "google", "comfyui"] as const).map((p) => (
                 <button key={p} className={provider === p ? "on" : ""} onClick={() => { setAdvised(null); setProvider(p); setModel(AUTO_MODEL[p] ?? ""); savePick(dir, p, AUTO_MODEL[p] ?? ""); setPins({}); }}>
-                  <i className={`key-dot ${p === "comfyui" || keys[p] ? "on" : ""}`} title={p === "comfyui" ? "Runs on your computer" : keys[p] ? "Key added" : "No key yet"} />
+                  <i className={`key-dot ${p === "comfyui" || keys[p] ? "on" : ""}`} title={p === "comfyui" ? tr("Runs on your computer") : keys[p] ? tr("Key added") : tr("No key yet")} />
                   {PROVIDER_NAME[p]}
                 </button>
               ))}
             </div>
-            <label className="mini-label" htmlFor="model">Model</label>
-            <ModelPicker id="model" catalog={catalog} value={chosen} label="Model" onChange={(m) => { setModel(m); savePick(dir, provider, m); setPins({}); }}
+            <label className="mini-label" htmlFor="model">{tr("Model")}</label>
+            <ModelPicker id="model" catalog={catalog} value={chosen} label={tr("Model")} onChange={(m) => { setModel(m); savePick(dir, provider, m); setPins({}); }}
                          onBlur={(v) => { if (!v) { setModel(AUTO_MODEL[provider] ?? ""); savePick(dir, provider, AUTO_MODEL[provider] ?? ""); } setPins({}); }}  onRefresh={async () => { setCatalog(await api.renderCatalog(provider, "video", true)); setCatalogError(""); }} />
-            <div className="hint-row">{provider === "comfyui" ? (catalog.length ? `${catalog.length} ComfyUI workflow${catalog.length > 1 ? "s" : ""} · runs on your machine, no charge` : "No ComfyUI workflows yet: add them in Settings")
-              : <>{catalog.length ? `${catalog.length} ${PROVIDER_NAME[provider]} video models` : catalogError || "Loading models…"} · Auto = {AUTO_MODEL[provider]}</>}</div>
+            <div className="hint-row">{provider === "comfyui" ? (catalog.length ? tr("{n} ComfyUI workflow{n2} · runs on your machine, no charge", { n: catalog.length, n2: catalog.length > 1 ? "s" : "" }) : tr("No ComfyUI workflows yet: add them in Settings"))
+              : <>{catalog.length ? tr("{n} {n2} video models", { n: catalog.length, n2: PROVIDER_NAME[provider] }) : catalogError || tr("Loading models…")}{" "}{tr("· Auto =")}{" "}{AUTO_MODEL[provider]}</>}</div>
           </>
         )}
         <ModelAdvice dir={dir} shot={shot.id} keys={keys} provider={provider} model={chosen}
                      onUse={(p, m) => { routed.current = true; setAdvised({ provider: p, model: m }); setProvider(p as typeof provider); setModel(m); savePick(dir, p, m); setPins({}); }} />
-        <button className="btn ghost small" onClick={() => setComparing(true)} disabled={!(keys.fal || keys.kie || keys.google)}><I.Film size={13} /> Compare models…</button>
+        <button className="btn ghost small" onClick={() => setComparing(true)} disabled={!(keys.fal || keys.kie || keys.google)}><I.Film size={13} />{" "}{tr("Compare models…")}</button>
         <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="video"
                    onFrame={(k, v) => saveFrame(dir, k, v).catch((e) => setError(errorText(e)))} />
       </div>
 
-      {director ? checks : <Fold id="vid-more" title="More for this shot" hint="checks, prompt, start and end frames, extend">{checks}{extras}</Fold>}
+      {director ? checks : <Fold id="vid-more" title={tr("More for this shot")} hint={tr("checks, prompt, start and end frames, extend")}>{checks}{extras}</Fold>}
 
       {director && (
         <details className="adv">
-          <summary><I.Sliders size={14} /> Advanced · every model input <span className="dim">· {sentRefs.length} reference{sentRefs.length === 1 ? "" : "s"} sent</span></summary>
+          <summary><I.Sliders size={14} />{" "}{tr("Advanced · every model input")}{" "}<span className="dim">· {sentRefs.length}{" "}{tr("reference")}{sentRefs.length === 1 ? "" : "s"}{" "}{tr("sent")}</span></summary>
           <div className="render-refs">
-            <b>References sent:</b> {sentRefs.length ? sentRefs.map((r) => r.label.split(" — ")[0].split(":")[0]).join(" · ") : "none"}
-            {droppedRefs.length > 0 && <div className="dropped">This model takes fewer references; not sent: {droppedRefs.join(" · ")}</div>}
+            <b>{tr("References sent:")}</b> {sentRefs.length ? sentRefs.map((r) => r.label.split(" — ")[0].split(":")[0]).join(" · ") : tr("none")}
+            {droppedRefs.length > 0 && <div className="dropped">{tr("This model takes fewer references; not sent:")}{" "}{droppedRefs.join(" · ")}</div>}
           </div>
           {manifest && <ModelInputs dir={dir} manifest={manifest} auto={auto} pins={pins} setPins={setPins} />}
-          <button className="btn ghost small" onClick={() => setShowRaw((v) => !v)}>{showRaw ? "Hide" : "Show"} exact request</button>
+          <button className="btn ghost small" onClick={() => setShowRaw((v) => !v)}>{showRaw ? tr("Hide") : tr("Show")}{" "}{tr("exact request")}</button>
           {showRaw && <pre className="raw">{JSON.stringify(auto, null, 1)}</pre>}
         </details>
       )}
 
       {renderedOnce && <p className="dim" style={{ fontSize: 12 }}>
-        A new render is added as another version. The take in the video stays until you choose another in Takes above (press “Use this take in the video”).</p>}
-      {rough?.route === "words" && <div className="note" role="note"><I.Info size={14} /> The prompt describes the camera move from the rough animation (version {rough.version}): “{rough.words}” A model may not follow it exactly.</div>}
-      {rough && rough.route !== "words" && <div className="note" role="note"><I.Info size={14} /> This render is also sent {rough.route === "video" ? "the rough animation video" : "frames from the rough animation"} (version {rough.version}).
-        {rough.keyframe_as_reference ? " This model cannot take a start frame beside it, so your keyframe goes as a reference picture and the opening may differ from it." : ""}</div>}
+        {tr("A new render is added as another version. The take in the video stays until you choose another in Takes above (press “Use this take in the video”).")}</p>}
+      {rough?.route === "words" && <div className="note" role="note"><I.Info size={14} />{" "}{tr("The prompt describes the camera move from the rough animation (version")}{" "}{rough.version}): “{rough.words}{tr("” A model may not follow it exactly.")}</div>}
+      {rough && rough.route !== "words" && <div className="note" role="note"><I.Info size={14} />{" "}{tr("This render is also sent")}{" "}{rough.route === "video" ? tr("the rough animation video") : tr("frames from the rough animation")}{" "}{tr("(version")}{" "}{rough.version}).
+        {rough.keyframe_as_reference ? tr(" This model cannot take a start frame beside it, so your keyframe goes as a reference picture and the opening may differ from it.") : ""}</div>}
       {problems.length > 0 && <div className="problems" role="alert">
-        <b>This model can't render this shot yet</b>
+        <b>{tr("This model can't render this shot yet")}</b>
         <ul>{problems.map((p) => <li key={p}>{p.split(":")[0]}</li>)}</ul>
-        <span className="dim">Add the missing input in Director Mode, or pick another model.</span></div>}
+        <span className="dim">{tr("Add the missing input in Director Mode, or pick another model.")}</span></div>}
       {error && <div className="error-text">{error}</div>}
       {active && <RenderProgress job={active} jobs={jobs} />}
       <DockSlot tab="video">
         <DockBar chips={<>
-          <Pill icon={<I.Sparkle size={12} />} title="The video model">{PROVIDER_NAME[provider]} · {modelTitle}</Pill>
-          {draft && <Pill tone="warn" title="A quick look: a quicker model and the smallest size">Fast draft</Pill>}
-          {shape && <Pill icon={<I.FrameSize size={12} />} title="The shape that will be asked for">{shape.label}</Pill>}
+          <Pill icon={<I.Sparkle size={12} />} title={tr("The video model")}>{PROVIDER_NAME[provider]} · {modelTitle}</Pill>
+          {draft && <Pill tone="warn" title={tr("A quick look: a quicker model and the smallest size")}>{tr("Fast draft")}</Pill>}
+          {shape && <Pill icon={<I.FrameSize size={12} />} title={tr("The shape that will be asked for")}>{shape.label}</Pill>}
           {busy && <Pill>{busy}</Pill>}
         </>}>
-          {!hasKey ? <Cta icon={<I.Lock size={16} />} onClick={onSettings}>Add {PROVIDER_NAME[provider]} key</Cta>
+          {!hasKey ? <Cta icon={<I.Lock size={16} />} onClick={onSettings}>{tr("Add")}{" "}{PROVIDER_NAME[provider]}{" "}{tr("key")}</Cta>
             : <Cta icon={<I.Clapper size={16} />} busy={!!active} price={active ? undefined : priceLabel(est)} disabled={!!busy || !manifest || problems.length > 0}
-                   onClick={() => setConfirm(true)}>{active ? "Rendering…" : renderedOnce ? "Render a new take" : "Render video"}</Cta>}
+                   onClick={() => setConfirm(true)}>{active ? tr("Rendering…") : renderedOnce ? tr("Render a new take") : tr("Render video")}</Cta>}
         </DockBar>
       </DockSlot>
 
@@ -322,10 +323,10 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
 
       {history.length > 0 && (
         <details className="attempts" open={history.some((j) => j.state !== "ready")}>
-        <summary>{history.some((j) => j.state !== "ready") ? `Details and attempts (${history.length})` : `Details of each take (${history.length})`}</summary>
+        <summary>{history.some((j) => j.state !== "ready") ? tr("Details and attempts ({n})", { n: history.length }) : tr("Details of each take ({n})", { n: history.length })}</summary>
         {history.filter((j) => j.state === "failed" || j.state === "uncertain").length > 1 && (
           <div className="attempts-bar"><button className="btn ghost small" onClick={async () => { for (const j of history.filter((x) => x.state === "failed" || x.state === "uncertain")) await resolve(j, "dismiss"); }}>
-            Dismiss all {history.filter((j) => j.state === "failed" || j.state === "uncertain").length} failed attempts</button></div>)}
+            {tr("Dismiss all")}{" "}{history.filter((j) => j.state === "failed" || j.state === "uncertain").length}{" "}{tr("failed attempts")}</button></div>)}
         <div className="takes">
           {history.map((j) => (
             <div key={j.id} className="take">
@@ -334,25 +335,25 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
               {j.error && <div className="take-err">{j.error}</div>}
               {j.state === "ready" && j.review?.reviewed && (
                 <div className={`take-err ${needsAttention(j) ? "warn" : ""}`}>
-                  {j.review.accepted ? "Kept by you. " : ""}{reviewSummary(j.review)}
+                  {j.review.accepted ? tr("Kept by you. ") : ""}{reviewSummary(j.review)}
                   {needsAttention(j) && <ul className="ri-issues">{(j.review.issues ?? []).map((i, k) => <li key={k}>{i.detail}</li>)}</ul>}
                 </div>)}
               {j.state === "ready" && shot.revised && j.created < shot.revised && j.kind !== "lipsync" &&
-                <div className="take-err" style={{ color: "var(--warning)" }}>Direction changed after this take. Render a new take to see it.</div>}
+                <div className="take-err" style={{ color: "var(--warning)" }}>{tr("Direction changed after this take. Render a new take to see it.")}</div>}
               {j.state === "ready" && j.look && j.look !== lookId &&
-                <div className="take-err" style={{ color: "var(--warning)" }}>Rendered in an earlier look. Render a new take to match.</div>}
-              {j.cost != null && <div className="dim num">Cost: {j.cost} {j.cost_unit ?? ""}</div>}
-              {j.kind === "lipsync" && <div className="dim">Lip-synced version</div>}
+                <div className="take-err" style={{ color: "var(--warning)" }}>{tr("Rendered in an earlier look. Render a new take to match.")}</div>}
+              {j.cost != null && <div className="dim num">{tr("Cost:")}{" "}{j.cost} {j.cost_unit ?? ""}</div>}
+              {j.kind === "lipsync" && <div className="dim">{tr("Lip-synced version")}</div>}
               {j.state === "ready" && j.kind !== "lipsync" && keys[provider as keyof KeyStatus] && (keys.fal || keys.kie) && (
                 <div className="take-actions">
-                  <button className="btn small ghost" onClick={() => setLipFor(j)}>Lip-sync this take…</button>
+                  <button className="btn small ghost" onClick={() => setLipFor(j)}>{tr("Lip-sync this take…")}</button>
                 </div>)}
               {(j.state === "failed" || j.state === "uncertain") && (
                 <div className="take-actions">
-                  {j.provider_job_id && <button className="btn small" title="The service already has this render: ask for the result again (no charge)"
-                                                 onClick={() => resolve(j, "recheck")}>Check again (no charge)</button>}
-                  <button className="btn small" onClick={() => resolve(j, "retry")}>{j.state === "uncertain" ? "Send again" : "Retry"}</button>
-                  <button className="btn ghost small" onClick={() => resolve(j, "dismiss")}>Dismiss</button>
+                  {j.provider_job_id && <button className="btn small" title={tr("The service already has this render: ask for the result again (no charge)")}
+                                                 onClick={() => resolve(j, "recheck")}>{tr("Check again (no charge)")}</button>}
+                  <button className="btn small" onClick={() => resolve(j, "retry")}>{j.state === "uncertain" ? tr("Send again") : tr("Retry")}</button>
+                  <button className="btn ghost small" onClick={() => resolve(j, "dismiss")}>{tr("Dismiss")}</button>
                 </div>
               )}
             </div>
@@ -378,9 +379,9 @@ const shortModel = (m: string) => m.split("/").slice(-2).join("/");
 const GROUPS: [string, (f: ManifestInput, role?: string) => boolean][] = [
   ["Prompt", (_f, r) => r === "prompt" || r === "negative_prompt"],
   ["References", (f) => mediaKind(f) !== null],
-  ["Format & quality", (f, r) => ["duration", "aspect_ratio", "resolution"].includes(r ?? "") || /fps|frame_rate|quality|bitrate|codec|size/.test(f.name)],
-  ["Motion & camera", (f) => /camera|motion|movement|strength|dynamic/.test(f.name)],
-  ["Everything else", () => true],
+  [tr("Format & quality"), (f, r) => ["duration", "aspect_ratio", "resolution"].includes(r ?? "") || /fps|frame_rate|quality|bitrate|codec|size/.test(f.name)],
+  [tr("Motion & camera"), (f) => /camera|motion|movement|strength|dynamic/.test(f.name)],
+  [tr("Everything else"), () => true],
 ];
 
 function ModelInputs({ dir, manifest, auto, pins, setPins }: {
@@ -404,7 +405,7 @@ function ModelInputs({ dir, manifest, auto, pins, setPins }: {
               <span className="mi-name" title={f.description}>{f.name}{f.required && " *"}</span>
               {roleOf[f.name] && <span className="mi-role">{roleOf[f.name].replace("_", " ")}</span>}
               <span className={`mi-origin ${origin.toLowerCase()}`}>{origin}</span>
-              {pinned && <button className="link" onClick={() => unpin(f.name)}>Reset</button>}
+              {pinned && <button className="link" onClick={() => unpin(f.name)}>{tr("Reset")}</button>}
             </div>
             {mediaKind(f) ? <MediaInput dir={dir} kind={mediaKind(f)!} multiple={f.type === "array"} value={value} max={f.max_items}
                                         onChange={(v) => pin(f.name, v)} />
@@ -426,7 +427,7 @@ function InputWidget({ f, value, onChange }: { f: ManifestInput; value: unknown;
   }
   if (f.type === "boolean") {
     return <label className="toggle"><input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
-      <span>{value ? "On" : "Off"}</span></label>;
+      <span>{value ? tr("On") : tr("Off")}</span></label>;
   }
   if (f.type === "integer" || f.type === "number") {
     return <input className="text-input" type="number" value={value === null || value === undefined ? "" : String(value)}
@@ -435,7 +436,7 @@ function InputWidget({ f, value, onChange }: { f: ManifestInput; value: unknown;
   }
   if (f.type === "array") {
     const list = Array.isArray(value) ? value.map(String) : [];
-    return <textarea className="text-input mono" rows={Math.max(2, list.length)} placeholder="One URL per line"
+    return <textarea className="text-input mono" rows={Math.max(2, list.length)} placeholder={tr("One URL per line")}
                      value={list.join("\n")} onChange={(e) => onChange(e.target.value.split("\n").map((x) => x.trim()).filter(Boolean))} />;
   }
   const long = f.name.includes("prompt");
@@ -447,7 +448,7 @@ function InputWidget({ f, value, onChange }: { f: ManifestInput; value: unknown;
 // ---------------------------------------------------------------- confirmation
 
 /** Said wherever keyframes are priced: the engine re-makes one that fails its check (stills.after_still), and that is billed too. */
-export const REMAKE_NOTE = "With the AI keyframe check on, a still that fails it is made again once and billed again, so this can cost up to twice as much. You can switch this off in the project settings, under Failed keyframe.";
+export const REMAKE_NOTE = tr("With the AI keyframe check on, a still that fails it is made again once and billed again, so this can cost up to twice as much. You can switch this off in the project settings, under Failed keyframe.");
 
 export function ConfirmRender({ count, seconds, provider, model, onCancel, onConfirm, onTestFirst, dir, shots, modelId, kind = "video", overrides }: {
   count: number; seconds: number; provider: string; model: string; onCancel: () => void; onConfirm: () => void;
@@ -470,45 +471,44 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
   }, [dir, shots, provider, modelId, kind, JSON.stringify(overrides ?? null)]);
   const big = (est?.usd ?? 0) >= 25;
   return (
-    <Sheet onDismiss={onCancel} label="Confirm render" style={{ width: "min(500px, calc(100vw - 32px))" }}>
-        <h2>{kind === "lipsync" ? "Lip-sync this take?" : kind === "image" ? "Make a keyframe?" : `Render ${count === 1 ? "this shot" : `${count} shots`}?`}</h2>
+    <Sheet onDismiss={onCancel} label={tr("Confirm render")} style={{ width: "min(500px, calc(100vw - 32px))" }}>
+        <h2>{kind === "lipsync" ? tr("Lip-sync this take?") : kind === "image" ? tr("Make a keyframe?") : `Render ${count === 1 ? tr("this shot") : `${count} shots`}?`}</h2>
         <p className="sub">
           {PROVIDER_NAME[provider]} · {model}<br />
-          {count === 1 && seconds ? `${seconds} s of video, trimmed to the beat in the edit.` : ""}
+          {count === 1 && seconds ? tr("{seconds} s of video, trimmed to the beat in the edit.", { seconds: seconds }) : ""}
         </p>
         <div className={`cost ${big ? "big" : ""}`}>
-          {!dir ? <div className="dim">The price could not be worked out here.</div> : est ? (
+          {!dir ? <div className="dim">{tr("The price could not be worked out here.")}</div> : est ? (
             est.usd != null ? <>
               <div className="cost-n num">≈ ${est.usd.toFixed(2)}</div>
-              <div className="dim">{count > 1 ? `about $${(est.usd / count).toFixed(2)} per shot · ` : ""}{est.basis}</div>
-              {est.lipsync_shots ? <div className="dim">Includes a dedicated lip-sync pass for {est.lipsync_shots === 1 && count === 1 ? "this singing close-up"
-                : `${est.lipsync_shots} singing close-up${est.lipsync_shots > 1 ? "s" : ""}`}.</div> : null}
+              <div className="dim">{count > 1 ? tr("about ${n} per shot · ", { n: (est.usd / count).toFixed(2) }) : ""}{est.basis}</div>
+              {est.lipsync_shots ? <div className="dim">{tr("Includes a dedicated lip-sync pass for")}{" "}{est.lipsync_shots === 1 && count === 1 ? tr("this singing close-up")
+                : tr("{lipsync_shots} singing close-up{n}", { lipsync_shots: est.lipsync_shots, n: est.lipsync_shots > 1 ? "s" : "" })}.</div> : null}
             </> : <>
-              <div className="cost-n">{provider === "kie" ? "Billed in Kie credits" : provider === "google" ? "Billed by Google" : "Price not published"}</div>
-              <div className="dim">{est.basis}{est.kie_credits != null ? ` Balance: ${est.kie_credits.toLocaleString()} credits.` : ""}</div>
+              <div className="cost-n">{provider === "kie" ? tr("Billed in Kie credits") : provider === "google" ? tr("Billed by Google") : tr("Price not published")}</div>
+              <div className="dim">{est.basis}{est.kie_credits != null ? tr(" Balance: {n} credits.", { n: est.kie_credits.toLocaleString() }) : ""}</div>
             </>
-          ) : estErr ? <div className="dim">Couldn't fetch the price right now.</div> : <div className="dim">Checking price…</div>}
+          ) : estErr ? <div className="dim">{tr("Couldn't fetch the price right now.")}</div> : <div className="dim">{tr("Checking price…")}</div>}
         </div>
-        {est?.native_blocked?.length ? <p className="error-text" role="alert">This model makes no sound, and {est.native_blocked.length === 1 ? "a shot" : `${est.native_blocked.length} shots`} here
-          {" "}need{est.native_blocked.length === 1 ? "s" : ""} it: this scene's dialogue is spoken by the video model. Choose a model that makes sound (for example Veo 3.1 or Kling 2.6),
-          or turn native dialogue off in the scene's dialogue.</p> : est?.native_note ? <p className="fr-note warn">{est.native_note}</p> : null}
+        {est?.native_blocked?.length ? <p className="error-text" role="alert">{tr("This model makes no sound, and")}{" "}{est.native_blocked.length === 1 ? tr("a shot") : tr("{n} shots", { n: est.native_blocked.length })}{" "}{tr("here")}
+          {" "}{tr("need")}{est.native_blocked.length === 1 ? "s" : ""}{" "}{tr("it: this scene's dialogue is spoken by the video model. Choose a model that makes sound (for example Veo 3.1 or Kling 2.6), or turn native dialogue off in the scene's dialogue.")}</p> : est?.native_note ? <p className="fr-note warn">{est.native_note}</p> : null}
         {est?.rough_note ? <p className="fr-note warn">{est.rough_note}</p> : null}
         {kind === "lipsync" && est?.lip_notes?.map((n) => <p key={n} className="fr-note warn" role="alert">{n}</p>)}
-        {fixFirst.length > 0 && <div className="fr-note warn" role="alert"><b>The free check found {fixFirst.length === 1 ? "something" : `${fixFirst.length} things`} to fix before you spend:</b>
+        {fixFirst.length > 0 && <div className="fr-note warn" role="alert"><b>{tr("The free check found")}{" "}{fixFirst.length === 1 ? tr("something") : tr("{n} things", { n: fixFirst.length })}{" "}{tr("to fix before you spend:")}</b>
           <ul>{fixFirst.map((f) => <li key={f.title}>{f.title}{f.shots.length ? ` (${f.shots.slice(0, 4).join(", ")}${f.shots.length > 4 ? "…" : ""})` : ""}</li>)}</ul>
-          Close this and press <b>Check</b> to see where each is dealt with, or render anyway.</div>}
+          {tr("Close this and press")}{" "}<b>{tr("Check")}</b>{" "}{tr("to see where each is dealt with, or render anyway.")}</div>}
         {kind === "video" && dir && !!shots?.length && <LookCheck quiet dir={dir} shots={shots} signature={shots.join("|")} />}
         {kind === "video" && est?.unheard_shots?.length ? <p className="fr-note warn" role="alert"><b>
-          {est.unheard_shots.length === 1 ? `${est.unheard_shots[0]} has someone singing` : `${est.unheard_shots.length} of these shots have someone singing`}, and this model never hears the song.</b>{" "}
-          The mouth will not match the words. Choose a model that takes audio, or run <i>Lip-sync this take</i> afterwards (billed separately).</p> : null}
-        {est?.waste_note && <p className="fr-note warn">{est.waste_note}{est.wasted_usd ? ` About $${est.wasted_usd.toFixed(2)} of this price is for footage that will not appear.` : ""}</p>}
-        <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]} bills your account. {kind === "image" && provider !== "comfyui" ? REMAKE_NOTE
-          : "PULSEFRAME sends each shot once and never re-sends a render automatically."}</p>
+          {est.unheard_shots.length === 1 ? tr("{n} has someone singing", { n: est.unheard_shots[0] }) : tr("{n} of these shots have someone singing", { n: est.unheard_shots.length })}{tr(", and this model never hears the song.")}</b>{" "}
+          {tr("The mouth will not match the words. Choose a model that takes audio, or run")}{" "}<i>{tr("Lip-sync this take")}</i>{" "}{tr("afterwards (billed separately).")}</p> : null}
+        {est?.waste_note && <p className="fr-note warn">{est.waste_note}{est.wasted_usd ? tr(" About ${n} of this price is for footage that will not appear.", { n: est.wasted_usd.toFixed(2) }) : ""}</p>}
+        <p className="dim" style={{ marginTop: 10 }}>{PROVIDER_NAME[provider]}{" "}{tr("bills your account.")}{" "}{kind === "image" && provider !== "comfyui" ? REMAKE_NOTE
+          : tr("PULSEFRAME sends each shot once and never re-sends a render automatically.")}</p>
         <div className="sheet-actions">
-          <button className="btn ghost" onClick={onCancel}>Cancel</button>
-          {onTestFirst && count > 1 && <button className="btn" onClick={onTestFirst} title="Render one shot, look at it, then decide about the rest">Test one shot first</button>}
+          <button className="btn ghost" onClick={onCancel}>{tr("Cancel")}</button>
+          {onTestFirst && count > 1 && <button className="btn" onClick={onTestFirst} title={tr("Render one shot, look at it, then decide about the rest")}>{tr("Test one shot first")}</button>}
           <button className="btn primary" onClick={onConfirm} autoFocus={!big} disabled={!!est?.native_blocked?.length}>
-            {fixFirst.length > 0 ? "Render anyway" : est?.usd != null ? `Render · ≈ $${est.usd.toFixed(2)}` : "Render"}</button>
+            {fixFirst.length > 0 ? tr("Render anyway") : est?.usd != null ? tr("Render · ≈ ${n}", { n: est.usd.toFixed(2) }) : tr("Render")}</button>
         </div>
       </Sheet>
   );

@@ -1,10 +1,11 @@
+import { t } from "./i18n";
 import type { Estimate } from "./api";
 
 /** The seconds the model list's prices are for: the engine prices every model for a typical 5-second shot so they can be compared with each other. */
 export const LIST_SECONDS = 5;
 
 /** A price in the model list: dollars for a typical 5-second shot (not this shot), or why there is none yet. */
-export const listPrice = (usd: number | null): string => usd != null ? `$${usd.toFixed(usd < 0.1 ? 3 : 2)} / ${LIST_SECONDS} s` : "price after first render";
+export const listPrice = (usd: number | null): string => usd != null ? `$${usd.toFixed(usd < 0.1 ? 3 : 2)} / ${LIST_SECONDS} s` : t("price after first render");
 
 /** The price of this shot on the model just picked: dollars where the provider publishes a price, Kie credits (with a rough dollar figure) where it does not. */
 export function shotPrice(est: Estimate | null, fallback: string): string {

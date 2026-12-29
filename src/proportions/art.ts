@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ControlSpec } from "./proportions";
 
 /** The artwork supplied with ProducerOne for the shape controls (public/art/prop). It is decoration: a concept picture of what a control changes. It is never drawn from the numbers, never a picture of the
@@ -10,16 +11,16 @@ export type ArtFile = (typeof ART_FILES)[number];
 /** Which illustration goes with the control being edited. */
 export function artFor(focus: ArtFocus): { file: ArtFile; title: string } {
   switch (focus) {
-    case "armLength": case "armBalance": return { file: "elongated-arms", title: "Arm length." };
-    case "legLength": case "legBalance": return { file: "elongated-legs", title: "Leg length." };
-    case "torsoLength": return { file: "torso-length", title: "Torso length." };
-    case "shoulderWidth": case "hipWidth": return { file: "shoulder-width", title: "Shoulder width." };
-    case "handSize": return { file: "hand-scale", title: "Hand size." };
-    case "footSize": return { file: "foot-scale", title: "Foot size." };
-    case "eyeSize": case "eyeSpacing": return { file: "eye-scale", title: "Eye size and spacing." };
-    case "noseLength": case "jawChin": case "facialElongation": case "neckLength": return { file: "head-scale", title: "Head and face." };
-    case "shapeLanguage": return { file: "shape-language", title: "Rounded to angular." };
-    case "preset": return { file: "proportion-presets", title: "Starting points." };
+    case "armLength": case "armBalance": return { file: "elongated-arms", title: t("Arm length.") };
+    case "legLength": case "legBalance": return { file: "elongated-legs", title: t("Leg length.") };
+    case "torsoLength": return { file: "torso-length", title: t("Torso length.") };
+    case "shoulderWidth": case "hipWidth": return { file: "shoulder-width", title: t("Shoulder width.") };
+    case "handSize": return { file: "hand-scale", title: t("Hand size.") };
+    case "footSize": return { file: "foot-scale", title: t("Foot size.") };
+    case "eyeSize": case "eyeSpacing": return { file: "eye-scale", title: t("Eye size and spacing.") };
+    case "noseLength": case "jawChin": case "facialElongation": case "neckLength": return { file: "head-scale", title: t("Head and face.") };
+    case "shapeLanguage": return { file: "shape-language", title: t("Rounded to angular.") };
+    case "preset": return { file: "proportion-presets", title: t("Starting points.") };
     default: return { file: "proportions", title: "Proportions." };
   }
 }

@@ -1,10 +1,11 @@
+import { t } from "./i18n";
 import { useEffect, useState } from "react";
 import { api, errorText, type FeelOptions, type FeelSettings } from "./api";
 
 /** The sentence for a feel that is on or off. Pure. */
 export function feelSummary(f: FeelSettings | null): string {
   if (!f) return "Off: videos move the way the model decides.";
-  return `${f.personality === "Custom" ? "Custom" : f.personality}, drawings ${f.cadence === 1 ? "on ones" : f.cadence === 2 ? "on twos" : "on threes"}.`;
+  return `${f.personality}, drawings ${f.cadence === 1 ? t("on ones") : f.cadence === 2 ? t("on twos") : t("on threes")}.`;
 }
 
 /**
@@ -25,20 +26,20 @@ export function AnimationFeel({ dir, onApplied }: { dir: string; onApplied?: () 
   const changed = JSON.stringify(feel) !== JSON.stringify(saved);
   const save = () => {
     setBusy(true); setErr(""); setSaid("");
-    api.feelSet(dir, feel).then((r) => { setSaved(r.feel); setFeel(r.feel); setSaid(r.feel ? `Saved. ${feelSummary(r.feel)}` : "Turned off."); onApplied?.(); })
+    api.feelSet(dir, feel).then((r) => { setSaved(r.feel); setFeel(r.feel); setSaid(r.feel ? t("Saved. {n}", { n: feelSummary(r.feel) }) : t("Turned off.")); onApplied?.(); })
       .catch((e) => setErr(errorText(e))).finally(() => setBusy(false));
   };
   return (
     <fieldset className="fl af" disabled={busy}>
-      <legend>How does it move?</legend>
-      <label className="field"><span>Animation personality</span>
+      <legend>{t("How does it move?")}</legend>
+      <label className="field"><span>{t("Animation personality")}</span>
         <select className="text-input" value={feel?.personality && opts.personalities[feel.personality] ? feel.personality : feel ? "Custom" : ""} onChange={(e) => personality(e.target.value)}>
-          <option value="">Off</option>
+          <option value="">{t("Off")}</option>
           {Object.keys(opts.personalities).map((p) => <option key={p} value={p}>{p}</option>)}
-          {feel && !opts.personalities[feel.personality] && <option value="Custom">Custom</option>}
+          {feel && !opts.personalities[feel.personality] && <option value="Custom">{t("Custom")}</option>}
         </select></label>
       {feel && <div className="af-grid">
-        <label className="field"><span>Drawings</span>
+        <label className="field"><span>{t("Drawings")}</span>
           <select className="text-input" value={feel.cadence} onChange={(e) => set("cadence", Number(e.target.value))}>
             {Object.entries(opts.cadences).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         {opts.controls.map((c) => (
@@ -47,8 +48,8 @@ export function AnimationFeel({ dir, onApplied }: { dir: string; onApplied?: () 
               {opts.levels.map((l, i) => <option key={l} value={i}>{l}</option>)}</select></label>))}
       </div>}
       <div className="fl-apply">
-        <button className="btn primary" type="button" onClick={save} disabled={!changed || busy}>{feel ? "Use this feel" : "Turn off"}</button>
-        <span className="dim">Free. Adds words to video takes only; takes already queued keep theirs.</span>
+        <button className="btn primary" type="button" onClick={save} disabled={!changed || busy}>{feel ? t("Use this feel") : t("Turn off")}</button>
+        <span className="dim">{t("Free. Adds words to video takes only; takes already queued keep theirs.")}</span>
       </div>
       <p className="dim">{feelSummary(saved)}</p>
       {said && <p className="status-ok" role="status">{said}</p>}

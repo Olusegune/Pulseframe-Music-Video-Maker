@@ -32,6 +32,8 @@ An AI program (Claude, ChatGPT) can look at the project and suggest changes from
 
 ## 0. First launch
 
+**Language.** Press the globe at the top of the Home screen and choose **English**, **한국어** or **简体中文**. The same choice is in *Settings → This computer → Language*. The app reloads in that language. What is sent to the picture and video models stays in English, your own writing is never translated, and preset, look and dance names, this guide and most messages from the engine are still in English. The translations have not been reviewed by a native speaker.
+
 The first time PULSEFRAME opens on a new computer it sets up its engine (the part that listens to songs, times lyrics and talks to the AI renderers). This is automatic, needs an internet connection, and happens only once: about 2 GB, or about 3 GB with an NVIDIA graphics card, which PULSEFRAME then uses to analyse songs faster. The first song you analyse also downloads the lyric-timing model once.
 
 ---

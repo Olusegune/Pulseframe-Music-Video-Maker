@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { open as pickFiles } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -18,7 +19,7 @@ const PICTURE_EXT = ["png", "jpg", "jpeg", "webp"];
 
 /** Pure: where a message goes, in words. */
 export const recipientLine = (w: ChatWho | null): string =>
-  !w ? "Goes to the AI brain chosen in Settings." : w.local ? `Stays on this computer (${w.name}).` : `Goes to ${w.name}, with the project details it needs (a few cents).`;
+  !w ? t("Goes to the AI brain chosen in Settings.") : w.local ? t("Stays on this computer ({name}).", { name: w.name }) : t("Goes to {name}, with the project details it needs (a few cents).", { name: w.name });
 
 type Props = { next?: React.ReactNode; dir: string; open: boolean; overlay?: boolean; focusAsk?: number; onOpen: () => void; onFold: () => void; onChanged?: () => void };
 
@@ -70,7 +71,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
     const have = new Set(files.map((f) => f.path));
     const got: Attached[] = [];
     for (const path of paths.filter((p) => !have.has(p))) {
-      if (files.length + got.length >= MAX_FILES) { setErr(`Add at most ${MAX_FILES} files to one message.`); break; }
+      if (files.length + got.length >= MAX_FILES) { setErr(t("Add at most {MAX_FILES} files to one message.", { MAX_FILES: MAX_FILES })); break; }
       try { const f = await api.chatAttach(dir, path); got.push({ path, name: f.name, cut: f.cut, thumb: f.thumb?.startsWith("data:image/jpeg;base64,") ? f.thumb : undefined }); } catch (e) { setErr(errorText(e)); }
     }
     if (got.length) setFiles((cur) => [...cur, ...got.filter((g) => !cur.some((c) => c.path === g.path))].slice(0, MAX_FILES));
@@ -78,7 +79,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
   const addRef = useRef(add);
   addRef.current = add;
   const pick = async () => {
-    const f = await pickFiles({ multiple: true, filters: [{ name: "Pictures and text files", extensions: [...PICTURE_EXT, ...TEXT_EXT] }] });
+    const f = await pickFiles({ multiple: true, filters: [{ name: t("Pictures and text files"), extensions: [...PICTURE_EXT, ...TEXT_EXT] }] });
     if (f) add(Array.isArray(f) ? f : [f]);
   };
   useEffect(() => {                                              // files dropped on the panel (and only there, and not while a window is over it)
@@ -108,7 +109,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
         mode: direct && !with_.length && !fileRead ? "apply" : "propose", ...(with_.length ? { files: with_.map((f) => f.path) } : {}) });
       setFiles([]);
       setRows((cur) => [...cur, { role: "assistant", content: r.reply, steps: r.steps }]);
-      if (r.not_saved) setErr("That answer could not be saved with the project, so it will be gone when you close it.");
+      if (r.not_saved) setErr(t("That answer could not be saved with the project, so it will be gone when you close it."));
       sug.load();
       if (direct && r.steps?.some((s) => s.status === "done")) onChanged?.();
     } catch (e) { setErr(errorText(e)); setText(m); } finally { setBusy(false); }
@@ -120,56 +121,56 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
   };
 
   if (!open) return (
-    <aside className="assist folded" aria-label="Assistant">
-      <button className="assist-tab" onClick={onOpen} aria-expanded={false} title="Open Ask the director">
-        <I.Sparkle /><span>Ask the director</span>{pending.length > 0 && <i className="rail-badge" aria-label={`${pending.length} suggestions waiting`}>{pending.length}</i>}
+    <aside className="assist folded" aria-label={t("Assistant")}>
+      <button className="assist-tab" onClick={onOpen} aria-expanded={false} title={t("Open Ask the director")}>
+        <I.Sparkle /><span>{t("Ask the director")}</span>{pending.length > 0 && <i className="rail-badge" aria-label={t("{n} suggestions waiting", { n: pending.length })}>{pending.length}</i>}
       </button>
     </aside>
   );
 
   return (
-    <aside ref={panel} className={`assist ${overlay ? "over" : ""} ${over ? "dropping" : ""}`} aria-label="Assistant">
+    <aside ref={panel} className={`assist ${overlay ? "over" : ""} ${over ? "dropping" : ""}`} aria-label={t("Assistant")}>
       <div className="assist-head">
-        <h2>Ask the director</h2>
-        {rows.length > 0 && !clearing && <button className="btn ghost small" disabled={busy} onClick={() => setClearing(true)}>Clear conversation</button>}
-        {clearing && <span className="assist-sure">Clear it? <button className="btn small" onClick={clear}>Clear</button><button className="btn ghost small" onClick={() => setClearing(false)}>Keep</button></span>}
-        <button className="icon-btn" onClick={onFold} aria-label="Fold the assistant away" aria-expanded={true}><I.Close /></button>
+        <h2>{t("Ask the director")}</h2>
+        {rows.length > 0 && !clearing && <button className="btn ghost small" disabled={busy} onClick={() => setClearing(true)}>{t("Clear conversation")}</button>}
+        {clearing && <span className="assist-sure">{t("Clear it?")}{" "}<button className="btn small" onClick={clear}>{t("Clear")}</button><button className="btn ghost small" onClick={() => setClearing(false)}>{t("Keep")}</button></span>}
+        <button className="icon-btn" onClick={onFold} aria-label={t("Fold the assistant away")} aria-expanded={true}><I.Close /></button>
       </div>
       {next}
-      <div className="chat-log" role="log" aria-live="polite" aria-label="Conversation" tabIndex={0}>
-        {loaded && !rows.length && <div className="chat-start"><p className="dim">Say what you want in your own words. It looks at your project, then suggests changes you can apply. Try:</p>
-          <div className="chat-chips"><button className="chat-chip primary" disabled={busy} onClick={() => setEdit({})}>Edit my film…</button>{STARTERS.map((s) => <button key={s} className="chat-chip" disabled={busy} onClick={() => send(s)}>{s}</button>)}</div></div>}
+      <div className="chat-log" role="log" aria-live="polite" aria-label={t("Conversation")} tabIndex={0}>
+        {loaded && !rows.length && <div className="chat-start"><p className="dim">{t("Say what you want in your own words. It looks at your project, then suggests changes you can apply. Try:")}</p>
+          <div className="chat-chips"><button className="chat-chip primary" disabled={busy} onClick={() => setEdit({})}>{t("Edit my film…")}</button>{STARTERS.map((s) => <button key={s} className="chat-chip" disabled={busy} onClick={() => send(s)}>{s}</button>)}</div></div>}
         {rows.map((r, i) => (
           <div key={i} className={`chat-msg ${r.role}`}>
             <p>{r.content}</p>
-            {!!r.files?.length && <div className="chat-files dim">Attached: {r.files.join(", ")}</div>}
+            {!!r.files?.length && <div className="chat-files dim">{t("Attached:")}{" "}{r.files.join(", ")}</div>}
             {!!r.steps?.length && <ul className="chat-steps">{r.steps.map((s, j) => { const st = sug.list?.find((x) => x.id === s.proposal)?.status; return <li key={j} className={s.status}>{stepLine(s, st && st !== "pending" ? st : undefined)}</li>; })}</ul>}
             {(r.steps ?? []).map((s) => { const p = pending.find((x) => x.id === s.proposal); return p ? <SuggestionCard key={p.id} p={p} s={sug} dir={dir} onReview={reviewPass} /> : null; })}
           </div>))}
-        {others.length > 0 && <section className="assist-others" aria-label="Also waiting for you">
-          <h3>Also waiting for you</h3>
+        {others.length > 0 && <section className="assist-others" aria-label={t("Also waiting for you")}>
+          <h3>{t("Also waiting for you")}</h3>
           {others.map((p) => <SuggestionCard key={p.id} p={p} s={sug} dir={dir} onReview={reviewPass} />)}</section>}
-        {busy && <p className="dim" role="status"><span className="spin sm" /> Thinking…</p>}
+        {busy && <p className="dim" role="status"><span className="spin sm" />{" "}{t("Thinking…")}</p>}
         <div ref={end} />
       </div>
       {(err || sug.error) && <div className="error-text" role="alert">{err || sug.error}</div>}
-      {files.length > 0 && <ul className="chat-chips-files" aria-label="Files to send">
-        {files.map((f) => <li key={f.path}>{f.thumb && <img src={f.thumb} alt="" />}<span title={f.cut ? "Only the first part of this file will be sent." : undefined}>{f.name}{f.cut ? " (first part only)" : ""}</span>
-          <button className="icon-btn" onClick={() => setFiles((cur) => cur.filter((c) => c.path !== f.path))} disabled={busy} aria-label={`Remove ${f.name}`}><I.Close size={12} /></button></li>)}
+      {files.length > 0 && <ul className="chat-chips-files" aria-label={t("Files to send")}>
+        {files.map((f) => <li key={f.path}>{f.thumb && <img src={f.thumb} alt="" />}<span title={f.cut ? t("Only the first part of this file will be sent.") : undefined}>{f.name}{f.cut ? t(" (first part only)") : ""}</span>
+          <button className="icon-btn" onClick={() => setFiles((cur) => cur.filter((c) => c.path !== f.path))} disabled={busy} aria-label={t("Remove {name}", { name: f.name })}><I.Close size={12} /></button></li>)}
       </ul>}
       <form className="chat-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-        <textarea ref={box} className="text-input" rows={3} value={text} maxLength={1200} placeholder="Direct it like… / make the chorus… / what's wrong with…" aria-label="Your message"
+        <textarea ref={box} className="text-input" rows={3} value={text} maxLength={1200} placeholder={t("Direct it like… / make the chorus… / what's wrong with…")} aria-label={t("Your message")}
           onFocus={lookWho} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
         <div className="chat-buttons">
-          <button className="btn ghost small" type="button" onClick={() => setEdit({})} disabled={busy}>Edit my film…</button>
-          <button className="btn ghost small" type="button" onClick={() => setCutOpen(true)} disabled={busy} title="An edit of the whole film from the footage it has, kept beside the original. Free.">Director's Cut…</button>
-          <button className="btn ghost small" type="button" onClick={pick} disabled={busy || files.length >= MAX_FILES} title="Add a picture (PNG, JPG, WebP) or a text file (TXT, MD, LRC), or drop one on this panel. Nothing is sent until you press Send.">Add file</button>
-          <button className="btn primary" type="submit" disabled={busy || !loaded || text.trim().length < 2}>Send</button>
+          <button className="btn ghost small" type="button" onClick={() => setEdit({})} disabled={busy}>{t("Edit my film…")}</button>
+          <button className="btn ghost small" type="button" onClick={() => setCutOpen(true)} disabled={busy} title={t("An edit of the whole film from the footage it has, kept beside the original. Free.")}>{t("Director's Cut…")}</button>
+          <button className="btn ghost small" type="button" onClick={pick} disabled={busy || files.length >= MAX_FILES} title={t("Add a picture (PNG, JPG, WebP) or a text file (TXT, MD, LRC), or drop one on this panel. Nothing is sent until you press Send.")}>{t("Add file")}</button>
+          <button className="btn primary" type="submit" disabled={busy || !loaded || text.trim().length < 2}>{t("Send")}</button>
         </div>
       </form>
-      <p className="dim chat-note">{recipientLine(who)}{files.length > 0 ? ` ${files.length === 1 ? "The file" : `The ${files.length} files`} (text, or a small copy of a picture) ${files.length === 1 ? "goes" : "go"} with it.` : ""} It can mistake things, so read what it says it did.</p>
-      <label className="ly-check chat-mode"><input type="checkbox" checked={direct && !mustAsk} disabled={mustAsk} onChange={(e) => setDirect(e.target.checked)} /> {files.length > 0 ? "With a file attached, every change waits for your Apply" : fileRead ? "A file was read here, so changes wait for your Apply (Clear conversation to change that)" : "Make changes straight away (each is one undo step; renders are never started from here)"}</label>
+      <p className="dim chat-note">{recipientLine(who)}{files.length > 0 ? ` ${files.length === 1 ? t("The file") : t("The {n} files", { n: files.length })} (text, or a small copy of a picture) ${files.length === 1 ? "goes" : "go"} with it.` : ""}{" "}{t("It can mistake things, so read what it says it did.")}</p>
+      <label className="ly-check chat-mode"><input type="checkbox" checked={direct && !mustAsk} disabled={mustAsk} onChange={(e) => setDirect(e.target.checked)} /> {files.length > 0 ? t("With a file attached, every change waits for your Apply") : fileRead ? t("A file was read here, so changes wait for your Apply (Clear conversation to change that)") : t("Make changes straight away (each is one undo step; renders are never started from here)")}</label>
       {cutOpen && <DirectorsCutSheet dir={dir} onClose={() => { setCutOpen(false); sug.load(); }} onChanged={onChanged} />}
       {edit && <EditPassSheet dir={dir} style={edit.style} scene={edit.scene} proposal={edit.proposal} onClose={() => { setEdit(null); sug.load(); }} onChanged={onChanged} />}
     </aside>

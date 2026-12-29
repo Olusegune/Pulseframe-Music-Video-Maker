@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, fmtTime, type PrevisRehearsal as Plan } from "./api";
 import { Sheet } from "./Sheet";
@@ -34,7 +35,7 @@ export function PrevisRehearsal({ dir, shotId, onClose }: { dir: string; shotId:
     a.preload = "auto";
     const volume = Number(localStorage.getItem("pf-volume") ?? 1);
     a.volume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
-    a.onerror = () => setErr("The song file can't be played.");
+    a.onerror = () => setErr(tr("The song file can't be played."));
     song.current = a;
     return () => { a.pause(); song.current = null; };
   }, [plan?.song]);
@@ -57,7 +58,7 @@ export function PrevisRehearsal({ dir, shotId, onClose }: { dir: string; shotId:
     if (!v) return;
     if (inside === null) { v.pause(); return; }
     if (Math.abs(v.currentTime - inside) > (playing ? 0.15 : 0.02)) v.currentTime = inside;
-    if (playing && v.paused) v.play()?.catch(() => setErr("This video can't be played here."));
+    if (playing && v.paused) v.play()?.catch(() => setErr(tr("This video can't be played here.")));
     if (!playing && !v.paused) v.pause();
   }, [inside, playing]);
 
@@ -73,30 +74,30 @@ export function PrevisRehearsal({ dir, shotId, onClose }: { dir: string; shotId:
   const cue = plan && inside !== null ? [...plan.cues].sort((a, b) => a.t - b.t).filter((c) => c.t <= inside + 0.001).pop()?.text : undefined;
 
   return (
-    <Sheet label="Rehearse the rough animation" className="pv-rehearse" onDismiss={onClose}>
-      <h2>Shot {shotId} with the song</h2>
-      {!plan && !err && <p className="dim" role="status">Loading…</p>}
+    <Sheet label={tr("Rehearse the rough animation")} className="pv-rehearse" onDismiss={onClose}>
+      <h2>{tr("Shot {shotId} with the song", { shotId: shotId })}</h2>
+      {!plan && !err && <p className="dim" role="status">{tr("Loading…")}</p>}
       {err && <p className="error-text" role="alert">{err}</p>}
       {plan && <>
         <div className="pv-stage">
-          <video ref={video} src={api.mediaUrl(`${dir}/${plan.video}`)} muted playsInline preload="auto" aria-label="Rough animation" style={{ visibility: inside === null ? "hidden" : "visible" }} />
-          {inside === null && <p className="pv-gap">No rough picture here</p>}
+          <video ref={video} src={api.mediaUrl(`${dir}/${plan.video}`)} muted playsInline preload="auto" aria-label={tr("Rough animation")} style={{ visibility: inside === null ? "hidden" : "visible" }} />
+          {inside === null && <p className="pv-gap">{tr("No rough picture here")}</p>}
         </div>
         <p className="pv-lyric" aria-live="off">{lyric ?? " "}</p>
-        {cue && <p className="dim">Cue: {cue}</p>}
+        {cue && <p className="dim">{tr("Cue: {cue}", { cue: cue })}</p>}
         <div className="wiz-row">
-          <button className="btn primary" onClick={toggle} disabled={!plan.song}>{playing ? "Pause" : "Play"}</button>
+          <button className="btn primary" onClick={toggle} disabled={!plan.song}>{playing ? tr("Pause") : tr("Play")}</button>
           <span className="dim num">{fmtTime(t)} / {fmtTime(high)}</span>
-          {!plan.song && <span className="dim" role="status">This project has no song file to play.</span>}
+          {!plan.song && <span className="dim" role="status">{tr("This project has no song file to play.")}</span>}
         </div>
-        <input type="range" className="rh-scrub" min={low} max={high} step={0.01} value={Math.min(high, Math.max(low, t))} onChange={(e) => seek(Number(e.target.value))} aria-label="Position in the song" aria-valuetext={fmtTime(t)} />
+        <input type="range" className="rh-scrub" min={low} max={high} step={0.01} value={Math.min(high, Math.max(low, t))} onChange={(e) => seek(Number(e.target.value))} aria-label={tr("Position in the song")} aria-valuetext={fmtTime(t)} />
         {!!plan.stills.length && <div className="pv-stills">{plan.stills.map((s) => (
-          <button key={s.file} onClick={() => seek(from + s.t)} aria-label={`Go to the chosen frame at ${(from + s.t).toFixed(2)} seconds`}><img src={api.mediaUrl(`${dir}/${s.file}`)} alt="" /></button>))}</div>}
+          <button key={s.file} onClick={() => seek(from + s.t)} aria-label={tr("Go to the chosen frame at {n} seconds", { n: (from + s.t).toFixed(2) })}><img src={api.mediaUrl(`${dir}/${s.file}`)} alt="" /></button>))}</div>}
         {plan.notes.map((n) => <p className="warn-text" key={n}>{n}</p>)}
-        {Math.abs(plan.planned - plan.start) > 0.1 && <label><input type="checkbox" checked={asPlanned} onChange={(e) => { setAsPlanned(e.target.checked); seek(e.target.checked ? plan.planned : plan.start); }} /> Place it where the package planned it</label>}
-        <p className="dim">This changes nothing in the project: the song, the shot and the edit stay as they are.</p>
+        {Math.abs(plan.planned - plan.start) > 0.1 && <label><input type="checkbox" checked={asPlanned} onChange={(e) => { setAsPlanned(e.target.checked); seek(e.target.checked ? plan.planned : plan.start); }} />{" "}{tr("Place it where the package planned it")}</label>}
+        <p className="dim">{tr("This changes nothing in the project: the song, the shot and the edit stay as they are.")}</p>
       </>}
-      <div className="wiz-row"><button className="btn ghost" onClick={onClose}>Close</button></div>
+      <div className="wiz-row"><button className="btn ghost" onClick={onClose}>{tr("Close")}</button></div>
     </Sheet>
   );
 }

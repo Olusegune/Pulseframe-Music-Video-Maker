@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useCallback, useRef } from "react";
 import { ask } from "./ask";
 
@@ -12,7 +13,7 @@ export function useUnsavedChanges(dirty: boolean, busy: boolean, what: string) {
     if (!state.current.dirty) return true;
     asking.current = true;
     try {
-      return await ask(`Discard unsaved ${state.current.what}?\n\nYour changes have not been saved. Cancel to keep editing, or discard them to leave.`, { ok: "Discard", danger: true });
+      return await ask(t("Discard unsaved {what}?\n\nYour changes have not been saved. Cancel to keep editing, or discard them to leave.", { what: state.current.what }), { ok: t("Discard"), danger: true });
     } finally {
       asking.current = false;
     }

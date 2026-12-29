@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type EngineEvent, type LyricLine, type Section } from "./api";
 
@@ -7,9 +8,9 @@ type Partial = {
 };
 
 const STAGES: Record<string, string> = {
-  loading: "Listening…", waveform: "Hearing the shape of the song", beats: "Finding the pulse",
-  energy: "Feeling the energy", accents: "Marking the big moments", sections: "Understanding the structure",
-  vocals: "Isolating the voice", lyrics: "Following the lyrics", script: "Reading your script",
+  loading: "Listening…", waveform: tr("Hearing the shape of the song"), beats: tr("Finding the pulse"),
+  energy: tr("Feeling the energy"), accents: tr("Marking the big moments"), sections: tr("Understanding the structure"),
+  vocals: tr("Isolating the voice"), lyrics: tr("Following the lyrics"), script: tr("Reading your script"),
 };
 
 /** PRD §49: the waveform draws, sections emerge, lyrics appear, beats form — then "I understand the song." */
@@ -60,15 +61,15 @@ export function Analysis({ dir, title, onDone, onBack }: {
 
   return (
     <div className="reveal">
-      <div className={`reveal-title ${done ? "done" : ""}`}>{done ? "I understand the song." : title}</div>
+      <div className={`reveal-title ${done ? "done" : ""}`}>{done ? tr("I understand the song.") : title}</div>
       <div className="reveal-map"><canvas ref={canvas} /></div>
       {error ? (
         <div style={{ textAlign: "center" }}>
-          <div className="error-text">Analysis stopped: {error}</div>
-          <button className="btn" style={{ marginTop: 14 }} onClick={onBack}>Back to Home</button>
+          <div className="error-text">{tr("Analysis stopped: {error}", { error: error })}</div>
+          <button className="btn" style={{ marginTop: 14 }} onClick={onBack}>{tr("Back to Home")}</button>
         </div>
       ) : done ? (
-        <button className="btn hero" onClick={onDone}>Enter the Studio</button>
+        <button className="btn hero" onClick={onDone}>{tr("Enter the Studio")}</button>
       ) : (
         <div className="reveal-stage">{stage}</div>
       )}

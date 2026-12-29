@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { FinalPrompt } from "./FinalPrompt";
 import { useEffect, useRef, useState } from "react";
 import { api, AUTO_IMAGE_MODEL, errorText, type CatalogItem, type Job, type KeyStatus, type Manifest, type Shot } from "./api";
@@ -86,7 +87,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const hasKey = keys[provider as keyof KeyStatus];
   const shape = sentShape(manifest, { ...auto, ...pins });
   const price = priceLabel(est);
-  const again = fix.trim() ? "Fix and remake" : null;
+  const again = fix.trim() ? tr("Fix and remake") : null;
   const modelName = manifest?.title ?? model.split("/").slice(-1)[0];
   const detail = detailField(manifest);
   const sharpest = detail ? sizesOf(detail).slice(-1)[0] : "";
@@ -94,49 +95,49 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
 
   return (
     <div className="kf-panel">
-      <PanelHead icon={<I.ImageIcon size={18} />} title="Keyframe" tag={inUse ? "In use" : undefined}
-                 hint="Step 1: make a still of this shot and approve it. The video then starts from it, so faces and wardrobe stay put." />
+      <PanelHead icon={<I.ImageIcon size={18} />} title={tr("Keyframe")} tag={inUse ? tr("In use") : undefined}
+                 hint={tr("Step 1: make a still of this shot and approve it. The video then starts from it, so faces and wardrobe stay put.")} />
       <OldPictures dir={dir} shotId={shot.id} refresh={`${approved ?? ""}|${jobs.length}`} onChanged={() => setSaved((n) => n + 1)} />
       {ready ? (
         <div className={`kf-hero ${inUse ? "approved" : ""}`}>
           {comparing && <CompareSlider before={api.mediaUrl(`${dir}/${approved!.replace(/^project:/, "")}`)} after={api.mediaUrl(`${dir}/${shownJob!.output}`)}
-                                       beforeLabel="In use" afterLabel="This version" aspect={aspect} alt={`Keyframe for ${shot.id}`} />}
-          {!comparing && <button className="kf-hero-img" onClick={() => setLightbox(true)} title="Open full size" style={{ aspectRatio: aspect }}>
-            <img src={api.mediaUrl(`${dir}/${shownJob!.output}`)} alt={`Keyframe for ${shot.id}`}
+                                       beforeLabel={tr("In use")} afterLabel={tr("This version")} aspect={aspect} alt={tr("Keyframe for {id}", { id: shot.id })} />}
+          {!comparing && <button className="kf-hero-img" onClick={() => setLightbox(true)} title={tr("Open full size")} style={{ aspectRatio: aspect }}>
+            <img src={api.mediaUrl(`${dir}/${shownJob!.output}`)} alt={tr("Keyframe for {id}", { id: shot.id })}
                  onError={(e) => { const el = e.currentTarget; el.replaceWith(Object.assign(document.createElement("span"),
-                   { className: "img-missing", textContent: "Image file missing from the project folder" })); }} />
-            {inUse && <span className="kf-badge inuse"><I.Check size={12} /> In use</span>}
+                   { className: "img-missing", textContent: tr("Image file missing from the project folder") })); }} />
+            {inUse && <span className="kf-badge inuse"><I.Check size={12} />{" "}{tr("In use")}</span>}
             <CheckBadge job={shownJob!} />
           </button>}
           {shownJob!.still_check && checkNotes(shownJob!.still_check).details.length > 0 && <div className="kf-check-detail"><I.Alert size={13} />
-            <span>{checkNotes(shownJob!.still_check).state === "look" ? "Worth a look before animating: " : ""}{checkNotes(shownJob!.still_check).details.join(" ")}</span></div>}
+            <span>{checkNotes(shownJob!.still_check).state === "look" ? tr("Worth a look before animating: ") : ""}{checkNotes(shownJob!.still_check).details.join(" ")}</span></div>}
           <div className="kf-hero-actions">
             <span className="dim num kf-meta">{shownJob!.model.split("/").slice(-2).join("/")}</span>
             {canCompare && <button className="link" aria-pressed={compare} onClick={() => setCompare(!compare)}
-                title="Slide between the keyframe in use and this version. Nothing changes until you press Use this keyframe">{compare ? "Back to this version" : "Compare with the one in use"}</button>}
+                title={tr("Slide between the keyframe in use and this version. Nothing changes until you press Use this keyframe")}>{compare ? tr("Back to this version") : tr("Compare with the one in use")}</button>}
             {inUse && approved && <button className="link" onClick={() => window.dispatchEvent(new Event("pf-open-rendering"))}
-                title="Make this keyframe again in another light-and-surface look. The price is shown first and the original stays">Re-render in another look…</button>}
-            {inUse && approved && <button className="link" onClick={() => setFixHand(true)} title="Redraw only a hand, and leave the rest of the picture alone">Fix a hand…</button>}
+                title={tr("Make this keyframe again in another light-and-surface look. The price is shown first and the original stays")}>{tr("Re-render in another look…")}</button>}
+            {inUse && approved && <button className="link" onClick={() => setFixHand(true)} title={tr("Redraw only a hand, and leave the rest of the picture alone")}>{tr("Fix a hand…")}</button>}
             {detail && !busy && hasKey && madeAt < sharpest && <button className="link" onClick={() => { setPins({ ...pins, [detail.name]: sharpest }); setConfirm(true); }}
-                title="Make this shot's picture again at the biggest size. It is a new picture, and you see the price first">Remake sharper ({sharpest})…</button>}
-            {inUse && <button className="link" onClick={() => approve(null)}>Stop using this keyframe</button>}
-            {inUse && <button className="btn small kf-upscale" onClick={() => openUpscale({ kind: "keyframe", shot: shot.id })} title="Make this keyframe sharper and larger (Topaz, Recraft…)"><I.Sparkle size={14} /> Upscale…</button>}
+                title={tr("Make this shot's picture again at the biggest size. It is a new picture, and you see the price first")}>{tr("Remake sharper ({sharpest})…", { sharpest: sharpest })}</button>}
+            {inUse && <button className="link" onClick={() => approve(null)}>{tr("Stop using this keyframe")}</button>}
+            {inUse && <button className="btn small kf-upscale" onClick={() => openUpscale({ kind: "keyframe", shot: shot.id })} title={tr("Make this keyframe sharper and larger (Topaz, Recraft…)")}><I.Sparkle size={14} />{" "}{tr("Upscale…")}</button>}
           </div>
         </div>
       ) : stills.length ? (
         <div className="kf-hero-wait" style={{ aspectRatio: aspect }}>
-          {busy ? <><span className="spin" /> Making still…</> : (stills[0].error ?? "No finished still yet")}</div>
+          {busy ? <><span className="spin" />{" "}{tr("Making still…")}</> : (stills[0].error ?? tr("No finished still yet"))}</div>
       ) : (
         <div className="kf-empty" style={{ aspectRatio: aspect }}>
-          <I.ImageIcon size={30} /><b>No keyframe yet</b>
-          <span>Choose your settings below, then press <em>Make keyframe</em>.</span>
+          <I.ImageIcon size={30} /><b>{tr("No keyframe yet")}</b>
+          <span>{tr("Choose your settings below, then press")}{" "}<em>{tr("Make keyframe")}</em>.</span>
         </div>
       )}
-      {stills.length > 1 && <div className="kf-strip" role="listbox" aria-label="Versions">
+      {stills.length > 1 && <div className="kf-strip" role="listbox" aria-label={tr("Versions")}>
         {stills.map((j, i) => {
           const ref = j.output ? `project:${j.output}` : null;
           return (
-            <button key={j.id} role="option" aria-selected={j.id === shownJob?.id} title={`Version ${stills.length - i}`}
+            <button key={j.id} role="option" aria-selected={j.id === shownJob?.id} title={tr("Version {n}", { n: stills.length - i })}
                     className={`kf-thumb ${j.id === shownJob?.id ? "sel" : ""}`} onClick={() => setPicked(j.id)} disabled={j.state !== "ready"}>
               {j.state === "ready" && j.output ? <img src={api.mediaUrl(`${dir}/${j.output}`)} alt="" loading="lazy" />
                 : <span className="kf-thumb-wait">{ACTIVE_STATES.includes(j.state) ? <span className="spin sm" /> : <I.Alert size={12} />}</span>}
@@ -148,64 +149,64 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
       </div>}
 
       <div className="set-card">
-        <div className="set-title"><I.Sliders size={14} /> Settings</div>
+        <div className="set-title"><I.Sliders size={14} />{" "}{tr("Settings")}</div>
         {director ? (
           <>
-            <div className="seg" role="group" aria-label="Image service">
+            <div className="seg" role="group" aria-label={tr("Image service")}>
               {(["fal", "kie", "google", "openai"] as const).map((p) => (
                 <button key={p} className={provider === p ? "on" : ""} onClick={() => { setProvider(p); setModel(AUTO_IMAGE_MODEL[p]); setPins({}); }}>
-                  <i className={`key-dot ${keys[p] ? "on" : ""}`} title={keys[p] ? "Key added" : "No key yet"} />{PROVIDER_NAME[p]}</button>
+                  <i className={`key-dot ${keys[p] ? "on" : ""}`} title={keys[p] ? tr("Key added") : tr("No key yet")} />{PROVIDER_NAME[p]}</button>
               ))}
             </div>
-            <ModelPicker catalog={catalog} value={model} onChange={(m) => { setModel(m); setPins({}); }} label="Image model" onRefresh={async () => { setCatalog(await api.renderCatalog(provider, "image", true)); setCatalogError(""); }} />
-            <div className="hint-row">{catalog.length ? `${catalog.length} image models` : catalogError || "Loading models…"}</div>
+            <ModelPicker catalog={catalog} value={model} onChange={(m) => { setModel(m); setPins({}); }} label={tr("Image model")} onRefresh={async () => { setCatalog(await api.renderCatalog(provider, "image", true)); setCatalogError(""); }} />
+            <div className="hint-row">{catalog.length ? tr("{n} image models", { n: catalog.length }) : catalogError || tr("Loading models…")}</div>
           </>
         ) : (
-          <div className="set-line"><I.Sparkle size={14} /> <span>{PROVIDER_NAME[provider]} · {modelName} <span className="dim">(change it in Director Mode)</span></span></div>
+          <div className="set-line"><I.Sparkle size={14} /> <span>{PROVIDER_NAME[provider]} · {modelName} <span className="dim">{tr("(change it in Director Mode)")}</span></span></div>
         )}
         <FormatRow manifest={manifest} auto={auto} pins={pins} setPins={setPins} frame={frame} quality={quality} kind="image"
                    onFrame={(k, v) => saveFrame(dir, k, v).then(() => setSaved((n) => n + 1)).catch((e) => setError(errorText(e)))} />
       </div>
 
-      {approved && <button type="button" className="btn ghost small" onClick={() => setNb3(true)}><I.Wand size={14} /> Nano Banana 3 tools…</button>}
+      {approved && <button type="button" className="btn ghost small" onClick={() => setNb3(true)}><I.Wand size={14} />{" "}{tr("Nano Banana 3 tools…")}</button>}
       {nb3 && approved && <Nb3Tools dir={dir} shot={shot.id} image={approved.replace(/^project:/, "")} onClose={() => setNb3(false)} onChanged={() => { window.dispatchEvent(new Event("pf-media-changed")); window.dispatchEvent(new Event("pf-shot-changed")); }} />}
       <div className="set-card kf-fix" ref={fixRef}>
-        <div className="set-title"><I.Wand size={14} /> See something wrong?</div>
-        <p className="dim kf-fix-hint">Say what to fix and the next keyframe is told to correct it. Writing is free; you see the price before anything is made.</p>
-        <textarea className="text-input" rows={2} maxLength={400} value={fix} onChange={(e) => setFix(e.target.value)} aria-label="What should be fixed in this keyframe"
-                  placeholder="e.g. the hand holds the staff properly, no floating hands" />
+        <div className="set-title"><I.Wand size={14} />{" "}{tr("See something wrong?")}</div>
+        <p className="dim kf-fix-hint">{tr("Say what to fix and the next keyframe is told to correct it. Writing is free; you see the price before anything is made.")}</p>
+        <textarea className="text-input" rows={2} maxLength={400} value={fix} onChange={(e) => setFix(e.target.value)} aria-label={tr("What should be fixed in this keyframe")}
+                  placeholder={tr("e.g. the hand holds the staff properly, no floating hands")} />
         <div className="pr-ideas">{FIXES.map((t) => <button key={t} className="pr-idea" onClick={() => setFix((f) => (f.includes(t) ? f : (f.trim() ? `${f.trim().replace(/[.,]$/, "")}. ` : "") + t))}>{t}</button>)}</div>
-        {fix.trim() && <p className="dim kf-fix-hint">Added to the prompt as: “Corrections from review: {fix.trim().replace(/\.$/, "")}.”</p>}
+        {fix.trim() && <p className="dim kf-fix-hint">{tr("Added to the prompt as: “Corrections from review:")}{" "}{fix.trim().replace(/\.$/, "")}.”</p>}
       </div>
       <FinalPrompt dir={dir} shot={shot.id} kind="image" provider={provider} model={model} director={director} refresh={stills.length} />
       {error && <div className="error-text">{error}</div>}
       <LockOverride dir={dir} error={error} provider={provider} model={model} onAllowed={() => { setError(""); setConfirm(true); }} />
       <DockSlot tab="keyframe">
         <DockBar chips={<>
-          <Pill icon={<I.Sparkle size={12} />} title="The image model">{PROVIDER_NAME[provider]} · {modelName}</Pill>
-          {shape && <Pill icon={<I.FrameSize size={12} />} title="The shape that will be asked for">{shape.label}</Pill>}
+          <Pill icon={<I.Sparkle size={12} />} title={tr("The image model")}>{PROVIDER_NAME[provider]} · {modelName}</Pill>
+          {shape && <Pill icon={<I.FrameSize size={12} />} title={tr("The shape that will be asked for")}>{shape.label}</Pill>}
         </>}>
-          {!hasKey ? <Cta icon={<I.Lock size={16} />} onClick={onSettings}>Add {PROVIDER_NAME[provider]} key</Cta>
-            : busy ? <Cta busy onClick={() => {}} disabled>Making still…</Cta>
+          {!hasKey ? <Cta icon={<I.Lock size={16} />} onClick={onSettings}>{tr("Add")}{" "}{PROVIDER_NAME[provider]}{" "}{tr("key")}</Cta>
+            : busy ? <Cta busy onClick={() => {}} disabled>{tr("Making still…")}</Cta>
             : ready && !inUse ? <>
-                <Cta icon={<I.Check size={16} />} onClick={() => approve(shownRef)}>Use this keyframe</Cta>
-                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>{again ?? "Another"}</Cta></>
+                <Cta icon={<I.Check size={16} />} onClick={() => approve(shownRef)}>{tr("Use this keyframe")}</Cta>
+                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>{again ?? tr("Another")}</Cta></>
             : inUse && onNext ? <>
-                <Cta icon={<I.Clapper size={16} />} onClick={onNext}>Next: render the video</Cta>
-                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>{again ?? "Another"}</Cta></>
-            : <Cta icon={<I.Sparkle size={16} />} price={price} onClick={() => setConfirm(true)}>{again ?? (stills.length ? "Make another keyframe" : "Make keyframe")}</Cta>}
+                <Cta icon={<I.Clapper size={16} />} onClick={onNext}>{tr("Next: render the video")}</Cta>
+                <Cta tone="quiet" icon={<I.Refresh size={15} />} price={price} onClick={() => setConfirm(true)}>{again ?? tr("Another")}</Cta></>
+            : <Cta icon={<I.Sparkle size={16} />} price={price} onClick={() => setConfirm(true)}>{again ?? (stills.length ? tr("Make another keyframe") : tr("Make keyframe"))}</Cta>}
         </DockBar>
       </DockSlot>
       {lightbox && shownJob?.output && (
         <div className="overlay" onClick={() => setLightbox(false)}>
           <div className="kf-lightbox" onClick={(e) => e.stopPropagation()}>
-            <img src={api.mediaUrl(`${dir}/${shownJob.output}`)} alt={`Keyframe for ${shot.id}`} />
+            <img src={api.mediaUrl(`${dir}/${shownJob.output}`)} alt={tr("Keyframe for {id}", { id: shot.id })} />
             <div className="wiz-row" style={{ justifyContent: "space-between", marginTop: 10 }}>
-              <span className="num">{shot.id} · version {stills.length - stills.findIndex((j) => j.id === shownJob.id)} of {stills.length}</span>
+              <span className="num">{shot.id}{" "}{tr("· version")}{" "}{stills.length - stills.findIndex((j) => j.id === shownJob.id)}{" "}{tr("of")}{" "}{stills.length}</span>
               <div className="wiz-row">
-                <button className="btn" onClick={() => { setLightbox(false); setTimeout(() => fixRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); }}><I.Wand size={14} /> Fix something…</button>
-                {shownRef !== approved && <button className="btn primary" onClick={() => { approve(shownRef); setLightbox(false); }}>Use this keyframe</button>}
-                <button className="btn ghost" onClick={() => setLightbox(false)}>Close</button>
+                <button className="btn" onClick={() => { setLightbox(false); setTimeout(() => fixRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); }}><I.Wand size={14} />{" "}{tr("Fix something…")}</button>
+                {shownRef !== approved && <button className="btn primary" onClick={() => { approve(shownRef); setLightbox(false); }}>{tr("Use this keyframe")}</button>}
+                <button className="btn ghost" onClick={() => setLightbox(false)}>{tr("Close")}</button>
               </div>
             </div>
           </div>
@@ -218,15 +219,15 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   );
 }
 
-const PROBLEM_NAME: Record<string, string> = { anatomy: "hands and body", collage: "collage", text: "text on the picture", identity: "wrong person", framing: "framing", missing: "missing person", artifact: "artifact", look: "style" };
+const PROBLEM_NAME: Record<string, string> = { anatomy: tr("hands and body"), collage: "collage", text: tr("text on the picture"), identity: tr("wrong person"), framing: "framing", missing: tr("missing person"), artifact: "artifact", look: "style" };
 
 /** Pure: what the keyframe check says, in words. `look` is a picture that passed but has a minor problem (soft hands) the filmmaker should see. */
 export function checkNotes(c: NonNullable<Job["still_check"]>): { state: "pass" | "fail" | "look" | "unchecked"; label: string; details: string[] } {
   const problems = c.problems ?? [];
-  if (c.ok === null || c.ok === undefined) return { state: "unchecked", label: "Not checked", details: [] };
-  if (c.ok === false) return { state: "fail", label: [...new Set(problems.map((p) => PROBLEM_NAME[p.kind] ?? p.kind))].join(", ") || "Check failed", details: problems.map((p) => p.detail) };
+  if (c.ok === null || c.ok === undefined) return { state: "unchecked", label: tr("Not checked"), details: [] };
+  if (c.ok === false) return { state: "fail", label: [...new Set(problems.map((p) => PROBLEM_NAME[p.kind] ?? p.kind))].join(", ") || tr("Check failed"), details: problems.map((p) => p.detail) };
   const minor = problems.filter((p) => p.severity === "minor");
-  return minor.length ? { state: "look", label: `Passed · look at the ${[...new Set(minor.map((p) => PROBLEM_NAME[p.kind] ?? p.kind))].join(", ")}`, details: minor.map((p) => p.detail) } : { state: "pass", label: "Check passed", details: [] };
+  return minor.length ? { state: "look", label: tr("Passed · look at the {n}", { n: [...new Set(minor.map((p) => PROBLEM_NAME[p.kind] ?? p.kind))].join(", ") }), details: minor.map((p) => p.detail) } : { state: "pass", label: tr("Check passed"), details: [] };
 }
 
 /** Keyframe check result on the preview. */

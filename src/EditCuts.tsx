@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { Fold } from "./Fold";
@@ -49,70 +50,70 @@ export function EditCutsSheet({ dir, onClose, onChanged, initialShot }: { dir: s
   useEffect(() => { if (st && !shot && st.shots[0]) setShot(st.shots[0].id); }, [st, shot]);
   const recipe = st?.recipes[shot];
 
-  const step = (direction: 1 | -1, unit: string) => c && call("step_cut", { left: c.left, right: c.right, direction, unit }, `Cut moved by a ${UNIT_LABEL[unit]}.`);
-  const go = () => c && call("move_cut", { left: c.left, right: c.right, to: Number(at), snap }, "Cut moved.");
+  const step = (direction: 1 | -1, unit: string) => c && call("step_cut", { left: c.left, right: c.right, direction, unit }, tr("Cut moved by a {n}.", { n: UNIT_LABEL[unit] }));
+  const go = () => c && call("move_cut", { left: c.left, right: c.right, to: Number(at), snap }, tr("Cut moved."));
 
   return (
-    <Sheet onDismiss={onClose} label="Edit cuts" className="ec-sheet">
+    <Sheet onDismiss={onClose} label={tr("Edit cuts")} className="ec-sheet">
       <div className="rv-head">
-        <div><h2>Edit cuts</h2><p className="sub">Move the cut between two shots on the song, or play a shot backwards or hold its picture still. The film and the song keep their exact length, no take is touched, and every change can be undone. Free.</p></div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+        <div><h2>{tr("Edit cuts")}</h2><p className="sub">{tr("Move the cut between two shots on the song, or play a shot backwards or hold its picture still. The film and the song keep their exact length, no take is touched, and every change can be undone. Free.")}</p></div>
+        <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close /></button>
       </div>
       {err && <div className="error-text" role="alert">{err}</div>}
       {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
-      {!st ? <p className="dim">Loading…</p> : st.cuts.length === 0 ? <p className="dim">This project has no neighbouring shots yet. Press Direct My Video first.</p> : <>
+      {!st ? <p className="dim">{tr("Loading…")}</p> : st.cuts.length === 0 ? <p className="dim">{tr("This project has no neighbouring shots yet. Press Direct My Video first.")}</p> : <>
         <div className="ec-main">
-          <ul className="ec-list" aria-label="Cuts">
+          <ul className="ec-list" aria-label={tr("Cuts")}>
             {st.cuts.map((x, i) => (
               <li key={`${x.left}|${x.right}`}><button className={`ec-cut ${i === cut ? "on" : ""}`} aria-pressed={i === cut} onClick={() => setCut(i)}>
                 <b>{cutLabel(x)}</b><span>{x.left_s.toFixed(2)} s | {x.right_s.toFixed(2)} s</span></button></li>))}
           </ul>
           {c && <div className="ec-panel">
             <h3>{cutLabel(c)}</h3>
-            <p className="dim">{c.left} is {clock(c.left_s)} long and {c.right} is {clock(c.right_s)}. Moving the cut gives one the time the other loses.{cutNote(c, st.min_shot_s) && <b className="ec-warn"> {cutNote(c, st.min_shot_s)}</b>}</p>
-            <div className="ec-steps" role="group" aria-label="Move the cut by">
+            <p className="dim">{tr("{left} is {a} long and {right} is {b}. Moving the cut gives one the time the other loses.", { left: c.left, a: clock(c.left_s), right: c.right, b: clock(c.right_s) })}{cutNote(c, st.min_shot_s) && <b className="ec-warn"> {cutNote(c, st.min_shot_s)}</b>}</p>
+            <div className="ec-steps" role="group" aria-label={tr("Move the cut by")}>
               {(["phrase", "downbeat", "beat", "frame"] as const).map((u) => (
                 <span key={u} className="ec-pair">
-                  <button className="btn" disabled={busy} onClick={() => step(-1, u)} aria-label={`Earlier by a ${UNIT_LABEL[u]}`}>◂ {UNIT_LABEL[u]}</button>
-                  <button className="btn" disabled={busy} onClick={() => step(1, u)} aria-label={`Later by a ${UNIT_LABEL[u]}`}>{UNIT_LABEL[u]} ▸</button>
+                  <button className="btn" disabled={busy} onClick={() => step(-1, u)} aria-label={tr("Earlier by a {n}", { n: UNIT_LABEL[u] })}>◂ {UNIT_LABEL[u]}</button>
+                  <button className="btn" disabled={busy} onClick={() => step(1, u)} aria-label={tr("Later by a {n}", { n: UNIT_LABEL[u] })}>{UNIT_LABEL[u]} ▸</button>
                 </span>))}
             </div>
             <div className="ec-go">
-              <label className="field"><span>Put the cut at (seconds)</span><input className="text-input" inputMode="decimal" value={at} onChange={(e) => setAt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(); }} /></label>
-              <label className="ly-check"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Snap to the song's marks (within {st.snap_s} s)</label>
-              <button className="btn primary" disabled={busy || !Number.isFinite(Number(at))} onClick={go}>Move the cut</button>
+              <label className="field"><span>{tr("Put the cut at (seconds)")}</span><input className="text-input" inputMode="decimal" value={at} onChange={(e) => setAt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(); }} /></label>
+              <label className="ly-check"><input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />{" "}{tr("Snap to the song's marks (within")}{" "}{st.snap_s} s)</label>
+              <button className="btn primary" disabled={busy || !Number.isFinite(Number(at))} onClick={go}>{tr("Move the cut")}</button>
             </div>
           </div>}
         </div>
 
-        <Fold id="ec-treat" title="Reverse or freeze a shot" hint={recipeSummary(recipe) === "none" ? "" : "set"} defaultOpen={!!recipe}>
-          <label className="field"><span>Shot</span>
+        <Fold id="ec-treat" title={tr("Reverse or freeze a shot")} hint={recipeSummary(recipe) === "none" ? "" : "set"} defaultOpen={!!recipe}>
+          <label className="field"><span>{tr("Shot")}</span>
             <select className="text-input" value={shot} onChange={(e) => setShot(e.target.value)}>{st.shots.map((s) => <option key={s.id} value={s.id}>{`${s.id}${st.recipes[s.id] ? " (treated)" : ""}`}</option>)}</select></label>
-          <p className="dim">Now: {recipeSummary(recipe)}.</p>
-          <label className="ly-check"><input type="checkbox" checked={!!recipe?.reverse} disabled={busy} onChange={(e) => call("set_recipe", { shot, reverse: e.target.checked }, e.target.checked ? "This shot will play backwards." : "Back to playing forwards.")} /> Play this shot backwards</label>
+          <p className="dim">{tr("Now:")}{" "}{recipeSummary(recipe)}.</p>
+          <label className="ly-check"><input type="checkbox" checked={!!recipe?.reverse} disabled={busy} onChange={(e) => call("set_recipe", { shot, reverse: e.target.checked }, e.target.checked ? tr("This shot will play backwards.") : tr("Back to playing forwards."))} />{" "}{tr("Play this shot backwards")}</label>
           <div className="ec-go">
-            <label className="field"><span>Hold the picture still at the</span>
-              <select className="text-input" value={freezeWhere} onChange={(e) => setFreezeWhere(e.target.value as "start" | "end")}><option value="end">end</option><option value="start">start</option></select></label>
-            <label className="field"><span>for (seconds)</span><input className="text-input" inputMode="decimal" value={freezeSec} onChange={(e) => setFreezeSec(e.target.value)} /></label>
-            <button className="btn" disabled={busy || !(Number(freezeSec) > 0)} onClick={() => call("set_recipe", { shot, freeze: { where: freezeWhere, seconds: Number(freezeSec) } }, "Freeze set.")}>Set the freeze</button>
-            <button className="btn" disabled={busy || !recipe?.freeze} onClick={() => call("set_recipe", { shot, freeze: {} }, "Freeze taken off.")}>Take the freeze off</button>
+            <label className="field"><span>{tr("Hold the picture still at the")}</span>
+              <select className="text-input" value={freezeWhere} onChange={(e) => setFreezeWhere(e.target.value as "start" | "end")}><option value="end">{tr("end")}</option><option value="start">{tr("start")}</option></select></label>
+            <label className="field"><span>{tr("for (seconds)")}</span><input className="text-input" inputMode="decimal" value={freezeSec} onChange={(e) => setFreezeSec(e.target.value)} /></label>
+            <button className="btn" disabled={busy || !(Number(freezeSec) > 0)} onClick={() => call("set_recipe", { shot, freeze: { where: freezeWhere, seconds: Number(freezeSec) } }, tr("Freeze set."))}>{tr("Set the freeze")}</button>
+            <button className="btn" disabled={busy || !recipe?.freeze} onClick={() => call("set_recipe", { shot, freeze: {} }, tr("Freeze taken off."))}>{tr("Take the freeze off")}</button>
           </div>
-          <p className="dim">A freeze never takes more than the shot can spare. Both are put on when the film is exported; the take itself is never changed. Speed and which part of the take shows are in the shot's Take window.</p>
+          <p className="dim">{tr("A freeze never takes more than the shot can spare. Both are put on when the film is exported; the take itself is never changed. Speed and which part of the take shows are in the shot's Take window.")}</p>
         </Fold>
 
-        <Fold id="ec-beat" title="Cut on the beat" hint={recipe?.punch ? "set" : ""} defaultOpen={!!recipe?.punch}>
-          <label className="field"><span>In shot</span>
+        <Fold id="ec-beat" title={tr("Cut on the beat")} hint={recipe?.punch ? "set" : ""} defaultOpen={!!recipe?.punch}>
+          <label className="field"><span>{tr("In shot")}</span>
             <select className="text-input" value={shot} onChange={(e) => setShot(e.target.value)}>{st.shots.map((s) => <option key={s.id} value={s.id}>{s.id}</option>)}</select></label>
-          <label className="field"><span>Cut every</span>
-            <select className="text-input" value={every} onChange={(e) => setEvery(e.target.value as BeatEvery)}><option value="beat">beat</option><option value="bar">bar</option><option value="2bars">two bars</option></select></label>
-          <div className="ec-go" role="group" aria-label="Close-ups">
-            {([[1.12, "Gentle close-ups"], [1.22, "Close-ups"], [1.4, "Tight close-ups"]] as const).map(([zoom, label]) => (
+          <label className="field"><span>{tr("Cut every")}</span>
+            <select className="text-input" value={every} onChange={(e) => setEvery(e.target.value as BeatEvery)}><option value="beat">{tr("beat")}</option><option value="bar">{tr("bar")}</option><option value="2bars">{tr("two bars")}</option></select></label>
+          <div className="ec-go" role="group" aria-label={tr("Close-ups")}>
+            {([[1.12, tr("Gentle close-ups")], [1.22, "Close-ups"], [1.4, tr("Tight close-ups")]] as const).map(([zoom, label]) => (
               <button key={zoom} className="btn" disabled={busy} aria-pressed={recipe?.punch?.zoom === zoom} onClick={() => call("set_recipe", { shot, punch: { every, zoom } }, "Close-ups set.")}>{label}</button>))}
-            <button className="btn" disabled={busy || !recipe?.punch} onClick={() => call("set_recipe", { shot, punch: {} }, "Close-ups taken off.")}>Take them off</button>
+            <button className="btn" disabled={busy || !recipe?.punch} onClick={() => call("set_recipe", { shot, punch: {} }, "Close-ups taken off.")}>{tr("Take them off")}</button>
           </div>
-          <p className="dim">The full picture and the close-up take turns, changing on the song. Put on when the film is exported; the take is never changed.</p>
+          <p className="dim">{tr("The full picture and the close-up take turns, changing on the song. Put on when the film is exported; the take is never changed.")}</p>
           {(st.takes?.[shot]?.length ?? 0) > 1 ? <fieldset>
-            <legend>Switch between takes of this performance</legend>
+            <legend>{tr("Switch between takes of this performance")}</legend>
             <ul className="ec-takes">
               {st.takes![shot].map((t, i) => {
                 const still = pictures[t.output], order = picked.indexOf(t.id);
@@ -120,21 +121,21 @@ export function EditCutsSheet({ dir, onClose, onChanged, initialShot }: { dir: s
                   <li key={t.id}><label className={`ec-take ${order >= 0 ? "on" : ""}`}>
                     <span className="ec-still">{still ? <img src={api.mediaUrl(`${dir}/${still}`)} alt="" /> : null}{order >= 0 && <b aria-hidden="true">{order + 1}</b>}</span>
                     <span className="ec-take-name"><input type="checkbox" checked={order >= 0} disabled={busy}
-                      onChange={(e) => setPicked((p) => e.target.checked ? [...p, t.id] : p.filter((x) => x !== t.id))} /> Take {i + 1}{t.in_use ? " · in use" : ""}</span>
-                    <span className="ec-take-model">{order === 0 ? "The base: its sound and length" : t.model}</span>
+                      onChange={(e) => setPicked((p) => e.target.checked ? [...p, t.id] : p.filter((x) => x !== t.id))} />{" "}{tr("Take")}{" "}{i + 1}{t.in_use ? tr(" · in use") : ""}</span>
+                    <span className="ec-take-model">{order === 0 ? tr("The base: its sound and length") : t.model}</span>
                   </label></li>);
               })}
             </ul>
-            <button className="btn" disabled={busy || picked.length < 2 || picked.length > 6} onClick={async () => { if (await call("switch_takes", { shot, takes: picked, every }, "Made a new take that switches between them. Your other takes are kept.")) setPicked([]); }}>Make the switching take</button>
-            <p className="dim">For lips to stay in time, choose takes of the same performance, such as one take in different outfits. Free; to go back, approve an earlier take.</p>
-          </fieldset> : <p className="dim">A shot with two or more video takes can also switch between them.</p>}
+            <button className="btn" disabled={busy || picked.length < 2 || picked.length > 6} onClick={async () => { if (await call("switch_takes", { shot, takes: picked, every }, tr("Made a new take that switches between them. Your other takes are kept."))) setPicked([]); }}>{tr("Make the switching take")}</button>
+            <p className="dim">{tr("For lips to stay in time, choose takes of the same performance, such as one take in different outfits. Free; to go back, approve an earlier take.")}</p>
+          </fieldset> : <p className="dim">{tr("A shot with two or more video takes can also switch between them.")}</p>}
         </Fold>
 
         <div className="rv-foot">
-          <button className="btn" disabled={busy || !st.can_undo} onClick={() => call("undo", {}, "Put back.")}>Undo</button>
-          <button className="btn" disabled={busy || !st.can_redo} onClick={() => call("redo", {}, "Done again.")}>Redo</button>
-          <span className="dim">{st.history.length ? `Last change: ${st.history[st.history.length - 1].what}.` : "No changes yet."} The film is {clock(st.total_s)} long, as the song is.</span>
-          <div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>Close</button>
+          <button className="btn" disabled={busy || !st.can_undo} onClick={() => call("undo", {}, tr("Put back."))}>{tr("Undo")}</button>
+          <button className="btn" disabled={busy || !st.can_redo} onClick={() => call("redo", {}, tr("Done again."))}>{tr("Redo")}</button>
+          <span className="dim">{st.history.length ? tr("Last change: {what}.", { what: st.history[st.history.length - 1].what }) : tr("No changes yet.")}{" "}{tr("The film is")}{" "}{clock(st.total_s)}{" "}{tr("long, as the song is.")}</span>
+          <div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>{tr("Close")}</button>
         </div>
       </>}
     </Sheet>

@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Sheet } from "./Sheet";
@@ -48,45 +49,45 @@ export function MakeMyFilmSheet({ dir, onClose, initial }: { dir: string; onClos
   const stage = run ? stageOf(run) : "keyframes";
 
   return (
-    <Sheet onDismiss={onClose} label="Make my film" className="mmf-sheet">
+    <Sheet onDismiss={onClose} label={tr("Make my film")} className="mmf-sheet">
       <div className="rv-head">
-        <div><h2>Make my film</h2><p className="sub">Makes the keyframes and the videos on the cloud, then puts the film together, while you do something else. You set the most it may spend. It checks that limit before every batch and stops there. Nothing is charged until you press Start.</p></div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close"><I.Close /></button>
+        <div><h2>{tr("Make my film")}</h2><p className="sub">{tr("Makes the keyframes and the videos on the cloud, then puts the film together, while you do something else. You set the most it may spend. It checks that limit before every batch and stops there. Nothing is charged until you press Start.")}</p></div>
+        <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close /></button>
       </div>
       {err && <div className="error-text" role="alert">{err}</div>}
 
-      {running && run && <section className="mmf-run" aria-label="Progress">
+      {running && run && <section className="mmf-run" aria-label={tr("Progress")}>
         <p className="mmf-stage" role="status"><I.Film size={16} /> {stageLine(run)}</p>
-        <div className="mmf-bar" role="progressbar" aria-label="Spent so far" aria-valuemin={0} aria-valuemax={run.cap_usd ?? 0} aria-valuenow={run.spent_usd ?? 0}><span style={{ width: `${spentFraction(run) * 100}%` }} /></div>
-        <p className="dim">Spent {usd(run.spent_usd ?? 0)} of the {usd(run.cap_usd ?? 0)} you allowed. You can close this: it carries on while PULSEFRAME stays open.</p>
-        <div className="mmf-actions"><button className="btn" disabled={busy} onClick={stop}>Stop after this batch</button></div>
+        <div className="mmf-bar" role="progressbar" aria-label={tr("Spent so far")} aria-valuemin={0} aria-valuemax={run.cap_usd ?? 0} aria-valuenow={run.spent_usd ?? 0}><span style={{ width: `${spentFraction(run) * 100}%` }} /></div>
+        <p className="dim">{tr("Spent")}{" "}{usd(run.spent_usd ?? 0)}{" "}{tr("of the")}{" "}{usd(run.cap_usd ?? 0)}{" "}{tr("you allowed. You can close this: it carries on while PULSEFRAME stays open.")}</p>
+        <div className="mmf-actions"><button className="btn" disabled={busy} onClick={stop}>{tr("Stop after this batch")}</button></div>
       </section>}
 
-      {finished && run && <section className="mmf-run" aria-label="Result">
+      {finished && run && <section className="mmf-run" aria-label={tr("Result")}>
         <p className={stage === "stopped" ? "error-text" : "status-ok"} role="status">{stage === "stopped" ? <I.Alert size={16} /> : <I.Check size={16} />} {stageLine(run)}</p>
-        <p className="dim">Spent {usd(run.spent_usd ?? 0)} of the {usd(run.cap_usd ?? 0)} you allowed.</p>
-        {run.export && <div className="mmf-actions"><button className="btn primary" onClick={() => revealItemInDir(run.export!).catch(() => {})}>Show the film in its folder</button></div>}
+        <p className="dim">{tr("Spent")}{" "}{usd(run.spent_usd ?? 0)}{" "}{tr("of the")}{" "}{usd(run.cap_usd ?? 0)}{" "}{tr("you allowed.")}</p>
+        {run.export && <div className="mmf-actions"><button className="btn primary" onClick={() => revealItemInDir(run.export!).catch(() => {})}>{tr("Show the film in its folder")}</button></div>}
         {run.error && <p className="error-text" role="alert">{run.error}</p>}
       </section>}
 
-      {!running && plan && <section className="mmf-plan" aria-label="What it would take">
-        <h3>{finished ? "Carry on or start again" : "What it would take"}</h3>
+      {!running && plan && <section className="mmf-plan" aria-label={tr("What it would take")}>
+        <h3>{finished ? tr("Carry on or start again") : tr("What it would take")}</h3>
         <table className="mmf-table"><tbody>
-          <tr><th scope="row">Keyframes</th><td>{plan.keyframes} on {plan.keyframe_model}</td><td>about {usd(plan.keyframe_usd)}</td></tr>
-          <tr><th scope="row">Videos</th><td>{plan.videos} on {plan.video_model}</td><td>about {usd(plan.video_usd)}</td></tr>
-          <tr><th scope="row">The finished film</th><td>1080p, with your song</td><td>free</td></tr>
-          <tr className="mmf-total"><th scope="row">All together</th><td /><td>about {usd(plan.total_usd)}</td></tr>
+          <tr><th scope="row">{tr("Keyframes")}</th><td>{tr("{keyframes} on {keyframe_model}", { keyframes: plan.keyframes, keyframe_model: plan.keyframe_model })}</td><td>{tr("about")}{" "}{usd(plan.keyframe_usd)}</td></tr>
+          <tr><th scope="row">{tr("Videos")}</th><td>{tr("{videos} on {video_model}", { videos: plan.videos, video_model: plan.video_model })}</td><td>{tr("about")}{" "}{usd(plan.video_usd)}</td></tr>
+          <tr><th scope="row">{tr("The finished film")}</th><td>{tr("1080p, with your song")}</td><td>{tr("free")}</td></tr>
+          <tr className="mmf-total"><th scope="row">{tr("All together")}</th><td /><td>{tr("about")}{" "}{usd(plan.total_usd)}</td></tr>
         </tbody></table>
-        {plan.missing_references > 0 && <p className="mmf-warn" role="note"><I.Alert size={14} /> {plan.missing_references} reference picture{plan.missing_references === 1 ? " is" : "s are"} not made yet, so a character may look different from shot to shot. Make them first for a steadier film.</p>}
-        <label className="field mmf-cap"><span>The most it may spend</span>
+        {plan.missing_references > 0 && <p className="mmf-warn" role="note"><I.Alert size={14} /> {plan.missing_references === 1 ? tr("{n} reference picture is not made yet, so a character may look different from shot to shot. Make them first for a steadier film.", { n: plan.missing_references }) : tr("{n} reference pictures are not made yet, so a character may look different from shot to shot. Make them first for a steadier film.", { n: plan.missing_references })}</p>}
+        <label className="field mmf-cap"><span>{tr("The most it may spend")}</span>
           <span className="mmf-capbox"><b>$</b><input className="text-input" inputMode="decimal" value={capText} onChange={(e) => setCapText(e.target.value)} aria-invalid={!!problem} aria-describedby="mmf-cap-note" /></span></label>
         <p id="mmf-cap-note" className={problem ? "error-text" : "dim"}>{problem || coverage(plan, cap)}</p>
-        <p className="dim">The prices are estimates (real ones can be higher, and a clip sometimes has to be made again), which is why it counts what the project has really been charged before every batch and keeps a margin. The film is put together only once every shot that could be made has been.</p>
-        <div className="mmf-actions"><button className="btn primary" disabled={busy || cap === null || !!problem} onClick={start}>{cap === null ? "Start" : `Start, for up to ${usd(cap)}`}</button></div>
+        <p className="dim">{tr("The prices are estimates (real ones can be higher, and a clip sometimes has to be made again), which is why it counts what the project has really been charged before every batch and keeps a margin. The film is put together only once every shot that could be made has been.")}</p>
+        <div className="mmf-actions"><button className="btn primary" disabled={busy || cap === null || !!problem} onClick={start}>{cap === null ? tr("Start") : tr("Start, for up to {n}", { n: usd(cap) })}</button></div>
       </section>}
-      {!running && !plan && !err && <p className="dim">Pricing the film…</p>}
+      {!running && !plan && !err && <p className="dim">{tr("Pricing the film…")}</p>}
 
-      <div className="rv-foot"><span className="dim">Your approval covers only what is shown here, up to the limit. Stop any time.</span><div style={{ flex: 1 }} /><button className="btn" onClick={onClose}>Close</button></div>
+      <div className="rv-foot"><span className="dim">{tr("Your approval covers only what is shown here, up to the limit. Stop any time.")}</span><div style={{ flex: 1 }} /><button className="btn" onClick={onClose}>{tr("Close")}</button></div>
     </Sheet>
   );
 }

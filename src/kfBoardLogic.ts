@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 export type KfOptions = { chosen: string | null; options: { job: string; image: string; rejected: boolean; check: boolean | null }[]; active: number; failed: number };
 export type KfStatus = "approved" | "choose" | "rendering" | "failed" | "missing" | "locked";
 
@@ -11,7 +12,7 @@ export function kfStatus(o: KfOptions | undefined, locked = false): KfStatus {
   return "missing";
 }
 
-export const KF_LABEL: Record<KfStatus, string> = { approved: "Approved", choose: "Ready: choose one", rendering: "Rendering", failed: "Failed", missing: "Not made yet", locked: "Locked" };
+export const KF_LABEL: Record<KfStatus, string> = { approved: "Approved", choose: "Ready: choose one", rendering: "Rendering", failed: "Failed", missing: t("Not made yet"), locked: "Locked" };
 
 /** Counts for the progress line over the shots in view. Pure. */
 export function kfSummary(ids: string[], opts: Record<string, KfOptions | undefined>, locked: Set<string> = new Set()): Record<KfStatus, number> & { total: number; done: number } {
@@ -22,7 +23,7 @@ export function kfSummary(ids: string[], opts: Record<string, KfOptions | undefi
 
 /** The progress sentence. Pure. */
 export function kfLine(s: ReturnType<typeof kfSummary>): string {
-  const bits = [s.rendering && `${s.rendering} rendering`, s.choose && `${s.choose} ready to choose`, s.failed && `${s.failed} failed`, s.missing && `${s.missing} not made yet`].filter(Boolean);
+  const bits = [s.rendering && t("{n} rendering", { n: s.rendering }), s.choose && t("{n} ready to choose", { n: s.choose }), s.failed && t("{n} failed", { n: s.failed }), s.missing && t("{n} not made yet", { n: s.missing })].filter(Boolean);
   return `${s.done} of ${s.total} approved${bits.length ? " · " + bits.join(" · ") : ""}`;
 }
 

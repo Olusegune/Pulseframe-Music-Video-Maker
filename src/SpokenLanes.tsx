@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { api, type SpokenLine, type SpokenRead } from "./api";
 
@@ -50,17 +51,17 @@ export function SpokenLanes({ dir, pps, top, onCount, onOpen, onSeek }: {
     try { setR(await api.spoken(dir, "set_lines", { lines: r.lines, muted })); window.dispatchEvent(new Event(SPOKEN_CHANGED)); } catch { /* the lane stays as it was */ }
   };
   return (
-    <div className="tl-spoken" style={{ top, height: rows.length * SPOKEN_ROW_H + 2 }} aria-label="Spoken lines on the timeline">
+    <div className="tl-spoken" style={{ top, height: rows.length * SPOKEN_ROW_H + 2 }} aria-label={tr("Spoken lines on the timeline")}>
       {rows.map((row, i) => {
         const hue = speakerHue(row.speaker);
         return (
           <div key={row.speaker} className={`sp-row ${row.muted ? "muted" : ""}`} style={{ top: i * SPOKEN_ROW_H, ["--sp-hue" as string]: hue }}>
             <button className="sp-name" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); toggle(row); }} aria-pressed={row.muted}
-                    title={row.muted ? `${row.speaker} is muted: click to hear them again` : `Mute ${row.speaker} (left out of the film's sound and the editor files)`}>
+                    title={row.muted ? tr("{speaker} is muted: click to hear them again", { speaker: row.speaker }) : tr("Mute {speaker} (left out of the film's sound and the editor files)", { speaker: row.speaker })}>
               {row.speaker}</button>
             {row.lines.map((l) => (
               <div key={l.id} role="button" tabIndex={0} className={`sp-bar ${l.state === "voiced" || l.state === "recorded" ? "" : "pending"} ${l.onscreen ? "on-screen" : ""}`}
-                   style={{ left: l.start * pps, width: Math.max(18, lineSeconds(l) * pps) }} title={`${l.character}: ${l.text}${l.onscreen ? " (shown speaking)" : " (voice-over)"}`}
+                   style={{ left: l.start * pps, width: Math.max(18, lineSeconds(l) * pps) }} title={`${l.character}: ${l.text}${l.onscreen ? tr(" (shown speaking)") : " (voice-over)"}`}
                    onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onSeek(l.start); onOpen(l.id); }}
                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSeek(l.start); onOpen(l.id); } }}>{l.text}</div>
             ))}
