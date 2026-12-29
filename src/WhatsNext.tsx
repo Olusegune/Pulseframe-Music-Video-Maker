@@ -31,10 +31,10 @@ export function WhatsNext({ projectKey = "", test, onOpenTest, onTest, look, onL
       body: <span>{t("Before you render everything,")}{" "}<b>{t("test one shot")}</b>: <b>{test.id}</b>{test.why.length ? t(" has {n}", { n: test.why.join(", ") }) : ""}{t(". If it looks right, render the rest.")}</span>,
       actions: <>{onOpenTest && <button className="btn small" onClick={() => onOpenTest(test.id)}>{t("Open {id}", { id: test.id })}</button>}
         {onTest && <button className="btn small primary" onClick={onTest} title={t("Shows the price first")}>{t("Test it…")}</button>}</> },
-    look && { key: `look:${look.title}:${look.more}`, name: "look check", cls: "g-look", icon: <I.Lens size={13} />,
+    look && { key: `look:${look.title}:${look.more}`, name: t("look check"), cls: "g-look", icon: <I.Lens size={13} />,
       body: <span>{t("Look check:")}{" "}<b>{look.title}</b>{look.more > 0 ? t(" (and {more} more)", { more: look.more }) : ""}{t(". Free to fix, and cheaper now than after the videos.")}</span>,
       actions: onLook && <button className="btn small" onClick={onLook}>{t("See it")}</button> },
-    tip && { key: `tip:${tip.text}`, name: "next step", cls: "g-tip", icon: <I.Sparkle size={13} />,
+    tip && { key: `tip:${tip.text}`, name: t("next step"), cls: "g-tip", icon: <I.Sparkle size={13} />,
       body: <span>{t("Next, free: {text}", { text: tip.text })}</span>,
       actions: <>{onTip && <button className="btn small" onClick={onTip}>{tip.label}</button>}
         {onPrepare && <button className="btn small ghost" onClick={onPrepare} title={t("Listens to the voices, designs the dance if there is none and runs every free check. Nothing is sent or charged.")}>{t("Prepare everything (free)")}</button>}</> },

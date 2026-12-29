@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /** Which shot to render first, before the rest: the one that shows the most of what can go wrong (a mouth to sync, a body to dance, a feeling to read). One cheap render of it tells you whether the project's settings work before you pay for the other shots. */
 export type TestCandidate = { id: string; start: number; end: number; framing?: string; performers?: string[]; emotion?: string; text?: string };
 export type Lyric = { start?: number | null; end?: number | null };
@@ -15,10 +16,10 @@ export function pickTestShot(shots: TestCandidate[], keyframes: Record<string, s
     const heard = lyrics.reduce((a, l) => (l.start == null ? a : a + Math.max(0, Math.min(l.end ?? l.start, s.end) - Math.max(l.start, s.start))), 0);
     const who = (s.performers ?? []).length > 0;
     const framing = s.framing ?? "";
-    if (who && heard >= 1) { score += 4; why.push("a mouth to sync to the song"); }
-    if (who && CLOSE.test(framing) && !WIDE.test(framing)) { score += 2; why.push("a face close enough to judge"); }
-    if (who && DANCE.test(s.text ?? "")) { score += 2; why.push("a dance move"); }
-    if (who && s.emotion) { score += 1; why.push(`the feeling “${s.emotion}”`); }
+    if (who && heard >= 1) { score += 4; why.push(t("a mouth to sync to the song")); }
+    if (who && CLOSE.test(framing) && !WIDE.test(framing)) { score += 2; why.push(t("a face close enough to judge")); }
+    if (who && DANCE.test(s.text ?? "")) { score += 2; why.push(t("a dance move")); }
+    if (who && s.emotion) { score += 1; why.push(t("the feeling “{emotion}”", { emotion: s.emotion })); }
     if (who) score += 1;
     if (s.end - s.start >= 2 && s.end - s.start <= 6) score += 1;                 // long enough to read, short enough to be cheap
     if (!best || score > best.score) best = { id: s.id, score, why };

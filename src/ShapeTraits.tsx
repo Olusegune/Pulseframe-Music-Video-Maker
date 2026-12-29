@@ -78,7 +78,7 @@ export function ShapeTraits({ p, saved, change, onReset }: { p: P.ProportionProf
           const out = !lv ? replaces(p, t.id) : null;
           const art = traitArt(t.id);
           return <div key={t.id} className={`st-card ${lv ? "on" : ""}`} title={t.hint}>
-            <button type="button" className="st-pic" aria-pressed={!!lv} aria-label={`${t.label}${lv ? `, on, ${S.levelLabel[lv as S.Level]}` : ", off"}`} onClick={() => press(t.id)}>
+            <button type="button" className="st-pic" aria-pressed={!!lv} aria-label={`${t.label}${lv ? tr(", on, {n}", { n: S.levelLabel[lv as S.Level] }) : tr(", off")}`} onClick={() => press(t.id)}>
               {art ? <img src={art.src} srcSet={art.srcSet} alt="" width={140} height={140} loading="lazy" /> : <span className="st-blank" aria-hidden="true" />}
               {lv > 0 && <span className="st-tick" aria-hidden="true">✓</span>}
             </button>

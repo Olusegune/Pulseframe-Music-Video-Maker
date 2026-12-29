@@ -8,23 +8,23 @@ import { VoiceCast } from "./VoiceCast";
 import * as I from "./icons";
 
 export const STATE_LABEL: Record<NonNullable<SpokenLine["state"]>, string> = {
-  voiced: "Voiced", recorded: "Your recording", "to voice": "Not voiced yet", "no voice": "Needs a voice", stale: "Words changed",
+  voiced: "Voiced", recorded: t("Your recording"), "to voice": t("Not voiced yet"), "no voice": t("Needs a voice"), stale: t("Words changed"),
 };
 
 /** The one sentence under the lines that says what is left to do. Pure. */
 export function spokenSummary(r: Pick<SpokenRead, "lines" | "to_make" | "missing_voice">): string {
-  if (!r.lines.length) return "No spoken lines yet. Add one where someone talks, or a narrator speaks.";
+  if (!r.lines.length) return t("No spoken lines yet. Add one where someone talks, or a narrator speaks.");
   if (r.missing_voice.length) return `${r.missing_voice.join(", ")} ${r.missing_voice.length === 1 ? "needs" : "need"} a voice before their lines can be voiced.`;
   if (r.to_make) return `${r.to_make} ${r.to_make === 1 ? "line is" : "lines are"} not voiced yet.`;
-  return `All ${r.lines.length} ${r.lines.length === 1 ? "line is" : "lines are"} voiced and on the soundtrack.`;
+  return t("All {n} {n2} voiced and on the soundtrack.", { n: r.lines.length, n2: r.lines.length === 1 ? "line is" : "lines are" });
 }
 
 /** A line's price, in words the person can weigh. Pure. */
 export function priceText(e: Pick<SpokenEstimate, "usd" | "eleven_credits" | "eleven_characters" | "basis">): string {
   const parts: string[] = [];
-  if (e.usd) parts.push(`about $${e.usd.toFixed(2)} on fal`);
-  if (e.eleven_credits) parts.push(`about ${e.eleven_credits.toLocaleString()} ElevenLabs credits (${(e.eleven_characters ?? 0).toLocaleString()} characters of your plan)`);
-  return parts.length ? parts.join(" and ") : e.usd === null ? "a price the voice service doesn't publish" : "nothing";
+  if (e.usd) parts.push(t("about ${n} on fal", { n: e.usd.toFixed(2) }));
+  if (e.eleven_credits) parts.push(t("about {n} ElevenLabs credits ({n2} characters of your plan)", { n: e.eleven_credits.toLocaleString(), n2: (e.eleven_characters ?? 0).toLocaleString() }));
+  return parts.length ? parts.join(" and ") : e.usd === null ? t("a price the voice service doesn't publish") : "nothing";
 }
 
 const blank = (start: number, character: string): SpokenLine => ({ id: "", character, text: "", start, emotion: null, onscreen: false, duck: true });
@@ -83,7 +83,7 @@ export function SpokenLinesSheet({ dir, time, onClose, onChanged }: { dir: strin
     if (typeof file !== "string") return;
     const saved = await api.spoken(dir, "set_lines", { lines: payload(), muted: r?.muted ?? [] });
     const id = saved.lines.find((l) => l.start === Number(lines[i].start) && l.character === lines[i].character && l.text === lines[i].text)?.id;
-    if (!id) throw new Error("Save the line first, then add its recording.");
+    if (!id) throw new Error(t("Save the line first, then add its recording."));
     take(await api.spoken(dir, "set_recording", { line: id, file })); onChanged?.();
   });
   const unrecord = (i: number) => guard("record", async () => {
@@ -100,7 +100,7 @@ export function SpokenLinesSheet({ dir, time, onClose, onChanged }: { dir: strin
   });
   const hear = async (who: string) => {
     const el = r?.voices[who]?.provider === "elevenlabs";
-    if (!await ask(`Play a short sample of ${who}'s voice? ${el ? "It uses a few credits from your ElevenLabs plan" : "It costs a fraction of a cent on fal (MiniMax)"}; the same sample is free afterwards.`)) return null;
+    if (!await ask(t("Play a short sample of {who}'s voice? {n}; the same sample is free afterwards.", { who, n: el ? t("It uses a few credits from your ElevenLabs plan") : t("It costs a fraction of a cent on fal (MiniMax)") }))) return null;
     const x = await api.spoken<{ path: string }>(dir, "preview", { character: who, confirmed: true });
     return api.mediaUrl(x.path);
   };

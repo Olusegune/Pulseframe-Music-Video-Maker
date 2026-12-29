@@ -25,14 +25,14 @@ function ConnectAI({ dir }: { dir: string }) {
       <h4>{t("Claude Desktop")}</h4>
       <p className="dim">{t("Settings → Developer → Edit Config. Add this inside")}{" "}<code>mcpServers</code>{" "}{t("(or use the whole block if there is none), save, and restart Claude.")}</p>
       <pre className="ag-pre" tabIndex={0}>{c.desktop_config}</pre>
-      <button className="btn small" onClick={() => copy(c.desktop_config, "The settings")}>{t("Copy the settings")}</button>
+      <button className="btn small" onClick={() => copy(c.desktop_config, t("The settings"))}>{t("Copy the settings")}</button>
       <h4>{t("Claude Code")}</h4>
       <pre className="ag-pre" tabIndex={0}>{claudeCodeCommand(c)}</pre>
-      <button className="btn small" onClick={() => copy(claudeCodeCommand(c), "The command")}>{t("Copy the command")}</button>
+      <button className="btn small" onClick={() => copy(claudeCodeCommand(c), t("The command"))}>{t("Copy the command")}</button>
       <h4>{t("ChatGPT and other web programs")}</h4>
       <p className="dim">{t("These cannot start a program on your computer; they need an address on the internet. PULSEFRAME can run a server that answers only on this computer and only to a secret token. Reaching it from the web means you open a tunnel to it yourself, and then anyone with the token can read this project (not change it: they can only suggest). Run this in a terminal, keep it open while you work, and close it when you are done:")}</p>
       <pre className="ag-pre" tabIndex={0}>{c.http_command}</pre>
-      <button className="btn small" onClick={() => copy(c.http_command, "The command")}>{t("Copy the command")}</button>
+      <button className="btn small" onClick={() => copy(c.http_command, t("The command"))}>{t("Copy the command")}</button>
       <p className="dim">{t("It prints the address and the token once. Give a tunnel's host name with")}{" "}<code>--allow-host name</code>{t(". Making a film is not offered this way.")}</p>
       <div style={{ marginTop: 10 }}><button className="btn small" onClick={check}>{t("Check that the engine answers")}</button> <span className="dim" role="status">{note}</span></div>
     </div>

@@ -111,9 +111,9 @@ export function useShowOvernight(dir: string, items: ShowItem[], reload: () => P
     const todo = items.filter((i) => i.kind !== "intermission" && i.shots > 0 && i.rendered < i.shots);
     const skipped = items.filter((i) => i.kind !== "intermission" && i.shots === 0);
     if (!todo.length) { say(tr("Nothing to render overnight: direct each number and scene first (Open it, then Direct).")); return; }
-    if (!await ask(`Render overnight: ${todo.length} number${todo.length === 1 ? "" : "s"} and scene${todo.length === 1 ? "" : "s"}, one after another, on your ComfyUI.\n\n`
-      + (skipped.length ? `Not directed yet, so skipped: ${skipped.map((i) => i.title).join(", ")}.\n\n` : "")
-      + "Leave PULSEFRAME and ComfyUI running. It stops if the show's budget is reached, then exports the show. Start?")) return;
+    if (!await ask(tr("Render overnight: {n} number{n2} and scene{n3}, one after another, on your ComfyUI.\n\n", { n: todo.length, n2: todo.length === 1 ? "" : "s", n3: todo.length === 1 ? "" : "s" })
+      + (skipped.length ? tr("Not directed yet, so skipped: {n}.\n\n", { n: skipped.map((i) => i.title).join(", ") }) : "")
+      + tr("Leave PULSEFRAME and ComfyUI running. It stops if the show's budget is reached, then exports the show. Start?"))) return;
     stop.current = false;
     let failed = "";
     try {
@@ -138,7 +138,7 @@ export function useShowOvernight(dir: string, items: ShowItem[], reload: () => P
         }
         if (alive.current) await reload();
       }
-      if (alive.current && !stop.current && !failed) { setNight({ msg: "Exporting the show…" }); await exportShow(); }
+      if (alive.current && !stop.current && !failed) { setNight({ msg: tr("Exporting the show…") }); await exportShow(); }
     } catch (e) { failed = errorText(e); }
     current.current = null;
     if (alive.current) { setNight(null); await reload().catch(() => {}); if (failed) say(failed); else if (stop.current) say(tr("Overnight stopped.")); }

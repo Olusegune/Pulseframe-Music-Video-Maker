@@ -35,7 +35,7 @@ export function AffectedShots({ dir, itemId, onClose, onChanged }: { dir: string
         <button className="icon-btn" onClick={onClose} aria-label={t("Close")}><I.Close size={18} /></button></div>
       <p className="sub">{t("These shots keep their picture unless you change it. Changing it keeps their keyframes, takes and approvals, and renders nothing.")}</p>
       {data && <>
-        <div className="lib-scope">{t("Now:")}{" "}{pic(data.current, `Current picture of ${data.name}`)}</div>
+        <div className="lib-scope">{t("Now:")}{" "}{pic(data.current, t("Current picture of {name}", { name: data.name }))}</div>
         {data.shots.length === 0 && <p className="dim">{t("Every shot is on the current picture.")}</p>}
         {data.shots.filter((s) => !s.locked).length > 1 && <button className="link" disabled={busy}
           onClick={() => { const open = data.shots.filter((s) => !s.locked).map((s) => s.id); setChosen(new Set(chosen.size === open.length ? [] : open)); }}>
@@ -43,8 +43,8 @@ export function AffectedShots({ dir, itemId, onClose, onChanged }: { dir: string
         {data.shots.map((s) => (
           <label key={s.id} className="lib-scope">
             <input type="checkbox" checked={chosen.has(s.id)} disabled={s.locked || busy} onChange={() => flip(s.id)} />
-            <b className="num">{s.id}</b> {pic(s.picture, `Picture shot ${s.id} uses`)}
-            <span className="dim">{[s.approved && "take approved", s.locked && "locked: unlock it to change", s.assumed && "assumed: made before pictures were recorded"].filter(Boolean).join(" · ")}</span>
+            <b className="num">{s.id}</b> {pic(s.picture, t("Picture shot {id} uses", { id: s.id }))}
+            <span className="dim">{[s.approved && t("take approved"), s.locked && "locked: unlock it to change", s.assumed && "assumed: made before pictures were recorded"].filter(Boolean).join(" · ")}</span>
           </label>
         ))}
       </>}

@@ -6,12 +6,12 @@ import * as I from "./icons";
 
 /** A price in words. Pure. */
 export function priceText(m: Pick<FoundModel, "price_usd">): string {
-  return m.price_usd == null ? "price shown before you render" : `about $${m.price_usd.toFixed(2)} per 5-second shot`;
+  return m.price_usd == null ? t("price shown before you render") : t("about ${n} per 5-second shot", { n: m.price_usd.toFixed(2) });
 }
 
 /** The line at the top. Pure. */
 export function discoverySummary(d: Pick<Discovery, "new" | "cheap" | "cloud"> & { newer?: number }): string {
-  if (!d.cloud.length) return "No Wan, LTX or similar models were found in the providers' lists yet.";
+  if (!d.cloud.length) return t("No Wan, LTX or similar models were found in the providers' lists yet.");
   const bits = [d.new ? `${d.new} new since the last look` : "", d.newer ? `${d.newer} newer than the version PULSEFRAME uses` : "", d.cheap ? `${d.cheap} at or under the cheap line` : ""].filter(Boolean);
   return `${d.cloud.length} budget, open-weight and flagship video models found${bits.length ? ": " + bits.join(", ") : ""}.`;
 }

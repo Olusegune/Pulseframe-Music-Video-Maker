@@ -6,15 +6,15 @@ import * as I from "./icons";
 
 /** The parts of "make a picture" shared by the Create window and an asset's own page: writing help, added reference pictures and shape. */
 
-export const SHAPES = [["", "Best for this kind"], ["1:1", "Square 1:1"], ["3:2", "Landscape 3:2"], ["2:3", "Portrait 2:3"], ["4:3", "Landscape 4:3"], ["3:4", "Portrait 3:4"], ["16:9", "Wide 16:9"], ["9:16", "Tall 9:16"]];
+export const SHAPES = [["", tr("Best for this kind")], ["1:1", "Square 1:1"], ["3:2", "Landscape 3:2"], ["2:3", "Portrait 2:3"], ["4:3", "Landscape 4:3"], ["3:4", "Portrait 3:4"], ["16:9", "Wide 16:9"], ["9:16", "Tall 9:16"]];
 export const MAX_REFS = 3;
 type Help = { prompt: string; source: "ai" | "template"; add: string[] };
 export type Sent = { shape?: string | null; refs_asked?: number; refs_sent?: number };
 
 /** What the model will not do as asked, in plain words. */
 export const sentNotes = (est: Sent | null, shape: string): string[] => [
-  est?.shape === null ? "This model chooses its own shape." : est?.shape && est.shape !== shape ? `This model makes ${est.shape}, the nearest to ${shape}.` : "",
-  est?.refs_asked && (est.refs_sent ?? 0) < est.refs_asked ? (est.refs_sent ? `This model looks at only ${est.refs_sent} of the ${est.refs_asked} pictures.` : "This model cannot look at pictures: choose an edit or image-to-image model.") : "",
+  est?.shape === null ? tr("This model chooses its own shape.") : est?.shape && est.shape !== shape ? tr("This model makes {shape}, the nearest to {shape2}.", { shape: est.shape, shape2: shape }) : "",
+  est?.refs_asked && (est.refs_sent ?? 0) < est.refs_asked ? (est.refs_sent ? tr("This model looks at only {refs_sent} of the {refs_asked} pictures.", { refs_sent: est.refs_sent, refs_asked: est.refs_asked }) : tr("This model cannot look at pictures: choose an edit or image-to-image model.")) : "",
 ].filter(Boolean);
 
 /** "Help me write it": a suggestion shown beside your words, used only if you say so. */

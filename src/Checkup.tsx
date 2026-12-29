@@ -4,7 +4,7 @@ import { ListEmpty, ListGroup, ListRow, ListSheet, ShotChips } from "./ListSheet
 import { api, errorText, type CheckItem, type Checkup, type PrepareResult } from "./api";
 import * as I from "./icons";
 
-export const LEVEL_TITLE: Record<CheckItem["level"], string> = { fix: "Fix first", look: "Worth a look", note: t("For your information") };
+export const LEVEL_TITLE: Record<CheckItem["level"], string> = { fix: t("Fix first"), look: t("Worth a look"), note: t("For your information") };
 
 /** The list in the order it is read: what to fix, what to look at, what is only a note. Pure. */
 export function groupItems(items: CheckItem[]): { level: CheckItem["level"]; title: string; items: CheckItem[] }[] {
@@ -13,7 +13,7 @@ export function groupItems(items: CheckItem[]): { level: CheckItem["level"]; tit
 
 /** The one sentence at the top. Pure. */
 export function checkSummary(r: Pick<Checkup, "summary" | "clean">): string {
-  if (r.clean) return "Nothing to fix. Every free check came back clean.";
+  if (r.clean) return t("Nothing to fix. Every free check came back clean.");
   const { fix, look, note } = r.summary;
   return [fix ? `${fix} to fix` : "", look ? `${look} worth a look` : "", note ? `${note} for your information` : ""].filter(Boolean).join(" · ");
 }
@@ -33,8 +33,8 @@ export function CheckupSheet({ dir, onClose, onOpen, onShot, prepareFirst = fals
   useEffect(() => { if (prepareFirst) prepare(); else run(); }, [run, prepare, prepareFirst]);
   const failed = (res?.ran ?? []).filter((r) => !r.ok);
   return (
-    <ListSheet label={t("Check my video")} title={t("Check my video")} className="ck-sheet" onClose={onClose} status={busy ? "Looking at everything…" : res ? checkSummary(res) : ""}
-               intro="Every free check in one go. Nothing is sent anywhere, nothing is charged and nothing is changed."
+    <ListSheet label={t("Check my video")} title={t("Check my video")} className="ck-sheet" onClose={onClose} status={busy ? t("Looking at everything…") : res ? checkSummary(res) : ""}
+               intro={t("Every free check in one go. Nothing is sent anywhere, nothing is charged and nothing is changed.")}
                footNote={res ? `Checked: ${res.ran.filter((r) => r.ok).map((r) => r.name).join(", ")}.` : ""}
                foot={<>
                  <button className="btn" disabled={busy} onClick={prepare} title={t("Listens to the voices, designs the dance if there is none and runs every free check. Nothing is sent or charged.")}>{t("Prepare my video (free)")}</button>

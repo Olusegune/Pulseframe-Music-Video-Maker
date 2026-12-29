@@ -10,14 +10,14 @@ import { savedScale, setScale, UI_SCALES } from "./uiScale";
 import { Check, Close } from "./icons";
 
 const PROVIDERS: { id: keyof KeyStatus; name: string; purpose: string }[] = [
-  { id: "fal", name: "fal.ai", purpose: "Video, images and upscaling · dependable: a good first key" },
-  { id: "kie", name: "Kie.ai", purpose: "Video, images and upscaling · lowest prices, but jobs fail or stall more often" },
+  { id: "fal", name: "fal.ai", purpose: tr("Video, images and upscaling · dependable: a good first key") },
+  { id: "kie", name: "Kie.ai", purpose: tr("Video, images and upscaling · lowest prices, but jobs fail or stall more often") },
   { id: "anthropic", name: "Claude", purpose: "Anthropic's Claude plans, directs, chats and reviews your takes (pick it under AI brain)" },
-  { id: "openai", name: "OpenAI", purpose: "Director Engine: treatment, shot planning and direction" },
-  { id: "openrouter", name: "OpenRouter", purpose: "One key for hundreds of cheaper AI models for planning, directing and reviews (pick it under AI brain)" },
-  { id: "google", name: "Google Gemini", purpose: "Veo video and Nano Banana images, direct from Google; also an AI brain choice (paid per use)" },
-  { id: "elevenlabs", name: "ElevenLabs", purpose: "Voices for spoken scenes, and songs from Eleven Music" },
-  { id: "topaz", name: "Topaz Labs", purpose: "Upscaling with your own Topaz credits (Kie and fal can do it without this)" },
+  { id: "openai", name: "OpenAI", purpose: tr("Director Engine: treatment, shot planning and direction") },
+  { id: "openrouter", name: "OpenRouter", purpose: tr("One key for hundreds of cheaper AI models for planning, directing and reviews (pick it under AI brain)") },
+  { id: "google", name: "Google Gemini", purpose: tr("Veo video and Nano Banana images, direct from Google; also an AI brain choice (paid per use)") },
+  { id: "elevenlabs", name: "ElevenLabs", purpose: tr("Voices for spoken scenes, and songs from Eleven Music") },
+  { id: "topaz", name: "Topaz Labs", purpose: tr("Upscaling with your own Topaz credits (Kie and fal can do it without this)") },
 ];
 
 /** Keys go straight to the Windows Credential Manager / macOS Keychain; they never touch project files. */
@@ -158,9 +158,9 @@ export const KEY_GROUPS: { title: string; note: string; ids: (keyof KeyStatus)[]
   { title: tr("Optional"), note: tr("voices, songs and your own Topaz upscaling"), ids: ["elevenlabs", "topaz"] },
 ];
 
-export const KEY_GUIDE = "Most people need two keys: one to make the pictures and video (fal.ai is the dependable first choice; Kie.ai is cheaper) and one for the AI that plans the film (OpenRouter costs little; Claude and OpenAI cost more and plan best). "
-  + "A single Google Gemini key can do both. ElevenLabs is only for voices and songs. If you run ComfyUI and a free AI on this computer you need none (see the AI brain and This computer tabs). "
-  + "Nothing is charged without showing you the price first.";
+export const KEY_GUIDE = tr("Most people need two keys: one to make the pictures and video (fal.ai is the dependable first choice; Kie.ai is cheaper) and one for the AI that plans the film (OpenRouter costs little; Claude and OpenAI cost more and plan best). ")
+  + tr("A single Google Gemini key can do both. ElevenLabs is only for voices and songs. If you run ComfyUI and a free AI on this computer you need none (see the AI brain and This computer tabs). ")
+  + tr("Nothing is charged without showing you the price first.");
 
 /** Which of the keys that matter for a first film are connected: what makes pictures and video, and what plans the film (Google does both). */
 export function keyNeeds(s: KeyStatus): { render: string[]; plan: string[] } {
@@ -338,7 +338,7 @@ function ProviderOverview({ keys }: { keys: KeyStatus }) {
   );
 }
 
-const DIAG_LABEL = { verified: "Working", unverified: "Signed in, no finished render yet", blocked: "Out of credit", unavailable: "Not available" };
+const DIAG_LABEL = { verified: "Working", unverified: tr("Signed in, no finished render yet"), blocked: tr("Out of credit"), unavailable: tr("Not available") };
 const ago = (t: number) => { if (!t) return ""; const s = Date.now() / 1000 - (t > 1e12 ? t / 1000 : t);
   return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
 
@@ -377,10 +377,10 @@ function Diagnostics({ keys }: { keys: KeyStatus }) {
 export const BRAIN_COST: Record<Brain["provider"], { tag: string; warn: string }> = {
   ollama: { tag: "Free", warn: "" },
   lmstudio: { tag: "Free", warn: "" },
-  openrouter: { tag: "Low cost", warn: "" },
-  anthropic: { tag: "Paid", warn: "Claude charges for every plan, direction and review. Opus plans best; Sonnet costs half as much and Haiku a tiny fraction." },
-  gemini: { tag: "Paid", warn: "Google Gemini charges for every plan, direction and review. It is much more expensive than a model on this computer, so use it when you want its quality." },
-  openai: { tag: "Paid, the dearest", warn: "OpenAI charges for every plan, direction and review and is usually the most expensive way to run PULSEFRAME's AI. A free model on this computer (Ollama or LM Studio) or a cheap one on OpenRouter does the same job for much less." },
+  openrouter: { tag: tr("Low cost"), warn: "" },
+  anthropic: { tag: "Paid", warn: tr("Claude charges for every plan, direction and review. Opus plans best; Sonnet costs half as much and Haiku a tiny fraction.") },
+  gemini: { tag: "Paid", warn: tr("Google Gemini charges for every plan, direction and review. It is much more expensive than a model on this computer, so use it when you want its quality.") },
+  openai: { tag: tr("Paid, the dearest"), warn: "OpenAI charges for every plan, direction and review and is usually the most expensive way to run PULSEFRAME's AI. A free model on this computer (Ollama or LM Studio) or a cheap one on OpenRouter does the same job for much less." },
 };
 
 const BRAINS: { id: Brain["provider"]; name: string; url: string; blurb: string }[] = [
@@ -493,7 +493,7 @@ function BrainPanel({ openaiKey, openrouterKey, googleKey = false, claudeKey = f
 /** Planning model: keep a valid choice; else the best text model (vision models are usually weaker planners). */
 /** OpenRouter's price of a model as words: "$0.15 in / $0.60 out per million tokens", or "free". */
 export function priceLabel(p?: { in: number; out: number }): string {
-  if (!p) return "price unknown";
+  if (!p) return tr("price unknown");
   if (p.in === 0 && p.out === 0) return "free";
   const f = (n: number) => `$${n < 10 ? n.toFixed(2) : Number.isInteger(n) ? n : n.toFixed(1)}`;
   return `${f(p.in)} in / ${f(p.out)} out per million tokens`;
@@ -502,7 +502,7 @@ export function priceLabel(p?: { in: number; out: number }): string {
 /** What one whole plan costs on a model, in words (20,000 tokens in, 10,000 out). */
 export function planCost(p: { in: number; out: number }): string {
   const usd = (20_000 * p.in + 10_000 * p.out) / 1e6;
-  return usd === 0 ? "nothing" : usd < 0.01 ? "less than 1 cent" : `${Math.round(usd * 100) / 100 < 1 ? Math.round(usd * 100) + " cents" : "$" + usd.toFixed(2)}`;
+  return usd === 0 ? "nothing" : usd < 0.01 ? tr("less than 1 cent") : `${Math.round(usd * 100) / 100 < 1 ? Math.round(usd * 100) + " cents" : "$" + usd.toFixed(2)}`;
 }
 
 /** Claude's current models (the engine's claude.py has the same list and prices), best all-round first. */

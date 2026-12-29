@@ -29,12 +29,12 @@ export function beatAt(c: RhCard | null, t: number): string {
 /** Pure: what to say in a gap between shots: when the next one starts. */
 export function nextUp(cards: RhCard[], t: number): string {
   const n = cards.find((c) => c.start > t);
-  if (!n) return "No more shots";
+  if (!n) return tr("No more shots");
   const s = Math.max(1, Math.round(n.start - t));
-  return `Between shots · ${n.shot} in ${s} s`;
+  return tr("Between shots · {shot} in {s} s", { shot: n.shot, s });
 }
 /** Pure: why Play cannot be pressed, or "" when it can. */
-export const playBlocker = (songPath: string | null, cards: number): string => !songPath ? "This project has no song file to play." : cards === 0 ? "There are no shots in this part of the song." : "";
+export const playBlocker = (songPath: string | null, cards: number): string => !songPath ? tr("This project has no song file to play.") : cards === 0 ? tr("There are no shots in this part of the song.") : "";
 
 /** Pure: how much a batch of drafts costs, in words. */
 export const draftPrice = (usd: number): string => `about $${usd < 1 ? usd.toFixed(2) : usd.toFixed(2)}`;

@@ -6,7 +6,7 @@ import * as I from "./icons";
 import { ask } from "./ask";
 
 type Backup = { name: string; at: number; reason: string; files: string[] };
-const REASON: Record<string, string> = { auto: "Automatic", saved: "Saved", "before restore": "Before a restore" };
+const REASON: Record<string, string> = { auto: "Automatic", saved: "Saved", "before restore": t("Before a restore") };
 
 /** Go back to an earlier state of the project. Only the decisions are restored (plan, choices, approvals, library);
  *  media is never deleted, and the current state is snapshotted first so a restore can be undone. */

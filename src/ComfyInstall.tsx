@@ -8,11 +8,11 @@ import * as I from "./icons";
 export function installFacts(p: ComfyInstallPlan): { label: string; value: string }[] {
   if (!p.ok || !p.asset) return [];
   return [
-    { label: t("What"), value: `ComfyUI's official portable build${p.gpu ? ` for your ${p.gpu}` : ""}${p.tag ? ` (${p.tag})` : ""}: a folder with its own Python, so nothing else on your computer changes` },
+    { label: t("What"), value: `ComfyUI's official portable build${p.gpu ? t(" for your {gpu}", { gpu: p.gpu }) : ""}${p.tag ? ` (${p.tag})` : ""}: a folder with its own Python, so nothing else on your computer changes` },
     { label: t("From"), value: `${p.source}, checked against GitHub's published checksum` },
     { label: t("Size"), value: `${p.download_gb} GB to download; about ${p.need_gb} GB of room needed${p.free_gb != null ? ` (${p.free_gb} GB free)` : ""}, including space for the models you download next` },
     { label: t("Where"), value: p.dest },
-    { label: t("To remove it"), value: "delete that folder" },
+    { label: t("To remove it"), value: t("delete that folder") },
   ];
 }
 

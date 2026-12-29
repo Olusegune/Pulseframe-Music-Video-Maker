@@ -17,7 +17,7 @@ export const TRANSITIONS: { id: string; label: string }[] = TRANSITION_LIST;   /
 
 const pick = async (multiple: boolean, images = true, clips = true) => {
   const ext = [...(images ? IMAGE_EXT : []), ...(clips ? CLIP_EXT : [])];
-  const f = await open({ multiple, filters: [{ name: clips ? "Images and video clips" : "Images", extensions: ext }] });
+  const f = await open({ multiple, filters: [{ name: clips ? t("Images and video clips") : "Images", extensions: ext }] });
   return f ? (Array.isArray(f) ? f : [f]) : [];
 };
 

@@ -17,7 +17,7 @@ export type Dna = {
 };
 
 const MARK = { set: "✓", partial: "!", missing: "–" } as const;
-const WORD = { set: "set", partial: "needs a look", missing: "not set" } as const;
+const WORD = { set: "set", partial: t("needs a look"), missing: t("not set") } as const;
 
 /** The film's Visual DNA in one place: what makes it look like itself, and what is still open. Read from what the project already holds; nothing here changes a picture or sends anything. */
 export function VisualDna({ dir }: { dir: string }) {

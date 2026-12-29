@@ -9,8 +9,8 @@ export const KNOWN = ["piano", "guitar", "bass", "drums", "saxophone", "trumpet"
 /** When an instrument plays, in words. Pure. */
 export function span(e: { from?: number | null; to?: number | null }): string {
   const a = e.from ?? null, b = e.to ?? null;
-  if (a === null && b === null) return "the whole song";
-  return `${a === null ? "the start" : `${a} s`} to ${b === null ? "the end" : `${b} s`}`;
+  if (a === null && b === null) return t("the whole song");
+  return `${a === null ? t("the start") : `${a} s`} to ${b === null ? t("the end") : `${b} s`}`;
 }
 
 /**

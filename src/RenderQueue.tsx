@@ -52,7 +52,7 @@ function Bar({ row }: { row: QueueRow }) {
   const pct = row.fraction != null ? Math.round(row.fraction * 100) : null;
   return (
     <div className={`q-bar ${pct == null ? "indeterminate" : ""}`} role="progressbar" aria-label={tr("{shot_id} progress", { shot_id: row.job.shot_id })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}
-         aria-valuetext={pct == null ? "in progress" : `${pct} percent`}>
+         aria-valuetext={pct == null ? tr("in progress") : `${pct} percent`}>
       <i style={pct == null ? undefined : { width: `${pct}%` }} />
     </div>
   );
@@ -66,7 +66,7 @@ export function RenderProgress({ job, jobs }: { job: Job; jobs: Job[] }) {
   return (
     <div className="q-live" role="status">
       <div className="q-live-head"><span className="spin sm" /> <b>{row.phase === "waiting" ? tr("Waiting its turn") : row.label}</b>
-        <span className="dim num">{row.elapsed != null ? tr("{n} so far", { n: fmtDuration(row.elapsed) }) : tr("waiting {n}", { n: fmtDuration(now - job.created) })}{usual ? ` · usually about ${fmtDuration(usual)} on this model${job.end_frame ? " with a start and end frame" : ""}` : ""}</span></div>
+        <span className="dim num">{row.elapsed != null ? tr("{n} so far", { n: fmtDuration(row.elapsed) }) : tr("waiting {n}", { n: fmtDuration(now - job.created) })}{usual ? tr(" · usually about {n} on this model{n2}", { n: fmtDuration(usual), n2: job.end_frame ? tr(" with a start and end frame") : "" }) : ""}</span></div>
       <Bar row={row} />
       <p className="dim">{job.end_frame ? tr("Videos made between two pictures take longer than ordinary ones, and the service may keep it waiting in its own queue first. ") : ""}{tr("You can leave this screen: renders keep going, and the finished take appears in Takes.")}</p>
     </div>
@@ -89,7 +89,7 @@ export function BatchBar({ q, now }: { q: QueueSummary; now: number }) {
 function Row({ row, name, dir, now, onShow, onChanged, onError }: { row: QueueRow; now: number; name: string; dir: string; onShow: (shot: string) => void; onChanged: (j: Job) => void; onError: (m: string) => void }) {
   const j = row.job;
   const act = async (action: "cancel" | "retry" | "dismiss") => { try { const done = action === "retry" ? await retryRender(dir, j) : await api.resolveJob(dir, j.id, action); if (done) onChanged(done); } catch (e) { onError(errorText(e)); } };
-  const model = j.kind === "asset" ? (j.asset_name ?? "reference picture") : j.model.split("/").slice(-2).join("/");
+  const model = j.kind === "asset" ? (j.asset_name ?? tr("reference picture")) : j.model.split("/").slice(-2).join("/");
   return (
     <li className={`q-row ${row.phase}`}>
       <div className="q-main">
@@ -130,14 +130,14 @@ export function RenderQueueSheet({ dir, jobs, shots, onJob, onShow, onReview, on
   const [tell, setTell] = useState(notifyEnabled);
   const start = async () => { setStarting(true); setErr(""); try { await api.ensureRenderer(dir); } catch (e) { setErr(errorText(e)); } finally { setTimeout(() => setStarting(false), 4000); } };
   const name = (id: string) => (shots.some((s) => s.id === id) ? `shot ${id}` : "it");
-  const groups: [string, QueueRow[]][] = [["Failed or needs a check", q.failed], ["Rendering and waiting", q.rows], ["Finished in the last 15 minutes", q.done]];
+  const groups: [string, QueueRow[]][] = [[tr("Failed or needs a check"), q.failed], [tr("Rendering and waiting"), q.rows], [tr("Finished in the last 15 minutes"), q.done]];
   const empty = !q.rows.length && !q.done.length && !q.failed.length;
   return (
     <Sheet onDismiss={onClose} label={tr("Render queue")} className="queue-sheet">
         <div className="rv-head">
           <div>
             <h2>{tr("Render queue")}</h2>
-            <p className="sub" role="status">{q.active ? queueSentence(q) + (q.estUsd != null ? ` · about $${q.estUsd.toFixed(2)} in flight` : "") : tr("Nothing is rendering right now.")}</p>
+            <p className="sub" role="status">{q.active ? queueSentence(q) + (q.estUsd != null ? tr(" · about ${n} in flight", { n: q.estUsd.toFixed(2) }) : "") : tr("Nothing is rendering right now.")}</p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label={tr("Close")}><I.Close /></button>
         </div>

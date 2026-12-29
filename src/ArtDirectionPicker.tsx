@@ -3,16 +3,16 @@ import { useEffect, useState } from "react";
 import { api, errorText, type ArtChoice, type ArtMode, type ArtOptions } from "./api";
 
 const BLURB: Record<ArtMode, string> = {
-  live: "Live action, or any other look. You choose the look below, in the style list.",
-  anime: "Drawn Japanese-style animation. Every picture and video prompt starts in the look you pick.",
-  cartoon: "Classic and modern 2D cartoons, with comic timing. Every picture and video prompt starts in the look you pick.",
-  "3d": "Stylized 3D: feature-film, cel-shaded, low-poly and more. Every picture and video prompt starts in the look you pick.",
+  live: t("Live action, or any other look. You choose the look below, in the style list."),
+  anime: t("Drawn Japanese-style animation. Every picture and video prompt starts in the look you pick."),
+  cartoon: t("Classic and modern 2D cartoons, with comic timing. Every picture and video prompt starts in the look you pick."),
+  "3d": t("Stylized 3D: feature-film, cel-shaded, low-poly and more. Every picture and video prompt starts in the look you pick."),
 };
 
 /** The sentence that says what choosing a look leaves behind. Pure. */
 export function artImpactLine(i: { keyframes: number; takes: number } | undefined): string {
   const n = (i?.keyframes ?? 0) + (i?.takes ?? 0);
-  if (!n) return "Nothing has been made in another look yet.";
+  if (!n) return t("Nothing has been made in another look yet.");
   return `${n} picture${n === 1 ? "" : "s"} or take${n === 1 ? "" : "s"} already made in another look stay exactly as they are. Remake the ones you want to match.`;
 }
 

@@ -8,9 +8,9 @@ type Partial = {
 };
 
 const STAGES: Record<string, string> = {
-  loading: "Listening…", waveform: "Hearing the shape of the song", beats: "Finding the pulse",
-  energy: "Feeling the energy", accents: "Marking the big moments", sections: "Understanding the structure",
-  vocals: "Isolating the voice", lyrics: "Following the lyrics", script: "Reading your script",
+  loading: "Listening…", waveform: tr("Hearing the shape of the song"), beats: tr("Finding the pulse"),
+  energy: tr("Feeling the energy"), accents: tr("Marking the big moments"), sections: tr("Understanding the structure"),
+  vocals: tr("Isolating the voice"), lyrics: tr("Following the lyrics"), script: tr("Reading your script"),
 };
 
 /** PRD §49: the waveform draws, sections emerge, lyrics appear, beats form — then "I understand the song." */

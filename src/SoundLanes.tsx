@@ -28,7 +28,7 @@ export function Lanes({ data, time, onSeek }: { data: SoundLanes; time: number; 
       <text x={2} y={LANE.shots.y + 14} className="sl-l">{tr("Shot sound")}</text>
       {data.shots.map((s) => <rect key={s.shot} x={x(s.start)} y={LANE.shots.y} width={Math.max(1, w(s.start, s.end) - 0.8)} height={LANE.shots.h}
                                    className={`sl-shot ${s.own_sound === true ? "on" : s.own_sound === false ? "off" : "unk"}`}>
-        <title>{`${s.shot}: ${!s.take ? "no take yet" : s.own_sound === true ? "it has sound of its own" : s.own_sound === false ? "no sound of its own" : "sound not measured yet"}`}</title></rect>)}
+        <title>{`${s.shot}: ${!s.take ? tr("no take yet") : s.own_sound === true ? tr("it has sound of its own") : s.own_sound === false ? tr("no sound of its own") : tr("sound not measured yet")}`}</title></rect>)}
       <text x={2} y={LANE.layers.y + 14} className="sl-l">{tr("Layers")}</text>
       {data.layers.map((l) => <rect key={l.id} x={x(l.start)} y={LANE.layers.y} width={w(l.start, l.end)} height={LANE.layers.h} className={`sl-layer ${l.enabled ? "" : "off"}`}><title>{`${l.kind}: ${l.label}`}</title></rect>)}
       <line x1={x(time)} x2={x(time)} y1={0} y2={H} className="sl-head" />

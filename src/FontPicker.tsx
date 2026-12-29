@@ -14,7 +14,7 @@ export const loadFonts = (dir: string) => {
  * Choose the typeface for captions or on-screen text: the default, a font installed on this computer, or a font file of your own
  * (copied into the project, so the film still exports if the font is later uninstalled). `inherit` names what an empty choice means.
  */
-export function FontPicker({ dir, value, onChange, inherit = "Default (Segoe UI Bold)", allowAdd = true, label = "Font" }: {
+export function FontPicker({ dir, value, onChange, inherit = t("Default (Segoe UI Bold)"), allowAdd = true, label = "Font" }: {
   dir: string; value: string; onChange: (id: string) => void; inherit?: string; allowAdd?: boolean; label?: string;
 }) {
   const [list, setList] = useState<FontList | null>(null);

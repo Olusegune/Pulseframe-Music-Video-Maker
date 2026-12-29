@@ -8,7 +8,7 @@ export function Cell({ cell, onShot }: { cell?: CastBoard["people"][number]["cel
   if (!cell) return <td className="cb-empty" aria-label={t("not in this scene")}>·</td>;
   const flag = cell.drift.length ? "drift" : cell.changed ? "change" : "";
   return (
-    <td className={`cb-cell ${flag}`} title={cell.drift.length ? `Different clothes in ${cell.drift[0].join(" and ")}` : cell.changed ? t("Different from the last scene they were in") : ""}>
+    <td className={`cb-cell ${flag}`} title={cell.drift.length ? t("Different clothes in {n}", { n: cell.drift[0].join(" and ") }) : cell.changed ? t("Different from the last scene they were in") : ""}>
       {cell.unknown ? <span className="dim">{t("not described")}</span> : <span>{cell.words.slice(0, 7).join(" ")}</span>}
       {cell.drift.length > 0 && <div><button className="link" onClick={() => onShot(cell.drift[0][1])}>{t("drifts:")}{" "}{cell.drift[0].join(" / ")}</button></div>}
       {!cell.drift.length && cell.changed && <div className="dim">{t("changes")}</div>}

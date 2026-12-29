@@ -33,9 +33,9 @@ export const END_IDEAS = [
 /** What n end pictures cost, in the words the person reads. Pure. */
 export function stillsPrice(provider: string, e: Pick<Estimate, "usd" | "kie_credits_est"> | null, n: number): string {
   if (provider === "comfyui") return "free";
-  if (provider === "kie" && e?.kie_credits_est != null) return `about ${Math.round(e.kie_credits_est * n)} Kie credits`;
+  if (provider === "kie" && e?.kie_credits_est != null) return tr("about {n} Kie credits", { n: Math.round(e.kie_credits_est * n) });
   if (e?.usd != null) return `about $${(e.usd * n).toFixed(2)}`;
-  return "a price that is not known in advance";
+  return tr("a price that is not known in advance");
 }
 
 export type FrameIdeas = { end: { label: string; text: string }[]; move: string; prompt: string };
@@ -167,7 +167,7 @@ function useShotFrames(dir: string, shot: string, onChanged?: () => void, pick?:
     const old = () => mine !== latest.current;
     const g = await api.frames<Record<string, ShotFrames>>(dir, "get", { shots: [shot] });
     if (old()) return;
-    if (!g?.[shot]) throw new Error(`The frames of shot ${shot} could not be read. Open the shot again.`);
+    if (!g?.[shot]) throw new Error(tr("The frames of shot {shot} could not be read. Open the shot again.", { shot }));
     setF(g[shot]); setState(g[shot].end_state);
     const o = await api.frames<Record<string, { chosen: string | null; options: EndOption[]; active: number }>>(dir, "options", { shots: [shot] });
     if (old()) return;
@@ -289,7 +289,7 @@ function ProofBox({ dir, shot, onChanged }: { dir: string; shot: string; onChang
 /** The honest line about what the video model will do with the end frame. */
 function supportNote(f: ShotFrames, sup: ReturnType<typeof useShotFrames>["sup"], video: Route | null) {
   if (!f.end || !sup) return null;
-  const untested = sup.supports_end && !sup.proven ? " Not yet proven on this model with a real render: check the result." : "";
+  const untested = sup.supports_end && !sup.proven ? tr(" Not yet proven on this model with a real render: check the result.") : "";
   return sup.supports_end === false
     ? { cls: "warn", text: tr("{n} can't use an end frame, so it won't be sent. Pick a model that can (Wan, Kling, Veo, Seedance, Vidu, Hailuo, LTX) in the route chip.", { n: video?.label ?? sup.title }) }
     : sup.swapped ? { cls: untested ? "warn" : "ok", text: tr("This shot will render on {n}, the start + end version of {n2}.{untested}", { n: short(sup.model), n2: video?.label ?? sup.title, untested: untested }) }

@@ -43,13 +43,13 @@ export function CleanupSheet({ dir, onClose, onChanged }: { dir: string; onClose
     await run("remove", async () => {
       const r = await api.cleanup<{ moved: number; bytes: number; skipped: { path: string; why: string }[]; scan: CleanupScan }>(dir, "discard", { paths: chosen.map((i) => i.path) });
       apply(r.scan);
-      return `Moved ${r.moved} file${r.moved === 1 ? "" : "s"} (${size(r.bytes)}) to the trash.${r.skipped.length ? ` ${r.skipped.length} left alone (${r.skipped[0].why}).` : ""}`;
+      return tr("Moved {moved} file{n} ({n2}) to the trash.{n3}", { moved: r.moved, n: r.moved === 1 ? "" : "s", n2: size(r.bytes), n3: r.skipped.length ? ` ${r.skipped.length} left alone (${r.skipped[0].why}).` : "" });
     });
   };
   const restore = () => run("restore", async () => {
     const r = await api.cleanup<{ restored: number; left: number; scan: CleanupScan }>(dir, "restore");
     apply(r.scan);
-    return `Restored ${r.restored} file${r.restored === 1 ? "" : "s"}.${r.left ? ` ${r.left} stayed in the trash because something new is in their place.` : ""}`;
+    return tr("Restored {restored} file{n}.{n2}", { restored: r.restored, n: r.restored === 1 ? "" : "s", n2: r.left ? ` ${r.left} stayed in the trash because something new is in their place.` : "" });
   });
   const empty = async () => {
     if (!scan?.trash.files) return;
@@ -57,7 +57,7 @@ export function CleanupSheet({ dir, onClose, onChanged }: { dir: string; onClose
     await run("empty", async () => {
       const r = await api.cleanup<{ deleted: number; bytes: number; scan: CleanupScan }>(dir, "empty");
       apply(r.scan, picked);
-      return `Deleted ${r.deleted} file${r.deleted === 1 ? "" : "s"} (${size(r.bytes)}).`;
+      return tr("Deleted {deleted} file{n} ({n2}).", { deleted: r.deleted, n: r.deleted === 1 ? "" : "s", n2: size(r.bytes) });
     });
   };
 

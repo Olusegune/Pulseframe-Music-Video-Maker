@@ -1,11 +1,12 @@
+import { t as tr } from "./i18n";
 /** Which tracks the timeline shows, and where each sits. The tracks are what the timeline already has; hiding one hides only its row (nothing is deleted or stopped),
  *  and the shots are always shown. Three presets name the usual sets; anything else is "custom". Pure, so the layout can be tested without a screen. */
 export const TRACKS = [
-  ["sections", "Song sections"],
+  ["sections", tr("Song sections")],
   ["music", "Music"],
   ["lyrics", "Lyrics"],
-  ["spoken", "Spoken lines"],
-  ["overlays", "Overlays (text, pictures, shapes)"],
+  ["spoken", tr("Spoken lines")],
+  ["overlays", tr("Overlays (text, pictures, shapes)")],
   ["transitions", "Transitions"],
 ] as const;
 export type TrackId = (typeof TRACKS)[number][0];
@@ -17,9 +18,9 @@ export const PRESETS: Record<Exclude<Density, "custom">, readonly TrackId[]> = {
   professional: ALL_TRACKS,
 };
 export const DENSITY_NOTE: Record<Exclude<Density, "custom">, string> = {
-  compact: "Song sections, music and shots",
-  standard: "Adds lyrics, spoken lines and transitions",
-  professional: "Every track, including overlays",
+  compact: tr("Song sections, music and shots"),
+  standard: tr("Adds lyrics, spoken lines and transitions"),
+  professional: tr("Every track, including overlays"),
 };
 
 /** Only known track ids, once each, in the timeline's own order. Anything else is dropped. */

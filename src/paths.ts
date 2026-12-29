@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Small pure helpers the app shell needs before any screen is loaded (kept apart so the screens can be loaded on demand).
 
 /** The show folder an item belongs to (items live in <show>/items/<item>), or null for a path that can't be one. */
@@ -15,5 +16,5 @@ export const isProducerPackage = (p: string) => /\.(pfproducer|zip)$|[\\/]manife
 export function notCarried(outside: { what: string; name: string }[] = []): string {
   if (!outside.length) return "";
   const shown = outside.slice(0, 5).map((o) => `${o.what} (${o.name})`).join(", ");
-  return `. Not inside the file, so add them on the other computer: ${shown}${outside.length > 5 ? ` and ${outside.length - 5} more` : ""}`;
+  return t(". Not inside the file, so add them on the other computer: {shown}{n}", { shown, n: outside.length > 5 ? t(" and {n} more", { n: outside.length - 5 }) : "" });
 }

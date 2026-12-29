@@ -9,24 +9,24 @@ import * as I from "./icons";
 type Found = { moves: DanceMove[]; traditions: DanceTradition[]; refs: Record<string, DanceRef[]>; unfit?: Record<string, string> };
 
 /** How many of ten energy dots to fill. Pure. */
-export function energyLabel(n: number): string { return n <= 3 ? "gentle" : n <= 6 ? "medium" : n <= 8 ? "lively" : "high energy"; }
+export function energyLabel(n: number): string { return n <= 3 ? "gentle" : n <= 6 ? "medium" : n <= 8 ? "lively" : tr("high energy"); }
 
 /** The line under a move's name. Pure. */
 export function moveMeta(m: Pick<DanceMove, "bpm" | "energy" | "mode" | "confidence">): string {
-  return [`${m.bpm[0]}–${m.bpm[1]} BPM`, energyLabel(m.energy), m.mode === "both" ? "solo or group" : m.mode, m.confidence === "draft" ? "draft description" : m.confidence === "yours" ? "added by you" : ""].filter(Boolean).join(" · ");
+  return [`${m.bpm[0]}–${m.bpm[1]} BPM`, energyLabel(m.energy), m.mode === "both" ? tr("solo or group") : m.mode, m.confidence === "draft" ? tr("draft description") : m.confidence === "yours" ? tr("added by you") : ""].filter(Boolean).join(" · ");
 }
 
 /** What a finished design says. Pure. */
 export function planSummary(r: DancePlanResult): string {
-  const poses = r.end_poses ? ` ${r.end_poses} ${r.end_poses === 1 ? "shot has" : "shots have"} an end pose to move toward.` : "";
-  const kept = r.skipped ? ` The story does not call for a dance in ${r.skipped} ${r.skipped === 1 ? "shot" : "shots"}, so they stay acted.` : "";
-  return `Designed ${r.shots} ${r.shots === 1 ? "shot" : "shots"} with ${r.moves_used} different ${r.moves_used === 1 ? "move" : "moves"}. ${r.signature.name} is the signature move of the chorus.${kept}${poses}`;
+  const poses = r.end_poses ? ` ${r.end_poses} ${r.end_poses === 1 ? tr("shot has") : tr("shots have")} an end pose to move toward.` : "";
+  const kept = r.skipped ? tr(" The story does not call for a dance in {skipped} {n}, so they stay acted.", { skipped: r.skipped, n: r.skipped === 1 ? "shot" : "shots" }) : "";
+  return tr("Designed {shots} {n} with {moves_used} different {n2}. {name} is the signature move of the chorus.{kept}{poses}", { shots: r.shots, n: r.shots === 1 ? "shot" : "shots", moves_used: r.moves_used, n2: r.moves_used === 1 ? "move" : "moves", name: r.signature.name, kept, poses });
 }
 
 /** The count line under the title. The library says how many moves each tradition holds (restricted ones included), so nothing here is a fixed number. Pure. */
 export function countLine(shown: number, traditions: Pick<DanceTradition, "moves">[]): string {
   const total = traditions.reduce((n, t) => n + t.moves, 0);
-  if (!traditions.length) return "Loading the Move Library…";
+  if (!traditions.length) return tr("Loading the Move Library…");
   return shown === total ? `${total} moves in ${traditions.length} traditions` : `${shown} of ${total} moves shown · ${traditions.length} traditions`;
 }
 
@@ -92,10 +92,10 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
     setErr("");
     api.moves(dir, "add", draft).then(() => { setAdding(false); setDraft({ name: "", motion: "", start_pose: "", end_pose: "", energy: 5 }); load(); }).catch((e) => setErr(errorText(e)));
   };
-  const writeSheet = () => { setErr(""); setSheet(""); api.moves<{ file: string; shots: number; moves: number }>(dir, "sheet").then((r) => setSheet(`Saved ${r.file} in the project folder: ${r.moves} moves in ${r.shots} shots.`)).catch((e) => setErr(errorText(e))); };
+  const writeSheet = () => { setErr(""); setSheet(""); api.moves<{ file: string; shots: number; moves: number }>(dir, "sheet").then((r) => setSheet(tr("Saved {file} in the project folder: {moves} moves in {shots} shots.", { file: r.file, moves: r.moves, shots: r.shots }))).catch((e) => setErr(errorText(e))); };
   const attach = async (id: string) => {
     setErr("");
-    const f = await pickFile({ multiple: false, filters: [{ name: "Video or picture", extensions: ["mp4", "mov", "m4v", "webm", "gif", "png", "jpg", "jpeg"] }] });
+    const f = await pickFile({ multiple: false, filters: [{ name: tr("Video or picture"), extensions: ["mp4", "mov", "m4v", "webm", "gif", "png", "jpg", "jpeg"] }] });
     if (typeof f === "string") api.moves(dir, "add_ref", { id, file: f, note: "" }).then(load).catch((e) => setErr(errorText(e)));
   };
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -171,7 +171,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
             {shown.map((m) => (
               <article key={m.id} className={`ds-move ${m.restricted ? "restricted" : ""} ${sel === m.id ? "on" : ""}`}>
                 <button className="ds-move-main" aria-pressed={sel === m.id} onClick={() => { setSel(m.id); setAdding(false); }} aria-label={`${m.name}. ${names[m.tradition] ?? m.tradition}. ${moveMeta(m)}`}>
-                  <span className="ds-thumb" title={moveArtUrl(m.id, m.custom) ? tr("A draft illustration. No dancer has checked it.") : tr("An illustration of the tradition, not of this move")}>{thumb(m)}{(artLabel(m.id, m.custom) ?? (!m.custom && artUrl(m.tradition) ? "Tradition art" : null)) && <span className="ds-tag">{artLabel(m.id, m.custom) ?? tr("Tradition art")}</span>}</span>
+                  <span className="ds-thumb" title={moveArtUrl(m.id, m.custom) ? tr("A draft illustration. No dancer has checked it.") : tr("An illustration of the tradition, not of this move")}>{thumb(m)}{(artLabel(m.id, m.custom) ?? (!m.custom && artUrl(m.tradition) ? tr("Tradition art") : null)) && <span className="ds-tag">{artLabel(m.id, m.custom) ?? tr("Tradition art")}</span>}</span>
                   <span className="ds-title"><b>{m.name}</b><span className="dim ds-meta">{names[m.tradition] ?? m.tradition}</span><span className="dim ds-meta">{moveMeta(m)}</span></span>
                 </button>
                 <div className="ds-btns">{sigBtn(m)}</div>

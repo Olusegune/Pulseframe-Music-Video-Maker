@@ -17,9 +17,9 @@ const money = (n: number | null) => (n === null || n === undefined ? "" : `$${n.
 /** The standing of this project, in two or three plain sentences. Pure. */
 export function standingLines(s: Standing): string[] {
   const out: string[] = [];
-  out.push(s.agreement.signed ? `A production agreement is signed: ${money(s.agreement.room_usd)} of ${money(s.agreement.cap_usd)} is left.${s.agreement.uncertain ? ` ${s.agreement.uncertain} charge${s.agreement.uncertain === 1 ? " is" : "s are"} uncertain and need your look.` : ""}`
-    : "No production agreement is signed, so nothing is worked out unattended.");
-  out.push(s.unattended.on ? `Unattended batches are ON${s.unattended.daily_cap_usd !== null ? `, up to ${money(s.unattended.daily_cap_usd)} a day` : ""}. Halt them from the production run if you want them stopped.` : "Unattended batches are off.");
+  out.push(s.agreement.signed ? tr("A production agreement is signed: {n} of {n2} is left.{n3}", { n: money(s.agreement.room_usd), n2: money(s.agreement.cap_usd), n3: s.agreement.uncertain ? ` ${s.agreement.uncertain} charge${s.agreement.uncertain === 1 ? " is" : "s are"} uncertain and need your look.` : "" })
+    : tr("No production agreement is signed, so nothing is worked out unattended."));
+  out.push(s.unattended.on ? tr("Unattended batches are ON{n}. Halt them from the production run if you want them stopped.", { n: s.unattended.daily_cap_usd !== null ? tr(", up to {n} a day", { n: money(s.unattended.daily_cap_usd) }) : "" }) : tr("Unattended batches are off."));
   out.push(`${s.proposals_waiting} suggestion${s.proposals_waiting === 1 ? "" : "s"} waiting for you${s.last_agent_call ? `; the last agent call was ${when(s.last_agent_call)} (${s.last_agent})` : "; no agent has been used here"}.`);
   return out;
 }
@@ -71,7 +71,7 @@ export function GovernanceSheet({ dir, onClose }: { dir: string; onClose: () => 
       </Fold>}
       {act && <Fold id="gov-activity" title={tr("What they did here")} hint={tr("{total} events", { total: act.total })} defaultOpen>
         <div className="gov-filter" role="group" aria-label={tr("Show")}>
-          {[["all", "All"], ["agent", "Agents and the assistant"], ["proposal", "Suggestions"], ["generation", "Pictures and videos"], ["upscale", "Upscales"]].map(([id, label]) => (
+          {[["all", "All"], ["agent", tr("Agents and the assistant")], ["proposal", "Suggestions"], ["generation", tr("Pictures and videos")], ["upscale", "Upscales"]].map(([id, label]) => (
             <button key={id} className={`btn sm ${filter === id ? "primary" : ""}`} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>))}
         </div>
         {rows.length === 0 ? <p className="dim">{tr("Nothing recorded yet.")}</p> : <table className="gov-table"><thead><tr><th>{tr("When")}</th><th>{tr("Who")}</th><th>{tr("What")}</th><th>{tr("Price")}</th></tr></thead><tbody>

@@ -11,14 +11,14 @@ export const FIELD_HELP: [string, string, string][] = [
   ["proportions", "Proportions", "e.g. big heads, small hands, long limbs"],
   ["palette", "Palette", "e.g. warm ochre, deep indigo, one red accent"],
   ["lighting", "Lighting", "e.g. soft practical light, no hard shadows"],
-  ["materials", "Materials and texture", "e.g. thumbprints in the clay, felt, brushed metal"],
-  ["animation", "Animation rules", "e.g. stepped on twos, squash and stretch, no motion blur"],
-  ["notes", "Anything else", "Rules every picture should follow"],
+  ["materials", t("Materials and texture"), "e.g. thumbprints in the clay, felt, brushed metal"],
+  ["animation", t("Animation rules"), "e.g. stepped on twos, squash and stretch, no motion blur"],
+  ["notes", t("Anything else"), t("Rules every picture should follow")],
 ];
 
 /** The sentence that says what changing the look will leave behind. Pure. */
 export function impactLine(i: { keyframes: number; takes: number }, styleName: string): string {
-  if (!i.keyframes && !i.takes) return `Nothing has been made in another look, so every picture is in ${styleName}.`;
+  if (!i.keyframes && !i.takes) return t("Nothing has been made in another look, so every picture is in {styleName}.", { styleName });
   const bits = [i.keyframes && `${i.keyframes} keyframe${i.keyframes === 1 ? "" : "s"}`, i.takes && `${i.takes} take${i.takes === 1 ? "" : "s"}`].filter(Boolean).join(" and ");
   return `${bits} ${i.keyframes + i.takes === 1 ? "was" : "were"} made in a different look from ${styleName}. They stay exactly as they are; remake the ones you want to match.`;
 }
@@ -40,8 +40,8 @@ export function StyleBibleSheet({ dir, onClose, onChanged, onPickLook }: { dir: 
   const [worldSaid, setWorldSaid] = useState("");
   useEffect(() => { Promise.resolve(api.worlds(dir, "worlds")).then((x) => setWorlds(x?.worlds ?? [])).catch(() => {}); }, [dir]);
   useEffect(() => { Promise.resolve(api.worldPeople(dir)).then((x) => setPeople(x?.characters ?? [])).catch(() => {}); }, [dir]);
-  const keepWorld = () => { setErr(""); api.worlds(dir, "save_world", { name: worldName, characters: picked }).then((x) => { setWorlds(x.worlds); setWorldSaid(`Saved “${worldName.trim()}”${picked.length ? ` with ${picked.length} character${picked.length === 1 ? "" : "s"}` : ""}. Use it in any other video.`); setWorldName(""); }).catch((e) => setErr(errorText(e))); };
-  const useWorld = () => { setErr(""); api.stylebible(dir, "use_world", { id: world }).then((x) => { setR(x); setDraft(x.bible); window.dispatchEvent(new Event("pf-library-changed")); const added = x.characters_added ?? [], kept = x.characters_skipped ?? []; setWorldSaid(`This video now has that world's style, rules and colours. Pictures already made are unchanged.${added.length ? ` Added: ${added.join(", ")}.` : ""}${kept.length ? ` Already here, left as they are: ${kept.join(", ")}.` : ""}`); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
+  const keepWorld = () => { setErr(""); api.worlds(dir, "save_world", { name: worldName, characters: picked }).then((x) => { setWorlds(x.worlds); setWorldSaid(t("Saved “{n}”{n2}. Use it in any other video.", { n: worldName.trim(), n2: picked.length ? t(" with {n} character{n2}", { n: picked.length, n2: picked.length === 1 ? "" : "s" }) : "" })); setWorldName(""); }).catch((e) => setErr(errorText(e))); };
+  const useWorld = () => { setErr(""); api.stylebible(dir, "use_world", { id: world }).then((x) => { setR(x); setDraft(x.bible); window.dispatchEvent(new Event("pf-library-changed")); const added = x.characters_added ?? [], kept = x.characters_skipped ?? []; setWorldSaid(t("This video now has that world's style, rules and colours. Pictures already made are unchanged.{n}{n2}", { n: added.length ? ` Added: ${added.join(", ")}.` : "", n2: kept.length ? t(" Already here, left as they are: {n}.", { n: kept.join(", ") }) : "" })); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   const dropWorld = () => { setErr(""); api.worlds(dir, "delete_world", { id: world }).then((x) => { setWorlds(x.worlds); setWorld(""); setWorldSaid("Deleted."); }).catch((e) => setErr(errorText(e))); };
   const load = useCallback(() => { api.stylebible(dir, "read").then((x) => { setR(x); setDraft(x.bible); }).catch((e) => setErr(errorText(e))); }, [dir]);
   useEffect(load, [load]);

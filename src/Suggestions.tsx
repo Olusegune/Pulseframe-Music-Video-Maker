@@ -9,18 +9,18 @@ export function proposalText(p: AgentProposal): string {
   const shots = p.args.shots ?? (p.args.shot ? [p.args.shot] : []);
   const words = p.tool.replace(/_/g, " ");
   const note = (p.args as { note?: unknown }).note;
-  if (p.tool === "give_direction_note" && typeof note === "string") return `Give the Director this note: “${note}”`;          // the words themselves: they may have come from a file
-  if (p.tool === "set_director_style") { const id = String((p.args as { id?: unknown }).id ?? ""); return `Direct it in the manner of ${id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")}`; }
+  if (p.tool === "give_direction_note" && typeof note === "string") return t("Give the Director this note: “{note}”", { note });          // the words themselves: they may have come from a file
+  if (p.tool === "set_director_style") { const id = String((p.args as { id?: unknown }).id ?? ""); return t("Direct it in the manner of {n}", { n: id.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") }); }
   if (!shots.length) { const id = (p.args as { id?: unknown }).id; return `${words.charAt(0).toUpperCase()}${words.slice(1)}${typeof id === "string" ? `: ${id}` : ""}`; }
   const where = shots.length === 1 ? shots[0] : `${shots.length} shots (${shots.slice(0, 3).join(", ")}${shots.length > 3 ? "…" : ""})`;
   if (p.tool === "set_take_window" && p.args.fit) {
     const f = p.args.fit;
-    const how = f.mode === "window" ? `from ${(f.in_s ?? 0).toFixed(1)} s into its take` : (MODE_LABEL[f.mode as FitMode] ?? f.mode).toLowerCase();
+    const how = f.mode === "window" ? t("from {n} s into its take", { n: (f.in_s ?? 0).toFixed(1) }) : (MODE_LABEL[f.mode as FitMode] ?? f.mode).toLowerCase();
     return `Show ${where} ${how}`;
   }
-  if (p.tool === "clear_take_window") return `Show ${where} from the start of its take again`;
-  if (p.tool === "render_shots") return `Render ${where} on ${p.args.provider ?? "a service"}${p.args.model ? ` (${p.args.model})` : ""}${p.cost?.usd != null ? `: about $${p.cost.usd.toFixed(2)}` : ""}`;
-  if (p.tool === "approve_take") return `Approve a take for ${where}`;
+  if (p.tool === "clear_take_window") return t("Show {where} from the start of its take again", { where });
+  if (p.tool === "render_shots") return t("Render {where} on {n}{n2}{n3}", { where, n: p.args.provider ?? t("a service"), n2: p.args.model ? ` (${p.args.model})` : "", n3: p.cost?.usd != null ? `: about $${p.cost.usd.toFixed(2)}` : "" });
+  if (p.tool === "approve_take") return t("Approve a take for {where}", { where });
   return `${words} on ${where}`;
 }
 

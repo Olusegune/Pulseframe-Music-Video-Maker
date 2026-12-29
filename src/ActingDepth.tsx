@@ -13,8 +13,8 @@ export type ArcData = { sections: string[]; characters: string[]; arcs: Record<s
 export type Gesture = { when: string; do: string };
 
 /** "free (your local model)" or "about $0.01", the way every AI step here says what it costs before it does anything. */
-export const priceText = (e: AiPrice): string => e.local ? "free (your local model)" : `about $${e.usd < 0.01 ? "0.01" : e.usd.toFixed(2)}`;
-const confirmText = (what: string, e: AiPrice) => `${what}\n\nPrice: ${priceText(e)}${e.local ? "" : ` (a rough estimate: ${e.note})`}.\nNothing is sent until you press the button below.`;
+export const priceText = (e: AiPrice): string => e.local ? t("free (your local model)") : `about $${e.usd < 0.01 ? "0.01" : e.usd.toFixed(2)}`;
+const confirmText = (what: string, e: AiPrice) => `${what}\n\nPrice: ${priceText(e)}${e.local ? "" : t(" (a rough estimate: {note})", { note: e.note })}.\nNothing is sent until you press the button below.`;
 
 // ---------------------------------------------------------------- beats
 
@@ -73,7 +73,7 @@ export function BeatsPanel({ dir, shotId, onChanged }: { dir: string; shotId: st
     setErr("");
     try {
       const est = await api.acting<AiPrice>(dir, "beats_estimate", { shots: [shotId], overwrite: true });
-      if (!await ask(confirmText(`The Director will write acting beats for ${shotId}.${draft.some((b) => b.what.trim()) ? " Your current beats will be replaced." : ""}`, est), { ok: t("Write beats") })) return;
+      if (!await ask(confirmText(t("The Director will write acting beats for {shotId}.{n}", { shotId, n: draft.some((b) => b.what.trim()) ? t(" Your current beats will be replaced.") : "" }), est), { ok: t("Write beats") })) return;
       await run("write", () => api.acting(dir, "beats_write", { shots: [shotId], overwrite: true }).then((r) => {
         const f = (r as { failed?: Record<string, string> }).failed?.[shotId]; if (f) throw new Error(f); }));
     } catch (e) { setErr(errorText(e)); }
@@ -112,7 +112,7 @@ export function ArcView({ data, drafts, dirty, busy, err, onEdit, onSave, onWrit
         const set = (i: number, patch: Partial<ArcPoint>) => onEdit(name, pts.map((p, k) => (k === i ? { ...p, ...patch } : p)));
         return (
           <details key={name} className="arc-char" open={pts.length > 0 || undefined}>
-            <summary><b>{name}</b> <span className="dim">{pts.length ? `${pts.length} point${pts.length === 1 ? "" : "s"}${data.arcs[name]?.source === "director" ? " · written by the Director" : ""}` : t("no arc")}</span>
+            <summary><b>{name}</b> <span className="dim">{pts.length ? `${pts.length} point${pts.length === 1 ? "" : "s"}${data.arcs[name]?.source === "director" ? t(" · written by the Director") : ""}` : t("no arc")}</span>
               <ArcStrip sections={data.sections} points={pts} /></summary>
             <ul className="arc-points">
               {pts.map((p, i) => (
@@ -153,7 +153,7 @@ export function ArcSection({ dir, onChanged }: { dir: string; onChanged?: () => 
     try {
       const est = await api.acting<AiPrice>(dir, "arc_estimate", {});
       const replacing = data.characters.some((c) => (data.arcs[c]?.points.length ?? 0) > 0);
-      if (!await ask(confirmText(`The Director will write an emotional arc for ${data.characters.length} character${data.characters.length === 1 ? "" : "s"} across the song's sections.${replacing ? " Arcs that exist will be replaced." : ""}`, est), { ok: t("Write the arcs") })) return;
+      if (!await ask(confirmText(t("The Director will write an emotional arc for {n} character{n2} across the song's sections.{n3}", { n: data.characters.length, n2: data.characters.length === 1 ? "" : "s", n3: replacing ? t(" Arcs that exist will be replaced.") : "" }), est), { ok: t("Write the arcs") })) return;
       await run("write", () => api.acting(dir, "arc_write", {}));
     } catch (e) { setErr(errorText(e)); }
   };

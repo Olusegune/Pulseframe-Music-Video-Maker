@@ -12,7 +12,7 @@ import { KeysEditor } from "./KeysEditor";
 
 type IconSet = Record<string, { label: string; polys: number[][][] }>;
 const ICON_SET = ICONS as IconSet;
-const SHAPES: [string, string][] = [["rect", "Rectangle"], ["rounded", "Rounded box"], ["circle", "Circle"], ["line", "Line"]];
+const SHAPES: [string, string][] = [["rect", "Rectangle"], ["rounded", tr("Rounded box")], ["circle", "Circle"], ["line", "Line"]];
 
 function IconGlyph({ name, size = 22 }: { name: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 1 1" aria-hidden>{(ICON_SET[name]?.polys ?? []).map((p, i) => <polygon key={i} points={p.map((q) => q.join(",")).join(" ")} fill="currentColor" />)}</svg>;
@@ -43,10 +43,10 @@ function Colour({ value, onCommit }: { value: string; onCommit: (v: string) => v
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 const label = (o: Overlay) => o.name || o.text || o.file?.split("/").pop()
-  || (o.kind === "fill" ? "Colour backdrop" : o.kind === "shape" ? SHAPES.find(([v]) => v === o.shape)?.[1] ?? "Shape" : o.kind === "icon" ? ICON_SET[o.icon ?? "star"]?.label ?? "Icon" : "Picture");
-export const ANIMS: [string, string][] = [["fade", "Fade"], ["rise", "Rise"], ["drop", "Drop in"], ["slide_left", "Slide from the right"], ["slide_right", "Slide from the left"],
-  ["zoom_in", "Zoom in and settle"], ["zoom_out", "Settle down"], ["pushin", "Slow push-in"], ["wipe", "Wipe in from the left"], ["typewriter", "Typewriter"],
-  ["bounce", "Bounce in"], ["pop", "Pop in"], ["pulse", "Pulse to the beat"], ["accent", "Pulse on the strong hits"]];
+  || (o.kind === "fill" ? tr("Colour backdrop") : o.kind === "shape" ? SHAPES.find(([v]) => v === o.shape)?.[1] ?? "Shape" : o.kind === "icon" ? ICON_SET[o.icon ?? "star"]?.label ?? "Icon" : "Picture");
+export const ANIMS: [string, string][] = [["fade", "Fade"], ["rise", "Rise"], ["drop", tr("Drop in")], ["slide_left", tr("Slide from the right")], ["slide_right", tr("Slide from the left")],
+  ["zoom_in", tr("Zoom in and settle")], ["zoom_out", tr("Settle down")], ["pushin", tr("Slow push-in")], ["wipe", tr("Wipe in from the left")], ["typewriter", "Typewriter"],
+  ["bounce", tr("Bounce in")], ["pop", tr("Pop in")], ["pulse", tr("Pulse to the beat")], ["accent", tr("Pulse on the strong hits")]];
 
 /** What a layer is and how to get one on the timeline, in the order a person does it. */
 function HowLayersWork({ onAddText, compact }: { onAddText?: () => void; compact?: boolean }) {
@@ -142,14 +142,14 @@ export function LayersPanel({ dir, selected, onSelect, onClose, time, onFocus, d
   const from = () => Math.max(0, Math.floor(time * 10) / 10);
   const addText = () => added({ kind: "text", text: tr("Your text"), y: 0.5, start: from(), end: from() + 4, anim: "rise" });
   const addPicture = async () => {
-    const f = await open({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
+    const f = await open({ filters: [{ name: tr("Picture or text sign"), extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
     if (typeof f === "string") await added({ image: f, y: 0.5, width: 0.3, start: from(), end: from() + 4, anim: "zoom_in" });
   };
   const addShape = (shape: string) => { setMenu(false); return added({ kind: "shape", shape, x: 0.5, y: 0.5, width: shape === "line" ? 0.4 : 0.25, height: shape === "line" ? 0.006 : 0.25, color: "#ffd166", start: from(), end: from() + 4, anim: "fade" }); };
   const addIcon = (icon: string) => { setMenu(false); return added({ kind: "icon", icon, x: 0.5, y: 0.5, width: 0.12, color: "#ffd166", start: from(), end: from() + 4, anim: "zoom_in" }); };
   const replacePicture = async () => {
     if (!sel) return;
-    const f = await open({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
+    const f = await open({ filters: [{ name: tr("Picture or text sign"), extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
     if (typeof f === "string") await call("update", { id: sel.id, image: f });
   };
   const remove = async (o: Overlay) => {

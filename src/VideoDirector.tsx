@@ -12,9 +12,9 @@ type ShotRead = { shot: string; models: Row[]; best: Mod | null; changes_model: 
 /** The providers you have a key for. The engine is given no keys, so the app says which ones exist. */
 const connected = (): Promise<string[]> => Promise.resolve().then(() => api.keyStatus()).then((k) => (["kie", "fal", "google"] as const).filter((p) => k?.[p])).catch(() => []);
 
-const name = (m: Mod | null) => (m ? `${m.label} (${m.provider})` : "no model chosen");
-const PRICE: Record<string, string> = { charged: "charged before", listed: "published price", seeded: "starting figure", assumed: "assumed (no price known)", documented: "documented by the provider" };
-const usd = (n: number | null | undefined): string => (n === null || n === undefined ? "no price known" : `$${n.toFixed(2)}`);
+const name = (m: Mod | null) => (m ? `${m.label} (${m.provider})` : t("no model chosen"));
+const PRICE: Record<string, string> = { charged: t("charged before"), listed: t("published price"), seeded: t("starting figure"), assumed: t("assumed (no price known)"), documented: t("documented by the provider") };
+const usd = (n: number | null | undefined): string => (n === null || n === undefined ? t("no price known") : `$${n.toFixed(2)}`);
 
 function ShotDetail({ dir, shot }: { dir: string; shot: string }) {
   const [r, setR] = useState<ShotRead | null>(null);

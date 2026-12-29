@@ -10,9 +10,9 @@ import { ask } from "./ask";
 export function previewSummary(p: Pick<ScriptPreview, "scenes" | "shots" | "numbered_shots" | "planned">): string {
   const sc = p.scenes.length;
   const numbered = p.numbered_shots ?? 0;
-  const found = `Found ${sc} ${sc === 1 ? "scene" : "scenes"} and ${p.shots} ${p.shots === 1 ? "shot" : "shots"}${numbered ? ` (${numbered} numbered)` : ""}.`;
+  const found = tr("Found {sc} {n} and {shots} {n2}{n3}.", { sc, n: sc === 1 ? "scene" : "scenes", shots: p.shots, n2: p.shots === 1 ? "shot" : "shots", n3: numbered ? ` (${numbered} numbered)` : "" });
   if (!p.planned) return found;
-  return `${found} On the song: ${p.planned.shots} ${p.planned.shots === 1 ? "shot" : "shots"}${p.planned.merged > 0 ? `, ${p.planned.merged} very short ${p.planned.merged === 1 ? "one" : "ones"} joined to a neighbour so each can be seen (nothing is dropped)` : ""}.`;
+  return `${found} On the song: ${p.planned.shots} ${p.planned.shots === 1 ? "shot" : "shots"}${p.planned.merged > 0 ? tr(", {merged} very short {n} joined to a neighbour so each can be seen (nothing is dropped)", { merged: p.planned.merged, n: p.planned.merged === 1 ? "one" : "ones" }) : ""}.`;
 }
 
 /** Opens the script sheet from anywhere in the Studio (Creative Directions, Materials). */
@@ -59,8 +59,8 @@ export function ScriptSheet({ project, onClose, onDone }: { project: LoadedProje
   const ready = (tab === "paste" ? text.trim().length > 20 : !!file) && !pvBusy && pv?.ok !== false;
   const adopt = async () => {
     if (!project.song_map) { setError(tr("PULSEFRAME needs to listen to the song first.")); return; }
-    if (plan && !await ask(`Replace the current plan (${shots} shots${takes ? `, ${takes} rendered takes` : ""}) with this script?\n\n` +
-      "The current plan, its takes and keyframes are archived in the project folder, not deleted.")) return;
+    if (plan && !await ask(tr("Replace the current plan ({shots} shots{n}) with this script?\n\n", { shots, n: takes ? tr(", {takes} rendered takes", { takes }) : "" }) +
+      tr("The current plan, its takes and keyframes are archived in the project folder, not deleted."))) return;
     setBusy(true); setError(""); setNoScenes(false);
     try {
       await api.adoptScript(project.dir, tab === "paste" ? { text } : { path: file! });

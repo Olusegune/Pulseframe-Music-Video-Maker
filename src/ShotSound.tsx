@@ -8,9 +8,9 @@ import "./sound.css";
 /** What turning a shot's own sound on or off (Shift+M) does: the whole sound, or both parts once it is split. Returns a line to tell the person. */
 export async function toggleShotSound(dir: string, shot: string): Promise<string> {
   const g = await api.shotSound(dir, "get", { shot });
-  if (!g.take) return "This shot has no video take yet.";
+  if (!g.take) return t("This shot has no video take yet.");
   if (g.note) return g.note;
-  if (!g.has_audio) return "This take has no audible sound.";
+  if (!g.has_audio) return t("This take has no audible sound.");
   const parts = g.layers.filter((l) => l.id !== "song");
   const turnOn = !parts.some((l) => l.on);
   for (const l of parts) await api.shotSound(dir, "set", { shot, layer: l.id, on: turnOn });

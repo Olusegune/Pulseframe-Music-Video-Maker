@@ -50,7 +50,7 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
   };
   if (!route) return null;
   const pct = route.budget_usd ? Math.min(100, (route.spent_usd / route.budget_usd) * 100) : 0;
-  const pickText = (p: Pick) => p.provider ? `${p.label} on ${p.provider === "comfyui" ? "your ComfyUI" : p.provider}${p.free ? " (free)" : p.price_usd != null ? ` · about $${p.price_usd.toFixed(2)} per ${p === route.image ? "still" : "5-second shot"}` : ""}` : p.reason;
+  const pickText = (p: Pick) => p.provider ? `${p.label} on ${p.provider === "comfyui" ? t("your ComfyUI") : p.provider}${p.free ? " (free)" : p.price_usd != null ? t(" · about ${n} per {n2}", { n: p.price_usd.toFixed(2), n2: p === route.image ? "still" : "5-second shot" }) : ""}` : p.reason;
   return (
     <Sheet onDismiss={onClose} label={t("Plan and budget")} className="route-sheet">
         <div className="vs-head"><h2>{t("Plan & budget")}</h2><div style={{ flex: 1 }} />
@@ -91,8 +91,8 @@ export function RoutingSheet({ dir, onClose }: { dir: string; onClose: () => voi
 /** What finishing would cost in a mode, in words. Pure. */
 export function finishText(m: { usd: number | null; free: boolean; approx: boolean; reason: string }, shots: number): string {
   if (m.free && !m.usd) return `To finish ${shots} ${shots === 1 ? "shot" : "shots"}: free`;
-  if (m.usd == null) return m.reason || "No price yet";
-  return `To finish ${shots} ${shots === 1 ? "shot" : "shots"}: ${m.approx ? "about at most " : "about "}$${m.usd.toFixed(2)}`;
+  if (m.usd == null) return m.reason || t("No price yet");
+  return `To finish ${shots} ${shots === 1 ? "shot" : "shots"}: ${m.approx ? t("about at most ") : "about "}$${m.usd.toFixed(2)}`;
 }
 
 /** Top-bar chip: the mode and spend; opens Plan & budget. */
@@ -117,7 +117,7 @@ export function RouteChip({ dir, onOpen, sig }: { dir: string; onOpen: () => voi
 type Fit = "great" | "slow" | "too_big" | "unknown";
 export type Hardware = { summary: string; ram_gb: number | null; disk_free_gb: number | null; model_gb: number; kind: "gpu" | "unified" | "cpu" };
 type TestResult = { ok: boolean; model: string; seconds: number; answer: string; vision: boolean; saw?: boolean; note?: string };
-export const FIT_LABEL: Record<Fit, string> = { great: "Runs fast", slow: "Runs slowly", too_big: "Too big for this computer", unknown: "" };
+export const FIT_LABEL: Record<Fit, string> = { great: t("Runs fast"), slow: t("Runs slowly"), too_big: t("Too big for this computer"), unknown: "" };
 type LocalStatus = { hardware?: Hardware; ollama_loaded?: { name: string; gb: number; gpu_gb: number }[]; installed?: { ollama: string | null; lmstudio: string | null; lms: string | null }; ollama: { running: boolean; models: { name: string; size_gb: number; vision: boolean; params?: string; fit?: Fit }[] };
   lmstudio: { running: boolean; models: { name: string; vision: boolean }[] }; comfyui: { connected: boolean; device?: string; workflows: { title: string; kind: string }[] };
   brain: { provider: string; model: string; vision_model: string }; recommended: { name: string; role: string; size_gb: number; why: string; installed: boolean; fit?: Fit; fit_note?: string }[] };
@@ -152,12 +152,12 @@ export function LocalModelsPanel() {
         {s.hardware.disk_free_gb != null && <>{t(" {disk_free_gb} GB free on disk.", { disk_free_gb: s.hardware.disk_free_gb })}</>}
         {" "}{t("Models are marked")}{" "}<span className="fit fit-great">{t("Runs fast")}</span> <span className="fit fit-slow">{t("Runs slowly")}</span> <span className="fit fit-too_big">{t("Too big")}</span>{" "}{t("for it.")}</div>}
       {!!s.ollama_loaded?.length && <div className="lm-row"><span className="dim">{t("In memory now:")}{" "}{s.ollama_loaded.map((m) => `${m.name} (${m.gb} GB)`).join(", ")}{t(". ComfyUI needs that memory to render.")}</span>
-        <button className="btn ghost small" disabled={!!busy} onClick={async () => { for (const m of s.ollama_loaded!) await act("unload", { name: m.name }, "Freeing memory…"); }}>{t("Free memory")}</button></div>}
+        <button className="btn ghost small" disabled={!!busy} onClick={async () => { for (const m of s.ollama_loaded!) await act("unload", { name: m.name }, t("Freeing memory…")); }}>{t("Free memory")}</button></div>}
       <div className="lm-grid">
         <div className={`diag ${s.ollama.running ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>{t("Ollama")}</b>
           <span className="diag-pill">{s.ollama.running ? t("{n} models", { n: s.ollama.models.length }) : t("Not running")}</span></div>
           {!s.ollama.running && (s.installed?.ollama
-            ? <div className="lm-row"><span className="dim">{t("Installed but not running.")}</span><button className="btn small" disabled={!!busy} onClick={() => act("start", { which: "ollama" }, "Starting Ollama…")}>{t("Start Ollama")}</button></div>
+            ? <div className="lm-row"><span className="dim">{t("Installed but not running.")}</span><button className="btn small" disabled={!!busy} onClick={() => act("start", { which: "ollama" }, t("Starting Ollama…"))}>{t("Start Ollama")}</button></div>
             : <div className="dim">{t("Install from ollama.com (free), then models can be downloaded here.")}</div>)}
           {s.ollama.models.map((m) => <div key={m.name} className="lm-row"><span><b>{m.name}</b> <span className="dim">{m.size_gb}{" "}{t("GB")}{m.vision ? t(" · sees images") : ""}</span>{m.fit && m.fit !== "unknown" && <span className={`fit fit-${m.fit}`}>{FIT_LABEL[m.fit]}</span>}
             {role(m.name) && <span className="chip">{role(m.name)}</span>}</span>
@@ -171,10 +171,10 @@ export function LocalModelsPanel() {
           {s.lmstudio.models.filter((m) => !/embed/i.test(m.name)).map((m) => <div key={m.name} className="lm-row"><span><b>{m.name}</b>{m.vision ? <span className="dim">{" "}{t("· sees images")}</span> : null}</span>
             <button className="btn ghost small" disabled={!!busy} onClick={() => act("use", { name: m.name, role: m.vision ? "both" : "planning", server: "lmstudio" }, "Saving…")}>{t("Use")}</button></div>)}
           {!s.lmstudio.running && (s.installed?.lmstudio || s.installed?.lms
-            ? <div className="lm-row"><span className="dim">{t("Installed; its local server is off.")}</span><button className="btn small" disabled={!!busy} onClick={() => act("start", { which: "lmstudio" }, "Starting LM Studio's server…")}>{t("Start the server")}</button></div>
+            ? <div className="lm-row"><span className="dim">{t("Installed; its local server is off.")}</span><button className="btn small" disabled={!!busy} onClick={() => act("start", { which: "lmstudio" }, t("Starting LM Studio's server…"))}>{t("Start the server")}</button></div>
             : <div className="dim">{t("Install from lmstudio.ai (free).")}</div>)}
           {s.installed?.lms && <div className="lm-row"><span className="dim">{t("qwen2.5-vl-7b-instruct · 6 GB · plans and sees")}</span>
-            <button className="btn small ghost" disabled={!!busy} onClick={() => act("lms_get", { name: "qwen2.5-vl-7b-instruct" }, "LM Studio is downloading qwen2.5-vl-7b-instruct (about 6 GB)…")}>{t("Download into LM Studio")}</button></div>}
+            <button className="btn small ghost" disabled={!!busy} onClick={() => act("lms_get", { name: "qwen2.5-vl-7b-instruct" }, t("LM Studio is downloading qwen2.5-vl-7b-instruct (about 6 GB)…"))}>{t("Download into LM Studio")}</button></div>}
         </div>
         <div className={`diag ${s.comfyui.connected ? "diag-verified" : "diag-unavailable"}`}><div className="diag-head"><b>{t("ComfyUI")}</b>
           <span className="diag-pill">{s.comfyui.connected ? s.comfyui.device ?? t("Connected") : t("Not running")}</span></div>
@@ -182,8 +182,8 @@ export function LocalModelsPanel() {
         </div>
       </div>
       <div className="lm-test">
-        <button className="btn small" disabled={!!busy || !s.brain.model || !["ollama", "lmstudio"].includes(s.brain.provider)} onClick={() => runTest({ server: s.brain.provider }, "Asking the planning model a small question…")}>{t("Test the planning model")}</button>
-        <button className="btn small" disabled={!!busy || !s.brain.vision_model || !["ollama", "lmstudio"].includes(s.brain.provider)} onClick={() => runTest({ server: s.brain.provider, vision: true }, "Showing the vision model a small picture…")}>{t("Test the vision model")}</button>
+        <button className="btn small" disabled={!!busy || !s.brain.model || !["ollama", "lmstudio"].includes(s.brain.provider)} onClick={() => runTest({ server: s.brain.provider }, t("Asking the planning model a small question…"))}>{t("Test the planning model")}</button>
+        <button className="btn small" disabled={!!busy || !s.brain.vision_model || !["ollama", "lmstudio"].includes(s.brain.provider)} onClick={() => runTest({ server: s.brain.provider, vision: true }, t("Showing the vision model a small picture…"))}>{t("Test the vision model")}</button>
         <span className="dim">{t("Proves the whole path works before you rely on it. Nothing is charged.")}</span>
         {tested && <div className={tested.ok && tested.saw !== false ? "status-ok" : "error-text"} role="status">
           {tested.ok ? t("{model} answered in {seconds} s: “{answer}”", { model: tested.model, seconds: tested.seconds, answer: tested.answer }) : t("No answer.")}{tested.note ? ` ${tested.note}` : ""}</div>}
@@ -238,7 +238,7 @@ function ModelPicker({ dir, route, onChanged }: { dir: string; route: RouteStatu
         <div className="mp-list">{rows.map((r) => {
           const on = cur.provider === r.provider && cur.model === r.model;
           return (
-            <button key={r.provider + r.model} className={`mp-row ${on ? "on" : ""}`} onClick={() => pin(kind, r)} title={[r.model, r.strength, r.consider ? `Consider it: ${r.consider}` : "", r.watch ? `Keep in mind: ${r.watch}` : ""].filter(Boolean).join(" — ")}>
+            <button key={r.provider + r.model} className={`mp-row ${on ? "on" : ""}`} onClick={() => pin(kind, r)} title={[r.model, r.strength, r.consider ? t("Consider it: {consider}", { consider: r.consider }) : "", r.watch ? t("Keep in mind: {watch}", { watch: r.watch }) : ""].filter(Boolean).join(" — ")}>
               <span className="mp-name">{r.label} <span className="dim">· {r.provider}</span></span>
               <span className="mp-price">{kind === "video" ? listPrice(r.price_usd) : r.price_usd != null ? `$${r.price_usd.toFixed(r.price_usd < 0.1 ? 3 : 2)}` : t("price after first render")}</span>
               <span className={`mp-tag ${r.verified ? "ok" : ""}`}>{r.verified ? t("proven") : t("untested")}</span>

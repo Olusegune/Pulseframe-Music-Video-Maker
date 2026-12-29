@@ -87,7 +87,7 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   const hasKey = keys[provider as keyof KeyStatus];
   const shape = sentShape(manifest, { ...auto, ...pins });
   const price = priceLabel(est);
-  const again = fix.trim() ? "Fix and remake" : null;
+  const again = fix.trim() ? tr("Fix and remake") : null;
   const modelName = manifest?.title ?? model.split("/").slice(-1)[0];
   const detail = detailField(manifest);
   const sharpest = detail ? sizesOf(detail).slice(-1)[0] : "";
@@ -95,17 +95,17 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
 
   return (
     <div className="kf-panel">
-      <PanelHead icon={<I.ImageIcon size={18} />} title={tr("Keyframe")} tag={inUse ? "In use" : undefined}
+      <PanelHead icon={<I.ImageIcon size={18} />} title={tr("Keyframe")} tag={inUse ? tr("In use") : undefined}
                  hint={tr("Step 1: make a still of this shot and approve it. The video then starts from it, so faces and wardrobe stay put.")} />
       <OldPictures dir={dir} shotId={shot.id} refresh={`${approved ?? ""}|${jobs.length}`} onChanged={() => setSaved((n) => n + 1)} />
       {ready ? (
         <div className={`kf-hero ${inUse ? "approved" : ""}`}>
           {comparing && <CompareSlider before={api.mediaUrl(`${dir}/${approved!.replace(/^project:/, "")}`)} after={api.mediaUrl(`${dir}/${shownJob!.output}`)}
-                                       beforeLabel="In use" afterLabel="This version" aspect={aspect} alt={tr("Keyframe for {id}", { id: shot.id })} />}
+                                       beforeLabel={tr("In use")} afterLabel={tr("This version")} aspect={aspect} alt={tr("Keyframe for {id}", { id: shot.id })} />}
           {!comparing && <button className="kf-hero-img" onClick={() => setLightbox(true)} title={tr("Open full size")} style={{ aspectRatio: aspect }}>
             <img src={api.mediaUrl(`${dir}/${shownJob!.output}`)} alt={tr("Keyframe for {id}", { id: shot.id })}
                  onError={(e) => { const el = e.currentTarget; el.replaceWith(Object.assign(document.createElement("span"),
-                   { className: "img-missing", textContent: "Image file missing from the project folder" })); }} />
+                   { className: "img-missing", textContent: tr("Image file missing from the project folder") })); }} />
             {inUse && <span className="kf-badge inuse"><I.Check size={12} />{" "}{tr("In use")}</span>}
             <CheckBadge job={shownJob!} />
           </button>}
@@ -219,13 +219,13 @@ export function KeyframePanel({ dir, shot, plan, jobs, keys, director, approved,
   );
 }
 
-const PROBLEM_NAME: Record<string, string> = { anatomy: "hands and body", collage: "collage", text: tr("text on the picture"), identity: "wrong person", framing: "framing", missing: "missing person", artifact: "artifact", look: "style" };
+const PROBLEM_NAME: Record<string, string> = { anatomy: tr("hands and body"), collage: "collage", text: tr("text on the picture"), identity: tr("wrong person"), framing: "framing", missing: tr("missing person"), artifact: "artifact", look: "style" };
 
 /** Pure: what the keyframe check says, in words. `look` is a picture that passed but has a minor problem (soft hands) the filmmaker should see. */
 export function checkNotes(c: NonNullable<Job["still_check"]>): { state: "pass" | "fail" | "look" | "unchecked"; label: string; details: string[] } {
   const problems = c.problems ?? [];
   if (c.ok === null || c.ok === undefined) return { state: "unchecked", label: tr("Not checked"), details: [] };
-  if (c.ok === false) return { state: "fail", label: [...new Set(problems.map((p) => PROBLEM_NAME[p.kind] ?? p.kind))].join(", ") || "Check failed", details: problems.map((p) => p.detail) };
+  if (c.ok === false) return { state: "fail", label: [...new Set(problems.map((p) => PROBLEM_NAME[p.kind] ?? p.kind))].join(", ") || tr("Check failed"), details: problems.map((p) => p.detail) };
   const minor = problems.filter((p) => p.severity === "minor");
   return minor.length ? { state: "look", label: tr("Passed · look at the {n}", { n: [...new Set(minor.map((p) => PROBLEM_NAME[p.kind] ?? p.kind))].join(", ") }), details: minor.map((p) => p.detail) } : { state: "pass", label: tr("Check passed"), details: [] };
 }

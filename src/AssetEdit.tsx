@@ -78,7 +78,7 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
     try {
       const f = await open({ multiple: false, filters: [{ name: "Pictures", extensions }] });
       if (typeof f !== "string") return;
-      if (!await ask(`Replace the picture of “${it.name}”?\n\nIts name, notes and every scene or shot it is used in stay the same. The old picture stays in the project folder. Shots already made keep their look until you make them again.${it.kind === "character" ? "\n\nIf the clothes change: written descriptions, style pictures and other pictures of this character still show the old ones. Change or remove those too, or the next pictures can mix both." : ""}`, { ok: t("Replace"), danger: false })) return;
+      if (!await ask(t("Replace the picture of “{name}”?\n\nIts name, notes and every scene or shot it is used in stay the same. The old picture stays in the project folder. Shots already made keep their look until you make them again.{n}", { name: it.name, n: it.kind === "character" ? t("\n\nIf the clothes change: written descriptions, style pictures and other pictures of this character still show the old ones. Change or remove those too, or the next pictures can mix both.") : "" }), { ok: t("Replace"), danger: false })) return;
       const rel = (await api.importReference(dir, f)).ref.replace(/^project:/, "");
       done(await api.library<Library>(dir, "replace", { id: it.id, file: rel, index: 0 }));
       setRemoved(null);
@@ -87,8 +87,8 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
   const remove = async (it: RefItem, pinned: string[] = [], used: string[] = []) => {
     setErr("");
     const others = used.filter((s) => !pinned.includes(s));
-    const held = pinned.length ? `These shots were approved with it and keep using its picture: ${pinned.join(", ")}. ${others.length ? `These stop using it: ${others.join(", ")}.` : "Other shots stop using it."}`
-      : others.length ? `These shots stop using it: ${others.join(", ")}.` : "Shots stop using it.";
+    const held = pinned.length ? t("These shots were approved with it and keep using its picture: {n}. {n2}", { n: pinned.join(", "), n2: others.length ? t("These stop using it: {n}.", { n: others.join(", ") }) : t("Other shots stop using it.") })
+      : others.length ? t("These shots stop using it: {n}.", { n: others.join(", ") }) : t("Shots stop using it.");
     if (!await ask(t("Remove “{name}” from the library?\n\n{held} The picture stays in the project folder, and you can undo this right after.", { name: it.name, held: held }), { ok: t("Remove"), danger: true })) return;
     try { done(await api.library<Library>(dir, "delete", { id: it.id })); setRemoved({ ids: [it.id], name: it.name }); }
     catch (e) { setErr(errorText(e)); }
@@ -104,7 +104,7 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
   const removeMany = async (list: RefItem[], used: string[] = []) => {
     if (!list.length) return false;
     setErr("");
-    const shots = used.length ? `${used.length} ${used.length === 1 ? "shot uses" : "shots use"} them: ${used.join(", ")}. Shots approved with one keep its picture.` : "No shot uses them.";
+    const shots = used.length ? `${used.length} ${used.length === 1 ? t("shot uses") : t("shots use")} them: ${used.join(", ")}. Shots approved with one keep its picture.` : t("No shot uses them.");
     if (!await ask(t("Remove {n} {n2} from the library?\n\n{n3}\n\n{shots} The pictures stay in the project folder, and you can undo this right after.", { n: list.length, n2: list.length === 1 ? t("asset") : t("assets"), n3: list.map((i) => i.name).join(", "), shots: shots }), { ok: t("Remove"), danger: true })) return false;
     const ids: string[] = [];
     try { for (const i of list) { done(await api.library<Library>(dir, "delete", { id: i.id })); ids.push(i.id); } }

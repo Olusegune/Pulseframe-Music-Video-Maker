@@ -20,9 +20,9 @@ export function PulseSheet({ dir, onClose, onSave }: { dir: string; onClose: () 
     <Sheet onDismiss={onClose} label={t("Save as one file")} style={{ width: "min(540px, calc(100vw - 32px))" }}>
       <h2>{t("Save as one .pulse file")}</h2>
       <p className="sub">{t("For moving to another computer or keeping a copy. The project on this computer keeps everything either way.")}</p>
-      {choice(true, "Only what the film uses", m?.slim,
-        `The takes in your film, every picture and sound, and your settings.${m ? ` Leaves out ${m.spare_takes} spare take${m.spare_takes === 1 ? "" : "s"}` : " Leaves out spare takes"} and finished films, which you can export again.`)}
-      {choice(false, "Everything", m?.full, "Every take you ever made and every film you exported.")}
+      {choice(true, t("Only what the film uses"), m?.slim,
+        t("The takes in your film, every picture and sound, and your settings.{n} and finished films, which you can export again.", { n: m ? t(" Leaves out {spare_takes} spare take{n}", { spare_takes: m.spare_takes, n: m.spare_takes === 1 ? "" : "s" }) : t(" Leaves out spare takes") }))}
+      {choice(false, "Everything", m?.full, t("Every take you ever made and every film you exported."))}
       <p className="dim" style={{ marginTop: 10 }}>{t("API keys are never in the file: add them again on the other computer.")}</p>
       <div className="sheet-actions">
         <button className="btn ghost" onClick={onClose}>{t("Cancel")}</button>

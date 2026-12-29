@@ -24,7 +24,7 @@ export function usePerformance(dir: string) {
 }
 
 const overrides = (p: PerfData) => Object.values(p.characters).filter((v) => v !== "inherit").length + Object.values(p.scenes).filter((v) => v !== "inherit").length;
-const TABS = [["overrides", "Overrides"], ["arc", "Emotional arc"], ["gestures", "Signature gestures"]] as const;
+const TABS = [["overrides", "Overrides"], ["arc", tr("Emotional arc")], ["gestures", tr("Signature gestures")]] as const;
 type Tab = (typeof TABS)[number][0];
 
 /** One override row: who or what, the choice, and in words whether it is inherited or the filmmaker's own. Pure drawing. */
@@ -37,7 +37,7 @@ export function OverrideRow({ name, value, inheritLabel, profiles, onChange, hin
         <option value="inherit">{inheritLabel}</option>
         {profiles.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
       <span className={`pfx-tag ${own ? "own" : ""}`}>{own ? tr("Your override") : tr("Inherited")}</span>
-      {own ? <button className="icon-btn" aria-label={`Reset ${typeof name === "string" ? name : "this"} to inherit`} title={tr("Back to inherited")} onClick={() => onChange("inherit")}><I.Close size={14} /></button> : <span aria-hidden="true" />}
+      {own ? <button className="icon-btn" aria-label={tr("Reset {n} to inherit", { n: typeof name === "string" ? name : "this" })} title={tr("Back to inherited")} onClick={() => onChange("inherit")}><I.Close size={14} /></button> : <span aria-hidden="true" />}
     </div>
   );
 }
@@ -100,7 +100,7 @@ export function PerformanceSheet({ dir, scenes, characters, onClose, onChanged }
               <section aria-label={tr("By character")}>
                 <h3 className="perf-h"><I.User size={14} />{" "}{tr("By character")}</h3>
                 {characters.length === 0 ? <p className="dim">{tr("No characters in the plan.")}</p> : characters.map((n) => (
-                  <OverrideRow key={n} name={n} value={perf.characters[n] ?? "inherit"} inheritLabel={`Same as the video (${label(perf.default)})`} profiles={perf.profiles} onChange={(v) => set({ characters: { [n]: v } })} />))}
+                  <OverrideRow key={n} name={n} value={perf.characters[n] ?? "inherit"} inheritLabel={tr("Same as the video ({n})", { n: label(perf.default) })} profiles={perf.profiles} onChange={(v) => set({ characters: { [n]: v } })} />))}
               </section>
               <section aria-label={tr("By scene")}>
                 <h3 className="perf-h"><I.Clapper size={14} />{" "}{tr("By scene")}</h3>

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ListEmpty, ListGroup, ListRow, ListSheet, ShotChips } from "./ListSheet";
 import { api, errorText, type WatchPlan, type WatchResult } from "./api";
 
-const TITLE = { fix: "Fix first", look: "Worth a look", note: tr("For your information") } as const;
+const TITLE = { fix: tr("Fix first"), look: tr("Worth a look"), note: tr("For your information") } as const;
 
 /** 83.5 -> "1:24". Pure. */
 export function clock(s: number): string {
@@ -13,7 +13,7 @@ export function clock(s: number): string {
 
 /** The price in words. Pure. */
 export function priceWords(usd: number): string {
-  return usd < 0.01 ? "under 1 cent" : `about $${usd.toFixed(2)}`;
+  return usd < 0.01 ? tr("under 1 cent") : `about $${usd.toFixed(2)}`;
 }
 
 /** Watch my film: a small preview of one part of the film, with its sound, goes to Google Gemini, which says what it saw and heard, by time.
@@ -46,8 +46,8 @@ export function WatchFilmSheet({ dir, onClose, onShot }: { dir: string; onClose:
   const groups = (["fix", "look", "note"] as const).map((l) => ({ level: l, items: (res?.findings ?? []).filter((f) => f.level === l) })).filter((g) => g.items.length);
   return (
     <ListSheet label={tr("Watch my film")} title={tr("Watch my film")} className="wf-sheet" onClose={onClose}
-               status={busy ? "Watching…" : res?.at ? `Notes from ${res.at}${res.start != null ? `, ${clock(res.start)} to ${clock(res.end ?? 0)}` : ""}` : ""}
-               intro="An AI watches a small preview of one part of your film, with its sound, and tells you what it saw and heard. It only writes notes. Nothing in your film changes."
+               status={busy ? "Watching…" : res?.at ? tr("Notes from {at}{n}", { at: res.at, n: res.start != null ? tr(", {n} to {n2}", { n: clock(res.start), n2: clock(res.end ?? 0) }) : "" }) : ""}
+               intro={tr("An AI watches a small preview of one part of your film, with its sound, and tells you what it saw and heard. It only writes notes. Nothing in your film changes.")}
                foot={<>
                  {res && <button className="btn" disabled={busy} onClick={() => { api.watchClear(dir).then(() => setRes(null)).catch((e) => setErr(errorText(e))); }}>{tr("Clear the notes")}</button>}
                  <button className="btn" onClick={onClose}>{tr("Close")}</button>

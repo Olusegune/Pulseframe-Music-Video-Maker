@@ -5,8 +5,8 @@ import { api, errorText, type DirectorsReview, type ReviewFinding } from "./api"
 
 /** The kinds of finding, in the words a filmmaker would use. */
 export const KIND_LABEL: Record<string, string> = {
-  off_beat: "Timing", section_change: "The music changes", climax_pace: "The high point", same_framing: "Variety", too_many_beats: "Too much in one shot", payoff_cut_away: "A payoff that may be cut away",
-  footage_left_out: "Footage left out", continuity: "Continuity", director_caution: "Noted when planned",
+  off_beat: "Timing", section_change: t("The music changes"), climax_pace: t("The high point"), same_framing: "Variety", too_many_beats: t("Too much in one shot"), payoff_cut_away: t("A payoff that may be cut away"),
+  footage_left_out: t("Footage left out"), continuity: "Continuity", director_caution: t("Noted when planned"),
 };
 
 /** A look at the whole cut as a viewer would see it, with fixes you accept one by one. Free and offline: nothing is rendered, charged or changed until you apply a suggestion. */

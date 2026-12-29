@@ -21,20 +21,20 @@ export const dollars = (n: number): string => (n <= 0 ? "free" : n < 0.1 ? `abou
 
 /** Pure: what the hands check found, in a sentence. */
 export function checkSentence(s: CheckSummary): string {
-  if (!s.checked && !s.errors.length) return "Nothing needed checking.";
-  const bits = [`Looked at ${plural(s.checked, "keyframe")}.`];
+  if (!s.checked && !s.errors.length) return tr("Nothing needed checking.");
+  const bits = [tr("Looked at {n}.", { n: plural(s.checked, "keyframe") })];
   if (s.failed.length) bits.push(`${plural(s.failed.length, "has", "have")} hands or limbs that look wrong (${s.failed.map((f) => f.shot).join(", ")}).`);
   if (s.look.length) bits.push(`${plural(s.look.length, "is", "are")} worth a look (${s.look.map((f) => f.shot).join(", ")}).`);
-  if (!s.failed.length && !s.look.length && s.checked) bits.push("No problems found.");
+  if (!s.failed.length && !s.look.length && s.checked) bits.push(tr("No problems found."));
   if (s.errors.length) bits.push(`${plural(s.errors.length, "picture")} could not be checked.`);
   return bits.join(" ");
 }
 
 /** Pure: how well the film wears its look, in a sentence. */
 export function styleSentence(s: StyleStatus | null): string {
-  if (!s || !s.scored) return "Not checked yet.";
+  if (!s || !s.scored) return tr("Not checked yet.");
   const n = s.drifting.length;
-  if (!n) return `All ${s.scored} checked keyframes wear the film's look.`;
+  if (!n) return tr("All {scored} checked keyframes wear the film's look.", { scored: s.scored });
   const worst = s.drifting.slice(0, 6).join(", ");
   return `${n} of ${s.scored} keyframes drift from the look (worst first: ${worst}${n > 6 ? ", …" : ""}).`;
 }
@@ -48,7 +48,7 @@ export function swapSentence(s: SwapStatus | null): string {
 
 /** Pure: how the model choice for redoing is described. */
 export function remodelLine(p: RemodelPlan): string {
-  if (!p.shots.length) return `Every keyframe that can be redone is already on ${p.target.label}.`;
+  if (!p.shots.length) return tr("Every keyframe that can be redone is already on {label}.", { label: p.target.label });
   return `${plural(p.shots.length, "keyframe")} ${p.shots.length === 1 ? "was" : "were"} made by a different model. Redo ${p.shots.length === 1 ? "it" : "them"} on ${p.target.label}: ${dollars(p.usd_est)}.`;
 }
 
@@ -105,7 +105,7 @@ export function KeyframeTools({ dir, onClose, onChanged }: { dir: string; onClos
     if (!style?.remake_shots.length) return;
     if (!(await ask(tr("Draw new keyframes for {n} that drifted from the look ({n2}), shown the frames that wear the look best.\n\nCost: {n3}. The old keyframes stay until you choose to use the new ones. Videos already made are not changed.\n\nStart?", { n: plural(style.remake_shots.length, "shot"), n2: style.remake_shots.join(", "), n3: dollars(style.remake_usd) })))) return;
     const r = await api.keyframeSet<{ queued: number }>(dir, "style_remake_run", {});
-    setNote(`Making ${plural(r.queued, "new keyframe")} in the look.`); await loadSwap();
+    setNote(tr("Making {n} in the look.", { n: plural(r.queued, "new keyframe") })); await loadSwap();
   });
   const runRemake = () => run("remake", async () => {
     if (!remake?.shots.length) return;
@@ -115,14 +115,14 @@ export function KeyframeTools({ dir, onClose, onChanged }: { dir: string; onClos
   });
   const runRemodel = () => run("remodel", async () => {
     if (!remodel?.shots.length) return;
-    if (!(await ask(`Make ${plural(remodel.shots.length, "new keyframe")} on ${remodel.target.label} (${remodel.shots.join(", ")}).\n\nCost: ${dollars(remodel.usd_est)}. ${remodel.target.label} is also chosen for the rest of this project, so new keyframes match. The old keyframes stay until you choose to use the new ones, and videos already made from them are not changed.\n\nStart?`))) return;
+    if (!(await ask(tr("Make {n} on {label} ({n2}).\n\nCost: {n3}. {label2} is also chosen for the rest of this project, so new keyframes match. The old keyframes stay until you choose to use the new ones, and videos already made from them are not changed.\n\nStart?", { n: plural(remodel.shots.length, "new keyframe"), label: remodel.target.label, n2: remodel.shots.join(", "), n3: dollars(remodel.usd_est), label2: remodel.target.label })))) return;
     const r = await api.keyframeSet<{ queued: number }>(dir, "remodel_run", { provider: remodel.target.provider, model: remodel.target.model });
-    setNote(`Making ${plural(r.queued, "new keyframe")} on ${remodel.target.label}.`); await loadSwap(); onChanged?.();
+    setNote(tr("Making {n} on {label}.", { n: plural(r.queued, "new keyframe"), label: remodel.target.label })); await loadSwap(); onChanged?.();
   });
   const apply = () => run("apply", async () => {
     if (!swap?.ready) return;
     const r = await api.keyframeSet<{ applied: string[]; skipped: { shot: string; reason: string }[] }>(dir, "swap_apply", {});
-    setNote(`Now using the new keyframe for ${plural(r.applied.length, "shot")}${r.skipped.length ? `. Not changed: ${r.skipped.map((s) => `${s.shot} (${s.reason})`).join("; ")}` : ""}. Undo with Ctrl+Shift+U. Videos made from the old keyframes are unchanged: render them again if you want them to match.`);
+    setNote(tr("Now using the new keyframe for {n}{n2}. Undo with Ctrl+Shift+U. Videos made from the old keyframes are unchanged: render them again if you want them to match.", { n: plural(r.applied.length, "shot"), n2: r.skipped.length ? tr(". Not changed: {n}", { n: r.skipped.map((s) => `${s.shot} (${s.reason})`).join("; ") }) : "" }));
     onChanged?.(); await loadSwap(); await loadPlans(target);
   });
 

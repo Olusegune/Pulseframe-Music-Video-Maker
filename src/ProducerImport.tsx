@@ -13,7 +13,7 @@ type Done = { added: string[]; updated: string[]; unchanged: string[]; skipped: 
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
 const LABEL: Record<string, string> = { characters: "characters", wardrobe: "wardrobe", props: "props", environments: "environments",
-  references: "style references", choreography: "choreography", shots: "shots" };
+  references: t("style references"), choreography: "choreography", shots: "shots" };
 
 /** A Producer package opened from Explorer, dropped on the window, or handed over by the Producer plugin. */
 export { isProducerPackage } from "./paths";

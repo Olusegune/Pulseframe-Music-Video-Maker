@@ -9,8 +9,8 @@ type Survival = { actions: string[]; seen: boolean[]; verdict: string; detail: s
 
 /** What the sheet says at the top. Pure. */
 export function integritySummary(t: Pick<IntegrityTable, "shots" | "with_issues">, c: Pick<IntegrityCoverage, "flagged">): string {
-  if (!t.shots.length) return "There are no shots yet.";
-  if (!t.with_issues && !c.flagged) return `All ${t.shots.length} shots add up: each has its time, its take (or is waiting for one) and a picture that starts where it starts.`;
+  if (!t.shots.length) return tr("There are no shots yet.");
+  if (!t.with_issues && !c.flagged) return tr("All {n} shots add up: each has its time, its take (or is waiting for one) and a picture that starts where it starts.", { n: t.shots.length });
   return `${c.flagged} ${c.flagged === 1 ? "shot lists" : "shots list"} more actions than a clip can show or start from the wrong moment; ${t.with_issues} ${t.with_issues === 1 ? "shot has" : "shots have"} something to look at in all.`;
 }
 
@@ -34,8 +34,8 @@ export function IntegritySheet({ dir, onClose, onChanged, onShot }: { dir: strin
   useEffect(load, [load]);
 
   const repair = async (shot: string, kind: "start_end" | "split") => {
-    const q = kind === "split" ? `Split ${shot} into shots of a few actions each?\n\nEvery word is kept, in order, and the song's clock does not change. The shot's old take and picture stay with the first part and are marked as made for the old length.`
-      : `Describe ${shot}'s first moment as its start picture and its last as its end picture?\n\nThe original picture prompt is kept on the shot. You can then make the start and end pictures in the shot's Start and End frames.`;
+    const q = kind === "split" ? tr("Split {shot} into shots of a few actions each?\n\nEvery word is kept, in order, and the song's clock does not change. The shot's old take and picture stay with the first part and are marked as made for the old length.", { shot })
+      : tr("Describe {shot}'s first moment as its start picture and its last as its end picture?\n\nThe original picture prompt is kept on the shot. You can then make the start and end pictures in the shot's Start and End frames.", { shot });
     if (!await ask(q, { ok: kind === "split" ? tr("Split the shot") : tr("Use start and end frames") })) return;
     setBusy(shot); setErr(""); setNote("");
     try {
@@ -76,9 +76,9 @@ export function IntegritySheet({ dir, onClose, onChanged, onShot }: { dir: strin
       {err && <div className="error-text" role="alert">{err}</div>}
       {note && <div className="status-ok" role="status"><I.Check size={16} /> {note}</div>}
       <div className="wb-tiles" role="group" aria-label={tr("Show")}>
-        {tile("action", needs.length, "need action", "Too many actions, or starting at the wrong moment")}
-        {tile("notes", notes.length, "with notes", "Timing differences worth a look")}
-        {tile("all", every.length, "shots in all", "Show every shot")}
+        {tile("action", needs.length, tr("need action"), tr("Too many actions, or starting at the wrong moment"))}
+        {tile("notes", notes.length, tr("with notes"), tr("Timing differences worth a look"))}
+        {tile("all", every.length, tr("shots in all"), tr("Show every shot"))}
       </div>
       <div className="wb-bar"><input type="search" className="text-input" aria-label={tr("Find a shot")} placeholder={tr("Find a shot, such as S02")} value={find} onChange={(e) => setFind(e.target.value)} /></div>
       <div className="wb-body ig-body">

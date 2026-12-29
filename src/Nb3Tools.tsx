@@ -10,9 +10,9 @@ export type Nb3Run = { id: string; tool: Tool; state: "sending" | "ready" | "fai
 type Status = { runs: Nb3Run[]; ready: boolean; prices: Record<Tool, string> };
 
 const TOOLS: { id: Tool; name: string; what: string; ask: string; go: string }[] = [
-  { id: "mask", name: "Change one area", what: "Drag a box. Only what is inside it changes.", ask: "What should be there?", go: "Change this area" },
-  { id: "layers", name: "Split into layers", what: "The keyframe comes back as 3 to 6 separate PNG layers, background first.", ask: "Which things on their own layers? (optional)", go: "Split into layers" },
-  { id: "svg", name: "Layered SVG", what: "A new picture from your words, as an SVG with editable text and named layers. It does not use the keyframe.", ask: "Describe the picture", go: "Make the SVG" },
+  { id: "mask", name: tr("Change one area"), what: tr("Drag a box. Only what is inside it changes."), ask: tr("What should be there?"), go: tr("Change this area") },
+  { id: "layers", name: tr("Split into layers"), what: tr("The keyframe comes back as 3 to 6 separate PNG layers, background first."), ask: tr("Which things on their own layers? (optional)"), go: tr("Split into layers") },
+  { id: "svg", name: "Layered SVG", what: tr("A new picture from your words, as an SVG with editable text and named layers. It does not use the keyframe."), ask: tr("Describe the picture"), go: tr("Make the SVG") },
 ];
 
 /** Nano Banana 3's own tools on a shot's keyframe (Google). Each run is paid and asks first; the keyframe is only replaced when you press Use. */
@@ -62,7 +62,7 @@ export function Nb3Tools({ dir, shot, image, onClose, onChanged }: { dir: string
       )}
       {tool === "mask" && (
         <details className="hf-adjust"><summary>{tr("Adjust with sliders")}</summary>
-          {([["Left edge", 0], ["Right edge", 2], ["Top edge", 1], ["Bottom edge", 3]] as const).map(([label, i]) =>
+          {([[tr("Left edge"), 0], [tr("Right edge"), 2], [tr("Top edge"), 1], [tr("Bottom edge"), 3]] as const).map(([label, i]) =>
             <label key={i} className="hf-slide">{label}<input type="range" min={0} max={100} aria-label={label} value={Math.round((box?.[i] ?? (i < 2 ? 0.3 : 0.6)) * 100)} onChange={(e) => edge(i, Number(e.target.value) / 100)} /></label>)}
         </details>
       )}

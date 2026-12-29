@@ -12,8 +12,8 @@ export const FILTERS: { id: PresetFilter; label: string }[] = [
   { id: "all", label: t("All") }, { id: "production", label: t("Production") }, { id: "treatment", label: t("Music treatment") }, { id: "performance", label: t("Performance") },
   { id: "visual", label: t("Visual") }, { id: "delivery", label: t("Delivery") }, { id: "favorites", label: t("Favourites") }, { id: "mine", label: t("Mine") },
 ];
-const KEY_LABEL: Record<string, string> = { look: "Look", acting: "Acting style", controls: "Performance controls", delivery: "Delivery", aspect: "Frame shape" };
-const STATUS_TEXT: Record<string, string> = { new: "New", same: "Already so", yours: "Yours: kept", replace: "Replaced" };
+const KEY_LABEL: Record<string, string> = { look: "Look", acting: t("Acting style"), controls: t("Performance controls"), delivery: "Delivery", aspect: t("Frame shape") };
+const STATUS_TEXT: Record<string, string> = { new: "New", same: t("Already so"), yours: "Yours: kept", replace: "Replaced" };
 
 /** Pure: a soft, repeatable colour for a preset's card, so every preset looks like itself before it has a picture. */
 export function thumbStyle(id: string): { background: string } {
@@ -42,7 +42,7 @@ export const statusText = (s: string): string => STATUS_TEXT[s] ?? s;
 
 /** Pure: a setting's value, in words (a look by its name, controls as a short list). */
 export function valueText(key: string, v: unknown, looks: Record<string, string> = {}): string {
-  if (v == null || v === "") return "not chosen";
+  if (v == null || v === "") return t("not chosen");
   if (key === "look") return looks[String(v)] ?? String(v);
   if (key === "delivery") return String((v as { export?: string }).export ?? "").replace(/^./, (c) => c.toUpperCase());
   if (key === "controls") {
@@ -69,7 +69,7 @@ export function filterPresets(rows: PresetRow[], filter: PresetFilter, query: st
 export function planSummary(changes: Pick<PresetChange, "status">[]): string {
   const n = (s: string) => changes.filter((c) => c.status === s).length;
   const bits = [n("new") + n("replace") ? `${n("new") + n("replace")} will change` : "", n("yours") ? `${n("yours")} of yours will be kept` : "", n("same") ? `${n("same")} already so` : ""].filter(Boolean);
-  return bits.length ? bits.join(" · ") : "Nothing to change.";
+  return bits.length ? bits.join(" · ") : t("Nothing to change.");
 }
 
 /**
@@ -102,16 +102,16 @@ export function PresetLibrarySheet({ dir, onClose, onChanged, onUse, initialStac
   const apply = () => run(async () => {
     const r = await api.presets<{ changed: string[]; kept: string[] }>(dir ?? "", "apply", { stack, replace });
     setPlan(null);
-    setNote(r.changed.length ? `Applied: ${r.changed.map(keyLabel).join(", ").toLowerCase()}.${r.kept.length ? ` Kept yours: ${r.kept.map(keyLabel).join(", ").toLowerCase()}.` : ""}` : t("Nothing needed to change."));
+    setNote(r.changed.length ? `Applied: ${r.changed.map(keyLabel).join(", ").toLowerCase()}.${r.kept.length ? t(" Kept yours: {n}.", { n: r.kept.map(keyLabel).join(", ").toLowerCase() }) : ""}` : t("Nothing needed to change."));
   });
   const undo = () => run(async () => {
     const r = await api.presets<{ restored: string[]; kept_as_changed_since: string[] }>(dir ?? "", "undo");
     setPlan(null);
-    setNote(`Put back: ${r.restored.map(keyLabel).join(", ").toLowerCase() || "nothing"}.${r.kept_as_changed_since.length ? ` Left as you changed it since: ${r.kept_as_changed_since.map(keyLabel).join(", ").toLowerCase()}.` : ""}`);
+    setNote(t("Put back: {n}.{n2}", { n: r.restored.map(keyLabel).join(", ").toLowerCase() || "nothing", n2: r.kept_as_changed_since.length ? t(" Left as you changed it since: {n}.", { n: r.kept_as_changed_since.map(keyLabel).join(", ").toLowerCase() }) : "" }));
   });
   const exportOne = async (id: string) => {
     const path = await saveDialog({ defaultPath: `${id}.json`, filters: [{ name: "Pulseframe preset", extensions: ["json"] }] });
-    if (path) await run(() => api.presets(dir ?? "", "export", { id, path }), "Saved as a file you can share.");
+    if (path) await run(() => api.presets(dir ?? "", "export", { id, path }), t("Saved as a file you can share."));
   };
   const importOne = async () => {
     const path = await openDialog({ filters: [{ name: "Pulseframe preset", extensions: ["json"] }] });
@@ -187,7 +187,7 @@ export function PresetLibrarySheet({ dir, onClose, onChanged, onUse, initialStac
       <div className="rv-foot prs-foot">
         {browse ? <span className="dim">{t("Suggestions for your song appear here once a project has one.")}</span> : <>
         <input className="prs-name" placeholder={t("Name your choices to keep them as a preset")} aria-label={t("Name for your own preset")} value={mineName} onChange={(e) => setMineName(e.target.value)} />
-        <button className="btn" disabled={busy || !mineName.trim()} onClick={() => run(async () => { await api.presets(dir ?? "", "save_mine", { name: mineName, stack }); setMineName(""); }, "Kept under Mine.")}>{t("Keep as my preset")}</button>
+        <button className="btn" disabled={busy || !mineName.trim()} onClick={() => run(async () => { await api.presets(dir ?? "", "save_mine", { name: mineName, stack }); setMineName(""); }, t("Kept under Mine."))}>{t("Keep as my preset")}</button>
         <button className="btn" disabled={busy} onClick={importOne}>{t("Import a preset file")}</button></>}
         <div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>{t("Close")}</button>
       </div>

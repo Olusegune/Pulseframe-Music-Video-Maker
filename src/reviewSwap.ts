@@ -36,7 +36,7 @@ export const notSeen = (r: Job["review"]): boolean => !!r && (r.status === "unch
 
 /** The review's sentence, with the earlier versions' "Looks good." corrected where nobody looked. */
 export const reviewSummary = (r: Job["review"]): string | undefined =>
-  r && notSeen(r) && r.summary === "Looks good." ? "Technical checks passed; not checked visually." : r?.summary;
+  r && notSeen(r) && r.summary === "Looks good." ? t("Technical checks passed; not checked visually.") : r?.summary;
 
 /** What the automatic check said about a take, in the three words the screen uses. */
 export function verdictOf(j: Job): Verdict {
@@ -47,7 +47,7 @@ export function verdictOf(j: Job): Verdict {
   return r.status === "needs_attention" ? "major" : "minor";
 }
 
-const CHECKED = { passed: "passed", findings: "found something", unable: "could not check", not_run: "not checked" } as const;
+const CHECKED = { passed: "passed", findings: t("found something"), unable: t("could not check"), not_run: t("not checked") } as const;
 /** What was actually looked at, in one line. Empty for reviews saved before this was recorded. */
 export function checkedLine(r: Job["review"]): string {
   const c = r?.coverage;
@@ -58,10 +58,10 @@ export function checkedLine(r: Job["review"]): string {
 
 /** The evidence under a finding: when it was seen, what was asked, how sure the checker is. */
 export function evidenceLine(i: { at_s?: number; constraint?: string; sure?: string }): string {
-  return [i.at_s !== undefined && `Seen at ${i.at_s} s`, i.constraint && `Asked: ${i.constraint}`, i.sure && `Checker is ${i.sure === "high" ? "sure" : i.sure === "medium" ? "fairly sure" : "unsure"}`].filter(Boolean).join(" · ");
+  return [i.at_s !== undefined && t("Seen at {at_s} s", { at_s: i.at_s }), i.constraint && `Asked: ${i.constraint}`, i.sure && t("Checker is {n}", { n: i.sure === "high" ? "sure" : i.sure === "medium" ? t("fairly sure") : "unsure" })].filter(Boolean).join(" · ");
 }
 
-export const VERDICT_WORDS: Record<Verdict, string> = { good: "Looks good", minor: "Minor issues", major: "Still needs attention", checking: "Being checked", unchecked: "Not checked visually" };
+export const VERDICT_WORDS: Record<Verdict, string> = { good: t("Looks good"), minor: t("Minor issues"), major: t("Still needs attention"), checking: t("Being checked"), unchecked: t("Not checked visually") };
 
 export type Upgrade<S> = { shot: S; cur: Job; next: Job; verdict: Verdict };
 

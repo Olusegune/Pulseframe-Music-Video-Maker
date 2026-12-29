@@ -38,7 +38,7 @@ export function TestShotSheet({ dir, shots, candidates, suggested, provider, lab
         <select id="ts-shot" className="text-input" value={id ?? ""} onChange={(e) => setId(e.target.value)}>
           {list.map((s) => <option key={s.id} value={s.id}>{s.id} · {fmtTime(s.start)} · {s.performers.length ? s.performers.join(", ") : t("no one on screen")}{s.keyframe ? "" : t(" · no keyframe")}</option>)}
         </select>
-        <p className="dim">{shot && suggested && id === suggested.id ? `Chosen for you: it has ${suggested.why.length ? suggested.why.join(", ") : "the most to show"}.` : t("Your choice.")} {shot?.beat ? `“${shot.beat}”` : ""}</p>
+        <p className="dim">{shot && suggested && id === suggested.id ? t("Chosen for you: it has {n}.", { n: suggested.why.length ? suggested.why.join(", ") : t("the most to show") }) : t("Your choice.")} {shot?.beat ? `“${shot.beat}”` : ""}</p>
       </>}
       {err && <div className="error-text" role="alert">{err}</div>}
       <div className="sheet-actions">

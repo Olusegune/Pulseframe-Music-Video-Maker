@@ -17,7 +17,7 @@ type Auto = {
 export const AUTONOMY_PHRASE = "RUN BY ITSELF";
 const TICK_MS = 45_000;
 
-const WORDS: Record<string, string> = { planned: "to do", awaiting_approval: "waiting for you", queued: "queued", done: "done", escalated: "needs you", uncertain: "needs you (send not confirmed)" };
+const WORDS: Record<string, string> = { planned: t("to do"), awaiting_approval: t("waiting for you"), queued: "queued", done: "done", escalated: t("needs you"), uncertain: t("needs you (send not confirmed)") };
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
 /**
@@ -46,7 +46,7 @@ export function ProductionSheet({ dir, onClose }: { dir: string; onClose: () => 
       stepping.current = true;
       try {
         const out = await api.autonomy<{ did: string; why: string; batch?: number; usd?: number }>(dir, "step");
-        setLastStep(out.did === "queued" ? `Queued batch ${out.batch} (about ${usd(out.usd ?? 0)}) without waiting.` : out.why);
+        setLastStep(out.did === "queued" ? t("Queued batch {batch} (about {n}) without waiting.", { batch: out.batch, n: usd(out.usd ?? 0) }) : out.why);
       } catch (e) { setLastStep(errorText(e)); }
       finally { stepping.current = false; void load(); void loadAuto(); }
     };
@@ -92,7 +92,7 @@ export function ProductionSheet({ dir, onClose }: { dir: string; onClose: () => 
         </div>}
         <ul className="dim">{(run.steps ?? []).map((s) => <li key={s.id}>{s.shot}: {WORDS[s.state] ?? s.state} <span>({s.kind}{" "}{t("on")}{" "}{s.provider}{t(", about")}{" "}{usd(s.est_usd)}{s.attempts ? t(", tried {attempts}", { attempts: s.attempts }) : ""})</span></li>)}</ul>
         <p>
-          {run.status === "active" && <><button className="btn small" disabled={!!run.waiting_batch} onClick={() => act("propose", {}, "A batch is reserved and waiting for you.")}>{t("Propose the next batch")}</button>{" "}
+          {run.status === "active" && <><button className="btn small" disabled={!!run.waiting_batch} onClick={() => act("propose", {}, t("A batch is reserved and waiting for you."))}>{t("Propose the next batch")}</button>{" "}
             <button className="btn small ghost" onClick={() => act("pause", {}, "Paused: no new batch. Work already sent carries on and is still charged.")}>{t("Pause")}</button>{" "}</>}
           {run.status === "paused" && <button className="btn small" onClick={() => act("resume")}>{t("Resume")}</button>}
           {(run.status === "active" || run.status === "paused") && <button className="btn small ghost" onClick={() => act("stop", {}, "Stopped. A waiting batch was declined; queued work is not touched.")}>{t("Stop the run")}</button>}

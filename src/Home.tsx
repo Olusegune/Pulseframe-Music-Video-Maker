@@ -18,7 +18,7 @@ import { PresetLibrarySheet } from "./PresetLibrary";
 import { clearPending, pendingLabel, readPending, writePending } from "./pendingPresets";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg", "mp4", "mov", "m4v"];
-const DEFAULT_HINT = "or click to choose one · MP3, WAV, M4A, FLAC, or a video's soundtrack";
+const DEFAULT_HINT = tr("or click to choose one · MP3, WAV, M4A, FLAC, or a video's soundtrack");
 
 const MiniWave = ({ title, tall }: { title: string; tall?: boolean }) => (
   <div className={`mini-wave ${tall ? "tall" : ""}`} aria-hidden>{Array.from({ length: tall ? 56 : 36 }, (_, i) =>

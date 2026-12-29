@@ -75,7 +75,7 @@ export function StoryCards({ dir, shots, pps, view, selected, thumbs, want, onSe
         return (
           <div key={s.id} className={`shot-card story ${selected === s.id ? "sel" : ""} st-${s.status}`}
                style={{ left: s.start * pps + 1, width: w, backgroundImage: t ? `url("${media(dir, t)}")` : undefined }}
-               title={`${s.id} · ${s.framing ?? ""}${cost ? ` · ${cost} spent` : ""}`}
+               title={`${s.id} · ${s.framing ?? ""}${cost ? tr(" · {cost} spent", { cost }) : ""}`}
                onClick={(e) => { e.stopPropagation(); onSelect(s.id); }}
                onDoubleClick={(e) => { e.stopPropagation(); onOpen(s.id); }}
                onMouseEnter={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -104,7 +104,7 @@ export function TakeBar({ shot }: { shot: BoardShot }) {
   const p = planFit(shot.end - shot.start, take, shot.fit);
   if (p.unused_s < 0.5 && p.frozen_s < 0.5) return null;
   const left = (p.in_s / take) * 100, width = Math.min(100 - left, (p.used_s / take) * 100);
-  const text = p.frozen_s >= 0.5 ? `Its take is shorter than the shot: the last picture is held for ${p.frozen_s.toFixed(1)} s` : `The film shows ${p.in_s.toFixed(1)}–${(p.in_s + p.used_s).toFixed(1)} s of this ${take.toFixed(1)} s take; ${p.unused_s.toFixed(1)} s is left out`;
+  const text = p.frozen_s >= 0.5 ? tr("Its take is shorter than the shot: the last picture is held for {n} s", { n: p.frozen_s.toFixed(1) }) : tr("The film shows {n}–{n2} s of this {n3} s take; {n4} s is left out", { n: p.in_s.toFixed(1), n2: (p.in_s + p.used_s).toFixed(1), n3: take.toFixed(1), n4: p.unused_s.toFixed(1) });
   return <span className={`take-bar ${p.frozen_s >= 0.5 ? "held" : ""}`} role="img" aria-label={text} title={text}><i style={{ left: `${left}%`, width: `${width}%` }} /></span>;
 }
 
@@ -170,7 +170,7 @@ export function ShotViewer({ dir, shot, library, onClose, onChanged, onRegenerat
             </div>}
             {v && !comparing && <div className="vs-take">
               <b>{tr("Version {n}", { n: v.n })}</b> · {v.provider} · <span className="num">{v.model}</span>
-              {v.cost != null && <> · <span className="num">{v.cost} {v.cost_unit === tr("credits") ? tr("credits") : tr("USD")}</span></>}
+              {v.cost != null && <> · <span className="num">{v.cost} {v.cost_unit === "credits" ? tr("credits") : tr("USD")}</span></>}
               {v.approved && <span className="chip ready" style={{ marginLeft: 8 }}><I.Check size={11} />{" "}{tr("In the video")}</span>}
               {v.error && <div className="error-text" style={{ marginTop: 6 }}>{v.error}</div>}
             </div>}
@@ -240,7 +240,7 @@ function PromptView({ dir, shot }: { dir: string; shot: string }) {
     setRes(null); setErr("");
     (async () => {
       const r = await api.routing<{ provider: string | null; model?: string; label?: string; reason?: string }>(dir, "pick", { kind });
-      if (!r.provider) throw new Error(r.reason ?? "No renderer is set up for this yet.");
+      if (!r.provider) throw new Error(r.reason ?? tr("No renderer is set up for this yet."));
       const p = await api.renderPreview(dir, shot, r.provider, r.model ?? null, {}, kind);
       const role = p.manifest.roles?.prompt ?? "prompt";
       if (live) setRes({ prompt: String(p.payload[role] ?? ""), model: r.label ?? p.manifest.title, refs: (p.references ?? []).map((x) => x.label) });
@@ -257,7 +257,7 @@ function PromptView({ dir, shot }: { dir: string; shot: string }) {
       </div>
       {!res && !err && <p className="dim"><span className="spin sm" />{" "}{tr("Building the request…")}</p>}
       {err && <p className="error-text">{err}</p>}
-      {res && <><pre className="vs-prompt-text">{res.prompt || "(this model takes no text prompt)"}</pre>
+      {res && <><pre className="vs-prompt-text">{res.prompt || tr("(this model takes no text prompt)")}</pre>
         {res.refs.length > 0 && <p className="dim">{tr("With")}{" "}{res.refs.length}{" "}{tr("reference image")}{res.refs.length === 1 ? "" : "s"}: {res.refs.join(", ")}</p>}</>}
     </details>
   );
@@ -274,15 +274,15 @@ export const KIND_LABEL: Record<RefKind, string> = {
   video: "Motion", audio: "Audio",
 };
 const KIND_HINT: Record<RefKind, string> = {
-  character: "Joins every shot the character performs in.", set: "A location. Assign it to the scenes that happen there.",
-  prop: "An object that must look the same every time.", wardrobe: "Outfits and costume details.",
-  lighting: "Mood and lighting to match.", style: "Art direction or colour reference.",
-  video: "A clip whose motion or camera move to follow (models that accept video).",
-  audio: "Sound to follow (models that accept reference audio).",
+  character: tr("Joins every shot the character performs in."), set: tr("A location. Assign it to the scenes that happen there."),
+  prop: tr("An object that must look the same every time."), wardrobe: tr("Outfits and costume details."),
+  lighting: tr("Mood and lighting to match."), style: tr("Art direction or colour reference."),
+  video: tr("A clip whose motion or camera move to follow (models that accept video)."),
+  audio: tr("Sound to follow (models that accept reference audio)."),
 };
 const KINDS = Object.keys(KIND_LABEL) as RefKind[];
-export const ROLE_LABEL: [string, string][] = [["", "Everything about it"], ["identity", "Identity"], ["face", "Face only"], ["figure", "Full length (build and clothes)"], ["body", "Body and proportions only"],
-  ["wardrobe", "Clothes only"], ["location", "Location"], ["expression", "Expression only"], ["pose", "Pose only"], ["composition", "Framing only"], ["board", "Reference board (many views)"]];
+export const ROLE_LABEL: [string, string][] = [["", tr("Everything about it")], ["identity", "Identity"], ["face", tr("Face only")], ["figure", tr("Full length (build and clothes)")], ["body", tr("Body and proportions only")],
+  ["wardrobe", tr("Clothes only")], ["location", "Location"], ["expression", tr("Expression only")], ["pose", tr("Pose only")], ["composition", tr("Framing only")], ["board", tr("Reference board (many views)")]];
 export const isPicture = (f: string) => /\.(png|jpe?g|webp|gif|bmp|tiff?|avif|jfif|svg)$/i.test(f);
 export const MEDIA_EXT = ["png", "jpg", "jpeg", "webp", "mp4", "mov", "webm", "m4v", "mp3", "wav", "m4a"];
 
@@ -340,7 +340,7 @@ export function LibrarySheet({ dir, scenes, onClose, onChanged, autoMake }: {
   }, [importFiles]);
 
   const pick = async () => {
-    const f = await open({ multiple: true, filters: [{ name: "Images, video, audio", extensions: MEDIA_EXT }] });
+    const f = await open({ multiple: true, filters: [{ name: tr("Images, video, audio"), extensions: MEDIA_EXT }] });
     if (f) importFiles(Array.isArray(f) ? f : [f]);
   };
   const save = async () => {

@@ -26,7 +26,7 @@ export function toSend(p: MotionPreset, v: OptionValues): Record<string, unknown
 /** The required options that have nothing in them yet, so the buttons can say what is missing. */
 export const missing = (p: MotionPreset, v: OptionValues): MotionOption[] => p.options.filter((o) => o.required && !String(v[o.key] ?? "").trim());
 
-export const KIND_LABEL: Record<string, string> = { lyrics: "Lyrics", title: t("Titles"), structure: "Song structure" };
+export const KIND_LABEL: Record<string, string> = { lyrics: "Lyrics", title: t("Titles"), structure: t("Song structure") };
 
 /** "3 layers, replacing 4" for a plan. */
-export const planLine = (count: number, replaces: number): string => `${count} layer${count === 1 ? "" : "s"}${replaces ? `, replacing ${replaces} from the same preset or lyrics look` : ""}`;
+export const planLine = (count: number, replaces: number): string => `${count} layer${count === 1 ? "" : "s"}${replaces ? t(", replacing {replaces} from the same preset or lyrics look", { replaces }) : ""}`;

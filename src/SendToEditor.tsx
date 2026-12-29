@@ -6,9 +6,9 @@ import { api, errorText, type EditorPackage } from "./api";
 
 type Target = "premiere" | "resolve" | "aftereffects";
 export const EDITORS: { id: Target; name: string; how: string }[] = [
-  { id: "premiere", name: "Adobe Premiere Pro", how: "One import file: a bin with the finished film and every shot as a timeline." },
-  { id: "resolve", name: "DaVinci Resolve", how: "One import file: a media pool with the finished film and every shot as a timeline." },
-  { id: "aftereffects", name: "Adobe After Effects", how: "A folder with a script that builds the composition: shots, sound tracks and markers." },
+  { id: "premiere", name: "Adobe Premiere Pro", how: tr("One import file: a bin with the finished film and every shot as a timeline.") },
+  { id: "resolve", name: "DaVinci Resolve", how: tr("One import file: a media pool with the finished film and every shot as a timeline.") },
+  { id: "aftereffects", name: "Adobe After Effects", how: tr("A folder with a script that builds the composition: shots, sound tracks and markers.") },
 ];
 
 /**
@@ -33,7 +33,7 @@ export function SendToEditor({ dir, onClose, onExport }: { dir: string; onClose:
       <label className="sp-check"><input type="checkbox" checked={stems} onChange={(e) => setStems(e.target.checked)} />{" "}{tr("Separate audio tracks (music, vocals, each speaker)")}</label>
       <ul className="se-list" aria-label={tr("Editors")}>
         {EDITORS.map((e) => <li key={e.id}><div><b>{e.name}</b><span className="dim"> {e.how}</span></div>
-          <button className="btn primary" disabled={!!sending} onClick={() => send(e.id)}>{sending === e.id ? tr("Preparing…") : `Send to ${e.name.replace("Adobe ", "")}`}</button></li>)}
+          <button className="btn primary" disabled={!!sending} onClick={() => send(e.id)}>{sending === e.id ? tr("Preparing…") : tr("Send to {n}", { n: e.name.replace("Adobe ", "") })}</button></li>)}
       </ul>
       {err && <div className="error-text" role="alert">{err}</div>}
       {noFilm && onExport && <div className="sheet-actions"><button className="btn" onClick={onExport}>{tr("Export the film…")}</button></div>}

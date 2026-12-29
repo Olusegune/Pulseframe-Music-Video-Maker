@@ -47,14 +47,14 @@ export function Takes({ dir, shotId, takes, approved, onUse, onLipSync }: { dir:
       </div>
       <div className="tk-meta">
         <span className="num">{modelName(shown)}</span><span className="dim">{when(shown.created)}</span>
-        {shown.cost != null && <span className="dim num">{shown.cost} {shown.cost_unit === tr("credits") ? tr("credits") : ""}</span>}
+        {shown.cost != null && <span className="dim num">{shown.cost} {shown.cost_unit === "credits" ? tr("credits") : ""}</span>}
         {shown.kind === "lipsync" && <span className="chip">{tr("Lip-synced")}</span>}
       </div>
       {ordered.length > 1 && (
         <div className="tk-strip" role="listbox" aria-label={tr("Takes")}>
           {ordered.map((j, i) => (
             <button key={j.id} role="option" aria-selected={j.id === shown.id} className={`tk-thumb ${j.id === shown.id ? "sel" : ""}`} onClick={() => setSel(j.id)} onMouseEnter={(e) => hoverPlay(e.currentTarget, true)} onMouseLeave={(e) => hoverPlay(e.currentTarget, false)} onFocus={(e) => hoverPlay(e.currentTarget, true)} onBlur={(e) => hoverPlay(e.currentTarget, false)}
-                    title={`${modelName(j)} · take ${ordered.length - i}${j.id === approved ? " (in the video)" : ""}`}>
+                    title={`${modelName(j)} · take ${ordered.length - i}${j.id === approved ? tr(" (in the video)") : ""}`}>
               {j.output && isVideo(j.output) ? <video src={`${src(j)}#t=0.3`} muted loop preload="metadata" playsInline /> : <img src={src(j)} alt="" />}
               <span className="tk-n">{ordered.length - i}</span>
               {j.id === approved && <i className="tk-dot" />}

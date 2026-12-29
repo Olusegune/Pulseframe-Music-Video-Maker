@@ -27,7 +27,7 @@ export type Fact = { label: string; a: string; b: string; differs: boolean; note
 
 const modelName = (m: string) => m.split("/").slice(-2).join("/");
 const secs = (n: number | null) => (n == null || !Number.isFinite(n) ? "…" : `${Math.round(n * 100) / 100} s`);
-const cost = (v: Version) => (v.cost == null ? "not known" : `${v.cost} ${v.cost_unit === "credits" ? "credits" : "USD"}`);
+const cost = (v: Version) => (v.cost == null ? tr("not known") : `${v.cost} ${v.cost_unit === "credits" ? "credits" : "USD"}`);
 
 /** What differs between two takes: model, length, price. Each row says whether the two sides disagree, and the price row says which was cheaper when both are in the same unit. */
 export function compareFacts(a: Version, b: Version, lenA: number | null, lenB: number | null): Fact[] {
@@ -36,7 +36,7 @@ export function compareFacts(a: Version, b: Version, lenA: number | null, lenB: 
     { label: tr("Length"), a: secs(lenA), b: secs(lenB), differs: lenA != null && lenB != null && Math.abs(lenA - lenB) > 0.05 },
   ];
   const price: Fact = { label: tr("Price"), a: cost(a), b: cost(b), differs: a.cost !== b.cost || a.cost_unit !== b.cost_unit };
-  if (a.cost != null && b.cost != null && a.cost_unit === b.cost_unit && a.cost !== b.cost) price.note = a.cost < b.cost ? "Left cost less" : "Right cost less";
+  if (a.cost != null && b.cost != null && a.cost_unit === b.cost_unit && a.cost !== b.cost) price.note = a.cost < b.cost ? tr("Left cost less") : tr("Right cost less");
   rows.push(price);
   return rows;
 }

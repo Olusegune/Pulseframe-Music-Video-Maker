@@ -1,3 +1,4 @@
+import { t as tr } from "./i18n";
 import type { LightShot, LightingPlan } from "./api";
 
 /** How the lighting screen shows a plan: a colour for each light, and sentences for what applying will do. Pure. */
@@ -44,11 +45,11 @@ export function targets(plan: LightingPlan, ticked: Set<string>, overwrite: bool
 /** The sentence over the Apply button. */
 export function applySentence(p: Targets, ticked: number, overwrite: boolean): string {
   const n = p.targets.length;
-  if (!n) return p.own.length ? `Every shot here has a light you chose yourself, so nothing would change. Tick “also replace” to use the plan anyway.` : "Nothing to apply.";
-  const scope = ticked ? `${n} selected shot${n === 1 ? "" : "s"}` : `all ${n} shot${n === 1 ? "" : "s"}`;
-  const keep = !overwrite && p.own.length ? ` ${p.own.length} light${p.own.length === 1 ? "" : "s"} you chose yourself ${p.own.length === 1 ? "stays as it is" : "stay as they are"}.` : "";
-  const over = overwrite && p.replacing ? ` This replaces ${p.replacing} light${p.replacing === 1 ? "" : "s"} you chose yourself (Undo brings them back).` : "";
-  return `Use the plan for ${scope}.${keep}${over} Nothing is rendered or billed; render a shot again to see its new light.`;
+  if (!n) return p.own.length ? tr("Every shot here has a light you chose yourself, so nothing would change. Tick “also replace” to use the plan anyway.") : tr("Nothing to apply.");
+  const scope = ticked ? `${n} selected shot${n === 1 ? "" : "s"}` : tr("all {n} shot{n2}", { n, n2: n === 1 ? "" : "s" });
+  const keep = !overwrite && p.own.length ? ` ${p.own.length} light${p.own.length === 1 ? "" : "s"} you chose yourself ${p.own.length === 1 ? tr("stays as it is") : tr("stay as they are")}.` : "";
+  const over = overwrite && p.replacing ? tr(" This replaces {replacing} light{n} you chose yourself (Undo brings them back).", { replacing: p.replacing, n: p.replacing === 1 ? "" : "s" }) : "";
+  return tr("Use the plan for {scope}.{keep}{over} Nothing is rendered or billed; render a shot again to see its new light.", { scope, keep, over });
 }
 
 /** One line per scene: the mood's journey and the lights it uses. */

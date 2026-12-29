@@ -19,15 +19,15 @@ export const openAutopilot = () => window.dispatchEvent(new Event("pf-open-autop
 type StepId = "listen" | "plan" | "direct" | "keyframes" | "approve" | "preview" | "video" | "fix" | "export";
 type StepState = "done" | "active" | "waiting" | "blocked" | "todo" | "skipped";
 const STEPS: { id: StepId; title: string; what: string }[] = [
-  { id: "listen", title: tr("Listen to the song"), what: "Beats, sections, energy and lyric timing. Free, on this computer." },
-  { id: "plan", title: tr("Plan the story"), what: "Your script, or one of three creative directions you choose." },
-  { id: "direct", title: tr("Direct every shot"), what: "Acting, camera, lighting and intent for each shot (AI)." },
-  { id: "keyframes", title: tr("Make keyframes"), what: "A still for every shot. Each is checked; bad ones are re-made once." },
-  { id: "approve", title: tr("Approve keyframes"), what: "The best still of each shot becomes where its video starts." },
-  { id: "preview", title: tr("Watch a free preview"), what: "Every shot as a moving still from its keyframe, cut to the song. Free. Then choose which shots get real video." },
-  { id: "video", title: tr("Render the video"), what: "The shots you choose, animated from their keyframes. The rest stay moving stills." },
-  { id: "fix", title: tr("Review and fix"), what: "Takes the reviewer flags as needing attention get one corrected re-render." },
-  { id: "export", title: tr("Export"), what: "The finished music video, frame-exact to the song." },
+  { id: "listen", title: tr("Listen to the song"), what: tr("Beats, sections, energy and lyric timing. Free, on this computer.") },
+  { id: "plan", title: tr("Plan the story"), what: tr("Your script, or one of three creative directions you choose.") },
+  { id: "direct", title: tr("Direct every shot"), what: tr("Acting, camera, lighting and intent for each shot (AI).") },
+  { id: "keyframes", title: tr("Make keyframes"), what: tr("A still for every shot. Each is checked; bad ones are re-made once.") },
+  { id: "approve", title: tr("Approve keyframes"), what: tr("The best still of each shot becomes where its video starts.") },
+  { id: "preview", title: tr("Watch a free preview"), what: tr("Every shot as a moving still from its keyframe, cut to the song. Free. Then choose which shots get real video.") },
+  { id: "video", title: tr("Render the video"), what: tr("The shots you choose, animated from their keyframes. The rest stay moving stills.") },
+  { id: "fix", title: tr("Review and fix"), what: tr("Takes the reviewer flags as needing attention get one corrected re-render.") },
+  { id: "export", title: tr("Export"), what: tr("The finished music video, frame-exact to the song.") },
 ];
 const VIDEO_MODELS: Record<string, { label: string; fal?: string; kie?: string }> = {
   hailuo: { label: tr("Hailuo 2.3 · lowest price"), fal: "fal-ai/minimax/hailuo-2.3/standard/image-to-video", kie: "hailuo/2-3-image-to-video-standard" },
@@ -126,14 +126,14 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
       if (id === "listen") { setBusy(tr("Listening…")); await api.analyzeProject(dir); }
       else if (id === "plan") {
         if (!concepts.length) {
-          if (!(await api.aiReady())) throw new Error("Choose an AI brain in Settings (OpenAI or a local model) to plan the story.");
+          if (!(await api.aiReady())) throw new Error(tr("Choose an AI brain in Settings (OpenAI or a local model) to plan the story."));
           setBusy(tr("Imagining three directions…"));
           setConcepts((await api.creativeDirections(dir, p.project.onboarding?.concept_notes ?? "")).concepts);
         }
         setBusy(""); return;   // your choice: the cards below
       }
       else if (id === "direct") {
-        if (!(await api.aiReady())) throw new Error("Choose an AI brain in Settings (OpenAI or a local model) to direct the shots.");
+        if (!(await api.aiReady())) throw new Error(tr("Choose an AI brain in Settings (OpenAI or a local model) to direct the shots."));
         setBusy(tr("Directing…")); await api.directProject(dir);
       }
       else if (id === "preview") {
@@ -251,9 +251,7 @@ export function Autopilot({ project: initial, onClose, onReload }: { project: Lo
   const reroute = async (from: string) => {
     const to = from === "fal" ? "kie" : "fal", est = paused.reduce((t, j) => t + (j.estimate_usd ?? 0), 0);
     // Another service charges its own price for the same model, and it is billed the moment the renderer sends them, so the person says yes to that first.
-    if (!(await ask(`Move ${paused.length} waiting render${paused.length > 1 ? "s" : ""} from ${PROVIDER_NAME[from] ?? from} to ${PROVIDER_NAME[to]} with the same model?
-
-${est > 0 ? `They were estimated at about $${est.toFixed(2)} on ${PROVIDER_NAME[from] ?? from}; ` : ""}${PROVIDER_NAME[to]} charges its own price, and your ${PROVIDER_NAME[to]} account is billed when they are sent.`))) return;
+    if (!(await ask(tr("Move {n} waiting render{n2} from {n3} to {n4} with the same model?\n\n{n5}{n6} charges its own price, and your {n7} account is billed when they are sent.", { n: paused.length, n2: paused.length > 1 ? "s" : "", n3: PROVIDER_NAME[from] ?? from, n4: PROVIDER_NAME[to], n5: est > 0 ? tr("They were estimated at about ${n} on {n2}; ", { n: est.toFixed(2), n2: PROVIDER_NAME[from] ?? from }) : "", n6: PROVIDER_NAME[to], n7: PROVIDER_NAME[to] })))) return;
     setBusy(tr("Moving unsent renders…"));
     try { const r = await api.reroute(dir, from); await api.ensureRenderer(dir); setBusy(""); setRunning(true); await refresh();
       if (r.stuck.length) setError(tr("No equivalent model for: {n}", { n: r.stuck.join(", ") })); }
@@ -351,10 +349,10 @@ ${est > 0 ? `They were estimated at about $${est.toFixed(2)} on ${PROVIDER_NAME[
   );
 
   function detail(id: StepId) {
-    if (id === "keyframes") return `${shots.length - needKf.length}/${shots.length}${failedChecks ? ` · ${failedChecks} failed the check` : ""}`;
+    if (id === "keyframes") return `${shots.length - needKf.length}/${shots.length}${failedChecks ? tr(" · {failedChecks} failed the check", { failedChecks }) : ""}`;
     if (id === "approve") return `${Object.keys(kf).length}/${shots.length} approved`;
-    if (id === "preview") return previewFile ? "ready to watch" : "";
-    if (id === "video") return `${shots.length - needVideo.length}/${shots.length}${active("video").length ? ` · ${active("video").length} rendering` : ""}`;
+    if (id === "preview") return previewFile ? tr("ready to watch") : "";
+    if (id === "video") return `${shots.length - needVideo.length}/${shots.length}${active("video").length ? tr(" · {n} rendering", { n: active("video").length }) : ""}`;
     if (id === "fix") return flagged.length ? `${flagged.length} flagged` : "";
     return "";
   }
@@ -392,8 +390,7 @@ export function SpendChip({ dir, jobsSig }: { dir: string; jobsSig: string }) {
   const fal = b.balances.fal, kie = b.balances.kie;
   const low = (fal?.known && (fal.amount ?? 0) <= 0) || (kie?.known && (kie.amount ?? 0) < 200);
   return (
-    <span className={`spend-chip ${low ? "low" : ""}`} title={`Spent on this project: fal ≈ $${b.spent.fal_usd} (estimates) · Kie ${b.spent.kie_credits} credits ≈ $${b.spent.kie_usd}
-` +
+    <span className={`spend-chip ${low ? "low" : ""}`} title={tr("Spent on this project: fal ≈ ${fal_usd} (estimates) · Kie {kie_credits} credits ≈ ${kie_usd}\n", { fal_usd: b.spent.fal_usd, kie_credits: b.spent.kie_credits, kie_usd: b.spent.kie_usd }) +
       `Balances: fal ${fal?.known ? "$" + fal.amount : "unknown"} · Kie ${kie?.known ? Math.round(kie.amount ?? 0) + " credits" : "unknown"}`}>
       <span className="num">${b.spent.total_usd.toFixed(2)}</span>{" "}{tr("spent")}{low && <I.Alert size={12} />}
     </span>

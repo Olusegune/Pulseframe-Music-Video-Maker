@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /** The notification centre's "Earlier" list: the messages the Studio showed as toasts (a direction that stopped, a song that could not play, a note about your media),
  *  kept after they are dismissed so a message is never lost by pressing OK too soon. Session only, newest first, capped. Pure. */
 export type Logged = { id: number; title: string; text: string; level: "error" | "info"; at: number };
@@ -15,7 +16,7 @@ export function addMessage(list: Logged[], m: { title: string; text: string; lev
 /** "just now", "5 min ago", "2 h ago": enough to tell what is recent. */
 export function ago(at: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 45) return "just now";
+  if (s < 45) return t("just now");
   if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
   return `${Math.round(s / 3600)} h ago`;
 }

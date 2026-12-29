@@ -33,7 +33,7 @@ const NAMES: Record<string, string> = { exposure: "exposure", brightness: "brigh
 /** "exposure +0.5, contrast −0.2, a LUT": what a grade does, in a line. */
 export function gradeSummary(g: Grade): string {
   const parts = Object.entries(NAMES).filter(([k]) => typeof g[k] === "number").map(([k, n]) => `${n} ${(g[k] as number) > 0 ? "+" : "−"}${Math.abs(g[k] as number)}`);
-  if (g.lift_rgb || g.gamma_rgb || g.gain_rgb) parts.push("colour balance");
-  if (g.lut) parts.push(`a LUT at ${Math.round(g.lut.intensity * 100)}%`);
-  return parts.length ? parts.join(", ") : "no change";
+  if (g.lift_rgb || g.gamma_rgb || g.gain_rgb) parts.push(t("colour balance"));
+  if (g.lut) parts.push(t("a LUT at {n}%", { n: Math.round(g.lut.intensity * 100) }));
+  return parts.length ? parts.join(", ") : t("no change");
 }

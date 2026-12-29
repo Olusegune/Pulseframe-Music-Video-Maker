@@ -82,8 +82,8 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
     const swap = async () => {
       try { await persist(next); } catch (e) { setError(errorText(e)); return; }
       setPhase("in");
-      const label = to === "review" ? "Production review" : STAGES.find((s) => s.id === to)?.title;
-      setAnnounce(`Step ${ORDER.indexOf(to) + 1} of 6: ${label}`);
+      const label = to === "review" ? tr("Production review") : STAGES.find((s) => s.id === to)?.title;
+      setAnnounce(tr("Step {n} of 6: {label}", { n: ORDER.indexOf(to) + 1, label }));
     };
     if (reduced()) { await swap(); return; }
     setPhase("out");
@@ -158,7 +158,7 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
         </button>
         <nav className="wiz-dots" aria-label={tr("Setup steps")}>
           {ORDER.map((s, i) => {
-            const label = s === "review" ? "Production review" : STAGES[i].title;
+            const label = s === "review" ? tr("Production review") : STAGES[i].title;
             const state = s === stage ? "on" : ob.done.includes(s) ? "done" : ob.skipped.includes(s) ? "skipped" : "";
             return <button key={s} className={`wiz-dot ${s === "review" ? "final" : ""} ${state}`} disabled={!reachable(s) || s === stage}
                            aria-current={s === stage ? "step" : undefined} title={label} aria-label={`${label}${state === "done" ? " (done)" : state === "skipped" ? " (skipped)" : ""}`}
@@ -180,11 +180,11 @@ export function Wizard({ initialDir, initialFile, onExit, onFinish, produce, onP
 }
 
 const SUBTITLE: Record<string, string> = {
-  music: "Start with your song. It is the master timeline: every cut, move and lyric follows it.",
-  lyrics: "Paste them, load a file, or let PULSEFRAME transcribe them from the vocal. Section tags like [Chorus] give the best song map.",
-  script: "Paste a screenplay or story, upload a file, or let PULSEFRAME propose creative directions after it listens to the song.",
-  assets: "Reference images keep faces, outfits, objects and places consistent in every shot. Characters matter most.",
-  choreography: "Upload a choreography sheet or reference video, write movement notes, pick a style, or skip for acting-led videos.",
+  music: tr("Start with your song. It is the master timeline: every cut, move and lyric follows it."),
+  lyrics: tr("Paste them, load a file, or let PULSEFRAME transcribe them from the vocal. Section tags like [Chorus] give the best song map."),
+  script: tr("Paste a screenplay or story, upload a file, or let PULSEFRAME propose creative directions after it listens to the song."),
+  assets: tr("Reference images keep faces, outfits, objects and places consistent in every shot. Characters matter most."),
+  choreography: tr("Upload a choreography sheet or reference video, write movement notes, pick a style, or skip for acting-led videos."),
 };
 const bgFor = (s: WizardStage) => `onboarding/bg_${({ music: "music", lyrics: "lyrics", script: "script", assets: "assets", choreography: "choreo", review: "review", done: "review" } as Record<string, string>)[s]}.jpg`;
 const heroFor = (s: WizardStage) => ({ music: "onboarding/music_hero.jpg", lyrics: "onboarding/lyrics_hero.jpg", assets: "onboarding/assets_hero.jpg" } as Record<string, string>)[s];
@@ -230,7 +230,7 @@ function MusicStage({ dir, initialFile, ob, register, onCreated, onTitle, onErro
 
   const take = useCallback(async (path: string) => {
     const ext = path.split(".").pop()!.toLowerCase();
-    if (![...AUDIO, ...VIDEO].includes(ext)) { onError("Use an audio file (MP3, WAV, M4A, FLAC) or a video with a soundtrack (MP4, MOV)."); return; }
+    if (![...AUDIO, ...VIDEO].includes(ext)) { onError(tr("Use an audio file (MP3, WAV, M4A, FLAC) or a video with a soundtrack (MP4, MOV).")); return; }
     setBusy(tr("Reading the file…")); onError("");
     try {
       const p = await api.probeMedia(path);
@@ -252,7 +252,7 @@ function MusicStage({ dir, initialFile, ob, register, onCreated, onTitle, onErro
   }, [take]);
 
   const choose = async () => {
-    const f = await open({ filters: [{ name: "Music", extensions: AUDIO }, { name: "Video with soundtrack", extensions: VIDEO }] });
+    const f = await open({ filters: [{ name: "Music", extensions: AUDIO }, { name: tr("Video with soundtrack"), extensions: VIDEO }] });
     if (typeof f === "string") take(f);
   };
   const saveTitle = async () => {
@@ -518,10 +518,10 @@ function ScriptStage({ dir, ob, register, onError, onConcept }: {
 // ---------------------------------------------------------------- 04 assets
 
 const CATS: { kind: RefKind; title: string; blurb: string; icon: React.ReactNode; add: string }[] = [
-  { kind: "character", title: tr("Characters"), blurb: tr("One clean image per person: face and full body. Named as in your script."), icon: <I.User size={22} />, add: "Add Characters" },
-  { kind: "prop", title: tr("Props"), blurb: tr("Objects that must look the same every time they appear."), icon: <I.Cube size={22} />, add: "Add Props" },
-  { kind: "set", title: tr("Environments"), blurb: tr("Locations and sets. Add as many as the story needs."), icon: <I.Mountain size={22} />, add: "Add Environments" },
-  { kind: "wardrobe", title: tr("Wardrobe"), blurb: tr("Costumes, outfits and styled looks."), icon: <I.Shirt size={22} />, add: "Add Wardrobe" },
+  { kind: "character", title: tr("Characters"), blurb: tr("One clean image per person: face and full body. Named as in your script."), icon: <I.User size={22} />, add: tr("Add Characters") },
+  { kind: "prop", title: tr("Props"), blurb: tr("Objects that must look the same every time they appear."), icon: <I.Cube size={22} />, add: tr("Add Props") },
+  { kind: "set", title: tr("Environments"), blurb: tr("Locations and sets. Add as many as the story needs."), icon: <I.Mountain size={22} />, add: tr("Add Environments") },
+  { kind: "wardrobe", title: tr("Wardrobe"), blurb: tr("Costumes, outfits and styled looks."), icon: <I.Shirt size={22} />, add: tr("Add Wardrobe") },
 ];
 const IMG_EXT = ["png", "jpg", "jpeg", "webp"];
 /** "character_amara_v2.png" → "Amara": a readable name from a file name. */
@@ -549,7 +549,7 @@ function AssetsStage({ dir, register, onError, producer, onSkipToEnd }: { dir: s
 
   const importFiles = useCallback(async (kind: RefKind, paths: string[]) => {
     const ok = paths.filter((p) => IMG_EXT.includes(p.split(".").pop()!.toLowerCase()));
-    if (!ok.length) { onError("Use PNG, JPG or WebP images."); return; }
+    if (!ok.length) { onError(tr("Use PNG, JPG or WebP images.")); return; }
     const rels: string[] = [];
     for (const p of ok) { try { rels.push((await api.importReference(dir, p)).ref.replace(/^project:/, "")); } catch (e) { onError(errorText(e)); } }
     if (!rels.length) return;
@@ -582,7 +582,7 @@ function AssetsStage({ dir, register, onError, producer, onSkipToEnd }: { dir: s
     if (!draft) return;
     try {
       if (draft.together || draft.files.length === 1) {
-        if (!draft.name.trim()) { onError("Give it a name."); return; }
+        if (!draft.name.trim()) { onError(tr("Give it a name.")); return; }
         await api.library(dir, "upsert", { kind: draft.kind, name: draft.name.trim(), files: draft.files });
       } else {
         for (const f of draft.files) await api.library(dir, "upsert", { kind: draft.kind, name: niceName(f), files: [f] });

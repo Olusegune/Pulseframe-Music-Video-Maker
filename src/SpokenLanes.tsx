@@ -61,7 +61,7 @@ export function SpokenLanes({ dir, pps, top, onCount, onOpen, onSeek }: {
               {row.speaker}</button>
             {row.lines.map((l) => (
               <div key={l.id} role="button" tabIndex={0} className={`sp-bar ${l.state === "voiced" || l.state === "recorded" ? "" : "pending"} ${l.onscreen ? "on-screen" : ""}`}
-                   style={{ left: l.start * pps, width: Math.max(18, lineSeconds(l) * pps) }} title={`${l.character}: ${l.text}${l.onscreen ? " (shown speaking)" : " (voice-over)"}`}
+                   style={{ left: l.start * pps, width: Math.max(18, lineSeconds(l) * pps) }} title={`${l.character}: ${l.text}${l.onscreen ? tr(" (shown speaking)") : " (voice-over)"}`}
                    onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onSeek(l.start); onOpen(l.id); }}
                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSeek(l.start); onOpen(l.id); } }}>{l.text}</div>
             ))}

@@ -15,9 +15,9 @@ const secs = (n: number) => `${Math.round(n * 10) / 10} s`;
 export function extendSentence(i: ExtendInfo): string {
   if (!i.can_extend || i.take_seconds == null || i.suggest_seconds == null) return "";
   const left = Math.max(0, i.shot_seconds - i.take_seconds - i.suggest_seconds);
-  return `This shot is ${secs(i.shot_seconds)} but its take is ${secs(i.take_seconds)}, so the last ${secs(i.short_seconds ?? 0)} just hold the final frame. ` +
-    `Extending renders ${secs(i.suggest_seconds)} more, starting from the take's last frame, and joins it on` +
-    (left > 0.25 ? `; ${secs(left)} would still be short.` : ", which covers the shot.");
+  return t("This shot is {n} but its take is {n2}, so the last {n3} just hold the final frame. ", { n: secs(i.shot_seconds), n2: secs(i.take_seconds), n3: secs(i.short_seconds ?? 0) }) +
+    t("Extending renders {n} more, starting from the take's last frame, and joins it on", { n: secs(i.suggest_seconds) }) +
+    (left > 0.25 ? `; ${secs(left)} would still be short.` : t(", which covers the shot."));
 }
 
 /** On the shot's Video tab: when the take is shorter than the shot, render the missing seconds as a continuation and join them. Shows the price first; the old take stays in your video until you swap. */

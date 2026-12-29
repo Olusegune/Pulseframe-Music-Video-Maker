@@ -19,7 +19,7 @@ const PICTURE_EXT = ["png", "jpg", "jpeg", "webp"];
 
 /** Pure: where a message goes, in words. */
 export const recipientLine = (w: ChatWho | null): string =>
-  !w ? "Goes to the AI brain chosen in Settings." : w.local ? `Stays on this computer (${w.name}).` : `Goes to ${w.name}, with the project details it needs (a few cents).`;
+  !w ? t("Goes to the AI brain chosen in Settings.") : w.local ? t("Stays on this computer ({name}).", { name: w.name }) : t("Goes to {name}, with the project details it needs (a few cents).", { name: w.name });
 
 type Props = { next?: React.ReactNode; dir: string; open: boolean; overlay?: boolean; focusAsk?: number; onOpen: () => void; onFold: () => void; onChanged?: () => void };
 
@@ -79,7 +79,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
   const addRef = useRef(add);
   addRef.current = add;
   const pick = async () => {
-    const f = await pickFiles({ multiple: true, filters: [{ name: "Pictures and text files", extensions: [...PICTURE_EXT, ...TEXT_EXT] }] });
+    const f = await pickFiles({ multiple: true, filters: [{ name: t("Pictures and text files"), extensions: [...PICTURE_EXT, ...TEXT_EXT] }] });
     if (f) add(Array.isArray(f) ? f : [f]);
   };
   useEffect(() => {                                              // files dropped on the panel (and only there, and not while a window is over it)
@@ -169,7 +169,7 @@ export function AssistantPanel({ next, dir, open, overlay, focusAsk, onOpen, onF
           <button className="btn primary" type="submit" disabled={busy || !loaded || text.trim().length < 2}>{t("Send")}</button>
         </div>
       </form>
-      <p className="dim chat-note">{recipientLine(who)}{files.length > 0 ? ` ${files.length === 1 ? "The file" : `The ${files.length} files`} (text, or a small copy of a picture) ${files.length === 1 ? "goes" : "go"} with it.` : ""}{" "}{t("It can mistake things, so read what it says it did.")}</p>
+      <p className="dim chat-note">{recipientLine(who)}{files.length > 0 ? ` ${files.length === 1 ? t("The file") : t("The {n} files", { n: files.length })} (text, or a small copy of a picture) ${files.length === 1 ? "goes" : "go"} with it.` : ""}{" "}{t("It can mistake things, so read what it says it did.")}</p>
       <label className="ly-check chat-mode"><input type="checkbox" checked={direct && !mustAsk} disabled={mustAsk} onChange={(e) => setDirect(e.target.checked)} /> {files.length > 0 ? t("With a file attached, every change waits for your Apply") : fileRead ? t("A file was read here, so changes wait for your Apply (Clear conversation to change that)") : t("Make changes straight away (each is one undo step; renders are never started from here)")}</label>
       {cutOpen && <DirectorsCutSheet dir={dir} onClose={() => { setCutOpen(false); sug.load(); }} onChanged={onChanged} />}
       {edit && <EditPassSheet dir={dir} style={edit.style} scene={edit.scene} proposal={edit.proposal} onClose={() => { setEdit(null); sug.load(); }} onChanged={onChanged} />}

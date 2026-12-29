@@ -10,7 +10,7 @@ const KINDS: Record<string, { label: string; icon: ReactNode }> = {
   character: { label: tr("People"), icon: <I.User size={13} /> }, wardrobe: { label: tr("Outfits"), icon: <I.Shirt size={13} /> },
   prop: { label: tr("Props"), icon: <I.Cube size={13} /> }, set: { label: tr("Places"), icon: <I.Mountain size={13} /> },
 };
-const FROM: Record<string, string> = { project: "whole project", scene: "this scene", shot: "this shot only", performer: "performs here" };
+const FROM: Record<string, string> = { project: tr("whole project"), scene: tr("this scene"), shot: tr("this shot only"), performer: tr("performs here") };
 
 /**
  * Which library pictures this one shot is shown to the model: turn any on or off, or put it back to automatic.
@@ -31,7 +31,7 @@ export function ShotRefs({ dir, shot, library, thumbs, want, onChanged }: {
   const act = async (f: () => Promise<unknown>) => { setBusy(true); setErr(""); try { await f(); onChanged(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); } };
   const toggle = (it: RefItem) => act(() => api.library(dir, "assign", { scope: "shot", key: shot.id, id: it.id, on: !on.has(it.id) }));
   const pickPose = () => act(async () => {
-    const file = await open({ multiple: false, filters: [{ name: "Pose picture", extensions: ["png", "jpg", "jpeg", "webp"] }] });
+    const file = await open({ multiple: false, filters: [{ name: tr("Pose picture"), extensions: ["png", "jpg", "jpeg", "webp"] }] });
     if (typeof file === "string") await api.library(dir, "pose_attach", { shot: shot.id, file });
   });
   const dropPose = () => act(() => api.library(dir, "pose_remove", { shot: shot.id }));

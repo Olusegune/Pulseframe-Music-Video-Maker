@@ -7,7 +7,7 @@ import * as I from "./icons";
 import { paletteBand } from "./colorWords";
 import { openScriptSheet } from "./ScriptSheet";
 
-const LEVEL: Record<string, string> = { performance: "Performance-led", hybrid: "Performance + story", narrative: "Story-led" };
+const LEVEL: Record<string, string> = { performance: "Performance-led", hybrid: t("Performance + story"), narrative: "Story-led" };
 
 /**
  * PRD §10–13 for songs without a script: three directions -> pick one -> treatment and shot plan.

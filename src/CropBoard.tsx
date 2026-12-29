@@ -35,7 +35,7 @@ export function CropBoard({ dir, item, file, kinds, kindLabel, onClose, onCut }:
     setBusy(true); setErr("");
     try {
       onCut(await api.library<Library>(dir, "crop", { id: item.id, file, box, ...(to === "new" ? { kind, name: name.trim() } : { to }) }));
-      setMade((m) => [...m, to === "new" ? name.trim() : to === "main" ? `${item.name}'s main picture` : `a picture of ${item.name}`]); setName(""); setBox([0, 0, 0, 0]);
+      setMade((m) => [...m, to === "new" ? name.trim() : to === "main" ? `${item.name}'s main picture` : tr("a picture of {name}", { name: item.name })]); setName(""); setBox([0, 0, 0, 0]);
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
   return (

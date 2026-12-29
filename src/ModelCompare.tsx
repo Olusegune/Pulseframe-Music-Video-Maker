@@ -65,7 +65,7 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
   const quote = async (p: Pick): Promise<Quote> => {
     const [pre, est] = await Promise.all([api.renderPreview(dir, shot, p.provider, p.model, {}), api.renderEstimate(dir, [shot], p.provider, p.model, "video")]);
     return { title: pre.manifest.title, est, preview: pre, signature: signature(pre, est),
-      problem: pre.problems?.length ? pre.problems.join(", ") : est.native_blocked?.length ? "Makes no sound, and this shot is spoken by the model" : "" };
+      problem: pre.problems?.length ? pre.problems.join(", ") : est.native_blocked?.length ? t("Makes no sound, and this shot is spoken by the model") : "" };
   };
 
   useEffect(() => { let live = true; setCatalog([]); api.renderCatalog(provider).then((c) => live && setCatalog(c)).catch((e) => live && setErrors([errorText(e)])); return () => { live = false; }; }, [provider]);
@@ -96,7 +96,7 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
       const fresh = await Promise.all(ready.map(quote));
       if (fresh.some((q, n) => q.problem || q.signature !== quotes[keyOf(ready[n])].signature)) {
         setQuotes((old) => ({ ...old, ...Object.fromEntries(ready.map((p, n) => [keyOf(p), fresh[n]])) }));
-        setErrors(["The inputs or prices changed. Review the updated comparison, then confirm again."]);
+        setErrors([t("The inputs or prices changed. Review the updated comparison, then confirm again.")]);
         setSending(false); return;
       }
     } catch (e) { setErrors([errorText(e)]); setSending(false); return; }
@@ -137,7 +137,7 @@ export function ModelCompare({ dir, shot, jobs, keys, start, approved, onQueued,
                     {!!q.preview.dropped_references?.length && <p className="mp-warn">{t("Not sent:")}{" "}{q.preview.dropped_references.join("; ")}</p>}
                     <p className="dim">{t("Different supported references or timing options can change the result. This compares outputs, not identical model capabilities.")}</p>
                   </details>}</div>
-                <span className="num">{q ? (q.problem ? "—" : shotPrice(q.est, "price not published")) : t("Checking price…")}</span>
+                <span className="num">{q ? (q.problem ? "—" : shotPrice(q.est, t("price not published"))) : t("Checking price…")}</span>
                 <button className="icon-btn" disabled={sending} onClick={() => setPicks(picks.filter((x) => x !== p))} aria-label={t("Remove {n}", { n: q?.title ?? p.model })}><I.Close size={14} /></button>
               </li>);
           })}

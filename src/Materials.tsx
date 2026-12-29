@@ -32,10 +32,10 @@ export function materialItems(p: { song: boolean; lyrics: boolean; script: boole
 }
 
 export const TIPS = [
-  "One character per image, face and full body, on a plain background.",
-  "No text, labels, logos or collages in reference images: models copy them into the video.",
-  "Name characters exactly as they're named in your script or lyrics.",
-  "Tag lyrics with [Intro], [Verse 1], [Chorus], [Bridge]… on their own lines.",
+  tr("One character per image, face and full body, on a plain background."),
+  tr("No text, labels, logos or collages in reference images: models copy them into the video."),
+  tr("Name characters exactly as they're named in your script or lyrics."),
+  tr("Tag lyrics with [Intro], [Verse 1], [Chorus], [Bridge]… on their own lines."),
 ];
 
 export function MaterialsChecklist({ items, compact }: { items: Item[]; compact?: boolean }) {

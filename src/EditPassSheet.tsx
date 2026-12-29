@@ -11,9 +11,9 @@ const STYLE_FALLBACK: EditStyle[] = [{ id: "sleek", label: t("Sleek"), blurb: ""
 /** Pure: one line for a before and after number, in words (null when the film gives nothing to compare). */
 export const numberLine = (n: EditPassPlan["numbers"]): string[] => {
   const out: string[] = [];
-  if (n.cuts_on_beat.before != null && n.cuts_on_beat.after != null) out.push(`Cuts on the beat: ${n.cuts_on_beat.before}% to ${n.cuts_on_beat.after}%`);
-  if (n.footage_left_out_s.before > 0 || n.footage_left_out_s.after > 0) out.push(`Footage left out: ${n.footage_left_out_s.before} s to ${n.footage_left_out_s.after} s`);
-  if (n.transition_kinds.before !== n.transition_kinds.after) out.push(`Kinds of transition: ${n.transition_kinds.before} to ${n.transition_kinds.after}`);
+  if (n.cuts_on_beat.before != null && n.cuts_on_beat.after != null) out.push(t("Cuts on the beat: {before}% to {after}%", { before: n.cuts_on_beat.before, after: n.cuts_on_beat.after }));
+  if (n.footage_left_out_s.before > 0 || n.footage_left_out_s.after > 0) out.push(t("Footage left out: {before} s to {after} s", { before: n.footage_left_out_s.before, after: n.footage_left_out_s.after }));
+  if (n.transition_kinds.before !== n.transition_kinds.after) out.push(t("Kinds of transition: {before} to {after}", { before: n.transition_kinds.before, after: n.transition_kinds.after }));
   return out;
 };
 

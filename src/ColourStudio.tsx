@@ -79,7 +79,7 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
   };
   const importLut = async () => {
     const path = await openDialog({ filters: [{ name: "Colour LUT", extensions: ["cube"] }] });
-    if (typeof path === "string") await call("lut_import", { path, kind: lutKind, space_in: lutSpace, space_out: "rec709" }, "LUT added to the library.");
+    if (typeof path === "string") await call("lut_import", { path, kind: lutKind, space_in: lutSpace, space_out: "rec709" }, t("LUT added to the library."));
   };
   const scopeReady = scope === "film" || !!key;
   const here = st?.swing[scope === "film" ? "film" : `${scope}:${key}`];
@@ -122,7 +122,7 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
               {st.luts.length > 0 && <ul className="cst-luts">{st.luts.map((l) => (
                 <li key={l.id}><span>{l.name} <i className="dim">{l.kind}, {l.dims}D {l.size}</i></span>
                   <button className="link" onClick={() => call("lut_favorite", { id: l.id, on: !l.favorite })}>{l.favorite ? t("Unfavourite") : t("Favourite")}</button>
-                  <button className="link" onClick={() => call("lut_remove", { id: l.id }, "LUT removed.")}>{t("Remove")}</button></li>))}</ul>}
+                  <button className="link" onClick={() => call("lut_remove", { id: l.id }, t("LUT removed."))}>{t("Remove")}</button></li>))}</ul>}
             </Fold>
             {SLIDER_GROUPS.map((g) => (
               <Fold key={g.id} id={`cst-${g.id}`} title={g.title} hint={g.keys.some((k) => draft[k.key] !== undefined) ? "changed" : ""} defaultOpen={g.open}>
@@ -140,8 +140,8 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
 
           <div className="cst-view">
             <div className="cst-display" aria-live="polite">
-              {clip ? <video key={showBefore ? clip.before : clip.after} src={url(showBefore ? clip.before : clip.after)} autoPlay loop muted playsInline controls aria-label={`${previewShot}, ${showBefore ? "before" : "with the grade"}`} />
-                : still ? <img src={url(showBefore ? still.before : still.after)} alt={`${previewShot} ${showBefore ? "before the grade" : "with the grade"}`} />
+              {clip ? <video key={showBefore ? clip.before : clip.after} src={url(showBefore ? clip.before : clip.after)} autoPlay loop muted playsInline controls aria-label={`${previewShot}, ${showBefore ? "before" : t("with the grade")}`} />
+                : still ? <img src={url(showBefore ? still.before : still.after)} alt={`${previewShot} ${showBefore ? t("before the grade") : t("with the grade")}`} />
                 : <p className="dim">{lookErr || (previewShot ? t("Drawing the shot…") : t("This project has no shots yet to look at."))}</p>}
               {(clip || still) && <span className="cst-tag">{showBefore ? t("Before") : t("With this grade")} · {previewShot}</span>}
               {updating && <span className="cst-upd" role="status">{t("Updating…")}</span>}
@@ -154,7 +154,7 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
               <button className="btn" disabled={busy || updating || !previewShot} onClick={playClip}>{t("Play 3 seconds")}</button>
             </div>
             <div className="cst-actions">
-              <button className="btn primary" disabled={busy || !scopeReady || !changed} onClick={() => call(isEmptyGrade(draft) ? "clear_grade" : "set_grade", { scope, key, grade: draft }, isEmptyGrade(draft) ? "Grade taken off." : "Grade saved. It is put on when you export.")}>{t("Save grade")}</button>
+              <button className="btn primary" disabled={busy || !scopeReady || !changed} onClick={() => call(isEmptyGrade(draft) ? "clear_grade" : "set_grade", { scope, key, grade: draft }, isEmptyGrade(draft) ? t("Grade taken off.") : t("Grade saved. It is put on when you export."))}>{t("Save grade")}</button>
               <button className="btn" disabled={busy || isEmptyGrade(draft)} onClick={() => setDraft({})}>{t("Reset sliders")}</button>
             </div>
             <p className="dim cst-sum">{here || !isEmptyGrade(saved) ? t("Saved here: {n}.", { n: gradeSummary(saved) }) : t("Nothing is saved here yet.")}</p>
@@ -166,18 +166,18 @@ export function ColourStudioSheet({ dir, onClose, initialShot }: { dir: string; 
         <Fold id="cst-looks" title={t("My looks")} hint={st.presets.length ? t("{n} saved", { n: st.presets.length }) : ""}>
           <div className="cst-lutadd">
             <input className="text-input" placeholder={t("Name this grade to keep it")} aria-label={t("Name for a saved look")} value={lookName} onChange={(e) => setLookName(e.target.value)} />
-            <button className="btn" disabled={busy || !lookName.trim() || isEmptyGrade(saved)} onClick={() => call("preset_save", { name: lookName, scope, key }, "Look kept.").then(() => setLookName(""))}>{t("Keep the saved grade as a look")}</button>
+            <button className="btn" disabled={busy || !lookName.trim() || isEmptyGrade(saved)} onClick={() => call("preset_save", { name: lookName, scope, key }, t("Look kept.")).then(() => setLookName(""))}>{t("Keep the saved grade as a look")}</button>
           </div>
           {st.presets.length === 0 ? <p className="dim">{t("A saved look can be put on any film, scene or shot in one press.")}</p> :
             <ul className="cst-luts">{st.presets.map((p) => (
               <li key={p.name}><span>{p.name} <i className="dim">{gradeSummary(p.grade)}</i></span>
-                <button className="link" disabled={!scopeReady} onClick={() => call("preset_apply", { name: p.name, scope, key }, "Look put on.")}>{t("Use here")}</button>
-                <button className="link" onClick={() => call("preset_delete", { name: p.name }, "Look deleted.")}>{t("Delete")}</button></li>))}</ul>}
+                <button className="link" disabled={!scopeReady} onClick={() => call("preset_apply", { name: p.name, scope, key }, t("Look put on."))}>{t("Use here")}</button>
+                <button className="link" onClick={() => call("preset_delete", { name: p.name }, t("Look deleted."))}>{t("Delete")}</button></li>))}</ul>}
         </Fold>
 
         <div className="rv-foot">
-          <button className="btn" disabled={busy || !st.can_undo} onClick={() => call("undo", {}, "Put back.")}>{t("Undo")}</button>
-          <button className="btn" disabled={busy || !st.can_redo} onClick={() => call("redo", {}, "Done again.")}>{t("Redo")}</button>
+          <button className="btn" disabled={busy || !st.can_undo} onClick={() => call("undo", {}, t("Put back."))}>{t("Undo")}</button>
+          <button className="btn" disabled={busy || !st.can_redo} onClick={() => call("redo", {}, t("Done again."))}>{t("Redo")}</button>
           <span className="dim">{st.history.length ? t("Last change: {what}.", { what: st.history[st.history.length - 1].what }) : t("No changes yet.")}</span>
           <div style={{ flex: 1 }} /><button className="btn primary" onClick={onClose}>{t("Close")}</button>
         </div>

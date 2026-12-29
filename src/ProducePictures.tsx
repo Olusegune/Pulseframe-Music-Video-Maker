@@ -15,7 +15,7 @@ const GROUPS: { kind: PictureCard["kind"][]; title: string; icon: ReactNode; hin
   { kind: ["choreo"], title: tr("Dance sheets"), icon: <I.Dance size={15} />, hint: tr("Eight numbered poses with motion arrows. They join the project's choreography as direction for the video model.") },
 ];
 const IMG_EXT = ["png", "jpg", "jpeg", "webp"];
-const STATE_LABEL: Record<PictureCard["state"], string> = { missing: "No picture yet", making: "Making…", waiting: "Waiting for you", approved: "Approved", yours: "Your picture" };
+const STATE_LABEL: Record<PictureCard["state"], string> = { missing: tr("No picture yet"), making: "Making…", waiting: tr("Waiting for you"), approved: "Approved", yours: tr("Your picture") };
 const IDEAS = ["Older", "Warmer light", "Simpler outfit", "More expressive", "Cleaner background"];
 
 type Est = { count: number; usd: number | null; kie_credits_est?: number; basis: string; title: string };
@@ -25,7 +25,7 @@ const loadSaved = (dir: string): Saved => {
   try { const v = JSON.parse(localStorage.getItem(key(dir)) || "null"); if (v && typeof v.provider === "string") return { draft: true, cap: "5", ...v }; } catch { /* optional */ }
   return { provider: "kie", model: AUTO_IMAGE_MODEL.kie, draft: true, cap: "5" };
 };
-const price = (e: Est) => e.usd === 0 ? "free (it runs on your own ComfyUI)" : e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : "a price this model does not publish";
+const price = (e: Est) => e.usd === 0 ? tr("free (it runs on your own ComfyUI)") : e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : tr("a price this model does not publish");
 
 /**
  * The Pictures step of Create from song: every picture of the production as a card you approve, change in plain words, or replace with your
@@ -83,9 +83,9 @@ export function Pictures({ dir, onDone, onError }: { dir: string; onDone: () => 
 
   const queue = async (list: string[], extra: { redo?: string[]; notes?: Record<string, string> } = {}) => {
     const e = await api.refgen<Est>(dir, "estimate", { ids: list, provider, model, ...extra });
-    if (capUsd != null && e.usd != null && e.usd > capUsd) { onError(`That would cost about $${e.usd.toFixed(2)}, over your limit of $${capUsd.toFixed(2)}. Raise the limit or choose fewer pictures. Nothing was sent.`); return false; }
-    const ok = await ask(`Make ${list.length} picture${list.length === 1 ? "" : "s"} with ${e.title}${draft ? " (draft quality where the model has it)" : ""}?\n\nCost: ${price(e)}.${e.basis ? `\n${e.basis}.` : ""}`
-      + `${capUsd != null ? `\nYour limit: $${capUsd.toFixed(2)}.` : ""}\n\nNothing is sent until you press Make. You approve each result afterwards.`, { ok: tr("Make {n} for {n2}", { n: list.length, n2: price(e) }) });
+    if (capUsd != null && e.usd != null && e.usd > capUsd) { onError(tr("That would cost about ${n}, over your limit of ${n2}. Raise the limit or choose fewer pictures. Nothing was sent.", { n: e.usd.toFixed(2), n2: capUsd.toFixed(2) })); return false; }
+    const ok = await ask(tr("Make {n} picture{n2} with {title}{n3}?\n\nCost: {n4}.{n5}", { n: list.length, n2: list.length === 1 ? "" : "s", title: e.title, n3: draft ? tr(" (draft quality where the model has it)") : "", n4: price(e), n5: e.basis ? `\n${e.basis}.` : "" })
+      + `${capUsd != null ? tr("\nYour limit: ${n}.", { n: capUsd.toFixed(2) }) : ""}\n\nNothing is sent until you press Make. You approve each result afterwards.`, { ok: tr("Make {n} for {n2}", { n: list.length, n2: price(e) }) });
     if (!ok) return false;
     await api.refgen(dir, "queue", { ids: list, provider, model, confirmed: true, draft, cap_usd: capUsd, ...extra });
     return true;

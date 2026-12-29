@@ -55,7 +55,7 @@ export function ChoreoSheet({ project, onClose, onChanged }: { project: LoadedPr
     try { setC(await api.setChoreography(project.dir, { ...next, mode: next.mode ?? "none" })); } catch (e) { setError(errorText(e)); }
   };
   const addSheet = async () => {
-    const f = await open({ multiple: true, filters: [{ name: "Dance sheet or reference", extensions: ["pdf", "txt", "md", "mp4", "mov", "png", "jpg", "jpeg", "webp"] }] });
+    const f = await open({ multiple: true, filters: [{ name: tr("Dance sheet or reference"), extensions: ["pdf", "txt", "md", "mp4", "mov", "png", "jpg", "jpeg", "webp"] }] });
     if (!f) return;
     const files = [...c.files];
     for (const p of Array.isArray(f) ? f : [f]) {

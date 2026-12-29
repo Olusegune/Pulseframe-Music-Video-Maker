@@ -13,8 +13,8 @@ const SIZES = ["1280x720", "1920x1080", "3840x2160"];
 /** What it says about one shot, in words. Pure. */
 export function findingLine(f: Finding): string {
   const what = f.problems.join(" and ");
-  const how = f.tool ? `${f.tool.label}${f.problems.includes("small") ? ` at ${f.factor}×` : ""}` : "an upscaler whose key you have not added";
-  return `${f.shot} (${f.size[0]}×${f.size[1]} ${f.kind === "take" ? "take" : "keyframe"}) is ${what}: ${how}${f.usd !== null ? `, about $${f.usd.toFixed(2)}` : ", the price is shown when you start"}.`;
+  const how = f.tool ? `${f.tool.label}${f.problems.includes("small") ? ` at ${f.factor}×` : ""}` : tr("an upscaler whose key you have not added");
+  return `${f.shot} (${f.size[0]}×${f.size[1]} ${f.kind === "take" ? "take" : "keyframe"}) is ${what}: ${how}${f.usd !== null ? tr(", about ${n}", { n: f.usd.toFixed(2) }) : tr(", the price is shown when you start")}.`;
 }
 
 /**
@@ -49,7 +49,7 @@ export function EnhanceAdvice({ dir }: { dir: string }) {
               <li key={f.shot}><span>{findingLine(f)}</span>
                 <button className="link" onClick={() => openUpscale({ kind: f.kind, shot: f.shot, ...(f.job ? { job: f.job } : {}) })}>{tr("Choose how…")}</button></li>))}
           </ul>
-          {a.findings.length > 0 && <p className="dim">{a.total_usd > 0 ? `Published prices add up to about $${a.total_usd.toFixed(2)}${a.unpriced ? `, with ${a.unpriced} more priced when you start` : ""}.` : tr("No published price for these: each is priced when you start.")}</p>}
+          {a.findings.length > 0 && <p className="dim">{a.total_usd > 0 ? tr("Published prices add up to about ${n}{n2}.", { n: a.total_usd.toFixed(2), n2: a.unpriced ? tr(", with {unpriced} more priced when you start", { unpriced: a.unpriced }) : "" }) : tr("No published price for these: each is priced when you start.")}</p>}
           <p className="dim">{a.originals.kept}{" "}{tr("earlier upscale")}{a.originals.kept === 1 ? "" : "s"}{" "}{tr("can be undone")}{a.originals.missing.length ? tr("; the original of {n} is no longer there", { n: a.originals.missing.join(", ") }) : ""}.</p>
         </>}
       </div>

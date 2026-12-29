@@ -451,7 +451,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     a.preload = "auto";
     audio.current = a;
     a.onended = () => setPlaying(false);
-    a.onerror = () => setSongError("The song file can't be played. It may have been moved or deleted from the project folder.");
+    a.onerror = () => setSongError(tr("The song file can't be played. It may have been moved or deleted from the project folder."));
     a.oncanplay = () => setSongError("");
     return () => { a.pause(); audio.current = null; };
   }, [project.song_path]);
@@ -481,7 +481,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
     if (a.paused) {
       a.play().then(() => setPlaying(true)).catch((e) => {
         setPlaying(false);
-        setSongError(a.error ? "The song file can't be played. It may have been moved or deleted from the project folder." : `Couldn't start playback: ${e?.message ?? e}`);
+        setSongError(a.error ? tr("The song file can't be played. It may have been moved or deleted from the project folder.") : `Couldn't start playback: ${e?.message ?? e}`);
       });
     } else { a.pause(); setPlaying(false); }
   }, []);
@@ -752,7 +752,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
               <div className="menu-h" role="presentation">{tr("Your own media")}</div>
               <button role="menuitem" onClick={async () => {
                 try { const r = await addMediaToTimeline(project.dir, sel?.kind === "shot" ? sel.id : undefined); if (r) { mediaChanged();
-                  setMediaNote(`Placed ${r.placed.length} file${r.placed.length === 1 ? "" : "s"}${r.skipped.length ? `; ${r.skipped.length} not placed (${r.skipped[0].reason})` : ""}.`); } }
+                  setMediaNote(tr("Placed {n} file{n2}{n3}.", { n: r.placed.length, n2: r.placed.length === 1 ? "" : "s", n3: r.skipped.length ? `; ${r.skipped.length} not placed (${r.skipped[0].reason})` : "" })); } }
                 catch (e) { setMediaNote(errorText(e)); } }}>
                 <b>{tr("Add images and clips…")}</b><span>{tr("One per empty shot, in order")}{sel?.kind === "shot" ? tr(", from {id}", { id: sel.id }) : ""}{tr(". Free.")}</span></button>
               <button role="menuitem" onClick={() => setFrameOpen(true)}>
@@ -772,7 +772,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
                     r = await api.overnight(project.dir, "start", true);
                   }
                   setNight(await api.overnight(project.dir, "status"));
-                  setMediaNote(`Overnight started: ${r.keyframes_queued ?? 0} keyframes first, then videos on ComfyUI, then an export. Leave PULSEFRAME and ComfyUI running.`); }
+                  setMediaNote(tr("Overnight started: {n} keyframes first, then videos on ComfyUI, then an export. Leave PULSEFRAME and ComfyUI running.", { n: r.keyframes_queued ?? 0 })); }
                 catch (e) { setMediaNote(errorText(e)); } }}>
                 <b>{tr("Render overnight on ComfyUI")}</b><span>{!night?.ready ? tr("Needs ComfyUI with a video workflow (Settings → This computer → Find ComfyUI).")
                   : (night as { keyframes_from?: string }).keyframes_from === "comfyui" ? tr("Keyframes, videos and the final cut on your own computer, while you sleep. Free.")
@@ -1143,7 +1143,7 @@ function RailGroup({ id, label, hint, current, open, onOpen, children }: { id: s
   }, [open, children]);
   return (
     <div ref={ref} className={`rail-group ${open ? "open" : ""}`} data-group={id}>
-      <button ref={button} className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={() => onOpen(!open)} title={`${hint}${current ? " (where the film is now)" : ""}`}>
+      <button ref={button} className="rail-fold" aria-expanded={open} aria-controls={`rail-group-${id}`} onClick={() => onOpen(!open)} title={`${hint}${current ? tr(" (where the film is now)") : ""}`}>
         {GROUP_ICONS[id]}<i className="rail-menu" aria-hidden="true" /><span>{label}</span>{current && <i className="rail-now" aria-label={tr("where the film is now")} />}</button>
       {open && <div ref={flyout} className="rail-flyout" id={`rail-group-${id}`} role="group" aria-label={tr("{label} tools", { label: label })}
                     onClick={(e) => { if ((e.target as HTMLElement).closest("button")) close(); }}>
@@ -1497,7 +1497,7 @@ function Timeline({ compact, onCompact, map, time, sel, flagged, dir, board, thu
   };
   const addPicture = async () => {
     setAddMenu(false);
-    const f = await openDialog({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
+    const f = await openDialog({ filters: [{ name: tr("Picture or text sign"), extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
     if (typeof f === "string") await addLayer({ image: f, y: 0.5, width: 0.3, anim: "zoom_in" });
   };
   const room = Math.round(window.innerHeight * 0.45);                          // the timeline never takes more than this, so the player keeps its room on a small window

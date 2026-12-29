@@ -23,7 +23,7 @@ const ANGLE: Record<string, string> = { front: "Front", three_quarter: "Three-qu
 const GROUP: Partial<Record<RefKind, string>> = { character: "Characters", wardrobe: "Wardrobe", set: "Sets", prop: "Props", lighting: "Lighting", style: "Style" };
 const ALWAYS: RefKind[] = ["character", "wardrobe", "set", "prop"];
 const TABS = ["Overview", "Views", "Proportions", "Reference pack", "Versions", "Details"] as const;
-const HOW: Record<string, string> = { generated: "Made here", chosen: "Chosen by you", found: "Added", imported: "Imported" };
+const HOW: Record<string, string> = { generated: tr("Made here"), chosen: tr("Chosen by you"), found: "Added", imported: "Imported" };
 
 /** The library writes its rules into the notes as sentences; what is left is the description. */
 export function describeAsset(it: RefItem): string {
@@ -126,7 +126,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const thumb = (f: string | undefined, alt: string, cls: string) => f && thumbs[f]
     ? <img className={cls} src={api.mediaUrl(`${dir}/${thumbs[f]}`)} alt={alt} />
     : <span className={`as-none ${cls}`} {...(alt ? { role: "img", "aria-label": `${alt}: no picture` } : { "aria-hidden": true })}><I.ImageIcon size={16} /></span>;
-  const state = (r: Revision) => (r.id === it?.current ? "In use" : r.state === "rejected" ? "Rejected" : "Earlier");
+  const state = (r: Revision) => (r.id === it?.current ? tr("In use") : r.state === "rejected" ? "Rejected" : "Earlier");
   const when = (r: Revision) => [HOW[r.source?.how ?? ""], r.at && new Date(r.at * 1000).toLocaleDateString(), `${r.files.length} ${r.files.length === 1 ? "picture" : "pictures"}`].filter(Boolean).join(" · ");
   const pick = (i: RefItem) => { if (i.id !== it?.id) void leave(() => { setId(i.id); setShown(0); setZoom(false); setAllScenes(false); }); };
 
@@ -140,7 +140,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
   const byScene = used.reduce<Record<number, string[]>>((o, s) => { (o[sceneOf[s] ?? 0] ??= []).push(s); return o; }, {});
   const sceneRows = Object.entries(byScene).map(([n, ids]) => ({ n: Number(n), ids })).sort((a, b) => a.n - b.n);
   const description = it ? describeAsset(it) : "";
-  const starting = it ? [description || it.name, it.locked_rules?.length ? `Keep exactly: ${it.locked_rules.join("; ")}.` : ""].filter(Boolean).join(" ") : "";
+  const starting = it ? [description || it.name, it.locked_rules?.length ? tr("Keep exactly: {n}.", { n: it.locked_rules.join("; ") }) : ""].filter(Boolean).join(" ") : "";
   const usesOf = (ids: string[]) => [...new Set(ids.flatMap((x) => usedIn[x] ?? []))].sort();
   const removeOne = (i: RefItem) => leave(() => { void ops.remove(i, lib?.pinned?.[i.id] ?? [], usedIn[i.id] ?? []); });
   const mark = (x: string) => setMarked((m) => (m?.includes(x) ? m.filter((y) => y !== x) : [...(m ?? []), x]));
@@ -234,10 +234,10 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
               {pictureButtons}
             </div>
             <div className="as-tabs" role="tablist" aria-label={tr("About this asset")}>
-              {TABS.filter((t) => (t !== tr("Views") || angles.length > 0) && (t !== tr("Proportions") || shaped) && (t !== tr("Reference pack") || it.kind === "character")).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => selectTab(t)}>{t}</button>)}
+              {TABS.filter((t) => (t !== "Views" || angles.length > 0) && (t !== "Proportions" || shaped) && (t !== "Reference pack" || it.kind === "character")).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => selectTab(t)}>{tr(t)}</button>)}
             </div>
 
-            {(tab === tr("Overview") || (tab === tr("Views") && !angles.length) || (tab === tr("Proportions") && !shaped) || (tab === tr("Reference pack") && it.kind !== "character")) && <div role="tabpanel" aria-label={tr("Overview")}>
+            {(tab === "Overview" || (tab === "Views" && !angles.length) || (tab === "Proportions" && !shaped) || (tab === "Reference pack" && it.kind !== "character")) && <div role="tabpanel" aria-label={tr("Overview")}>
               {["character", "wardrobe", "set", "prop"].includes(it.kind) && !it.sheet &&
                 <div className="as-create-image"><AssetPrompt key={it.id} dir={dir} item={it} initial={starting} hasPicture={!!pictures.length} extensions={PICTURES}
                   onSave={(prompt) => call("upsert", { id: it.id, kind: it.kind, name: it.name, prompt })} onChanged={() => { setShown(0); changed(); }} /></div>}
@@ -251,7 +251,7 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
                 {versions(history.filter((r) => r.id === it.current).slice(0, 1))}</div>}
             </div>}
 
-            {tab === tr("Views") && angles.length > 0 && <div role="tabpanel" aria-label={tr("Views")} className="as-card">
+            {tab === "Views" && angles.length > 0 && <div role="tabpanel" aria-label={tr("Views")} className="as-card">
               {pictures.length ? <>{viewCards}
                 <div className="as-actions">{makeViews}
                   {made >= 2 && <button className="btn ghost" onClick={assemble} title={tr("Side by side in one picture. Free, made on this computer.")}>{tr("Put views on a sheet")}</button>}</div>
@@ -260,17 +260,17 @@ export function AssetStudio({ dir, scenes, onClose, onChanged }: {
                 : <p className="dim">{tr("Add a main picture first: views are made from it.")}</p>}
             </div>}
 
-            {tab === tr("Proportions") && shaped && <div role="tabpanel" aria-label={tr("Proportions")} className="as-card">
+            {tab === "Proportions" && shaped && <div role="tabpanel" aria-label={tr("Proportions")} className="as-card">
               <ProportionsTab key={it.id} item={it} registerLeaveGuard={registerShapeGuard} onSave={(profile, words) => call("set_proportions", { id: it.id, profile, words })}
                 onGenerate={() => { setTab("Overview"); setTimeout(() => document.querySelector(".as-create-image")?.scrollIntoView?.({ block: "start", behavior: "smooth" }), 0); }} /></div>}
 
-            {tab === tr("Reference pack") && it.kind === "character" && <div role="tabpanel" aria-label={tr("Reference pack")} className="as-card">
+            {tab === "Reference pack" && it.kind === "character" && <div role="tabpanel" aria-label={tr("Reference pack")} className="as-card">
               <PackTab key={it.id + "-" + it.files.join("|")} dir={dir} item={it} unused={!used.length} behind={behind.length} onReview={() => setPanel("affected")} onChanged={changed} onCut={() => setCutting(true)} onShow={(f) => setShown(Math.max(0, pictures.indexOf(f)))} /></div>}
 
-            {tab === tr("Versions") && <div role="tabpanel" aria-label={tr("Versions")} className="as-card">
+            {tab === "Versions" && <div role="tabpanel" aria-label={tr("Versions")} className="as-card">
               {history.length ? versions(history) : <p className="dim">{tr("No versions yet.")}</p>}</div>}
 
-            {tab === tr("Details") && <div role="tabpanel" aria-label={tr("Details")} className="as-card">
+            {tab === "Details" && <div role="tabpanel" aria-label={tr("Details")} className="as-card">
               <b>{tr("What each picture is for")}</b>
               <div className="as-pictures">
                 {pictures.map((f, n) => <figure key={f}>{thumb(f, `${it.name}, picture ${n + 1}`, "as-role")}

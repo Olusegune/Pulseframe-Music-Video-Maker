@@ -15,11 +15,11 @@ const STEPS = [
   { id: 4, label: tr("Build"), icon: <I.Rocket size={16} /> },
   { id: 5, label: tr("Pictures"), icon: <I.ImageIcon size={16} /> },
 ];
-const CAST = [["small", "Small cast", "2 to 4 people"], ["medium", "Medium", "4 to 7 people"], ["large", "Large cast", "7 to 12 people"]] as const;
-const DANCE = [["none", "No dancing"], ["some", "Some"], ["lots", "A lot"]] as const;
+const CAST = [["small", tr("Small cast"), "2 to 4 people"], ["medium", "Medium", "4 to 7 people"], ["large", tr("Large cast"), "7 to 12 people"]] as const;
+const DANCE = [["none", tr("No dancing")], ["some", "Some"], ["lots", tr("A lot")]] as const;
 const CLASSES = ["featured dance", "group dance choreography", "gesture-led performance", "acting only, restrained", "acting only, expressive", "acting only, dramatic", "acting only, energetic"];
 const IDEAS = ["Make the lead more theatrical", "Use fewer locations", "Smaller cast", "Add a dance break for the chorus", "Make it feel warmer", "Less dancing, more acting"];
-const LEVEL: Record<string, string> = { performance: "Performance-led", hybrid: "Performance + story", narrative: "Story-led" };
+const LEVEL: Record<string, string> = { performance: "Performance-led", hybrid: tr("Performance + story"), narrative: "Story-led" };
 const hexes = (s: string) => Array.from(s.matchAll(/#[0-9a-fA-F]{6}\b/g)).map((m) => m[0]);
 
 /**
@@ -54,7 +54,7 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
   useEffect(() => {
     api.producerPlan(dir, "get").then((v) => {
       apply(v);
-      const home = v.stage === "built" ? 4 : v.stage === tr("shots") ? 3 : v.stage === "assets" ? 2 : 1;
+      const home = v.stage === "built" ? 4 : v.stage === "shots" ? 3 : v.stage === "assets" ? 2 : 1;
       let last = 0; try { last = Number(localStorage.getItem(`pf-produce-step:${dir}`)) || 0; } catch { /* optional */ }
       setStep(last >= 1 && last <= (v.stage === "built" ? 5 : home) ? last : home);   // back to the step you were on, never past what is done
     }).catch((e) => setError(errorText(e)));
@@ -69,18 +69,18 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
     try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(""); }
   };
   const ready = async () => { if (await api.aiReady()) return true; onSettings(); return false; };
-  const imagine = () => run("Listening to the song…", async () => {
+  const imagine = () => run(tr("Listening to the song…"), async () => {
     if (!(await ready())) return;
     setPick(null);
     setConcepts((await api.creativeDirections(dir, notes)).concepts);
   });
-  const design = () => run("Designing the cast and world…", async () => {
+  const design = () => run(tr("Designing the cast and world…"), async () => {
     if (!(await ready())) return;
     apply(await api.producerPlan(dir, "assets", { index: pick !== null && pick >= 0 ? pick : null, notes, cast, dance }));
     setStep(2);
   });
   /** Autopilot for the planning: cast and world, then the shots, in one go. It stops where your decisions are: you still review the cast and approve each section of shots. */
-  const planAll = () => run("Planning everything…", async () => {
+  const planAll = () => run(tr("Planning everything…"), async () => {
     if (!(await ready())) return;
     apply(await api.producerPlan(dir, "assets", { index: pick !== null && pick >= 0 ? pick : null, notes, cast, dance }));
     setBusy(tr("Planning the shots…"));
@@ -88,13 +88,13 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
     setStep(2);
     setNote(tr("Everything is planned. Look over the cast and world, then check the shots and approve each section. Nothing has cost more than the planning calls."));
   });
-  const revise = () => run("Revising the plan…", async () => {
+  const revise = () => run(tr("Revising the plan…"), async () => {
     if (!(await ready())) return;
     apply(await api.producerPlan(dir, "revise", { instruction: asking }));
     setAsking("");
     setNote(tr("Revised. The shots need planning again to match."));
   });
-  const shots = () => run("Planning the shots…", async () => {
+  const shots = () => run(tr("Planning the shots…"), async () => {
     if (!(await ready())) return;
     apply(await api.producerPlan(dir, "shots"));
     setStep(3);
@@ -104,12 +104,12 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
     try { apply(await api.producerPlan(dir, "edit", { group, id, patch })); } catch (e) { setError(errorText(e)); }
   };
   const remove = async (group: string, id: string, name: string) => {
-    if (!(await confirmAsk(`Remove ${name} from the plan?\n\nShots that use it keep going without it.`, { ok: tr("Remove"), danger: true }))) return;
+    if (!(await confirmAsk(tr("Remove {name} from the plan?\n\nShots that use it keep going without it.", { name }), { ok: tr("Remove"), danger: true }))) return;
     setError("");
     try { apply(await api.producerPlan(dir, "remove", { group, id })); } catch (e) { setError(errorText(e)); }
   };
   useEffect(() => { try { localStorage.setItem(`pf-produce-step:${dir}`, String(step)); } catch { /* optional */ } }, [dir, step]);
-  const ask = (group: string, id: string, instruction: string) => run("Revising the card…", async () => {
+  const ask = (group: string, id: string, instruction: string) => run(tr("Revising the card…"), async () => {
     if (!(await ready())) return;
     apply(await api.producerPlan(dir, "revise", { instruction, only: { group, id } }));
     setNote(tr("Revised that card only. Everything else is as it was."));
@@ -133,10 +133,10 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
     try { apply(await api.producerPlan(dir, "approve", { sections, on })); } catch (e) { setError(errorText(e)); }
   };
   const allApproved = !!plan && plan.shots.length > 0 && new Set(plan.shots.map((x) => x.section)).size === plan.approved.length;
-  const build = () => run("Building the project…", async () => {
+  const build = () => run(tr("Building the project…"), async () => {
     let force = false;
     if (plan?.has_renders) {
-      if (!(await confirmAsk("This project already has renders.\n\nBuilding replaces its shot plan (the old plan is kept as a backup file), so existing renders may no longer line up with the new shots.", { ok: tr("Build anyway"), danger: true }))) return;
+      if (!(await confirmAsk(tr("This project already has renders.\n\nBuilding replaces its shot plan (the old plan is kept as a backup file), so existing renders may no longer line up with the new shots."), { ok: tr("Build anyway"), danger: true }))) return;
       force = true;
     }
     const r = await api.producerPlan<{ view: ProducerPlanView }>(dir, "build", { force });
@@ -263,7 +263,7 @@ export function Produce({ project, onStudio, onHome, onSettings }: {
 
         {step === 3 && plan && (
           <section className="pr-sec">
-            <PanelHead icon={<I.Film size={18} />} title={tr("{n} shots, laid on your song", { n: plan.shots.length })} tag={stale ? "Needs planning again" : undefined} tone="warn"
+            <PanelHead icon={<I.Film size={18} />} title={tr("{n} shots, laid on your song", { n: plan.shots.length })} tag={stale ? tr("Needs planning again") : undefined} tone="warn"
                        hint={tr("Each shot sits on the real lyric line it belongs to, using what PULSEFRAME heard in your song. You can adjust any shot in the Studio.")} />
             {stale && <div className="note warn"><I.Alert size={14} /> <span>{tr("The cast changed after these shots were planned. Plan the shots again so they match.")}</span></div>}
             {plan.warnings.map((w) => <div key={w} className="note warn"><I.Alert size={14} /> <span>{w}</span></div>)}
@@ -418,12 +418,12 @@ function WorldCard({ a, onEdit }: { a: NonNullable<ProducerPlanView["assets"]>; 
     <Field label={label}><textarea className="text-input" rows={rows} defaultValue={a[k]} onBlur={(e) => e.target.value !== a[k] && onEdit({ [k]: e.target.value })} /></Field>);
   return (
     <div className="pr-card open pr-world">
-      {text("visual_style", "Visual style (added to every picture and video)", 3)}
-      {text("world", "The world and tone")}
-      {text("always", "Always true in every shot")}
+      {text("visual_style", tr("Visual style (added to every picture and video)"), 3)}
+      {text("world", tr("The world and tone"))}
+      {text("always", tr("Always true in every shot"))}
       <Field label={tr("Palette")}><div className="pr-swatches">{hexes(a.palette).map((h) => <i key={h} style={{ background: h }} title={h} />)}</div>
         <textarea className="text-input" rows={3} defaultValue={a.palette} onBlur={(e) => e.target.value !== a.palette && onEdit({ palette: e.target.value })} /></Field>
-      {text("never_show", "Never show")}
+      {text("never_show", tr("Never show"))}
       <Field label={tr("World rules (one per line, at most 8)")}><textarea className="text-input" rows={5} defaultValue={a.rules.join("\n")} onBlur={(e) => onEdit({ rules: e.target.value.split("\n") })} /></Field>
     </div>
   );
@@ -487,8 +487,8 @@ function ShotRow({ s, plan, busy, onEdit }: { s: ProducerPlanView["shots"][numbe
           {s.people.map((p) => <Pill key={p} icon={<I.User size={11} />}>{p}</Pill>)}{s.props.map((p) => <Pill key={p} icon={<I.Cube size={11} />}>{p}</Pill>)}
           <button className="link" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? tr("Done") : tr("Edit shot")}</button></div>
         {open && <div className="pr-edit pr-shot-edit">
-          {text("action", "What the camera sees", 2)}{text("performance", "How the people act", 2)}
-          <div className="pr-two">{text("framing", "Shot size and lens")}{text("camera", "Camera movement")}</div>
+          {text("action", tr("What the camera sees"), 2)}{text("performance", tr("How the people act"), 2)}
+          <div className="pr-two">{text("framing", tr("Shot size and lens"))}{text("camera", tr("Camera movement"))}</div>
           {text("lighting", "Light")}
           <Field label={tr("Where")}><select value={s.place_id} onChange={(e) => onEdit({ environment_id: e.target.value })} disabled={busy}>{a.environments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
           <Field label={tr("Who is in it")}><div className="pr-chips">{a.characters.map((c) => <button key={c.id} className={`pr-idea ${s.people_ids.includes(c.id) ? "on" : ""}`} onClick={() => toggle("people_ids", c.id)}>{c.name}</button>)}</div></Field>

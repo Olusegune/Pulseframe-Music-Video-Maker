@@ -12,17 +12,17 @@ export type Pack = { name: string; master: { n: number; file: string; use_style:
   sheets: { id: string; title: string; panels: PackPanel[]; contact_sheet: string | null }[];
   use?: { options: { file: string; label: string }[]; picks: Partial<Record<Slot, string>>; active: boolean; ready: boolean } };
 type Slot = "identity" | "face" | "figure";
-const SLOTS: [Slot, string][] = [["identity", "Identity"], ["face", "Face"], ["figure", "Full length"]];
+const SLOTS: [Slot, string][] = [["identity", "Identity"], ["face", "Face"], ["figure", tr("Full length")]];
 type Est = { signature?: string; count: number; title: string; usd: number | null; kie_credits_est?: number; basis?: string };
 
 const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["openai", "OpenAI"], ["google", "Google"]] as const;
-const SAYS = { not_started: "Not made", generating: "Being made…", review: "Ready for review", approved: "Approved", failed: "Failed" };
-const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : "a price this model doesn't publish";
+const SAYS = { not_started: tr("Not made"), generating: tr("Being made…"), review: tr("Ready for review"), approved: "Approved", failed: "Failed" };
+const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : tr("a price this model doesn't publish");
 
 /** Pure: where a set of panels stands, in words ("" when none has been asked for). */
 export function progressWords(panels: PackPanel[]): string {
   const n = (s: PackPanel["status"]) => panels.filter((p) => p.status === s).length;
-  return [[n("generating"), "being made"], [n("review"), "ready for you to review"], [n("failed"), "failed"], [n("approved"), "approved"]]
+  return [[n("generating"), tr("being made")], [n("review"), tr("ready for you to review")], [n("failed"), "failed"], [n("approved"), "approved"]]
     .filter(([count]) => count).map(([count, words]) => `${count} ${words}`).join(" · ");
 }
 
@@ -85,8 +85,8 @@ export function PackTab({ dir, item, unused, behind, onReview, onCut, onShow, on
   });
   const generate = (ids: string[]) => run(async () => {
     const e = await api.refgen<Est>(dir, "estimate", request(ids));
-    const ok = await ask(`Make ${ids.length} panel${ids.length === 1 ? "" : "s"} of ${pack.name} with ${e.title}?\n\nCost: ${price(e)}.${e.basis ? `\n${e.basis}.` : ""}\n\nNothing is sent until you press Make. `
-      + "Each panel is kept only if you approve it.", { ok: tr("Make them") });
+    const ok = await ask(tr("Make {n} panel{n2} of {name} with {title}?\n\nCost: {n3}.{n4}\n\nNothing is sent until you press Make. ", { n: ids.length, n2: ids.length === 1 ? "" : "s", name: pack.name, title: e.title, n3: price(e), n4: e.basis ? `\n${e.basis}.` : "" })
+      + tr("Each panel is kept only if you approve it."), { ok: tr("Make them") });
     if (!ok) return;
     await api.refgen(dir, "queue", { ...request(ids), confirmed: true, quote_signature: e.signature });
     setPicked([]); await load();

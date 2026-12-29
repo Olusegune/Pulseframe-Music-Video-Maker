@@ -11,8 +11,8 @@ type CScene = { number: number; heading: string; enabled?: boolean; blocking?: R
 export type CIssue = { shot: string; kind: string; detail: string; fix: string; severity: "warning" | "info"; source: "rules" | "ai" };
 type CData = { scenes: CScene[]; review: { issues?: CIssue[]; ai_at?: number } };
 
-const SIDE_LABEL = { left: "Screen left", center: "Middle", right: "Screen right" };
-const FACE_LABEL = { left: "Facing left", right: "Facing right", camera: "Facing camera", away: "Facing away" };
+const SIDE_LABEL = { left: t("Screen left"), center: "Middle", right: t("Screen right") };
+const FACE_LABEL = { left: t("Facing left"), right: t("Facing right"), camera: t("Facing camera"), away: t("Facing away") };
 
 /** Continuity Director: per-scene blocking (180° line, eyelines), wardrobe and light; cross-shot review. */
 export function ContinuitySheet({ dir, onClose, onSelectShot }: { dir: string; onClose: () => void; onSelectShot: (id: string) => void }) {
@@ -45,13 +45,13 @@ export function ContinuitySheet({ dir, onClose, onSelectShot }: { dir: string; o
 
   const warnings = (issues ?? []).filter((i) => i.severity === "warning").length;
   const infos = (issues ?? []).length - warnings;
-  const status = issues === null ? "Looking at every scene…" : issues.length === 0 ? "No continuity problems found."
+  const status = issues === null ? t("Looking at every scene…") : issues.length === 0 ? t("No continuity problems found.")
     : [warnings ? `${warnings} worth a look` : "", infos ? `${infos} for your information` : ""].filter(Boolean).join(" · ");
   return (
     <ListSheet label={t("Continuity")} title={t("Continuity")} className="cont-sheet" onClose={onClose} status={status}
                actions={<button className="btn ghost" onClick={() => aiCheck(true)} disabled={!!busy}
                                 title={t("One look per scene by the AI brain (OpenAI costs a few cents per scene; a local model is free)")}>{t("Check all scenes with AI")}</button>}
-               intro="Who stands where, which way they face and what they wear stays the same across a scene. PULSEFRAME writes it into every keyframe and video prompt, keeps the camera on one side of the line (the 180° rule), matches eyelines, and shows the previous shot's keyframe to the model when making the next one.">
+               intro={t("Who stands where, which way they face and what they wear stays the same across a scene. PULSEFRAME writes it into every keyframe and video prompt, keeps the camera on one side of the line (the 180° rule), matches eyelines, and shows the previous shot's keyframe to the model when making the next one.")}>
         {busy && <div className="progress indet"><i /></div>}
         {err && <div className="error-text">{err}</div>}
         {!c ? <div className="dim">{t("Loading…")}</div> : <div className="cont-body">

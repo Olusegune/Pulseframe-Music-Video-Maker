@@ -130,7 +130,7 @@ export function RenderingSheet({ dir, shots = [], onClose, onChanged }: { dir: s
     setBusy(true);
     try {
       await api.rerenderQueue(dir, { shot: rr.shot, preset: rr.preset, strength: rr.strength, variants: rr.variants, protected: rr.keep ? ["colours of the costume"] : [], colour_policy: rr.keep ? "keep" : "drop" });
-      setInfo(`Making ${rr.variants} new picture${rr.variants === 1 ? "" : "s"} for ${rr.shot}. They appear beside the approved keyframe when ready; nothing is replaced until you use one.`);
+      setInfo(tr("Making {variants} new picture{n} for {shot}. They appear beside the approved keyframe when ready; nothing is replaced until you use one.", { variants: rr.variants, n: rr.variants === 1 ? "" : "s", shot: rr.shot }));
       setPlan(null);
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
@@ -166,7 +166,7 @@ export function RenderingSheet({ dir, shots = [], onClose, onChanged }: { dir: s
           return (
             <div key={p.id} className="rs-cardwrap">
               <button ref={(el) => { cards.current[i] = el; }} role="radio" aria-checked={sel} tabIndex={first ? 0 : -1} className={`rs-card${sel ? " on" : ""}`} disabled={locked && !sel}
-                title={`${p.description}${p.inspiration ? ` (inspired by ${p.inspiration})` : ""}`} onClick={() => pick(p.id)} onKeyDown={(e) => keyCard(e, i)}>
+                title={`${p.description}${p.inspiration ? tr(" (inspired by {inspiration})", { inspiration: p.inspiration }) : ""}`} onClick={() => pick(p.id)} onKeyDown={(e) => keyCard(e, i)}>
                 {p.card ? <img src={p.card} alt="" loading="lazy" width={640} height={360} /> : <div className="rs-nocard" aria-hidden="true" />}
                 <span className="rs-name">{p.name}</span>
               </button>

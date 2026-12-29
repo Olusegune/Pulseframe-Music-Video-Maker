@@ -5,7 +5,7 @@ import * as P from "./proportions/proportions";
 import { artUrl, iconFor, type ArtFocus } from "./proportions/art";
 import { START_ART, sculptUrl } from "./proportions/sculptArt";
 
-const ONE: Record<string, string> = { "head widths": "head width", "head heights": "head height", "face widths": "face width", "eye widths": "eye width", heads: "head" };
+const ONE: Record<string, string> = { "head widths": t("head width"), "head heights": t("head height"), "face widths": t("face width"), "eye widths": t("eye width"), heads: "head" };
 
 /** A control's number in plain words, the same way everywhere. "7.5 heads tall", "1 eye width", "50%", "Neutral", "Angular 40". Pure. */
 export function valueText(c: Pick<P.ControlSpec, "id" | "unit" | "step">, v: number): string {

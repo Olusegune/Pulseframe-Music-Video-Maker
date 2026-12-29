@@ -102,7 +102,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
         {" "}{tr("The files are used where they are: keep them in place, or relink in")}{" "}{pkg.app}{" "}{tr("if you move them.")}</div>
       {!!pkg.stems?.length && <div className="dim">{tr("Audio tracks:")}{" "}{pkg.stems.map((s) => s.name.replace(/\.wav$/, "")).join(", ")}.</div>}
       {!!pkg.markers && <div className="dim">{pkg.markers}{" "}{tr("marker")}{pkg.markers === 1 ? "" : "s"}{" "}{tr("for the song's sections and the spoken lines.")}</div>}
-      {(pkg.captions || pkg.edl) && <div className="dim">{tr("Also written:")}{" "}{[pkg.captions && "captions (.srt)", pkg.edl && "the cuts (.edl)"].filter(Boolean).join(" and ")}.</div>}
+      {(pkg.captions || pkg.edl) && <div className="dim">{tr("Also written:")}{" "}{[pkg.captions && tr("captions (.srt)"), pkg.edl && tr("the cuts (.edl)")].filter(Boolean).join(" and ")}.</div>}
       <button className="link" onClick={() => revealItemInDir(pkg.path)}>{pkg.target === "aftereffects" ? tr("Show the script") : tr("Show the import file")}</button>
     </div>}
   </>);
@@ -122,8 +122,8 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
     { id: "deliver", label: tr("Deliver") },
     { id: "hand", label: tr("Hand off") },
   ];
-  const nowSize = preset === CUSTOM ? (size ? `${size.w}×${size.h}` : "custom size") : `${PRESETS.find((x) => x.id === preset)?.label ?? ""} ${PRESETS.find((x) => x.id === preset)?.sub ?? ""}`.trim();
-  const choice = `${nowSize} · ${quality ? QUALITIES.find((q) => q.id === quality)!.label : "as made"}${phone ? " · phone copy" : ""}${clean ? " · no text" : ""}`;
+  const nowSize = preset === CUSTOM ? (size ? `${size.w}×${size.h}` : tr("custom size")) : `${PRESETS.find((x) => x.id === preset)?.label ?? ""} ${PRESETS.find((x) => x.id === preset)?.sub ?? ""}`.trim();
+  const choice = `${nowSize} · ${quality ? QUALITIES.find((q) => q.id === quality)!.label : tr("as made")}${phone ? tr(" · phone copy") : ""}${clean ? tr(" · no text") : ""}`;
   const moveTab = (e: React.KeyboardEvent, i: number) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
@@ -224,7 +224,7 @@ export function ExportSheet({ dir, projectAspect, shots, rendered, title, durati
             </select>
             {platformId && <p className="dim">{PLATFORMS.find((p) => p.id === platformId)!.note}{" "}{tr("These are common settings, not a promise: check the site's current upload rules.")}</p>}
             <div className="deliver-q" role="radiogroup" aria-label={tr("Quality")}>
-              {[{ id: "", label: tr("As made"), use: "The film as it is, with no extra file" }, ...QUALITIES].map((q) => (
+              {[{ id: "", label: tr("As made"), use: tr("The film as it is, with no extra file") }, ...QUALITIES].map((q) => (
                 <button key={q.id} role="radio" aria-checked={quality === q.id} className={`preset ${quality === q.id ? "on" : ""}`} onClick={() => setQuality(q.id as Quality | "")}>
                   <span className="pl">{q.label}</span><span className="pu">{q.use}</span>
                 </button>))}
@@ -328,7 +328,7 @@ export function OutputDetails({ dir, title, duration, draft, preset, size, folde
               <span className="name-row"><input id="export-name" className="text-input" value={name} maxLength={120} spellCheck={false} disabled={disabled}
                 onChange={(e) => onName(e.target.value)} placeholder={tr("Leave empty for the usual name")} aria-describedby="export-name-hint" /><span className="dim">{tr(".mp4")}</span></span>
               <span id="export-name-hint" className="dim name-hint">{name.trim()
-                ? (clean ? (clean !== name.trim().replace(/\.mp4$/i, "") ? `Saved as ${clean}.mp4 (some characters are not allowed in file names). ` : "") + "If a file with this name is already there, a number is added; nothing is replaced."
+                ? (clean ? (clean !== name.trim().replace(/\.mp4$/i, "") ? tr("Saved as {clean}.mp4 (some characters are not allowed in file names). ", { clean }) : "") + tr("If a file with this name is already there, a number is added; nothing is replaced.")
                   : tr("Nothing usable here: use letters, numbers, spaces, - _ ( )"))
                 : tr("Usually: {defaultName} (date and time are added when it is made)", { defaultName: defaultName })}</span>
             </>

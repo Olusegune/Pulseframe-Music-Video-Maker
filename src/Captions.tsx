@@ -62,7 +62,7 @@ export function CaptionsPanel({ dir }: { dir: string }) {
                 <label>{t("Down")}{" "}{Math.round((own.y ?? s.y) * 100)}%<input type="range" min={5} max={95} defaultValue={Math.round((own.y ?? s.y) * 100)}
                        onPointerUp={(e) => call("section", { section: sec, y: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("section", { section: sec, y: Number(e.currentTarget.value) / 100 })} /></label>
                 <label>{t("Colour")}<input type="color" defaultValue={own.color ?? s.color} onBlur={(e) => call("section", { section: sec, color: e.target.value })} /></label>
-                <FontPicker dir={dir} value={own.font ?? ""} inherit="Like the film" allowAdd={false} onChange={(id) => call("section", { section: sec, font: id })} />
+                <FontPicker dir={dir} value={own.font ?? ""} inherit={t("Like the film")} allowAdd={false} onChange={(id) => call("section", { section: sec, font: id })} />
                 {Object.keys(own).length > 0 && <button className="link" onClick={() => call("section", { section: sec, reset: true })}>{t("reset")}</button>}
               </div>);
           })}
@@ -88,7 +88,7 @@ export function CaptionsPanel({ dir }: { dir: string }) {
                 <label>{t("Down")}{" "}{Math.round(l.look.y * 100)}%<input type="range" min={5} max={95} defaultValue={Math.round(l.look.y * 100)}
                        onPointerUp={(e) => call("edit", { key: l.key, y: Number(e.currentTarget.value) / 100 })} onKeyUp={(e) => call("edit", { key: l.key, y: Number(e.currentTarget.value) / 100 })} /></label>
                 <label>{t("Colour")}<input type="color" defaultValue={l.look.color} onBlur={(e) => call("edit", { key: l.key, color: e.target.value })} /></label>
-                <FontPicker dir={dir} value={l.own.font ?? ""} inherit="Like its section" allowAdd={false} onChange={(id) => call("edit", { key: l.key, font: id })} />
+                <FontPicker dir={dir} value={l.own.font ?? ""} inherit={t("Like its section")} allowAdd={false} onChange={(id) => call("edit", { key: l.key, font: id })} />
                 {Object.keys(l.own).length > 0 && <button className="link" onClick={() => call("edit", { key: l.key, size: "", y: "", color: "", font: "" })}>{t("like its section")}</button>}
               </div>}
             </li>

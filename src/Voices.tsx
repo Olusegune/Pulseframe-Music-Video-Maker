@@ -13,22 +13,22 @@ export function guessNote(l: Pick<VoiceLine, "guess" | "mode">): string {
   if (!l.guess) return "";
   const word = l.guess.mode === "spoken" ? "spoken" : "sung";
   if (l.mode && l.mode === l.guess.mode) return "";
-  return `The audio sounds ${l.guess.sure ? "" : "a little like "}${word}.`;
+  return t("The audio sounds {n}{word}.", { n: l.guess.sure ? "" : t("a little like "), word });
 }
 
 /** What the pitch of the voices says, in words. Pure. */
 export function voiceGroupsText(v: VoiceGroups | undefined): string {
   if (!v || v.groups.length < 2) return "";
-  if (!v.separable) return "The voices sound alike in pitch, so they cannot be told apart from the audio. Say who sings each line yourself.";
+  if (!v.separable) return t("The voices sound alike in pitch, so they cannot be told apart from the audio. Say who sings each line yourself.");
   const [lo, hi] = [v.groups[0], v.groups[v.groups.length - 1]];
-  return `Two voices can be told apart: a lower one (about ${Math.round(lo.hz)} Hz, ${lo.lines} ${lo.lines === 1 ? "line" : "lines"}) and a higher one (about ${Math.round(hi.hz)} Hz, ${hi.lines} ${hi.lines === 1 ? "line" : "lines"}).`;
+  return t("Two voices can be told apart: a lower one (about {n} Hz, {lines} {n2}) and a higher one (about {n3} Hz, {lines2} {n4}).", { n: Math.round(lo.hz), lines: lo.lines, n2: lo.lines === 1 ? "line" : "lines", n3: Math.round(hi.hz), lines2: hi.lines, n4: hi.lines === 1 ? "line" : "lines" });
 }
 
 /** What the sheet says about how much is named. Pure. */
 export function voiceSummary(lines: Pick<VoiceLine, "singers" | "mode">[]): string {
   const named = lines.filter((l) => l.singers.length || l.mode).length;
-  if (!lines.length) return "The song has no lyrics yet.";
-  return named ? `${named} of ${lines.length} lines say who voices them. The rest are taken to be the lead's.` : "No line says who voices it yet, so every line is taken to be the lead's.";
+  if (!lines.length) return t("The song has no lyrics yet.");
+  return named ? `${named} of ${lines.length} lines say who voices them. The rest are taken to be the lead's.` : t("No line says who voices it yet, so every line is taken to be the lead's.");
 }
 
 /** A line's time as minutes and seconds. Pure. */
@@ -92,7 +92,7 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
     setNote(t("{n} lines given a singer from their voice. Press Save to keep them.", { n: Object.keys(next).length }));
   };
   const dirty = Object.keys(edits).length > 0;
-  const canLeave = useUnsavedChanges(dirty, !!busy, "voice assignments");
+  const canLeave = useUnsavedChanges(dirty, !!busy, t("voice assignments"));
   const close = async () => { if (await canLeave()) onClose(); };
 
   const all = data?.lines ?? [];

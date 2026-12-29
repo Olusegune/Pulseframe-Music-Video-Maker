@@ -43,7 +43,7 @@ export function MotionSheet({ dir, onClose, onChanged, showcase }: { dir: string
     setBusy(true); setErr("");
     try {
       const r = await api.motion<{ made: number; replaced: number }>(dir, "apply", { preset: preset.id, options: toSend(preset, vals) });
-      setNote(`Made ${r.made} layer${r.made === 1 ? "" : "s"}${r.replaced ? `, replacing ${r.replaced}` : ""}. They are in the Layers panel, where you can change any of them.`);
+      setNote(t("Made {made} layer{n}{n2}. They are in the Layers panel, where you can change any of them.", { made: r.made, n: r.made === 1 ? "" : "s", n2: r.replaced ? t(", replacing {replaced}", { replaced: r.replaced }) : "" }));
       setPlan(null); await load(); onChanged?.();
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };

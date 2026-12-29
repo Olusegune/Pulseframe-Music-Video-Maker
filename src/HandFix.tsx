@@ -66,7 +66,7 @@ export function HandFix({ dir, shot, image, onClose, onQueued }: { dir: string; 
     try {
       const r = await api.handFix<{ boxes: Suggestion[] }>(dir, "locate", { shot });
       setFound(r.boxes);
-      if (r.boxes.length) setBox(r.boxes[0].box); else setInfo("No hand looked wrong to the check. Draw a box yourself if you can see one.");
+      if (r.boxes.length) setBox(r.boxes[0].box); else setInfo(t("No hand looked wrong to the check. Draw a box yourself if you can see one."));
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const nudge = (i: 0 | 1 | 2 | 3, v: number) => { const b = (box ?? [0.3, 0.3, 0.6, 0.6]).slice() as Box; b[i] = clamp01(v); setBox(boxFromCorners(b[0], b[1], b[2], b[3])); };

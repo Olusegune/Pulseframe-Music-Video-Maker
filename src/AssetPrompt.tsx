@@ -9,12 +9,12 @@ import { AssetPicture } from "./AssetPicture";
 
 export const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"]] as const;
 const ACTIVE = ["queued", "submitting", "submitted"];
-const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: "Check service" };
+const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: tr("Check service") };
 export const MAX_OWN = 1300;       // the engine's limit for your own description
 
 export type Est = { usd: number | null; kie_credits_est?: number; basis: string; title: string };
 
-export const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : "a price this model doesn't publish";
+export const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : tr("a price this model doesn't publish");
 
 /**
  * Describe a picture and make it, on the asset's own page. The words are saved with the asset; nothing is sent before the price is

@@ -13,7 +13,7 @@ import { ask } from "./ask";
 
 const AUDIO = ["mp3", "wav", "m4a", "flac", "aac", "ogg"];
 const IMAGE = ["png", "jpg", "jpeg", "webp"];
-const TRANSITION: Record<ShowItem["transition"], string> = { cut: "Cut", black: "Through black", flow: "Flow into next" };
+const TRANSITION: Record<ShowItem["transition"], string> = { cut: "Cut", black: tr("Through black"), flow: tr("Flow into next") };
 const mins = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 /** A show: acts of numbers (songs) and spoken scenes, one cast and one world, exported as one film. */
@@ -75,9 +75,9 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
       const r = await api.show<ShowStatus & { imported: { numbers: number; scenes: number; characters_added: number; songs_missing: number } }>(
         "import_script", dir, { file: x.file, songs_dir: x.songs, one_song: !!x.one });
       const n = r.imported;
-      setNote(`Imported ${n.numbers} number${n.numbers === 1 ? "" : "s"} and ${n.scenes} scene${n.scenes === 1 ? "" : "s"}`
-        + (n.characters_added ? `, ${n.characters_added} new character${n.characters_added === 1 ? "" : "s"} (cast their voices and images)` : "")
-        + (n.songs_missing ? `. ${n.songs_missing} number${n.songs_missing === 1 ? " is" : "s are"} waiting for a song.` : "."));
+      setNote(tr("Imported {numbers} number{n} and {scenes} scene{n2}", { numbers: n.numbers, n: n.numbers === 1 ? "" : "s", scenes: n.scenes, n2: n.scenes === 1 ? "" : "s" })
+        + (n.characters_added ? tr(", {characters_added} new character{n} (cast their voices and images)", { characters_added: n.characters_added, n: n.characters_added === 1 ? "" : "s" }) : "")
+        + (n.songs_missing ? tr(". {songs_missing} number{n} waiting for a song.", { songs_missing: n.songs_missing, n: n.songs_missing === 1 ? " is" : "s are" }) : "."));
     });
   };
   const attachSong = async (it: ShowItem) => {
@@ -87,8 +87,8 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
   const exportShow = (actIndex?: number) => act("export", async () => {
     const r = await api.show<{ path: string; items: number; duration: number; subtitles?: string | null; chapters?: string | null; cues?: number; embedded?: boolean; embed_error?: string }>(
       "export", dir, { ...(actIndex === undefined ? {} : { act: actIndex }), subtitles: subs, chapters: subs });
-    setNote(`Exported ${r.items} items (${mins(r.duration)}).` + (r.subtitles || r.chapters
-      ? ` Also wrote ${[r.subtitles && `subtitles (${r.cues} lines)`, r.chapters && "chapters"].filter(Boolean).join(" and ")}${r.embedded ? ", built into the film" : r.embed_error ? ` (could not build them into the film: ${r.embed_error})` : ""}.` : ""));
+    setNote(tr("Exported {items} items ({n}).", { items: r.items, n: mins(r.duration) }) + (r.subtitles || r.chapters
+      ? tr(" Also wrote {n}{n2}.", { n: [r.subtitles && tr("subtitles ({cues} lines)", { cues: r.cues }), r.chapters && "chapters"].filter(Boolean).join(" and "), n2: r.embedded ? tr(", built into the film") : r.embed_error ? tr(" (could not build them into the film: {embed_error})", { embed_error: r.embed_error }) : "" }) : ""));
     await revealItemInDir(r.path).catch(() => {});
   });
   const overnight = useShowOvernight(dir, st ? st.acts.flatMap((a) => a.items) : [], load, () => exportShow(), setNote);
@@ -215,7 +215,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
               {script.plan.characters.length > 0 && <>{" "}{tr("Characters:")}{" "}{script.plan.characters.join(", ")}.</>}</p>
             {script.plan.acts.map((a, i) => <div key={i}><b>{a.name}</b>
               <ul className="script-items">{a.items.map((it, k) => <li key={k}>{it.kind === "number" ? "♪" : "”"} {it.title}
-                {it.kind === "number" && <span className="dim"> {it.song ? `· song: ${it.song.split(/[\\/]/).pop()}` : tr("· needs a song")}</span>}</li>)}</ul></div>)}
+                {it.kind === "number" && <span className="dim"> {it.song ? tr("· song: {n}", { n: it.song.split(/[\\/]/).pop() }) : tr("· needs a song")}</span>}</li>)}</ul></div>)}
             {script.plan.warnings.map((w) => <p key={w} className="si-problems"><span>{w}</span></p>)}
             {script.plan.format === "screenplay" && <label className="dim" style={{ display: "flex", gap: 6, alignItems: "center", margin: "6px 0" }}
                    title={tr("Put all the music into one number, for a single recorded song that holds every verse and chorus")}>
@@ -256,7 +256,7 @@ function CostumeSheet({ dir, act, characters, onClose }: { dir: string; act: Sho
     catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const pick = async (who: string) => {
-    const f = await open({ filters: [{ name: "Costume image", extensions: IMAGE }] });
+    const f = await open({ filters: [{ name: tr("Costume image"), extensions: IMAGE }] });
     if (typeof f === "string") await call(who, { image: f, note: notes[who] ?? "" });
   };
   return (

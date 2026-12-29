@@ -87,7 +87,7 @@ export function DirectionLibrarySheet({ dir, onClose, onApplied }: { dir: string
     setErr(""); setMsg("");
     try {
       const r = await api.directionLibrary<{ name: string; changed: string[] }>("apply", dir, { id: d.id, parts, overwrite });
-      setCurrent(d.id); setMsg(`${r.name} applied: ${r.changed.join(", ") || "nothing new to change (your own settings were kept)"}.`); onApplied();
+      setCurrent(d.id); setMsg(`${r.name} applied: ${r.changed.join(", ") || t("nothing new to change (your own settings were kept)")}.`); onApplied();
     } catch (e) { setErr(errorText(e)); }
   };
   const keep = async () => {
@@ -116,7 +116,7 @@ export function DirectionLibrarySheet({ dir, onClose, onApplied }: { dir: string
         <div style={{ flex: 1 }} />
         <input className="text-input dl-search" type="search" placeholder={t("Search directions, mood, genre…")} aria-label={t("Search directions")} value={q} onChange={(e) => change(() => setQ(e.target.value))} />
       </div>
-      <div className="dl-regions dlx-regions" role="tablist" aria-label={t("Where it comes from")}>{regions.map((r) => <button key={r} role="tab" aria-selected={region === r} className={region === r ? "on" : ""} onClick={() => change(() => setRegion(r))}>{r}</button>)}</div>
+      <div className="dl-regions dlx-regions" role="tablist" aria-label={t("Where it comes from")}>{regions.map((r) => <button key={r} role="tab" aria-selected={region === r} className={region === r ? "on" : ""} onClick={() => change(() => setRegion(r))}>{r === "Best for this song" ? t("Best for this song") : r === "All" ? t("All") : r === "My directions" ? t("My directions") : r}</button>)}</div>
       <div className="dlx-filters">
         <span className="dim">{t("Filter by")}</span>
         <select aria-label={t("Mood")} value={f.mood} onChange={(e) => change(() => setF({ ...f, mood: e.target.value }))}><option value="">{t("Mood")}</option>{opts.mood.map((m) => <option key={m} value={m}>{m}</option>)}</select>
@@ -192,10 +192,10 @@ function SaveOwn({ onSaved }: { onSaved: () => void }) {
     <div>
       <h3>{t("Save my own direction")}</h3>
       <div className="kv settings-kv">
-        {row("name", "Name", "e.g. Grandma's Kitchen")}{row("origin", "Inspired by", "e.g. my childhood in Ibadan")}
-        {row("summary", "In one line", "What it looks and feels like")}{row("camera", "Camera", "")}{row("light", "Light", "")}
+        {row("name", "Name", "e.g. Grandma's Kitchen")}{row("origin", t("Inspired by"), "e.g. my childhood in Ibadan")}
+        {row("summary", t("In one line"), t("What it looks and feels like"))}{row("camera", "Camera", "")}{row("light", "Light", "")}
         {row("palette", "Palette", "Comma-separated colours")}{row("editing", "Editing", "")}{row("movement", "Movement", "")}
-        {row("design", "Design", "Places, wardrobe, props")}{row("avoid", "Avoid", "")}
+        {row("design", "Design", t("Places, wardrobe, props"))}{row("avoid", "Avoid", "")}
       </div>
       {err && <div className="error-text">{err}</div>}
       <div className="sheet-actions"><button className="btn primary" onClick={() => api.directionLibrary("save", null, { ...f, palette: f.palette.split(",") })

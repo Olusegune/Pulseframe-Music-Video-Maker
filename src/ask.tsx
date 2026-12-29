@@ -45,7 +45,7 @@ export function Dialog({ message, ok, danger, done }: { message: string; ok: str
 /** The button words and tone follow the question when the caller does not say: "Remove …?" asks for Remove and is red; "Make …?" asks for Continue. */
 export function defaults(message: string): { ok: string; danger: boolean } {
   const m = message.trim();
-  const verb = [[/^Remove\b/i, "Remove"], [/^Clear\b/i, "Clear"], [/^Replace\b/i, "Replace"], [/^Use this file as the script/i, "Use it"], [/^Go back\b/i, "Go back"], [/^Split\b/i, "Split"]] as const;
+  const verb = [[/^Remove\b/i, "Remove"], [/^Clear\b/i, "Clear"], [/^Replace\b/i, "Replace"], [/^Use this file as the script/i, t("Use it")], [/^Go back\b/i, t("Go back")], [/^Split\b/i, "Split"]] as const;
   const hit = verb.find(([re]) => re.test(m));
   return hit ? { ok: hit[1], danger: !/^(Go back|Use this)/i.test(m) } : { ok: t("Continue"), danger: false };
 }

@@ -114,8 +114,8 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
       <div className="sm-grid">
         {shots.map((s) => {
           const pic = picture(s.id);
-          const state = hasVideo(s.id) ? "Video ready" : busy(s.id, "video") ? "Making the video…" : busy(s.id, "image") ? "Making the picture…"
-            : pic ? "Picture ready" : latest(s.id, "image")?.state === "failed" ? "Picture failed" : "No picture yet";
+          const state = hasVideo(s.id) ? t("Video ready") : busy(s.id, "video") ? t("Making the video…") : busy(s.id, "image") ? t("Making the picture…")
+            : pic ? t("Picture ready") : latest(s.id, "image")?.state === "failed" ? t("Picture failed") : t("No picture yet");
           return (
             <article key={s.id} className="sm-card" aria-label={t("Shot {id}", { id: s.id })}>
               <button className="sm-pic" onClick={() => onOpenShot(s.id)} aria-label={t("Open shot {id}", { id: s.id })}>

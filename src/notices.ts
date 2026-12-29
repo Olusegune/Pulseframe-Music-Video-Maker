@@ -15,7 +15,7 @@ export type NoticeInput = {
 };
 
 const plural = count;
-const names = (ids: string[], max = 4) => ids.slice(0, max).join(", ") + (ids.length > max ? ` and ${ids.length - max} more` : "");
+const names = (ids: string[], max = 4) => ids.slice(0, max).join(", ") + (ids.length > max ? t(" and {n} more", { n: ids.length - max }) : "");
 const clean = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
 
 /** Most urgent first: failures, then what needs a look, then what is only waiting for a yes. Empty when all is well. */
@@ -25,7 +25,7 @@ export function collectNotices(i: NoticeInput): Notice[] {
   if (i.attention.length) out.push({ id: "attention", level: "warn", title: `${plural(i.attention.length, "shot needs", "shots need")} a look`, detail: t("{n}. The review found something to check.", { n: names(i.attention) }), go: "review", label: t("Open Review") });
   if (i.keyframeFail.length) out.push({ id: "kfail", level: "warn", title: t("{n} failed the check", { n: plural(i.keyframeFail.length, "keyframe", "keyframes") }), detail: t("{n}. Fix before any video is paid for.", { n: names(i.keyframeFail) }), go: `shot:${i.keyframeFail[0]}`, label: t("Open {n}", { n: i.keyframeFail[0] }) });
   if (i.flagged.length) out.push({ id: "flagged", level: "warn", title: `${plural(i.flagged.length, "shot has", "shots have")} notes`, detail: t("{n}. The plan left a note on each.", { n: names(i.flagged) }), go: `shot:${i.flagged[0]}`, label: t("Open {n}", { n: i.flagged[0] }) });
-  if (i.look) out.push({ id: "look", level: "warn", title: i.look.title, detail: i.look.more ? `And ${plural(i.look.more, "more finding", "more findings")} after it. Free to fix.` : t("Free to fix, and cheaper now than after the videos."), go: "look", label: t("See it") });
+  if (i.look) out.push({ id: "look", level: "warn", title: i.look.title, detail: i.look.more ? t("And {n} after it. Free to fix.", { n: plural(i.look.more, "more finding", "more findings") }) : t("Free to fix, and cheaper now than after the videos."), go: "look", label: t("See it") });
   if (i.pendingKeyframes > 0) out.push({ id: "approve", level: "info", title: t("{n} waiting for your approval", { n: plural(i.pendingKeyframes, "keyframe", "keyframes") }), detail: t("Approved keyframes are where each video starts."), go: "approve", label: t("Review and approve") });
   return out;
 }

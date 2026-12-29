@@ -11,12 +11,12 @@ const usd = (n: number): string => `$${n < 0.1 ? n.toFixed(3) : n.toFixed(2)}`;
 
 /** Pure: the price in words. "at most" appears only when the list price leaves the top end open. */
 export function priceLine(r: Pick<RestyleRes, "usd" | "max_usd">): string {
-  return r.max_usd > r.usd + 1e-9 ? `about ${usd(r.usd)}, at most ${usd(r.max_usd)}` : `about ${usd(r.usd)}`;
+  return r.max_usd > r.usd + 1e-9 ? t("about {n}, at most {n2}", { n: usd(r.usd), n2: usd(r.max_usd) }) : `about ${usd(r.usd)}`;
 }
 
 /** Pure: the question asked before the restyle is sent. */
 export function confirmText(shot: string, m: Pick<RestyleModel, "label">, r: RestyleRes, seconds: number): string {
-  return `Restyle ${seconds} s of ${shot} on ${m.label} at ${r.resolution}.\n\n${priceLine(r)} (${r.basis}). The original take stays exactly as it is; the restyle is a new take beside it.\n\nSend it?`;
+  return t("Restyle {seconds} s of {shot} on {label} at {resolution}.\n\n{n} ({basis}). The original take stays exactly as it is; the restyle is a new take beside it.\n\nSend it?", { seconds, shot, label: m.label, resolution: r.resolution, n: priceLine(r), basis: r.basis });
 }
 
 /** The newest finished take of a shot that has a video file. */

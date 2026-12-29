@@ -19,9 +19,9 @@ export const NUDGES = [-0.3, -0.1, 0.1, 0.3];
 
 /** What a lip-sync nudge means, in words. Pure. */
 export function nudgeText(v: number): string {
-  if (!v) return "No nudge: the mouth follows the song as the model made it.";
+  if (!v) return t("No nudge: the mouth follows the song as the model made it.");
   const s = Math.abs(v).toFixed(2).replace(/0$/, "");
-  return v > 0 ? `The film shows this take ${s} s later, so a mouth that comes late arrives sooner.` : `The first picture is held ${s} s first, so a mouth that comes early arrives later.`;
+  return v > 0 ? t("The film shows this take {s} s later, so a mouth that comes late arrives sooner.", { s }) : t("The first picture is held {s} s first, so a mouth that comes early arrives later.", { s });
 }
 
 /** Mouth early or late against the song? Move it by tenths of a second. It is applied when the film is exported and never changes the take. */
@@ -41,16 +41,16 @@ export function NudgeControl({ value, onChange, onMeasure, measured }: { value: 
 
 /** Does someone on screen sing this? The app guesses; this is where the person says. A narrator or a voice-over (a man remembering his childhood) is not sung by the child shown. */
 export function SingChoice({ performer, value, onChange }: { performer: string | null; value: SingSetting; onChange: (v: SingSetting) => void }) {
-  const who = performer ?? "someone on screen";
+  const who = performer ?? t("someone on screen");
   const opt = (v: SingSetting, label: string, title: string) => <button key={v} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} title={title} onClick={() => onChange(v)}>{label}</button>;
   return (
     <div className="ls-sing" role="radiogroup" aria-label={t("Does {who} sing this on screen?", { who: who })}>
       <span className="dim">{t("Does {who} sing or speak in this shot?", { who: who })}</span>
       <div className="seg ls-seg">
-        {opt("auto", "Auto", "Let PULSEFRAME decide: a lead in a medium shot or closer, or words in the shot that say someone sings or speaks")}
-        {opt("on", "Sync the mouth", "Always sync a mouth to the vocal in this shot")}
-        {opt("silent", "Silent", "Nobody in this shot sings or speaks: no mouth is synced, no spoken line is sent, and the prompt asks for closed, resting mouths")}
-        {opt("off", "Voice-over", "Never sync a mouth in this shot: the vocal belongs to someone else, or to a memory")}
+        {opt("auto", "Auto", t("Let PULSEFRAME decide: a lead in a medium shot or closer, or words in the shot that say someone sings or speaks"))}
+        {opt("on", t("Sync the mouth"), t("Always sync a mouth to the vocal in this shot"))}
+        {opt("silent", "Silent", t("Nobody in this shot sings or speaks: no mouth is synced, no spoken line is sent, and the prompt asks for closed, resting mouths"))}
+        {opt("off", "Voice-over", t("Never sync a mouth in this shot: the vocal belongs to someone else, or to a memory"))}
       </div>
     </div>);
 }

@@ -16,7 +16,7 @@ export function optionLine(o: Pick<RetryOption, "label" | "price_usd" | "saves_u
 
 /** Pure: the question asked before a retry is sent. */
 export function confirmText(o: RetryOption, shot: string): string {
-  return `Retry ${shot} on ${o.label}.\n\nAbout ${usd(o.price_usd)}. The failed render stays in the list.${o.warning ? `\n\n${o.warning}` : ""}\n\nSend it?`;
+  return t("Retry {shot} on {label}.\n\nAbout {n}. The failed render stays in the list.{n2}\n\nSend it?", { shot, label: o.label, n: usd(o.price_usd), n2: o.warning ? `\n\n${o.warning}` : "" });
 }
 
 /** On a failed render: the cheaper models PULSEFRAME has proved, with prices, and one click to try the shot again on the one you choose. Free until you confirm. */

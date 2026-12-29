@@ -79,15 +79,15 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
   const chosen = tools.find((x) => x.id === tool);
   const sameSize = chosen?.factors.length === 1 && chosen.factors[0] === 1;
   const times = sameSize ? 1 : factor;
-  const verb = chosen?.id === "topaz-sharpen" ? "Sharpen" : chosen?.id === "topaz-denoise" ? "Remove noise" : `Upscale ${times}×`;
+  const verb = chosen?.id === "topaz-sharpen" ? "Sharpen" : chosen?.id === "topaz-denoise" ? tr("Remove noise") : `Upscale ${times}×`;
   const modelId = (chosen?.models?.find((m) => m.id === model) ?? chosen?.models?.[0])?.id;
   const go = async () => {
     if (!chosen) return;
-    const what = req.kind === "keyframe" ? `${req.shot}'s approved keyframe` : `this take of ${req.shot}`;
+    const what = req.kind === "keyframe" ? `${req.shot}'s approved keyframe` : tr("this take of {shot}", { shot: req.shot });
     const choice = { tool, kind: req.kind, shot: req.shot, job: req.job, factor: times, model: modelId, smooth: !!chosen.smooth && smooth };
     setErr(""); setDone(null);
-    let price = chosen.provider === "google" ? "Google bills it: about $0.05 at 2K, $0.11 at 4K, $0.34 at 8K."
-      : chosen.provider === "topaz" ? "Topaz takes it from your Topaz credits; bigger pictures cost more."
+    let price = chosen.provider === "google" ? tr("Google bills it: about $0.05 at 2K, $0.11 at 4K, $0.34 at 8K.")
+      : chosen.provider === "topaz" ? tr("Topaz takes it from your Topaz credits; bigger pictures cost more.")
       : `${chosen.provider === "kie" ? "Kie.ai bills it in credits" : "fal.ai bills it"}; this upscaler publishes no price, so check your provider's dashboard.`;
     if (req.kind === "take" && chosen.provider !== "google") {
       setBusy(tr("Working out the price…"));
@@ -102,14 +102,14 @@ export function UpscaleSheet({ dir, req, onClose, onChanged }: { dir: string; re
     setBusy(tr("Sending…"));
     try {
       const r = await api.upscale<UpscaleRun>(dir, "run", choice);
-      if (r.state === "failed") setErr((r.error ?? "The upscale failed.") + otherRoute(chosen)); else { setDone(r); onChanged(); }
+      if (r.state === "failed") setErr((r.error ?? tr("The upscale failed.")) + otherRoute(chosen)); else { setDone(r); onChanged(); }
       load();
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   /** When Kie fails, the same job is often fine on fal: say so, if a fal upscaler is ready. */
   const otherRoute = (t: UpscaleTool) => {
     const alt = t.provider === "kie" ? tools.find((x) => x.provider === "fal" && x.ready) : undefined;
-    return alt ? ` You can try ${alt.label} instead: it is billed by fal.ai.` : "";
+    return alt ? tr(" You can try {label} instead: it is billed by fal.ai.", { label: alt.label }) : "";
   };
   const undo = async () => {
     setBusy(tr("Undoing…")); setErr("");

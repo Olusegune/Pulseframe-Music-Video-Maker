@@ -26,8 +26,8 @@ type Pending = { item: Item; action: "fix" | "regenerate"; provider: string; mod
 type Batch = { key: string; label: string; ids: string[]; shots: string[]; kind: string; action: "fix" | "regenerate"; provider: string; model: string;
   est: Estimate | null; pricing: boolean };
 
-const ACTION_LABEL = { accept: "Accept", ignore: "Ignore", fix: "Fix", regenerate: "Regenerate", recheck: "Check again (no charge)", title: tr("Add a title card"), card: "Design the intro…" };
-const STATUS_LABEL: Record<string, string> = { recheck: "Checking with the service…", accept: "Accepted", ignore: "Ignored", working: "Re-rendering…", done: "Re-rendered", failed: "Re-render failed" };
+const ACTION_LABEL = { accept: "Accept", ignore: "Ignore", fix: "Fix", regenerate: "Regenerate", recheck: tr("Check again (no charge)"), title: tr("Add a title card"), card: tr("Design the intro…") };
+const STATUS_LABEL: Record<string, string> = { recheck: tr("Checking with the service…"), accept: "Accepted", ignore: "Ignored", working: "Re-rendering…", done: "Re-rendered", failed: "Re-render failed" };
 
 /** Production Supervisor: every finding in one queue, with Review / Accept / Fix / Regenerate / Ignore. */
 export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: string; onClose: () => void; onReview: (shot: string) => void; onChanged: () => void }) {
@@ -76,10 +76,10 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
   const runLip = async () => {
-    setBusy("lip"); setLipMsg("Checking lip-sync…"); setErr("");
+    setBusy("lip"); setLipMsg(tr("Checking lip-sync…")); setErr("");
     try {
       const r = await api.lipsyncCheck<{ checked: number; off: string[]; errors: string[] }>(dir, "run");
-      setLipMsg(`Checked ${r.checked} singing shot${r.checked === 1 ? "" : "s"}: ${r.off.length ? `${r.off.length} out of sync (listed below)` : "all in sync"}.`);
+      setLipMsg(`Checked ${r.checked} singing shot${r.checked === 1 ? "" : "s"}: ${r.off.length ? `${r.off.length} out of sync (listed below)` : tr("all in sync")}.`);
       if (r.errors.length) setErr(r.errors.join(" "));
       await load();
     } catch (e) { setErr(errorText(e)); setLipMsg(""); } finally { setBusy(""); }
@@ -108,7 +108,7 @@ export function SupervisorSheet({ dir, onClose, onReview, onChanged }: { dir: st
   };
 
   const items = (l?.items ?? []).filter((i) => (show === "all" || ["open", "failed"].includes(i.status)) && (sev === "all" || i.severity === sev));
-  const cost = (e: Estimate | null, i_kind: string) => i_kind === "lipsync" ? "priced by the second of video (about $0.13 per second on fal)" : !e ? "Price unknown" : e.usd != null ? `≈ $${e.usd.toFixed(2)}` : e.kie_credits_est ? `≈ ${e.kie_credits_est} Kie credits` : `price not published (the budget counts it as $${i_kind === "image" ? "0.25" : "1.00"})`;
+  const cost = (e: Estimate | null, i_kind: string) => i_kind === "lipsync" ? tr("priced by the second of video (about $0.13 per second on fal)") : !e ? tr("Price unknown") : e.usd != null ? `≈ $${e.usd.toFixed(2)}` : e.kie_credits_est ? `≈ ${e.kie_credits_est} Kie credits` : tr("price not published (the budget counts it as ${n})", { n: i_kind === "image" ? "0.25" : "1.00" });
   return (
     <>
       <Sheet onDismiss={onClose} label={tr("Production Supervisor")} className="sup-sheet">

@@ -31,7 +31,7 @@ export function PrevisCompare({ dir, shotId, onClose }: { dir: string; shotId: s
         <div className="pv-pair">
           <figure><video ref={rough} src={api.mediaUrl(`${dir}/${pair.rough}`)} muted playsInline preload="auto" aria-label={t("Rough animation")} /><figcaption>{t("Rough animation, version {version}", { version: pair.version })}</figcaption></figure>
           {chosen && <figure><video key={chosen.id} ref={take} src={api.mediaUrl(`${dir}/${chosen.video}`)} muted playsInline preload="auto" aria-label={t("Take")} />
-            <figcaption>{chosen.sent ? `Made with ${chosen.sent.route === "video" ? "the rough video" : chosen.sent.route === "words" ? "its camera move in words" : "its chosen frames"} (version ${chosen.sent.version})` : t("Made without the rough animation")}</figcaption></figure>}
+            <figcaption>{chosen.sent ? t("Made with {n} (version {version})", { n: chosen.sent.route === "video" ? t("the rough video") : chosen.sent.route === "words" ? t("its camera move in words") : t("its chosen frames"), version: chosen.sent.version }) : t("Made without the rough animation")}</figcaption></figure>}
         </div>
         <div className="wiz-row"><button className="btn primary" onClick={play}>{t("Play both from the start")}</button><button className="btn ghost" onClick={pause}>{t("Pause")}</button></div>
         <p className="dim">{t("Automatic comparison: not run. Whether the take follows the rough animation is for you to judge.")}</p>

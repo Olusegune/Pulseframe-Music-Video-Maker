@@ -10,7 +10,7 @@ import { sentNotes, type Sent } from "./AssetMake";
 
 const PROVIDERS = [["kie", "Kie.ai"], ["fal", "fal.ai"], ["google", "Google"], ["openai", "OpenAI"]] as const;
 const KIND: Record<string, string> = { character: "Character", wardrobe: "Outfit", prop: "Prop", set: "Place" };
-const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: "Check service" };
+const STATE: Record<string, string> = { queued: "Waiting", submitting: "Sending…", submitted: "Making…", ready: "Ready", failed: "Failed", uncertain: tr("Check service") };
 const ACTIVE = ["queued", "submitting", "submitted"];
 
 type Est = Sent & { count: number; usd: number | null; kie_credits_est?: number; basis: string; title: string; uses?: { model: string; title: string; count: number }[] };
@@ -55,11 +55,11 @@ export function RefGenSheet({ dir, onClose, onChanged, restyle, draft, views }: 
     return () => { alive = false; };
   }, [dir, provider, model, ids.join(",")]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : "a price this model doesn't publish";
+  const price = (e: Est) => e.usd != null ? `about $${e.usd.toFixed(2)}${e.kie_credits_est ? ` (${e.kie_credits_est} Kie credits)` : ""}` : tr("a price this model doesn't publish");
   const make = async () => {
     if (!est) return;
-    const ok = await ask(`Make ${ids.length} picture${ids.length === 1 ? "" : "s"} with ${est.title}?\n\nCost: ${price(est)}.${est.basis ? `\n${est.basis}.` : ""}\n\nNothing is sent until you press Make. `
-      + "You choose which results to use afterwards.", { ok: tr("Make them") });
+    const ok = await ask(tr("Make {n} picture{n2} with {title}?\n\nCost: {n3}.{n4}\n\nNothing is sent until you press Make. ", { n: ids.length, n2: ids.length === 1 ? "" : "s", title: est.title, n3: price(est), n4: est.basis ? `\n${est.basis}.` : "" })
+      + tr("You choose which results to use afterwards."), { ok: tr("Make them") });
     if (!ok) return;
     setBusy(true); setErr("");
     try { await api.refgen(dir, "queue", { ids, provider, model, confirmed: true, ...again, ...(draft ? { draft: true } : {}) }); await load(); }

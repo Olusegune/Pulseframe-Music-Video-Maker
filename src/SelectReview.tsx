@@ -24,7 +24,7 @@ const media = (dir: string, rel: string) => api.mediaUrl(`${dir}/${rel}`);
 export const money = (e: Estimate | null, provider?: string | null) => !e ? "…" : provider === "comfyui" ? "free"
   : provider === "kie" && e.kie_credits_est != null ? `≈ ${Math.round(e.kie_credits_est)} Kie credits`
   : e.usd != null ? `≈ $${e.usd.toFixed(2)}` : e.usd_known > 0 ? `≈ $${e.usd_known.toFixed(2)} + ${e.unknown} unpriced`
-  : "price not known in advance (billed by the provider)";
+  : tr("price not known in advance (billed by the provider)");
 
 /** Song sections as the selection chips: neighbours with the same label merged, repeats numbered, empty ones left out. */
 /** What the confirmation must say about end frames: which shots switch model, which can't use theirs. */
@@ -32,12 +32,8 @@ export const endNote = (e: Estimate | null) => {
   if (!e) return "";
   const sw = (e as Estimate & { end_frame_models?: { shot: string; title: string }[] }).end_frame_models ?? [];
   const no = (e as Estimate & { end_frame_unsupported?: string[] }).end_frame_unsupported ?? [];
-  return (sw.length ? `
-
-Shots with an end frame render on the start + end version: ${sw.map((s) => `${s.shot} → ${s.title}`).join(", ")}.` : "")
-    + (no.length ? `
-
-This model can't use an end frame, so it won't be sent for: ${no.join(", ")}.` : "");
+  return (sw.length ? tr("\n\nShots with an end frame render on the start + end version: {n}.", { n: sw.map((s) => `${s.shot} → ${s.title}`).join(", ") }) : "")
+    + (no.length ? tr("\n\nThis model can't use an end frame, so it won't be sent for: {n}.", { n: no.join(", ") }) : "");
 };
 
 export function sectionGroups(sections: Section[], shots: { start: number; end: number }[]) {
@@ -282,9 +278,7 @@ ${REMAKE_NOTE}`;
             <button className="btn ghost" onClick={() => setStep("review")}>{tr("Back")}</button>
             {chosenN > 1 && !!route?.video.provider && <button className="btn" disabled={!!busy} title={tr("Render one shot, look at it, then decide about the rest")} onClick={() => setTesting(true)}>{tr("Test one shot first")}</button>}
             <button className="btn primary" disabled={!!busy || !chosenN || !r?.provider}
-                    onClick={async () => await ask(`Render ${chosenN} video${chosenN === 1 ? "" : "s"} on ${r?.label ?? r?.model}.${endNote(est)}
-
-Cost: ${money(est, r?.provider)}${r?.provider === "comfyui" ? " (runs on your computer)" : ""}. Start?`)
+                    onClick={async () => await ask(tr("Render {chosenN} video{n} on {n2}.{n3}\n\nCost: {n4}{n5}. Start?", { chosenN, n: chosenN === 1 ? "" : "s", n2: r?.label ?? r?.model, n3: endNote(est), n4: money(est, r?.provider), n5: r?.provider === "comfyui" ? tr(" (runs on your computer)") : "" }))
                       && queue(target, "video", 1).then((ok) => ok && onClose())}>
               {busy === "video" ? tr("Queuing…") : tr("Render {chosenN} video{n}", { chosenN: chosenN, n: chosenN === 1 ? "" : "s" })}</button>
           </div>

@@ -13,8 +13,8 @@ export const shouldNotify = (s: { enabled: boolean; focused: boolean; visible: b
 
 /** The words, from how many came out. Pure. */
 export function doneMessage(ready: number, failed: number): { title: string; body: string } {
-  if (!ready && !failed) return { title: t("Renders finished"), body: "Your renders have finished." };
-  const body = `${ready} ready${failed ? `, ${failed} failed` : ""}. ${failed ? "The failed ones are listed in the Render queue with the reason." : "Review shows what needs a second look."}`;
+  if (!ready && !failed) return { title: t("Renders finished"), body: t("Your renders have finished.") };
+  const body = `${ready} ready${failed ? t(", {failed} failed", { failed }) : ""}. ${failed ? t("The failed ones are listed in the Render queue with the reason.") : t("Review shows what needs a second look.")}`;
   return { title: failed ? t("Renders finished, with problems") : t("Renders finished"), body };
 }
 

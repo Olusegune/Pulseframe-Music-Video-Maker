@@ -66,7 +66,7 @@ export function DirectorsCutSheet({ dir, onClose, onChanged }: { dir: string; on
       {made && <>
         <p role="status"><b>{made.back ? t("The original is back.") : t("Done: {applied} change{n} made.", { applied: made.applied, n: made.applied === 1 ? "" : "s" })}</b> {made.back
           ? t("The Director's Cut is kept in Versions if you want it again.")
-          : `Both are kept in Versions: "Before Director's Cut" and the Director's Cut itself, so you can compare them there.${made.suggestions ? ` ${made.suggestions} fix${made.suggestions === 1 ? " is" : "es are"} waiting in Suggestions; nothing from the review was applied.` : ""}`}</p>
+          : t("Both are kept in Versions: \"Before Director's Cut\" and the Director's Cut itself, so you can compare them there.{n}", { n: made.suggestions ? ` ${made.suggestions} fix${made.suggestions === 1 ? " is" : "es are"} waiting in Suggestions; nothing from the review was applied.` : "" })}</p>
         {made.skipped.length > 0 && <p className="dim">{made.skipped.length}{" "}{t("change")}{made.skipped.length === 1 ? t(" was") : t("s were")}{" "}{t("skipped because the film no longer fit them.")}</p>}
         <div className="sheet-actions">{!made.back && <button className="btn ghost" onClick={putBack} disabled={!!busy}>{t("Put the original back")}</button>}
           <button className="btn primary" onClick={onClose} disabled={!!busy}>{t("Done")}</button></div>

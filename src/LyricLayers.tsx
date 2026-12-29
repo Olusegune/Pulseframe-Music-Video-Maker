@@ -31,7 +31,7 @@ export function LyricLayersSheet({ dir, moves, selected, styles, hasGroup, onClo
       else if (look === "style" && style) spec.style = style;
       else Object.assign(spec, { anim, size, color });
       const r = await api.layerKit<{ made: number; captions_on: boolean }>(dir, "lyrics", spec);
-      setNote(`Made ${r.made} layers, one for each lyric line.${r.captions_on ? " Lyric captions are also on (Export > Lyric captions): turn them off if you do not want the words twice." : ""}`);
+      setNote(t("Made {made} layers, one for each lyric line.{n}", { made: r.made, n: r.captions_on ? t(" Lyric captions are also on (Export > Lyric captions): turn them off if you do not want the words twice.") : "" }));
       window.dispatchEvent(new Event("pf-overlays-changed")); onChanged();
     } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };

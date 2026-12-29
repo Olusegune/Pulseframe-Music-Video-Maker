@@ -43,7 +43,7 @@ export function LookCheck({ dir, shots, signature, busy, quiet, onReroll, onColo
       setFaces({ findings: r.findings, people: Object.keys(r.people).length });
     } catch (e) { setErr(errorText(e)); } finally { setWorking(false); }
   };
-  const label = (f: LookFinding) => f.fix === "neutralise" ? "Neutralise when exporting" : f.fix === "denoise" ? "Smooth when exporting" : "Open Colour match";
+  const label = (f: LookFinding) => f.fix === "neutralise" ? tr("Neutralise when exporting") : f.fix === "denoise" ? tr("Smooth when exporting") : tr("Open Colour match");
 
   if (!signature) return null;
   if (quiet && !err && !(r?.findings.length)) return null;

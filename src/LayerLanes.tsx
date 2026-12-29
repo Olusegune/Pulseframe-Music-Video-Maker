@@ -9,7 +9,7 @@ import "./lanes.css";
 export const LANE_H = 22;
 
 const KIND_GLYPH: Record<string, string> = { text: "T", image: "▣", svg: "▣", fill: "■", shape: "◆", icon: "★" };
-const labelOf = (o: Overlay) => o.name || o.text || o.file?.split(/[\\/]/).pop() || (o.kind === "fill" ? "Colour backdrop" : o.kind === "shape" ? "Shape" : o.kind === "icon" ? "Icon" : "Picture");
+const labelOf = (o: Overlay) => o.name || o.text || o.file?.split(/[\\/]/).pop() || (o.kind === "fill" ? tr("Colour backdrop") : o.kind === "shape" ? "Shape" : o.kind === "icon" ? "Icon" : "Picture");
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
 /** How many lanes the layers need; the timeline uses it to size its scroll area. */

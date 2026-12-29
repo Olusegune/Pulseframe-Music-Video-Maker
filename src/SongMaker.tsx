@@ -5,7 +5,7 @@ import { api, errorText, type SongMade, type SongPlan, type SongPreset } from ".
 import * as I from "./icons";
 import { ask } from "./ask";
 
-const MODELS = [["music_v2_5", "Music v2.5 (newest)"], ["music_v2", "Music v2"], ["music_v1", "Music v1"]] as const;
+const MODELS = [["music_v2_5", t("Music v2.5 (newest)")], ["music_v2", "Music v2"], ["music_v1", "Music v1"]] as const;
 
 /**
  * Make a song with ElevenLabs Music: from your tagged lyrics (each [Verse]/[Chorus] becomes a section that sings your words) or from a
@@ -44,11 +44,11 @@ export function SongMaker({ onUse, onClose, startLyrics = "" }: {
     try { setPlan(await api.songgen<SongPlan>("plan", { lyrics, style, avoid })); } catch (e) { setErr(errorText(e)); setPlan(null); } finally { setBusy(""); }
   };
   const make = async () => {
-    const asked = mode === "lyrics" ? `about ${plan?.seconds ?? "?"} seconds` : `${seconds} seconds`;
+    const asked = mode === "lyrics" ? t("about {n} seconds", { n: plan?.seconds ?? "?" }) : `${seconds} seconds`;
     const ok = engine === "comfy"
       ? await ask(t("Make a song ({asked}) free on this computer?\n\nIt uses your graphics card, not credits. The first song loads the model and can take several minutes. You'll hear the result before using it.", { asked: asked }))
-      : await ask(`Make a song (${asked}) with ElevenLabs Music?\n\nThis uses credits from your own ElevenLabs plan (the music API needs a paid plan). `
-        + "PULSEFRAME can't see the price in advance, and it takes a minute or two. You'll hear the result before using it.");
+      : await ask(t("Make a song ({asked}) with ElevenLabs Music?\n\nThis uses credits from your own ElevenLabs plan (the music API needs a paid plan). ", { asked })
+        + t("PULSEFRAME can't see the price in advance, and it takes a minute or two. You'll hear the result before using it."));
     if (!ok) return;
     setErr(""); setBusy("make"); setMade(null);
     const from = mode === "lyrics" ? lyrics : "";

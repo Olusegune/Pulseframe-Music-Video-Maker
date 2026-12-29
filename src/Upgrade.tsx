@@ -18,7 +18,7 @@ export function UpgradePanel({ dir, shot, open, onDone }: { dir: string; shot?: 
   useEffect(() => { if (open) document.querySelector(".upgrade")?.scrollIntoView({ block: "nearest" }); }, [open]);
   if (!shot || !shot.keyframe) return null;
   const inUse = shot.versions.find((v) => v.approved) ?? shot.versions.filter((v) => v.state === "ready").slice(-1)[0];
-  const current = inUse ? (inUse.provider === "own" ? (inUse.media_kind === "image" ? "a moving still" : "your own clip") : `${inUse.model.split("/").slice(-2).join("/")} on ${inUse.provider}`) : "nothing yet";
+  const current = inUse ? (inUse.provider === "own" ? (inUse.media_kind === "image" ? t("a moving still") : t("your own clip")) : `${inUse.model.split("/").slice(-2).join("/")} on ${inUse.provider}`) : t("nothing yet");
   const choose = async (r: Row) => {
     setPick(r); setEst(null); setErr("");
     setEst(await api.renderEstimate(dir, [shot.id], r.provider, r.model, "video").catch(() => null));

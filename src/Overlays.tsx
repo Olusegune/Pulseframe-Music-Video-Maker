@@ -34,18 +34,16 @@ export function OverlaysPanel({ dir, onCount }: { dir: string; onCount?: (n: num
     catch (e) { setErr(errorText(e)); }
   };
   const addImage = async () => {
-    const f = await open({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
+    const f = await open({ filters: [{ name: t("Picture or text sign"), extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
     if (typeof f === "string") await call("add", { image: f, y: 0.86, width: 0.5, start: 0, end: 4 });
   };
 
   const replaceImage = async (o: Overlay) => {
-    const f = await open({ filters: [{ name: "Picture or text sign", extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
+    const f = await open({ filters: [{ name: t("Picture or text sign"), extensions: ["png", "jpg", "jpeg", "webp", "svg"] }] });
     if (typeof f === "string") await call("update", { id: o.id, image: f });
   };
   const removeOverlay = async (o: Overlay) => {
-    if (await ask(`Remove “${o.text || o.file?.split("/").pop() || "this layer"}” from the film?
-
-It is only taken off the film. Undo in the Layers panel brings it back.`, { ok: t("Remove"), danger: true })) await call("remove", { id: o.id });
+    if (await ask(t("Remove “{n}” from the film?\n\nIt is only taken off the film. Undo in the Layers panel brings it back.", { n: o.text || o.file?.split("/").pop() || t("this layer") }), { ok: t("Remove"), danger: true })) await call("remove", { id: o.id });
   };
 
   return (

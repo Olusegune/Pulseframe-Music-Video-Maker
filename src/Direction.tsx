@@ -8,18 +8,18 @@ import { modeArtUrl } from "./sceneArt";
 import "./scenedirection.css";
 
 export const MODES: [string, string, string][] = [
-  ["naturalistic", "Naturalistic acting", "Truthful everyday acting; the music carries the feeling"],
-  ["restrained", "Restrained", "Held back; stillness is the performance"],
-  ["expressive", "Expressive movement", "Open, readable movement, still grounded"],
-  ["symbolic", "Symbolic dance", "Dance as a metaphor (a memory, a dream), not a performance"],
-  ["full", "Full choreography", "Dancing is the scene"],
+  ["naturalistic", t("Naturalistic acting"), t("Truthful everyday acting; the music carries the feeling")],
+  ["restrained", "Restrained", t("Held back; stillness is the performance")],
+  ["expressive", t("Expressive movement"), t("Open, readable movement, still grounded")],
+  ["symbolic", t("Symbolic dance"), t("Dance as a metaphor (a memory, a dream), not a performance")],
+  ["full", t("Full choreography"), t("Dancing is the scene")],
 ];
 const MODE_ICON: Record<string, (p: { size?: number }) => React.ReactElement> = { naturalistic: G.Heart, restrained: G.Moon, expressive: I.Move, symbolic: G.Star, full: I.Dance };
 
 /** The line under a scene's name. Pure. */
 export function readingLine(r: Pick<SceneReading, "dominant" | "secondary" | "tension" | "vulnerability">): string {
   const feel = [r.dominant, r.secondary].filter(Boolean).join(" and ");
-  return `${feel ? feel[0].toUpperCase() + feel.slice(1) : "No strong feeling found"} · tension ${r.tension} of 10 · vulnerability ${r.vulnerability} of 10`;
+  return `${feel ? feel[0].toUpperCase() + feel.slice(1) : t("No strong feeling found")} · tension ${r.tension} of 10 · vulnerability ${r.vulnerability} of 10`;
 }
 /** 0:00 style time, and the span of a scene in words. Pure. */
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -57,7 +57,7 @@ export function DirectionSheet({ dir, onClose, onChanged, stills }: { dir: strin
     set(scene, to === auto ? null : to);
     (e.currentTarget.parentElement?.querySelectorAll<HTMLElement>("[role=radio]")[(i + d + MODES.length) % MODES.length])?.focus();
   };
-  const apply = () => { setErr(""); setNote(""); api.direction<{ applied: Record<string, string>; kept: number[] }>(dir, "apply").then((x) => { setNote(`The acting of ${Object.keys(x.applied).length} scenes now follows their mode.${x.kept.length ? ` ${x.kept.length} where you chose an acting profile ${x.kept.length === 1 ? "was" : "were"} left alone.` : ""}`); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
+  const apply = () => { setErr(""); setNote(""); api.direction<{ applied: Record<string, string>; kept: number[] }>(dir, "apply").then((x) => { setNote(t("The acting of {n} scenes now follows their mode.{n2}", { n: Object.keys(x.applied).length, n2: x.kept.length ? ` ${x.kept.length} where you chose an acting profile ${x.kept.length === 1 ? "was" : "were"} left alone.` : "" })); onChanged?.(); }).catch((e) => setErr(errorText(e))); };
   const scenes = r?.scenes ?? [];
   const s = scenes.find((x) => x.scene === picked) ?? scenes[0];
   const shown = useMemo(() => filterScenes(scenes, q, only), [scenes, q, only]);
@@ -110,7 +110,7 @@ export function DirectionSheet({ dir, onClose, onChanged, stills }: { dir: strin
               <p>{readingLine(s)}</p>
             </div>
           </div>
-          <div className="dr-meters">{meter(<I.Mask size={14} />, "Tension", s.tension, 10)}{meter(<G.Heart size={14} />, "Vulnerability", s.vulnerability, 10)}{meter(<I.Wave size={14} />, "Music energy", s.energy, 9)}</div>
+          <div className="dr-meters">{meter(<I.Mask size={14} />, "Tension", s.tension, 10)}{meter(<G.Heart size={14} />, "Vulnerability", s.vulnerability, 10)}{meter(<I.Wave size={14} />, t("Music energy"), s.energy, 9)}</div>
           <b>{t("Performance approach")}</b>
           <div className="dr-modes drx-modes" role="radiogroup" aria-label={t("How scene {scene} is played", { scene: s.scene })}>
             {MODES.map(([id, label, hint], i) => { const art = modeArtUrl(id); const Ic = MODE_ICON[id]; return (

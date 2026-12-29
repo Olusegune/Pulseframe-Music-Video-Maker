@@ -5,14 +5,14 @@ import { api, errorText, type AdvisorRead } from "./api";
 import * as I from "./icons";
 import { VideoDirector } from "./VideoDirector";
 
-export const BASIS_NAME: Record<string, string> = { charged: "charged before", listed: "published price", seeded: "starting figure", assumed: "assumed (no price known)" };
+export const BASIS_NAME: Record<string, string> = { charged: t("charged before"), listed: t("published price"), seeded: t("starting figure"), assumed: t("assumed (no price known)") };
 
 /** A price in dollars, always with cents. Pure. */
-export const usd = (n: number | null | undefined): string => (n === null || n === undefined ? "no price known" : `$${n.toFixed(2)}`);
+export const usd = (n: number | null | undefined): string => (n === null || n === undefined ? t("no price known") : `$${n.toFixed(2)}`);
 
 /** The words under a plan's total. Pure. */
 export function planLine(p: Pick<AdvisorRead["plans"][string], "video_usd" | "keyframe_usd" | "retries_usd" | "reused">): string {
-  return `${usd(p.video_usd)} videos · ${usd(p.keyframe_usd)} keyframes · ${usd(p.retries_usd)} for remakes (assumed)${p.reused ? ` · ${p.reused} finished shots reused` : ""}`;
+  return `${usd(p.video_usd)} videos · ${usd(p.keyframe_usd)} keyframes · ${usd(p.retries_usd)} for remakes (assumed)${p.reused ? t(" · {reused} finished shots reused", { reused: p.reused }) : ""}`;
 }
 
 /**

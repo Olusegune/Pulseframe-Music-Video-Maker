@@ -32,9 +32,9 @@ import { TrackRecord } from "./TrackRecord";
 import { saveFrame, sentShape } from "./frame";
 
 const ERROR_LABEL: Record<string, string> = {
-  auth: "Key rejected", credits: "Out of credits", invalid: "Setting not accepted", unavailable: "Model unavailable",
-  rate_limit: "Service busy", timeout: "Timed out", policy: "Content filter", service: "Service error",
-  download: "Download failed", missing_input: "Missing input",
+  auth: tr("Key rejected"), credits: tr("Out of credits"), invalid: tr("Setting not accepted"), unavailable: tr("Model unavailable"),
+  rate_limit: tr("Service busy"), timeout: tr("Timed out"), policy: tr("Content filter"), service: tr("Service error"),
+  download: tr("Download failed"), missing_input: tr("Missing input"),
 };
 
 export const PROVIDER_NAME: Record<string, string> = { fal: "fal.ai", kie: "Kie.ai", google: "Google", openai: "OpenAI", comfyui: "ComfyUI" };
@@ -218,7 +218,7 @@ export function RenderPanel({ dir, shot, jobs, director, keys, onQueued, onSetti
   </>);
   return (
     <div className="vid-panel">
-      <PanelHead icon={<I.Clapper size={18} />} title={tr("Video")} tag={active ? "Rendering" : renderedOnce ? "Has a take" : undefined} tone="ok"
+      <PanelHead icon={<I.Clapper size={18} />} title={tr("Video")} tag={active ? "Rendering" : renderedOnce ? tr("Has a take") : undefined} tone="ok"
                  hint={tr("Step 2: render this shot as video. Every render is kept as a version you can compare.")} />
       {keyframeRef
         ? <div className="note ok"><I.Check size={14} />{" "}{tr("Starts from your approved keyframe.")}</div>
@@ -379,9 +379,9 @@ const shortModel = (m: string) => m.split("/").slice(-2).join("/");
 const GROUPS: [string, (f: ManifestInput, role?: string) => boolean][] = [
   ["Prompt", (_f, r) => r === "prompt" || r === "negative_prompt"],
   ["References", (f) => mediaKind(f) !== null],
-  ["Format & quality", (f, r) => ["duration", "aspect_ratio", "resolution"].includes(r ?? "") || /fps|frame_rate|quality|bitrate|codec|size/.test(f.name)],
-  ["Motion & camera", (f) => /camera|motion|movement|strength|dynamic/.test(f.name)],
-  ["Everything else", () => true],
+  [tr("Format & quality"), (f, r) => ["duration", "aspect_ratio", "resolution"].includes(r ?? "") || /fps|frame_rate|quality|bitrate|codec|size/.test(f.name)],
+  [tr("Motion & camera"), (f) => /camera|motion|movement|strength|dynamic/.test(f.name)],
+  [tr("Everything else"), () => true],
 ];
 
 function ModelInputs({ dir, manifest, auto, pins, setPins }: {
@@ -448,7 +448,7 @@ function InputWidget({ f, value, onChange }: { f: ManifestInput; value: unknown;
 // ---------------------------------------------------------------- confirmation
 
 /** Said wherever keyframes are priced: the engine re-makes one that fails its check (stills.after_still), and that is billed too. */
-export const REMAKE_NOTE = "With the AI keyframe check on, a still that fails it is made again once and billed again, so this can cost up to twice as much. You can switch this off in the project settings, under Failed keyframe.";
+export const REMAKE_NOTE = tr("With the AI keyframe check on, a still that fails it is made again once and billed again, so this can cost up to twice as much. You can switch this off in the project settings, under Failed keyframe.");
 
 export function ConfirmRender({ count, seconds, provider, model, onCancel, onConfirm, onTestFirst, dir, shots, modelId, kind = "video", overrides }: {
   count: number; seconds: number; provider: string; model: string; onCancel: () => void; onConfirm: () => void;
@@ -472,7 +472,7 @@ export function ConfirmRender({ count, seconds, provider, model, onCancel, onCon
   const big = (est?.usd ?? 0) >= 25;
   return (
     <Sheet onDismiss={onCancel} label={tr("Confirm render")} style={{ width: "min(500px, calc(100vw - 32px))" }}>
-        <h2>{kind === "lipsync" ? tr("Lip-sync this take?") : kind === "image" ? tr("Make a keyframe?") : `Render ${count === 1 ? "this shot" : `${count} shots`}?`}</h2>
+        <h2>{kind === "lipsync" ? tr("Lip-sync this take?") : kind === "image" ? tr("Make a keyframe?") : `Render ${count === 1 ? tr("this shot") : `${count} shots`}?`}</h2>
         <p className="sub">
           {PROVIDER_NAME[provider]} · {model}<br />
           {count === 1 && seconds ? tr("{seconds} s of video, trimmed to the beat in the edit.", { seconds: seconds }) : ""}

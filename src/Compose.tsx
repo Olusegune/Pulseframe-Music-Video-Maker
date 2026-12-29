@@ -92,13 +92,13 @@ function MotionLibrary({ dir, shot, hasVideo, onUsed, busy }: { dir: string; sho
   });
   const saveShot = () => run(async () => { const c = await api.compose<MotionClip>(dir, "library_add", { shot }); setNote(c.already ? tr("Already in the library as “{name}”.", { name: c.name }) : tr("Saved “{name}” to the library.", { name: c.name })); await refresh(); });
   const exportAll = () => run(async () => {
-    const p = await save({ defaultPath: "PULSEFRAME motion library.zip", filters: [{ name: "Motion library", extensions: ["zip"] }] });
+    const p = await save({ defaultPath: "PULSEFRAME motion library.zip", filters: [{ name: tr("Motion library"), extensions: ["zip"] }] });
     if (typeof p !== "string") return;
     const r = await api.compose<{ count: number }>(dir, "library_export", { path: p });
     setNote(tr("Saved {count} motion{n} to the file.", { count: r.count, n: r.count === 1 ? "" : "s" }));
   });
   const importPack = () => run(async () => {
-    const p = await open({ filters: [{ name: "Motion library", extensions: ["zip"] }] });
+    const p = await open({ filters: [{ name: tr("Motion library"), extensions: ["zip"] }] });
     if (typeof p !== "string") return;
     const r = await api.compose<{ added: number; skipped: number; refused: number; items: MotionClip[] }>(dir, "library_import", { path: p });
     setClips(r.items);
@@ -166,14 +166,14 @@ function MotionMode({ dir, shot, provider, catalog, model, onModel, note, onNote
     setBusy(label); setErr("");
     try { setS(await api.compose<ComposeState>(dir, "set_motion", { shot, ...data })); onChanged?.(); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }
   };
-  const pickVideo = async () => { const p = await open({ filters: [{ name: "Video", extensions: ["mp4", "mov"] }] }); if (typeof p === "string") await set({ video_path: p }, "Checking the video…"); };
-  const pickImage = async () => { const p = await open({ filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp"] }] }); if (typeof p === "string") await set({ image_path: p }, "Adding the picture…"); };
+  const pickVideo = async () => { const p = await open({ filters: [{ name: "Video", extensions: ["mp4", "mov"] }] }); if (typeof p === "string") await set({ video_path: p }, tr("Checking the video…")); };
+  const pickImage = async () => { const p = await open({ filters: [{ name: "Image", extensions: ["png", "jpg", "jpeg", "webp"] }] }); if (typeof p === "string") await set({ image_path: p }, tr("Adding the picture…")); };
   if (!s) return <div className="dim">{err || tr("Loading…")}</div>;
   const step = motionStep(s);
   const chosen = catalog.find((c) => c.model === model) ?? catalog[0];
   const render = async () => {
     if (!chosen) { setErr(tr("No motion model is available. Add a Kie.ai key in Settings, then reopen this tab.")); return; }
-    const ok = await ask(`Make a motion take for ${shot} on ${chosen.title.split(" · ").slice(-1)[0]}.\n\nThe character in your picture will perform the movement in your ${secs(s.video_seconds)} video, in ${s.quality === "pro" ? "high" : "standard"} quality.\nIt is charged in ${provider === "kie" ? "Kie credits" : "provider credits"}; the exact price is shown on the take afterwards. Start?`);
+    const ok = await ask(tr("Make a motion take for {shot} on {n}.\n\nThe character in your picture will perform the movement in your {n2} video, in {n3} quality.\nIt is charged in {n4}; the exact price is shown on the take afterwards. Start?", { shot, n: chosen.title.split(" · ").slice(-1)[0], n2: secs(s.video_seconds), n3: s.quality === "pro" ? "high" : "standard", n4: provider === "kie" ? tr("Kie credits") : tr("provider credits") }));
     if (!ok) return;
     setBusy(tr("Queuing…")); setErr("");
     try { if (note.trim() !== s.note) await api.compose(dir, "set_motion", { shot, note: note.trim() }); onQueued?.(await api.compose<Job[]>(dir, "queue_motion", { shot, provider: chosen.provider || provider, model: chosen.model })); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); }

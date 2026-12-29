@@ -21,16 +21,16 @@ export const PD_TABS: { id: PdTab; label: string; hint: string }[] = [
 
 /** What each creative control does, in a few plain words (shown on hover and to screen readers). */
 export const PRESET_HINTS: Record<string, string> = {
-  more_restrained: "Plays smaller, with less body movement and quieter expressions",
-  more_vulnerable: "Lets the guard slip and avoids direct eye contact",
-  more_tension: "Holds tension in the shoulders and jaw, with a longer pause before acting",
-  less_exaggerated: "Smaller, more understated expressions",
-  longer_hesitation: "A visible pause before the first action",
-  reduce_body_movement: "Keeps the body still; the feeling stays in the face and eyes",
-  stronger_eye_contact: "Holds eye contact",
-  less_dancing: "Marks these shots as never dancing",
-  more_intimate_framing: "Suggests a closer, more intimate frame",
-  more_expressive: "Plays bigger, with clearer expressions and more open movement",
+  more_restrained: tr("Plays smaller, with less body movement and quieter expressions"),
+  more_vulnerable: tr("Lets the guard slip and avoids direct eye contact"),
+  more_tension: tr("Holds tension in the shoulders and jaw, with a longer pause before acting"),
+  less_exaggerated: tr("Smaller, more understated expressions"),
+  longer_hesitation: tr("A visible pause before the first action"),
+  reduce_body_movement: tr("Keeps the body still; the feeling stays in the face and eyes"),
+  stronger_eye_contact: tr("Holds eye contact"),
+  less_dancing: tr("Marks these shots as never dancing"),
+  more_intimate_framing: tr("Suggests a closer, more intimate frame"),
+  more_expressive: tr("Plays bigger, with clearer expressions and more open movement"),
 };
 
 /** Pure: m:ss for a time in the song. */
@@ -42,15 +42,15 @@ export function sourceLabel(src: PdSource): { text: string; weak: boolean } {
 }
 
 /** Pure: "about $0.04" or "free (your local model)", the way every AI step says what it costs before it does anything. */
-export const priceLine = (e: PdPrice): string => e.local ? "free (your local model)" : `about $${e.usd < 0.01 ? "0.01" : e.usd.toFixed(2)}`;
+export const priceLine = (e: PdPrice): string => e.local ? tr("free (your local model)") : `about $${e.usd < 0.01 ? "0.01" : e.usd.toFixed(2)}`;
 
 /** Pure: whether a character is played both ways (feels one thing, shows another). */
 export const isContradiction = (p: Pick<PdProfile, "inner" | "outer">): boolean => !!p.inner.trim() && !!p.outer.trim() && p.inner.trim().toLowerCase() !== p.outer.trim().toLowerCase();
 
 /** Pure: where a person is emotionally in a shot, in words. */
 export function stateLine(p: { felt: string; shown: string; size: number | null; turning_point: boolean }): string {
-  const bits = [p.felt && `feels ${p.felt}`, p.shown && `shows ${p.shown}`, p.size != null && `played at ${p.size}/10`].filter(Boolean).join(", ");
-  return (bits || "nothing known yet") + (p.turning_point ? " · a turning point" : "");
+  const bits = [p.felt && `feels ${p.felt}`, p.shown && `shows ${p.shown}`, p.size != null && tr("played at {size}/10", { size: p.size })].filter(Boolean).join(", ");
+  return (bits || tr("nothing known yet")) + (p.turning_point ? tr(" · a turning point") : "");
 }
 
 /** Pure: where each moment sits on the song's timeline strip (left and width in percent, height from how strong the feeling is, and how tense it is, 0 to 1). */
@@ -62,7 +62,7 @@ export function stripGeometry(rows: Pick<PdSegment, "id" | "start" | "end" | "in
 
 /** Pure: a moment in one line, for the collapsed list. */
 export const momentLine = (r: Pick<PdSegment, "felt" | "shown">): string =>
-  r.felt && r.shown ? `${r.felt} → ${r.shown}` : r.felt || r.shown || "nothing written yet";
+  r.felt && r.shown ? `${r.felt} → ${r.shown}` : r.felt || r.shown || tr("nothing written yet");
 
 /** Pure: a list kept as one line per item in a text box. */
 export const toLines = (v: string): string[] => v.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -76,7 +76,7 @@ export function wordsOf(lines: number[], all: { index: number; text: string }[])
 const EMPTY_PROFILE: PdProfile = { inner: "", outer: "", motivation: "", history: "", movement: "", voice: "", style: "", fears: [], vulnerabilities: [], triggers: [], defenses: [], mannerisms: [], changes: [], source: "you" };
 
 const confirmAi = (what: string, e: PdPrice) =>
-  `${what}\n\nPrice: ${priceLine(e)}${e.local ? "" : ` (a rough estimate: ${e.note})`}.\nNothing is sent until you press the button below.`;
+  `${what}\n\nPrice: ${priceLine(e)}${e.local ? "" : tr(" (a rough estimate: {note})", { note: e.note })}.\nNothing is sent until you press the button below.`;
 
 /**
  * The Performance Director: what the song feels, what each person carries inside and shows outside, and the acting laid on the song's own clock, with the dials that shape it. Everything
@@ -154,8 +154,8 @@ function EmotionTab({ dir, s, busy, run }: TabProps) {
   const save = () => run("saving", () => api.performanceDirector(dir, "emotion_set", { segments: rows }), "Saved.");
   const write = async () => {
     const e = await api.performanceDirector<PdPrice>(dir, "emotion_estimate");
-    if (!await ask(confirmAi("The Director will read the lyrics and story and draft the song's emotion map. Rows you wrote are kept.", e), { ok: tr("Read the emotions") })) return;
-    await run("reading the song", () => api.performanceDirector(dir, "emotion_write"), "The emotion map is drafted. Edit anything that is not how you feel the song.");
+    if (!await ask(confirmAi(tr("The Director will read the lyrics and story and draft the song's emotion map. Rows you wrote are kept."), e), { ok: tr("Read the emotions") })) return;
+    await run(tr("reading the song"), () => api.performanceDirector(dir, "emotion_write"), tr("The emotion map is drafted. Edit anything that is not how you feel the song."));
   };
   const add = () => { const last = rows[rows.length - 1]; const a = last ? last.end : 0; const id = `e${Date.now() % 100000}`; setRows([...rows, { id, start: a, end: Math.min(s.duration, a + 15), section: "", lines: [], felt: "", shown: "", meaning: "", intensity: 5, tension: 3, turning_point: false, note: "", source: "you" }]); setOpen(id); setDirty(true); };
   const pick = (id: string) => { setOpen(id); document.getElementById(`pd-moment-${id}`)?.scrollIntoView({ block: "nearest" }); };
@@ -164,7 +164,7 @@ function EmotionTab({ dir, s, busy, run }: TabProps) {
       <p className="dim">{tr("Read from the words and the story, not the tempo: a fast, danceable song can be about grief, fear or tenderness. What is felt underneath can differ from what is shown.")}</p>
       <div className="pd-actions">
         <button className="btn primary" disabled={!!busy} onClick={() => write().catch((e) => run("", () => Promise.reject(e)))}><I.Sparkle size={15} />{" "}{tr("Read the emotions with AI")}</button>
-        <button className="btn" disabled={!!busy} onClick={() => run("guessing", () => api.performanceDirector(dir, "emotion_guess"), "A quick guess from the words alone. It cannot tell irony or subtext, so check it.")} title={tr("Free, on this computer. Looks for emotion words only.")}>{tr("Quick free guess")}</button>
+        <button className="btn" disabled={!!busy} onClick={() => run("guessing", () => api.performanceDirector(dir, "emotion_guess"), tr("A quick guess from the words alone. It cannot tell irony or subtext, so check it."))} title={tr("Free, on this computer. Looks for emotion words only.")}>{tr("Quick free guess")}</button>
         <button className="btn" disabled={!!busy} onClick={add}>{tr("Add a moment")}</button>
         {dirty && <button className="btn primary" disabled={!!busy} onClick={save}>{tr("Save changes")}</button>}
       </div>
@@ -217,8 +217,8 @@ function CharactersTab({ dir, s, busy, run }: TabProps) {
     <label>{label} <span className="dim">{tr("(one per line)")}</span><textarea rows={2} value={p[k].join("\n")} onChange={(e) => setP({ ...p, [k]: toLines(e.target.value), source: "you" })} /></label>);
   const write = async () => {
     const e = await api.performanceDirector<PdPrice>(dir, "profile_estimate");
-    if (!await ask(confirmAi("The Director will draft a performance profile for each character from the story and lyrics. Profiles you wrote are kept.", e), { ok: tr("Write profiles") })) return;
-    await run("writing profiles", () => api.performanceDirector(dir, "profile_write"), "Profiles drafted. Edit anything that is not the person you imagine.");
+    if (!await ask(confirmAi(tr("The Director will draft a performance profile for each character from the story and lyrics. Profiles you wrote are kept."), e), { ok: tr("Write profiles") })) return;
+    await run(tr("writing profiles"), () => api.performanceDirector(dir, "profile_write"), tr("Profiles drafted. Edit anything that is not the person you imagine."));
   };
   if (s.cast.length === 0) return <div className="pd-empty"><b>{tr("No characters yet.")}</b><p className="dim">{tr("Direct your video first; the people in it will appear here.")}</p></div>;
   return (
@@ -229,11 +229,11 @@ function CharactersTab({ dir, s, busy, run }: TabProps) {
         <button className="btn" disabled={!!busy} onClick={() => write().catch((e) => run("", () => Promise.reject(e)))}><I.Sparkle size={15} />{" "}{tr("Draft profiles with AI")}</button>
       </div>
       {isContradiction(p) && <p className="pd-contra" role="status">{tr("Played both ways: {who} feels “{inner}” but shows “{outer}”.", { who: who, inner: p.inner, outer: p.outer })}</p>}
-      <div className="pd-grid">{text("inner", "Feels inside")}{text("outer", "Shows outside")}</div>
-      {text("motivation", "What they want")}
-      <div className="pd-grid">{list("fears", "Fears")}{list("triggers", "Triggers")}{list("defenses", "How they protect themselves")}{list("vulnerabilities", "Vulnerabilities")}</div>
+      <div className="pd-grid">{text("inner", tr("Feels inside"))}{text("outer", tr("Shows outside"))}</div>
+      {text("motivation", tr("What they want"))}
+      <div className="pd-grid">{list("fears", "Fears")}{list("triggers", "Triggers")}{list("defenses", tr("How they protect themselves"))}{list("vulnerabilities", "Vulnerabilities")}</div>
       <Fold id="pd-more-profile" title={tr("More: history, movement, face, voice, change across the song")}>
-        {text("history", "Relevant history")}{text("movement", "How they move")}{list("mannerisms", "Face and body habits")}{text("voice", "How they speak or sing")}{text("style", "Performance style")}
+        {text("history", tr("Relevant history"))}{text("movement", tr("How they move"))}{list("mannerisms", tr("Face and body habits"))}{text("voice", tr("How they speak or sing"))}{text("style", tr("Performance style"))}
         <label>{tr("How they change")}{" "}<span className="dim">{tr("(one per line, “Section: what shifts”)")}</span>
           <textarea rows={3} value={p.changes.map((c) => `${c.section}: ${c.shift}`).join("\n")} onChange={(e) => setP({ ...p, source: "you", changes: toLines(e.target.value).map((l) => { const [a, ...b] = l.split(":"); return b.length ? { section: a.trim(), shift: b.join(":").trim() } : { section: "", shift: l }; }) })} /></label>
       </Fold>
@@ -245,8 +245,8 @@ function CharactersTab({ dir, s, busy, run }: TabProps) {
 
 // ---------------------------------------------------------------- beats
 
-const CUE: [PdBeat["cue"], string][] = [["lyric", "A lyric"], ["instrumental", "Instrumental"], ["silence", "Silence"]];
-const ANCHOR: [PdBeat["anchor"], string][] = [["before", "Just before the line"], ["on", "On the line"], ["after", "After the line"]];
+const CUE: [PdBeat["cue"], string][] = [["lyric", tr("A lyric")], ["instrumental", "Instrumental"], ["silence", "Silence"]];
+const ANCHOR: [PdBeat["anchor"], string][] = [["before", tr("Just before the line")], ["on", tr("On the line")], ["after", tr("After the line")]];
 
 function BeatsTab({ dir, s, busy, run }: TabProps) {
   const [rows, setRows] = useState<PdBeat[]>(s.beats);
@@ -257,8 +257,8 @@ function BeatsTab({ dir, s, busy, run }: TabProps) {
   const add = () => { const id = `b${Date.now() % 100000}`; setRows([...rows, { id, t: rows.length ? rows[rows.length - 1].t + rows[rows.length - 1].duration : 0, duration: 2, cue: "instrumental", anchor: "on", lyric: null, character: s.cast[0] ?? "", intention: "", obstacle: "", tactic: "", action: "", face: "", eyes: "", posture: "", gesture: "", intensity: 4, camera: "", continuity: "", hold: false, source: "you" }]); setOpen(id); setDirty(true); };
   const write = async () => {
     const e = await api.performanceDirector<PdPrice>(dir, "beats_estimate");
-    if (!await ask(confirmAi("The Director will draft acting beats for the song from the emotion map and the character profiles. Beats you wrote are kept, and no dancing is added unless a character or the story asks for it.", e), { ok: tr("Write beats") })) return;
-    await run("writing beats", async () => { const r = await api.performanceDirector<{ dropped_dance?: string[] }>(dir, "beats_write"); if (r.dropped_dance?.length) setNoteDropped(r.dropped_dance.length); }, "Beats drafted. Check each one: they are suggestions.");
+    if (!await ask(confirmAi(tr("The Director will draft acting beats for the song from the emotion map and the character profiles. Beats you wrote are kept, and no dancing is added unless a character or the story asks for it."), e), { ok: tr("Write beats") })) return;
+    await run(tr("writing beats"), async () => { const r = await api.performanceDirector<{ dropped_dance?: string[] }>(dir, "beats_write"); if (r.dropped_dance?.length) setNoteDropped(r.dropped_dance.length); }, tr("Beats drafted. Check each one: they are suggestions."));
   };
   const [dropped, setNoteDropped] = useState(0);
   if (s.emotion_map.length === 0 && s.beats.length === 0) return <div className="pd-empty"><b>{tr("Start with the emotion map.")}</b><p className="dim">{tr("The beats follow it. Read the song’s emotions first, or write your own beats from scratch.")}</p><button className="btn" onClick={add}>{tr("Add a beat")}</button></div>;
@@ -346,8 +346,8 @@ export function ShotsTab({ dir, presets, modeLabels, run, busy }: { dir: string;
   const act = (what: string, action: "preset" | "reset" | "mode_set", data: Record<string, unknown>, done?: string) => run(what, async () => { await api.performanceDirector(dir, action, data); await load(); }, done);
   const chips = (scope: "project" | "shots", key?: string) => (
     <div className="pd-chips" role="group" aria-label={scope === "project" ? tr("Creative controls for the whole video") : tr("Creative controls for shot {key}", { key: key })}>
-      {Object.entries(presets).map(([id, label]) => <button key={id} className="chip" title={PRESET_HINTS[id]} aria-label={PRESET_HINTS[id] ? `${label}: ${PRESET_HINTS[id]}` : label} disabled={!!busy} onClick={() => act(label, "preset", { preset: id, scope, key }, `${label}: applied${scope === "project" ? " to the whole video" : ` to ${key}`}.`)}>{label}</button>)}
-      <button className="chip ghost" disabled={!!busy} onClick={() => act("resetting", "reset", { scope, key }, "Back to how it was.")}>{tr("Reset")}</button>
+      {Object.entries(presets).map(([id, label]) => <button key={id} className="chip" title={PRESET_HINTS[id]} aria-label={PRESET_HINTS[id] ? `${label}: ${PRESET_HINTS[id]}` : label} disabled={!!busy} onClick={() => act(label, "preset", { preset: id, scope, key }, `${label}: applied${scope === "project" ? tr(" to the whole video") : ` to ${key}`}.`)}>{label}</button>)}
+      <button className="chip ghost" disabled={!!busy} onClick={() => act("resetting", "reset", { scope, key }, tr("Back to how it was."))}>{tr("Reset")}</button>
     </div>);
   return (
     <section aria-label={tr("Shots and creative controls")}>

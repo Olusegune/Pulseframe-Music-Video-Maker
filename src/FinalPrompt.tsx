@@ -8,7 +8,7 @@ export type FinalPromptRead = { kind: "image" | "video"; auto: string; edited: s
 
 /** The line under the prompt that says who wrote it. Pure. */
 export function whoWrote(r: Pick<FinalPromptRead, "edited">): string {
-  return r.edited ? "This is your own prompt. It is sent exactly as written." : "Written by PULSEFRAME from the shot, the Production Bible, the library and the camera and lighting choices.";
+  return r.edited ? tr("This is your own prompt. It is sent exactly as written.") : tr("Written by PULSEFRAME from the shot, the Production Bible, the library and the camera and lighting choices.");
 }
 
 /**
@@ -23,7 +23,7 @@ export function FinalPrompt({ dir, shot, kind, provider, model, director, refres
   const load = useCallback(() => { api.compose<FinalPromptRead>(dir, "final_get", { shot, kind, provider, model }).then((x) => { setR({ ...x, blocks: x.blocks ?? [], references: x.references ?? [], negative: x.negative ?? "", sent: x.sent ?? "", auto: x.auto ?? "", edited: x.edited ?? "", chars: x.chars ?? 0, limit: x.limit ?? 0 }); setErr(""); }).catch((e) => setErr(errorText(e))); }, [dir, shot, kind, provider, model]);
   useEffect(() => { setText(null); load(); }, [load, refresh]);
   const save = (t: string) => { setBusy(true); api.compose(dir, "final_set", { shot, kind, text: t }).then(() => { setText(null); load(); }).catch((e) => setErr(errorText(e))).finally(() => setBusy(false)); };
-  const what = kind === "image" ? "keyframe image" : "video";
+  const what = kind === "image" ? tr("keyframe image") : "video";
   return (
     <details className="set-card kf-prompt fp">
       <summary><I.Doc size={14} />{" "}{tr("The exact")}{" "}{what}{" "}{tr("prompt")}{r?.edited ? tr(" (yours)") : ""}</summary>

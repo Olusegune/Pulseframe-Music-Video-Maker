@@ -1,12 +1,13 @@
+import { t } from "./i18n";
 import { api } from "./api";
 import type { Manifest } from "./api";
 
 export const ASPECTS: [string, string][] = [
-  ["2.39:1", "Cinema scope"], ["21:9", "Ultra-wide"], ["16:9", "Widescreen · YouTube"], ["4:3", "Classic"],
-  ["1:1", "Square"], ["4:5", "Portrait feed"], ["9:16", "Vertical · TikTok, Reels"],
+  ["2.39:1", t("Cinema scope")], ["21:9", "Ultra-wide"], ["16:9", t("Widescreen · YouTube")], ["4:3", "Classic"],
+  ["1:1", "Square"], ["4:5", t("Portrait feed")], ["9:16", t("Vertical · TikTok, Reels")],
 ];
 export const QUALITY: [string, string][] = [
-  ["draft", "Draft · fastest, cheapest"], ["standard", "Standard · 720p"], ["high", "High · 1080p"], ["max", "Max · best the model offers"],
+  ["draft", t("Draft · fastest, cheapest")], ["standard", "Standard · 720p"], ["high", "High · 1080p"], ["max", t("Max · best the model offers")],
 ];
 
 /** '21:9' or '2.39:1' as a number (16:9 when it can't be read). */

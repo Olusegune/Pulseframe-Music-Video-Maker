@@ -2,11 +2,11 @@ import { t } from "./i18n";
 import type { ModelTrack, TrackStats } from "./api";
 import "./acting.css";
 
-const FAIL_WORDS: Record<string, string> = { credits: "out of credits", service: "service busy or down", moderation: "refused by the service's checks", timeout: "timed out", input: "input rejected", other: "other" };
+const FAIL_WORDS: Record<string, string> = { credits: t("out of credits"), service: t("service busy or down"), moderation: t("refused by the service's checks"), timeout: t("timed out"), input: t("input rejected"), other: "other" };
 
 /** The one line about the model picked: what it has done in this project. Words only, and only from what was recorded. */
 export function trackLine(m: ModelTrack | undefined, name: string): string {
-  if (!m) return `No takes with ${name} in this project yet.`;
+  if (!m) return t("No takes with {name} in this project yet.", { name });
   const parts = [`${m.takes} take${m.takes === 1 ? "" : "s"}`];
   if (m.failed) {
     const why = Object.entries(m.failures).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${FAIL_WORDS[k] ?? k}`).join(", ");
@@ -17,7 +17,7 @@ export function trackLine(m: ModelTrack | undefined, name: string): string {
   if (m.sung) {
     const ok = m.sound.in_time ?? 0;
     const own = (m.sound.own_audio ?? 0) + (m.sound.loose ?? 0);
-    parts.push(`sound in time with the song on ${ok} of ${m.sung} sung take${m.sung === 1 ? "" : "s"}${own ? `, made its own sound on ${own}` : ""}`);
+    parts.push(t("sound in time with the song on {ok} of {sung} sung take{n}{n2}", { ok, sung: m.sung, n: m.sung === 1 ? "" : "s", n2: own ? t(", made its own sound on {own}", { own }) : "" }));
   }
   if (m.cost > 0) parts.push(`$${m.cost.toFixed(2)} spent`);
   return `${name} in this project: ${parts.join("; ")}.`;

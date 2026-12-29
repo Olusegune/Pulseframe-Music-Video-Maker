@@ -34,7 +34,7 @@ const SNAP = 0.25;
 const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
-const TAKE: Record<Clip["take"], string> = { ready: "Has a take", missing: "Its take file is missing: a card is shown", none: "No take yet: a card is shown until you make it" };
+const TAKE: Record<Clip["take"], string> = { ready: tr("Has a take"), missing: tr("Its take file is missing: a card is shown"), none: tr("No take yet: a card is shown until you make it") };
 
 /**
  * B-roll: cutaway shots over your film. The timeline is the whole interface: drag a block to move it, drag its edges to trim, click an empty place to jump there. A shot is directed and made like any
@@ -128,7 +128,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const found = gallery.filter((x) => `${x.src.name} ${x.src.id}`.toLowerCase().includes(find.trim().toLowerCase()));
   const videos = gallery.filter((x) => x.video).length;
   const unplaced = (st?.sources ?? []).filter((s) => !s.used && !gallery.some((g) => g.src.id === s.id));
-  const place = (src: Source) => act("place", { source: src.id, at: here, seconds: fit(src.seconds), track: freeTrack(fit(src.seconds)) }, `Placed at ${fmt(here)}.`);
+  const place = (src: Source) => act("place", { source: src.id, at: here, seconds: fit(src.seconds), track: freeTrack(fit(src.seconds)) }, tr("Placed at {n}.", { n: fmt(here) }));
 
   // ---- quick add: describe it, it lands at the playhead
   const quickAdd = async () => {
@@ -152,7 +152,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
     if (!target) return;
     setErr(""); setNote("");
     try {
-      const path = await pickFile({ multiple: false, filters: [{ name: "Images and video clips", extensions: [...IMAGE_EXT, ...CLIP_EXT] }] });
+      const path = await pickFile({ multiple: false, filters: [{ name: tr("Images and video clips"), extensions: [...IMAGE_EXT, ...CLIP_EXT] }] });
       if (typeof path !== "string") return;
       const name = (path.split(/[\\/]/).pop() ?? "My file").slice(0, 40);
       const len = clamp(Number(secs) || 4, 0.5, 30);
@@ -193,7 +193,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
   const key = (e: KeyboardEvent, c: Clip) => {
     const step = e.shiftKey ? 1 : SNAP;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); void act("move", { clip: c.id, at: clamp(c.at_s + (e.key === "ArrowLeft" ? -step : step), 0, dur - c.seconds) }); }
-    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); void act("remove", { clip: c.id }, "Taken off the film. The shot and its takes are kept."); setSel(null); }
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); void act("remove", { clip: c.id }, tr("Taken off the film. The shot and its takes are kept.")); setSel(null); }
     else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(c.id); onSeek?.(c.at_s); }
   };
 
@@ -253,7 +253,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         {broll.map(track)}
         <div className="br-trackrow main"><div className="br-trackhead"><b>{tr("Main film")}</b></div><div className="br-lane mainlane" aria-hidden="true"><span className="br-playhead" style={{ left: pct(time) }} /></div></div>
         <div className="br-tlbar">
-          <button className="btn small ghost" onClick={() => act("add_track", {}, "Track added.")}>{tr("Add a track")}</button>
+          <button className="btn small ghost" onClick={() => act("add_track", {}, tr("Track added."))}>{tr("Add a track")}</button>
           <span className="br-zoom" role="group" aria-label={tr("Zoom")}><button className="btn small ghost" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 2))} aria-label={tr("Zoom out")}>−</button><span className="dim">{zoom === 1 ? tr("Whole song") : `${zoom}× in`}</span><button className="btn small ghost" disabled={zoom >= 16} onClick={() => setZoom((z) => Math.min(16, z * 2))} aria-label={tr("Zoom in")}>+</button></span>
           <span className="dim">{tr("Drag a block to move it, drag its ends to trim, or select it and use the arrow keys.")}</span>
         </div>
@@ -262,19 +262,19 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
       {clip && <section aria-label={tr("Selected clip")} className="br-insp">
         <h3>{clip.name_of_source || clip.source} <span className="dim">{fmt(clip.at_s)}{" "}{tr("to")}{" "}{fmt(clip.at_s + clip.seconds)} · {TAKE[clip.take]}{clip.locked ? tr(" · locked") : ""}</span></h3>
         <div className="br-sliders">
-          {([["opacity", "Opacity", 0, 1, 0.05], ["scale", "Size", 0.1, 2, 0.05], ["fade_in", "Fade in (s)", 0, 3, 0.25], ["fade_out", "Fade out (s)", 0, 3, 0.25]] as const).map(([k, label, lo, hi, step]) =>
+          {([["opacity", "Opacity", 0, 1, 0.05], ["scale", "Size", 0.1, 2, 0.05], ["fade_in", tr("Fade in (s)"), 0, 3, 0.25], ["fade_out", tr("Fade out (s)"), 0, 3, 0.25]] as const).map(([k, label, lo, hi, step]) =>
             <label key={k} className="br-slider">{label}
               <input type="range" min={lo} max={hi} step={step} value={val(k)} disabled={clip.locked} aria-label={tr("{k} of {id}", { k: k, id: clip.id })} onChange={(e) => setL(k, Number(e.target.value))}
                 onPointerUp={() => commitLook(k)} onKeyUp={() => commitLook(k)} onBlur={() => commitLook(k)} />
               <output>{k.startsWith("fade") ? `${val(k).toFixed(2)}s` : val(k).toFixed(2)}</output></label>)}
         </div>
-        <label className="br-pick"><input type="checkbox" checked={clip.graded !== false} disabled={clip.locked} onChange={(e) => void act("set_clip", { clip: clip.id, graded: e.target.checked }, e.target.checked ? "It gets the film's colour grade." : "It keeps its own colours.")} />{" "}{tr("Use the film's colour grade")}</label>
+        <label className="br-pick"><input type="checkbox" checked={clip.graded !== false} disabled={clip.locked} onChange={(e) => void act("set_clip", { clip: clip.id, graded: e.target.checked }, e.target.checked ? tr("It gets the film's colour grade.") : tr("It keeps its own colours."))} />{" "}{tr("Use the film's colour grade")}</label>
         <div className="br-actions">
-          <button className="btn small" onClick={() => act("split", { clip: clip.id, at: clamp(here, clip.at_s + 0.25, clip.at_s + clip.seconds - 0.25) }, "Split in two at the playhead.")}>{tr("Split at playhead")}</button>
-          <button className="btn small ghost" onClick={() => act("duplicate", { clip: clip.id, at: clamp(clip.at_s + clip.seconds + 0.5, 0, dur - clip.seconds) }, "Another clip of the same shot (one picture serves both).")}>{tr("Use it again")}</button>
-          <button className="btn small ghost" onClick={() => act("copy", { clip: clip.id, at: clamp(clip.at_s + clip.seconds + 0.5, 0, dur - clip.seconds) }, "A separate copy of the shot, with no takes of its own.")}>{tr("Make an independent copy")}</button>
+          <button className="btn small" onClick={() => act("split", { clip: clip.id, at: clamp(here, clip.at_s + 0.25, clip.at_s + clip.seconds - 0.25) }, tr("Split in two at the playhead."))}>{tr("Split at playhead")}</button>
+          <button className="btn small ghost" onClick={() => act("duplicate", { clip: clip.id, at: clamp(clip.at_s + clip.seconds + 0.5, 0, dur - clip.seconds) }, tr("Another clip of the same shot (one picture serves both)."))}>{tr("Use it again")}</button>
+          <button className="btn small ghost" onClick={() => act("copy", { clip: clip.id, at: clamp(clip.at_s + clip.seconds + 0.5, 0, dur - clip.seconds) }, tr("A separate copy of the shot, with no takes of its own."))}>{tr("Make an independent copy")}</button>
           <button className="btn small ghost" onClick={() => act("lock", { clip: clip.id, value: !clip.locked })}>{clip.locked ? tr("Unlock") : tr("Lock")}</button>
-          <button className="btn small ghost" onClick={() => { void act("remove", { clip: clip.id }, "Taken off the film. The shot and its takes are kept."); setSel(null); }}>{tr("Take off the film")}</button>
+          <button className="btn small ghost" onClick={() => { void act("remove", { clip: clip.id }, tr("Taken off the film. The shot and its takes are kept.")); setSel(null); }}>{tr("Take off the film")}</button>
         </div>
       </section>}
 
@@ -313,7 +313,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         <label className="br-motion">{tr("Your own prompt (optional)")}<input value={words} maxLength={2000} onChange={(e) => setWords(e.target.value)} placeholder={tr("Replaces the wording the app writes")} /></label>
         {follow ? <span className="dim">{tr("Following")}{" "}{follow.name} <button className="link" onClick={() => setFollow(null)}>{tr("Take it off")}</button></span>
           : <button className="btn small ghost" onClick={() => void chooseFollow()} title={tr("Only reference-to-video models can follow a video. Some bill its seconds too.")}>{tr("Follow a video…")}</button>}
-        <span className="dim">{videoPin ? `${videoPin.provider === "fal" ? `The app has no price for some fal models; at fal's listed $${FAL_LISTED_PER_S.toFixed(2)} a second this is at most about $${(paidSeconds * FAL_LISTED_PER_S).toFixed(2)}.` : "The price sheet shows the price (or credits) before anything is sent."} Each picture is made the shot's keyframe first.` : tr("Choose a video model first.")}</span>
+        <span className="dim">{videoPin ? `${videoPin.provider === "fal" ? tr("The app has no price for some fal models; at fal's listed ${n} a second this is at most about ${n2}.", { n: FAL_LISTED_PER_S.toFixed(2), n2: (paidSeconds * FAL_LISTED_PER_S).toFixed(2) }) : tr("The price sheet shows the price (or credits) before anything is sent.")} Each picture is made the shot's keyframe first.` : tr("Choose a video model first.")}</span>
         <button className="btn primary" disabled={!videoPin} onClick={() => setVconfirm(true)}>{tr("Make")}{" "}{picked.length}{" "}{tr("video")}{picked.length === 1 ? "" : "s"}…</button>
       </div>}
       {vconfirm && videoPin && createPortal(<ConfirmRender count={picked.length} seconds={0} provider={videoPin.provider} model={videoPin.model} kind="video" dir={dir} shots={picked} modelId={videoPin.model} overrides={videoOver}

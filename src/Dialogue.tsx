@@ -58,12 +58,12 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
   };
   const recordLine = (i: number) => run("rec", async () => {
     if (!d) return;
-    const f = await open({ filters: [{ name: "Your recording of this line", extensions: ["wav", "mp3", "m4a", "flac", "aac", "ogg"] }] });
+    const f = await open({ filters: [{ name: tr("Your recording of this line"), extensions: ["wav", "mp3", "m4a", "flac", "aac", "ogg"] }] });
     if (typeof f !== "string") return;
     const saved = await save();                                   // the line needs an id before a recording can be attached
     const nth = d.lines.slice(0, i).filter((l) => l.text.trim() || l.character.trim()).length;
     const id = saved?.lines[nth]?.id;
-    if (!id) throw new Error("Write the line's words and character first.");
+    if (!id) throw new Error(tr("Write the line's words and character first."));
     const x = await api.voices<Dlg>("set_recording", item.path, { line: id, file: f });
     setD({ ...x, lines: x.lines.length ? x.lines : [blank()] });
   });
@@ -77,7 +77,7 @@ export function DialogueEditor({ item, characters, voices, onVoices, onClose, on
     await save();
     const e = await api.voices<Est>("estimate", item.path);
     if (e.lines > 0) {
-      const cost = e.usd != null ? `≈ $${e.usd.toFixed(3)}` : "price not known in advance (MiniMax on fal)";
+      const cost = e.usd != null ? `≈ $${e.usd.toFixed(3)}` : tr("price not known in advance (MiniMax on fal)");
       if (!await ask(tr("Voice {lines} line{n} ({n2} characters) with MiniMax Speech.\n\nCost: {cost}.\nLines already voiced with the same words and voice are reused for free. Start?", { lines: e.lines, n: e.lines === 1 ? "" : "s", n2: e.characters.toLocaleString(), cost: cost }))) return;
     }
     await api.voices("generate", item.path);
@@ -171,7 +171,7 @@ export function VoicesSheet({ show, characters, onClose }: { show: string; chara
                    eleven={(query, page) => api.voices<{ voices: ElevenVoice[]; next: string | null }>("eleven_voices", show, { query, page })}
                    hear={async (who) => {
                      const el = info.voices[who]?.provider === "elevenlabs";
-                     if (!await ask(`Play a short sample of ${who}'s voice? ${el ? "It uses a few credits from your ElevenLabs plan" : "It costs a fraction of a cent on fal (MiniMax)"}; the same sample is free afterwards.`)) return null;
+                     if (!await ask(tr("Play a short sample of {who}'s voice? {n}; the same sample is free afterwards.", { who, n: el ? tr("It uses a few credits from your ElevenLabs plan") : tr("It costs a fraction of a cent on fal (MiniMax)") }))) return null;
                      const r = await api.voices<{ path: string }>("preview", show, { character: who });
                      return api.mediaUrl(r.path);
                    }} />

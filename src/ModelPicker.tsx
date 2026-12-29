@@ -17,7 +17,7 @@ export const shortName = (c: CatalogItem): string => {
 };
 
 /** What the list says after a model's name: new, takes a video, cannot see your pictures, good at text. */
-export const marks = (c: CatalogItem): string => [c.fresh ? "NEW" : "", c.video ? "takes video" : "", c.sees === false ? "text only" : "", c.text ? "clean text" : ""].filter(Boolean).join(" · ");
+export const marks = (c: CatalogItem): string => [c.fresh ? "NEW" : "", c.video ? tr("takes video") : "", c.sees === false ? tr("text only") : "", c.text ? tr("clean text") : ""].filter(Boolean).join(" · ");
 
 /**
  * Choose a model. One row says which is chosen; opening it gives a search box, the recommended models first and the rest grouped by family, each marked NEW, "takes video" (it can be sent
@@ -50,7 +50,7 @@ export function ModelPicker({ catalog, value, onChange, onBlur, label, id, onRef
 
   return (
     <div className="model-picker" onKeyDown={(e) => { if (open && e.key === "Escape") { e.stopPropagation(); close(); } }}>
-      <button ref={row} id={id} type="button" className="mp-current" aria-expanded={open} aria-controls={panelId} aria-label={`${label}: ${picked ? split(picked)[1] : value || "none chosen"}`}
+      <button ref={row} id={id} type="button" className="mp-current" aria-expanded={open} aria-controls={panelId} aria-label={`${label}: ${picked ? split(picked)[1] : value || tr("none chosen")}`}
               title={value} onClick={() => (open ? close() : setOpen(true))}>
         <span className="mp-name">{picked ? shortName(picked) : value || tr("Choose a model…")}</span>{picked && tags(picked)}<I.Chevron size={14} />
       </button>

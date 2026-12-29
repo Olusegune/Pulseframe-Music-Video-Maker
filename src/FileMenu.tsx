@@ -3,16 +3,16 @@ import { useEffect, useRef, useState } from "react";
 
 /** The File menu inside the window: the same actions as the system menu bar, so saving is always within reach even where that bar is not shown. */
 export const FILE_ITEMS: [string, string, string][] = [
-  ["new", "New music video…", "Ctrl+N"],
-  ["open", "Open project…", "Ctrl+O"],
+  ["new", t("New music video…"), "Ctrl+N"],
+  ["open", t("Open project…"), "Ctrl+O"],
   ["save", "Save", "Ctrl+S"],
-  ["save_as", "Save as a copy…", "Ctrl+Shift+S"],
-  ["save_pulse", "Save as one file (.pulse)…", ""],
-  ["backups", "Restore from backup…", ""],
-  ["send_editor", "Send to Premiere, Resolve or After Effects…", ""],
-  ["reveal", "Show the project folder", ""],
+  ["save_as", t("Save as a copy…"), "Ctrl+Shift+S"],
+  ["save_pulse", t("Save as one file (.pulse)…"), ""],
+  ["backups", t("Restore from backup…"), ""],
+  ["send_editor", t("Send to Premiere, Resolve or After Effects…"), ""],
+  ["reveal", t("Show the project folder"), ""],
   ["settings", "Settings…", "Ctrl+,"],
-  ["close", "Close project", "Ctrl+W"],
+  ["close", t("Close project"), "Ctrl+W"],
 ];
 
 export const fileCommand = (id: string) => window.dispatchEvent(new CustomEvent("pf-file", { detail: id }));

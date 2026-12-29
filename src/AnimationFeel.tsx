@@ -5,7 +5,7 @@ import { api, errorText, type FeelOptions, type FeelSettings } from "./api";
 /** The sentence for a feel that is on or off. Pure. */
 export function feelSummary(f: FeelSettings | null): string {
   if (!f) return "Off: videos move the way the model decides.";
-  return `${f.personality === t("Custom") ? "Custom" : f.personality}, drawings ${f.cadence === 1 ? "on ones" : f.cadence === 2 ? "on twos" : "on threes"}.`;
+  return `${f.personality}, drawings ${f.cadence === 1 ? t("on ones") : f.cadence === 2 ? t("on twos") : t("on threes")}.`;
 }
 
 /**

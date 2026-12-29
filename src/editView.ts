@@ -1,4 +1,5 @@
 /** The pure parts of the cut editor: how a cut and a shot's treatment are described in plain words. */
+import { t as tr } from "./i18n";
 import type { EditCut, EditRecipe } from "./api";
 
 export const UNIT_LABEL: Record<string, string> = { beat: "beat", downbeat: "bar", phrase: "phrase", frame: "frame" };
@@ -24,8 +25,8 @@ export function cutNote(c: EditCut, min: number): string {
 export function recipeSummary(r: EditRecipe | undefined): string {
   if (!r || (!r.reverse && !r.freeze && !r.punch)) return "none";
   const parts: string[] = [];
-  if (r.reverse) parts.push("played backwards");
-  if (r.freeze) parts.push(`still for ${r.freeze.seconds} s at the ${r.freeze.where}`);
-  if (r.punch) parts.push(`close-ups every ${r.punch.every === "2bars" ? "two bars" : r.punch.every}`);
+  if (r.reverse) parts.push(tr("played backwards"));
+  if (r.freeze) parts.push(tr("still for {seconds} s at the {where}", { seconds: r.freeze.seconds, where: r.freeze.where }));
+  if (r.punch) parts.push(`close-ups every ${r.punch.every === "2bars" ? tr("two bars") : r.punch.every}`);
   return parts.join(", ");
 }

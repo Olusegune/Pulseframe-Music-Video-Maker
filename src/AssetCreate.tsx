@@ -69,7 +69,7 @@ export function AssetCreate({ dir, kinds, kindLabel, extensions, onCreate, onDon
     catch (x) { setErr(t("“{n}” was created, but no picture was started. {n2}", { n: name.trim(), n2: errorText(x) })); setBusy(false); }
   };
 
-  const why = !named ? "Type a name to continue." : !visual ? "" : !described ? "Describe it to generate a picture." : noKey ? "Add this service's key in Settings to generate." : est ? price(est) : "Working out the price…";
+  const why = !named ? t("Type a name to continue.") : !visual ? "" : !described ? t("Describe it to generate a picture.") : noKey ? t("Add this service's key in Settings to generate.") : est ? price(est) : t("Working out the price…");
   return (
     <Sheet onDismiss={onClose} label={t("Create an asset")} className="as-new" onSubmit={create}>
       <h2>{t("Create an asset")}</h2>

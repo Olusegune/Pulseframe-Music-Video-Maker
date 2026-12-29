@@ -122,9 +122,9 @@ export function LookPicker({ value, director, dir, onCancel, onSave, onRedraw }:
 }
 
 const STRENGTHS: [LookStrength, string, string][] = [
-  ["subtle", "Subtle", "The look is a flavour. Your references and the script's own words weigh as much."],
-  ["standard", "Standard", "The look is held in every shot; wording that asks for a photograph is reworded."],
-  ["strict", "Strict", "The look wins over everything, including the reference pictures. Best for strong styles like claymation or pixel art."],
+  ["subtle", "Subtle", t("The look is a flavour. Your references and the script's own words weigh as much.")],
+  ["standard", "Standard", t("The look is held in every shot; wording that asks for a photograph is reworded.")],
+  ["strict", "Strict", t("The look wins over everything, including the reference pictures. Best for strong styles like claymation or pixel art.")],
 ];
 
 /** How firmly the look is held. Takes effect on the next take; nothing already made changes. */

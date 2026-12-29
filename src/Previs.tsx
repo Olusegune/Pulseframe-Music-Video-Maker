@@ -9,14 +9,14 @@ import { PrevisRehearsal } from "./PrevisRehearsal";
 import { PrevisCompare } from "./PrevisCompare";
 
 const ROUTES: [PrevisRoute, string, string][] = [
-  ["planning", "Planning only", "Nothing of it is sent to the model."],
-  ["frames", "Send its chosen frames", "As composition guides. Needs a package with chosen frames and a model that takes reference pictures."],
-  ["words", "Describe its camera move", "In the prompt, in words, so any video model can follow it. Needs a package with camera data."],
-  ["video", "Send the video", "As a motion reference. Needs a model that takes a reference video, and some services bill its seconds too."],
+  ["planning", t("Planning only"), t("Nothing of it is sent to the model.")],
+  ["frames", t("Send its chosen frames"), t("As composition guides. Needs a package with chosen frames and a model that takes reference pictures.")],
+  ["words", t("Describe its camera move"), t("In the prompt, in words, so any video model can follow it. Needs a package with camera data.")],
+  ["video", t("Send the video"), t("As a motion reference. Needs a model that takes a reference video, and some services bill its seconds too.")],
 ];
 
 const facts = (x: { width: number; height: number; fps: number; seconds: number; camera: boolean }) =>
-  `${x.width} x ${x.height}, ${x.fps} frames a second, ${x.seconds.toFixed(2)} s, ${x.camera ? "with camera data" : "no camera data"}`;
+  `${x.width} x ${x.height}, ${x.fps} frames a second, ${x.seconds.toFixed(2)} s, ${x.camera ? t("with camera data") : t("no camera data")}`;
 
 /** Which library asset each object in the package stands for. */
 function Assign({ rows, items, pick, disabled }: { rows: PrevisAssign[]; items: PrevisItem[]; pick: (name: string, item: string | null) => void; disabled: boolean }) {
@@ -44,8 +44,8 @@ export function Previs({ dir, shotId }: { dir: string; shotId: string }) {
   }, [dir, shotId]);
   const act = async (words: string, f: () => Promise<void>) => { setBusy(words); setErr(""); try { await f(); } catch (e) { setErr(errorText(e)); } finally { setBusy(""); } };
   const look = async () => {
-    const path = await open({ filters: [{ name: "Shot package or video", extensions: ["shotbridge", "mp4", "mov", "webm"] }] });
-    if (typeof path === "string") await act("Checking the file…", async () => setFound({ path, info: await api.previs<PrevisInspect>(dir, "inspect", { shot: shotId, path }) }));
+    const path = await open({ filters: [{ name: t("Shot package or video"), extensions: ["shotbridge", "mp4", "mov", "webm"] }] });
+    if (typeof path === "string") await act(t("Checking the file…"), async () => setFound({ path, info: await api.previs<PrevisInspect>(dir, "inspect", { shot: shotId, path }) }));
   };
   const attach = () => found && act("Attaching…", async () => {
     const mapping = Object.fromEntries(found.info.assignments.map((r) => [r.objectName, r.item]));

@@ -14,7 +14,7 @@ export const needsAttention = (j?: Job) =>
 
 const KIND: Record<string, string> = {
   character: "Character", wardrobe: "Wardrobe", environment: "Setting", look: "Look", action: "Action",
-  artifact: "Artifact", anatomy: "Hands and body", text: tr("On-screen text"), framing: "Framing", performance: "Acting", technical: "Technical",
+  artifact: "Artifact", anatomy: tr("Hands and body"), text: tr("On-screen text"), framing: "Framing", performance: "Acting", technical: "Technical",
 };
 
 /** Where a fix is rendered. "same" = the flagged take's own model. */
@@ -113,8 +113,8 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
       onJobs(made);
       setPicked(new Set());
       setQueued(made.length
-        ? `Queued ${made.length} re-render${made.length === 1 ? "" : "s"} with the reviewer's corrections. You can wait here: when each finishes, a button appears to swap it in (or swap them all at once). Your current takes stay in the video until you do.`
-        : "Nothing was queued: those shots are already being rendered, are locked, or have no description yet.");
+        ? tr("Queued {n} re-render{n2} with the reviewer's corrections. You can wait here: when each finishes, a button appears to swap it in (or swap them all at once). Your current takes stay in the video until you do.", { n: made.length, n2: made.length === 1 ? "" : "s" })
+        : tr("Nothing was queued: those shots are already being rendered, are locked, or have no description yet."));
     } catch (e) { setError(errorText(e)); }
   };
   const accept = async (ids: string[]) => {
@@ -125,7 +125,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
     setSwapping(true); setError("");
     try {
       for (const u of ups) { await api.library(dir, "approve", { shot: u.shot.id, job: u.next.id }); setPinned((p) => ({ ...p, [u.shot.id]: u.next.id })); }
-      setQueued(`${ups.length === 1 ? "Swapped in the new version of " + ups[0].shot.id : `Swapped in ${ups.length} new versions`}. ${ups.length === 1 ? "It is" : "They are"} in your video now; the old ${ups.length === 1 ? "take is" : "takes are"} still in each shot's takes if you want ${ups.length === 1 ? "it" : "them"} back.`);
+      setQueued(`${ups.length === 1 ? tr("Swapped in the new version of ") + ups[0].shot.id : tr("Swapped in {n} new versions", { n: ups.length })}. ${ups.length === 1 ? "It is" : "They are"} in your video now; the old ${ups.length === 1 ? "take is" : "takes are"} still in each shot's takes if you want ${ups.length === 1 ? "it" : "them"} back.`);
       onChanged?.();
     } catch (e) { setError(errorText(e)); } finally { setSwapping(false); }
   };
@@ -141,7 +141,7 @@ export function ReviewSheet({ dir, shots, jobs = [], inUse = {}, keys, onSelect,
   return (
     <ListSheet label={tr("Review")} title={tr("Review")} className="review-sheet" onClose={onClose}
                status={reviewHeadline({ rendered: rendered.length, shots: shots.length, good, minor: minor.length, major: major.length, unchecked: unchecked.length, rendering: queue.active })}
-               intro={visualOff ? "Add an OpenAI key, or a local model that sees images, in Settings to also check characters, wardrobe, look and hands." : undefined}
+               intro={visualOff ? tr("Add an OpenAI key, or a local model that sees images, in Settings to also check characters, wardrobe, look and hands.") : undefined}
                foot={flagged.length > 0 && filter !== "new" ? <>
                  <button className="btn ghost" disabled={!shown.length} onClick={() => accept(actOn)}>{tr("Keep")}{" "}{sel.length ? sel.length : tr("all")}</button>
                  <button className="btn primary" disabled={!shown.length || !!tgtBlocked || !actOn.every(canFix)} onClick={() => setConfirm(actOn)}>
