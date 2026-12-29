@@ -141,7 +141,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
                 </div>);
             })}
           </div>
-          <p className="dim ds-hint">{picked.length ? tr("The design will use {n} {n2}.", { n: picked.length, n2: picked.length === 1 ? "tradition" : "traditions" }) : tr("Nothing chosen: moves from every tradition that fits the song's tempo.")}</p>
+          <p className="dim ds-hint">{picked.length ? tr("The design will use {n} {n2}.", { n: picked.length, n2: picked.length === 1 ? tr("tradition") : tr("traditions") }) : tr("Nothing chosen: moves from every tradition that fits the song's tempo.")}</p>
         </nav>
 
         <section className="ds-moves" aria-label={tr("Moves")}>
@@ -197,7 +197,7 @@ export function DanceStudio({ dir, onClose, onDesigned }: { dir: string; onClose
             <div className="ds-detail">
               <div className="ds-detail-pic">{(() => { const own = moveArtUrl(current.id, current.custom); const art = own ?? (current.custom ? null : artUrl(current.tradition)); const clip = previewUrl(current.id, current.custom);
                 if (playing && clip && !calm) return <img src={clip} alt={tr("Motion study of {name}", { name: current.name })} draggable={false} />;
-                return art ? <><img src={art} alt="" draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} /><span className="ds-cap">{own ? tr("{n}: a draft, not verified movement", { n: artLabel(current.id) ?? "Illustrative" }) : tr("Illustration of the tradition, not of this move")}</span></> : <span className="ds-blank" aria-hidden="true">{current.name.slice(0, 1)}</span>; })()}</div>
+                return art ? <><img src={art} alt="" draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} /><span className="ds-cap">{own ? tr("{n}: a draft, not verified movement", { n: tr(artLabel(current.id) ?? "Illustrative") }) : tr("Illustration of the tradition, not of this move")}</span></> : <span className="ds-blank" aria-hidden="true">{current.name.slice(0, 1)}</span>; })()}</div>
               {previewUrl(current.id, current.custom) && (calm
                 ? <p className="dim ds-hint">{tr("A short motion study exists, but your system asks for reduced motion, so it stays off.")}</p>
                 : <div className="ds-play"><button className="btn small" aria-pressed={playing} onClick={() => setPlaying(!playing)}>{playing ? tr("Stop the motion study") : tr("Play a motion study")}</button><span className="dim">{tr("An approximate silent loop, not a verified routine and not timed to your song.")}</span></div>)}

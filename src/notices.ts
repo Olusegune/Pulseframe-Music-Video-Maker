@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { count, t } from "./i18n";
 /** The notification centre: one list of what needs a person, built from facts the Studio already has (failed renders, shots that need a look, keyframes waiting, the look check).
  *  Nothing here calls anything or changes anything; each notice names the place that deals with it. Pure, so the wording and the order can be tested. */
 export type NoticeLevel = "error" | "warn" | "info";
@@ -14,7 +14,7 @@ export type NoticeInput = {
   look: { title: string; more: number } | null;               // what the free look check found
 };
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = count;
 const names = (ids: string[], max = 4) => ids.slice(0, max).join(", ") + (ids.length > max ? ` and ${ids.length - max} more` : "");
 const clean = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
 

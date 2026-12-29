@@ -105,7 +105,7 @@ export function useAssetOps(dir: string, extensions: string[], apply: (lib: Libr
     if (!list.length) return false;
     setErr("");
     const shots = used.length ? `${used.length} ${used.length === 1 ? "shot uses" : "shots use"} them: ${used.join(", ")}. Shots approved with one keep its picture.` : "No shot uses them.";
-    if (!await ask(t("Remove {n} {n2} from the library?\n\n{n3}\n\n{shots} The pictures stay in the project folder, and you can undo this right after.", { n: list.length, n2: list.length === 1 ? "asset" : "assets", n3: list.map((i) => i.name).join(", "), shots: shots }), { ok: t("Remove"), danger: true })) return false;
+    if (!await ask(t("Remove {n} {n2} from the library?\n\n{n3}\n\n{shots} The pictures stay in the project folder, and you can undo this right after.", { n: list.length, n2: list.length === 1 ? t("asset") : t("assets"), n3: list.map((i) => i.name).join(", "), shots: shots }), { ok: t("Remove"), danger: true })) return false;
     const ids: string[] = [];
     try { for (const i of list) { done(await api.library<Library>(dir, "delete", { id: i.id })); ids.push(i.id); } }
     catch (e) { setErr(errorText(e)); }

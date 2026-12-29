@@ -1011,7 +1011,7 @@ export function Studio({ project, onHome, onSettings, onReload, onProduce }: {
         commands={([
           plan && { id: "director", label: tr("Ask the Director"), hint: tr("Change the video in plain words"), keys: "Ctrl+K", run: () => setCommanding(true) },
           plan && { id: "direct", label: project.directed ? tr("Direct again") : tr("Direct my video"), hint: tr("Plan every shot on the beat (free)"), run: directVideo },
-          plan && (keys.fal || keys.kie) && toRender.length > 0 && { id: "render", label: tr("Render {n} shots", { n: toRender.length === shots.length ? "all" : toRender.length }), hint: tr("Shows the price first"), run: () => setConfirmAll(true) },
+          plan && (keys.fal || keys.kie) && toRender.length > 0 && { id: "render", label: tr("Render {n} shots", { n: toRender.length === shots.length ? tr("all") : toRender.length }), hint: tr("Shows the price first"), run: () => setConfirmAll(true) },
           plan && board && (keys.fal || keys.kie) && toRender.length > 1 && { id: "testshot", label: tr("Test one shot first"), hint: tr("Render one shot to see the look before paying for the rest"), run: () => setTesting(true) },
           plan && board && { id: "select", label: tr("Select & review"), hint: tr("Choose shots, approve keyframes, pay for video where it is right"), run: () => setSelecting(true) },
           plan && { id: "preview", label: tr("Preview the next seconds"), hint: tr("A small quick version with layers and sound"), run: () => { if (playing) toggle(); setPreviewOpen(true); } },

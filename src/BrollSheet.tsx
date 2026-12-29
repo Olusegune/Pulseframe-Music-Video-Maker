@@ -217,7 +217,7 @@ export function BrollSheet({ dir, duration, time = 0, onClose, onSeek, selected 
         {(st?.clips ?? []).filter((c) => c.track === t.id).map((c) => { const p = shown(c); return (
           <div key={c.id} role="button" tabIndex={0} className={`br-clip ${c.take} ${sel === c.id ? "sel" : ""} ${c.locked ? "locked" : ""} ${drag?.id === c.id ? "dragging" : ""}`}
             style={{ left: pct(p.at), width: `max(10px, ${(Math.min(p.at + p.len, v0 + vlen) - Math.max(p.at, v0)) / vlen * 100}%)`, display: p.at + p.len < v0 || p.at > v0 + vlen ? "none" : undefined }} aria-pressed={sel === c.id}
-            aria-label={tr("{n}, {n2} to {n3}. {n4}{n5}. Arrow keys move it, Delete removes it.", { n: c.name_of_source || c.source, n2: fmt(p.at), n3: fmt(p.at + p.len), n4: TAKE[c.take], n5: c.locked ? ". Locked" : "" })}
+            aria-label={tr("{n}, {n2} to {n3}. {n4}{n5}. Arrow keys move it, Delete removes it.", { n: c.name_of_source || c.source, n2: fmt(p.at), n3: fmt(p.at + p.len), n4: TAKE[c.take], n5: c.locked ? tr(". Locked") : "" })}
             onClick={(e) => { e.stopPropagation(); setSel(c.id); }} onKeyDown={(e) => key(e, c)}
             onPointerDown={(e) => begin(e, c, "move")} onPointerMove={moveDrag} onPointerUp={() => void endDrag()}>
             <span className="br-handle head" onPointerDown={(e) => begin(e, c, "head")} onPointerMove={moveDrag} onPointerUp={() => void endDrag()} aria-hidden="true" />

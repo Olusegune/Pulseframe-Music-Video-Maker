@@ -1,4 +1,4 @@
-import { t as tr } from "./i18n";
+import { count, t as tr } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet } from "./Sheet";
 import { api, errorText } from "./api";
@@ -15,7 +15,7 @@ export type RemodelPlan = { target: { provider: string; model: string; label: st
 export type StyleStatus = { scored: number; keyframes: number; drifting: string[]; threshold: number; scores: Record<string, { score: number | null; drift: string }>; remake_shots: string[]; remake_usd: number };
 export type SwapStatus = { making: number; ready: number; failed: number; shots_ready: string[]; reasons: Record<string, { making: number; ready: number; failed: number }> };
 
-const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const plural = count;
 /** Pure: a price in dollars for the screen. */
 export const dollars = (n: number): string => (n <= 0 ? "free" : n < 0.1 ? `about $${n.toFixed(3)}` : `about $${n.toFixed(2)}`);
 

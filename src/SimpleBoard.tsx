@@ -70,7 +70,7 @@ export function SimpleBoard({ dir, shots, jobs, approved, onClose, onChanged, on
       }
       const out = await api.queueRender(dir, list, pin.provider, pin.model, {}, [], kind);
       onQueued(out); onChanged();
-      setNote(t("Sent {n} {n2}{n3} to {n4}. The cards update as they arrive.", { n: list.length, n2: kind === "image" ? "picture" : "video", n3: list.length === 1 ? "" : "s", n4: SERVICE_NAME[pin.provider] ?? pin.provider }));
+      setNote(t("Sent {n} {n2}{n3} to {n4}. The cards update as they arrive.", { n: list.length, n2: kind === "image" ? t("picture") : t("video"), n3: list.length === 1 ? "" : "s", n4: SERVICE_NAME[pin.provider] ?? pin.provider }));
     } catch (e) { setErr(errorText(e)); }
   };
 

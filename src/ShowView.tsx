@@ -148,7 +148,7 @@ export function ShowView({ dir, onOpenItem, onHome }: { dir: string; onOpenItem:
                       {it.ambience ? tr(" · with sound under it") : ""}
                       {it.duration ? ` · ${it.kind === "intermission" ? `${Math.round(it.duration)} s` : fmtTime(it.duration)}` : ""}
                       {it.kind === "intermission" ? "" : it.shots ? tr(" · {rendered}/{shots} shots rendered", { rendered: it.rendered, shots: it.shots }) : it.analysed ? tr(" · not directed yet") : needsDialogue ? "" : tr(" · not analysed yet")}
-                      {it.cost.usd || it.cost.kie_credits ? tr(" · spent {n}{n2}{n3}", { n: it.cost.usd ? `$${it.cost.usd.toFixed(2)}` : "", n2: it.cost.usd && it.cost.kie_credits ? " + " : "", n3: it.cost.kie_credits ? `${it.cost.kie_credits} credits` : "" }) : ""}
+                      {it.cost.usd || it.cost.kie_credits ? tr(" · spent {n}{n2}{n3}", { n: it.cost.usd ? `$${it.cost.usd.toFixed(2)}` : "", n2: it.cost.usd && it.cost.kie_credits ? " + " : "", n3: it.cost.kie_credits ? tr("{n} credits", { n: it.cost.kie_credits }) : "" }) : ""}
                     </span>
                     {it.problems.length > 0 && <ul className="si-problems">{it.problems.map((x) => <li key={x}>{x}</li>)}</ul>}
                     <div className="si-progress" aria-hidden><i style={{ width: `${it.shots ? (100 * it.rendered) / it.shots : 0}%` }} /></div>

@@ -65,7 +65,7 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
   const save = () => {
     setBusy("save"); setErr(""); setNote("");
     api.singers(dir, "set", { edits: Object.entries(edits).map(([index, v]) => ({ index: +index, ...v })) })
-      .then((r) => { setData(r); setEdits({}); setNote(t("Saved. {n} {n2} changed.", { n: r.changed ?? 0, n2: r.changed === 1 ? "line" : "lines" })); onChanged?.(); })
+      .then((r) => { setData(r); setEdits({}); setNote(t("Saved. {n} {n2} changed.", { n: r.changed ?? 0, n2: r.changed === 1 ? t("line") : t("lines") })); onChanged?.(); })
       .catch((e) => setErr(errorText(e))).finally(() => setBusy(""));
   };
   const listen = () => {
@@ -77,7 +77,7 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
     if (!data) return;
     const sure = data.lines.filter((l) => l.guess?.sure && !cur(l).mode);
     setEdits((e) => ({ ...e, ...Object.fromEntries(sure.map((l) => [l.index, { singers: cur(l).singers, mode: l.guess!.mode }])) }));
-    setNote(t("{n} confident {n2} filled in. Press Save to keep them.", { n: sure.length, n2: sure.length === 1 ? "suggestion" : "suggestions" }));
+    setNote(t("{n} confident {n2} filled in. Press Save to keep them.", { n: sure.length, n2: sure.length === 1 ? t("suggestion") : t("suggestions") }));
   };
   const [who, setWho] = useState<Record<number, string>>({});
   const applyVoices = () => {
@@ -105,7 +105,7 @@ export function VoicesSheet({ dir, onClose, onChanged }: { dir: string; onClose:
   const marked = rows.filter((l) => ticked.includes(l.index));               // only lines on screen are ever changed together
   const assign = () => {
     for (const l of marked) change(l, { ...(bulkWho ? { singers: bulkWho === "-" ? [] : [bulkWho] } : {}), ...(bulkMode ? { mode: bulkMode === "-" ? "" : bulkMode } : {}) });
-    setNote(t("{n} {n2} filled in. Press Save to keep them.", { n: marked.length, n2: marked.length === 1 ? "line" : "lines" })); setTicked([]);
+    setNote(t("{n} {n2} filled in. Press Save to keep them.", { n: marked.length, n2: marked.length === 1 ? t("line") : t("lines") })); setTicked([]);
   };
   const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const modeOptions = <><option value="">{t("sung (default)")}</option>{modes.map((m) => <option key={m} value={m}>{MODE_LABEL[m] ?? m}</option>)}</>;

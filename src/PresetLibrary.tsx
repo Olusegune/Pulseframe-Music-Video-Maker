@@ -172,7 +172,7 @@ export function PresetLibrarySheet({ dir, onClose, onChanged, onUse, initialStac
             <PresetThumb id={p.id} kind={p.type} />
             <div className="prs-body">
               <div className="prs-top"><b>{p.name}</b>
-                {!browse && <button className="icon-btn" aria-pressed={p.favorite} aria-label={t("{n} {name} {n2} favourites", { n: p.favorite ? "Remove" : "Add", name: p.name, n2: p.favorite ? "from" : "to" })} onClick={() => run(() => api.presets(dir ?? "", "favorite", { id: p.id, on: !p.favorite }))}>{p.favorite ? "★" : "☆"}</button>}</div>
+                {!browse && <button className="icon-btn" aria-pressed={p.favorite} aria-label={p.favorite ? t("Remove {name} from favourites", { name: p.name }) : t("Add {name} to favourites", { name: p.name })} onClick={() => run(() => api.presets(dir ?? "", "favorite", { id: p.id, on: !p.favorite }))}>{p.favorite ? "★" : "☆"}</button>}</div>
               <p className="dim prs-desc">{p.description}</p>
               {p.suggested && <p className="prs-sug"><I.Sparkle size={12} />{" "}{t("Suggested for your song:")}{" "}{p.suggested.why}</p>}
               {p.includes.length > 0 && <p className="dim prs-inc">{t("Includes")}{" "}{p.includes.map((i) => byId.get(i)?.name ?? i).join(", ")}</p>}
